@@ -39,7 +39,7 @@ export const NAV: NavItem[] = [
   { route: 'subRewards', icon: Star, phase: 4 },
   { route: 'giftRewards', icon: Gift, phase: 4 },
   { route: 'quiz', icon: HelpCircle, phase: 7 },
-  { route: 'giveaway', icon: CalendarClock, phase: 3 },
+  { route: 'giveaway', icon: CalendarClock },
   { route: 'raceDirector', icon: Rocket, phase: 5 },
   { route: 'hangar', icon: Warehouse, phase: 5 },
   { route: 'prizes', icon: Trophy, phase: 3 },

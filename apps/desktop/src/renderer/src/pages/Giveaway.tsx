@@ -1,0 +1,382 @@
+import { useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  CheckCircle2,
+  Circle,
+  Copy,
+  FlaskConical,
+  KeyRound,
+  Lock,
+  Radio,
+  Send,
+  ShieldCheck,
+  Trophy,
+} from 'lucide-react';
+import { Panel } from '../components/Panel';
+import { useAction, useApi } from '../lib/useApi';
+import { useUi } from '../lib/store';
+import { dateTime, num, pct } from '../lib/format';
+import type { GiveawayStatusDto } from '../../../shared/ipc';
+import i18n from '../i18n';
+
+function wait(ms: number): string {
+  const t = i18n.t.bind(i18n);
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  if (s < 60) return t('giveaway.seconds', { s });
+  if (s < 86_400) return t('giveaway.minutes', { m: Math.floor(s / 60), s: s % 60 });
+  return dateTime(Date.now() + ms);
+}
+
+function CopyBox({ label, text, rows = 3 }: { label: string; text: string; rows?: number }) {
+  const { t } = useTranslation();
+  const toast = useUi((s) => s.toast);
+  return (
+    <div className="mt-3">
+      <div className="mb-1 flex items-center gap-2 text-[11.5px] uppercase tracking-[0.12em] text-ink-dim">
+        {label}
+        <button
+          type="button"
+          className="ml-auto flex items-center gap-1 rounded border border-cyan/30 px-2 py-0.5 text-[11px] normal-case tracking-normal text-cyan hover:bg-cyan/10"
+          onClick={() =>
+            navigator.clipboard.writeText(text).then(() => toast('ok', t('giveaway.copied')))
+          }
+        >
+          <Copy size={12} /> {t('giveaway.copy')}
+        </button>
+      </div>
+      <textarea
+        readOnly
+        rows={rows}
+        value={text}
+        className="qr-input qr-num resize-none text-[11.5px] leading-snug"
+      />
+    </div>
+  );
+}
+
+function Step({
+  n,
+  title,
+  help,
+  done,
+  active,
+  children,
+}: {
+  n: number;
+  title: string;
+  help: string;
+  done: boolean;
+  active: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Panel className={active ? 'border-cyan/40' : done ? '' : 'opacity-60'}>
+      <div className="flex items-start gap-3">
+        {done ? (
+          <CheckCircle2 className="mt-0.5 shrink-0 text-ok" size={20} />
+        ) : (
+          <Circle
+            className={`mt-0.5 shrink-0 ${active ? 'text-cyan' : 'text-ink-faint'}`}
+            size={20}
+          />
+        )}
+        <div className="min-w-0 flex-1">
+          <h2 className="qr-title text-[13px] font-bold" data-step={n}>
+            {title}
+          </h2>
+          <p className="mt-1 text-[12.5px] text-ink-dim">{help}</p>
+          <div className="mt-3">{children}</div>
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+export function Giveaway() {
+  const { t } = useTranslation();
+  const act = useAction();
+  const { data: st } = useApi<GiveawayStatusDto>('giveaway.status', {}, { pollMs: 3_000 });
+  const [manifestUrl, setManifestUrl] = useState('');
+  const [snapshotUrl, setSnapshotUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  if (!st) return <p className="text-ink-faint">{t('app.loading')}</p>;
+  const s = st.season;
+  const c = st.commitment;
+  const now = st.now;
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    try {
+      await fn();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const demoButton =
+    st.mode === 'demo' ? (
+      <button
+        type="button"
+        className="qr-btn qr-btn-violet"
+        disabled={busy}
+        onClick={() => run(() => act('demo.quickSeason', {}))}
+      >
+        <FlaskConical size={16} /> {t('giveaway.demoQuick')}
+      </button>
+    ) : null;
+
+  if (!s || s.state === 'CANCELLED') {
+    return (
+      <Panel title={t('giveaway.title')} subtitle={t('giveaway.intro')} action={demoButton}>
+        <p className="text-[13px] text-ink-dim">{t('giveaway.noSeason')}</p>
+        {st.mode === 'demo' && (
+          <p className="mt-2 text-[12px] text-ink-faint">{t('giveaway.demoHint')}</p>
+        )}
+      </Panel>
+    );
+  }
+
+  const release = c?.roundReleaseUnixMs ?? Infinity;
+  const committed = !!c;
+  const locked = !!st.snapshot;
+  const published = [
+    'DRAW_COMMITTED',
+    'DRAW_FINALIZED',
+    'RACING',
+    'WINNER_REVEALED',
+    'PRIZE_PENDING',
+    'COMPLETED',
+  ].includes(s.state);
+  const finalized = !!st.result;
+  const tooLate = committed && !published && now >= release;
+  const paid = c
+    ? [
+        c.paidAdvantages.loyaltyBonusTickets && 'QP de lealtad → tickets',
+        c.paidAdvantages.quizShield && 'escudo QUIZ!',
+      ].filter(Boolean)
+    : [];
+  const chatText = c
+    ? `QUANTUM RACE · ${c.drawId} · SHA-256: ${c.commitment} · drand quicknet #${c.round} (${dateTime(c.roundReleaseUnixMs)}) · ${manifestUrl || '<manifiesto>'}`
+    : '';
+
+  return (
+    <div className="mx-auto grid max-w-5xl gap-5">
+      <Panel
+        title={`${t('giveaway.title')} · ${s.name}`}
+        subtitle={t('giveaway.intro')}
+        action={demoButton}
+      >
+        <div className="flex flex-wrap gap-x-6 gap-y-1 text-[13px] text-ink-dim">
+          <span>
+            {t('tickets.state')}:{' '}
+            <span className="text-cyan">{t(`tickets.states.${s.state}`)}</span>
+          </span>
+          <span>{t('giveaway.cutoff', { at: dateTime(s.closesAt) })}</span>
+          {s.prizeSummary && <span className="text-warn">{s.prizeSummary}</span>}
+        </div>
+        {tooLate && (
+          <p className="mt-3 rounded border border-crit/50 bg-crit/10 px-3 py-2 text-[13px] text-crit">
+            {t('giveaway.tooLate')}
+          </p>
+        )}
+      </Panel>
+
+      <Step
+        n={1}
+        title={t('giveaway.step1')}
+        help={t('giveaway.step1Help')}
+        done={committed}
+        active={!committed && s.state === 'OPEN'}
+      >
+        {!committed ? (
+          <button
+            type="button"
+            className="qr-btn"
+            disabled={busy || s.state !== 'OPEN' || now >= s.closesAt}
+            onClick={() => run(() => act('giveaway.precommit', { seasonId: s.id }))}
+          >
+            <KeyRound size={16} /> {t('giveaway.precommit')}
+          </button>
+        ) : (
+          <>
+            <div className="grid grid-cols-[180px_1fr] gap-y-1 text-[13px]">
+              <span className="text-ink-dim">{t('giveaway.drawId')}</span>
+              <span className="qr-num">{c.drawId}</span>
+              <span className="text-ink-dim">{t('giveaway.commitment')}</span>
+              <span className="qr-num break-all text-cyan">{c.commitment}</span>
+              <span className="text-ink-dim">{t('giveaway.round')}</span>
+              <span className="qr-num">
+                #{c.round} · {t('giveaway.roundAt', { at: dateTime(c.roundReleaseUnixMs) })}
+              </span>
+            </div>
+            <p className={`mt-2 text-[12.5px] ${paid.length ? 'text-warn' : 'text-ink-faint'}`}>
+              {paid.length
+                ? t('giveaway.paidOn', { list: paid.join(', ') })
+                : t('giveaway.paidOff')}
+            </p>
+            <CopyBox label={t('giveaway.chatText')} text={chatText} rows={2} />
+            <CopyBox
+              label={t('giveaway.manifest')}
+              text={JSON.stringify(JSON.parse(c.manifestJson), null, 2)}
+              rows={6}
+            />
+          </>
+        )}
+      </Step>
+
+      <Step
+        n={2}
+        title={t('giveaway.step2')}
+        help={t('giveaway.step2Help')}
+        done={locked}
+        active={committed && !locked}
+      >
+        {!locked ? (
+          now < s.closesAt ? (
+            <p className="text-[12.5px] text-ink-faint">
+              {t('giveaway.waitCutoff', { in: wait(s.closesAt - now) })}
+            </p>
+          ) : (
+            <button
+              type="button"
+              className="qr-btn qr-btn-violet"
+              disabled={busy || !committed || tooLate}
+              onClick={() => run(() => act('season.lock', { seasonId: s.id }))}
+            >
+              <Lock size={16} /> {t('giveaway.lock')}
+            </button>
+          )
+        ) : (
+          <>
+            <div className="text-[13px]">
+              <span className="text-ink-dim">{t('giveaway.snapshotHash')}: </span>
+              <span className="qr-num break-all text-cyan">{st.snapshot!.hash}</span>
+            </div>
+            <p className="mt-1 text-[12.5px] text-ink-dim">
+              {t('giveaway.snapshotTotals', {
+                participants: num(st.snapshot!.participants),
+                total: st.snapshot!.total,
+              })}
+            </p>
+            <CopyBox label={t('giveaway.snapshotText')} text={st.snapshot!.text} rows={6} />
+          </>
+        )}
+      </Step>
+
+      <Step
+        n={3}
+        title={t('giveaway.step3')}
+        help={t('giveaway.step3Help')}
+        done={published}
+        active={locked && !published}
+      >
+        {!published ? (
+          <div className="grid gap-2">
+            <input
+              className="qr-input"
+              placeholder={t('giveaway.manifestUrl')}
+              value={manifestUrl}
+              maxLength={500}
+              onChange={(e) => setManifestUrl(e.target.value.trim())}
+            />
+            <input
+              className="qr-input"
+              placeholder={t('giveaway.snapshotUrl')}
+              value={snapshotUrl}
+              maxLength={500}
+              onChange={(e) => setSnapshotUrl(e.target.value.trim())}
+            />
+            <div>
+              <button
+                type="button"
+                className="qr-btn"
+                disabled={
+                  busy ||
+                  !locked ||
+                  tooLate ||
+                  !manifestUrl.startsWith('https://') ||
+                  !snapshotUrl.startsWith('https://')
+                }
+                onClick={() =>
+                  run(() =>
+                    act('giveaway.confirmPublications', {
+                      seasonId: s.id,
+                      manifestUrl,
+                      snapshotUrl,
+                    }),
+                  )
+                }
+              >
+                <Send size={16} /> {t('giveaway.confirmPubs')}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <ul className="space-y-1 text-[12.5px]">
+            {st.publications.map((p) => (
+              <li key={p.kind} className="truncate">
+                <span className="text-ink-dim">{p.kind}: </span>
+                <span className="qr-num text-cyan">{p.url}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Step>
+
+      <Step
+        n={4}
+        title={t('giveaway.step4')}
+        help={t('giveaway.step4Help')}
+        done={finalized}
+        active={published && !finalized}
+      >
+        {!finalized ? (
+          published && now < release ? (
+            <p className="flex items-center gap-2 text-[13px] text-cyan">
+              <Radio size={16} className="qr-pulse" />{' '}
+              {t('giveaway.waitRound', { in: wait(release - now) })}
+            </p>
+          ) : (
+            <button
+              type="button"
+              className="qr-btn"
+              disabled={busy || !published}
+              onClick={() => run(() => act('giveaway.finalize', { seasonId: s.id }))}
+            >
+              <ShieldCheck size={16} /> {t('giveaway.finalize')}
+            </button>
+          )
+        ) : (
+          <>
+            <div className="flex items-center gap-4 rounded-lg border border-warn/40 bg-warn/8 px-4 py-3">
+              <Trophy className="text-warn" size={28} />
+              <div>
+                <div className="text-[11px] uppercase tracking-[0.14em] text-ink-dim">
+                  {t('giveaway.winner')}
+                </div>
+                <div className="qr-title qr-glow text-[20px] font-bold text-cyan">
+                  {st.result!.winnerDisplayName}
+                </div>
+                <div className="qr-num text-[12.5px] text-ink-dim">
+                  {st.result!.winnerAlias} ·{' '}
+                  {t('giveaway.winnerTickets', {
+                    tickets: st.result!.winnerTickets,
+                    total: st.result!.totalTickets,
+                    p: pct(
+                      (
+                        (Number(st.result!.winnerTickets) * 10_000) /
+                        Number(st.result!.totalTickets) /
+                        100
+                      ).toFixed(2),
+                    ),
+                  })}
+                </div>
+              </div>
+            </div>
+            <CopyBox label={t('giveaway.envelope')} text={st.result!.envelopeJson} rows={8} />
+          </>
+        )}
+      </Step>
+    </div>
+  );
+}

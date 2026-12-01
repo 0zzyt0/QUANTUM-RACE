@@ -55,7 +55,9 @@ export function useAction() {
         const msg =
           e instanceof ApiError && e.message === 'PAID_ADVANTAGE_ACK_REQUIRED'
             ? t('settings.ackRequired')
-            : t(`errors.${code}`, { defaultValue: code });
+            : e instanceof ApiError && e.message === 'PAID_ADVANTAGE_FROZEN'
+              ? t('settings.paidFrozen')
+              : t(`errors.${code}`, { defaultValue: code });
         toast('error', msg);
         return null;
       }

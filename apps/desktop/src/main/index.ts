@@ -3,10 +3,12 @@ import {
   BrowserWindow,
   dialog,
   ipcMain,
+  safeStorage,
   session,
   shell,
   type IpcMainInvokeEvent,
 } from 'electron';
+import type { SeedVault } from '@quantum-race/giveaway-engine';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync } from 'node:fs';
@@ -70,6 +72,30 @@ function db() {
   return current.db;
 }
 
+/**
+ * Draw seeds are sealed with the OS credential store (Windows DPAPI via Electron
+ * safeStorage). Production refuses to commit if encryption is unavailable; the
+ * isolated demo database may fall back to an explicitly labelled plain encoding.
+ */
+const vault: SeedVault = {
+  seal(seed) {
+    if (safeStorage.isEncryptionAvailable())
+      return `ss1:${safeStorage.encryptString(seed.toString('hex')).toString('base64')}`;
+    if (current?.environment === 'demo') return `demo-plain:${seed.toString('hex')}`;
+    throw new DomainError(
+      'INTEGRITY_ERROR',
+      'OS encryption is unavailable: cannot protect the draw seed',
+    );
+  },
+  unseal(sealed) {
+    if (sealed.startsWith('ss1:'))
+      return Buffer.from(safeStorage.decryptString(Buffer.from(sealed.slice(4), 'base64')), 'hex');
+    if (sealed.startsWith('demo-plain:') && current?.environment === 'demo')
+      return Buffer.from(sealed.slice(11), 'hex');
+    throw new DomainError('INTEGRITY_ERROR', 'cannot unseal the draw seed');
+  },
+};
+
 // ---------------------------------------------------------------------------
 // Native confirmation for privilege-sensitive mutations (QR-025)
 // ---------------------------------------------------------------------------
@@ -111,6 +137,17 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
       return tr('confirm.demoReset');
     case 'config.save':
       return tr('confirm.paidAdvantage');
+    case 'demo.quickSeason':
+      return tr('confirm.demoQuickSeason');
+    case 'giveaway.precommit':
+      return tr('confirm.giveawayPrecommit');
+    case 'giveaway.confirmPublications':
+      return tr('confirm.giveawayPublications', {
+        manifest: String(p.manifestUrl),
+        snapshot: String(p.snapshotUrl),
+      });
+    case 'giveaway.finalize':
+      return tr('confirm.giveawayFinalize');
     default:
       return tr('confirm.title');
   }
@@ -181,6 +218,17 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'demo.seed': (p: { size: number; distribution: 'equal' | 'realistic' | 'whale' }) =>
     svc.demoSeed(db(), p.size, p.distribution, Date.now()),
   'demo.tick': (p: { count: number }) => svc.demoTicks(db(), p.count, Date.now()),
+  'demo.quickSeason': () => svc.demoQuickSeason(db(), Date.now()),
+  'giveaway.status': () => svc.giveawayStatus(db(), Date.now()),
+  'giveaway.precommit': (p: { seasonId: number }) =>
+    svc.giveawayOps.precommit(db(), vault, p.seasonId, Date.now()),
+  'giveaway.confirmPublications': (p: {
+    seasonId: number;
+    manifestUrl: string;
+    snapshotUrl: string;
+  }) => svc.giveawayOps.confirmPublications(db(), p, Date.now()),
+  'giveaway.finalize': (p: { seasonId: number }) =>
+    svc.giveawayOps.finalize(db(), vault, p.seasonId, Date.now),
   'demo.reset': async () => {
     if (current?.environment !== 'demo') throw new DomainError('DEMO_ONLY', 'demo only');
     current.close();
@@ -311,7 +359,10 @@ function createWindow() {
 app.whenReady().then(async () => {
   lang = app.getLocale().toLowerCase().startsWith('en') ? 'en' : 'es';
   // Deny every permission request (camera, mic, notifications, …).
-  session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
+  // Only clipboard writes are allowed (copy manifest / chat text buttons).
+  session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) =>
+    cb(perm === 'clipboard-sanitized-write'),
+  );
   await openMode(readMode());
   registerIpc();
   createWindow();

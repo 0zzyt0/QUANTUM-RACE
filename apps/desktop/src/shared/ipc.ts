@@ -57,6 +57,15 @@ export const ipcRequests = {
   }),
   'demo.tick': z.object({ count: z.number().int().min(1).max(50).default(1) }),
   'demo.reset': z.object({}),
+  'demo.quickSeason': z.object({}),
+  'giveaway.status': z.object({}),
+  'giveaway.precommit': z.object({ seasonId: z.number().int().positive() }),
+  'giveaway.confirmPublications': z.object({
+    seasonId: z.number().int().positive(),
+    manifestUrl: z.string().url().max(500),
+    snapshotUrl: z.string().url().max(500),
+  }),
+  'giveaway.finalize': z.object({ seasonId: z.number().int().positive() }),
 } as const;
 
 export type IpcMethod = keyof typeof ipcRequests;
@@ -150,6 +159,33 @@ export interface AuditRow {
   payloadJson: string;
   createdAt: number;
   hash: string;
+}
+
+export interface GiveawayStatusDto {
+  now: number;
+  mode: 'production' | 'demo';
+  season: SeasonDto | null;
+  commitment: {
+    drawId: string;
+    commitment: string;
+    round: string;
+    roundReleaseUnixMs: number;
+    cutoffUnixMs: number;
+    manifestJson: string;
+    manifestHash: string;
+    paidAdvantages: { loyaltyBonusTickets: boolean; quizShield: boolean };
+  } | null;
+  snapshot: { hash: string; total: string; participants: number; text: string } | null;
+  publications: Array<{ kind: string; url: string }>;
+  result: {
+    winnerAlias: string;
+    winnerDisplayName: string;
+    winnerTickets: string;
+    totalTickets: string;
+    index: string;
+    counter: string;
+    envelopeJson: string;
+  } | null;
 }
 
 export interface QuantumApi {

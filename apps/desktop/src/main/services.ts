@@ -30,15 +30,29 @@ import {
   createSeason,
   formatProbability,
   getOpenSeason,
-  lockEntries,
   monthlySeasonWindow,
   openSeason,
   seasonStandings,
   getSeason,
 } from '@quantum-race/ticket-engine';
 import { seedDemoFleet, simulateTick } from '@quantum-race/simulator';
+import {
+  confirmPublications,
+  fetchVerifiedBeacon,
+  finalizeDraw,
+  getCommitment,
+  getOfficialResult,
+  getSnapshot,
+  lockWithSnapshot,
+  precommitDraw,
+  roundReleaseUnixMs,
+  type FetchLike,
+  type SeedVault,
+} from '@quantum-race/giveaway-engine';
+import { giveawayPublications, assertDemo } from '@quantum-race/database';
 import type {
   AuditRow,
+  GiveawayStatusDto,
   DashboardDto,
   QpTxRow,
   SeasonDto,
@@ -304,7 +318,11 @@ export function createMonthly(db: Db, prizeSummary: string | undefined, now: num
 
 export const seasonOps = {
   open: (db: Db, id: number, now: number) => toSeasonDto(openSeason(db, id, ADMIN, now)),
-  lock: (db: Db, id: number, now: number) => toSeasonDto(lockEntries(db, id, ADMIN, now)),
+  // Official lock = reconcile + freeze + immutable draw snapshot (requires the precommitment).
+  lock: (db: Db, id: number, now: number) => {
+    lockWithSnapshot(db, { seasonId: id, actor: ADMIN, at: now });
+    return toSeasonDto(getSeason(db, id));
+  },
   cancel: (db: Db, id: number, reason: string, now: number) =>
     toSeasonDto(cancelSeason(db, id, ADMIN, reason, now)),
 };
@@ -368,6 +386,14 @@ export function saveRules(
   if (enabling && !acknowledgePaidAdvantage) {
     throw new DomainError('INVALID_ARGUMENT', 'PAID_ADVANTAGE_ACK_REQUIRED');
   }
+  // Once a draw is committed, the disclosed payment-linked switches cannot change for that season.
+  const toggled =
+    parsed.tickets.loyaltyBonus.enabled !== current.tickets.loyaltyBonus.enabled ||
+    parsed.quiz.subscriberShieldEnabled !== current.quiz.subscriberShieldEnabled;
+  const open = getOpenSeason(db);
+  if (toggled && open && getCommitment(db, open.id)) {
+    throw new DomainError('INVALID_ARGUMENT', 'PAID_ADVANTAGE_FROZEN');
+  }
   const { version: _v, ...rest } = parsed;
   return saveConfig(db, rest, ADMIN, now);
 }
@@ -407,4 +433,131 @@ export function demoTicks(db: Db, count: number, now: number) {
     presence += r.presenceAwards;
   }
   return { ticks: count, presenceAwards: presence };
+}
+
+// ---------------------------------------------------------------------------
+// Monthly giveaway (ADR-0005 v1, QR-005)
+// ---------------------------------------------------------------------------
+
+export function giveawayStatus(db: Db, now: number): GiveawayStatusDto {
+  const season = resolveSeason(db);
+  const c = season ? getCommitment(db, season.id) : null;
+  const snap = season ? getSnapshot(db, season.id) : null;
+  const result = season ? getOfficialResult(db, season.id) : null;
+  const manifest = c
+    ? (JSON.parse(c.manifestJson) as {
+        paidAdvantages: { loyaltyBonusTickets: boolean; quizShield: boolean };
+      })
+    : null;
+  const winner = result
+    ? (db
+        .select({ n: users.displayName })
+        .from(users)
+        .where(eq(users.id, result.winnerUserId))
+        .get()?.n ?? '')
+    : '';
+  return {
+    now,
+    mode: getEnvironment(db),
+    season: toSeasonDto(season),
+    commitment:
+      c && manifest
+        ? {
+            drawId: c.drawId,
+            commitment: c.commitment,
+            round: c.targetRound,
+            roundReleaseUnixMs: Number(roundReleaseUnixMs(BigInt(c.targetRound))),
+            cutoffUnixMs: c.cutoffUnixMs,
+            manifestJson: c.manifestJson,
+            manifestHash: c.manifestHash,
+            paidAdvantages: manifest.paidAdvantages,
+          }
+        : null,
+    snapshot: snap
+      ? {
+          hash: snap.snapshotHash,
+          total: snap.totalTickets,
+          participants: snap.participantCount,
+          text: snap.snapshotText,
+        }
+      : null,
+    publications: c
+      ? db
+          .select({ kind: giveawayPublications.kind, url: giveawayPublications.url })
+          .from(giveawayPublications)
+          .where(eq(giveawayPublications.drawId, c.drawId))
+          .all()
+      : [],
+    result: result
+      ? {
+          winnerAlias: result.winnerAlias,
+          winnerDisplayName: winner,
+          winnerTickets: result.winnerWeight,
+          totalTickets: result.totalTickets,
+          index: result.index,
+          counter: result.counter,
+          envelopeJson: result.envelopeJson,
+        }
+      : null,
+  };
+}
+
+export const giveawayOps = {
+  precommit: (db: Db, vault: SeedVault, seasonId: number, now: number) => {
+    precommitDraw(db, vault, { seasonId, actor: ADMIN, at: now });
+    return giveawayStatus(db, now);
+  },
+  confirmPublications: (
+    db: Db,
+    p: { seasonId: number; manifestUrl: string; snapshotUrl: string },
+    now: number,
+  ) => {
+    confirmPublications(db, { ...p, actor: ADMIN, at: now });
+    return giveawayStatus(db, now);
+  },
+  finalize: async (
+    db: Db,
+    vault: SeedVault,
+    seasonId: number,
+    now: () => number,
+    fetchImpl?: FetchLike,
+  ) => {
+    const c = getCommitment(db, seasonId);
+    if (!c) throw new DomainError('INVALID_STATE_TRANSITION', 'no commitment');
+    const existing = getOfficialResult(db, seasonId);
+    if (!existing) {
+      const beacon = await fetchVerifiedBeacon(BigInt(c.targetRound), fetchImpl);
+      finalizeDraw(db, vault, { seasonId, beacon, actor: ADMIN, at: now() });
+    }
+    return giveawayStatus(db, now());
+  },
+};
+
+/**
+ * DEMO ONLY: a short season (entries close in 90 s, draw ≈ 4 min) with a fresh
+ * 50-pilot fleet, so the whole official flow can be rehearsed with a REAL beacon.
+ */
+export function demoQuickSeason(db: Db, now: number) {
+  assertDemo(db);
+  const open = getOpenSeason(db);
+  if (open) cancelSeason(db, open.id, ADMIN, 'demo: replaced by a quick rehearsal season', now);
+  const config = getActiveConfig(db, now);
+  const s = createSeason(db, {
+    name: 'DEMO — ensayo rápido',
+    opensAt: now - 3_600_000,
+    closesAt: now + 90_000,
+    drawAt: now + 90_000,
+    timezone: config.timezone,
+    prizeSummary: 'DEMO — premio simulado',
+    actor: ADMIN,
+    at: now,
+  });
+  openSeason(db, s.id, ADMIN, now);
+  seedDemoFleet(db, {
+    size: 50,
+    distribution: 'realistic',
+    seed: randomInt(1, 2 ** 31 - 1),
+    at: now,
+  });
+  return toSeasonDto(getSeason(db, s.id));
 }

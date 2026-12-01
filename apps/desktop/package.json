@@ -24,6 +24,7 @@
     "@fontsource/jetbrains-mono": "^5.2.0",
     "@fontsource/orbitron": "^5.2.0",
     "@quantum-race/database": "workspace:*",
+    "@quantum-race/giveaway-engine": "workspace:*",
     "@quantum-race/quantum-economy": "workspace:*",
     "@quantum-race/shared": "workspace:*",
     "@quantum-race/simulator": "workspace:*",

@@ -62,6 +62,10 @@ export const SENSITIVE_METHODS: ReadonlySet<IpcMethod> = new Set<IpcMethod>([
   'qp.adjust',
   'tickets.adjust',
   'demo.reset',
+  'demo.quickSeason',
+  'giveaway.precommit',
+  'giveaway.confirmPublications',
+  'giveaway.finalize',
 ]);
 
 /** `config.save` is sensitive only when it turns ON a paid-advantage switch. */

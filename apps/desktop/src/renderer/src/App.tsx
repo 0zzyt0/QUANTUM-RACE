@@ -10,6 +10,7 @@ import { QuantumPoints } from './pages/QuantumPoints';
 import { Tickets } from './pages/Tickets';
 import { Audit } from './pages/Audit';
 import { Settings } from './pages/Settings';
+import { Giveaway } from './pages/Giveaway';
 import { Placeholder } from './pages/Placeholder';
 import { NAV } from './nav';
 import { useUi, type Route } from './lib/store';
@@ -31,6 +32,8 @@ function Page({ route }: { route: Route }) {
       return <Audit />;
     case 'settings':
       return <Settings />;
+    case 'giveaway':
+      return <Giveaway />;
     default:
       return <Placeholder route={route} phase={NAV.find((n) => n.route === route)?.phase ?? 9} />;
   }
