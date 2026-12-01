@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./config": "./src/config.ts",
-    "./types": "./src/types.ts"
+    "./types": "./src/types.ts",
+    "./prng": "./src/prng.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
