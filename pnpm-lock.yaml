@@ -185,6 +185,16 @@ importers:
         specifier: ^0.45.4
         version: 0.45.4(@types/better-sqlite3@7.6.13)(better-sqlite3@13.2.0)
 
+  packages/giveaway-verifier:
+    dependencies:
+      '@noble/curves':
+        specifier: 2.4.0
+        version: 2.4.0
+    devDependencies:
+      vite:
+        specifier: 8.4.0
+        version: 8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)
+
   packages/quantum-economy:
     dependencies:
       '@quantum-race/database':
