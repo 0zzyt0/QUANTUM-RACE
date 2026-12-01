@@ -61,7 +61,7 @@ jobs:
       - name: Checksums
         shell: pwsh
         run: |
-          Get-ChildItem apps/desktop/release -Recurse -Include *.exe | ForEach-Object {
+          Get-ChildItem apps/desktop/release/*/*.exe | ForEach-Object {
             "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
           } | Out-File -Encoding ascii apps/desktop/release/SHA256SUMS.txt
           Get-Content apps/desktop/release/SHA256SUMS.txt
@@ -69,6 +69,6 @@ jobs:
         with:
           name: quantum-race-windows-unsigned
           path: |
-            apps/desktop/release/**/*.exe
+            apps/desktop/release/*/*.exe
             apps/desktop/release/SHA256SUMS.txt
           retention-days: 14
