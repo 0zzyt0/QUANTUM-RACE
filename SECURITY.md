@@ -15,5 +15,6 @@ Only the latest release and `develop` receive fixes during alpha/beta.
 - **Local services:** the planned local API/overlay server binds to `127.0.0.1` only; integrations need authentication and replay protection; overlays are read-only and never receive unrevealed seeds.
 - **Untrusted input:** Twitch usernames, display names and chat messages are treated as untrusted (control characters stripped, length-bounded, never rendered as HTML).
 - **Integrity:** append-only ledgers and a hash-chained audit log. The chain is **tamper-evident, not tamper-proof**: someone with full control of the machine can rewrite the database. That is why draw commitments are also published externally (Twitch chat, Discord and GitHub).
+- **Draw seeds:** generated with `node:crypto`, stored sealed with Electron `safeStorage` (Windows DPAPI); never sent to the renderer, overlays or logs before the reveal.
 - **Randomness:** `Math.random()` is forbidden by lint. The official draw will use `node:crypto` plus a public drand round under a pre-published rule (Phase 3). A local-only commitment cannot fully prevent an operator from abandoning a draw; every committed, completed and cancelled draw stays visible in the public history.
 - **Privacy:** viewers are identified by Twitch id; public reports use salted aliases. No hidden fingerprinting, no scraping.

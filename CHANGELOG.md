@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added — QR-005 fair draw engine (ADR-0005 v1, owner-approved)
+
+- `@quantum-race/giveaway-engine`: canonical snapshot, SHA-256 commitment, quicknet round rule, BLS beacon verification, HMAC-SHA256 + rejection sampling selection, verification envelope.
+- Immutable draw tables with state-gated triggers; seed sealed with Electron safeStorage.
+- Monthly Giveaway page (commit → lock → publish → draw) with native confirmations; demo quick rehearsal; `pnpm rehearse:draw`.
+
 ### Fixed — QR-002 review (QR-022..QR-026)
 
 - Locked ticket balances can no longer be moved between seasons/users; season transitions and windows enforced by the database; lock reconciles balances with the ledger.

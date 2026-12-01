@@ -32,7 +32,7 @@
 | `simulator`       | Demo-only data generation                                                                                          | all of the above          |
 | `apps/desktop`    | Electron shell, IPC, UI                                                                                            | all of the above          |
 
-Planned packages (created when implemented, not before): `giveaway-engine`, `race-engine`, `twitch-sdk`, `quiz-connector`, `nova-connector`, `ui`, `apps/server`, `apps/overlay`, `tools/giveaway-verifier`.
+Planned packages (created when implemented, not before): `race-engine`, `twitch-sdk`, `quiz-connector`, `nova-connector`, `ui`, `apps/server`, `apps/overlay`, `tools/giveaway-verifier`.
 
 ## Invariants
 
