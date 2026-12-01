@@ -26,6 +26,8 @@
     "@quantum-race/database": "workspace:*",
     "@quantum-race/giveaway-engine": "workspace:*",
     "@quantum-race/quantum-economy": "workspace:*",
+    "@quantum-race/race-engine": "workspace:*",
+    "@quantum-race/race-renderer": "workspace:*",
     "@quantum-race/shared": "workspace:*",
     "@quantum-race/simulator": "workspace:*",
     "@quantum-race/ticket-engine": "workspace:*",
