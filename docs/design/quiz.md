@@ -1,0 +1,55 @@
+# STAR CITIZEN QUIZ! — Design (QR-015)
+
+Status: engine implemented (`packages/quiz-engine`), UI/chat/overlay pending. Owner decisions marked **[owner]**; proposed defaults marked **[default]** (configurable, owner can change).
+
+## 1. Concept
+
+A live elimination quiz played from Twitch chat. Every participant is a ship flying through an asteroid field; a wrong answer means the ship **crashes into an asteroid**. The last pilots standing take the podium and receive giveaway tickets. **[owner]**
+
+## 2. Question bank
+
+- Format: the owner's JSON v2.0 (`title, language, version, levels[], questions[]`), 4 levels — `FACIL` 100 pts, `MEDIA` 200, `DIFICIL` 350, `MUY_DIFICIL` 500 — 4 options A–D per question. **[owner]**
+- Validation: `validateBank()` (errors block use; warnings are editorial). CLI: `pnpm quiz:validate <bank.json>`.
+- **Privacy of answers:** the repository is public, so real banks are **never committed** (`.gitignore` blocks `star_citizen_quiz*.json|txt`, `*.quizbank.json`, `private/`). The bank is imported into the local database from the app (QR-023).
+- First validation of the owner's bank (2026-12-01): 320 questions, 80 per level, correct letters perfectly balanced (80 × A/B/C/D), **0 errors**, 1 warning: `SCQ-200` gives the answer away ("…contener el planeta Terra?" → "Terra").
+
+## 3. Game flow
+
+1. **LOBBY** — viewers type `!join` (alias `!unirse`) **[default]**. Minimum 3 players **[default]**.
+2. **QUESTION** — question + 4 shuffled options on screen; answer window **20 s** **[default]**. Viewers answer in chat with `A`, `B`, `C`, `D` (or `!a`…`!d`), case-insensitive.
+3. **REVEAL** — correct answer + explanation; crashed ships animate; shields flash.
+4. Repeat until the end condition → **FINISHED** → podium → tickets.
+
+Schedule **[default]**: 3 FACIL → 3 MEDIA → 3 DIFICIL → MUY_DIFICIL until the end. If a level runs out, the next harder level is used (then easier).
+
+## 4. Rules
+
+| Rule                             | Value                                                                                                                                                    |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Answers counted                  | Only the **first** valid answer per player per question; edits ignored; late answers ignored (window closes server-side).                                |
+| Wrong answer                     | Eliminated (ship crashes) **[owner]**                                                                                                                    |
+| No answer                        | Counts as wrong **[default]** — otherwise idle viewers would survive                                                                                     |
+| Subscriber shield                | One extra life per game for subscribers **[owner]**; implemented as a switch **OFF by default** (`EconomyConfig.quiz.subscriberShieldEnabled`, ADR-0002) |
+| Everyone fails the same question | Nobody is eliminated and no shield is spent **[default]**                                                                                                |
+| Scoring                          | Correct answer = question points; response time of correct answers accumulates for tie-breaks                                                            |
+| End                              | ≤ 1 pilot alive, or 25 questions played, or bank exhausted **[default]**                                                                                 |
+| Repeats                          | Questions used in previous sessions are excluded until the bank is exhausted (QR-023 stores history)                                                     |
+
+## 5. Podium and tickets
+
+Ranking: survivors first (score ↓, time ↑); then eliminated players by how long they lasted (eliminated later = better), then score ↓, time ↑; join order as final deterministic tie-break.
+
+Tickets: 1st **6**, 2nd **4**, 3rd **2** **[owner]**, awarded by `awardQuizPodium` from the server configuration (never from the client), once per quiz session (unique `quizId`), only while a giveaway season is OPEN.
+
+## 6. Fairness and audit
+
+- The engine is a pure state machine: no clock, no I/O. A **session seed** (from `node:crypto`) drives question choice and option shuffling and is stored, so any game can be replayed exactly.
+- Option order is shuffled per question, so memorising letters from the bank does not help.
+- Answers are timestamped by the app when the chat message arrives (EventSub `channel.chat.message`), not by the viewer.
+- Moderators cannot answer on behalf of others; the streamer can void a question (audited) if it was wrong.
+
+## 7. Pending tasks
+
+- **QR-022** Quiz control panel (start/next/void, live answer counts), chat integration (needs QR-011/QR-012), overlay with ships crashing into asteroids (needs QR-017 + race-engine assets).
+- **QR-023** Import the bank into SQLite (`quiz_questions`, `quiz_question_usage`), session persistence for crash recovery, history of used questions, CSV/JSON results import with preview (spec §13).
+- Editorial: fix `SCQ-200`; the bank's own notes recommend editorial review before real-prize games.

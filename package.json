@@ -22,12 +22,14 @@
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "db:generate": "pnpm --filter @quantum-race/database db:generate",
-    "check": "pnpm typecheck && pnpm lint && pnpm test"
+    "check": "pnpm typecheck && pnpm lint && pnpm test",
+    "quiz:validate": "tsx tools/quiz-bank-validator/validate.mts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@quantum-race/database": "workspace:*",
     "@quantum-race/quantum-economy": "workspace:*",
+    "@quantum-race/quiz-engine": "workspace:*",
     "@quantum-race/shared": "workspace:*",
     "@quantum-race/simulator": "workspace:*",
     "@quantum-race/ticket-engine": "workspace:*",
@@ -38,6 +40,7 @@
     "eslint-plugin-react-hooks": "^7.0.0",
     "globals": "^17.15.0",
     "prettier": "^3.6.0",
+    "tsx": "^4.23.0",
     "typescript": "5.9.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^5.1.2"

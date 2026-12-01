@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-01 by claude (task QR-001)_
+_Last updated: 2026-12-01 by claude (tasks QR-001, QR-015)_
 
 ## Current phase
 
@@ -16,6 +16,7 @@ _Last updated: 2026-12-01 by claude (task QR-001)_
 - `@quantum-race/simulator`: demo-only fleet seeding (10…1000, equal/realistic/whale, always one 1-ticket pilot) and live tick simulation.
 - `apps/desktop`: Electron 45 + React 19 + Tailwind 4; sandboxed CJS preload with one `invoke` function; single IPC channel with method allow-list, sender check and Zod validation; navigation denied; permissions denied; CSP. Pages: Command Center (live, 10 s refresh), Viewer Database, Quantum Points, Ticket Manager, Audit Logs, Settings (language, motion, data mode, economy rules, paid-advantage switches with acknowledgement). Other modules show their roadmap phase.
 - Locales `es` (default) and `en` with a parity test.
+- `@quantum-race/quiz-engine` (QR-015, branch `feature/claude/QR-015-quiz-engine`): bank schema/validator for the owner's JSON format, `pnpm quiz:validate`, deterministic elimination game (shuffled options, first-answer-only, answer window, shield switch, all-fail rule, podium tie-breaks). Design: `docs/design/quiz.md`.
 - CI workflow (Linux checks) and Windows build workflow (unsigned artifacts).
 
 ## Verified results (2026-12-01, Linux container)
@@ -28,9 +29,13 @@ _Last updated: 2026-12-01 by claude (task QR-001)_
 
 ## In progress / next
 
+- QR-015 quiz engine awaiting review; QR-022 (quiz UI/chat/overlay) and QR-023 (bank import + history) next on the quiz side.
+
 - QR-002 cross-review (ChatGPT), QR-003 Issues mirror, QR-004 draw spec ADR.
 
 ## Known issues / limitations
+
+- The owner's real quiz bank must stay out of the public repo (answers). Validated locally: 320 questions, 0 errors, 1 warning (SCQ-200).
 
 - Twitch status in the UI is static ("not connected") until Phase 4.
 - Light theme and dashboard widget rearranging not implemented (QR-019).
