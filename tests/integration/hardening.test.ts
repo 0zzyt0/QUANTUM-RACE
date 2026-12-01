@@ -3,7 +3,7 @@
  * Many of them use raw SQL on purpose: the database itself must refuse.
  */
 import { describe, expect, it } from 'vitest';
-import { MAX_EXACT_INT, exactSum, pilotAlias } from '@quantum-race/shared';
+import { MAX_EXACT_INT, exactSum } from '@quantum-race/shared';
 import { getSetting } from '@quantum-race/database';
 import { recordQp, upsertViewer, getQpBalance } from '@quantum-race/quantum-economy';
 import {
@@ -151,65 +151,31 @@ describe('QR-022 frozen ticket balances and season transitions', () => {
   });
 });
 
-describe('QR-023 unique, immutable public aliases', () => {
-  it('a collision is resolved by taking the next candidate', async () => {
+describe('QR-030 public names are Twitch logins (aliases removed)', () => {
+  it('the alias column and alias salt no longer exist', async () => {
     const { db } = await memoryDb();
-    viewer(db, 1); // creates the salt
-    const salt = getSetting<string>(db, 'alias_salt')!;
-    const newcomer = '555555';
-    const taken = pilotAlias(newcomer, salt, 0);
-    db.$client
-      .prepare(
-        "INSERT INTO users (twitch_user_id, login, display_name, alias, is_follower, created_at, updated_at) VALUES ('999', 'squatter', 'squatter', ?, 0, 0, 0)",
-      )
-      .run(taken);
-    const v = upsertViewer(
-      db,
-      { twitchUserId: newcomer, login: 'newcomer', displayName: 'Newcomer' },
-      T0,
-    );
-    expect(v.alias).toBe(pilotAlias(newcomer, salt, 1));
-    expect(v.alias).not.toBe(taken);
+    viewer(db, 1);
+    const cols = (
+      db.$client.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>
+    ).map((c) => c.name);
+    expect(cols).not.toContain('alias');
+    expect(getSetting(db, 'alias_salt')).toBeUndefined();
   });
 
-  it('the database refuses duplicate aliases and alias changes', async () => {
-    const { db } = await memoryDb();
-    const a = viewer(db, 1);
-    const b = viewer(db, 2);
-    expect(() =>
-      db.$client.prepare('UPDATE users SET alias = ? WHERE id = ?').run(a.alias, b.id),
-    ).toThrow();
-    expect(() =>
-      db.$client.prepare("UPDATE users SET alias = 'NOVA-000000' WHERE id = ?").run(a.id),
-    ).toThrow(/IMMUTABLE/);
-    expect(() =>
-      db.$client
-        .prepare(
-          "INSERT INTO users (twitch_user_id, login, display_name, alias, is_follower, created_at, updated_at) VALUES ('42', 'x', 'x', ?, 0, 0, 0)",
-        )
-        .run(a.alias),
-    ).toThrow(/UNIQUE/);
-  });
-
-  it('aliases stay stable when a viewer is updated, and 1000 pilots get 1000 distinct aliases', async () => {
+  it('the Twitch login follows renames, while the Twitch user id stays immutable', async () => {
     const { db } = await memoryDb('demo');
     const v = viewer(db, 1);
-    const again = upsertViewer(
+    const renamed = upsertViewer(
       db,
-      { twitchUserId: v.twitchUserId, login: 'renamed', displayName: 'Renamed' },
+      { twitchUserId: v.twitchUserId, login: 'NewName_2026', displayName: 'NewName_2026' },
       T0 + 1,
     );
-    expect(again.alias).toBe(v.alias);
-    seedDemoFleet(db, { size: 1000, distribution: 'equal', seed: 5, at: T0 });
-    const r = db.$client
-      .prepare('SELECT COUNT(*) AS n, COUNT(DISTINCT alias) AS d FROM users')
-      .get() as { n: number; d: number };
-    expect(r.d).toBe(r.n);
-    const bad = db.$client
-      .prepare(
-        "SELECT alias FROM users WHERE alias NOT GLOB '[A-Z]*-[0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z]'",
-      )
-      .all();
+    expect(renamed.login).toBe('newname_2026');
+    expect(() =>
+      db.$client.prepare("UPDATE users SET twitch_user_id = '1' WHERE id = ?").run(v.id),
+    ).toThrow(/IMMUTABLE/);
+    seedDemoFleet(db, { size: 200, distribution: 'equal', seed: 5, at: T0 });
+    const bad = db.$client.prepare("SELECT login FROM users WHERE login GLOB '*[^a-z0-9_]*'").all();
     expect(bad).toEqual([]);
   });
 });

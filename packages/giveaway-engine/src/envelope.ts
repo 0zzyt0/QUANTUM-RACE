@@ -1,5 +1,6 @@
 /**
- * Verification envelope JSON v1 (ADR-0005 §Verification envelope).
+ * Verification envelope JSON (ADR-0005 §Verification envelope; schema v2 per ADR-0007:
+ * participant names are Twitch logins).
  * This module BUILDS the envelope and self-checks it before publication. The
  * independent public verifier (QR-006) is a separate implementation by another agent.
  */
@@ -9,7 +10,7 @@ import { buildSnapshot, parseDecimal, parseHex, sha256 } from './canonical.js';
 import { draw } from './select.js';
 
 export interface EnvelopeV1 {
-  schemaVersion: '1';
+  schemaVersion: '2';
   algorithm: 'QR-DRAW-V1';
   drawId: string;
   commitment: string;
@@ -17,12 +18,12 @@ export interface EnvelopeV1 {
   cutoffUnixMs: string;
   scheduledDrawUnixMs: string;
   snapshotHash: string;
-  participants: Array<{ alias: string; weight: string }>;
+  participants: Array<{ name: string; weight: string }>;
   totalTickets: string;
   beacon: { chainHash: string; round: string; randomness: string; signature: string };
   counter: string;
   index: string;
-  winnerAlias: string;
+  winnerName: string;
 }
 
 /** Field order is fixed so the published JSON is byte-stable. */
@@ -36,7 +37,7 @@ export function serializeEnvelope(e: EnvelopeV1): string {
     cutoffUnixMs: e.cutoffUnixMs,
     scheduledDrawUnixMs: e.scheduledDrawUnixMs,
     snapshotHash: e.snapshotHash,
-    participants: e.participants.map((p) => ({ alias: p.alias, weight: p.weight })),
+    participants: e.participants.map((p) => ({ name: p.name, weight: p.weight })),
     totalTickets: e.totalTickets,
     beacon: {
       chainHash: e.beacon.chainHash,
@@ -46,7 +47,7 @@ export function serializeEnvelope(e: EnvelopeV1): string {
     },
     counter: e.counter,
     index: e.index,
-    winnerAlias: e.winnerAlias,
+    winnerName: e.winnerName,
   };
   return `${JSON.stringify(ordered, null, 2)}\n`;
 }
@@ -62,13 +63,13 @@ export function selfCheckEnvelope(e: EnvelopeV1): void {
   if (sha256(seed).toString('hex') !== e.commitment)
     throw new DomainError('INTEGRITY_ERROR', 'seed does not match commitment');
   const sorted = [...e.participants].sort((a, b) =>
-    Buffer.compare(Buffer.from(a.alias, 'ascii'), Buffer.from(b.alias, 'ascii')),
+    Buffer.compare(Buffer.from(a.name, 'ascii'), Buffer.from(b.name, 'ascii')),
   );
-  if (sorted.some((p, i) => p.alias !== e.participants[i]!.alias))
+  if (sorted.some((p, i) => p.name !== e.participants[i]!.name))
     throw new DomainError('INVALID_ARGUMENT', 'participants not sorted');
   const snap = buildSnapshot(
     e.drawId,
-    e.participants.map((p) => ({ alias: p.alias, weight: parseDecimal(p.weight, 'weight') })),
+    e.participants.map((p) => ({ name: p.name, weight: parseDecimal(p.weight, 'weight') })),
   );
   if (snap.hash.toString('hex') !== e.snapshotHash)
     throw new DomainError('INTEGRITY_ERROR', 'snapshot hash mismatch');
@@ -96,7 +97,7 @@ export function selfCheckEnvelope(e: EnvelopeV1): void {
   if (
     r.counter.toString() !== e.counter ||
     r.index.toString() !== e.index ||
-    r.winner.alias !== e.winnerAlias
+    r.winner.name !== e.winnerName
   ) {
     throw new DomainError('INTEGRITY_ERROR', 'counter/index/winner mismatch');
   }

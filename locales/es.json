@@ -109,7 +109,7 @@
     "total": "{{count}} pilotos",
     "col": {
       "pilot": "Piloto",
-      "alias": "Alias público",
+      "login": "Cuenta de Twitch",
       "twitchId": "ID de Twitch",
       "category": "Categoría",
       "giveawayQp": "QP sorteo",
@@ -309,7 +309,7 @@
     "waitCutoff": "Disponible al cierre de entradas ({{in}})",
     "snapshotHash": "Huella de la instantánea",
     "snapshotTotals": "{{participants}} pilotos · {{total}} tickets",
-    "snapshotText": "Instantánea (alias y tickets, publicar en GitHub y Discord)",
+    "snapshotText": "Instantánea (nombres de Twitch y tickets, publicar en GitHub y Discord)",
     "step3": "3 · Publicaciones",
     "step3Help": "Pega los enlaces públicos donde has publicado el manifiesto y la instantánea. Debe hacerse antes de que salga la ronda de drand.",
     "manifestUrl": "Enlace del manifiesto (https://…)",

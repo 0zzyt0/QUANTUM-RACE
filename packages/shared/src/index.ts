@@ -3,5 +3,4 @@ export * from './types.js';
 export * from './config.js';
 export * from './prng.js';
 export * from './time.js';
-export * from './alias.js';
 export * from './integers.js';

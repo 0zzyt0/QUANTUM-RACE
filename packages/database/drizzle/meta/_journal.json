@@ -33,14 +33,14 @@
     {
       "idx": 4,
       "version": "6",
-      "when": 1796155575280,
-      "tag": "0004_fair_draw_tables",
+      "when": 1796156594984,
+      "tag": "0004_twitch_names_and_fair_draw",
       "breakpoints": true
     },
     {
       "idx": 5,
       "version": "6",
-      "when": 1796155576062,
+      "when": 1796156601283,
       "tag": "0005_fair_draw_guards",
       "breakpoints": true
     }

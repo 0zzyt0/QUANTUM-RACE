@@ -103,7 +103,7 @@ export interface DashboardDto {
   season: SeasonDto | null;
   seasonTickets: number;
   seasonParticipants: number;
-  topPilots: Array<{ alias: string; displayName: string; tickets: number; probability: string }>;
+  topPilots: Array<{ login: string; displayName: string; tickets: number; probability: string }>;
   latestSubs: Array<{ displayName: string; tier: string; at: number }>;
   latestGifts: Array<{ displayName: string | null; quantity: number; at: number }>;
   latestQuiz: Array<{ displayName: string; position: number; tickets: number; at: number }>;
@@ -121,7 +121,6 @@ export interface ViewerRow {
   twitchUserId: string;
   login: string;
   displayName: string;
-  alias: string;
   category: string;
   giveawayQp: number;
   loyaltyQp: number;
@@ -133,7 +132,7 @@ export interface StandingsDto {
   totalTickets: number;
   rows: Array<{
     userId: number;
-    alias: string;
+    login: string;
     displayName: string;
     tickets: number;
     probability: string;
@@ -178,7 +177,8 @@ export interface GiveawayStatusDto {
   snapshot: { hash: string; total: string; participants: number; text: string } | null;
   publications: Array<{ kind: string; url: string }>;
   result: {
-    winnerAlias: string;
+    /** Twitch login (public name in the verification file). */
+    winnerLogin: string;
     winnerDisplayName: string;
     winnerTickets: string;
     totalTickets: string;

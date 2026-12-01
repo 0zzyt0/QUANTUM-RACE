@@ -198,7 +198,7 @@ export function getDashboard(db: Db, now: number): DashboardDto {
     seasonTickets: st.totalTickets,
     seasonParticipants: st.standings.length,
     topPilots: st.standings.slice(0, 8).map((s) => ({
-      alias: s.alias,
+      login: s.login,
       displayName: s.displayName,
       tickets: s.tickets,
       probability: formatProbability(s.tickets, st.totalTickets),
@@ -233,7 +233,7 @@ export function listViewers(
   ).n;
   const rows = db.$client
     .prepare(
-      `SELECT u.id, u.twitch_user_id AS twitchUserId, u.login, u.display_name AS displayName, u.alias,
+      `SELECT u.id, u.twitch_user_id AS twitchUserId, u.login, u.display_name AS displayName,
               CASE WHEN s.tier IS NOT NULL THEN s.tier WHEN u.is_follower THEN 'follower' ELSE 'regular' END AS category,
               COALESCE(b.giveaway_qp, 0) AS giveawayQp, COALESCE(b.loyalty_qp, 0) AS loyaltyQp,
               COALESCE(t.tickets, 0) AS tickets
@@ -490,7 +490,7 @@ export function giveawayStatus(db: Db, now: number): GiveawayStatusDto {
       : [],
     result: result
       ? {
-          winnerAlias: result.winnerAlias,
+          winnerLogin: result.winnerName,
           winnerDisplayName: winner,
           winnerTickets: result.winnerWeight,
           totalTickets: result.totalTickets,

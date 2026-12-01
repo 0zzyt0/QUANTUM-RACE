@@ -145,7 +145,7 @@ export function Tickets() {
                       <td className="qr-num text-ink-faint">{i + 1}</td>
                       <td>
                         <span className="font-medium">{r.displayName}</span>
-                        <span className="qr-num ml-2 text-[11px] text-ink-faint">{r.alias}</span>
+                        <span className="qr-num ml-2 text-[11px] text-ink-faint">@{r.login}</span>
                       </td>
                       <td className="qr-num text-right">{num(r.tickets)}</td>
                       <td>

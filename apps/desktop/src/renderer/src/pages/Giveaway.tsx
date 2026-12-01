@@ -358,7 +358,7 @@ export function Giveaway() {
                   {st.result!.winnerDisplayName}
                 </div>
                 <div className="qr-num text-[12.5px] text-ink-dim">
-                  {st.result!.winnerAlias} ·{' '}
+                  @{st.result!.winnerLogin} ·{' '}
                   {t('giveaway.winnerTickets', {
                     tickets: st.result!.winnerTickets,
                     total: st.result!.totalTickets,

@@ -30,8 +30,6 @@ export const users = sqliteTable(
     twitchUserId: text('twitch_user_id').notNull(),
     login: text('login').notNull(),
     displayName: text('display_name').notNull(),
-    /** Public alias for verification files and alias-mode overlays. UNIQUE and immutable (QR-023). */
-    alias: text('alias').notNull(),
     isFollower: integer('is_follower', { mode: 'boolean' }).notNull().default(false),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
@@ -40,7 +38,6 @@ export const users = sqliteTable(
   },
   (t) => [
     uniqueIndex('users_twitch_user_id_uq').on(t.twitchUserId),
-    uniqueIndex('users_alias_uq').on(t.alias),
     index('users_login_idx').on(t.login),
   ],
 );
@@ -340,19 +337,20 @@ export const giveawaySnapshots = sqliteTable(
   ],
 );
 
-/** Private alias → user mapping of a snapshot (never published). */
+/** Snapshot rows: public Twitch login + weight, and the private link to our user id. */
 export const giveawaySnapshotEntries = sqliteTable(
   'giveaway_snapshot_entries',
   {
     drawId: text('draw_id').notNull(),
-    alias: text('alias').notNull(),
+    /** Twitch login at lock time (the public participant name). */
+    name: text('name').notNull(),
     weight: integer('weight').notNull(),
     userId: integer('user_id')
       .notNull()
       .references(() => users.id),
   },
   (t) => [
-    primaryKey({ columns: [t.drawId, t.alias] }),
+    primaryKey({ columns: [t.drawId, t.name] }),
     uniqueIndex('giveaway_snapshot_entries_user_uq').on(t.drawId, t.userId),
   ],
 );
@@ -385,7 +383,7 @@ export const giveawayDraws = sqliteTable(
     signature: text('signature').notNull(),
     counter: text('counter').notNull(),
     selectedIndex: text('selected_index').notNull(),
-    winnerAlias: text('winner_alias').notNull(),
+    winnerName: text('winner_name').notNull(),
     winnerUserId: integer('winner_user_id')
       .notNull()
       .references(() => users.id),

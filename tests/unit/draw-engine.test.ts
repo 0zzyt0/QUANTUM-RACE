@@ -27,7 +27,7 @@ describe('shared ADR-0005 vectors (generated independently by ChatGPT in Python)
     expect(sha256(seed).toString('hex')).toBe(v.commitment);
     const snap = buildSnapshot(
       v.drawId,
-      v.weights.map((w, i) => ({ alias: `PILOT-${i + 1}`, weight: BigInt(w) })),
+      v.weights.map((w, i) => ({ name: `PILOT-${i + 1}`, weight: BigInt(w) })),
     );
     expect(snap.hash.toString('hex')).toBe(v.snapshotHash);
     const inputs = {
@@ -41,13 +41,13 @@ describe('shared ADR-0005 vectors (generated independently by ChatGPT in Python)
     expect(r.block.toString('hex')).toBe(v.block);
     expect(r.counter.toString()).toBe(v.counter);
     expect(r.index.toString()).toBe(v.index);
-    expect(r.winner.alias).toBe(v.winnerAlias);
+    expect(r.winner.name).toBe(v.winnerName);
   });
 
   it('snapshot bytes match the ADR example for vector-03', () => {
     const snap = buildSnapshot('vector-03', [
-      { alias: 'PILOT-1', weight: 1n },
-      { alias: 'PILOT-2', weight: 1n },
+      { name: 'PILOT-1', weight: 1n },
+      { name: 'PILOT-2', weight: 1n },
     ]);
     expect(snap.bytes.toString('utf8')).toBe('QR-SNAPSHOT-V1\nvector-03\nPILOT-1\t1\nPILOT-2\t1\n');
   });
@@ -70,11 +70,11 @@ describe('rejection sampling and interval lookup (ADR injectable-block cases)', 
   });
   it('weights 1,3,6 map indices to [lower, upper) intervals', () => {
     const rows = buildSnapshot('x', [
-      { alias: 'PILOT-1', weight: 1n },
-      { alias: 'PILOT-2', weight: 3n },
-      { alias: 'PILOT-3', weight: 6n },
+      { name: 'PILOT-1', weight: 1n },
+      { name: 'PILOT-2', weight: 3n },
+      { name: 'PILOT-3', weight: 6n },
     ]).rows;
-    expect([0n, 1n, 3n, 4n, 9n].map((i) => rowForIndex(rows, i).alias)).toEqual([
+    expect([0n, 1n, 3n, 4n, 9n].map((i) => rowForIndex(rows, i).name)).toEqual([
       'PILOT-1',
       'PILOT-2',
       'PILOT-2',
@@ -85,53 +85,55 @@ describe('rejection sampling and interval lookup (ADR injectable-block cases)', 
   });
   it('a one-ticket pilot owns exactly one index', () => {
     const rows = buildSnapshot('x', [
-      { alias: 'A', weight: 999n },
-      { alias: 'B', weight: 1n },
+      { name: 'A', weight: 999n },
+      { name: 'B', weight: 1n },
     ]).rows;
-    expect(rowForIndex(rows, 998n).alias).toBe('A');
-    expect(rowForIndex(rows, 999n).alias).toBe('B');
+    expect(rowForIndex(rows, 998n).name).toBe('A');
+    expect(rowForIndex(rows, 999n).name).toBe('B');
   });
 });
 
 describe('snapshot canonicalization', () => {
   it('is independent of source order and sorts by ASCII bytes', () => {
     const a = buildSnapshot('d', [
-      { alias: 'ORION-B', weight: 2n },
-      { alias: 'NOVA-1', weight: 1n },
-      { alias: 'ORION-A', weight: 3n },
+      { name: 'ORION-B', weight: 2n },
+      { name: 'NOVA-1', weight: 1n },
+      { name: 'ORION-A', weight: 3n },
     ]);
     const b = buildSnapshot('d', [
-      { alias: 'ORION-A', weight: 3n },
-      { alias: 'ORION-B', weight: 2n },
-      { alias: 'NOVA-1', weight: 1n },
+      { name: 'ORION-A', weight: 3n },
+      { name: 'ORION-B', weight: 2n },
+      { name: 'NOVA-1', weight: 1n },
     ]);
     expect(a.hash.equals(b.hash)).toBe(true);
-    expect(a.rows.map((r) => r.alias)).toEqual(['NOVA-1', 'ORION-A', 'ORION-B']);
+    expect(a.rows.map((r) => r.name)).toEqual(['NOVA-1', 'ORION-A', 'ORION-B']);
   });
   it.each([
     ['empty', []],
-    ['zero weight', [{ alias: 'A', weight: 0n }]],
-    ['negative weight', [{ alias: 'A', weight: -1n }]],
+    ['zero weight', [{ name: 'A', weight: 0n }]],
+    ['negative weight', [{ name: 'A', weight: -1n }]],
     [
-      'duplicate alias',
+      'duplicate name',
       [
-        { alias: 'A', weight: 1n },
-        { alias: 'A', weight: 2n },
+        { name: 'A', weight: 1n },
+        { name: 'A', weight: 2n },
       ],
     ],
-    ['lowercase alias', [{ alias: 'a', weight: 1n }]],
+    ['name with a space', [{ name: 'a b', weight: 1n }]],
+    ['name with a tab', [{ name: 'a\tb', weight: 1n }]],
+    ['non-ASCII name', [{ name: 'ñandú', weight: 1n }]],
     [
       'total over 2^63-1',
       [
-        { alias: 'A', weight: 9223372036854775807n },
-        { alias: 'B', weight: 1n },
+        { name: 'A', weight: 9223372036854775807n },
+        { name: 'B', weight: 1n },
       ],
     ],
   ])('rejects %s', (_n, rows) => {
-    expect(() => buildSnapshot('d', rows as Array<{ alias: string; weight: bigint }>)).toThrow();
+    expect(() => buildSnapshot('d', rows as Array<{ name: string; weight: bigint }>)).toThrow();
   });
   it('rejects invalid draw ids', () => {
-    expect(() => buildSnapshot('Bad_ID', [{ alias: 'A', weight: 1n }])).toThrow();
+    expect(() => buildSnapshot('Bad_ID', [{ name: 'A', weight: 1n }])).toThrow();
   });
 });
 
@@ -232,8 +234,8 @@ describe('beacon verification (real signed quicknet rounds)', () => {
 describe('determinism', () => {
   it('the same inputs always give the same block and winner', () => {
     const snap = buildSnapshot('d', [
-      { alias: 'A', weight: 5n },
-      { alias: 'B', weight: 7n },
+      { name: 'A', weight: 5n },
+      { name: 'B', weight: 7n },
     ]);
     const inputs = {
       seed: Buffer.alloc(32, 1),
@@ -255,7 +257,7 @@ describe('real rehearsal envelope (live quicknet round, demo data)', () => {
     expect(() => verifyBeacon(env.beacon, BigInt(env.beacon.round))).not.toThrow();
     const tampered = {
       ...env,
-      winnerAlias: env.participants.find((p) => p.alias !== env.winnerAlias)!.alias,
+      winnerName: env.participants.find((p) => p.name !== env.winnerName)!.name,
     };
     expect(() => selfCheckEnvelope(tampered as never)).toThrow(/winner/);
   });

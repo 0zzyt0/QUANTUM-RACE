@@ -109,7 +109,7 @@
     "total": "{{count}} pilots",
     "col": {
       "pilot": "Pilot",
-      "alias": "Public alias",
+      "login": "Twitch account",
       "twitchId": "Twitch ID",
       "category": "Category",
       "giveawayQp": "Giveaway QP",
@@ -309,7 +309,7 @@
     "waitCutoff": "Available when entries close ({{in}})",
     "snapshotHash": "Snapshot fingerprint",
     "snapshotTotals": "{{participants}} pilots · {{total}} tickets",
-    "snapshotText": "Snapshot (aliases and tickets, publish on GitHub and Discord)",
+    "snapshotText": "Snapshot (Twitch names and tickets, publish on GitHub and Discord)",
     "step3": "3 · Publications",
     "step3Help": "Paste the public links where you published the manifest and the snapshot. Must happen before the drand round is released.",
     "manifestUrl": "Manifest link (https://…)",

@@ -1,6 +1,6 @@
 {
   "source": "docs/adr/draw-v1-vectors.md (ChatGPT, QR-004, commit 2acc913) \u2014 shared fixture for QR-005 and QR-006",
-  "note": "Synthetic core-only vectors: beacon randomness = 32 bytes of 0xa5, round 123456, pinned quicknet chain hash. NOT signed drand proofs.",
+  "note": "Synthetic core-only vectors: beacon randomness = 32 bytes of 0xa5, round 123456, pinned quicknet chain hash. NOT signed drand proofs. Participant names PILOT-n (schema v2 field name: name / winnerName).",
   "chainHash": "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971",
   "round": "123456",
   "randomness": "a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
@@ -13,8 +13,8 @@
       "snapshotHash": "9c0a6ae53f5466d00578cd70ee2c8281b6997662fbbd233718a04a3a5dffcd17",
       "block": "7e268cb57ddc4a2020e443bc1ab7bf7cc70f26bfab97f7ee47b8094f68cafffb",
       "index": "0",
-      "winnerAlias": "PILOT-1",
-      "counter": "0"
+      "counter": "0",
+      "winnerName": "PILOT-1"
     },
     {
       "drawId": "vector-02",
@@ -24,8 +24,8 @@
       "snapshotHash": "49bca2a971dbf67c9e656dcace89a4749708b31f56898e1d7aef7daec61a46f3",
       "block": "904d5a9aaea281b77dce38849d00177fd2ca90b759504cb612a2cb92ce39768b",
       "index": "99",
-      "winnerAlias": "PILOT-2",
-      "counter": "0"
+      "counter": "0",
+      "winnerName": "PILOT-2"
     },
     {
       "drawId": "vector-03",
@@ -35,8 +35,8 @@
       "snapshotHash": "102798c6e99cae0d3414668c7ad979edc2864b5f6828924ec75c6b540550ab0a",
       "block": "1cf6613b177929c24c8d2a4568dbb6fbfdcb9e70a6f1aed8e170ec182cd85222",
       "index": "0",
-      "winnerAlias": "PILOT-1",
-      "counter": "0"
+      "counter": "0",
+      "winnerName": "PILOT-1"
     },
     {
       "drawId": "vector-04",
@@ -46,8 +46,8 @@
       "snapshotHash": "7d59e000a2ebc800ca31f8171c47b582ab442de9faafbaaad47c65e71ea3d758",
       "block": "836ff1e6639ac69dab4bdf34925041e9bdd2b4408eb4269d6308a4efe99da396",
       "index": "4",
-      "winnerAlias": "PILOT-3",
-      "counter": "0"
+      "counter": "0",
+      "winnerName": "PILOT-3"
     },
     {
       "drawId": "vector-05",
@@ -57,8 +57,8 @@
       "snapshotHash": "4716b0d9210c95e93f997f5df0dfd3d0fad447a440eb92f2c7913e9e27ab5ad4",
       "block": "e2d9fb6f9150918e5b7e0be5e00a3b881b0448b5b3acc52f346b23aa2387e7f3",
       "index": "3133671045",
-      "winnerAlias": "PILOT-1",
-      "counter": "0"
+      "counter": "0",
+      "winnerName": "PILOT-1"
     },
     {
       "drawId": "vector-06",
@@ -68,8 +68,8 @@
       "snapshotHash": "a945d5e8d6439e8ee400c2a3c2ace52baf04d281cd1d615eb1d3676fa5ab8fc9",
       "block": "c7f7a987074d639988aa2080c5e0e2aebb55c9bf417839f88d7e1260f0042e98",
       "index": "1697974450",
-      "winnerAlias": "PILOT-2",
-      "counter": "0"
+      "counter": "0",
+      "winnerName": "PILOT-2"
     },
     {
       "drawId": "vector-07",
@@ -79,8 +79,8 @@
       "snapshotHash": "dbbac8f0919f9aed84bf81a539f2da4e09a8d21efd70af52a0b00149a1cd704c",
       "block": "95b5a7cfb0be1d1a5749d6667e89d1f96dd1224fbcf310213b38e1503c7439f4",
       "index": "2",
-      "winnerAlias": "PILOT-2",
-      "counter": "0"
+      "counter": "0",
+      "winnerName": "PILOT-2"
     },
     {
       "drawId": "vector-08",
@@ -90,8 +90,8 @@
       "snapshotHash": "84916523cc85027e2d766d8149fae68ee5dcad40b59e6f8b907d776b17a446b6",
       "block": "12d9f485b0083027307aa7aa416e9d45c9a84e30a26098055a1db34e54a6f75f",
       "index": "999",
-      "winnerAlias": "PILOT-2",
-      "counter": "0"
+      "counter": "0",
+      "winnerName": "PILOT-2"
     },
     {
       "drawId": "vector-09",
@@ -101,8 +101,8 @@
       "snapshotHash": "5f4fc7eb1264bcdeb28936f188449c7fe34062bf2cafb9ec2ec227642e383e13",
       "block": "43709fe1c187d58bc5b8e0af9a679f315248b2e58c881a24fabe81802ad8b453",
       "index": "3",
-      "winnerAlias": "PILOT-4",
-      "counter": "0"
+      "counter": "0",
+      "winnerName": "PILOT-4"
     },
     {
       "drawId": "vector-10",
@@ -112,8 +112,8 @@
       "snapshotHash": "4c584aab35caf83aa4ceb796471293cd13712f38acf6b519ce9173b6aed960af",
       "block": "176dc30de8d5526eac2b527438e17a1ca3db3a803db16602b7f602bc1d9c4058",
       "index": "7766415762053367878",
-      "winnerAlias": "PILOT-1",
-      "counter": "0"
+      "counter": "0",
+      "winnerName": "PILOT-1"
     }
   ]
 }

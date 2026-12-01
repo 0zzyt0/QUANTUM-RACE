@@ -46,7 +46,7 @@ export function Viewers() {
             <thead>
               <tr>
                 <th>{t('viewers.col.pilot')}</th>
-                <th>{t('viewers.col.alias')}</th>
+                <th>{t('viewers.col.login')}</th>
                 <th>{t('viewers.col.twitchId')}</th>
                 <th>{t('viewers.col.category')}</th>
                 <th className="text-right">{t('viewers.col.giveawayQp')}</th>
@@ -58,7 +58,7 @@ export function Viewers() {
               {data.rows.map((v) => (
                 <tr key={v.id}>
                   <td className="font-medium">{v.displayName}</td>
-                  <td className="qr-num text-ink-dim">{v.alias}</td>
+                  <td className="qr-num text-ink-dim">{v.login}</td>
                   <td className="qr-num text-ink-faint">{v.twitchUserId}</td>
                   <td>
                     <span

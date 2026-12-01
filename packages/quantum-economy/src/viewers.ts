@@ -1,7 +1,6 @@
 import { eq } from 'drizzle-orm';
-import { DomainError, pilotAlias, type SubTier, type ViewerCategory } from '@quantum-race/shared';
-import { type Db, users, subscriptionStatus, getSetting, setSetting } from '@quantum-race/database';
-import { randomBytes } from 'node:crypto';
+import { DomainError, type SubTier, type ViewerCategory } from '@quantum-race/shared';
+import { type Db, users, subscriptionStatus } from '@quantum-race/database';
 
 export interface ViewerInput {
   twitchUserId: string;
@@ -12,29 +11,6 @@ export interface ViewerInput {
 
 const TWITCH_ID = /^[0-9]{1,20}$/;
 const LOGIN = /^[a-zA-Z0-9_]{1,25}$/;
-
-function aliasSalt(db: Db, at: number): string {
-  const existing = getSetting<string>(db, 'alias_salt');
-  if (existing) return existing;
-  const salt = randomBytes(16).toString('hex');
-  setSetting(db, 'alias_salt', salt, at);
-  return salt;
-}
-
-const MAX_ALIAS_ATTEMPTS = 32;
-
-/**
- * Allocate a UNIQUE public alias (QR-023): deterministic candidates per viewer,
- * first one not already taken wins. The UNIQUE index is the final guard.
- */
-export function allocateAlias(db: Db, twitchUserId: string, salt: string): string {
-  for (let attempt = 0; attempt < MAX_ALIAS_ATTEMPTS; attempt++) {
-    const candidate = pilotAlias(twitchUserId, salt, attempt);
-    const taken = db.select({ id: users.id }).from(users).where(eq(users.alias, candidate)).get();
-    if (!taken) return candidate;
-  }
-  throw new DomainError('INTEGRITY_ERROR', 'could not allocate a unique alias');
-}
 
 /** Create or update a viewer keyed by the permanent Twitch user id. */
 export function upsertViewer(db: Db, input: ViewerInput, at: number) {
@@ -66,8 +42,6 @@ export function upsertViewer(db: Db, input: ViewerInput, at: number) {
       twitchUserId: input.twitchUserId,
       login: input.login.toLowerCase(),
       displayName,
-      // The alias is assigned once and is immutable afterwards (DB trigger).
-      alias: allocateAlias(db, input.twitchUserId, aliasSalt(db, at)),
       isFollower: input.isFollower ?? false,
       createdAt: at,
       updatedAt: at,

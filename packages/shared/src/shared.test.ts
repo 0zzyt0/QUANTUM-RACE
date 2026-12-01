@@ -5,7 +5,6 @@ import {
   economyConfigSchema,
   localDayKey,
   localMonthBounds,
-  pilotAlias,
   zonedTimeToUtc,
 } from './index.js';
 
@@ -70,14 +69,5 @@ describe('economy config', () => {
     };
     bad.presence.giveawayQpPerMinute = 1.5;
     expect(() => economyConfigSchema.parse(bad)).toThrow();
-  });
-});
-
-describe('pilot aliases', () => {
-  it('are stable per salt and differ across salts', () => {
-    expect(pilotAlias('123', 's1')).toBe(pilotAlias('123', 's1'));
-    expect(pilotAlias('123', 's1')).toMatch(/^[A-Z]+-[0-9A-HJKMNP-TV-Z]{6}$/);
-    expect(pilotAlias('123', 's1', 1)).not.toBe(pilotAlias('123', 's1', 0));
-    expect(pilotAlias('123', 's1')).not.toBe(pilotAlias('123', 's2'));
   });
 });

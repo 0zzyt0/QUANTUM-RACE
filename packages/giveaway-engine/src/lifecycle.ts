@@ -27,7 +27,7 @@ import {
 } from '@quantum-race/database';
 import { getSeason, lockEntries } from '@quantum-race/ticket-engine';
 import { ALGORITHM, QUICKNET, SCHEMA_VERSION } from './constants.js';
-import { assertDrawId, buildSnapshot, sha256 } from './canonical.js';
+import { TWITCH_LOGIN_RE, assertDrawId, buildSnapshot, sha256 } from './canonical.js';
 import { roundReleaseUnixMs, targetRound, type VerifiedBeacon } from './beacon.js';
 import { draw } from './select.js';
 import { selfCheckEnvelope, serializeEnvelope, type EnvelopeV1 } from './envelope.js';
@@ -82,7 +82,7 @@ export function getCommitment(db: Db, seasonId: number) {
 }
 
 export interface Manifest {
-  schemaVersion: '1';
+  schemaVersion: '2';
   algorithm: 'QR-DRAW-V1';
   drawId: string;
   environment: string;
@@ -98,6 +98,8 @@ export interface Manifest {
   };
   prize: string | null;
   paidAdvantages: PaidAdvantages;
+  /** QR-030: participants are published under their Twitch login. */
+  participantIdentity: 'twitch-login';
   failurePolicy: string;
 }
 
@@ -144,6 +146,7 @@ export function precommitDraw(
       },
       prize: season.prizeSummary,
       paidAdvantages: paidAdvantagesDuring(t, season.opensAt, input.at + 1),
+      participantIdentity: 'twitch-login',
       failurePolicy: FAILURE_POLICY_V1,
     };
     const manifestJson = canonicalJson(manifest);
@@ -208,24 +211,39 @@ export function lockWithSnapshot(db: Db, input: { seasonId: number; actor: strin
 
     const rows = db.$client
       .prepare(
-        `SELECT u.alias AS alias, b.tickets AS weight, u.id AS userId
+        `SELECT u.login AS name, b.tickets AS weight, u.id AS userId
            FROM ticket_balances b JOIN users u ON u.id = b.user_id
           WHERE b.season_id = ? AND b.tickets > 0`,
       )
       .safeIntegers(true)
-      .all(input.seasonId) as Array<{ alias: string; weight: bigint; userId: bigint }>;
+      .all(input.seasonId) as Array<{ name: string; weight: bigint; userId: bigint }>;
     if (rows.length === 0)
       throw new DomainError('INVALID_ARGUMENT', 'no eligible tickets: cancel the season instead');
+    // Public name = Twitch login (QR-030). Two participants can only share a login if our
+    // stored names are stale after a Twitch rename: fail closed instead of guessing.
+    const logins = new Set<string>();
+    for (const r of rows) {
+      if (!TWITCH_LOGIN_RE.test(r.name)) {
+        throw new DomainError('INTEGRITY_ERROR', `invalid Twitch login "${r.name}"`);
+      }
+      if (logins.has(r.name)) {
+        throw new DomainError(
+          'INTEGRITY_ERROR',
+          `two participants share the Twitch login "${r.name}"; refresh viewer names before locking`,
+        );
+      }
+      logins.add(r.name);
+    }
     const snap = buildSnapshot(
       c.drawId,
-      rows.map((r) => ({ alias: r.alias, weight: r.weight })),
+      rows.map((r) => ({ name: r.name, weight: r.weight })),
     );
 
     for (const r of rows) {
       t.insert(giveawaySnapshotEntries)
         .values({
           drawId: c.drawId,
-          alias: r.alias,
+          name: r.name,
           weight: Number(r.weight),
           userId: Number(r.userId),
         })
@@ -345,7 +363,7 @@ export function confirmPublications(
 
 export interface OfficialResult {
   drawId: string;
-  winnerAlias: string;
+  winnerName: string;
   /** Private: never published. */
   winnerUserId: number;
   winnerWeight: string;
@@ -361,10 +379,10 @@ export function getOfficialResult(db: Db, seasonId: number): OfficialResult | nu
   const d = db.select().from(giveawayDraws).where(eq(giveawayDraws.seasonId, seasonId)).get();
   if (!d) return null;
   const envelope = JSON.parse(d.envelopeJson) as EnvelopeV1;
-  const w = envelope.participants.find((p) => p.alias === d.winnerAlias)!;
+  const w = envelope.participants.find((p) => p.name === d.winnerName)!;
   return {
     drawId: d.drawId,
-    winnerAlias: d.winnerAlias,
+    winnerName: d.winnerName,
     winnerUserId: d.winnerUserId,
     winnerWeight: w.weight,
     totalTickets: envelope.totalTickets,
@@ -417,7 +435,7 @@ export function finalizeDraw(
         .all();
       const snap = buildSnapshot(
         c.drawId,
-        entries.map((e) => ({ alias: e.alias, weight: BigInt(e.weight) })),
+        entries.map((e) => ({ name: e.name, weight: BigInt(e.weight) })),
       );
       if (
         snap.hash.toString('hex') !== snapRow.snapshotHash ||
@@ -445,16 +463,16 @@ export function finalizeDraw(
         cutoffUnixMs: String(c.cutoffUnixMs),
         scheduledDrawUnixMs: String(c.scheduledDrawUnixMs),
         snapshotHash: snap.hash.toString('hex'),
-        participants: snap.rows.map((x) => ({ alias: x.alias, weight: x.weight.toString() })),
+        participants: snap.rows.map((x) => ({ name: x.name, weight: x.weight.toString() })),
         totalTickets: snap.total.toString(),
         beacon: { ...input.beacon.proof },
         counter: r.counter.toString(),
         index: r.index.toString(),
-        winnerAlias: r.winner.alias,
+        winnerName: r.winner.name,
       };
       selfCheckEnvelope(envelope); // fail closed if anything is inconsistent
       const envelopeJson = serializeEnvelope(envelope);
-      const winnerUserId = entries.find((e) => e.alias === r.winner.alias)!.userId;
+      const winnerUserId = entries.find((e) => e.name === r.winner.name)!.userId;
 
       t.insert(giveawayDraws)
         .values({
@@ -465,7 +483,7 @@ export function finalizeDraw(
           signature: input.beacon.proof.signature,
           counter: r.counter.toString(),
           selectedIndex: r.index.toString(),
-          winnerAlias: r.winner.alias,
+          winnerName: r.winner.name,
           winnerUserId,
           envelopeJson,
           finalizedAt: input.at,
@@ -485,13 +503,13 @@ export function finalizeDraw(
           round: round.toString(),
           index: r.index.toString(),
           counter: r.counter.toString(),
-          winnerAlias: r.winner.alias,
+          winnerName: r.winner.name,
         },
         at: input.at,
       });
       return {
         drawId: c.drawId,
-        winnerAlias: r.winner.alias,
+        winnerName: r.winner.name,
         winnerUserId,
         winnerWeight: r.winner.weight.toString(),
         totalTickets: snap.total.toString(),

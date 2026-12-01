@@ -1,6 +1,6 @@
 {
-  "id": "18c8df94-da36-44b1-add0-d6b3b7db2970",
-  "prevId": "91eeea80-7266-40c5-ad7c-16116951ac93",
+  "id": "cc9f4b17-ebc0-47bd-bb4f-91d2dfdc4670",
+  "prevId": "e95587ca-7e4e-4acc-a99c-4c2f4a5bdfdd",
   "version": "6",
   "dialect": "sqlite",
   "tables": {
@@ -419,8 +419,8 @@
           "notNull": true,
           "autoincrement": false
         },
-        "winner_alias": {
-          "name": "winner_alias",
+        "winner_name": {
+          "name": "winner_name",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -674,8 +674,8 @@
           "notNull": true,
           "autoincrement": false
         },
-        "alias": {
-          "name": "alias",
+        "name": {
+          "name": "name",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -722,12 +722,12 @@
         }
       },
       "compositePrimaryKeys": {
-        "giveaway_snapshot_entries_draw_id_alias_pk": {
+        "giveaway_snapshot_entries_draw_id_name_pk": {
           "columns": [
             "draw_id",
-            "alias"
+            "name"
           ],
-          "name": "giveaway_snapshot_entries_draw_id_alias_pk"
+          "name": "giveaway_snapshot_entries_draw_id_name_pk"
         }
       },
       "uniqueConstraints": {},
@@ -1657,13 +1657,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "alias": {
-          "name": "alias",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
         "is_follower": {
           "name": "is_follower",
           "type": "integer",
@@ -1699,13 +1692,6 @@
           "name": "users_twitch_user_id_uq",
           "columns": [
             "twitch_user_id"
-          ],
-          "isUnique": true
-        },
-        "users_alias_uq": {
-          "name": "users_alias_uq",
-          "columns": [
-            "alias"
           ],
           "isUnique": true
         },

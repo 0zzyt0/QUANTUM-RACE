@@ -119,7 +119,7 @@ export function CommandCenter() {
         ) : (
           <ol className="space-y-1.5">
             {data.topPilots.map((p, i) => (
-              <li key={p.alias} className="flex items-center gap-3 text-[13.5px]">
+              <li key={p.login} className="flex items-center gap-3 text-[13.5px]">
                 <span className="qr-num w-5 text-ink-faint">{i + 1}</span>
                 <span className="truncate font-medium">{p.displayName}</span>
                 <span className="qr-num ml-auto text-ink-dim">{num(p.tickets)}</span>

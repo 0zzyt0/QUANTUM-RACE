@@ -394,7 +394,8 @@ export function awardQuizPodium(db: Db, config: EconomyConfig, input: QuizPodium
 
 export interface Standing {
   userId: number;
-  alias: string;
+  /** Twitch login (public participant name). */
+  login: string;
   displayName: string;
   tickets: number;
 }
@@ -408,7 +409,7 @@ export function seasonStandings(
     .select({
       userId: ticketBalances.userId,
       tickets: ticketBalances.tickets,
-      alias: users.alias,
+      login: users.login,
       displayName: users.displayName,
     })
     .from(ticketBalances)

@@ -1,222 +1,222 @@
 {
-  "schemaVersion": "1",
+  "schemaVersion": "2",
   "algorithm": "QR-DRAW-V1",
   "drawId": "qr-2026-12-s1-demo",
-  "commitment": "27a6fe02114e86724c0363461a35d23a3356e3e23b080ff22d4c8bd05e0b2972",
-  "seed": "15051e824c8c8720330d23b31992ed00e487c1cae0393d5951c6218b8ed123a4",
-  "cutoffUnixMs": "1796156042887",
-  "scheduledDrawUnixMs": "1796156042887",
-  "snapshotHash": "e31d8300a159b2472df1d7775532c481a8c5e712e8a128e4676dc458c9cf733f",
+  "commitment": "eb64a3361f07ff567bef5c7e1d35c901b3235bfa5fa34ceb8ff53f9eb1029f0d",
+  "seed": "c0f9c470ab9fcb4a6c4ce3fcbf56bcc3d1e3bd75ed9d16337158fe463af33942",
+  "cutoffUnixMs": "1796156752454",
+  "scheduledDrawUnixMs": "1796156752454",
+  "snapshotHash": "a9d4cd22db12ffaf6e73c43503eca917bf533429756ef6fa5e4d9011cbebf7eb",
   "participants": [
     {
-      "alias": "ALTAIR-81NJFB",
-      "weight": "1"
+      "name": "aegiscutlass42",
+      "weight": "10"
     },
     {
-      "alias": "ALTAIR-9VSC7A",
-      "weight": "11"
-    },
-    {
-      "alias": "ANTARES-6X4Z4M",
-      "weight": "1"
-    },
-    {
-      "alias": "ANTARES-91AGJ7",
-      "weight": "2"
-    },
-    {
-      "alias": "ANTARES-YMFFV9",
-      "weight": "5"
-    },
-    {
-      "alias": "CASTOR-P7AWH1",
-      "weight": "3"
-    },
-    {
-      "alias": "CYGNUS-59PN56",
-      "weight": "1"
-    },
-    {
-      "alias": "CYGNUS-K5X304",
-      "weight": "3"
-    },
-    {
-      "alias": "CYGNUS-KDDP14",
-      "weight": "2"
-    },
-    {
-      "alias": "CYGNUS-S35XYM",
-      "weight": "3"
-    },
-    {
-      "alias": "CYGNUS-ZFM5WN",
-      "weight": "3"
-    },
-    {
-      "alias": "DENEB-4GCR2W",
-      "weight": "2"
-    },
-    {
-      "alias": "DENEB-BKJCB8",
-      "weight": "1"
-    },
-    {
-      "alias": "DENEB-Q2FK92",
-      "weight": "12"
-    },
-    {
-      "alias": "DRACO-8TC8W7",
-      "weight": "1"
-    },
-    {
-      "alias": "DRACO-YKW04G",
-      "weight": "7"
-    },
-    {
-      "alias": "HYDRA-2ZPH9N",
-      "weight": "9"
-    },
-    {
-      "alias": "HYDRA-BED9FF",
-      "weight": "7"
-    },
-    {
-      "alias": "LYRA-4T3Y20",
-      "weight": "22"
-    },
-    {
-      "alias": "LYRA-8X1H4J",
-      "weight": "3"
-    },
-    {
-      "alias": "LYRA-9589E6",
-      "weight": "3"
-    },
-    {
-      "alias": "LYRA-DV3CNC",
-      "weight": "12"
-    },
-    {
-      "alias": "LYRA-V16QDA",
-      "weight": "2"
-    },
-    {
-      "alias": "LYRA-V3WZR5",
-      "weight": "3"
-    },
-    {
-      "alias": "LYRA-VSG4S2",
-      "weight": "5"
-    },
-    {
-      "alias": "LYRA-XQ57RJ",
-      "weight": "3"
-    },
-    {
-      "alias": "NOVA-QE25JN",
-      "weight": "1"
-    },
-    {
-      "alias": "NOVA-R1NR7C",
-      "weight": "3"
-    },
-    {
-      "alias": "ORION-8BK0F2",
-      "weight": "3"
-    },
-    {
-      "alias": "ORION-CF28YD",
-      "weight": "2"
-    },
-    {
-      "alias": "ORION-D4808F",
-      "weight": "5"
-    },
-    {
-      "alias": "ORION-H2YPQE",
-      "weight": "1"
-    },
-    {
-      "alias": "ORION-S9PBRK",
-      "weight": "3"
-    },
-    {
-      "alias": "PERSEUS-16EAEW",
-      "weight": "3"
-    },
-    {
-      "alias": "PERSEUS-HS9PXA",
+      "name": "aegisdrake20",
       "weight": "6"
     },
     {
-      "alias": "PERSEUS-X3C45R",
-      "weight": "2"
+      "name": "aegishunter8",
+      "weight": "3"
     },
     {
-      "alias": "PERSEUS-XFA698",
-      "weight": "2"
-    },
-    {
-      "alias": "PHOENIX-53M52X",
-      "weight": "11"
-    },
-    {
-      "alias": "PHOENIX-D62KJD",
-      "weight": "12"
-    },
-    {
-      "alias": "POLARIS-1M5HNV",
-      "weight": "12"
-    },
-    {
-      "alias": "POLARIS-2ZHK61",
-      "weight": "35"
-    },
-    {
-      "alias": "POLARIS-JNHGQ8",
-      "weight": "96"
-    },
-    {
-      "alias": "POLARIS-MWYEK7",
-      "weight": "2"
-    },
-    {
-      "alias": "RIGEL-10K1GK",
-      "weight": "8"
-    },
-    {
-      "alias": "RIGEL-BDWZZQ",
-      "weight": "5"
-    },
-    {
-      "alias": "RIGEL-GMKW1N",
+      "name": "astroaegis41",
       "weight": "9"
     },
     {
-      "alias": "SIRIUS-MRYDG8",
+      "name": "astropulsar12",
+      "weight": "3"
+    },
+    {
+      "name": "astrorider44",
+      "weight": "3"
+    },
+    {
+      "name": "astrosolar32",
+      "weight": "2"
+    },
+    {
+      "name": "cometnova0",
       "weight": "1"
     },
     {
-      "alias": "SIRIUS-SQ1XX6",
+      "name": "cometquantum13",
+      "weight": "2"
+    },
+    {
+      "name": "cutlassranger37",
+      "weight": "1"
+    },
+    {
+      "name": "drakedrake38",
+      "weight": "7"
+    },
+    {
+      "name": "drakegladius48",
+      "weight": "3"
+    },
+    {
+      "name": "drakequantum31",
+      "weight": "1"
+    },
+    {
+      "name": "gladiuscomet19",
+      "weight": "1"
+    },
+    {
+      "name": "gladiushornet4",
+      "weight": "2"
+    },
+    {
+      "name": "gladiusrider45",
+      "weight": "1"
+    },
+    {
+      "name": "gladiusrider46",
+      "weight": "1"
+    },
+    {
+      "name": "hornetaegis47",
+      "weight": "39"
+    },
+    {
+      "name": "hornetpilot21",
+      "weight": "36"
+    },
+    {
+      "name": "nebulaquantum11",
+      "weight": "5"
+    },
+    {
+      "name": "novacomet17",
+      "weight": "2"
+    },
+    {
+      "name": "novanova18",
+      "weight": "2"
+    },
+    {
+      "name": "novastar26",
+      "weight": "3"
+    },
+    {
+      "name": "orbitastro34",
       "weight": "8"
     },
     {
-      "alias": "VEGA-JV80RS",
+      "name": "orbitcutlass1",
+      "weight": "3"
+    },
+    {
+      "name": "orbitrider39",
+      "weight": "29"
+    },
+    {
+      "name": "orbitstar6",
+      "weight": "2"
+    },
+    {
+      "name": "pilothornet33",
+      "weight": "2"
+    },
+    {
+      "name": "pilotranger29",
+      "weight": "3"
+    },
+    {
+      "name": "pulsarastro5",
       "weight": "9"
     },
     {
-      "alias": "VEGA-KQ4MMN",
-      "weight": "24"
+      "name": "quantumcutlass14",
+      "weight": "1"
+    },
+    {
+      "name": "rangercomet9",
+      "weight": "2"
+    },
+    {
+      "name": "ridercutlass25",
+      "weight": "2"
+    },
+    {
+      "name": "riderhornet35",
+      "weight": "3"
+    },
+    {
+      "name": "riderhunter40",
+      "weight": "3"
+    },
+    {
+      "name": "solarstar23",
+      "weight": "3"
+    },
+    {
+      "name": "solarvoid3",
+      "weight": "3"
+    },
+    {
+      "name": "starcomet36",
+      "weight": "3"
+    },
+    {
+      "name": "starcutlass24",
+      "weight": "12"
+    },
+    {
+      "name": "starhornet7",
+      "weight": "16"
+    },
+    {
+      "name": "starquantum49",
+      "weight": "1"
+    },
+    {
+      "name": "starranger2",
+      "weight": "1"
+    },
+    {
+      "name": "vanguardhornet10",
+      "weight": "16"
+    },
+    {
+      "name": "vanguardhornet43",
+      "weight": "12"
+    },
+    {
+      "name": "vanguardhunter15",
+      "weight": "1"
+    },
+    {
+      "name": "vanguardpulsar28",
+      "weight": "3"
+    },
+    {
+      "name": "vanguardvoid16",
+      "weight": "3"
+    },
+    {
+      "name": "voidcutlass27",
+      "weight": "20"
+    },
+    {
+      "name": "voidnebula22",
+      "weight": "3"
+    },
+    {
+      "name": "voidvoid30",
+      "weight": "2"
     }
   ],
-  "totalTickets": "390",
+  "totalTickets": "309",
   "beacon": {
     "chainHash": "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971",
-    "round": "34450933",
-    "randomness": "fe40737f72f01571232d935de5828010f47cd90d882915a19ab9c5694ea3f62f",
-    "signature": "b3fd8bfae727ff7b7180dd0d13d4ef61a000acf7022f9973e3d0450fa3383aa5279e90aad611ed7e42725c4886f5e2b8"
+    "round": "34451170",
+    "randomness": "80c7f65c65776fab9bed05cbf0a383edbc6e4255e5092d1c9173b51e6c0f599a",
+    "signature": "b1ff62d0cffa264389dac0075962cb1eb19bd291927e49ab7e2ed9ad0a3891341b8e83ae9eb79bc1197aa4deeaa9786d"
   },
   "counter": "0",
-  "index": "231",
-  "winnerAlias": "POLARIS-JNHGQ8"
+  "index": "289",
+  "winnerName": "voidcutlass27"
 }

@@ -109,10 +109,10 @@ const again = finalizeDraw(db, vault, {
 });
 writeFileSync(join(dir, `${result.drawId}.verification.json`), result.envelopeJson);
 console.log(
-  `6. WINNER ${result.winnerAlias} (${result.winnerWeight}/${result.totalTickets} tickets), index ${result.index}, counter ${result.counter}`,
+  `6. WINNER ${result.winnerName} (${result.winnerWeight}/${result.totalTickets} tickets), index ${result.index}, counter ${result.counter}`,
 );
 console.log(
-  `   replay returns the same winner: ${again.winnerAlias === result.winnerAlias && again.replayed}`,
+  `   replay returns the same winner: ${again.winnerName === result.winnerName && again.replayed}`,
 );
 console.log(`   verification file: ${join(dir, `${result.drawId}.verification.json`)}`);
 close();

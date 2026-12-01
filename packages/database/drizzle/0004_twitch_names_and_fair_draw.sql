@@ -27,7 +27,7 @@ CREATE TABLE `giveaway_draws` (
 	`signature` text NOT NULL,
 	`counter` text NOT NULL,
 	`selected_index` text NOT NULL,
-	`winner_alias` text NOT NULL,
+	`winner_name` text NOT NULL,
 	`winner_user_id` integer NOT NULL,
 	`envelope_json` text NOT NULL,
 	`finalized_at` integer NOT NULL,
@@ -49,10 +49,10 @@ CREATE TABLE `giveaway_publications` (
 CREATE UNIQUE INDEX `giveaway_publications_kind_uq` ON `giveaway_publications` (`draw_id`,`kind`);--> statement-breakpoint
 CREATE TABLE `giveaway_snapshot_entries` (
 	`draw_id` text NOT NULL,
-	`alias` text NOT NULL,
+	`name` text NOT NULL,
 	`weight` integer NOT NULL,
 	`user_id` integer NOT NULL,
-	PRIMARY KEY(`draw_id`, `alias`),
+	PRIMARY KEY(`draw_id`, `name`),
 	FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE no action
 );
 --> statement-breakpoint
@@ -70,4 +70,10 @@ CREATE TABLE `giveaway_snapshots` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `giveaway_snapshots_season_uq` ON `giveaway_snapshots` (`season_id`);--> statement-breakpoint
-CREATE UNIQUE INDEX `giveaway_snapshots_draw_uq` ON `giveaway_snapshots` (`draw_id`);
+CREATE UNIQUE INDEX `giveaway_snapshots_draw_uq` ON `giveaway_snapshots` (`draw_id`);--> statement-breakpoint
+-- QR-030 (owner decision 2026-12-01): public aliases are removed entirely; the
+-- public participant name is the viewer's Twitch login.
+DROP TRIGGER IF EXISTS `users_alias_immutable`;--> statement-breakpoint
+DELETE FROM `application_settings` WHERE `key` = 'alias_salt';--> statement-breakpoint
+DROP INDEX `users_alias_uq`;--> statement-breakpoint
+ALTER TABLE `users` DROP COLUMN `alias`;

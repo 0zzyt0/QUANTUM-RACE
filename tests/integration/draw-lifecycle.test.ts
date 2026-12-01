@@ -116,8 +116,16 @@ describe('official draw lifecycle (ADR-0005 v1)', () => {
     expect(result.envelope.beacon.round).toBe('5000000');
     expect(result.envelope.commitment).toBe(c.commitment);
     expect(getSeason(db, seasonId).state).toBe('DRAW_FINALIZED');
-    // Public data never contains usernames or Twitch ids.
-    expect(result.envelopeJson).not.toMatch(/pilot\d|1000\d\d/i);
+    // QR-030: participants are published under their Twitch login; Twitch ids are never published.
+    expect(result.envelope.participants.map((p) => p.name)).toEqual([
+      'pilot1',
+      'pilot2',
+      'pilot3',
+      'pilot4',
+      'pilot5',
+    ]);
+    expect(result.envelopeJson).not.toMatch(/10000\d/);
+    expect(result.envelope.schemaVersion).toBe('2');
   });
 
   it('is idempotent: finalizing again (crash, refresh, replay) returns the SAME result', async () => {
@@ -130,7 +138,7 @@ describe('official draw lifecycle (ADR-0005 v1)', () => {
       at: RELEASE + 999_999,
     });
     expect(again.replayed).toBe(true);
-    expect(again.winnerAlias).toBe(result.winnerAlias);
+    expect(again.winnerName).toBe(result.winnerName);
     expect(again.envelopeJson).toBe(result.envelopeJson);
     expect(getOfficialResult(db, seasonId)!.index).toBe(result.index);
   });
@@ -139,7 +147,7 @@ describe('official draw lifecycle (ADR-0005 v1)', () => {
     const { db, seasonId } = await seasonWithEntries();
     fullRun(db, seasonId);
     for (const sql of [
-      "UPDATE giveaway_draws SET winner_alias = 'NOVA-000000'",
+      "UPDATE giveaway_draws SET winner_name = 'someone_else'",
       'DELETE FROM giveaway_draws',
       "UPDATE giveaway_commitments SET commitment = 'x'",
       'DELETE FROM giveaway_snapshot_entries',
@@ -243,12 +251,22 @@ describe('official draw lifecycle (ADR-0005 v1)', () => {
     ).toThrow(/does not match the published commitment/);
   });
 
+  it('refuses to lock when two participants share a Twitch login (stale names after a rename)', async () => {
+    const { db, seasonId } = await seasonWithEntries([2, 3]);
+    precommitDraw(db, vault, { seasonId, actor: 'owner', at: DURING });
+    db.$client.exec("UPDATE users SET login = 'pilot1' WHERE login = 'pilot2'");
+    expect(() => lockWithSnapshot(db, { seasonId, actor: 'owner', at: CUTOFF })).toThrow(
+      /share the Twitch login/,
+    );
+    expect(getSeason(db, seasonId).state).toBe('OPEN');
+  });
+
   it('draw records can only be written in the matching season state', async () => {
     const { db, seasonId } = await seasonWithEntries();
     const v = db.$client.prepare('SELECT id FROM users LIMIT 1').get() as { id: number };
     expect(() =>
       db.$client.exec(
-        `INSERT INTO giveaway_draws (season_id, draw_id, round, randomness, signature, counter, selected_index, winner_alias, winner_user_id, envelope_json, finalized_at) VALUES (${seasonId}, 'x', '1', 'r', 's', '0', '0', 'A', ${v.id}, '{}', 0)`,
+        `INSERT INTO giveaway_draws (season_id, draw_id, round, randomness, signature, counter, selected_index, winner_name, winner_user_id, envelope_json, finalized_at) VALUES (${seasonId}, 'x', '1', 'r', 's', '0', '0', 'A', ${v.id}, '{}', 0)`,
       ),
     ).toThrow(/DRAW_COMMITTED/);
   });
