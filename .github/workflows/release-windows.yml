@@ -26,7 +26,7 @@ jobs:
       - name: Checksums
         shell: pwsh
         run: |
-          Get-ChildItem apps/desktop/release -Recurse -Include *.exe | ForEach-Object {
+          Get-ChildItem apps/desktop/release/*/*.exe | ForEach-Object {
             "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
           } | Out-File -Encoding ascii SHA256SUMS.txt
       - name: Draft GitHub release (owner publishes manually)
@@ -38,5 +38,5 @@ jobs:
             Unsigned build — Windows SmartScreen will show a warning. Verify the SHA-256 checksums below.
             See CHANGELOG.md for changes.
           files: |
-            apps/desktop/release/**/*.exe
+            apps/desktop/release/*/*.exe
             SHA256SUMS.txt

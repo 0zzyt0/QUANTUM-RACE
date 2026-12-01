@@ -19,13 +19,16 @@ win:
       arch: [x64]
     - target: portable
       arch: [x64]
-  artifactName: QUANTUM-RACE-${version}-${arch}-${target}.${ext}
   # Unsigned until a valid code-signing certificate is configured (see docs/RELEASING.md).
-  signAndEditExecutable: false
+  # Version info and icon are still written into the .exe.
+  signExecutable: false
 nsis:
+  artifactName: QUANTUM-RACE-Setup-${version}-${arch}.${ext}
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   shortcutName: QUANTUM RACE
+portable:
+  artifactName: QUANTUM-RACE-Portable-${version}-${arch}.${ext}
 publish: null
