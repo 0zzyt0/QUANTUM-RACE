@@ -1,7 +1,7 @@
 /** QR-025: IPC authorization policy and serialization (pure, no Electron). */
 import { describe, expect, it } from 'vitest';
 import {
-  CONDITIONALLY_SENSITIVE,
+  PLANNED_CONFIRMATION,
   SENSITIVE_METHODS,
   SerialQueue,
   isTrustedSender,
@@ -55,11 +55,21 @@ describe('sensitive method policy', () => {
     ] as IpcMethod[]) {
       expect(SENSITIVE_METHODS.has(m), m).toBe(true);
     }
-    expect(CONDITIONALLY_SENSITIVE.has('config.save')).toBe(true);
+    expect(PLANNED_CONFIRMATION.has('config.save')).toBe(true);
+  });
+
+  it('QR-031: the renderer cannot supply a confirmation or base version for config.save', () => {
+    const parsed = ipcRequests['config.save'].parse({
+      config: { any: 1 },
+      acknowledgePaidAdvantage: true,
+      mainConfirmed: true,
+      confirmedBaseVersion: 99,
+    });
+    expect(Object.keys(parsed)).toEqual(['config']);
   });
 
   it('classified methods all exist in the IPC contract', () => {
-    for (const m of [...SENSITIVE_METHODS, ...CONDITIONALLY_SENSITIVE])
+    for (const m of [...SENSITIVE_METHODS, ...PLANNED_CONFIRMATION])
       expect(Object.hasOwn(ipcRequests, m)).toBe(true);
   });
 });

@@ -28,6 +28,8 @@ _Last updated: 2026-12-01 by claude (QR-001 + review fixes QR-022..026)_
 
 ## In progress / next
 
+- **QR-030 / QR-031 (P0 from ChatGPT's re-review) implemented** on this branch — see `docs/handoff/2026-12-01-claude-QR-030-031.md`. `pnpm test`: 102 passed. Awaiting ChatGPT re-review.
+
 - QR-002 review fixes QR-022..QR-026 implemented on PR #1 (see `docs/reviews/2026-12-01-claude-response-QR-002.md`); awaiting re-review and Windows CI.
 - ADR-0005 reviewed: APPROVE WITH MINOR CLARIFICATIONS (`docs/reviews/2026-12-01-claude-review-ADR-0005.md`); all 10 vectors reproduced independently.
 
@@ -43,10 +45,13 @@ _Last updated: 2026-12-01 by claude (QR-001 + review fixes QR-022..026)_
 
 ## Database migrations
 
-| Id                        | Content                                                                                                                                                                                                                                                           |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0000_initial`            | 14 tables (users, subscription_status, gift_subscription_events, presence_intervals, reward_rules, quantum_transactions, quantum_balances, giveaway_seasons, ticket_transactions, ticket_balances, quiz_sessions, quiz_results, application_settings, audit_logs) |
-| `0001_append_only_guards` | append-only triggers, season-lock triggers, single-open-season index                                                                                                                                                                                              |
+| Id                                | Content                                                                                                                                                                                                                                                           |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0000_initial`                    | 14 tables (users, subscription_status, gift_subscription_events, presence_intervals, reward_rules, quantum_transactions, quantum_balances, giveaway_seasons, ticket_transactions, ticket_balances, quiz_sessions, quiz_results, application_settings, audit_logs) |
+| `0001_append_only_guards`         | append-only triggers, season-lock triggers, single-open-season index                                                                                                                                                                                              |
+| `0002_integrity_guards`           | QR-022..024 guards (immutable identity, season state machine, exact-integer ranges)                                                                                                                                                                               |
+| `0003_unique_aliases`             | unique alias index                                                                                                                                                                                                                                                |
+| `0004_sqlite_integrity_hardening` | QR-030/031: integer-type and non-negative guards, duplicate-key (REPLACE) refusal, immutable rule versions and environment binding, append-only quiz/gift/presence rows, season window fixed after DRAFT                                                          |
 
 ## Technical decisions
 

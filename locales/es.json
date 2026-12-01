@@ -233,10 +233,9 @@
     "loyaltyRate": "QP de lealtad por ticket",
     "loyaltyCap": "Máximo de tickets extra por temporada",
     "shield": "Escudo de suscriptor en el QUIZ! (una vida extra)",
-    "ack": "Entiendo el riesgo y asumo la decisión",
     "save": "Guardar reglas",
     "saved": "Reglas guardadas (versión {{version}})",
-    "ackRequired": "Para activar una ventaja ligada a pagos debes marcar la casilla de confirmación."
+    "paidMidSeason": "Las ventajas ligadas a pagos solo pueden activarse entre temporadas, no con una temporada abierta."
   },
   "errors": {
     "INVALID_ARGUMENT": "Datos no válidos",
@@ -255,7 +254,10 @@
     "FORBIDDEN": "Acceso denegado",
     "INTERNAL": "Error interno",
     "OUT_OF_RANGE": "Valor fuera del rango permitido",
-    "CANCELLED": "Acción cancelada"
+    "CANCELLED": "Acción cancelada",
+    "NO_CHANGES": "No hay cambios que guardar",
+    "CONFLICT": "Los datos cambiaron mientras confirmabas; vuelve a intentarlo",
+    "RULES_FROZEN": "Las reglas de la temporada abierta no se pueden cambiar así"
   },
   "common": {
     "confirm": "Confirmar",
@@ -278,6 +280,12 @@
     "qpAdjust": "¿Ajustar {{amount}} QP de {{kind}} al piloto #{{userId}}? Motivo: «{{reason}}».",
     "ticketsAdjust": "¿Ajustar {{amount}} tickets al piloto #{{userId}}? Motivo: «{{reason}}».",
     "demoReset": "¿Borrar todos los datos de la demo?",
-    "paidAdvantage": "Vas a ACTIVAR una ventaja ligada a pagos. Pagar aumentará la probabilidad de ganar un premio real. ¿Confirmas que has revisado las normas de Twitch y la legislación aplicable?"
+    "rules": {
+      "header": "Vas a guardar las reglas versión {{version}} con estos cambios:",
+      "more": "…y {{count}} cambios más",
+      "odds": "ATENCIÓN: estos cambios alteran las probabilidades de la temporada abierta «{{season}}». Quedarán registrados en la auditoría.",
+      "oddsNoSeason": "Estos cambios afectarán a las probabilidades de la próxima temporada.",
+      "paid": "Vas a ACTIVAR una ventaja ligada a pagos: pagar aumentará la probabilidad de ganar un premio real. Confirma solo si has revisado las normas de Twitch y la legislación aplicable."
+    }
   }
 }

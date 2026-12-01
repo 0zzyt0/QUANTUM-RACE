@@ -339,37 +339,115 @@ export function manualTicketAdjust(
   });
 }
 
-/** True when saving `raw` would turn ON a payment-linked advantage switch. */
-export function enablesPaidAdvantage(db: Db, raw: unknown, now: number): boolean {
-  const current = getActiveConfig(db, now);
-  const parsed = economyConfigSchema.safeParse({ ...(raw as object), version: current.version });
-  if (!parsed.success) return false;
-  return (
-    (parsed.data.tickets.loyaltyBonus.enabled && !current.tickets.loyaltyBonus.enabled) ||
-    (parsed.data.quiz.subscriberShieldEnabled && !current.quiz.subscriberShieldEnabled)
-  );
+/** One leaf of the reward rules that a save would change. */
+export interface RuleChange {
+  path: string;
+  before: string;
+  after: string;
 }
 
 /**
- * Save new reward rules. Turning ON a paid-advantage option (loyalty→tickets or
- * subscriber shield) requires an explicit acknowledgement from the owner.
+ * What saving `raw` would do, computed in the MAIN process from the database —
+ * never from renderer-supplied flags (QR-031). The native dialog shows exactly
+ * this, and `applyRulesChange` refuses to save anything else.
  */
-export function saveRules(
+export interface RulesChangePlan {
+  baseVersion: number;
+  changes: RuleChange[];
+  /** True when a change alters who can win a real prize or with what weight. */
+  affectsOdds: boolean;
+  enablesPaidAdvantage: boolean;
+  openSeason: { id: number; name: string } | null;
+}
+
+/** Rule paths that change giveaway odds (tickets earned, weights or eligibility). */
+const ODDS_PREFIXES = [
+  'tickets.',
+  'quiz.',
+  'presence.intervalMinutes',
+  'presence.giveawayQpPerMinute',
+  'presence.dailyGiveawayQpCap',
+  'timezone',
+];
+
+function flatten(value: unknown, prefix: string, out: Map<string, string>): void {
+  if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+    for (const key of Object.keys(value).sort()) {
+      flatten((value as Record<string, unknown>)[key], prefix ? `${prefix}.${key}` : key, out);
+    }
+    return;
+  }
+  // Arrays (gift packages) are compared and shown as a whole.
+  out.set(prefix, JSON.stringify(value));
+}
+
+export function diffRules(before: EconomyConfig, after: EconomyConfig): RuleChange[] {
+  const a = new Map<string, string>();
+  const b = new Map<string, string>();
+  flatten({ ...before, version: 0 }, '', a);
+  flatten({ ...after, version: 0 }, '', b);
+  const paths = [...new Set([...a.keys(), ...b.keys()])].sort();
+  return paths
+    .filter((p) => a.get(p) !== b.get(p))
+    .map((p) => ({ path: p, before: a.get(p) ?? '—', after: b.get(p) ?? '—' }));
+}
+
+function parseProposedRules(db: Db, raw: unknown, now: number) {
+  const current = getActiveConfig(db, now);
+  const next = economyConfigSchema.parse({ ...(raw as object), version: current.version });
+  return { current, next };
+}
+
+export function planRulesChange(db: Db, raw: unknown, now: number): RulesChangePlan {
+  const { current, next } = parseProposedRules(db, raw, now);
+  const changes = diffRules(current, next);
+  const open = getOpenSeason(db);
+  return {
+    baseVersion: current.version,
+    changes,
+    affectsOdds: changes.some((c) => ODDS_PREFIXES.some((p) => c.path.startsWith(p))),
+    enablesPaidAdvantage:
+      (next.tickets.loyaltyBonus.enabled && !current.tickets.loyaltyBonus.enabled) ||
+      (next.quiz.subscriberShieldEnabled && !current.quiz.subscriberShieldEnabled),
+    openSeason: open ? { id: open.id, name: open.name } : null,
+  };
+}
+
+/** Refusals that no confirmation can override. */
+export function assertRulesChangeAllowed(plan: RulesChangePlan): void {
+  if (plan.changes.length === 0) throw new DomainError('NO_CHANGES', 'nothing to save');
+  if (plan.enablesPaidAdvantage && plan.openSeason) {
+    // A payment-linked advantage may only start with a NEW season, never change
+    // the odds of a season in which viewers already participated for free.
+    throw new DomainError('RULES_FROZEN', 'PAID_ADVANTAGE_MID_SEASON', {
+      seasonId: plan.openSeason.id,
+    });
+  }
+}
+
+/**
+ * Save new reward rules after the owner confirmed `confirmedBaseVersion`'s plan
+ * in the native dialog. Recomputes the plan inside the write so a concurrent
+ * change cannot be saved under a confirmation that described something else.
+ */
+export function applyRulesChange(
   db: Db,
   raw: unknown,
-  acknowledgePaidAdvantage: boolean,
+  confirmedBaseVersion: number,
   now: number,
 ): EconomyConfig {
-  const current = getActiveConfig(db, now);
-  const parsed = economyConfigSchema.parse({ ...(raw as object), version: current.version });
-  const enabling =
-    (parsed.tickets.loyaltyBonus.enabled && !current.tickets.loyaltyBonus.enabled) ||
-    (parsed.quiz.subscriberShieldEnabled && !current.quiz.subscriberShieldEnabled);
-  if (enabling && !acknowledgePaidAdvantage) {
-    throw new DomainError('INVALID_ARGUMENT', 'PAID_ADVANTAGE_ACK_REQUIRED');
+  const plan = planRulesChange(db, raw, now);
+  if (plan.baseVersion !== confirmedBaseVersion) {
+    throw new DomainError('CONFLICT', 'rules changed since the confirmation was shown');
   }
-  const { version: _v, ...rest } = parsed;
-  return saveConfig(db, rest, ADMIN, now);
+  assertRulesChangeAllowed(plan);
+  const { next } = parseProposedRules(db, raw, now);
+  const { version: _v, ...rest } = next;
+  return saveConfig(db, rest, ADMIN, now, {
+    changes: plan.changes,
+    affectsOdds: plan.affectsOdds,
+    openSeasonId: plan.openSeason?.id ?? null,
+  });
 }
 
 export function listAudit(db: Db, limit: number): AuditRow[] {

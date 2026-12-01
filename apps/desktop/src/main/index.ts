@@ -22,7 +22,7 @@ import es from '../../../../locales/es.json';
 import en from '../../../../locales/en.json';
 import { IPC_CHANNEL, ipcRequests, type IpcMethod, type IpcResult } from '../shared/ipc.js';
 import {
-  CONDITIONALLY_SENSITIVE,
+  PLANNED_CONFIRMATION,
   SENSITIVE_METHODS,
   SerialQueue,
   isTrustedSender,
@@ -109,19 +109,44 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
       });
     case 'demo.reset':
       return tr('confirm.demoReset');
-    case 'config.save':
-      return tr('confirm.paidAdvantage');
     default:
       return tr('confirm.title');
   }
 }
 
 async function confirmInMain(method: IpcMethod, payload: Record<string, unknown>): Promise<void> {
+  await confirmMessage(confirmationText(method, payload));
+}
+
+const MAX_LISTED_CHANGES = 15;
+
+/** Native before → after confirmation for reward rules, built from the main-process plan. */
+async function confirmRules(plan: svc.RulesChangePlan): Promise<void> {
+  const lines = [tr('confirm.rules.header', { version: plan.baseVersion + 1 }), ''];
+  for (const c of plan.changes.slice(0, MAX_LISTED_CHANGES)) {
+    lines.push(`• ${c.path}: ${c.before} → ${c.after}`);
+  }
+  if (plan.changes.length > MAX_LISTED_CHANGES) {
+    lines.push(tr('confirm.rules.more', { count: plan.changes.length - MAX_LISTED_CHANGES }));
+  }
+  if (plan.affectsOdds) {
+    lines.push(
+      '',
+      plan.openSeason
+        ? tr('confirm.rules.odds', { season: plan.openSeason.name })
+        : tr('confirm.rules.oddsNoSeason'),
+    );
+  }
+  if (plan.enablesPaidAdvantage) lines.push('', tr('confirm.rules.paid'));
+  await confirmMessage(lines.join('\n'));
+}
+
+async function confirmMessage(message: string): Promise<void> {
   if (!mainWindow) throw new DomainError('INVALID_ARGUMENT', 'no window');
   const { response } = await dialog.showMessageBox(mainWindow, {
     type: 'warning',
     title: tr('confirm.title'),
-    message: confirmationText(method, payload),
+    message,
     buttons: [tr('confirm.cancel'), tr('confirm.ok')],
     defaultId: 0,
     cancelId: 0,
@@ -172,10 +197,9 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'tickets.adjust': (p: { userId: number; amount: number; reason: string }) =>
     svc.manualTicketAdjust(db(), p, Date.now()),
   'config.get': () => getActiveConfig(db()),
-  // The acknowledgement is granted ONLY by the native dialog in dispatch(); the
-  // renderer-supplied flag is ignored.
-  'config.save': (p: { config: unknown; mainConfirmed: boolean }) =>
-    svc.saveRules(db(), p.config, p.mainConfirmed, Date.now()),
+  // Reached only through dispatch(), after the native before → after dialog.
+  'config.save': (p: { config: unknown; confirmedBaseVersion: number }) =>
+    svc.applyRulesChange(db(), p.config, p.confirmedBaseVersion, Date.now()),
   'audit.list': (p: { limit: number }) => svc.listAudit(db(), p.limit),
   'audit.verify': () => verifyAuditChain(db()),
   'demo.seed': (p: { size: number; distribution: 'equal' | 'realistic' | 'whale' }) =>
@@ -210,12 +234,15 @@ async function dispatch(m: IpcMethod, payload: unknown): Promise<unknown> {
   if (SENSITIVE_METHODS.has(m)) {
     await confirmInMain(m, input);
   }
-  if (CONDITIONALLY_SENSITIVE.has(m)) {
-    const enabling = svc.enablesPaidAdvantage(db(), input.config, Date.now());
-    if (enabling) await confirmInMain(m, input);
+  if (PLANNED_CONFIRMATION.has(m)) {
+    // QR-031: every rules change is planned and shown in MAIN; refusals that no
+    // confirmation can override are raised before the dialog appears.
+    const plan = svc.planRulesChange(db(), input.config, Date.now());
+    svc.assertRulesChangeAllowed(plan);
+    await confirmRules(plan);
     return (handlers[m] as (p: unknown) => unknown)({
       config: input.config,
-      mainConfirmed: enabling,
+      confirmedBaseVersion: plan.baseVersion,
     });
   }
   return (handlers[m] as (p: unknown) => unknown)(input);

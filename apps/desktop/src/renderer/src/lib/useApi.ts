@@ -53,8 +53,8 @@ export function useAction() {
       } catch (e) {
         const code = e instanceof ApiError ? e.code : 'INTERNAL';
         const msg =
-          e instanceof ApiError && e.message === 'PAID_ADVANTAGE_ACK_REQUIRED'
-            ? t('settings.ackRequired')
+          e instanceof ApiError && e.message === 'PAID_ADVANTAGE_MID_SEASON'
+            ? t('settings.paidMidSeason')
             : t(`errors.${code}`, { defaultValue: code });
         toast('error', msg);
         return null;
