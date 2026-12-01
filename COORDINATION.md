@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-01 by chatgpt (second review and QUIZ renumbering)_
+_Last updated: 2026-12-01T21:36+01:00 by chatgpt (claim QR-006)_
 
 ## Board
 
@@ -16,7 +16,7 @@ _Last updated: 2026-12-01 by chatgpt (second review and QUIZ renumbering)_
 | QR-003 | Mirror this board to GitHub Issues + labels (`phase:N`, `critical`, `agent:*`)                                    | 1     | P1       | REVIEW_REQUIRED | chatgpt             | —                    | `feature/chatgpt/QR-004-draw-spec` | #4 |
 | QR-004 | ADR-0005: draw algorithm spec v1 + verification file format + shared test vectors                                 | 3     | P0       | REVIEW_REQUIRED | chatgpt             | —                    | `feature/chatgpt/QR-004-draw-spec` | #5 |
 | QR-005 | Giveaway engine: integer weighted selection with rejection sampling, immutable snapshot, commitment               | 3     | P0       | BACKLOG         | (proposed: claude)  | QR-004               | —                                          | #6 |
-| QR-006 | Independent verifier (CLI + browser), written without importing the engine                                        | 3     | P0       | BACKLOG         | (proposed: chatgpt) | QR-004               | —                                          | #7 |
+| QR-006 | Independent verifier (CLI + browser), written without importing the engine                                        | 3     | P0       | CLAIMED | chatgpt | QR-004               | `feature/chatgpt/QR-006-independent-verifier` | #7 |
 | QR-007 | drand integration + published failure policy + commitment publishing (chat, Discord, GitHub)                      | 3     | P0       | BACKLOG         | (proposed: claude)  | QR-004               | —                                          | #8 |
 | QR-008 | Statistical test suite (chi-square / binomial, 99:1, 999:1, many participants, huge totals)                       | 3     | P1       | BACKLOG         | (proposed: chatgpt) | QR-005               | —                                          | #9 |
 | QR-009 | Season states DRAW_COMMITTED → COMPLETED, crash recovery, prize manager basics                                    | 3     | P1       | BACKLOG         | (proposed: claude)  | QR-005               | —                                          | #10 |
