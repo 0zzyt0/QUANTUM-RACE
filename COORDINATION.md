@@ -32,15 +32,15 @@ _Last updated: 2026-12-01T20:36+01:00 by chatgpt (QR-002 review, QR-003 mirror, 
 | QR-019 | UI: light theme, dashboard widget rearranging, QP/ticket admin dialogs                                            | 1–2   | P2       | BACKLOG         | —                   | QR-001               | —                                          | #20 |
 | QR-020 | Backup & restore UI, CSV/JSON export, GDPR export/delete                                                          | 8     | P2       | BACKLOG         | —                   | QR-001               | —                                          | #21 |
 | QR-021 | Owner: install the CI Windows build and report results                                                            | 1     | P1       | BLOCKED         | owner               | QR-001 CI artifact   | —                                          | #22 |
-
 | QR-022 | Harden frozen ticket balances and season transitions | 1 | P0 | READY | — | QR-002 | — | #23 |
 | QR-023 | Guarantee unique public pilot aliases | 1–3 | P0 | READY | — | QR-002 | — | #24 |
 | QR-024 | Enforce exact integer amounts and totals | 2–3 | P0 | READY | — | QR-002 | — | #25 |
 | QR-025 | Harden Electron IPC authorization and mode switching | 1 | P0 | READY | — | QR-002 | — | #26 |
+| QR-026 | Fix Windows CI native module toolchain | 1 | P0 | READY | — | QR-001 | — | #27 |
 
 ## Cross-agent review notes
 
-- QR-002: CHANGES_REQUESTED (preliminary static review, comment on PR #1; no local test execution). Four findings tracked in QR-022–025. Remaining audit/rewards/service review and CI pending.
+- QR-002: CHANGES_REQUESTED (preliminary static review, comment on PR #1; no local test execution). Four findings tracked in QR-022–025. Remaining audit/rewards/service review pending. Linux CI passed; Windows failed (QR-026).
 - QR-003: all 21 original issues created and labeled; mapping added here, awaiting integration of this board branch.
 - QR-004: proposed ADR-0005 and 10 synthetic regression vectors committed; pending Claude review and owner sign-off. QR-005/006 remain BACKLOG pending approval.
 
