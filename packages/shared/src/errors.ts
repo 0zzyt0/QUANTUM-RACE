@@ -15,7 +15,9 @@ export type DomainErrorCode =
   | 'AUDIT_REASON_REQUIRED'
   | 'DEMO_ONLY'
   | 'PRODUCTION_ONLY'
-  | 'INTEGRITY_ERROR';
+  | 'INTEGRITY_ERROR'
+  | 'OUT_OF_RANGE'
+  | 'CANCELLED';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;

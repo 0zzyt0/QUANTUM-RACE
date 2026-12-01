@@ -30,7 +30,7 @@ export const users = sqliteTable(
     twitchUserId: text('twitch_user_id').notNull(),
     login: text('login').notNull(),
     displayName: text('display_name').notNull(),
-    /** Public alias for verification files and alias-mode overlays. */
+    /** Public alias for verification files and alias-mode overlays. UNIQUE and immutable (QR-023). */
     alias: text('alias').notNull(),
     isFollower: integer('is_follower', { mode: 'boolean' }).notNull().default(false),
     createdAt: integer('created_at').notNull(),
@@ -40,6 +40,7 @@ export const users = sqliteTable(
   },
   (t) => [
     uniqueIndex('users_twitch_user_id_uq').on(t.twitchUserId),
+    uniqueIndex('users_alias_uq').on(t.alias),
     index('users_login_idx').on(t.login),
   ],
 );

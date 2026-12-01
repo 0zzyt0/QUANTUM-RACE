@@ -141,9 +141,62 @@ export function openSeason(db: Db, seasonId: number, actor: string, at: number) 
   return transition(db, seasonId, 'OPEN', actor, at);
 }
 
-/** After this, NO ticket for the season can be added, removed or modified (DB-enforced). */
+export interface TicketMismatch {
+  userId: number;
+  cached: string;
+  ledger: string;
+}
+
+/**
+ * Compare cached ticket balances with the append-only ticket ledger of a season,
+ * using exact BigInt reads (QR-022/QR-024). Empty array = consistent.
+ */
+export function reconcileSeasonTickets(db: Db, seasonId: number): TicketMismatch[] {
+  const rows = db.$client
+    .prepare(
+      `SELECT u.user_id AS userId,
+              COALESCE((SELECT tickets FROM ticket_balances b WHERE b.user_id = u.user_id AND b.season_id = ?), 0) AS cached,
+              COALESCE((SELECT SUM(amount) FROM ticket_transactions t WHERE t.user_id = u.user_id AND t.season_id = ?), 0) AS ledger
+         FROM (SELECT user_id FROM ticket_transactions WHERE season_id = ?
+               UNION SELECT user_id FROM ticket_balances WHERE season_id = ?) u`,
+    )
+    .safeIntegers(true)
+    .all(seasonId, seasonId, seasonId, seasonId) as Array<{
+    userId: bigint;
+    cached: bigint;
+    ledger: bigint;
+  }>;
+  return rows
+    .filter((r) => r.cached !== r.ledger)
+    .map((r) => ({
+      userId: Number(r.userId),
+      cached: r.cached.toString(),
+      ledger: r.ledger.toString(),
+    }));
+}
+
+/**
+ * Lock entries. In the SAME transaction the cached balances are reconciled with the
+ * ledger; any mismatch aborts the lock (fail closed). After this, NO ticket for the
+ * season can be added, removed or modified (DB-enforced). The immutable draw snapshot
+ * (QR-005) must be captured inside this same transaction.
+ */
 export function lockEntries(db: Db, seasonId: number, actor: string, at: number) {
-  return transition(db, seasonId, 'ENTRIES_LOCKED', actor, at);
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    // better-sqlite3 uses one connection: the raw client runs inside this transaction.
+    const mismatches = reconcileSeasonTickets(db, seasonId);
+    if (mismatches.length > 0) {
+      throw new DomainError(
+        'INTEGRITY_ERROR',
+        'ticket balances do not match the ledger; lock refused',
+        {
+          mismatches: mismatches.slice(0, 20),
+        },
+      );
+    }
+    return transition(t, seasonId, 'ENTRIES_LOCKED', actor, at);
+  });
 }
 
 export function cancelSeason(db: Db, seasonId: number, actor: string, reason: string, at: number) {
