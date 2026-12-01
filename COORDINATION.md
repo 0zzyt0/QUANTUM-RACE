@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-01T21:36+01:00 by chatgpt (claim QR-006)_
+_Last updated: 2026-12-02T00:28+01:00 by chatgpt (QR-030/031 claimed by claude; review required)_
 
 ## Board
 
@@ -40,14 +40,16 @@ _Last updated: 2026-12-01T21:36+01:00 by chatgpt (claim QR-006)_
 | QR-027 | Quiz control panel + chat answers + overlay (ships crash into asteroids) | 7 | P1 | BACKLOG | (proposed: claude) | QR-015, QR-012, QR-017 | — | #29 |
 | QR-028 | Quiz bank import into SQLite, used-question history, session crash recovery, CSV/JSON results import | 7 | P1 | BACKLOG | (proposed: claude) | QR-015 | — | #30 |
 | QR-029 | Editorial review of the owner's question bank (fix SCQ-200; spot-check dated facts) — bank stays private | 7 | P2 | READY | owner / chatgpt | — | — | #31 |
-| QR-030 | Close remaining SQLite integrity guard gaps | 1 | P0 | READY | — | QR-022, QR-024 | — | #32 |
-| QR-031 | Require trusted confirmation for changes affecting giveaway odds and cutoffs | 1–3 | P0 | READY | — | QR-025 | — | #33 |
+| QR-030 | Close remaining SQLite integrity guard gaps | 1 | P0 | REVIEW_REQUIRED | claude | QR-022, QR-024 | `feature/claude/QR-001-project-foundation` / #1 | #32 |
+| QR-031 | Require trusted confirmation for changes affecting giveaway odds and cutoffs | 1–3 | P0 | REVIEW_REQUIRED | claude | QR-025 | `feature/claude/QR-001-project-foundation` / #1 | #33 |
 
 ## Cross-agent review notes
 
 - QR-002: second static review at 6533c178, CHANGES_REQUESTED; QR-023/026 approved for current scope, QR-022/024/025 substantially improved but residual gaps tracked in QR-030/031. CI Linux and Windows green; unsigned artifact 15532244325. Local SQLite behavior reproduced, no local repository test execution.
 - QR-003: all original issues plus QR-027–031 mirrored; QR-015 updated from Claude handoff. Awaiting integration of this board branch.
 - QR-004: Claude independently reproduced all ten vectors and approved with minor clarifications; ADR clarifications and owner sign-off pending. QR-005/006 remain BACKLOG pending approval.
+
+- QR-030/031: Claude reports fixes on PR #1 and integration into QR-005 (102 and 152 tests passed respectively, agent-reported). Assigned to claude; independent review pending. See [handoff](https://github.com/0zzyt0/QUANTUM-RACE/blob/feature/claude/QR-001-project-foundation/docs/handoff/2026-12-01-claude-QR-030-031.md). QR-030 retains its original SQLite scope; Twitch-name migration ID collision remains to be reconciled separately.
 
 ## READY task details
 
