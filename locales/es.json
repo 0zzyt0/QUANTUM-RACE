@@ -258,7 +258,8 @@
     "CANCELLED": "Acción cancelada",
     "NO_CHANGES": "No hay cambios que guardar",
     "CONFLICT": "Los datos cambiaron mientras confirmabas; vuelve a intentarlo",
-    "RULES_FROZEN": "Las reglas de la temporada abierta no se pueden cambiar así"
+    "RULES_FROZEN": "Las reglas de la temporada abierta no se pueden cambiar así",
+    "RACE_NOT_READY": "Todavía no hay un sorteo finalizado para esta temporada"
   },
   "common": {
     "confirm": "Confirmar",
@@ -335,5 +336,106 @@
     "demoHint": "Ensaya el protocolo completo con datos de demo y una baliza drand real.",
     "seconds": "{{s}} s",
     "minutes": "{{m}} min {{s}} s"
+  },
+  "race": {
+    "title": "Director de Carrera",
+    "subtitle": "Escapa de la Tormenta Solar — animación del sorteo ponderado ya decidido",
+    "disclaimer": "La carrera es una animación del resultado oficial, calculado antes de empezar con el sorteo ponderado y verificable. Las naves no compiten de verdad: reiniciar, pausar o repetir la animación nunca cambia el ganador.",
+    "kind": {
+      "official": "SORTEO OFICIAL",
+      "rehearsal": "ENSAYO (DEMO)",
+      "demo": "VISTA PREVIA DEMO",
+      "replay": "REPETICIÓN"
+    },
+    "source": {
+      "title": "Carrera",
+      "official": "Cargar la carrera del sorteo finalizado",
+      "officialHelp": "Usa la lista bloqueada y el ganador oficial. La animación se genera a partir de datos públicos del sorteo.",
+      "demoTitle": "Vista previa (solo DEMO)",
+      "size": "Pilotos",
+      "from": "Origen",
+      "fromSeason": "Temporada de demo",
+      "fromSynthetic": "Flota inventada",
+      "winner": "Ganador de la vista previa",
+      "wWeighted": "Al azar según tickets",
+      "wOneTicket": "Un piloto con 1 ticket",
+      "wFavorite": "El favorito",
+      "generate": "Generar vista previa",
+      "duration": "Duración"
+    },
+    "play": "Reproducir",
+    "pause": "Pausa",
+    "restart": "Repetir desde el inicio",
+    "fullscreen": "Pantalla completa",
+    "camera": {
+      "title": "Cámara",
+      "auto": "Automática",
+      "overview": "Vista general",
+      "chase": "Persecución",
+      "front": "Frontal",
+      "cockpit": "Cabina",
+      "storm": "Tormenta",
+      "asteroid": "Asteroides",
+      "finalists": "Finalistas",
+      "random": "Piloto al azar",
+      "gate": "Portal",
+      "winner": "Ganador",
+      "help": "Cambiar la cámara no afecta a la carrera."
+    },
+    "quality": {
+      "title": "Calidad gráfica",
+      "low": "Baja",
+      "medium": "Media",
+      "high": "Alta"
+    },
+    "labels": "Nombres sobre las naves",
+    "empty": "Carga la carrera oficial o genera una vista previa de demo.",
+    "phase": {
+      "briefing": "Alerta de emergencia",
+      "fleet": "Presentación de la flota",
+      "launch": "Despegue",
+      "asteroids": "Campo de asteroides",
+      "storm": "La tormenta se intensifica",
+      "final": "Salto cuántico final",
+      "victory": "Ceremonia de victoria"
+    },
+    "briefing": {
+      "warning": "ALERTA: ACTIVIDAD SOLAR EXTREMA DETECTADA",
+      "order": "TODOS LOS PILOTOS DEBEN EVACUAR EL SECTOR DE INMEDIATO",
+      "pilots": "Pilotos",
+      "tickets": "Tickets",
+      "prize": "Premio"
+    },
+    "countdown": "Salto en",
+    "leaderboard": "Posiciones",
+    "alive": "En carrera: {{n}} / {{total}}",
+    "tickets": "{{n}} tickets",
+    "chance": "Probabilidad",
+    "events": {
+      "launch": "¡Motores encendidos! {{n}} naves despegan",
+      "quantum_boost": "{{name}} activa un Impulso Cuántico",
+      "asteroid_collision": "{{name}} choca con un asteroide",
+      "shield_damage": "Escudos de {{name}} dañados",
+      "engine_failure": "Fallo de motor en la nave de {{name}}",
+      "overtake": "¡{{name}} toma la cabeza!",
+      "storm_critical": "Radiación crítica: quedan {{n}} naves",
+      "ship_eliminated": "La nave de {{name}} ha caído",
+      "finalists": "¡Quedan {{n}} finalistas!",
+      "final_jump": "Iniciando el salto cuántico final…",
+      "impossible_jump": "¡EL SALTO CUÁNTICO IMPOSIBLE!",
+      "winner_revealed": "Salto cuántico confirmado"
+    },
+    "victory": {
+      "title": "¡SALTO CUÁNTICO CONFIRMADO!",
+      "impossible": "EL SALTO CUÁNTICO IMPOSIBLE",
+      "winner": "Ganador",
+      "tickets": "Tickets",
+      "chance": "Probabilidad original",
+      "prize": "Premio",
+      "verify": "Verificable con el archivo del sorteo",
+      "demoNote": "Vista previa de demo — no es un resultado oficial"
+    },
+    "loaded": "Carrera cargada: {{n}} pilotos",
+    "noWebgl": "Este equipo no puede mostrar gráficos 3D (WebGL no disponible). Actualiza los controladores de la tarjeta gráfica o activa la aceleración por hardware. El sorteo oficial no se ve afectado."
   }
 }

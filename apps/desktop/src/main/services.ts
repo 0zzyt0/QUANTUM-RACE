@@ -35,8 +35,9 @@ import {
   seasonStandings,
   getSeason,
 } from '@quantum-race/ticket-engine';
-import { seedDemoFleet, simulateTick } from '@quantum-race/simulator';
+import { demoPilots, seedDemoFleet, simulateTick } from '@quantum-race/simulator';
 import {
+  cinematicSeedForEnvelope,
   confirmPublications,
   fetchVerifiedBeacon,
   finalizeDraw,
@@ -55,6 +56,7 @@ import type {
   GiveawayStatusDto,
   DashboardDto,
   QpTxRow,
+  RaceStartDto,
   SeasonDto,
   StandingsDto,
   ViewerRow,
@@ -645,4 +647,100 @@ export function demoQuickSeason(db: Db, now: number) {
     at: now,
   });
   return toSeasonDto(getSeason(db, s.id));
+}
+
+// ---------------------------------------------------------------------------
+// QR-016 race inputs (read-only)
+// ---------------------------------------------------------------------------
+
+/**
+ * The race for the current season's FINALIZED draw. Participants and weights
+ * come from the immutable verification envelope; the winner is the stored
+ * official result; the animation seed is derived from published draw data
+ * (ADR-0008). Nothing here can select or alter a winner.
+ */
+export function officialRaceInput(db: Db): RaceStartDto {
+  const season = resolveSeason(db);
+  const result = season ? getOfficialResult(db, season.id) : null;
+  if (!season || !result) {
+    throw new DomainError('RACE_NOT_READY', 'no finalized draw for the current season');
+  }
+  const env = result.envelope;
+  const display = new Map<string, string>();
+  const rows = db.$client
+    .prepare(
+      `SELECT e.name AS name, u.display_name AS display FROM giveaway_snapshot_entries e
+         JOIN users u ON u.id = e.user_id WHERE e.draw_id = ?`,
+    )
+    .all(env.drawId) as Array<{ name: string; display: string }>;
+  for (const r of rows) display.set(r.name, r.display);
+  const participants = env.participants.map((p) => {
+    const weight = Number(p.weight);
+    if (!Number.isSafeInteger(weight) || weight < 1) {
+      throw new DomainError('INTEGRITY_ERROR', `invalid weight for ${p.name}`);
+    }
+    const shown = display.get(p.name);
+    // Show the Twitch display name only when it is the same account name.
+    return {
+      name: p.name,
+      displayName: shown && shown.toLowerCase() === p.name ? shown : p.name,
+      weight,
+    };
+  });
+  return {
+    kind: getEnvironment(db) === 'production' ? 'official' : 'rehearsal',
+    drawId: env.drawId,
+    seasonName: season.name,
+    prize: season.prizeSummary ?? null,
+    input: { participants, winnerName: env.winnerName, seed: cinematicSeedForEnvelope(env) },
+  };
+}
+
+/**
+ * DEMO ONLY race preview. The winner here is a presentation choice made in the
+ * isolated demo database (spec §31) and is never an official result.
+ */
+export function demoRaceInput(
+  db: Db,
+  p: {
+    size: number;
+    source: 'season' | 'synthetic';
+    winner: 'weighted' | 'oneTicket' | 'favorite';
+    seed?: number;
+  },
+): RaceStartDto {
+  assertDemo(db);
+  const season = resolveSeason(db);
+  let participants: RaceStartDto['input']['participants'] = [];
+  if (p.source === 'season' && season) {
+    participants = seasonStandings(db, season.id)
+      .standings.filter((s) => s.tickets > 0)
+      .map((s) => ({ name: s.login, displayName: s.displayName, weight: s.tickets }));
+  }
+  if (participants.length < 2) {
+    participants = demoPilots(p.seed ?? randomInt(0, 0x7fffffff), p.size);
+  }
+  let winner: { name: string; weight: number };
+  if (p.winner === 'oneTicket') {
+    winner =
+      participants.find((x) => x.weight === 1) ??
+      participants.reduce((a, b) => (b.weight < a.weight ? b : a));
+  } else if (p.winner === 'favorite') {
+    winner = participants.reduce((a, b) => (b.weight > a.weight ? b : a));
+  } else {
+    const total = participants.reduce((sum, x) => sum + x.weight, 0);
+    let r = randomInt(0, total);
+    winner = participants.find((x) => (r -= x.weight) < 0) as { name: string; weight: number };
+  }
+  return {
+    kind: 'demo',
+    drawId: null,
+    seasonName: season?.name ?? null,
+    prize: season?.prizeSummary ?? null,
+    input: {
+      participants,
+      winnerName: winner.name,
+      seed: p.seed ?? randomInt(0, 0xffffffff),
+    },
+  };
 }

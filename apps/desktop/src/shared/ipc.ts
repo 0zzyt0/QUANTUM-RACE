@@ -57,6 +57,14 @@ export const ipcRequests = {
   'demo.reset': z.object({}),
   'demo.quickSeason': z.object({}),
   'giveaway.status': z.object({}),
+  // Read-only race inputs (QR-016). Neither can choose or change an official winner.
+  'race.official': z.object({}),
+  'race.demo': z.object({
+    size: z.number().int().min(2).max(5000).default(50),
+    source: z.enum(['season', 'synthetic']).default('season'),
+    winner: z.enum(['weighted', 'oneTicket', 'favorite']).default('weighted'),
+    seed: z.number().int().min(0).max(0xffffffff).optional(),
+  }),
   'giveaway.precommit': z.object({ seasonId: z.number().int().positive() }),
   'giveaway.confirmPublications': z.object({
     seasonId: z.number().int().positive(),
@@ -184,6 +192,20 @@ export interface GiveawayStatusDto {
     counter: string;
     envelopeJson: string;
   } | null;
+}
+
+/** What the Race Director needs to build a plan with the race engine. */
+export interface RaceStartDto {
+  /** official = production draw; rehearsal = finalized demo draw; demo = preview only. */
+  kind: 'official' | 'rehearsal' | 'demo';
+  drawId: string | null;
+  seasonName: string | null;
+  prize: string | null;
+  input: {
+    participants: Array<{ name: string; displayName: string; weight: number }>;
+    winnerName: string;
+    seed: number;
+  };
 }
 
 export interface QuantumApi {

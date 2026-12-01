@@ -258,7 +258,8 @@
     "CANCELLED": "Action cancelled",
     "NO_CHANGES": "There are no changes to save",
     "CONFLICT": "The data changed while you were confirming; try again",
-    "RULES_FROZEN": "The rules of the open season cannot be changed this way"
+    "RULES_FROZEN": "The rules of the open season cannot be changed this way",
+    "RACE_NOT_READY": "There is no finalized draw for this season yet"
   },
   "common": {
     "confirm": "Confirm",
@@ -335,5 +336,106 @@
     "demoHint": "Rehearse the full protocol with demo data and a real drand beacon.",
     "seconds": "{{s}} s",
     "minutes": "{{m}} min {{s}} s"
+  },
+  "race": {
+    "title": "Race Director",
+    "subtitle": "Escape the Solar Storm — animation of the already-decided weighted draw",
+    "disclaimer": "The race is an animation of the official result, computed before it starts by the weighted, verifiable draw. Ships do not really compete: restarting, pausing or replaying never changes the winner.",
+    "kind": {
+      "official": "OFFICIAL GIVEAWAY",
+      "rehearsal": "REHEARSAL (DEMO)",
+      "demo": "DEMO PREVIEW",
+      "replay": "REPLAY"
+    },
+    "source": {
+      "title": "Race",
+      "official": "Load the finalized draw's race",
+      "officialHelp": "Uses the locked list and the official winner. The animation is generated from public draw data.",
+      "demoTitle": "Preview (DEMO only)",
+      "size": "Pilots",
+      "from": "Source",
+      "fromSeason": "Demo season",
+      "fromSynthetic": "Synthetic fleet",
+      "winner": "Preview winner",
+      "wWeighted": "Random by tickets",
+      "wOneTicket": "A one-ticket pilot",
+      "wFavorite": "The favourite",
+      "generate": "Generate preview",
+      "duration": "Duration"
+    },
+    "play": "Play",
+    "pause": "Pause",
+    "restart": "Replay from start",
+    "fullscreen": "Full screen",
+    "camera": {
+      "title": "Camera",
+      "auto": "Automatic",
+      "overview": "Overview",
+      "chase": "Chase",
+      "front": "Front",
+      "cockpit": "Cockpit",
+      "storm": "Storm",
+      "asteroid": "Asteroids",
+      "finalists": "Finalists",
+      "random": "Random pilot",
+      "gate": "Gate",
+      "winner": "Winner",
+      "help": "Changing the camera never affects the race."
+    },
+    "quality": {
+      "title": "Graphics quality",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    },
+    "labels": "Names above ships",
+    "empty": "Load the official race or generate a demo preview.",
+    "phase": {
+      "briefing": "Emergency briefing",
+      "fleet": "Fleet introduction",
+      "launch": "Launch",
+      "asteroids": "Asteroid field",
+      "storm": "Solar storm escalation",
+      "final": "Final Quantum jump",
+      "victory": "Victory ceremony"
+    },
+    "briefing": {
+      "warning": "WARNING: EXTREME SOLAR ACTIVITY DETECTED",
+      "order": "ALL PILOTS MUST EVACUATE THE SECTOR IMMEDIATELY",
+      "pilots": "Pilots",
+      "tickets": "Tickets",
+      "prize": "Prize"
+    },
+    "countdown": "Jump in",
+    "leaderboard": "Standings",
+    "alive": "Racing: {{n}} / {{total}}",
+    "tickets": "{{n}} tickets",
+    "chance": "Chance",
+    "events": {
+      "launch": "Engines on! {{n}} ships launch",
+      "quantum_boost": "{{name}} fires a Quantum Boost",
+      "asteroid_collision": "{{name}} clips an asteroid",
+      "shield_damage": "{{name}}'s shields are damaged",
+      "engine_failure": "Engine failure on {{name}}'s ship",
+      "overtake": "{{name}} takes the lead!",
+      "storm_critical": "Critical radiation: {{n}} ships left",
+      "ship_eliminated": "{{name}}'s ship is down",
+      "finalists": "{{n}} finalists remain!",
+      "final_jump": "Starting the final Quantum jump…",
+      "impossible_jump": "THE IMPOSSIBLE QUANTUM JUMP!",
+      "winner_revealed": "Quantum jump confirmed"
+    },
+    "victory": {
+      "title": "QUANTUM JUMP CONFIRMED!",
+      "impossible": "THE IMPOSSIBLE QUANTUM JUMP",
+      "winner": "Winner",
+      "tickets": "Tickets",
+      "chance": "Original chance",
+      "prize": "Prize",
+      "verify": "Verifiable with the draw file",
+      "demoNote": "Demo preview — not an official result"
+    },
+    "loaded": "Race loaded: {{n}} pilots",
+    "noWebgl": "This computer cannot show 3D graphics (WebGL unavailable). Update the graphics drivers or enable hardware acceleration. The official draw is not affected."
   }
 }

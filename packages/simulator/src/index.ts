@@ -43,6 +43,32 @@ const NAME_PARTS = [
   'Hunter',
 ] as const;
 
+/**
+ * DEMO ONLY: a synthetic pilot list (no database writes) for race previews.
+ * Same naming and ticket distributions as {@link seedDemoFleet}; always includes
+ * one pilot with exactly one ticket.
+ */
+export function demoPilots(
+  seed: number,
+  size: number,
+  distribution: TicketDistribution = 'realistic',
+): Array<{ name: string; displayName: string; weight: number }> {
+  const prng = createPrng(seed);
+  const used = new Set<string>();
+  const out: Array<{ name: string; displayName: string; weight: number }> = [];
+  for (let i = 0; i < size; i++) {
+    let display = demoLogin(prng, i);
+    while (used.has(display.toLowerCase())) display = demoLogin(prng, i);
+    used.add(display.toLowerCase());
+    out.push({
+      name: display.toLowerCase(),
+      displayName: display,
+      weight: ticketTarget(prng, distribution, i),
+    });
+  }
+  return out;
+}
+
 export const DEMO_FLEET_SIZES = [10, 50, 100, 500, 1000] as const;
 
 export type TicketDistribution = 'equal' | 'realistic' | 'whale';

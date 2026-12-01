@@ -20,7 +20,8 @@ export type DomainErrorCode =
   | 'CANCELLED'
   | 'NO_CHANGES'
   | 'CONFLICT'
-  | 'RULES_FROZEN';
+  | 'RULES_FROZEN'
+  | 'RACE_NOT_READY';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;

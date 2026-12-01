@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlaskConical } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
@@ -18,6 +18,11 @@ import { api } from './lib/api';
 import type { AppInfo } from '../../shared/ipc';
 import { syncLanguageToMain, type Language } from './i18n';
 
+// Three.js is only loaded when the Race Director is opened.
+const RaceDirector = lazy(() =>
+  import('./pages/RaceDirector').then((m) => ({ default: m.RaceDirector })),
+);
+
 function Page({ route }: { route: Route }) {
   switch (route) {
     case 'commandCenter':
@@ -34,6 +39,12 @@ function Page({ route }: { route: Route }) {
       return <Settings />;
     case 'giveaway':
       return <Giveaway />;
+    case 'raceDirector':
+      return (
+        <Suspense fallback={null}>
+          <RaceDirector />
+        </Suspense>
+      );
     default:
       return <Placeholder route={route} phase={NAV.find((n) => n.route === route)?.phase ?? 9} />;
   }

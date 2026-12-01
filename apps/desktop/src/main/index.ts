@@ -244,6 +244,13 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'demo.tick': (p: { count: number }) => svc.demoTicks(db(), p.count, Date.now()),
   'demo.quickSeason': () => svc.demoQuickSeason(db(), Date.now()),
   'giveaway.status': () => svc.giveawayStatus(db(), Date.now()),
+  'race.official': () => svc.officialRaceInput(db()),
+  'race.demo': (p: {
+    size: number;
+    source: 'season' | 'synthetic';
+    winner: 'weighted' | 'oneTicket' | 'favorite';
+    seed?: number;
+  }) => svc.demoRaceInput(db(), p),
   'giveaway.precommit': (p: { seasonId: number }) =>
     svc.giveawayOps.precommit(db(), vault, p.seasonId, Date.now()),
   'giveaway.confirmPublications': (p: {

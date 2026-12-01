@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import beacons from '../fixtures/quicknet-beacons.json';
 import {
   QUICKNET,
+  cinematicSeed,
   confirmPublications,
   finalizeDraw,
   getOfficialResult,
@@ -20,6 +21,7 @@ import {
 import { createSeason, openSeason, redeemTickets, getSeason } from '@quantum-race/ticket-engine';
 import { recordQp } from '@quantum-race/quantum-economy';
 import { getActiveConfig, type Db } from '@quantum-race/database';
+import { assertPlanConsistent, planRace } from '@quantum-race/race-engine';
 import { memoryDb, viewer } from '../helpers/db.js';
 
 const ROUND = 5_000_000n;
@@ -314,5 +316,57 @@ describe('official draw lifecycle (ADR-0005 v1)', () => {
     expect(() =>
       svc.assertRulesChangeAllowed(svc.planRulesChange(db, other, DURING)),
     ).not.toThrow();
+  });
+});
+
+describe('QR-016 the race reads the official result and nothing else', () => {
+  it('pins the cinematic seed derivation (ADR-0008 test vector)', () => {
+    expect(cinematicSeed('qr-2026-12-s1', 'a'.repeat(64))).toBe(426566994);
+    expect(() => cinematicSeed('qr-2026-12-s1', 'A'.repeat(64))).toThrow();
+  });
+
+  it('has no race before the draw is finalized', async () => {
+    const { db, seasonId } = await seasonWithEntries();
+    precommitDraw(db, vault, { seasonId, actor: 'owner', at: DURING });
+    expect(() => svc.officialRaceInput(db)).toThrow(
+      expect.objectContaining({ code: 'RACE_NOT_READY' }),
+    );
+  });
+
+  it('uses the envelope participants, weights and winner, and a public, reproducible seed', async () => {
+    const { db, seasonId } = await seasonWithEntries();
+    const { result } = fullRun(db, seasonId);
+    const race = svc.officialRaceInput(db);
+    expect(race.kind).toBe('official');
+    expect(race.drawId).toBe(result.drawId);
+    expect(race.input.winnerName).toBe(result.winnerName);
+    expect(race.input.participants.map((p) => [p.name, String(p.weight)])).toEqual(
+      result.envelope.participants.map((p) => [p.name, p.weight]),
+    );
+    expect(race.input.seed).toBe(cinematicSeed(result.drawId, result.envelope.beacon.randomness));
+    expect(svc.officialRaceInput(db)).toEqual(race); // stable across calls / restarts
+    // The plan built from it always ends with the official winner.
+    const plan = planRace(race.input);
+    expect(() => assertPlanConsistent(plan, result.winnerName)).not.toThrow();
+    expect(plan.finalists[0]).toBe(result.winnerName);
+    // Demo previews are refused on the production database.
+    expect(() =>
+      svc.demoRaceInput(db, { size: 10, source: 'synthetic', winner: 'oneTicket' }),
+    ).toThrow(expect.objectContaining({ code: 'DEMO_ONLY' }));
+  });
+
+  it('demo previews are labelled as demo and can feature a one-ticket winner', async () => {
+    const { db } = await memoryDb('demo');
+    const race = svc.demoRaceInput(db, {
+      size: 40,
+      source: 'synthetic',
+      winner: 'oneTicket',
+      seed: 9,
+    });
+    expect(race).toMatchObject({ kind: 'demo', drawId: null });
+    expect(race.input.participants).toHaveLength(40);
+    const w = race.input.participants.find((p) => p.name === race.input.winnerName)!;
+    expect(w.weight).toBe(1);
+    assertPlanConsistent(planRace(race.input), w.name);
   });
 });
