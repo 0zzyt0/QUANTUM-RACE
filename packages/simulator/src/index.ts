@@ -114,12 +114,15 @@ export function seedDemoFleet(db: Db, opts: SeedOptions) {
     let tickets = 0;
     for (let i = 0; i < opts.size; i++) {
       const id = String(9_000_000 + opts.seed * 10_000 + i);
+      // On Twitch the display name is the login with optional capitalisation,
+      // so the demo derives both from one generated name.
+      const name = demoLogin(prng, i);
       const v = upsertViewer(
         t,
         {
           twitchUserId: id,
-          login: demoLogin(prng, i),
-          displayName: demoLogin(prng, i),
+          login: name.toLowerCase(),
+          displayName: name,
           isFollower: prng.next() < 0.7,
         },
         opts.at,
