@@ -1,0 +1,15 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# Packages allowed to run install scripts.
+onlyBuiltDependencies:
+  - electron
+  - electron-winstaller
+  - esbuild
+
+# better-sqlite3 >= 13 loads ONLY its bundled N-API prebuilds (lib/<platform>.js),
+# so compiling it with node-gyp is useless and breaks on new Visual Studio versions
+# (QR-026). Never run its build script.
+ignoredBuiltDependencies:
+  - better-sqlite3
