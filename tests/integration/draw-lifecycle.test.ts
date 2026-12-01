@@ -116,7 +116,7 @@ describe('official draw lifecycle (ADR-0005 v1)', () => {
     expect(result.envelope.beacon.round).toBe('5000000');
     expect(result.envelope.commitment).toBe(c.commitment);
     expect(getSeason(db, seasonId).state).toBe('DRAW_FINALIZED');
-    // QR-030: participants are published under their Twitch login; Twitch ids are never published.
+    // QR-032: participants are published under their Twitch login; Twitch ids are never published.
     expect(result.envelope.participants.map((p) => p.name)).toEqual([
       'pilot1',
       'pilot2',

@@ -98,7 +98,7 @@ export interface Manifest {
   };
   prize: string | null;
   paidAdvantages: PaidAdvantages;
-  /** QR-030: participants are published under their Twitch login. */
+  /** QR-032: participants are published under their Twitch login. */
   participantIdentity: 'twitch-login';
   failurePolicy: string;
 }
@@ -219,7 +219,7 @@ export function lockWithSnapshot(db: Db, input: { seasonId: number; actor: strin
       .all(input.seasonId) as Array<{ name: string; weight: bigint; userId: bigint }>;
     if (rows.length === 0)
       throw new DomainError('INVALID_ARGUMENT', 'no eligible tickets: cancel the season instead');
-    // Public name = Twitch login (QR-030). Two participants can only share a login if our
+    // Public name = Twitch login (QR-032). Two participants can only share a login if our
     // stored names are stale after a Twitch rename: fail closed instead of guessing.
     const logins = new Set<string>();
     for (const r of rows) {

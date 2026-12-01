@@ -8,7 +8,7 @@ import { MAX_TOTAL, SNAPSHOT_HEADER } from './constants.js';
 export const DRAW_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 /**
  * Public participant name in snapshots/envelopes (schema v2): printable ASCII
- * identifier without TAB/LF. In production it is always a Twitch login (QR-030).
+ * identifier without TAB/LF. In production it is always a Twitch login (QR-032).
  */
 export const NAME_RE = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$/;
 /** Twitch login format (lowercase letters, digits, underscore). */

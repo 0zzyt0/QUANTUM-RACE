@@ -4,7 +4,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
-### Changed — QR-030 Twitch names instead of aliases (owner decision)
+### Changed — QR-032 Twitch names instead of aliases (owner decision)
 
 - Public draw records (snapshot, verification file) list participants by Twitch login; the UI shows Twitch names; aliases removed from the database and code.
 - Verification envelope schema v2 (`participants[].name`, `winnerName`).

@@ -3,7 +3,7 @@
  * Quicknet metadata cross-checked against https://api.drand.sh/<hash>/info on 2026-12-01.
  */
 export const ALGORITHM = 'QR-DRAW-V1';
-/** Envelope/manifest schema. v2 (QR-030): participants are {name, weight}; winnerName. */
+/** Envelope/manifest schema. v2 (QR-032): participants are {name, weight}; winnerName. */
 export const SCHEMA_VERSION = '2';
 export const SNAPSHOT_HEADER = 'QR-SNAPSHOT-V1';
 

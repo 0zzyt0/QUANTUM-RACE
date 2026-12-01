@@ -1,7 +1,7 @@
 # ADR-0007: Twitch account names instead of public aliases
 
 - Status: Accepted — owner decision, 2026-12-01 21:21 Europe/Madrid ("Quita los alias por completo y usa los nombres de las cuentas de Twitch de los espectadores"). Supersedes the "aliases" decision in AGENTS.md and the alias parts of ADR-0005 §Types.
-- Task: QR-030.
+- Task: QR-032.
 
 ## Decision
 

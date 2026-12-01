@@ -71,7 +71,7 @@ CREATE TABLE `giveaway_snapshots` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `giveaway_snapshots_season_uq` ON `giveaway_snapshots` (`season_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `giveaway_snapshots_draw_uq` ON `giveaway_snapshots` (`draw_id`);--> statement-breakpoint
--- QR-030 (owner decision 2026-12-01): public aliases are removed entirely; the
+-- QR-032 (owner decision 2026-12-01): public aliases are removed entirely; the
 -- public participant name is the viewer's Twitch login.
 DROP TRIGGER IF EXISTS `users_alias_immutable`;--> statement-breakpoint
 DELETE FROM `application_settings` WHERE `key` = 'alias_salt';--> statement-breakpoint

@@ -151,7 +151,7 @@ describe('QR-022 frozen ticket balances and season transitions', () => {
   });
 });
 
-describe('QR-030 public names are Twitch logins (aliases removed)', () => {
+describe('QR-032 public names are Twitch logins (aliases removed)', () => {
   it('the alias column and alias salt no longer exist', async () => {
     const { db } = await memoryDb();
     viewer(db, 1);
