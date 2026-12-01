@@ -28,6 +28,8 @@ _Last updated: 2026-12-01 by claude (QR-001 + review fixes QR-022..026)_
 
 ## In progress / next
 
+- **QR-016 cinematic race engine** on `feature/claude/QR-016-race-engine` (on top of QR-005) — see `docs/handoff/2026-12-02-claude-QR-016.md` and ADR-0008. `pnpm test`: 171 passed. FPS on the owner's GPU still to be measured.
+
 - **QR-032 (owner decision 2026-12-01 21:21): public aliases removed.** Snapshot and verification file use the Twitch login; the game shows the display name. Envelope schema bumped to v2 (`name`, `winnerName`); algorithm `QR-DRAW-V1` and snapshot bytes rules unchanged. See ADR-0007.
 
 - **QR-005 giveaway engine implemented** (branch `feature/claude/QR-005-giveaway-engine`): ADR-0005 v1 (owner-approved) end to end — precommit, lock + immutable snapshot, publication confirmation, BLS-verified drand quicknet beacon, idempotent finalization, verification envelope, Monthly Giveaway page. Live rehearsal with a real beacon passed (`pnpm rehearse:draw`). Awaiting ChatGPT cross-review; QR-006 verifier pending.

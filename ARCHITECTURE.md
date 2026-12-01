@@ -32,7 +32,9 @@
 | `simulator`       | Demo-only data generation                                                                                               | all of the above          |
 | `apps/desktop`    | Electron shell, IPC, UI                                                                                                 | all of the above          |
 
-Planned packages (created when implemented, not before): `race-engine`, `twitch-sdk`, `quiz-connector`, `nova-connector`, `ui`, `apps/server`, `apps/overlay`, `tools/giveaway-verifier`.
+Race packages (QR-016, ADR-0008): `race-engine` (deterministic plan for an already-decided result, pure TS) and `race-renderer` (Three.js player, no React, shared by the desktop and the future OBS overlay). Neither can select or change a winner.
+
+Planned packages (created when implemented, not before): `twitch-sdk`, `quiz-connector`, `nova-connector`, `ui`, `apps/server`, `apps/overlay`, `tools/giveaway-verifier`.
 
 ## Invariants
 

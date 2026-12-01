@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added — QR-016 cinematic race (ADR-0008)
+
+- `race-engine`: deterministic race plans that always end with the official winner (seven phases, eliminations, boosts, overtakes, curated events, «Impossible Quantum Jump» for one-ticket winners).
+- `race-renderer`: Three.js solar-storm race with original procedural ships, asteroid field, storm and portal shaders, particles, bloom, automatic and manual cameras, name tags, reduced motion and quality levels.
+- «Director de Carrera» page with HUD, official/rehearsal race loading (read-only, public cinematic seed), demo previews, replay badge and full screen.
+
 ### Changed — QR-032 Twitch names instead of aliases (owner decision)
 
 - Public draw records (snapshot, verification file) list participants by Twitch login; the UI shows Twitch names; aliases removed from the database and code.

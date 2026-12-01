@@ -18,17 +18,18 @@ QUANTUM RACE is MIT-licensed. It bundles or depends on the following third-party
 
 ## Runtime libraries
 
-| Package                                        | License    |
-| ---------------------------------------------- | ---------- |
-| Electron                                       | MIT        |
-| React, React DOM                               | MIT        |
-| better-sqlite3 (bundles SQLite, public domain) | MIT        |
-| drizzle-orm                                    | Apache-2.0 |
-| zod                                            | MIT        |
-| zustand                                        | MIT        |
-| i18next, react-i18next                         | MIT        |
-| tailwindcss                                    | MIT        |
+| Package                                                                     | License    |
+| --------------------------------------------------------------------------- | ---------- |
+| Electron                                                                    | MIT        |
+| React, React DOM                                                            | MIT        |
+| better-sqlite3 (bundles SQLite, public domain)                              | MIT        |
+| drizzle-orm                                                                 | Apache-2.0 |
+| zod                                                                         | MIT        |
+| zustand                                                                     | MIT        |
+| i18next, react-i18next                                                      | MIT        |
+| tailwindcss                                                                 | MIT        |
+| three (three.js, incl. examples/jsm postprocessing and BufferGeometryUtils) | MIT        |
 
 ## Graphics, audio and 3D assets
 
-None yet. The QUANTUM RACE logo is an original work of this project. Star Citizen™ and related names are trademarks of Cloud Imperium Rights LLC; no Star Citizen assets are included, and this project is not affiliated with or endorsed by Cloud Imperium Games.
+No image, model or audio files are bundled. Race ships, asteroids, the sun, the storm and the jump gate are generated at runtime from original code and GLSL shaders written for this project. The QUANTUM RACE logo is an original work of this project. Star Citizen™ and related names are trademarks of Cloud Imperium Rights LLC; no Star Citizen assets are included, and this project is not affiliated with or endorsed by Cloud Imperium Games.
