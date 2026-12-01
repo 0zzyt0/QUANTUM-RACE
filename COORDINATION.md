@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-01T20:36+01:00 by chatgpt (QR-002 review, QR-003 mirror, QR-004 draft)_
+_Last updated: 2026-12-01 by chatgpt (second review and QUIZ renumbering)_
 
 ## Board
 
@@ -25,24 +25,29 @@ _Last updated: 2026-12-01T20:36+01:00 by chatgpt (QR-002 review, QR-003 mirror, 
 | QR-012 | Chat commands (`!qp`, `!tickets`, `!reclamar`, `!chance`, …) with cooldowns and localized replies via bot account | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-011               | —                                          | #13 |
 | QR-013 | Presence tracking via Get Chatters snapshots (estimated eligible presence)                                        | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-010               | —                                          | #14 |
 | QR-014 | Security review: Electron hardening, IPC surface, local API threat model                                          | 1–4   | P1       | READY           | —                   | QR-001               | —                                          | #15 |
-| QR-015 | STAR CITIZEN QUIZ! rebuild — design doc (rules, subscriber shield, ships crashing into asteroids)                 | 7     | P1       | BLOCKED         | —                   | owner question files | —                                          | #16 |
+| QR-015 | STAR CITIZEN QUIZ! rebuild — design doc + quiz engine | 7     | P1       | REVIEW_REQUIRED | claude | QR-001 | `feature/claude/QR-015-quiz-engine` | #16 |
 | QR-016 | Cinematic race engine prototype (Three.js/R3F, solar storm, placeholder ships)                                    | 5     | P1       | BACKLOG         | (proposed: claude)  | QR-005               | —                                          | #17 |
 | QR-017 | OBS overlay server (localhost Fastify + WebSocket, read-only routes)                                              | 6     | P1       | BACKLOG         | (proposed: claude)  | QR-001               | —                                          | #18 |
 | QR-018 | NOVA AI adapter — inspect `0zzyt0/NOVA-AI`, then define event interface                                           | 7     | P2       | BACKLOG         | —                   | QR-017               | —                                          | #19 |
 | QR-019 | UI: light theme, dashboard widget rearranging, QP/ticket admin dialogs                                            | 1–2   | P2       | BACKLOG         | —                   | QR-001               | —                                          | #20 |
 | QR-020 | Backup & restore UI, CSV/JSON export, GDPR export/delete                                                          | 8     | P2       | BACKLOG         | —                   | QR-001               | —                                          | #21 |
-| QR-021 | Owner: install the CI Windows build and report results                                                            | 1     | P1       | BLOCKED         | owner               | QR-001 CI artifact   | —                                          | #22 |
-| QR-022 | Harden frozen ticket balances and season transitions | 1 | P0 | READY | — | QR-002 | — | #23 |
-| QR-023 | Guarantee unique public pilot aliases | 1–3 | P0 | READY | — | QR-002 | — | #24 |
-| QR-024 | Enforce exact integer amounts and totals | 2–3 | P0 | READY | — | QR-002 | — | #25 |
-| QR-025 | Harden Electron IPC authorization and mode switching | 1 | P0 | READY | — | QR-002 | — | #26 |
-| QR-026 | Fix Windows CI native module toolchain | 1 | P0 | READY | — | QR-001 | — | #27 |
+| QR-021 | Owner: install the CI Windows build and report results                                                            | 1     | P1       | READY | owner               | QR-001 CI artifact   | —                                          | #22 |
+| QR-022 | Harden frozen ticket balances and season transitions | 1 | P0 | REVIEW_REQUIRED | claude | QR-002 | PR #1 | #23 |
+| QR-023 | Guarantee unique public pilot aliases | 1–3 | P0 | APPROVED | claude | QR-002 | PR #1 | #24 |
+| QR-024 | Enforce exact integer amounts and totals | 2–3 | P0 | REVIEW_REQUIRED | claude | QR-002 | PR #1 | #25 |
+| QR-025 | Harden Electron IPC authorization and mode switching | 1 | P0 | REVIEW_REQUIRED | claude | QR-002 | PR #1 | #26 |
+| QR-026 | Fix Windows CI native module toolchain | 1 | P0 | APPROVED | claude | QR-001 | PR #1 | #27 |
+| QR-027 | Quiz control panel + chat answers + overlay (ships crash into asteroids) | 7 | P1 | BACKLOG | (proposed: claude) | QR-015, QR-012, QR-017 | — | #29 |
+| QR-028 | Quiz bank import into SQLite, used-question history, session crash recovery, CSV/JSON results import | 7 | P1 | BACKLOG | (proposed: claude) | QR-015 | — | #30 |
+| QR-029 | Editorial review of the owner's question bank (fix SCQ-200; spot-check dated facts) — bank stays private | 7 | P2 | READY | owner / chatgpt | — | — | #31 |
+| QR-030 | Close remaining SQLite integrity guard gaps | 1 | P0 | READY | — | QR-022, QR-024 | — | #32 |
+| QR-031 | Require trusted confirmation for changes affecting giveaway odds and cutoffs | 1–3 | P0 | READY | — | QR-025 | — | #33 |
 
 ## Cross-agent review notes
 
-- QR-002: CHANGES_REQUESTED (preliminary static review, comment on PR #1; no local test execution). Four findings tracked in QR-022–025. Remaining audit/rewards/service review pending. Linux CI passed; Windows failed (QR-026).
-- QR-003: all 21 original issues created and labeled; mapping added here, awaiting integration of this board branch.
-- QR-004: proposed ADR-0005 and 10 synthetic regression vectors committed; pending Claude review and owner sign-off. QR-005/006 remain BACKLOG pending approval.
+- QR-002: second static review at 6533c178, CHANGES_REQUESTED; QR-023/026 approved for current scope, QR-022/024/025 substantially improved but residual gaps tracked in QR-030/031. CI Linux and Windows green; unsigned artifact 15532244325. Local SQLite behavior reproduced, no local repository test execution.
+- QR-003: all original issues plus QR-027–031 mirrored; QR-015 updated from Claude handoff. Awaiting integration of this board branch.
+- QR-004: Claude independently reproduced all ten vectors and approved with minor clarifications; ADR clarifications and owner sign-off pending. QR-005/006 remain BACKLOG pending approval.
 
 ## READY task details
 
