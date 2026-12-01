@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { eq } from 'drizzle-orm';
 import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -125,11 +126,14 @@ export async function openDatabase(opts: OpenDatabaseOptions): Promise<OpenedDat
 
 /** Returns the environment the DB file is bound to. */
 export function getEnvironment(db: Db): DataEnvironment {
-  const row = db.$client
-    .prepare('SELECT value_json FROM application_settings WHERE key = ?')
-    .get(ENV_KEY) as { value_json: string } | undefined;
+  // Query builder (not $client) so this also works inside a transaction object.
+  const row = db
+    .select({ v: schema.applicationSettings.valueJson })
+    .from(schema.applicationSettings)
+    .where(eq(schema.applicationSettings.key, ENV_KEY))
+    .get();
   if (!row) throw new DomainError('INTEGRITY_ERROR', 'environment setting missing');
-  return JSON.parse(row.value_json) as DataEnvironment;
+  return JSON.parse(row.v) as DataEnvironment;
 }
 
 export function assertDemo(db: Db): void {

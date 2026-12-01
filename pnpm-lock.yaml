@@ -14,6 +14,9 @@ importers:
       '@quantum-race/database':
         specifier: workspace:*
         version: link:packages/database
+      '@quantum-race/giveaway-engine':
+        specifier: workspace:*
+        version: link:packages/giveaway-engine
       '@quantum-race/quantum-economy':
         specifier: workspace:*
         version: link:packages/quantum-economy
@@ -47,6 +50,9 @@ importers:
       prettier:
         specifier: ^3.6.0
         version: 3.10.1
+      tsx:
+        specifier: ^4.23.0
+        version: 4.23.15
       typescript:
         specifier: 5.9.3
         version: 5.9.3
@@ -81,6 +87,9 @@ importers:
       '@quantum-race/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@quantum-race/giveaway-engine':
+        specifier: workspace:*
+        version: link:../../packages/giveaway-engine
       '@quantum-race/quantum-economy':
         specifier: workspace:*
         version: link:../../packages/quantum-economy
@@ -157,6 +166,24 @@ importers:
       drizzle-kit:
         specifier: ^0.31.11
         version: 0.31.11
+
+  packages/giveaway-engine:
+    dependencies:
+      '@noble/curves':
+        specifier: ^2.4.0
+        version: 2.4.0
+      '@quantum-race/database':
+        specifier: workspace:*
+        version: link:../database
+      '@quantum-race/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@quantum-race/ticket-engine':
+        specifier: workspace:*
+        version: link:../ticket-engine
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@types/better-sqlite3@7.6.13)(better-sqlite3@13.2.0)
 
   packages/quantum-economy:
     dependencies:
@@ -914,9 +941,17 @@ packages:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2
 
+  '@noble/curves@2.4.0':
+    resolution: {integrity: sha512-P4/62zrgfH33CneE3Dn4WhJVA22YUU0eR51wKIan4NVRvwsA0YnPTwWGpNbpuacSujmSFLvyzpyuR30+fbq2Ew==}
+    engines: {node: '>= 20.19.0'}
+
   '@noble/hashes@1.8.0':
     resolution: {integrity: sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==}
     engines: {node: ^14.21.3 || >=16}
+
+  '@noble/hashes@2.4.0':
+    resolution: {integrity: sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==}
+    engines: {node: '>= 20.19.0'}
 
   '@oxc-project/types@0.156.0':
     resolution: {integrity: sha512-1Duyg48TdJNdyhEB8Xn1L36bT9Pv6GUtlKjHxOys8xkaF/rQq3XJE+bAurSK/AgIz5mGFsb77cn9Pb20+WCScw==}
@@ -3591,7 +3626,13 @@ snapshots:
       '@tybys/wasm-util': 0.10.5
     optional: true
 
+  '@noble/curves@2.4.0':
+    dependencies:
+      '@noble/hashes': 2.4.0
+
   '@noble/hashes@1.8.0': {}
+
+  '@noble/hashes@2.4.0': {}
 
   '@oxc-project/types@0.156.0': {}
 

@@ -284,3 +284,116 @@ export const auditLogs = sqliteTable(
     index('audit_logs_action_idx').on(t.action),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Fair draw (ADR-0005 v1, QR-005). All rows are immutable once written (triggers).
+// ---------------------------------------------------------------------------
+
+/** Precommitment published BEFORE the entry cutoff. The seed is stored sealed (OS keychain). */
+export const giveawayCommitments = sqliteTable(
+  'giveaway_commitments',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    seasonId: integer('season_id')
+      .notNull()
+      .references(() => giveawaySeasons.id),
+    drawId: text('draw_id').notNull(),
+    /** SHA-256(raw 32-byte seed), lowercase hex. */
+    commitment: text('commitment').notNull(),
+    /** Seed sealed by the platform vault (Electron safeStorage); never plaintext. */
+    seedSealed: text('seed_sealed').notNull(),
+    cutoffUnixMs: integer('cutoff_unix_ms').notNull(),
+    scheduledDrawUnixMs: integer('scheduled_draw_unix_ms').notNull(),
+    chainHash: text('chain_hash').notNull(),
+    /** Decimal string (uint64). */
+    targetRound: text('target_round').notNull(),
+    manifestJson: text('manifest_json').notNull(),
+    manifestHash: text('manifest_hash').notNull(),
+    environment: text('environment').notNull(),
+    createdAt: integer('created_at').notNull(),
+    actor: text('actor').notNull(),
+  },
+  (t) => [
+    uniqueIndex('giveaway_commitments_season_uq').on(t.seasonId),
+    uniqueIndex('giveaway_commitments_draw_uq').on(t.drawId),
+  ],
+);
+
+/** Canonical eligibility snapshot captured in the same transaction as the entry lock. */
+export const giveawaySnapshots = sqliteTable(
+  'giveaway_snapshots',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    seasonId: integer('season_id')
+      .notNull()
+      .references(() => giveawaySeasons.id),
+    drawId: text('draw_id').notNull(),
+    snapshotText: text('snapshot_text').notNull(),
+    snapshotHash: text('snapshot_hash').notNull(),
+    totalTickets: text('total_tickets').notNull(),
+    participantCount: integer('participant_count').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('giveaway_snapshots_season_uq').on(t.seasonId),
+    uniqueIndex('giveaway_snapshots_draw_uq').on(t.drawId),
+  ],
+);
+
+/** Private alias → user mapping of a snapshot (never published). */
+export const giveawaySnapshotEntries = sqliteTable(
+  'giveaway_snapshot_entries',
+  {
+    drawId: text('draw_id').notNull(),
+    alias: text('alias').notNull(),
+    weight: integer('weight').notNull(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id),
+  },
+  (t) => [
+    primaryKey({ columns: [t.drawId, t.alias] }),
+    uniqueIndex('giveaway_snapshot_entries_user_uq').on(t.drawId, t.userId),
+  ],
+);
+
+/** Public records the owner confirmed (manifest, snapshot, result). */
+export const giveawayPublications = sqliteTable(
+  'giveaway_publications',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    drawId: text('draw_id').notNull(),
+    kind: text('kind').notNull(),
+    url: text('url').notNull(),
+    recordedAt: integer('recorded_at').notNull(),
+    actor: text('actor').notNull(),
+  },
+  (t) => [uniqueIndex('giveaway_publications_kind_uq').on(t.drawId, t.kind)],
+);
+
+/** The single official outcome of a draw. Written once, before any graphics run. */
+export const giveawayDraws = sqliteTable(
+  'giveaway_draws',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    seasonId: integer('season_id')
+      .notNull()
+      .references(() => giveawaySeasons.id),
+    drawId: text('draw_id').notNull(),
+    round: text('round').notNull(),
+    randomness: text('randomness').notNull(),
+    signature: text('signature').notNull(),
+    counter: text('counter').notNull(),
+    selectedIndex: text('selected_index').notNull(),
+    winnerAlias: text('winner_alias').notNull(),
+    winnerUserId: integer('winner_user_id')
+      .notNull()
+      .references(() => users.id),
+    envelopeJson: text('envelope_json').notNull(),
+    finalizedAt: integer('finalized_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('giveaway_draws_season_uq').on(t.seasonId),
+    uniqueIndex('giveaway_draws_draw_uq').on(t.drawId),
+  ],
+);

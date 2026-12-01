@@ -1,0 +1,508 @@
+/**
+ * Official draw lifecycle on top of the database (ADR-0005 v1, owner-approved 2026-12-01).
+ *
+ *   OPEN ──precommit──► (commitment published before cutoff)
+ *   OPEN ──lockWithSnapshot (≥ cutoff)──► ENTRIES_LOCKED  + immutable snapshot
+ *   ENTRIES_LOCKED ──confirmPublications (< beacon release)──► DRAW_COMMITTED
+ *   DRAW_COMMITTED ──finalizeDraw(verified beacon)──► DRAW_FINALIZED  + immutable result
+ *
+ * Every step is one DB transaction with an audit entry. There is no reroll path:
+ * finalizeDraw is idempotent and returns the stored result if called again.
+ */
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { asc, eq } from 'drizzle-orm';
+import { DomainError, economyConfigSchema } from '@quantum-race/shared';
+import {
+  type Db,
+  canonicalJson,
+  getEnvironment,
+  giveawayCommitments,
+  giveawayDraws,
+  giveawayPublications,
+  giveawaySeasons,
+  giveawaySnapshotEntries,
+  giveawaySnapshots,
+  rewardRules,
+  writeAudit,
+} from '@quantum-race/database';
+import { getSeason, lockEntries } from '@quantum-race/ticket-engine';
+import { ALGORITHM, QUICKNET, SCHEMA_VERSION } from './constants.js';
+import { assertDrawId, buildSnapshot, sha256 } from './canonical.js';
+import { roundReleaseUnixMs, targetRound, type VerifiedBeacon } from './beacon.js';
+import { draw } from './select.js';
+import { selfCheckEnvelope, serializeEnvelope, type EnvelopeV1 } from './envelope.js';
+
+/** Seals the secret seed at rest (Electron safeStorage in the app). */
+export interface SeedVault {
+  seal(seed: Buffer): string;
+  unseal(sealed: string): Buffer;
+}
+
+export const FAILURE_POLICY_V1 =
+  'ADR-0005 v1: only the committed round is valid; retry the same round from independent relays for up to 24 h; ' +
+  'no other round, no new seed, no late snapshot; on failure the draw is publicly cancelled and the seed revealed.';
+
+export interface PaidAdvantages {
+  loyaltyBonusTickets: boolean;
+  quizShield: boolean;
+}
+
+/** Were payment-linked switches ON at any moment inside [from, to)? (ADR-0002 disclosure) */
+export function paidAdvantagesDuring(db: Db, from: number, to: number): PaidAdvantages {
+  const rows = db.select().from(rewardRules).orderBy(asc(rewardRules.version)).all();
+  const out: PaidAdvantages = { loyaltyBonusTickets: false, quizShield: false };
+  rows.forEach((r, i) => {
+    const start = r.createdAt;
+    const end = rows[i + 1]?.createdAt ?? Number.MAX_SAFE_INTEGER;
+    if (start >= to || end <= from) return;
+    const c = economyConfigSchema.parse(JSON.parse(r.configJson));
+    out.loyaltyBonusTickets ||= c.tickets.loyaltyBonus.enabled;
+    out.quizShield ||= c.quiz.subscriberShieldEnabled;
+  });
+  return out;
+}
+
+export function drawIdFor(db: Db, seasonId: number, at: number, timezone: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(at);
+  const y = parts.find((p) => p.type === 'year')!.value;
+  const m = parts.find((p) => p.type === 'month')!.value;
+  const demo = getEnvironment(db) === 'demo' ? '-demo' : '';
+  return assertDrawId(`qr-${y}-${m}-s${seasonId}${demo}`);
+}
+
+export function getCommitment(db: Db, seasonId: number) {
+  return (
+    db.select().from(giveawayCommitments).where(eq(giveawayCommitments.seasonId, seasonId)).get() ??
+    null
+  );
+}
+
+export interface Manifest {
+  schemaVersion: '1';
+  algorithm: 'QR-DRAW-V1';
+  drawId: string;
+  environment: string;
+  commitment: string;
+  cutoffUnixMs: string;
+  scheduledDrawUnixMs: string;
+  beacon: {
+    network: 'quicknet';
+    chainHash: string;
+    scheme: string;
+    round: string;
+    roundReleaseUnixMs: string;
+  };
+  prize: string | null;
+  paidAdvantages: PaidAdvantages;
+  failurePolicy: string;
+}
+
+// ---------------------------------------------------------------------------
+// 1. Precommit (while OPEN, before the entry cutoff)
+// ---------------------------------------------------------------------------
+
+export function precommitDraw(
+  db: Db,
+  vault: SeedVault,
+  input: { seasonId: number; actor: string; at: number },
+) {
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    const season = getSeason(t, input.seasonId);
+    if (season.state !== 'OPEN')
+      throw new DomainError('SEASON_NOT_OPEN', 'commit while the season is OPEN');
+    if (input.at >= season.closesAt)
+      throw new DomainError(
+        'SEASON_LOCKED',
+        'the commitment must be published BEFORE the entry cutoff',
+      );
+    if (getCommitment(t, season.id))
+      throw new DomainError('DUPLICATE_EVENT', 'this season already has a commitment');
+
+    const seed = randomBytes(32);
+    const commitment = sha256(seed).toString('hex');
+    const round = targetRound(season.closesAt, season.drawAt);
+    const drawId = drawIdFor(t, season.id, season.opensAt, season.timezone);
+    const manifest: Manifest = {
+      schemaVersion: SCHEMA_VERSION,
+      algorithm: ALGORITHM,
+      drawId,
+      environment: getEnvironment(t),
+      commitment,
+      cutoffUnixMs: String(season.closesAt),
+      scheduledDrawUnixMs: String(season.drawAt),
+      beacon: {
+        network: 'quicknet',
+        chainHash: QUICKNET.chainHash,
+        scheme: QUICKNET.scheme,
+        round: round.toString(),
+        roundReleaseUnixMs: roundReleaseUnixMs(round).toString(),
+      },
+      prize: season.prizeSummary,
+      paidAdvantages: paidAdvantagesDuring(t, season.opensAt, input.at + 1),
+      failurePolicy: FAILURE_POLICY_V1,
+    };
+    const manifestJson = canonicalJson(manifest);
+    const manifestHash = sha256(manifestJson).toString('hex');
+    t.insert(giveawayCommitments)
+      .values({
+        seasonId: season.id,
+        drawId,
+        commitment,
+        seedSealed: vault.seal(seed),
+        cutoffUnixMs: season.closesAt,
+        scheduledDrawUnixMs: season.drawAt,
+        chainHash: QUICKNET.chainHash,
+        targetRound: round.toString(),
+        manifestJson,
+        manifestHash,
+        environment: getEnvironment(t),
+        createdAt: input.at,
+        actor: input.actor,
+      })
+      .run();
+    seed.fill(0);
+    writeAudit(t, {
+      action: 'draw.precommitted',
+      actor: input.actor,
+      targetType: 'season',
+      targetId: String(season.id),
+      payload: { drawId, commitment, round: round.toString(), manifestHash },
+      at: input.at,
+    });
+    return { drawId, commitment, round, manifest, manifestJson, manifestHash };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 2. Lock entries + capture the immutable snapshot (same transaction)
+// ---------------------------------------------------------------------------
+
+export function lockWithSnapshot(db: Db, input: { seasonId: number; actor: string; at: number }) {
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    const c = getCommitment(t, input.seasonId);
+    if (!c)
+      throw new DomainError(
+        'INVALID_STATE_TRANSITION',
+        'publish the commitment before locking entries',
+      );
+    if (input.at < c.cutoffUnixMs)
+      throw new DomainError(
+        'INVALID_ARGUMENT',
+        'entries can only be locked at or after the published cutoff',
+      );
+    const release = Number(roundReleaseUnixMs(BigInt(c.targetRound)));
+    if (input.at >= release)
+      throw new DomainError(
+        'INVALID_ARGUMENT',
+        'too late: the committed beacon round is already public; cancel the draw',
+      );
+
+    // Reconciles balances with the ledger and moves OPEN → ENTRIES_LOCKED (fails closed).
+    lockEntries(db, input.seasonId, input.actor, input.at);
+
+    const rows = db.$client
+      .prepare(
+        `SELECT u.alias AS alias, b.tickets AS weight, u.id AS userId
+           FROM ticket_balances b JOIN users u ON u.id = b.user_id
+          WHERE b.season_id = ? AND b.tickets > 0`,
+      )
+      .safeIntegers(true)
+      .all(input.seasonId) as Array<{ alias: string; weight: bigint; userId: bigint }>;
+    if (rows.length === 0)
+      throw new DomainError('INVALID_ARGUMENT', 'no eligible tickets: cancel the season instead');
+    const snap = buildSnapshot(
+      c.drawId,
+      rows.map((r) => ({ alias: r.alias, weight: r.weight })),
+    );
+
+    for (const r of rows) {
+      t.insert(giveawaySnapshotEntries)
+        .values({
+          drawId: c.drawId,
+          alias: r.alias,
+          weight: Number(r.weight),
+          userId: Number(r.userId),
+        })
+        .run();
+    }
+    t.insert(giveawaySnapshots)
+      .values({
+        seasonId: input.seasonId,
+        drawId: c.drawId,
+        snapshotText: snap.bytes.toString('utf8'),
+        snapshotHash: snap.hash.toString('hex'),
+        totalTickets: snap.total.toString(),
+        participantCount: snap.rows.length,
+        createdAt: input.at,
+      })
+      .run();
+    const season = getSeason(t, input.seasonId);
+    const paid = paidAdvantagesDuring(t, season.opensAt, season.closesAt);
+    writeAudit(t, {
+      action: 'draw.snapshot_captured',
+      actor: input.actor,
+      targetType: 'season',
+      targetId: String(input.seasonId),
+      payload: {
+        drawId: c.drawId,
+        snapshotHash: snap.hash.toString('hex'),
+        total: snap.total.toString(),
+        participants: snap.rows.length,
+        paidAdvantagesDuringSeason: paid,
+      },
+      at: input.at,
+    });
+    return {
+      drawId: c.drawId,
+      snapshotHash: snap.hash.toString('hex'),
+      snapshotText: snap.bytes.toString('utf8'),
+      total: snap.total.toString(),
+      participants: snap.rows.length,
+      paidAdvantagesDuringSeason: paid,
+    };
+  });
+}
+
+export function getSnapshot(db: Db, seasonId: number) {
+  return (
+    db.select().from(giveawaySnapshots).where(eq(giveawaySnapshots.seasonId, seasonId)).get() ??
+    null
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 3. Owner confirms the public records → DRAW_COMMITTED
+// ---------------------------------------------------------------------------
+
+const PUBLIC_URL = /^https:\/\/[^\s]{4,500}$/;
+
+export function confirmPublications(
+  db: Db,
+  input: { seasonId: number; manifestUrl: string; snapshotUrl: string; actor: string; at: number },
+) {
+  if (!PUBLIC_URL.test(input.manifestUrl) || !PUBLIC_URL.test(input.snapshotUrl)) {
+    throw new DomainError('INVALID_ARGUMENT', 'publication URLs must be https links');
+  }
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    const c = getCommitment(t, input.seasonId);
+    const snap = getSnapshot(t, input.seasonId);
+    if (!c || !snap)
+      throw new DomainError('INVALID_STATE_TRANSITION', 'commitment and snapshot are required');
+    const release = Number(roundReleaseUnixMs(BigInt(c.targetRound)));
+    if (input.at >= release) {
+      throw new DomainError(
+        'INVALID_ARGUMENT',
+        'too late: publications must be confirmed before the beacon round is released; cancel the draw',
+      );
+    }
+    t.insert(giveawayPublications)
+      .values({
+        drawId: c.drawId,
+        kind: 'manifest',
+        url: input.manifestUrl,
+        recordedAt: input.at,
+        actor: input.actor,
+      })
+      .run();
+    t.insert(giveawayPublications)
+      .values({
+        drawId: c.drawId,
+        kind: 'snapshot',
+        url: input.snapshotUrl,
+        recordedAt: input.at,
+        actor: input.actor,
+      })
+      .run();
+    const res = t
+      .update(giveawaySeasons)
+      .set({ state: 'DRAW_COMMITTED', updatedAt: input.at })
+      .where(eq(giveawaySeasons.id, input.seasonId))
+      .run();
+    if (res.changes !== 1)
+      throw new DomainError('INVALID_STATE_TRANSITION', 'season not ENTRIES_LOCKED');
+    writeAudit(t, {
+      action: 'season.draw_committed',
+      actor: input.actor,
+      targetType: 'season',
+      targetId: String(input.seasonId),
+      payload: { drawId: c.drawId, manifestUrl: input.manifestUrl, snapshotUrl: input.snapshotUrl },
+      at: input.at,
+    });
+    return getSeason(t, input.seasonId);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 4. Finalize with the verified beacon → DRAW_FINALIZED (no rerolls)
+// ---------------------------------------------------------------------------
+
+export interface OfficialResult {
+  drawId: string;
+  winnerAlias: string;
+  /** Private: never published. */
+  winnerUserId: number;
+  winnerWeight: string;
+  totalTickets: string;
+  index: string;
+  counter: string;
+  envelope: EnvelopeV1;
+  envelopeJson: string;
+  replayed: boolean;
+}
+
+export function getOfficialResult(db: Db, seasonId: number): OfficialResult | null {
+  const d = db.select().from(giveawayDraws).where(eq(giveawayDraws.seasonId, seasonId)).get();
+  if (!d) return null;
+  const envelope = JSON.parse(d.envelopeJson) as EnvelopeV1;
+  const w = envelope.participants.find((p) => p.alias === d.winnerAlias)!;
+  return {
+    drawId: d.drawId,
+    winnerAlias: d.winnerAlias,
+    winnerUserId: d.winnerUserId,
+    winnerWeight: w.weight,
+    totalTickets: envelope.totalTickets,
+    index: d.selectedIndex,
+    counter: d.counter,
+    envelope,
+    envelopeJson: d.envelopeJson,
+    replayed: true,
+  };
+}
+
+export function finalizeDraw(
+  db: Db,
+  vault: SeedVault,
+  input: { seasonId: number; beacon: VerifiedBeacon; actor: string; at: number },
+): OfficialResult {
+  const existing = getOfficialResult(db, input.seasonId);
+  if (existing) return existing; // crash/replay: same result, never a new draw
+
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    const season = getSeason(t, input.seasonId);
+    if (season.state !== 'DRAW_COMMITTED')
+      throw new DomainError('INVALID_STATE_TRANSITION', `season is ${season.state}`);
+    const c = getCommitment(t, input.seasonId);
+    const snapRow = getSnapshot(t, input.seasonId);
+    if (!c || !snapRow) throw new DomainError('INTEGRITY_ERROR', 'missing commitment or snapshot');
+    const round = BigInt(c.targetRound);
+    if (input.beacon.round !== round)
+      throw new DomainError('INTEGRITY_ERROR', 'beacon is not the committed round');
+    if (!input.beacon.chainHash.equals(Buffer.from(c.chainHash, 'hex')))
+      throw new DomainError('INTEGRITY_ERROR', 'beacon chain mismatch');
+    if (input.at < Number(roundReleaseUnixMs(round)))
+      throw new DomainError('INVALID_ARGUMENT', 'the committed round is not released yet');
+
+    const seed = vault.unseal(c.seedSealed);
+    try {
+      const commitmentBytes = Buffer.from(c.commitment, 'hex');
+      if (seed.length !== 32 || !timingSafeEqual(sha256(seed), commitmentBytes)) {
+        throw new DomainError(
+          'INTEGRITY_ERROR',
+          'stored seed does not match the published commitment',
+        );
+      }
+      // Rebuild the snapshot from the stored canonical text and verify its hash.
+      const entries = t
+        .select()
+        .from(giveawaySnapshotEntries)
+        .where(eq(giveawaySnapshotEntries.drawId, c.drawId))
+        .all();
+      const snap = buildSnapshot(
+        c.drawId,
+        entries.map((e) => ({ alias: e.alias, weight: BigInt(e.weight) })),
+      );
+      if (
+        snap.hash.toString('hex') !== snapRow.snapshotHash ||
+        snap.bytes.toString('utf8') !== snapRow.snapshotText
+      ) {
+        throw new DomainError('INTEGRITY_ERROR', 'snapshot does not match its stored hash');
+      }
+      const r = draw(
+        {
+          seed,
+          chainHash: input.beacon.chainHash,
+          round,
+          snapshotHash: snap.hash,
+          randomness: input.beacon.randomness,
+        },
+        snap.rows,
+        snap.total,
+      );
+      const envelope: EnvelopeV1 = {
+        schemaVersion: SCHEMA_VERSION,
+        algorithm: ALGORITHM,
+        drawId: c.drawId,
+        commitment: c.commitment,
+        seed: seed.toString('hex'),
+        cutoffUnixMs: String(c.cutoffUnixMs),
+        scheduledDrawUnixMs: String(c.scheduledDrawUnixMs),
+        snapshotHash: snap.hash.toString('hex'),
+        participants: snap.rows.map((x) => ({ alias: x.alias, weight: x.weight.toString() })),
+        totalTickets: snap.total.toString(),
+        beacon: { ...input.beacon.proof },
+        counter: r.counter.toString(),
+        index: r.index.toString(),
+        winnerAlias: r.winner.alias,
+      };
+      selfCheckEnvelope(envelope); // fail closed if anything is inconsistent
+      const envelopeJson = serializeEnvelope(envelope);
+      const winnerUserId = entries.find((e) => e.alias === r.winner.alias)!.userId;
+
+      t.insert(giveawayDraws)
+        .values({
+          seasonId: input.seasonId,
+          drawId: c.drawId,
+          round: round.toString(),
+          randomness: input.beacon.proof.randomness,
+          signature: input.beacon.proof.signature,
+          counter: r.counter.toString(),
+          selectedIndex: r.index.toString(),
+          winnerAlias: r.winner.alias,
+          winnerUserId,
+          envelopeJson,
+          finalizedAt: input.at,
+        })
+        .run();
+      t.update(giveawaySeasons)
+        .set({ state: 'DRAW_FINALIZED', updatedAt: input.at })
+        .where(eq(giveawaySeasons.id, input.seasonId))
+        .run();
+      writeAudit(t, {
+        action: 'draw.finalized',
+        actor: input.actor,
+        targetType: 'season',
+        targetId: String(input.seasonId),
+        payload: {
+          drawId: c.drawId,
+          round: round.toString(),
+          index: r.index.toString(),
+          counter: r.counter.toString(),
+          winnerAlias: r.winner.alias,
+        },
+        at: input.at,
+      });
+      return {
+        drawId: c.drawId,
+        winnerAlias: r.winner.alias,
+        winnerUserId,
+        winnerWeight: r.winner.weight.toString(),
+        totalTickets: snap.total.toString(),
+        index: r.index.toString(),
+        counter: r.counter.toString(),
+        envelope,
+        envelopeJson,
+        replayed: false,
+      };
+    } finally {
+      seed.fill(0);
+    }
+  });
+}

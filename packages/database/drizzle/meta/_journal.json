@@ -29,6 +29,20 @@
       "when": 1796154266476,
       "tag": "0003_unique_aliases",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796155575280,
+      "tag": "0004_fair_draw_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796155576062,
+      "tag": "0005_fair_draw_guards",
+      "breakpoints": true
     }
   ]
 }
