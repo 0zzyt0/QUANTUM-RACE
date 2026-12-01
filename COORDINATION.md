@@ -5,16 +5,16 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-01T20:20+01:00 by claude_
+_Last updated: 2026-12-01T20:31+01:00 by chatgpt (claims QR-002, QR-003, QR-004; foundation-dependent branch)_
 
 ## Board
 
 | ID     | Title                                                                                                             | Phase | Priority | Status          | Claimed-by          | Depends on           | Branch / PR                                | Issue |
 | ------ | ----------------------------------------------------------------------------------------------------------------- | ----- | -------- | --------------- | ------------------- | -------------------- | ------------------------------------------ | ----- |
 | QR-001 | Project foundation: monorepo, DB, QP/ticket ledger, desktop shell, demo mode, CI                                  | 1–2   | P0       | REVIEW_REQUIRED | claude              | —                    | `feature/claude/QR-001-project-foundation` | —     |
-| QR-002 | Cross-review of QR-001 (ledger integrity, DB guards, demo isolation, Electron/IPC security)                       | 1     | P0       | READY           | —                   | QR-001               | —                                          | —     |
-| QR-003 | Mirror this board to GitHub Issues + labels (`phase:N`, `critical`, `agent:*`)                                    | 1     | P1       | READY           | —                   | —                    | —                                          | —     |
-| QR-004 | ADR-0005: draw algorithm spec v1 + verification file format + shared test vectors                                 | 3     | P0       | READY           | —                   | —                    | —                                          | —     |
+| QR-002 | Cross-review of QR-001 (ledger integrity, DB guards, demo isolation, Electron/IPC security)                       | 1     | P0       | CLAIMED         | chatgpt             | QR-001               | `feature/chatgpt/QR-004-draw-spec` | —     |
+| QR-003 | Mirror this board to GitHub Issues + labels (`phase:N`, `critical`, `agent:*`)                                    | 1     | P1       | CLAIMED         | chatgpt             | —                    | `feature/chatgpt/QR-004-draw-spec` | —     |
+| QR-004 | ADR-0005: draw algorithm spec v1 + verification file format + shared test vectors                                 | 3     | P0       | CLAIMED         | chatgpt             | —                    | `feature/chatgpt/QR-004-draw-spec` | —     |
 | QR-005 | Giveaway engine: integer weighted selection with rejection sampling, immutable snapshot, commitment               | 3     | P0       | BACKLOG         | (proposed: claude)  | QR-004               | —                                          | —     |
 | QR-006 | Independent verifier (CLI + browser), written without importing the engine                                        | 3     | P0       | BACKLOG         | (proposed: chatgpt) | QR-004               | —                                          | —     |
 | QR-007 | drand integration + published failure policy + commitment publishing (chat, Discord, GitHub)                      | 3     | P0       | BACKLOG         | (proposed: claude)  | QR-004               | —                                          | —     |
