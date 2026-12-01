@@ -233,11 +233,10 @@
     "loyaltyRate": "Loyalty QP per ticket",
     "loyaltyCap": "Max extra tickets per season",
     "shield": "Subscriber shield in the QUIZ! (one extra life)",
-    "ack": "I understand the risk and take the decision",
     "save": "Save rules",
     "saved": "Rules saved (version {{version}})",
-    "ackRequired": "To enable a payment-linked advantage you must tick the confirmation box.",
-    "paidFrozen": "Payment-linked advantages can not change: the open season already has a committed draw."
+    "paidFrozen": "Payment-linked advantages can not change: the open season already has a committed draw.",
+    "paidMidSeason": "Payment-linked advantages can only be enabled between seasons, not while a season is open."
   },
   "errors": {
     "INVALID_ARGUMENT": "Invalid data",
@@ -256,7 +255,10 @@
     "FORBIDDEN": "Access denied",
     "INTERNAL": "Internal error",
     "OUT_OF_RANGE": "Value out of the allowed range",
-    "CANCELLED": "Action cancelled"
+    "CANCELLED": "Action cancelled",
+    "NO_CHANGES": "There are no changes to save",
+    "CONFLICT": "The data changed while you were confirming; try again",
+    "RULES_FROZEN": "The rules of the open season cannot be changed this way"
   },
   "common": {
     "confirm": "Confirm",
@@ -279,11 +281,17 @@
     "qpAdjust": "Adjust {{amount}} {{kind}} QP for pilot #{{userId}}? Reason: “{{reason}}”.",
     "ticketsAdjust": "Adjust {{amount}} tickets for pilot #{{userId}}? Reason: “{{reason}}”.",
     "demoReset": "Delete all demo data?",
-    "paidAdvantage": "You are about to ENABLE a payment-linked advantage. Paying will increase the chance of winning a real prize. Do you confirm you have reviewed Twitch rules and applicable law?",
     "demoQuickSeason": "DEMO mode: the open season will be cancelled and a quick rehearsal with 50 pilots will be created (entries close in 90 s, draw in about 4 minutes with a real drand beacon). Continue?",
     "giveawayPrecommit": "The secret seed and its SHA-256 commitment will be generated and the drand round fixed. This can NOT be repeated or changed. Publish the commitment in chat, Discord and GitHub BEFORE entries close. Continue?",
     "giveawayPublications": "You confirm the commitment and snapshot are published at:\n\nManifest: {{manifest}}\nSnapshot: {{snapshot}}\n\nThis can not be changed afterwards. Continue?",
-    "giveawayFinalize": "The committed drand beacon will be downloaded, its signature verified and the OFFICIAL winner computed. The result is final and can not be repeated. Continue?"
+    "giveawayFinalize": "The committed drand beacon will be downloaded, its signature verified and the OFFICIAL winner computed. The result is final and can not be repeated. Continue?",
+    "rules": {
+      "header": "You are about to save rules version {{version}} with these changes:",
+      "more": "…and {{count}} more changes",
+      "odds": "WARNING: these changes alter the odds of the open season “{{season}}”. They will be recorded in the audit log.",
+      "oddsNoSeason": "These changes will affect the odds of the next season.",
+      "paid": "You are about to ENABLE a payment-linked advantage: paying will raise the chance of winning a real prize. Confirm only if you have reviewed Twitch rules and applicable law."
+    }
   },
   "giveaway": {
     "title": "Monthly giveaway",

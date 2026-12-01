@@ -13,7 +13,6 @@ export function Settings() {
   const { motion, setMotion, mode, setMode } = useUi();
   const { data: cfg } = useApi<EconomyConfig>('config.get');
   const [draft, setDraft] = useState<EconomyConfig | null>(null);
-  const [ack, setAck] = useState(false);
 
   useEffect(() => {
     if (cfg) setDraft(structuredClone(cfg));
@@ -180,11 +179,6 @@ export function Settings() {
               />
               {t('settings.shield')}
             </label>
-
-            <label className="mt-5 flex items-center gap-3 border-t border-warn/20 pt-4 text-[13px] text-warn">
-              <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
-              {t('settings.ack')}
-            </label>
           </div>
 
           <div className="mt-5 flex justify-end">
@@ -192,12 +186,11 @@ export function Settings() {
               type="button"
               className="qr-btn"
               onClick={async () => {
-                const r = await act<EconomyConfig>(
-                  'config.save',
-                  { config: draft, acknowledgePaidAdvantage: ack },
-                  (c) => t('settings.saved', { version: c.version }),
+                // The main process shows the before → after changes in a native
+                // dialog and asks for confirmation (QR-031).
+                await act<EconomyConfig>('config.save', { config: draft }, (c) =>
+                  t('settings.saved', { version: c.version }),
                 );
-                if (r) setAck(false);
               }}
             >
               <Save size={16} /> {t('settings.save')}

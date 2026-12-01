@@ -2,6 +2,7 @@
  * QR-005 lifecycle against the database, finalized with a REAL signed quicknet round.
  * Season times are placed in 2024 so that the committed target round is exactly 5000000.
  */
+import * as svc from '../../apps/desktop/src/main/services';
 import { describe, expect, it } from 'vitest';
 import beacons from '../fixtures/quicknet-beacons.json';
 import {
@@ -18,7 +19,7 @@ import {
 } from '@quantum-race/giveaway-engine';
 import { createSeason, openSeason, redeemTickets, getSeason } from '@quantum-race/ticket-engine';
 import { recordQp } from '@quantum-race/quantum-economy';
-import type { Db } from '@quantum-race/database';
+import { getActiveConfig, type Db } from '@quantum-race/database';
 import { memoryDb, viewer } from '../helpers/db.js';
 
 const ROUND = 5_000_000n;
@@ -273,7 +274,6 @@ describe('official draw lifecycle (ADR-0005 v1)', () => {
 
   it('the manifest discloses payment-linked advantages active during the season', async () => {
     const { db, seasonId } = await seasonWithEntries([3]);
-    db.$client.prepare('UPDATE reward_rules SET created_at = ? WHERE version = 1').run(OPENS - 1);
     const cfg = JSON.parse(
       (
         db.$client.prepare('SELECT config_json FROM reward_rules WHERE version = 1').get() as {
@@ -290,5 +290,29 @@ describe('official draw lifecycle (ADR-0005 v1)', () => {
       .run(JSON.stringify(cfg), OPENS + 1000);
     const c = precommitDraw(db, vault, { seasonId, actor: 'owner', at: DURING });
     expect(c.manifest.paidAdvantages.loyaltyBonusTickets).toBe(true);
+  });
+
+  it('QR-031: after the commitment the disclosed paid switches cannot change in either direction', async () => {
+    const { db, seasonId } = await seasonWithEntries([3]);
+    const cfg = structuredClone(getActiveConfig(db, DURING));
+    cfg.version = 2;
+    cfg.tickets.loyaltyBonus.enabled = true;
+    db.$client
+      .prepare(
+        "INSERT INTO reward_rules (version, config_json, created_at, created_by) VALUES (2, ?, ?, 'owner')",
+      )
+      .run(JSON.stringify(cfg), OPENS + 1000);
+    precommitDraw(db, vault, { seasonId, actor: 'owner', at: DURING });
+    const off = structuredClone(cfg);
+    off.tickets.loyaltyBonus.enabled = false;
+    const plan = svc.planRulesChange(db, off, DURING);
+    expect(plan.openSeason).toMatchObject({ id: seasonId, drawCommitted: true });
+    expect(() => svc.assertRulesChangeAllowed(plan)).toThrow(/PAID_ADVANTAGE_FROZEN/);
+    // Other rule changes stay possible (confirmed and audited as odds changes).
+    const other = structuredClone(cfg);
+    other.presence.loyaltyQpPerMinute.tier1 = 99;
+    expect(() =>
+      svc.assertRulesChangeAllowed(svc.planRulesChange(db, other, DURING)),
+    ).not.toThrow();
   });
 });

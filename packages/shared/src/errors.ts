@@ -17,7 +17,10 @@ export type DomainErrorCode =
   | 'PRODUCTION_ONLY'
   | 'INTEGRITY_ERROR'
   | 'OUT_OF_RANGE'
-  | 'CANCELLED';
+  | 'CANCELLED'
+  | 'NO_CHANGES'
+  | 'CONFLICT'
+  | 'RULES_FROZEN';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;

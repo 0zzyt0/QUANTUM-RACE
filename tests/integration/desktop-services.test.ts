@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import * as svc from '../../apps/desktop/src/main/services';
-import { getActiveConfig } from '@quantum-race/database';
 import { memoryDb, T0 } from '../helpers/db.js';
 
 describe('desktop service layer (headless)', () => {
@@ -19,17 +18,6 @@ describe('desktop service layer (headless)', () => {
     expect(d.health).toMatchObject({ database: 'ok', auditChain: 'ok', ledgerMismatches: 0 });
     const top = d.topPilots[0]!;
     expect(Number(top.probability)).toBeCloseTo((top.tickets / d.seasonTickets) * 100, 1);
-  });
-
-  it('refuses to enable a paid advantage without explicit acknowledgement', async () => {
-    const { db } = await memoryDb();
-    const cfg = structuredClone(getActiveConfig(db, T0));
-    cfg.tickets.loyaltyBonus.enabled = true;
-    expect(() => svc.saveRules(db, cfg, false, T0)).toThrow(/PAID_ADVANTAGE_ACK_REQUIRED/);
-    expect(svc.saveRules(db, cfg, true, T0).tickets.loyaltyBonus.enabled).toBe(true);
-    // Disabling again needs no acknowledgement.
-    cfg.tickets.loyaltyBonus.enabled = false;
-    expect(svc.saveRules(db, cfg, false, T0).version).toBe(3);
   });
 
   it('viewer search escapes LIKE wildcards', async () => {

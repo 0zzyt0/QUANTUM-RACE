@@ -15,6 +15,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Immutable draw tables with state-gated triggers; seed sealed with Electron safeStorage.
 - Monthly Giveaway page (commit → lock → publish → draw) with native confirmations; demo quick rehearsal; `pnpm rehearse:draw`.
 
+### Fixed — QR-002 re-review (QR-030, QR-031)
+
+- QR-030: SQLite `recursive_triggers` is ON and append-only tables refuse duplicate keys, so `INSERT OR REPLACE` can no longer bypass the guards. Every amount, balance, counter and timestamp must be a non-negative exact integer (REAL values such as 1.5 are refused). Reward-rule versions and the production/demo binding are immutable. Databases holding invalid historical values are refused on open.
+- QR-031: every reward-rules change shows a native before → after dialog computed in the main process; the renderer can no longer supply a confirmation. Unchanged saves and stale confirmations are refused; payment-linked advantages can only be switched on between seasons; a season's entry window is fixed once it leaves DRAFT.
+
 ### Fixed — QR-002 review (QR-022..QR-026)
 
 - Locked ticket balances can no longer be moved between seasons/users; season transitions and windows enforced by the database; lock reconciles balances with the ledger.

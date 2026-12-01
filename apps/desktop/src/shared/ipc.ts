@@ -45,10 +45,8 @@ export const ipcRequests = {
     reason: z.string().min(3).max(500),
   }),
   'config.get': z.object({}),
-  'config.save': z.object({
-    config: z.unknown(),
-    acknowledgePaidAdvantage: z.boolean().default(false),
-  }),
+  // Only the proposed rules: confirmation happens in the main process (QR-031).
+  'config.save': z.object({ config: z.unknown() }),
   'audit.list': z.object({ limit: z.number().int().min(1).max(500).default(100) }),
   'audit.verify': z.object({}),
   'demo.seed': z.object({

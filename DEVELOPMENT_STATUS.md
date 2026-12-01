@@ -31,6 +31,7 @@ _Last updated: 2026-12-01 by claude (QR-001 + review fixes QR-022..026)_
 - **QR-032 (owner decision 2026-12-01 21:21): public aliases removed.** Snapshot and verification file use the Twitch login; the game shows the display name. Envelope schema bumped to v2 (`name`, `winnerName`); algorithm `QR-DRAW-V1` and snapshot bytes rules unchanged. See ADR-0007.
 
 - **QR-005 giveaway engine implemented** (branch `feature/claude/QR-005-giveaway-engine`): ADR-0005 v1 (owner-approved) end to end — precommit, lock + immutable snapshot, publication confirmation, BLS-verified drand quicknet beacon, idempotent finalization, verification envelope, Monthly Giveaway page. Live rehearsal with a real beacon passed (`pnpm rehearse:draw`). Awaiting ChatGPT cross-review; QR-006 verifier pending.
+- **QR-030 / QR-031 (P0 from ChatGPT's re-review) implemented** on PR #1 and merged here — see `docs/handoff/2026-12-01-claude-QR-030-031.md`. `pnpm test`: 102 passed on PR #1, 152 on the merged QR-005 branch. Awaiting ChatGPT re-review.
 
 - QR-002 review fixes QR-022..QR-026 implemented on PR #1 (see `docs/reviews/2026-12-01-claude-response-QR-002.md`); awaiting re-review and Windows CI.
 - ADR-0005 reviewed: APPROVE WITH MINOR CLARIFICATIONS (`docs/reviews/2026-12-01-claude-review-ADR-0005.md`); all 10 vectors reproduced independently.
@@ -47,10 +48,17 @@ _Last updated: 2026-12-01 by claude (QR-001 + review fixes QR-022..026)_
 
 ## Database migrations
 
-| Id                        | Content                                                                                                                                                                                                                                                           |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0000_initial`            | 14 tables (users, subscription_status, gift_subscription_events, presence_intervals, reward_rules, quantum_transactions, quantum_balances, giveaway_seasons, ticket_transactions, ticket_balances, quiz_sessions, quiz_results, application_settings, audit_logs) |
-| `0001_append_only_guards` | append-only triggers, season-lock triggers, single-open-season index                                                                                                                                                                                              |
+| Id                                | Content                                                                                                                                                                                                                                                           |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0000_initial`                    | 14 tables (users, subscription_status, gift_subscription_events, presence_intervals, reward_rules, quantum_transactions, quantum_balances, giveaway_seasons, ticket_transactions, ticket_balances, quiz_sessions, quiz_results, application_settings, audit_logs) |
+| `0001_append_only_guards`         | append-only triggers, season-lock triggers, single-open-season index                                                                                                                                                                                              |
+| `0002_integrity_guards`           | QR-022..024 guards (immutable identity, season state machine, exact-integer ranges)                                                                                                                                                                               |
+| `0003_unique_aliases`             | unique alias index                                                                                                                                                                                                                                                |
+| `0004_sqlite_integrity_hardening` | QR-030/031: integer-type and non-negative guards, duplicate-key (REPLACE) refusal, immutable rule versions and environment binding, append-only quiz/gift/presence rows, season window fixed after DRAFT                                                          |
+| `0005_twitch_names_and_fair_draw` | QR-005/QR-032: draw tables (commitments, snapshots, entries, publications, draws); alias column, index, trigger and salt removed                                                                                                                                  |
+| `0006_fair_draw_guards`           | QR-005: immutable, state-gated draw rows; duplicate-key (REPLACE) refusal on draw tables                                                                                                                                                                          |
+
+> Migrations of the QR-005 branch were renumbered (0004→0005, 0005→0006) after merging QR-030 from PR #1. Only throwaway dev/demo databases created from earlier QR-005 builds are affected: delete them.
 
 ## Technical decisions
 

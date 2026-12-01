@@ -1,8 +1,8 @@
 {
+  "id": "4209c19f-3e78-43a8-8f51-26dd40dfd4b7",
+  "prevId": "b6fb7ae8-efae-4ba6-b53f-4767adc9caf9",
   "version": "6",
   "dialect": "sqlite",
-  "id": "e95587ca-7e4e-4acc-a99c-4c2f4a5bdfdd",
-  "prevId": "b6fb7ae8-efae-4ba6-b53f-4767adc9caf9",
   "tables": {
     "application_settings": {
       "name": "application_settings",
@@ -203,15 +203,15 @@
         "gift_subscription_events_gifter_user_id_users_id_fk": {
           "name": "gift_subscription_events_gifter_user_id_users_id_fk",
           "tableFrom": "gift_subscription_events",
-          "tableTo": "users",
           "columnsFrom": [
             "gifter_user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -222,340 +222,6 @@
           "value": "\"gift_subscription_events\".\"quantity\" > 0"
         }
       }
-    },
-    "giveaway_commitments": {
-      "name": "giveaway_commitments",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "season_id": {
-          "name": "season_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "draw_id": {
-          "name": "draw_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "commitment": {
-          "name": "commitment",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "seed_sealed": {
-          "name": "seed_sealed",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "cutoff_unix_ms": {
-          "name": "cutoff_unix_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "scheduled_draw_unix_ms": {
-          "name": "scheduled_draw_unix_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "chain_hash": {
-          "name": "chain_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "target_round": {
-          "name": "target_round",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "manifest_json": {
-          "name": "manifest_json",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "manifest_hash": {
-          "name": "manifest_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "environment": {
-          "name": "environment",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "actor": {
-          "name": "actor",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "giveaway_commitments_season_uq": {
-          "name": "giveaway_commitments_season_uq",
-          "columns": [
-            "season_id"
-          ],
-          "isUnique": true
-        },
-        "giveaway_commitments_draw_uq": {
-          "name": "giveaway_commitments_draw_uq",
-          "columns": [
-            "draw_id"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "giveaway_commitments_season_id_giveaway_seasons_id_fk": {
-          "name": "giveaway_commitments_season_id_giveaway_seasons_id_fk",
-          "tableFrom": "giveaway_commitments",
-          "tableTo": "giveaway_seasons",
-          "columnsFrom": [
-            "season_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "giveaway_draws": {
-      "name": "giveaway_draws",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "season_id": {
-          "name": "season_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "draw_id": {
-          "name": "draw_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "round": {
-          "name": "round",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "randomness": {
-          "name": "randomness",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "signature": {
-          "name": "signature",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "counter": {
-          "name": "counter",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "selected_index": {
-          "name": "selected_index",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "winner_name": {
-          "name": "winner_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "winner_user_id": {
-          "name": "winner_user_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "envelope_json": {
-          "name": "envelope_json",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "finalized_at": {
-          "name": "finalized_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "giveaway_draws_season_uq": {
-          "name": "giveaway_draws_season_uq",
-          "columns": [
-            "season_id"
-          ],
-          "isUnique": true
-        },
-        "giveaway_draws_draw_uq": {
-          "name": "giveaway_draws_draw_uq",
-          "columns": [
-            "draw_id"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "giveaway_draws_season_id_giveaway_seasons_id_fk": {
-          "name": "giveaway_draws_season_id_giveaway_seasons_id_fk",
-          "tableFrom": "giveaway_draws",
-          "tableTo": "giveaway_seasons",
-          "columnsFrom": [
-            "season_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "giveaway_draws_winner_user_id_users_id_fk": {
-          "name": "giveaway_draws_winner_user_id_users_id_fk",
-          "tableFrom": "giveaway_draws",
-          "tableTo": "users",
-          "columnsFrom": [
-            "winner_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "giveaway_publications": {
-      "name": "giveaway_publications",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "draw_id": {
-          "name": "draw_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "url": {
-          "name": "url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "recorded_at": {
-          "name": "recorded_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "actor": {
-          "name": "actor",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "giveaway_publications_kind_uq": {
-          "name": "giveaway_publications_kind_uq",
-          "columns": [
-            "draw_id",
-            "kind"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
     },
     "giveaway_seasons": {
       "name": "giveaway_seasons",
@@ -664,170 +330,6 @@
         }
       }
     },
-    "giveaway_snapshot_entries": {
-      "name": "giveaway_snapshot_entries",
-      "columns": {
-        "draw_id": {
-          "name": "draw_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "weight": {
-          "name": "weight",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "giveaway_snapshot_entries_user_uq": {
-          "name": "giveaway_snapshot_entries_user_uq",
-          "columns": [
-            "draw_id",
-            "user_id"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "giveaway_snapshot_entries_user_id_users_id_fk": {
-          "name": "giveaway_snapshot_entries_user_id_users_id_fk",
-          "tableFrom": "giveaway_snapshot_entries",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "giveaway_snapshot_entries_draw_id_name_pk": {
-          "columns": [
-            "draw_id",
-            "name"
-          ],
-          "name": "giveaway_snapshot_entries_draw_id_name_pk"
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "giveaway_snapshots": {
-      "name": "giveaway_snapshots",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "season_id": {
-          "name": "season_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "draw_id": {
-          "name": "draw_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "snapshot_text": {
-          "name": "snapshot_text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "snapshot_hash": {
-          "name": "snapshot_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "total_tickets": {
-          "name": "total_tickets",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "participant_count": {
-          "name": "participant_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "giveaway_snapshots_season_uq": {
-          "name": "giveaway_snapshots_season_uq",
-          "columns": [
-            "season_id"
-          ],
-          "isUnique": true
-        },
-        "giveaway_snapshots_draw_uq": {
-          "name": "giveaway_snapshots_draw_uq",
-          "columns": [
-            "draw_id"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "giveaway_snapshots_season_id_giveaway_seasons_id_fk": {
-          "name": "giveaway_snapshots_season_id_giveaway_seasons_id_fk",
-          "tableFrom": "giveaway_snapshots",
-          "tableTo": "giveaway_seasons",
-          "columnsFrom": [
-            "season_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "presence_intervals": {
       "name": "presence_intervals",
       "columns": {
@@ -909,15 +411,15 @@
         "presence_intervals_user_id_users_id_fk": {
           "name": "presence_intervals_user_id_users_id_fk",
           "tableFrom": "presence_intervals",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -984,15 +486,15 @@
         "quantum_balances_user_id_users_id_fk": {
           "name": "quantum_balances_user_id_users_id_fk",
           "tableFrom": "quantum_balances",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1104,15 +606,15 @@
         "quantum_transactions_user_id_users_id_fk": {
           "name": "quantum_transactions_user_id_users_id_fk",
           "tableFrom": "quantum_transactions",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1196,28 +698,28 @@
         "quiz_results_quiz_session_id_quiz_sessions_id_fk": {
           "name": "quiz_results_quiz_session_id_quiz_sessions_id_fk",
           "tableFrom": "quiz_results",
-          "tableTo": "quiz_sessions",
           "columnsFrom": [
             "quiz_session_id"
           ],
+          "tableTo": "quiz_sessions",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "quiz_results_user_id_users_id_fk": {
           "name": "quiz_results_user_id_users_id_fk",
           "tableFrom": "quiz_results",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1297,15 +799,15 @@
         "quiz_sessions_season_id_giveaway_seasons_id_fk": {
           "name": "quiz_sessions_season_id_giveaway_seasons_id_fk",
           "tableFrom": "quiz_sessions",
-          "tableTo": "giveaway_seasons",
           "columnsFrom": [
             "season_id"
           ],
+          "tableTo": "giveaway_seasons",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1388,15 +890,15 @@
         "subscription_status_user_id_users_id_fk": {
           "name": "subscription_status_user_id_users_id_fk",
           "tableFrom": "subscription_status",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1457,28 +959,28 @@
         "ticket_balances_user_id_users_id_fk": {
           "name": "ticket_balances_user_id_users_id_fk",
           "tableFrom": "ticket_balances",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "ticket_balances_season_id_giveaway_seasons_id_fk": {
           "name": "ticket_balances_season_id_giveaway_seasons_id_fk",
           "tableFrom": "ticket_balances",
-          "tableTo": "giveaway_seasons",
           "columnsFrom": [
             "season_id"
           ],
+          "tableTo": "giveaway_seasons",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1593,28 +1095,28 @@
         "ticket_transactions_user_id_users_id_fk": {
           "name": "ticket_transactions_user_id_users_id_fk",
           "tableFrom": "ticket_transactions",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "ticket_transactions_season_id_giveaway_seasons_id_fk": {
           "name": "ticket_transactions_season_id_giveaway_seasons_id_fk",
           "tableFrom": "ticket_transactions",
-          "tableTo": "giveaway_seasons",
           "columnsFrom": [
             "season_id"
           ],
+          "tableTo": "giveaway_seasons",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1652,6 +1154,13 @@
         },
         "display_name": {
           "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "alias": {
+          "name": "alias",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -1695,6 +1204,13 @@
           ],
           "isUnique": true
         },
+        "users_alias_uq": {
+          "name": "users_alias_uq",
+          "columns": [
+            "alias"
+          ],
+          "isUnique": true
+        },
         "users_login_idx": {
           "name": "users_login_idx",
           "columns": [
@@ -1712,9 +1228,9 @@
   "views": {},
   "enums": {},
   "_meta": {
+    "columns": {},
     "schemas": {},
-    "tables": {},
-    "columns": {}
+    "tables": {}
   },
   "internal": {
     "indexes": {}

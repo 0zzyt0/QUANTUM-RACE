@@ -47,6 +47,8 @@ export function saveConfig(
   next: Omit<EconomyConfig, 'version'>,
   actor: string,
   at: number = Date.now(),
+  /** Extra audit detail, e.g. the confirmed before/after change list (QR-031). */
+  auditDetail: Record<string, unknown> = {},
 ): EconomyConfig {
   return db.transaction((tx) => {
     const current = getActiveConfig(tx as unknown as Db, at);
@@ -75,6 +77,7 @@ export function saveConfig(
         fromVersion: current.version,
         toVersion: config.version,
         paidAdvantageToggles: toggles,
+        ...auditDetail,
       },
       at,
     });

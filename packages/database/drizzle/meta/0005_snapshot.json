@@ -1,8 +1,8 @@
 {
-  "id": "cc9f4b17-ebc0-47bd-bb4f-91d2dfdc4670",
-  "prevId": "e95587ca-7e4e-4acc-a99c-4c2f4a5bdfdd",
   "version": "6",
   "dialect": "sqlite",
+  "id": "e95587ca-7e4e-4acc-a99c-4c2f4a5bdfdd",
+  "prevId": "4209c19f-3e78-43a8-8f51-26dd40dfd4b7",
   "tables": {
     "application_settings": {
       "name": "application_settings",
@@ -203,15 +203,15 @@
         "gift_subscription_events_gifter_user_id_users_id_fk": {
           "name": "gift_subscription_events_gifter_user_id_users_id_fk",
           "tableFrom": "gift_subscription_events",
+          "tableTo": "users",
           "columnsFrom": [
             "gifter_user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -345,15 +345,15 @@
         "giveaway_commitments_season_id_giveaway_seasons_id_fk": {
           "name": "giveaway_commitments_season_id_giveaway_seasons_id_fk",
           "tableFrom": "giveaway_commitments",
+          "tableTo": "giveaway_seasons",
           "columnsFrom": [
             "season_id"
           ],
-          "tableTo": "giveaway_seasons",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -468,28 +468,28 @@
         "giveaway_draws_season_id_giveaway_seasons_id_fk": {
           "name": "giveaway_draws_season_id_giveaway_seasons_id_fk",
           "tableFrom": "giveaway_draws",
+          "tableTo": "giveaway_seasons",
           "columnsFrom": [
             "season_id"
           ],
-          "tableTo": "giveaway_seasons",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "giveaway_draws_winner_user_id_users_id_fk": {
           "name": "giveaway_draws_winner_user_id_users_id_fk",
           "tableFrom": "giveaway_draws",
+          "tableTo": "users",
           "columnsFrom": [
             "winner_user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -710,15 +710,15 @@
         "giveaway_snapshot_entries_user_id_users_id_fk": {
           "name": "giveaway_snapshot_entries_user_id_users_id_fk",
           "tableFrom": "giveaway_snapshot_entries",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -813,15 +813,15 @@
         "giveaway_snapshots_season_id_giveaway_seasons_id_fk": {
           "name": "giveaway_snapshots_season_id_giveaway_seasons_id_fk",
           "tableFrom": "giveaway_snapshots",
+          "tableTo": "giveaway_seasons",
           "columnsFrom": [
             "season_id"
           ],
-          "tableTo": "giveaway_seasons",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -909,15 +909,15 @@
         "presence_intervals_user_id_users_id_fk": {
           "name": "presence_intervals_user_id_users_id_fk",
           "tableFrom": "presence_intervals",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -984,15 +984,15 @@
         "quantum_balances_user_id_users_id_fk": {
           "name": "quantum_balances_user_id_users_id_fk",
           "tableFrom": "quantum_balances",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1104,15 +1104,15 @@
         "quantum_transactions_user_id_users_id_fk": {
           "name": "quantum_transactions_user_id_users_id_fk",
           "tableFrom": "quantum_transactions",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1196,28 +1196,28 @@
         "quiz_results_quiz_session_id_quiz_sessions_id_fk": {
           "name": "quiz_results_quiz_session_id_quiz_sessions_id_fk",
           "tableFrom": "quiz_results",
+          "tableTo": "quiz_sessions",
           "columnsFrom": [
             "quiz_session_id"
           ],
-          "tableTo": "quiz_sessions",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "quiz_results_user_id_users_id_fk": {
           "name": "quiz_results_user_id_users_id_fk",
           "tableFrom": "quiz_results",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1297,15 +1297,15 @@
         "quiz_sessions_season_id_giveaway_seasons_id_fk": {
           "name": "quiz_sessions_season_id_giveaway_seasons_id_fk",
           "tableFrom": "quiz_sessions",
+          "tableTo": "giveaway_seasons",
           "columnsFrom": [
             "season_id"
           ],
-          "tableTo": "giveaway_seasons",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1388,15 +1388,15 @@
         "subscription_status_user_id_users_id_fk": {
           "name": "subscription_status_user_id_users_id_fk",
           "tableFrom": "subscription_status",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1457,28 +1457,28 @@
         "ticket_balances_user_id_users_id_fk": {
           "name": "ticket_balances_user_id_users_id_fk",
           "tableFrom": "ticket_balances",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "ticket_balances_season_id_giveaway_seasons_id_fk": {
           "name": "ticket_balances_season_id_giveaway_seasons_id_fk",
           "tableFrom": "ticket_balances",
+          "tableTo": "giveaway_seasons",
           "columnsFrom": [
             "season_id"
           ],
-          "tableTo": "giveaway_seasons",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1593,28 +1593,28 @@
         "ticket_transactions_user_id_users_id_fk": {
           "name": "ticket_transactions_user_id_users_id_fk",
           "tableFrom": "ticket_transactions",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "ticket_transactions_season_id_giveaway_seasons_id_fk": {
           "name": "ticket_transactions_season_id_giveaway_seasons_id_fk",
           "tableFrom": "ticket_transactions",
+          "tableTo": "giveaway_seasons",
           "columnsFrom": [
             "season_id"
           ],
-          "tableTo": "giveaway_seasons",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1712,9 +1712,9 @@
   "views": {},
   "enums": {},
   "_meta": {
-    "columns": {},
     "schemas": {},
-    "tables": {}
+    "tables": {},
+    "columns": {}
   },
   "internal": {
     "indexes": {}

@@ -46,3 +46,25 @@ BEGIN SELECT RAISE(ABORT, 'APPEND_ONLY: the official result is immutable'); END;
 CREATE TRIGGER `giveaway_draws_only_committed` BEFORE INSERT ON `giveaway_draws`
 WHEN (SELECT `state` FROM `giveaway_seasons` WHERE `id` = NEW.`season_id`) IS NOT 'DRAW_COMMITTED'
 BEGIN SELECT RAISE(ABORT, 'INVALID_STATE_TRANSITION: draw only after DRAW_COMMITTED'); END;
+--> statement-breakpoint
+-- QR-030 defence in depth: REPLACE can never swap a draw row, even in a SQL
+-- session that left recursive_triggers OFF.
+CREATE TRIGGER `giveaway_commitments_no_replace` BEFORE INSERT ON `giveaway_commitments`
+WHEN EXISTS (SELECT 1 FROM `giveaway_commitments` WHERE `id` = NEW.`id` OR `season_id` = NEW.`season_id` OR `draw_id` = NEW.`draw_id`)
+BEGIN SELECT RAISE(ABORT, 'DUPLICATE_KEY: giveaway_commitments rows can never be replaced'); END;
+--> statement-breakpoint
+CREATE TRIGGER `giveaway_snapshots_no_replace` BEFORE INSERT ON `giveaway_snapshots`
+WHEN EXISTS (SELECT 1 FROM `giveaway_snapshots` WHERE `id` = NEW.`id` OR `season_id` = NEW.`season_id` OR `draw_id` = NEW.`draw_id`)
+BEGIN SELECT RAISE(ABORT, 'DUPLICATE_KEY: giveaway_snapshots rows can never be replaced'); END;
+--> statement-breakpoint
+CREATE TRIGGER `giveaway_snapshot_entries_no_replace` BEFORE INSERT ON `giveaway_snapshot_entries`
+WHEN EXISTS (SELECT 1 FROM `giveaway_snapshot_entries` WHERE `draw_id` = NEW.`draw_id` AND (`name` = NEW.`name` OR `user_id` = NEW.`user_id`))
+BEGIN SELECT RAISE(ABORT, 'DUPLICATE_KEY: giveaway_snapshot_entries rows can never be replaced'); END;
+--> statement-breakpoint
+CREATE TRIGGER `giveaway_publications_no_replace` BEFORE INSERT ON `giveaway_publications`
+WHEN EXISTS (SELECT 1 FROM `giveaway_publications` WHERE `id` = NEW.`id` OR (`draw_id` = NEW.`draw_id` AND `kind` = NEW.`kind`))
+BEGIN SELECT RAISE(ABORT, 'DUPLICATE_KEY: giveaway_publications rows can never be replaced'); END;
+--> statement-breakpoint
+CREATE TRIGGER `giveaway_draws_no_replace` BEFORE INSERT ON `giveaway_draws`
+WHEN EXISTS (SELECT 1 FROM `giveaway_draws` WHERE `id` = NEW.`id` OR `season_id` = NEW.`season_id` OR `draw_id` = NEW.`draw_id`)
+BEGIN SELECT RAISE(ABORT, 'DUPLICATE_KEY: giveaway_draws rows can never be replaced'); END;

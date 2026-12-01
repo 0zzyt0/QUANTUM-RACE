@@ -33,15 +33,22 @@
     {
       "idx": 4,
       "version": "6",
-      "when": 1796156594984,
-      "tag": "0004_twitch_names_and_fair_draw",
+      "when": 1796157772761,
+      "tag": "0004_sqlite_integrity_hardening",
       "breakpoints": true
     },
     {
       "idx": 5,
       "version": "6",
-      "when": 1796156601283,
-      "tag": "0005_fair_draw_guards",
+      "when": 1796157772762,
+      "tag": "0005_twitch_names_and_fair_draw",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796157772763,
+      "tag": "0006_fair_draw_guards",
       "breakpoints": true
     }
   ]

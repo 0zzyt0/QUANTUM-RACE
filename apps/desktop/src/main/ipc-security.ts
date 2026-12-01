@@ -68,8 +68,12 @@ export const SENSITIVE_METHODS: ReadonlySet<IpcMethod> = new Set<IpcMethod>([
   'giveaway.finalize',
 ]);
 
-/** `config.save` is sensitive only when it turns ON a paid-advantage switch. */
-export const CONDITIONALLY_SENSITIVE: ReadonlySet<IpcMethod> = new Set<IpcMethod>(['config.save']);
+/**
+ * Methods confirmed with a main-process plan (before → after diff) instead of a
+ * fixed message. `config.save` ALWAYS needs it: any rule change can alter the
+ * odds of a real-prize giveaway (QR-031).
+ */
+export const PLANNED_CONFIRMATION: ReadonlySet<IpcMethod> = new Set<IpcMethod>(['config.save']);
 
 /**
  * Runs async jobs strictly one after another, in call order. All IPC handlers go
