@@ -1,0 +1,285 @@
+/**
+ * QUANTUM RACE relational schema (SQLite).
+ *
+ * Conventions:
+ * - Timestamps: INTEGER milliseconds since epoch, UTC.
+ * - Amounts: INTEGER only (QP and tickets are whole numbers; multipliers in basis points).
+ * - Viewers are identified by their permanent Twitch user id, never by username.
+ * - Ledgers are append-only: rows in *_transactions are never updated or deleted.
+ *   Cached balances are updated in the same DB transaction and can be reconciled.
+ * - `event_id` columns are UNIQUE and make every write idempotent (dedup of Twitch,
+ *   quiz and integration events).
+ *
+ * Phase 1 tables only. Later phases add their own migrations (draws, races, prizes…).
+ */
+import { sql } from 'drizzle-orm';
+import {
+  sqliteTable,
+  text,
+  integer,
+  index,
+  uniqueIndex,
+  check,
+  primaryKey,
+} from 'drizzle-orm/sqlite-core';
+
+export const users = sqliteTable(
+  'users',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    twitchUserId: text('twitch_user_id').notNull(),
+    login: text('login').notNull(),
+    displayName: text('display_name').notNull(),
+    /** Public alias for verification files and alias-mode overlays. */
+    alias: text('alias').notNull(),
+    isFollower: integer('is_follower', { mode: 'boolean' }).notNull().default(false),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    /** Set when a GDPR deletion anonymised the row (audit records are kept). */
+    anonymizedAt: integer('anonymized_at'),
+  },
+  (t) => [
+    uniqueIndex('users_twitch_user_id_uq').on(t.twitchUserId),
+    index('users_login_idx').on(t.login),
+  ],
+);
+
+export const subscriptionStatus = sqliteTable('subscription_status', {
+  userId: integer('user_id')
+    .primaryKey()
+    .references(() => users.id),
+  /** 'tier1' | 'tier2' | 'tier3' | null when not subscribed. */
+  tier: text('tier'),
+  isGift: integer('is_gift', { mode: 'boolean' }).notNull().default(false),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const giftSubscriptionEvents = sqliteTable(
+  'gift_subscription_events',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    eventId: text('event_id').notNull(),
+    /** null for anonymous gifts — we never try to identify anonymous gifters. */
+    gifterUserId: integer('gifter_user_id').references(() => users.id),
+    isAnonymous: integer('is_anonymous', { mode: 'boolean' }).notNull(),
+    tier: text('tier').notNull(),
+    quantity: integer('quantity').notNull(),
+    loyaltyQpAwarded: integer('loyalty_qp_awarded').notNull(),
+    ruleVersion: integer('rule_version').notNull(),
+    receivedAt: integer('received_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('gift_sub_events_event_id_uq').on(t.eventId),
+    check('gift_sub_quantity_positive', sql`${t.quantity} > 0`),
+  ],
+);
+
+export const presenceIntervals = sqliteTable(
+  'presence_intervals',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    eventId: text('event_id').notNull(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id),
+    /** Category at the time of the interval (loyalty rate lookup). */
+    category: text('category').notNull(),
+    startedAt: integer('started_at').notNull(),
+    endedAt: integer('ended_at').notNull(),
+    minutes: integer('minutes').notNull(),
+    /** 'chatters_snapshot' | 'check_in' | 'chat_activity' | 'demo' */
+    method: text('method').notNull(),
+  },
+  (t) => [
+    uniqueIndex('presence_intervals_event_id_uq').on(t.eventId),
+    index('presence_intervals_user_idx').on(t.userId, t.endedAt),
+    check('presence_minutes_positive', sql`${t.minutes} > 0`),
+  ],
+);
+
+export const rewardRules = sqliteTable('reward_rules', {
+  version: integer('version').primaryKey(),
+  /** Full EconomyConfig JSON, validated with Zod on read. */
+  configJson: text('config_json').notNull(),
+  createdAt: integer('created_at').notNull(),
+  createdBy: text('created_by').notNull(),
+});
+
+export const quantumTransactions = sqliteTable(
+  'quantum_transactions',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    eventId: text('event_id').notNull(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id),
+    /** 'giveaway' | 'loyalty' — the two balances are never mixed. */
+    kind: text('kind').notNull(),
+    /** Signed integer: positive = credit, negative = debit. */
+    amount: integer('amount').notNull(),
+    source: text('source').notNull(),
+    ruleVersion: integer('rule_version').notNull(),
+    reason: text('reason'),
+    actor: text('actor').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('quantum_tx_event_id_uq').on(t.eventId),
+    index('quantum_tx_user_idx').on(t.userId, t.kind, t.createdAt),
+    check('quantum_tx_kind', sql`${t.kind} IN ('giveaway','loyalty')`),
+    check('quantum_tx_amount_nonzero', sql`${t.amount} <> 0`),
+  ],
+);
+
+export const quantumBalances = sqliteTable(
+  'quantum_balances',
+  {
+    userId: integer('user_id')
+      .primaryKey()
+      .references(() => users.id),
+    giveawayQp: integer('giveaway_qp').notNull().default(0),
+    loyaltyQp: integer('loyalty_qp').notNull().default(0),
+    lifetimeGiveawayQp: integer('lifetime_giveaway_qp').notNull().default(0),
+    lifetimeLoyaltyQp: integer('lifetime_loyalty_qp').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    check('quantum_bal_giveaway_nonneg', sql`${t.giveawayQp} >= 0`),
+    check('quantum_bal_loyalty_nonneg', sql`${t.loyaltyQp} >= 0`),
+  ],
+);
+
+export const giveawaySeasons = sqliteTable(
+  'giveaway_seasons',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    name: text('name').notNull(),
+    state: text('state').notNull(),
+    opensAt: integer('opens_at').notNull(),
+    closesAt: integer('closes_at').notNull(),
+    drawAt: integer('draw_at').notNull(),
+    timezone: text('timezone').notNull(),
+    prizeSummary: text('prize_summary'),
+    rulesText: text('rules_text'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    lockedAt: integer('locked_at'),
+  },
+  (t) => [
+    index('giveaway_seasons_state_idx').on(t.state),
+    check('season_window', sql`${t.closesAt} > ${t.opensAt} AND ${t.drawAt} >= ${t.closesAt}`),
+  ],
+);
+
+export const ticketTransactions = sqliteTable(
+  'ticket_transactions',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    eventId: text('event_id').notNull(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id),
+    seasonId: integer('season_id')
+      .notNull()
+      .references(() => giveawaySeasons.id),
+    amount: integer('amount').notNull(),
+    source: text('source').notNull(),
+    /** Link to the QP debit(s) or quiz session that produced the tickets. */
+    reference: text('reference'),
+    reason: text('reason'),
+    actor: text('actor').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('ticket_tx_event_id_uq').on(t.eventId),
+    index('ticket_tx_season_user_idx').on(t.seasonId, t.userId),
+    check('ticket_tx_amount_nonzero', sql`${t.amount} <> 0`),
+  ],
+);
+
+export const ticketBalances = sqliteTable(
+  'ticket_balances',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id),
+    seasonId: integer('season_id')
+      .notNull()
+      .references(() => giveawaySeasons.id),
+    tickets: integer('tickets').notNull().default(0),
+    /** Tickets bought with loyalty QP (capped separately). */
+    loyaltyBonusTickets: integer('loyalty_bonus_tickets').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.seasonId] }),
+    index('ticket_bal_season_idx').on(t.seasonId),
+    check('ticket_bal_nonneg', sql`${t.tickets} >= 0 AND ${t.loyaltyBonusTickets} >= 0`),
+  ],
+);
+
+export const quizSessions = sqliteTable(
+  'quiz_sessions',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    /** External/session identifier — UNIQUE so a quiz can only be rewarded once. */
+    quizId: text('quiz_id').notNull(),
+    eventId: text('event_id').notNull(),
+    seasonId: integer('season_id')
+      .notNull()
+      .references(() => giveawaySeasons.id),
+    completedAt: integer('completed_at').notNull(),
+    rewardedAt: integer('rewarded_at').notNull(),
+    ruleVersion: integer('rule_version').notNull(),
+  },
+  (t) => [
+    uniqueIndex('quiz_sessions_quiz_id_uq').on(t.quizId),
+    uniqueIndex('quiz_sessions_event_id_uq').on(t.eventId),
+  ],
+);
+
+export const quizResults = sqliteTable(
+  'quiz_results',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    quizSessionId: integer('quiz_session_id')
+      .notNull()
+      .references(() => quizSessions.id),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id),
+    position: integer('position').notNull(),
+    score: integer('score').notNull(),
+    ticketsAwarded: integer('tickets_awarded').notNull(),
+  },
+  (t) => [
+    uniqueIndex('quiz_results_session_position_uq').on(t.quizSessionId, t.position),
+    uniqueIndex('quiz_results_session_user_uq').on(t.quizSessionId, t.userId),
+  ],
+);
+
+export const applicationSettings = sqliteTable('application_settings', {
+  key: text('key').primaryKey(),
+  valueJson: text('value_json').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+/** Hash-chained audit log: tamper-EVIDENT, not tamper-proof (see SECURITY.md). */
+export const auditLogs = sqliteTable(
+  'audit_logs',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    action: text('action').notNull(),
+    actor: text('actor').notNull(),
+    targetType: text('target_type'),
+    targetId: text('target_id'),
+    payloadJson: text('payload_json').notNull(),
+    createdAt: integer('created_at').notNull(),
+    prevHash: text('prev_hash').notNull(),
+    hash: text('hash').notNull(),
+  },
+  (t) => [
+    uniqueIndex('audit_logs_hash_uq').on(t.hash),
+    index('audit_logs_action_idx').on(t.action),
+  ],
+);
