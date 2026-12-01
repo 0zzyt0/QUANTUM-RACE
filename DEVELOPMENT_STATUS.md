@@ -26,6 +26,14 @@ _Last updated: 2026-12-01 by claude (task QR-001)_
 - `electron-builder --linux dir` packaged app launched from the unpacked build: fresh production DB created, migrations applied, dashboard IPC healthy.
 - Windows installer: **not yet verified on Windows** (QR-021); CI builds it on `windows-latest`.
 
+## ChatGPT review and coordination (2026-12-01)
+
+- PR #1 opened from Claude foundation into develop. Linux CI checks passed; Windows failed at native better-sqlite3 installation (node-gyp cannot detect VS 18); no installer uploaded. QR-026 / #27.
+- QR-002: preliminary static review, CHANGES_REQUESTED recorded as comment; QR-022–025 track blocking findings. Remaining review of audit, rewards and service paths pending. No local execution of repository tests by ChatGPT.
+- QR-003: all 21 original issues created and labeled; new findings also tracked. Board mapping awaits integration.
+- QR-004: ADR-0005 and 10 synthetic Python-generated vectors committed for review; QR-005/006 blocked pending specification approval. Actual signed drand fixture pending QR-007. No production authorization.
+- Coordination branch is based on the foundation commit because develop does not yet contain the project; dependent PR must not merge before PR #1. No modification of Claude's branch.
+
 ## In progress / next
 
 - QR-002 cross-review (ChatGPT), QR-003 Issues mirror, QR-004 draw spec ADR.
