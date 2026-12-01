@@ -15,6 +15,8 @@ export default defineConfig({
           name: 'integration',
           include: ['tests/integration/**/*.test.ts'],
           environment: 'node',
+          // 1000-pilot fleets run ~2 s locally and up to ~3x slower on Windows CI runners.
+          testTimeout: 30_000,
         },
       },
     ],
