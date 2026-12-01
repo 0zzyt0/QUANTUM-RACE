@@ -13,6 +13,7 @@ export function Tickets() {
   const { data } = useApi<StandingsDto>('tickets.standings', {});
   const { data: cfg } = useApi<EconomyConfig>('config.get');
   const [prize, setPrize] = useState('');
+  const [cancelReason, setCancelReason] = useState('');
   const s = data?.season ?? null;
 
   return (
@@ -72,27 +73,38 @@ export function Tickets() {
                 <button
                   type="button"
                   className="qr-btn qr-btn-violet"
-                  onClick={() =>
-                    window.confirm(t('tickets.lockConfirm')) &&
-                    act('season.lock', { seasonId: s.id })
-                  }
+                  // The main process shows a native confirmation dialog (QR-025).
+                  onClick={() => act('season.lock', { seasonId: s.id })}
                 >
                   <Lock size={16} /> {t('tickets.lock')}
                 </button>
               )}
-              {['DRAFT', 'OPEN', 'ENTRIES_LOCKED'].includes(s.state) && (
+            </div>
+            {['DRAFT', 'OPEN', 'ENTRIES_LOCKED'].includes(s.state) && (
+              <div className="flex gap-2 pt-2">
+                <input
+                  className="qr-input"
+                  placeholder={t('tickets.cancelReasonPlaceholder')}
+                  value={cancelReason}
+                  maxLength={500}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                />
                 <button
                   type="button"
-                  className="qr-btn qr-btn-danger"
-                  onClick={() => {
-                    const reason = window.prompt(t('tickets.cancelReason'));
-                    if (reason) void act('season.cancel', { seasonId: s.id, reason });
+                  className="qr-btn qr-btn-danger shrink-0"
+                  disabled={cancelReason.trim().length < 3}
+                  onClick={async () => {
+                    const r = await act('season.cancel', {
+                      seasonId: s.id,
+                      reason: cancelReason.trim(),
+                    });
+                    if (r) setCancelReason('');
                   }}
                 >
                   <XCircle size={16} /> {t('tickets.cancel')}
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         )}
       </Panel>

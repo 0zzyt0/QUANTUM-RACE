@@ -339,6 +339,17 @@ export function manualTicketAdjust(
   });
 }
 
+/** True when saving `raw` would turn ON a payment-linked advantage switch. */
+export function enablesPaidAdvantage(db: Db, raw: unknown, now: number): boolean {
+  const current = getActiveConfig(db, now);
+  const parsed = economyConfigSchema.safeParse({ ...(raw as object), version: current.version });
+  if (!parsed.success) return false;
+  return (
+    (parsed.data.tickets.loyaltyBonus.enabled && !current.tickets.loyaltyBonus.enabled) ||
+    (parsed.data.quiz.subscriberShieldEnabled && !current.quiz.subscriberShieldEnabled)
+  );
+}
+
 /**
  * Save new reward rules. Turning ON a paid-advantage option (loyalty→tickets or
  * subscriber shield) requires an explicit acknowledgement from the owner.
