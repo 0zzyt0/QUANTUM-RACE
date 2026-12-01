@@ -5,33 +5,44 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-01T20:31+01:00 by chatgpt (claims QR-002, QR-003, QR-004; foundation-dependent branch)_
+_Last updated: 2026-12-01T20:36+01:00 by chatgpt (QR-002 review, QR-003 mirror, QR-004 draft)_
 
 ## Board
 
 | ID     | Title                                                                                                             | Phase | Priority | Status          | Claimed-by          | Depends on           | Branch / PR                                | Issue |
 | ------ | ----------------------------------------------------------------------------------------------------------------- | ----- | -------- | --------------- | ------------------- | -------------------- | ------------------------------------------ | ----- |
-| QR-001 | Project foundation: monorepo, DB, QP/ticket ledger, desktop shell, demo mode, CI                                  | 1–2   | P0       | REVIEW_REQUIRED | claude              | —                    | `feature/claude/QR-001-project-foundation` | —     |
-| QR-002 | Cross-review of QR-001 (ledger integrity, DB guards, demo isolation, Electron/IPC security)                       | 1     | P0       | CLAIMED         | chatgpt             | QR-001               | `feature/chatgpt/QR-004-draw-spec` | —     |
-| QR-003 | Mirror this board to GitHub Issues + labels (`phase:N`, `critical`, `agent:*`)                                    | 1     | P1       | CLAIMED         | chatgpt             | —                    | `feature/chatgpt/QR-004-draw-spec` | —     |
-| QR-004 | ADR-0005: draw algorithm spec v1 + verification file format + shared test vectors                                 | 3     | P0       | CLAIMED         | chatgpt             | —                    | `feature/chatgpt/QR-004-draw-spec` | —     |
-| QR-005 | Giveaway engine: integer weighted selection with rejection sampling, immutable snapshot, commitment               | 3     | P0       | BACKLOG         | (proposed: claude)  | QR-004               | —                                          | —     |
-| QR-006 | Independent verifier (CLI + browser), written without importing the engine                                        | 3     | P0       | BACKLOG         | (proposed: chatgpt) | QR-004               | —                                          | —     |
-| QR-007 | drand integration + published failure policy + commitment publishing (chat, Discord, GitHub)                      | 3     | P0       | BACKLOG         | (proposed: claude)  | QR-004               | —                                          | —     |
-| QR-008 | Statistical test suite (chi-square / binomial, 99:1, 999:1, many participants, huge totals)                       | 3     | P1       | BACKLOG         | (proposed: chatgpt) | QR-005               | —                                          | —     |
-| QR-009 | Season states DRAW_COMMITTED → COMPLETED, crash recovery, prize manager basics                                    | 3     | P1       | BACKLOG         | (proposed: claude)  | QR-005               | —                                          | —     |
-| QR-010 | Twitch OAuth Device Code Flow + token storage via Electron `safeStorage`                                          | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-001               | —                                          | —     |
-| QR-011 | EventSub WebSocket: stream online/offline, subs, gifts, chat messages; dedup by message id                        | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-010               | —                                          | —     |
-| QR-012 | Chat commands (`!qp`, `!tickets`, `!reclamar`, `!chance`, …) with cooldowns and localized replies via bot account | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-011               | —                                          | —     |
-| QR-013 | Presence tracking via Get Chatters snapshots (estimated eligible presence)                                        | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-010               | —                                          | —     |
-| QR-014 | Security review: Electron hardening, IPC surface, local API threat model                                          | 1–4   | P1       | READY           | —                   | QR-001               | —                                          | —     |
-| QR-015 | STAR CITIZEN QUIZ! rebuild — design doc (rules, subscriber shield, ships crashing into asteroids)                 | 7     | P1       | BLOCKED         | —                   | owner question files | —                                          | —     |
-| QR-016 | Cinematic race engine prototype (Three.js/R3F, solar storm, placeholder ships)                                    | 5     | P1       | BACKLOG         | (proposed: claude)  | QR-005               | —                                          | —     |
-| QR-017 | OBS overlay server (localhost Fastify + WebSocket, read-only routes)                                              | 6     | P1       | BACKLOG         | (proposed: claude)  | QR-001               | —                                          | —     |
-| QR-018 | NOVA AI adapter — inspect `0zzyt0/NOVA-AI`, then define event interface                                           | 7     | P2       | BACKLOG         | —                   | QR-017               | —                                          | —     |
-| QR-019 | UI: light theme, dashboard widget rearranging, QP/ticket admin dialogs                                            | 1–2   | P2       | BACKLOG         | —                   | QR-001               | —                                          | —     |
-| QR-020 | Backup & restore UI, CSV/JSON export, GDPR export/delete                                                          | 8     | P2       | BACKLOG         | —                   | QR-001               | —                                          | —     |
-| QR-021 | Owner: install the CI Windows build and report results                                                            | 1     | P1       | BLOCKED         | owner               | QR-001 CI artifact   | —                                          | —     |
+| QR-001 | Project foundation: monorepo, DB, QP/ticket ledger, desktop shell, demo mode, CI                                  | 1–2   | P0       | REVIEW_REQUIRED | claude              | —                    | `feature/claude/QR-001-project-foundation` / #1 | #2 |
+| QR-002 | Cross-review of QR-001 (ledger integrity, DB guards, demo isolation, Electron/IPC security)                       | 1     | P0       | REVIEW_REQUIRED | chatgpt             | QR-001               | `feature/chatgpt/QR-004-draw-spec` | #3 |
+| QR-003 | Mirror this board to GitHub Issues + labels (`phase:N`, `critical`, `agent:*`)                                    | 1     | P1       | REVIEW_REQUIRED | chatgpt             | —                    | `feature/chatgpt/QR-004-draw-spec` | #4 |
+| QR-004 | ADR-0005: draw algorithm spec v1 + verification file format + shared test vectors                                 | 3     | P0       | REVIEW_REQUIRED | chatgpt             | —                    | `feature/chatgpt/QR-004-draw-spec` | #5 |
+| QR-005 | Giveaway engine: integer weighted selection with rejection sampling, immutable snapshot, commitment               | 3     | P0       | BACKLOG         | (proposed: claude)  | QR-004               | —                                          | #6 |
+| QR-006 | Independent verifier (CLI + browser), written without importing the engine                                        | 3     | P0       | BACKLOG         | (proposed: chatgpt) | QR-004               | —                                          | #7 |
+| QR-007 | drand integration + published failure policy + commitment publishing (chat, Discord, GitHub)                      | 3     | P0       | BACKLOG         | (proposed: claude)  | QR-004               | —                                          | #8 |
+| QR-008 | Statistical test suite (chi-square / binomial, 99:1, 999:1, many participants, huge totals)                       | 3     | P1       | BACKLOG         | (proposed: chatgpt) | QR-005               | —                                          | #9 |
+| QR-009 | Season states DRAW_COMMITTED → COMPLETED, crash recovery, prize manager basics                                    | 3     | P1       | BACKLOG         | (proposed: claude)  | QR-005               | —                                          | #10 |
+| QR-010 | Twitch OAuth Device Code Flow + token storage via Electron `safeStorage`                                          | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-001               | —                                          | #11 |
+| QR-011 | EventSub WebSocket: stream online/offline, subs, gifts, chat messages; dedup by message id                        | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-010               | —                                          | #12 |
+| QR-012 | Chat commands (`!qp`, `!tickets`, `!reclamar`, `!chance`, …) with cooldowns and localized replies via bot account | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-011               | —                                          | #13 |
+| QR-013 | Presence tracking via Get Chatters snapshots (estimated eligible presence)                                        | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-010               | —                                          | #14 |
+| QR-014 | Security review: Electron hardening, IPC surface, local API threat model                                          | 1–4   | P1       | READY           | —                   | QR-001               | —                                          | #15 |
+| QR-015 | STAR CITIZEN QUIZ! rebuild — design doc (rules, subscriber shield, ships crashing into asteroids)                 | 7     | P1       | BLOCKED         | —                   | owner question files | —                                          | #16 |
+| QR-016 | Cinematic race engine prototype (Three.js/R3F, solar storm, placeholder ships)                                    | 5     | P1       | BACKLOG         | (proposed: claude)  | QR-005               | —                                          | #17 |
+| QR-017 | OBS overlay server (localhost Fastify + WebSocket, read-only routes)                                              | 6     | P1       | BACKLOG         | (proposed: claude)  | QR-001               | —                                          | #18 |
+| QR-018 | NOVA AI adapter — inspect `0zzyt0/NOVA-AI`, then define event interface                                           | 7     | P2       | BACKLOG         | —                   | QR-017               | —                                          | #19 |
+| QR-019 | UI: light theme, dashboard widget rearranging, QP/ticket admin dialogs                                            | 1–2   | P2       | BACKLOG         | —                   | QR-001               | —                                          | #20 |
+| QR-020 | Backup & restore UI, CSV/JSON export, GDPR export/delete                                                          | 8     | P2       | BACKLOG         | —                   | QR-001               | —                                          | #21 |
+| QR-021 | Owner: install the CI Windows build and report results                                                            | 1     | P1       | BLOCKED         | owner               | QR-001 CI artifact   | —                                          | #22 |
+
+| QR-022 | Harden frozen ticket balances and season transitions | 1 | P0 | READY | — | QR-002 | — | #23 |
+| QR-023 | Guarantee unique public pilot aliases | 1–3 | P0 | READY | — | QR-002 | — | #24 |
+| QR-024 | Enforce exact integer amounts and totals | 2–3 | P0 | READY | — | QR-002 | — | #25 |
+| QR-025 | Harden Electron IPC authorization and mode switching | 1 | P0 | READY | — | QR-002 | — | #26 |
+
+## Cross-agent review notes
+
+- QR-002: CHANGES_REQUESTED (preliminary static review, comment on PR #1; no local test execution). Four findings tracked in QR-022–025. Remaining audit/rewards/service review and CI pending.
+- QR-003: all 21 original issues created and labeled; mapping added here, awaiting integration of this board branch.
+- QR-004: proposed ADR-0005 and 10 synthetic regression vectors committed; pending Claude review and owner sign-off. QR-005/006 remain BACKLOG pending approval.
 
 ## READY task details
 
