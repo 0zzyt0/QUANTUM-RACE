@@ -115,9 +115,8 @@ export function DemoPanel() {
           type="button"
           className="qr-btn qr-btn-danger"
           disabled={busy}
-          onClick={() => {
-            if (window.confirm(t('demo.resetConfirm'))) void run(() => act('demo.reset', {}));
-          }}
+          // Confirmed with a native dialog in the main process (QR-025).
+          onClick={() => void run(() => act('demo.reset', {}))}
         >
           <Trash2 size={16} /> {t('demo.reset')}
         </button>

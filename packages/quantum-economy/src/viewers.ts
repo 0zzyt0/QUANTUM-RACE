@@ -21,6 +21,21 @@ function aliasSalt(db: Db, at: number): string {
   return salt;
 }
 
+const MAX_ALIAS_ATTEMPTS = 32;
+
+/**
+ * Allocate a UNIQUE public alias (QR-023): deterministic candidates per viewer,
+ * first one not already taken wins. The UNIQUE index is the final guard.
+ */
+export function allocateAlias(db: Db, twitchUserId: string, salt: string): string {
+  for (let attempt = 0; attempt < MAX_ALIAS_ATTEMPTS; attempt++) {
+    const candidate = pilotAlias(twitchUserId, salt, attempt);
+    const taken = db.select({ id: users.id }).from(users).where(eq(users.alias, candidate)).get();
+    if (!taken) return candidate;
+  }
+  throw new DomainError('INTEGRITY_ERROR', 'could not allocate a unique alias');
+}
+
 /** Create or update a viewer keyed by the permanent Twitch user id. */
 export function upsertViewer(db: Db, input: ViewerInput, at: number) {
   if (!TWITCH_ID.test(input.twitchUserId)) {
@@ -51,7 +66,8 @@ export function upsertViewer(db: Db, input: ViewerInput, at: number) {
       twitchUserId: input.twitchUserId,
       login: input.login.toLowerCase(),
       displayName,
-      alias: pilotAlias(input.twitchUserId, aliasSalt(db, at)),
+      // The alias is assigned once and is immutable afterwards (DB trigger).
+      alias: allocateAlias(db, input.twitchUserId, aliasSalt(db, at)),
       isFollower: input.isFollower ?? false,
       createdAt: at,
       updatedAt: at,

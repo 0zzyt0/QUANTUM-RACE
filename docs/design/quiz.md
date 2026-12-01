@@ -10,7 +10,7 @@ A live elimination quiz played from Twitch chat. Every participant is a ship fly
 
 - Format: the owner's JSON v2.0 (`title, language, version, levels[], questions[]`), 4 levels — `FACIL` 100 pts, `MEDIA` 200, `DIFICIL` 350, `MUY_DIFICIL` 500 — 4 options A–D per question. **[owner]**
 - Validation: `validateBank()` (errors block use; warnings are editorial). CLI: `pnpm quiz:validate <bank.json>`.
-- **Privacy of answers:** the repository is public, so real banks are **never committed** (`.gitignore` blocks `star_citizen_quiz*.json|txt`, `*.quizbank.json`, `private/`). The bank is imported into the local database from the app (QR-023).
+- **Privacy of answers:** the repository is public, so real banks are **never committed** (`.gitignore` blocks `star_citizen_quiz*.json|txt`, `*.quizbank.json`, `private/`). The bank is imported into the local database from the app (QR-028).
 - First validation of the owner's bank (2026-12-01): 320 questions, 80 per level, correct letters perfectly balanced (80 × A/B/C/D), **0 errors**, 1 warning: `SCQ-200` gives the answer away ("…contener el planeta Terra?" → "Terra").
 
 ## 3. Game flow
@@ -33,7 +33,7 @@ Schedule **[default]**: 3 FACIL → 3 MEDIA → 3 DIFICIL → MUY_DIFICIL until 
 | Everyone fails the same question | Nobody is eliminated and no shield is spent **[default]**                                                                                                |
 | Scoring                          | Correct answer = question points; response time of correct answers accumulates for tie-breaks                                                            |
 | End                              | ≤ 1 pilot alive, or 25 questions played, or bank exhausted **[default]**                                                                                 |
-| Repeats                          | Questions used in previous sessions are excluded until the bank is exhausted (QR-023 stores history)                                                     |
+| Repeats                          | Questions used in previous sessions are excluded until the bank is exhausted (QR-028 stores history)                                                     |
 
 ## 5. Podium and tickets
 
@@ -50,6 +50,6 @@ Tickets: 1st **6**, 2nd **4**, 3rd **2** **[owner]**, awarded by `awardQuizPodiu
 
 ## 7. Pending tasks
 
-- **QR-022** Quiz control panel (start/next/void, live answer counts), chat integration (needs QR-011/QR-012), overlay with ships crashing into asteroids (needs QR-017 + race-engine assets).
-- **QR-023** Import the bank into SQLite (`quiz_questions`, `quiz_question_usage`), session persistence for crash recovery, history of used questions, CSV/JSON results import with preview (spec §13).
+- **QR-027** Quiz control panel (start/next/void, live answer counts), chat integration (needs QR-011/QR-012), overlay with ships crashing into asteroids (needs QR-017 + race-engine assets).
+- **QR-028** Import the bank into SQLite (`quiz_questions`, `quiz_question_usage`), session persistence for crash recovery, history of used questions, CSV/JSON results import with preview (spec §13).
 - Editorial: fix `SCQ-200`; the bank's own notes recommend editorial review before real-prize games.

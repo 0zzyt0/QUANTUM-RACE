@@ -23,8 +23,14 @@ void i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false }, // React already escapes
 });
 
+/** Tell the main process which language to use for native confirmation dialogs. */
+export function syncLanguageToMain(lang: Language) {
+  void window.quantum.invoke('app.setLanguage', { lang });
+}
+
 export function setLanguage(lang: Language) {
   void i18n.changeLanguage(lang);
+  syncLanguageToMain(lang);
   document.documentElement.lang = lang;
   try {
     localStorage.setItem('qr.lang', lang);

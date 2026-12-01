@@ -11,7 +11,7 @@ Only the latest release and `develop` receive fixes during alpha/beta.
 ## Security model (summary)
 
 - **Secrets:** no client secret is embedded (Twitch Device Code Flow, public client). OAuth tokens will be stored with the OS credential store via Electron `safeStorage`. Never commit `.env`, databases, logs or tokens.
-- **Renderer isolation:** context isolation, sandbox, no Node integration, CSP, single validated IPC entry point.
+- **Renderer isolation:** context isolation, sandbox, no Node integration, CSP, single validated IPC entry point that accepts only the top frame of the app's own window at its exact URL. Sensitive actions require a native confirmation dialog from the main process; all IPC calls are serialized.
 - **Local services:** the planned local API/overlay server binds to `127.0.0.1` only; integrations need authentication and replay protection; overlays are read-only and never receive unrevealed seeds.
 - **Untrusted input:** Twitch usernames, display names and chat messages are treated as untrusted (control characters stripped, length-bounded, never rendered as HTML).
 - **Integrity:** append-only ledgers and a hash-chained audit log. The chain is **tamper-evident, not tamper-proof**: someone with full control of the machine can rewrite the database. That is why draw commitments are also published externally (Twitch chat, Discord and GitHub).

@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-01 by claude (tasks QR-001, QR-015)_
+_Last updated: 2026-12-01 by claude (QR-001 + review fixes QR-022..026, QR-015)_
 
 ## Current phase
 
@@ -29,7 +29,9 @@ _Last updated: 2026-12-01 by claude (tasks QR-001, QR-015)_
 
 ## In progress / next
 
-- QR-015 quiz engine awaiting review; QR-022 (quiz UI/chat/overlay) and QR-023 (bank import + history) next on the quiz side.
+- QR-002 review fixes QR-022..QR-026 implemented on PR #1 (see `docs/reviews/2026-12-01-claude-response-QR-002.md`); awaiting re-review and Windows CI.
+- ADR-0005 reviewed: APPROVE WITH MINOR CLARIFICATIONS (`docs/reviews/2026-12-01-claude-review-ADR-0005.md`); all 10 vectors reproduced independently.
+- QR-015 quiz engine awaiting review; QR-027 (quiz UI/chat/overlay) and QR-028 (bank import + history) next on the quiz side.
 
 - QR-002 cross-review (ChatGPT), QR-003 Issues mirror, QR-004 draw spec ADR.
 

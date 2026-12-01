@@ -288,7 +288,7 @@ describe('ledger integrity', () => {
     expect(reconcileBalances(db)).toEqual([]);
     db.$client.exec(`UPDATE quantum_balances SET giveaway_qp = 9999 WHERE user_id = ${v.id}`);
     expect(reconcileBalances(db)).toEqual([
-      { userId: v.id, kind: 'giveaway', cached: 9999, ledger: 50 },
+      { userId: v.id, kind: 'giveaway', cached: '9999', ledger: '50' },
     ]);
   });
 });

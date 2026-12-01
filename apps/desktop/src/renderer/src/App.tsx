@@ -15,6 +15,7 @@ import { NAV } from './nav';
 import { useUi, type Route } from './lib/store';
 import { api } from './lib/api';
 import type { AppInfo } from '../../shared/ipc';
+import { syncLanguageToMain, type Language } from './i18n';
 
 function Page({ route }: { route: Route }) {
   switch (route) {
@@ -41,6 +42,7 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.lang = i18n.language;
+    syncLanguageToMain(i18n.language as Language);
     api<AppInfo>('app.info').then((info) => {
       setMode(info.mode);
       setVersion(info.version);

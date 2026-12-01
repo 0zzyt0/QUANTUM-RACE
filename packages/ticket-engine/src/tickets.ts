@@ -1,5 +1,11 @@
 import { and, eq, inArray, sql, desc } from 'drizzle-orm';
-import { DomainError, type EconomyConfig, type TicketSource } from '@quantum-race/shared';
+import {
+  DomainError,
+  assertExactInt,
+  exactSum,
+  type EconomyConfig,
+  type TicketSource,
+} from '@quantum-race/shared';
 import {
   type Db,
   ticketBalances,
@@ -51,9 +57,13 @@ interface TicketWrite {
 /** Low-level append + balance update. Caller must hold a transaction. */
 function writeTickets(db: Db, w: TicketWrite): number {
   const cur = getTicketBalance(db, w.userId, w.seasonId);
-  const next = cur.tickets + w.amount;
+  assertExactInt(w.amount, 'ticket amount');
+  const next = assertExactInt(cur.tickets + w.amount, 'ticket balance');
   if (next < 0) throw new DomainError('NEGATIVE_BALANCE', 'ticket balance would become negative');
-  const bonus = cur.loyaltyBonusTickets + (w.loyaltyBonusDelta ?? 0);
+  const bonus = assertExactInt(
+    cur.loyaltyBonusTickets + (w.loyaltyBonusDelta ?? 0),
+    'bonus tickets',
+  );
   db.insert(ticketTransactions)
     .values({
       eventId: w.eventId,
@@ -406,7 +416,11 @@ export function seasonStandings(
     .where(and(eq(ticketBalances.seasonId, seasonId), sql`${ticketBalances.tickets} > 0`))
     .orderBy(desc(ticketBalances.tickets), ticketBalances.userId)
     .all();
-  const totalTickets = rows.reduce((s, r) => s + r.tickets, 0);
+  // Exact BigInt sum; refuses totals outside the exact integer range (QR-024).
+  const totalTickets = exactSum(
+    rows.map((r) => r.tickets),
+    'season ticket total',
+  );
   return { standings: rows, totalTickets };
 }
 

@@ -1,15 +1,33 @@
-import { app, BrowserWindow, ipcMain, session, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  session,
+  shell,
+  type IpcMainInvokeEvent,
+} from 'electron';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync } from 'node:fs';
 import { ZodError } from 'zod';
-import { isDomainError, type DataEnvironment } from '@quantum-race/shared';
+import { DomainError, isDomainError, type DataEnvironment } from '@quantum-race/shared';
 import {
   openDatabase,
   getActiveConfig,
   verifyAuditChain,
   type OpenedDatabase,
 } from '@quantum-race/database';
+import es from '../../../../locales/es.json';
+import en from '../../../../locales/en.json';
 import { IPC_CHANNEL, ipcRequests, type IpcMethod, type IpcResult } from '../shared/ipc.js';
+import {
+  CONDITIONALLY_SENSITIVE,
+  SENSITIVE_METHODS,
+  SerialQueue,
+  isTrustedSender,
+  type ExpectedRenderer,
+} from './ipc-security.js';
 import * as svc from './services.js';
 
 // ---------------------------------------------------------------------------
@@ -32,6 +50,8 @@ function readMode(): DataEnvironment {
 }
 
 let current: OpenedDatabase | null = null;
+let mainWindow: BrowserWindow | null = null;
+let lang: 'es' | 'en' = 'es';
 
 async function openMode(mode: DataEnvironment): Promise<void> {
   current?.close();
@@ -51,7 +71,67 @@ function db() {
 }
 
 // ---------------------------------------------------------------------------
-// IPC: single validated entry point
+// Native confirmation for privilege-sensitive mutations (QR-025)
+// ---------------------------------------------------------------------------
+
+function tr(key: string, vars: Record<string, string | number> = {}): string {
+  let node: unknown = lang === 'en' ? en : es;
+  for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
+  let text = typeof node === 'string' ? node : key;
+  for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{{${k}}}`, String(v));
+  return text;
+}
+
+function confirmationText(method: IpcMethod, p: Record<string, unknown>): string {
+  switch (method) {
+    case 'app.setMode':
+      return tr('confirm.setMode', {
+        mode: tr(`status.mode.${p.mode === 'demo' ? 'demo' : 'production'}`),
+      });
+    case 'season.open':
+      return tr('confirm.seasonOpen');
+    case 'season.lock':
+      return tr('confirm.seasonLock');
+    case 'season.cancel':
+      return tr('confirm.seasonCancel', { reason: String(p.reason) });
+    case 'qp.adjust':
+      return tr('confirm.qpAdjust', {
+        amount: Number(p.amount),
+        kind: String(p.kind),
+        userId: Number(p.userId),
+        reason: String(p.reason),
+      });
+    case 'tickets.adjust':
+      return tr('confirm.ticketsAdjust', {
+        amount: Number(p.amount),
+        userId: Number(p.userId),
+        reason: String(p.reason),
+      });
+    case 'demo.reset':
+      return tr('confirm.demoReset');
+    case 'config.save':
+      return tr('confirm.paidAdvantage');
+    default:
+      return tr('confirm.title');
+  }
+}
+
+async function confirmInMain(method: IpcMethod, payload: Record<string, unknown>): Promise<void> {
+  if (!mainWindow) throw new DomainError('INVALID_ARGUMENT', 'no window');
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    type: 'warning',
+    title: tr('confirm.title'),
+    message: confirmationText(method, payload),
+    buttons: [tr('confirm.cancel'), tr('confirm.ok')],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  });
+  if (response !== 1) throw new DomainError('CANCELLED', 'cancelled by the owner');
+}
+
+// ---------------------------------------------------------------------------
+// IPC: single validated, authorized and serialized entry point
 // ---------------------------------------------------------------------------
 
 type Handler = (payload: never) => unknown | Promise<unknown>;
@@ -66,6 +146,10 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'app.setMode': async (p: { mode: DataEnvironment }) => {
     await openMode(p.mode);
     return { mode: p.mode };
+  },
+  'app.setLanguage': (p: { lang: 'es' | 'en' }) => {
+    lang = p.lang;
+    return { lang };
   },
   'dashboard.get': () => svc.getDashboard(db(), Date.now()),
   'viewers.list': (p: { search: string; limit: number; offset: number }) =>
@@ -88,15 +172,17 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'tickets.adjust': (p: { userId: number; amount: number; reason: string }) =>
     svc.manualTicketAdjust(db(), p, Date.now()),
   'config.get': () => getActiveConfig(db()),
-  'config.save': (p: { config: unknown; acknowledgePaidAdvantage: boolean }) =>
-    svc.saveRules(db(), p.config, p.acknowledgePaidAdvantage, Date.now()),
+  // The acknowledgement is granted ONLY by the native dialog in dispatch(); the
+  // renderer-supplied flag is ignored.
+  'config.save': (p: { config: unknown; mainConfirmed: boolean }) =>
+    svc.saveRules(db(), p.config, p.mainConfirmed, Date.now()),
   'audit.list': (p: { limit: number }) => svc.listAudit(db(), p.limit),
   'audit.verify': () => verifyAuditChain(db()),
   'demo.seed': (p: { size: number; distribution: 'equal' | 'realistic' | 'whale' }) =>
     svc.demoSeed(db(), p.size, p.distribution, Date.now()),
   'demo.tick': (p: { count: number }) => svc.demoTicks(db(), p.count, Date.now()),
   'demo.reset': async () => {
-    if (current?.environment !== 'demo') throw new Error('DEMO_ONLY');
+    if (current?.environment !== 'demo') throw new DomainError('DEMO_ONLY', 'demo only');
     current.close();
     current = null;
     for (const suffix of ['', '-wal', '-shm']) {
@@ -108,15 +194,51 @@ const handlers: { [M in IpcMethod]: Handler } = {
   },
 };
 
+function expectedRenderer(): ExpectedRenderer {
+  const dev = process.env.ELECTRON_RENDERER_URL;
+  if (dev && !app.isPackaged) return { kind: 'dev', origin: new URL(dev).origin };
+  return {
+    kind: 'file',
+    href: pathToFileURL(join(import.meta.dirname, '../renderer/index.html')).href,
+  };
+}
+
+const queue = new SerialQueue();
+
+async function dispatch(m: IpcMethod, payload: unknown): Promise<unknown> {
+  const input = ipcRequests[m].parse(payload ?? {}) as Record<string, unknown>;
+  if (SENSITIVE_METHODS.has(m)) {
+    await confirmInMain(m, input);
+  }
+  if (CONDITIONALLY_SENSITIVE.has(m)) {
+    const enabling = svc.enablesPaidAdvantage(db(), input.config, Date.now());
+    if (enabling) await confirmInMain(m, input);
+    return (handlers[m] as (p: unknown) => unknown)({
+      config: input.config,
+      mainConfirmed: enabling,
+    });
+  }
+  return (handlers[m] as (p: unknown) => unknown)(input);
+}
+
 function registerIpc() {
   ipcMain.handle(
     IPC_CHANNEL,
-    async (event, method: unknown, payload: unknown): Promise<IpcResult<unknown>> => {
-      // Only accept calls from our own top-level window.
-      const url = event.senderFrame?.url ?? '';
-      if (!(
-        url.startsWith('file://') || url.startsWith(process.env.ELECTRON_RENDERER_URL ?? '\0')
-      )) {
+    async (
+      event: IpcMainInvokeEvent,
+      method: unknown,
+      payload: unknown,
+    ): Promise<IpcResult<unknown>> => {
+      const trusted = isTrustedSender(
+        {
+          senderId: event.sender.id,
+          trustedId: mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.id : null,
+          isMainFrame: event.senderFrame !== null && event.senderFrame === event.sender.mainFrame,
+          url: event.senderFrame?.url ?? '',
+        },
+        expectedRenderer(),
+      );
+      if (!trusted) {
         return { ok: false, error: { code: 'FORBIDDEN', message: 'untrusted sender' } };
       }
       if (typeof method !== 'string' || !Object.hasOwn(ipcRequests, method)) {
@@ -124,8 +246,8 @@ function registerIpc() {
       }
       const m = method as IpcMethod;
       try {
-        const input = ipcRequests[m].parse(payload ?? {});
-        const data = await (handlers[m] as (p: unknown) => unknown)(input);
+        // Serialized: mode switches / resets never interleave with other calls.
+        const data = await queue.run(() => dispatch(m, payload));
         return { ok: true, data };
       } catch (e) {
         if (e instanceof ZodError)
@@ -135,10 +257,7 @@ function registerIpc() {
           };
         if (isDomainError(e)) return { ok: false, error: { code: e.code, message: e.message } };
         console.error(`[ipc] ${m} failed`, e);
-        return {
-          ok: false,
-          error: { code: 'INTERNAL', message: e instanceof Error ? e.message : 'internal error' },
-        };
+        return { ok: false, error: { code: 'INTERNAL', message: 'internal error' } };
       }
     },
   );
@@ -167,6 +286,10 @@ function createWindow() {
       spellcheck: false,
     },
   });
+  mainWindow = win;
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null;
+  });
   win.once('ready-to-show', () => win.show());
 
   // Never open new windows or navigate away from the app; external links go to the browser.
@@ -175,8 +298,9 @@ function createWindow() {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.webContents.on('will-attach-webview', (e) => e.preventDefault());
 
-  if (process.env.ELECTRON_RENDERER_URL) {
+  if (process.env.ELECTRON_RENDERER_URL && !app.isPackaged) {
     void win.loadURL(process.env.ELECTRON_RENDERER_URL);
   } else {
     void win.loadFile(join(import.meta.dirname, '../renderer/index.html'));
@@ -185,6 +309,7 @@ function createWindow() {
 }
 
 app.whenReady().then(async () => {
+  lang = app.getLocale().toLowerCase().startsWith('en') ? 'en' : 'es';
   // Deny every permission request (camera, mic, notifications, …).
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
   await openMode(readMode());

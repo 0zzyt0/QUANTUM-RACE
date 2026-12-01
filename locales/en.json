@@ -198,7 +198,8 @@
       "PRIZE_PENDING": "Prize pending",
       "COMPLETED": "Completed",
       "CANCELLED": "Cancelled"
-    }
+    },
+    "cancelReasonPlaceholder": "Cancellation reason"
   },
   "audit": {
     "title": "Audit Logs",
@@ -252,7 +253,9 @@
     "PRODUCTION_ONLY": "Only available in production",
     "INTEGRITY_ERROR": "Data integrity error",
     "FORBIDDEN": "Access denied",
-    "INTERNAL": "Internal error"
+    "INTERNAL": "Internal error",
+    "OUT_OF_RANGE": "Value out of the allowed range",
+    "CANCELLED": "Action cancelled"
   },
   "common": {
     "confirm": "Confirm",
@@ -263,5 +266,18 @@
   },
   "placeholder": {
     "body": "This module is planned for Phase {{phase}}. See ROADMAP.md and COORDINATION.md in the repository."
+  },
+  "confirm": {
+    "title": "Confirmation required",
+    "ok": "Confirm",
+    "cancel": "Cancel",
+    "setMode": "Switch to {{mode}} data? The current database will be closed.",
+    "seasonOpen": "Open the season? Viewers will be able to redeem tickets.",
+    "seasonLock": "Lock entries: afterwards NOBODY can add, remove or modify tickets for this season. Continue?",
+    "seasonCancel": "Cancel the season? Reason: “{{reason}}”. This is recorded in the audit log.",
+    "qpAdjust": "Adjust {{amount}} {{kind}} QP for pilot #{{userId}}? Reason: “{{reason}}”.",
+    "ticketsAdjust": "Adjust {{amount}} tickets for pilot #{{userId}}? Reason: “{{reason}}”.",
+    "demoReset": "Delete all demo data?",
+    "paidAdvantage": "You are about to ENABLE a payment-linked advantage. Paying will increase the chance of winning a real prize. Do you confirm you have reviewed Twitch rules and applicable law?"
   }
 }

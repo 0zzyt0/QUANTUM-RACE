@@ -4,6 +4,14 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed — QR-002 review (QR-022..QR-026)
+
+- Locked ticket balances can no longer be moved between seasons/users; season transitions and windows enforced by the database; lock reconciles balances with the ledger.
+- Public aliases are unique and immutable (`PREFIX-XXXXXX`).
+- All amounts, balances and totals are exact integers (≤ 2^53 − 1), checked in code and by triggers.
+- Electron IPC: exact sender/frame/URL check, native confirmation for sensitive actions, serialized calls.
+- Windows CI: better-sqlite3 is no longer compiled from source (its N-API prebuilds are used).
+
 ### Added — QR-001 project foundation
 
 - pnpm monorepo with shared TypeScript, ESLint (Math.random ban), Prettier and Vitest configuration.

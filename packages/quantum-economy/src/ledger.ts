@@ -1,5 +1,5 @@
 import { and, eq, gte, lt, sql } from 'drizzle-orm';
-import { DomainError, type QpKind, type QpSource } from '@quantum-race/shared';
+import { DomainError, assertExactInt, type QpKind, type QpSource } from '@quantum-race/shared';
 import {
   type Db,
   quantumTransactions,
@@ -25,11 +25,6 @@ export type QpWriteResult =
   | { status: 'applied'; transactionId: number; balance: number }
   | { status: 'duplicate'; transactionId: number };
 
-function assertSafeInt(n: number, name: string): void {
-  if (!Number.isSafeInteger(n))
-    throw new DomainError('INVALID_ARGUMENT', `${name} must be a safe integer`);
-}
-
 /**
  * Append one QP transaction and update the cached balance atomically.
  * Idempotent: a repeated eventId returns `duplicate` and changes nothing.
@@ -37,7 +32,7 @@ function assertSafeInt(n: number, name: string): void {
  * it opens its own (nested = savepoint) transaction otherwise.
  */
 export function recordQp(db: Db, input: QpTransactionInput): QpWriteResult {
-  assertSafeInt(input.amount, 'amount');
+  assertExactInt(input.amount, 'amount');
   if (input.amount === 0) throw new DomainError('INVALID_ARGUMENT', 'amount must be non-zero');
   if (!input.eventId) throw new DomainError('INVALID_ARGUMENT', 'eventId required');
 
@@ -55,7 +50,12 @@ export function recordQp(db: Db, input: QpTransactionInput): QpWriteResult {
       .where(eq(quantumBalances.userId, input.userId))
       .get();
     const current = input.kind === 'giveaway' ? (bal?.giveawayQp ?? 0) : (bal?.loyaltyQp ?? 0);
-    const next = current + input.amount;
+    // QR-024: every derived value must stay exact; refuse instead of rounding.
+    const next = assertExactInt(current + input.amount, 'balance');
+    const credit = Math.max(input.amount, 0);
+    const lifetime =
+      input.kind === 'giveaway' ? (bal?.lifetimeGiveawayQp ?? 0) : (bal?.lifetimeLoyaltyQp ?? 0);
+    const nextLifetime = assertExactInt(lifetime + credit, 'lifetime total');
     if (next < 0) {
       throw new DomainError('INSUFFICIENT_QP', 'balance would become negative', {
         kind: input.kind,
@@ -80,7 +80,6 @@ export function recordQp(db: Db, input: QpTransactionInput): QpWriteResult {
       .returning({ id: quantumTransactions.id })
       .get();
 
-    const credit = Math.max(input.amount, 0);
     const g = input.kind === 'giveaway';
     tx.insert(quantumBalances)
       .values({
@@ -96,12 +95,12 @@ export function recordQp(db: Db, input: QpTransactionInput): QpWriteResult {
         set: g
           ? {
               giveawayQp: next,
-              lifetimeGiveawayQp: sql`${quantumBalances.lifetimeGiveawayQp} + ${credit}`,
+              lifetimeGiveawayQp: nextLifetime,
               updatedAt: input.at,
             }
           : {
               loyaltyQp: next,
-              lifetimeLoyaltyQp: sql`${quantumBalances.lifetimeLoyaltyQp} + ${credit}`,
+              lifetimeLoyaltyQp: nextLifetime,
               updatedAt: input.at,
             },
       })
@@ -151,7 +150,7 @@ export function sumCredits(
       ),
     )
     .get();
-  return Number(r?.s ?? 0);
+  return assertExactInt(Number(r?.s ?? 0), 'daily credit sum');
 }
 
 /** Manual admin adjustment: mandatory reason + audit entry, same DB transaction. */
@@ -179,12 +178,14 @@ export function adjustQp(
 export interface ReconcileMismatch {
   userId: number;
   kind: QpKind;
-  cached: number;
-  ledger: number;
+  /** Exact decimal strings (values may exceed the JS exact range when corrupted). */
+  cached: string;
+  ledger: string;
 }
 
 /** Recompute every balance from the append-only ledger and report differences. */
 export function reconcileBalances(db: Db): ReconcileMismatch[] {
+  // safeIntegers: read every value as BigInt so the comparison is exact (QR-024).
   const rows = db.$client
     .prepare(
       `SELECT u.user_id AS userId,
@@ -196,19 +197,31 @@ export function reconcileBalances(db: Db): ReconcileMismatch[] {
                UNION SELECT user_id FROM quantum_balances) u
          LEFT JOIN quantum_balances b ON b.user_id = u.user_id`,
     )
+    .safeIntegers(true)
     .all() as Array<{
-    userId: number;
-    cachedG: number;
-    cachedL: number;
-    ledgerG: number;
-    ledgerL: number;
+    userId: bigint;
+    cachedG: bigint;
+    cachedL: bigint;
+    ledgerG: bigint;
+    ledgerL: bigint;
   }>;
   const out: ReconcileMismatch[] = [];
   for (const r of rows) {
+    const userId = Number(r.userId);
     if (r.cachedG !== r.ledgerG)
-      out.push({ userId: r.userId, kind: 'giveaway', cached: r.cachedG, ledger: r.ledgerG });
+      out.push({
+        userId,
+        kind: 'giveaway',
+        cached: r.cachedG.toString(),
+        ledger: r.ledgerG.toString(),
+      });
     if (r.cachedL !== r.ledgerL)
-      out.push({ userId: r.userId, kind: 'loyalty', cached: r.cachedL, ledger: r.ledgerL });
+      out.push({
+        userId,
+        kind: 'loyalty',
+        cached: r.cachedL.toString(),
+        ledger: r.ledgerL.toString(),
+      });
   }
   return out;
 }
