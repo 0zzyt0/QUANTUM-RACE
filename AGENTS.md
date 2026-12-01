@@ -11,21 +11,21 @@ This file is the **single source of truth** for how agents (Claude, ChatGPT, oth
 
 ## 2. Owner decisions (binding)
 
-| Topic                  | Decision                                                                                                                            |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Language               | Code, comments, commits, docs: **English**. UI: **Spanish by default**, English available. All UI strings live in `locales/*.json`. |
-| License                | MIT                                                                                                                                 |
-| Redeem command         | `!reclamar` (and `!reclamar N`); `!redeem`/`!canjear` remain aliases                                                                |
-| Tickets                | Belong to one season and **expire** when it closes. Giveaway QP **carries over**.                                                   |
-| Loyalty QP → tickets   | Wanted by the owner, implemented as a switch **OFF by default**, enabling requires explicit acknowledgement + audit (ADR-0002).     |
-| Quiz subscriber shield | Same treatment as above.                                                                                                            |
-| External randomness    | drand (League of Entropy), round rule fixed before the draw (Phase 3).                                                              |
-| Commitment publication | Twitch chat **and** Discord **and** GitHub.                                                                                         |
-| Public identity        | **Aliases** in verification files and public reports (never usernames or Twitch IDs).                                               |
-| Audience               | Channel is 18+; participation implies accepting the rules.                                                                          |
-| Channel / bot          | Broadcaster `0zzyt0`; replies sent from a separate bot account.                                                                     |
-| Hardware target        | AMD Radeon RX 7900 XT, OBS on the same PC; ~50–100 viewers.                                                                         |
-| Timezone               | Europe/Madrid (store UTC, display local).                                                                                           |
+| Topic                  | Decision                                                                                                                                                                                                                                                                      |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Language               | Code, comments, commits, docs: **English**. UI: **Spanish by default**, English available. All UI strings live in `locales/*.json`.                                                                                                                                           |
+| License                | MIT                                                                                                                                                                                                                                                                           |
+| Redeem command         | `!reclamar` (and `!reclamar N`); `!redeem`/`!canjear` remain aliases                                                                                                                                                                                                          |
+| Tickets                | Belong to one season and **expire** when it closes. Giveaway QP **carries over**.                                                                                                                                                                                             |
+| Loyalty QP → tickets   | Wanted by the owner, implemented as a switch **OFF by default**, enabling requires explicit acknowledgement + audit (ADR-0002).                                                                                                                                               |
+| Quiz subscriber shield | Same treatment as above.                                                                                                                                                                                                                                                      |
+| External randomness    | drand (League of Entropy), round rule fixed before the draw (Phase 3).                                                                                                                                                                                                        |
+| Commitment publication | Twitch chat **and** Discord **and** GitHub.                                                                                                                                                                                                                                   |
+| Public identity        | **Twitch account names** everywhere (owner decision 2026-12-01 21:21, ADR-0007): the public snapshot and verification file use the Twitch **login**; the game, overlays and chat show the Twitch **display name**. Aliases were removed. Twitch user IDs are never published. |
+| Audience               | Channel is 18+; participation implies accepting the rules.                                                                                                                                                                                                                    |
+| Channel / bot          | Broadcaster `0zzyt0`; replies sent from a separate bot account.                                                                                                                                                                                                               |
+| Hardware target        | AMD Radeon RX 7900 XT, OBS on the same PC; ~50–100 viewers.                                                                                                                                                                                                                   |
+| Timezone               | Europe/Madrid (store UTC, display local).                                                                                                                                                                                                                                     |
 
 ## 3. Non-negotiable engineering rules
 

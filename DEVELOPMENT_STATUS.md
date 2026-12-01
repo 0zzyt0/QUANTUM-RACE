@@ -11,7 +11,7 @@ _Last updated: 2026-12-01 by claude (QR-001 + review fixes QR-022..026)_
 - pnpm monorepo (Node 22, TypeScript 5.9 strict, ESLint 10 flat config with a `Math.random` ban, Prettier, Vitest 5).
 - `@quantum-race/database`: Drizzle schema (14 tables), embedded migrations, `database_migrations` table, automatic backup before pending migrations, `PRAGMA quick_check` corruption detection, demo/production environment binding per file, hash-chained audit log, versioned reward rules.
 - DB-level guards (migration `0001_append_only_guards`): append-only `quantum_transactions`, `ticket_transactions`, `audit_logs`; tickets can only change while their season is `OPEN`; only one `OPEN` season.
-- `@quantum-race/quantum-economy`: viewers keyed by Twitch id with salted public aliases; QP ledger with idempotent `eventId`, non-negative balances, reconciliation; presence rewards (flat giveaway rate, tiered loyalty rate, daily caps per local day, anti catch-up); subscription bonus (none for received gifts); gift-sub package table with documented non-standard quantities; anonymous gifts recorded without QP; audited manual adjustments.
+- `@quantum-race/quantum-economy`: viewers keyed by Twitch id (public name = Twitch login since QR-030); QP ledger with idempotent `eventId`, non-negative balances, reconciliation; presence rewards (flat giveaway rate, tiered loyalty rate, daily caps per local day, anti catch-up); subscription bonus (none for received gifts); gift-sub package table with documented non-standard quantities; anonymous gifts recorded without QP; audited manual adjustments.
 - `@quantum-race/ticket-engine`: season state machine (full lifecycle defined, Phase-1 transitions implemented), monthly windows in Europe/Madrid, atomic `!reclamar` redemption (giveaway QP first, optional loyalty bonus with its own cap), per-season cap, audited admin adjustments, quiz podium rewards from server config with dedup, exact integer probabilities.
 - `@quantum-race/simulator`: demo-only fleet seeding (10…1000, equal/realistic/whale, always one 1-ticket pilot) and live tick simulation.
 - `apps/desktop`: Electron 45 + React 19 + Tailwind 4; sandboxed CJS preload with one `invoke` function; single IPC channel with method allow-list, sender check and Zod validation; navigation denied; permissions denied; CSP. Pages: Command Center (live, 10 s refresh), Viewer Database, Quantum Points, Ticket Manager, Audit Logs, Settings (language, motion, data mode, economy rules, paid-advantage switches with acknowledgement). Other modules show their roadmap phase.
@@ -27,6 +27,8 @@ _Last updated: 2026-12-01 by claude (QR-001 + review fixes QR-022..026)_
 - Windows installer: **not yet verified on Windows** (QR-021); CI builds it on `windows-latest`.
 
 ## In progress / next
+
+- **QR-030 (owner decision 2026-12-01 21:21): public aliases removed.** Snapshot and verification file use the Twitch login; the game shows the display name. Envelope schema bumped to v2 (`name`, `winnerName`); algorithm `QR-DRAW-V1` and snapshot bytes rules unchanged. See ADR-0007.
 
 - **QR-005 giveaway engine implemented** (branch `feature/claude/QR-005-giveaway-engine`): ADR-0005 v1 (owner-approved) end to end — precommit, lock + immutable snapshot, publication confirmation, BLS-verified drand quicknet beacon, idempotent finalization, verification envelope, Monthly Giveaway page. Live rehearsal with a real beacon passed (`pnpm rehearse:draw`). Awaiting ChatGPT cross-review; QR-006 verifier pending.
 

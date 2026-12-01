@@ -23,14 +23,14 @@
 
 ## Packages
 
-| Package           | Responsibility                                                                                                     | Depends on                |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------- |
-| `shared`          | Economy config schema (Zod), domain types, errors, timezone helpers, seeded PRNG (cosmetic only), alias derivation | zod                       |
-| `database`        | Schema, migrations, connection/env guard, backup, audit chain, settings & versioned reward rules                   | shared                    |
-| `quantum-economy` | Viewers, QP ledger, presence/sub/gift rewards, reconciliation                                                      | database, shared          |
-| `ticket-engine`   | Seasons & lifecycle, ticket redemption, quiz rewards, standings                                                    | quantum-economy, database |
-| `simulator`       | Demo-only data generation                                                                                          | all of the above          |
-| `apps/desktop`    | Electron shell, IPC, UI                                                                                            | all of the above          |
+| Package           | Responsibility                                                                                                          | Depends on                |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `shared`          | Economy config schema (Zod), domain types, errors, timezone helpers, seeded PRNG (cosmetic only), exact-integer helpers | zod                       |
+| `database`        | Schema, migrations, connection/env guard, backup, audit chain, settings & versioned reward rules                        | shared                    |
+| `quantum-economy` | Viewers, QP ledger, presence/sub/gift rewards, reconciliation                                                           | database, shared          |
+| `ticket-engine`   | Seasons & lifecycle, ticket redemption, quiz rewards, standings                                                         | quantum-economy, database |
+| `simulator`       | Demo-only data generation                                                                                               | all of the above          |
+| `apps/desktop`    | Electron shell, IPC, UI                                                                                                 | all of the above          |
 
 Planned packages (created when implemented, not before): `race-engine`, `twitch-sdk`, `quiz-connector`, `nova-connector`, `ui`, `apps/server`, `apps/overlay`, `tools/giveaway-verifier`.
 
@@ -47,7 +47,7 @@ Planned packages (created when implemented, not before): `race-engine`, `twitch-
 
 ## Data model (Phase 1)
 
-`users` (twitch_user_id unique, alias) · `subscription_status` · `gift_subscription_events` · `presence_intervals` · `reward_rules` (versioned JSON) · `quantum_transactions` + `quantum_balances` · `giveaway_seasons` · `ticket_transactions` + `ticket_balances` · `quiz_sessions` + `quiz_results` · `application_settings` · `audit_logs` (prev_hash → hash) · `database_migrations`.
+`users` (twitch_user_id unique & immutable, login, display_name) · `subscription_status` · `gift_subscription_events` · `presence_intervals` · `reward_rules` (versioned JSON) · `quantum_transactions` + `quantum_balances` · `giveaway_seasons` · `ticket_transactions` + `ticket_balances` · `quiz_sessions` + `quiz_results` · `application_settings` · `audit_logs` (prev_hash → hash) · `database_migrations`.
 
 ## Electron security
 

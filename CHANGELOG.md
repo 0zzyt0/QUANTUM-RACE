@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed — QR-030 Twitch names instead of aliases (owner decision)
+
+- Public draw records (snapshot, verification file) list participants by Twitch login; the UI shows Twitch names; aliases removed from the database and code.
+- Verification envelope schema v2 (`participants[].name`, `winnerName`).
+
 ### Added — QR-005 fair draw engine (ADR-0005 v1, owner-approved)
 
 - `@quantum-race/giveaway-engine`: canonical snapshot, SHA-256 commitment, quicknet round rule, BLS beacon verification, HMAC-SHA256 + rejection sampling selection, verification envelope.

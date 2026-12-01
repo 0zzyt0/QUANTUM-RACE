@@ -19,4 +19,4 @@
 ## Evidence
 
 - Shared ADR vectors (ChatGPT, Python) reproduced byte-for-byte by the engine; real quicknet rounds 1000 and 5000000 verified; forged signature/randomness/round/chain rejected.
-- Live rehearsal 2026-12-01 (`pnpm rehearse:draw`): round 34450933, 50 pilots / 390 tickets, winner `POLARIS-JNHGQ8` (96 tickets), replay identical. Envelope kept as `tests/fixtures/draw-v1-real-demo-envelope.json` (demo data, real signed beacon) and re-verified by an independent script.
+- Live rehearsal 2026-12-01 (`pnpm rehearse:draw`): round 34450933, 50 pilots / 390 tickets, winner `POLARIS-JNHGQ8` (96 tickets), replay identical. After ADR-0007 (Twitch names, envelope v2) the rehearsal was repeated live: round 34451170, 50 pilots / 309 tickets, winner `voidcutlass27` (20 tickets). That envelope is `tests/fixtures/draw-v1-real-demo-envelope.json` (demo data, real signed beacon), re-verified by an independent script.
