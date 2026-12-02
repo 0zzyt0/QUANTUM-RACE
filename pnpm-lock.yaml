@@ -114,6 +114,9 @@ importers:
       '@quantum-race/giveaway-engine':
         specifier: workspace:*
         version: link:../../packages/giveaway-engine
+      '@quantum-race/nova-connector':
+        specifier: workspace:*
+        version: link:../../packages/nova-connector
       '@quantum-race/overlay-app':
         specifier: workspace:*
         version: link:../overlay
