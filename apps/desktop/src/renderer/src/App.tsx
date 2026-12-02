@@ -12,6 +12,7 @@ import { Audit } from './pages/Audit';
 import { Settings } from './pages/Settings';
 import { Giveaway } from './pages/Giveaway';
 import { Overlays } from './pages/Overlays';
+import { Nova } from './pages/Nova';
 import { Placeholder } from './pages/Placeholder';
 import { NAV } from './nav';
 import { useUi, type Route } from './lib/store';
@@ -42,6 +43,8 @@ function Page({ route }: { route: Route }) {
       return <Giveaway />;
     case 'overlays':
       return <Overlays />;
+    case 'nova':
+      return <Nova />;
     case 'raceDirector':
       return (
         <Suspense fallback={null}>

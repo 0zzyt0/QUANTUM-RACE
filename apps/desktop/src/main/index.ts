@@ -22,7 +22,13 @@ import {
 } from '@quantum-race/database';
 import es from '../../../../locales/es.json';
 import en from '../../../../locales/en.json';
-import { IPC_CHANNEL, ipcRequests, type IpcMethod, type IpcResult } from '../shared/ipc.js';
+import {
+  IPC_CHANNEL,
+  ipcRequests,
+  type IpcMethod,
+  type IpcResult,
+  type NovaSettingsDto,
+} from '../shared/ipc.js';
 import {
   PLANNED_CONFIRMATION,
   SENSITIVE_METHODS,
@@ -32,6 +38,7 @@ import {
 } from './ipc-security.js';
 import * as svc from './services.js';
 import { OverlayRuntime } from './overlay.js';
+import { NovaRuntime } from './nova.js';
 
 // ---------------------------------------------------------------------------
 // Data location & mode (production vs isolated demo database)
@@ -58,6 +65,12 @@ let overlayRuntime: OverlayRuntime | null = null;
 function overlay(): OverlayRuntime {
   if (!overlayRuntime) throw new Error('overlay runtime not started');
   return overlayRuntime;
+}
+let novaRuntime: NovaRuntime | null = null;
+
+function nova(): NovaRuntime {
+  if (!novaRuntime) throw new Error('nova runtime not started');
+  return novaRuntime;
 }
 let mainWindow: BrowserWindow | null = null;
 let lang: 'es' | 'en' = 'es';
@@ -115,6 +128,17 @@ function tr(key: string, vars: Record<string, string | number> = {}): string {
   let text = typeof node === 'string' ? node : key;
   for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{{${k}}}`, String(v));
   return text;
+}
+
+/** A string in the NOVA voice language (which may differ from the app language). */
+function novaTr(voice: 'es' | 'en', key: string): string {
+  const prev = lang;
+  lang = voice;
+  try {
+    return tr(key);
+  } finally {
+    lang = prev;
+  }
 }
 
 function confirmationText(method: IpcMethod, p: Record<string, unknown>): string {
@@ -283,6 +307,12 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'race.session': () => overlay().hub.trustedSnapshot(),
   'overlay.info': () => overlay().info(),
   'overlay.rotateToken': () => overlay().rotateToken(),
+  'nova.get': () => nova().info(),
+  'nova.save': (p: { settings: NovaSettingsDto }) => nova().save(p.settings),
+  'nova.setKey': (p: { key: string }) => nova().setKey(p.key),
+  'nova.clearKey': () => nova().clearKey(),
+  'nova.test': () => nova().test(novaTr(nova().info().settings.lang, 'nova.testLine')),
+  'nova.silence': () => nova().silence(),
   'giveaway.precommit': (p: { seasonId: number }) =>
     svc.giveawayOps.precommit(db(), vault, p.seasonId, Date.now()),
   'giveaway.confirmPublications': (p: {
@@ -432,6 +462,18 @@ app.whenReady().then(async () => {
   await openMode(readMode());
   overlayRuntime = new OverlayRuntime(dataDir);
   await overlayRuntime.start();
+  // NOVA listens with the HUD scope only: released, public events (QR-018).
+  novaRuntime = new NovaRuntime(
+    dataDir,
+    overlayRuntime.hub,
+    {
+      available: () => safeStorage.isEncryptionAvailable(),
+      seal: (k) => safeStorage.encryptString(k).toString('base64'),
+      unseal: (s) => safeStorage.decryptString(Buffer.from(s, 'base64')),
+    },
+    lang,
+  );
+  novaRuntime.start();
   registerIpc();
   createWindow();
   app.on('activate', () => {
@@ -440,6 +482,7 @@ app.whenReady().then(async () => {
 });
 
 app.on('window-all-closed', () => {
+  novaRuntime?.stop();
   void overlayRuntime?.stop();
   current?.close();
   current = null;

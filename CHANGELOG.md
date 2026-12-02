@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added — QR-018 NOVA AI commentator (ADR-0010)
+
+- NOVA AI calls the race in her own voice through her local «QUIZ!» bridge (protocol v1, `127.0.0.1:2957`). QUANTUM RACE writes the lines (ES/EN, five personalities or the owner's own); NOVA only voices them.
+- The commentator only sees what OBS HUD sources see: events once they have happened. The winner is announced after crossing the gate, never before.
+- Prioritised, expiring queue in race order; frequency, broadcast delay, mute, demo/replay switches and «interrupt for the winner». Stays under NOVA's rate limits.
+- «Integración NOVA AI» page: pairing key (stored sealed, never shown again), «Probar voz», «Callar» and live status. `pnpm nova:check` checks the bridge from a terminal.
+
 ### Added — QR-017 OBS overlays (ADR-0009)
 
 - One shared race session and clock for the desktop and every OBS source: reconnects and refreshes resume the same race without a new result.

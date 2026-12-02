@@ -4,6 +4,48 @@
  * The renderer never gets direct database, filesystem or Node.js access.
  */
 import { z } from 'zod';
+// Literal copies of the connector's lists: the renderer must not compile the
+// Node-only connector. main/nova.ts checks at compile time that they stay in sync.
+export const NOVA_EVENT_LIST = [
+  'briefing',
+  'countdown',
+  'launch',
+  'quantum_boost',
+  'asteroid_collision',
+  'shield_damage',
+  'engine_failure',
+  'overtake',
+  'ship_eliminated',
+  'storm_critical',
+  'finalists',
+  'final_jump',
+  'impossible_jump',
+  'winner_revealed',
+] as const;
+export const NOVA_PERSONALITY_LIST = [
+  'epic',
+  'military',
+  'sports',
+  'humor',
+  'professional',
+  'custom',
+] as const;
+
+/** NOVA commentator settings (QR-018). Validated in MAIN before they are stored. */
+export const novaSettingsSchema = z.object({
+  enabled: z.boolean(),
+  port: z.number().int().min(1024).max(65535),
+  lang: z.enum(['es', 'en']),
+  personality: z.enum(NOVA_PERSONALITY_LIST),
+  customPhrases: z.partialRecord(z.enum(NOVA_EVENT_LIST), z.string().max(200)),
+  frequency: z.enum(['low', 'normal', 'high']),
+  delayMs: z.number().int().min(0).max(10_000),
+  muted: z.boolean(),
+  commentDemo: z.boolean(),
+  commentReplay: z.boolean(),
+  interruptForWinner: z.boolean(),
+});
+export type NovaSettingsDto = z.infer<typeof novaSettingsSchema>;
 
 export const IPC_CHANNEL = 'qr:invoke';
 
@@ -79,6 +121,19 @@ export const ipcRequests = {
   'race.session': z.object({}),
   'overlay.info': z.object({}),
   'overlay.rotateToken': z.object({}),
+  // NOVA AI commentator (QR-018). The pairing key is write-only: it never comes back.
+  'nova.get': z.object({}),
+  'nova.save': z.object({ settings: novaSettingsSchema }),
+  'nova.setKey': z.object({
+    key: z
+      .string()
+      .min(16)
+      .max(256)
+      .regex(/^[\x21-\x7E]+$/, 'printable ASCII only'),
+  }),
+  'nova.clearKey': z.object({}),
+  'nova.test': z.object({}),
+  'nova.silence': z.object({}),
   'giveaway.precommit': z.object({ seasonId: z.number().int().positive() }),
   'giveaway.confirmPublications': z.object({
     seasonId: z.number().int().positive(),
@@ -251,6 +306,27 @@ export interface OverlayInfoDto {
   raceToken: string;
   /** Key for HUD-only sources (standings, countdown, winner, alerts, prize). */
   hudToken: string;
+}
+
+export interface NovaInfoDto {
+  settings: NovaSettingsDto;
+  /** A pairing key is stored (its value is never sent to the renderer). */
+  keySet: boolean;
+  /** The key is sealed with the OS credential store (false = plain file, owner-only). */
+  keyProtected: boolean;
+  status: {
+    connection: 'disabled' | 'online' | 'offline' | 'unauthorized' | 'error';
+    novaVersion: string | null;
+    sent: number;
+    dropped: number;
+    lastLine: string | null;
+    lastSentAt: number | null;
+  };
+}
+
+export interface NovaTestDto {
+  outcome:
+    'queued' | 'duplicate' | 'rate_limited' | 'unauthorized' | 'rejected' | 'offline' | 'error';
 }
 
 export interface QuantumApi {

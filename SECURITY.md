@@ -24,3 +24,8 @@ Only the latest release and `develop` receive fixes during alpha/beta.
   - WebSockets need the 32-byte access key and an exact same-origin `Origin`.
   - The full race input (it contains the winner) goes only to the authenticated race source. HUD sources get a redacted live state; commentators get events only when their time comes.
   - Logging is off so the key is never written to logs. The key can be rotated from the app.
+- **NOVA AI commentator (QR-018, ADR-0010):**
+  - It listens to the race with the HUD scope only, so it never holds the plan, future events, the winner before the reveal, seeds, the verification file, Twitch ids or OBS keys.
+  - QUANTUM RACE writes every line from fixed tables; pilot names are stripped of control/invisible characters and braces and inserted in a single pass. No AI model receives race data.
+  - The NOVA pairing key is write-only from the UI, stored sealed with `safeStorage` in an owner-only file, and sent only to `127.0.0.1`.
+  - The bridge can only speak or stop speaking: no keyboard or game control.

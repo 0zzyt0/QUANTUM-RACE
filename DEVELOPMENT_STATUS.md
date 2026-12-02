@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-01 by claude (QR-001 + review fixes QR-022..026)_
+_Last updated: 2026-12-02 by claude (QR-018 NOVA AI commentator)_
 
 ## Current phase
 
@@ -27,6 +27,8 @@ _Last updated: 2026-12-01 by claude (QR-001 + review fixes QR-022..026)_
 - Windows installer: **not yet verified on Windows** (QR-021); CI builds it on `windows-latest`.
 
 ## In progress / next
+
+- **QR-018 NOVA AI commentator** on `feature/claude/QR-018-nova-connector` (on top of QR-017) — see `docs/handoff/2026-12-02-claude-QR-018.md` and ADR-0010. `pnpm test`: 245 passed. Tested against NOVA's real bridge code with a logging voice; **the real voice test with NOVA is still pending** (owner).
 
 - **QR-017 OBS overlays** on `feature/claude/QR-017-obs-overlay` (on top of QR-016) — see `docs/handoff/2026-12-02-claude-QR-017.md` and ADR-0009. `pnpm test`: 216 passed. Real OBS on Windows and FPS on the owner's GPU still to be checked.
 
@@ -66,7 +68,7 @@ _Last updated: 2026-12-01 by claude (QR-001 + review fixes QR-022..026)_
 
 ## Technical decisions
 
-ADR-0001 stack · ADR-0002 two QP balances & paid-advantage switches · ADR-0003 randomness policy · ADR-0004 append-only ledgers & demo isolation. See `docs/adr/`.
+ADR-0001 stack · ADR-0002 two QP balances & paid-advantage switches · ADR-0003 randomness policy · ADR-0004 append-only ledgers & demo isolation · ADR-0006 draw engine · ADR-0007 Twitch names · ADR-0008 cinematic race · ADR-0009 OBS overlays & shared session · ADR-0010 NOVA AI commentator. See `docs/adr/`.
 
 ## Latest verified build
 

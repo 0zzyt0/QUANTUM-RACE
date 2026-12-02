@@ -17,6 +17,9 @@ importers:
       '@quantum-race/giveaway-engine':
         specifier: workspace:*
         version: link:packages/giveaway-engine
+      '@quantum-race/nova-connector':
+        specifier: workspace:*
+        version: link:packages/nova-connector
       '@quantum-race/overlay-server':
         specifier: workspace:*
         version: link:packages/overlay-server
@@ -263,6 +266,12 @@ importers:
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@types/better-sqlite3@7.6.13)(better-sqlite3@13.2.0)
+
+  packages/nova-connector:
+    dependencies:
+      '@quantum-race/race-engine':
+        specifier: workspace:*
+        version: link:../race-engine
 
   packages/overlay-server:
     dependencies:
