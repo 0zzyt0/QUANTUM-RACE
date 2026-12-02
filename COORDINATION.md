@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-02 by chatgpt (QR-017/018 review and Windows draft PRs)_
+_Last updated: 2026-12-02 by chatgpt (owner Windows functional validation)_
 
 ## Board
 
@@ -58,6 +58,8 @@ _Last updated: 2026-12-02 by chatgpt (QR-017/018 review and Windows draft PRs)_
 - QR-017 at 1079a09: scoped credentials, monotonic clock, per-run stable event IDs and socket backpressure implemented; explicit seek-to-finish reveal still needs owner confirmation/first-live guard. QR-018 at bb5a08f: actual NOVA bridge contract checked, architecture sound; residual queue lifecycle, global silence and plaintext credential fallback review findings in #19. 245 tests reported by Claude, not independently rerun. Draft PRs #35/#36 target develop for CI only. No official authorization; QR-005 publication proof and QR-006 verifier remain pending.
 
 - QR-021 build support: owner requested a QR-018 Windows installer. ChatGPT claims a temporary CI-only lockfile repair branch `feature/chatgpt/QR-021-windows-nova-preview`, based on bb5a08f. Owner retains hardware/voice smoke-test responsibility. No changes to Claude branches, no merge, no official use.
+
+- Owner Windows validation (2026-12-02): owner reports cinematic race works, NOVA speaks race commentary, OBS integration and browser sources work in the QR-018 preview delivered by PR #37 (artifact 15581395218, CI success). QR-021 functional smoke-test passed by owner report; measured FPS, stress, migration/recovery and security acceptance remain pending. QR-016/017/018 remain REVIEW_REQUIRED; this report is not approval for official giveaways. Next priorities recommended: QR-006/008 independent verification/statistics and QR-002/030/031 security closure in parallel with QR-010–013 Twitch, then QR-009/027/028 and production preparation.
 
 ## READY task details
 
