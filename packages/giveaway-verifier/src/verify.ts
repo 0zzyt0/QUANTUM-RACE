@@ -84,7 +84,8 @@ function parseStrict(text: string): unknown {
 }
 
 function object(value: unknown, keys: string[]): Record<string, unknown> {
-  requireThat(value !== null && typeof value === 'object' && !Array.isArray(value), 'Expected object');
+  const isObject = value !== null && typeof value === 'object' && !Array.isArray(value);
+  requireThat(isObject, 'Expected object');
   const obj = value as Record<string, unknown>;
   requireThat(
     Object.keys(obj).length === keys.length && keys.every((k) => Object.hasOwn(obj, k)),
@@ -174,10 +175,10 @@ export async function calculate(
     snapshot += p.name + '\t' + p.weight + '\n';
   }
   const hash = await digest(enc.encode(snapshot));
-  const key = await crypto.subtle.importKey('raw', seed, { name: 'HMAC', hash: 'SHA-256' }, false, [
-    'sign',
-  ]);
-  const prefix = concat([enc.encode('QR-DRAW-V1\0'), bytes(CHAIN, 32), u64(round), hash, randomness]);
+  const algorithm = { name: 'HMAC', hash: 'SHA-256' };
+  const key = await crypto.subtle.importKey('raw', seed, algorithm, false, ['sign']);
+  const header = enc.encode('QR-DRAW-V1\0');
+  const prefix = concat([header, bytes(CHAIN, 32), u64(round), hash, randomness]);
   const space = 1n << 256n;
   const limit = space - (space % total);
   // Computational safety limit: an honest draw almost certainly accepts block 0.
@@ -242,7 +243,8 @@ export async function verifyEnvelope(text: string): Promise<Report> {
       'index',
       'winnerName',
     ]);
-    requireThat(e.schemaVersion === '2' && e.algorithm === 'QR-DRAW-V1', 'Unsupported schema/algorithm');
+    const supported = e.schemaVersion === '2' && e.algorithm === 'QR-DRAW-V1';
+    requireThat(supported, 'Unsupported schema/algorithm');
     const drawId = string(e.drawId);
     report.drawId = drawId;
     report.demo = drawId.endsWith('-demo');
@@ -286,7 +288,8 @@ export async function verifyEnvelope(text: string): Promise<Report> {
     report.index = result.index;
     // A genuine beacon must be BLS authenticated, not merely a matching hash.
     report.beacon = 'invalid';
-    requireThat(hex(await digest(signature)) === b.randomness, 'Randomness/signature hash mismatch');
+    const randomnessMatches = hex(await digest(signature)) === b.randomness;
+    requireThat(randomnessMatches, 'Randomness/signature hash mismatch');
     const { verifyQuicknet } = await import('./signature.js');
     requireThat(await verifyQuicknet(round, signature), 'Invalid BLS signature');
     report.beacon = 'valid';
