@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createPrng, type Prng } from '@quantum-race/shared/prng';
 import {
+  advanceRaceTime,
   assertPlanConsistent,
   isActive,
   phaseAt,
@@ -60,13 +61,30 @@ export class WebGLUnavailableError extends Error {
 }
 
 export interface RaceViewOptions {
-  quality?: Quality;
+  /** 'auto' starts at high and steps down when frames take too long (never up). */
+  quality?: Quality | 'auto';
   reducedMotion?: boolean;
   /** Floating name tags for the leading ships (0 disables them). */
   labels?: number;
+  /** Frame cap (OBS sources usually run at 30 or 60). */
+  maxFps?: number;
+  /** Internal resolution multiplier (0.5–1), e.g. 0.75 for 4K sources. */
+  renderScale?: number;
+  /** Transparent background for compositing (no sky; bloom off). */
+  transparent?: boolean;
+  /** Size multiplier for name tags (e.g. 1.75 for a 1080p OBS source). */
+  labelScale?: number;
   /** Called every animation frame with the race time in ms. */
   onFrame?: (t: number) => void;
   onEnd?: () => void;
+  /** Reports automatic quality changes and the measured FPS. */
+  onQuality?: (quality: Quality, fps: number) => void;
+}
+
+/** External timebase: when set, the view shows exactly this race time. */
+export interface RaceClock {
+  now(): number;
+  playing(): boolean;
 }
 
 interface Shot {
@@ -75,9 +93,6 @@ interface Shot {
 }
 
 const TRACK = 3000;
-const SLOW_MO_BEFORE = 2500;
-const SLOW_MO_AFTER = 900;
-const SLOW_MO_RATE = 0.45;
 const FX_QUALITY: Record<
   Quality,
   { asteroids: number; trails: number; emitters: number; bloom: boolean; dpr: number }
@@ -111,8 +126,25 @@ export class RaceView {
   private lastFrame = 0;
   private raf = 0;
 
-  private opts: Required<Omit<RaceViewOptions, 'onFrame' | 'onEnd'>> &
-    Pick<RaceViewOptions, 'onFrame' | 'onEnd'>;
+  private opts: {
+    quality: Quality;
+    reducedMotion: boolean;
+    labels: number;
+    maxFps: number;
+    renderScale: number;
+    transparent: boolean;
+    labelScale: number;
+    onFrame?: (t: number) => void;
+    onEnd?: () => void;
+    onQuality?: (quality: Quality, fps: number) => void;
+  };
+  private autoQuality = false;
+  private clockSource: RaceClock | null = null;
+  private lastRender = 0;
+  private fpsWindowStart = 0;
+  private fpsFrames = 0;
+  private slowWindows = 0;
+  private measuredFps = 0;
   private plan: RacePlan | null = null;
   private world: THREE.Group | null = null;
   private disposables: Array<{ dispose(): void }> = [];
@@ -171,20 +203,32 @@ export class RaceView {
     private readonly container: HTMLElement,
     options: RaceViewOptions = {},
   ) {
+    this.autoQuality = options.quality === 'auto';
+    const initial: Quality = options.quality === 'auto' ? 'high' : (options.quality ?? 'medium');
     this.opts = {
-      quality: options.quality ?? 'medium',
+      quality: initial,
       reducedMotion: options.reducedMotion ?? false,
       labels: options.labels ?? 8,
+      maxFps: Math.min(240, Math.max(15, options.maxFps ?? 60)),
+      renderScale: Math.min(1, Math.max(0.5, options.renderScale ?? 1)),
+      transparent: options.transparent ?? false,
+      labelScale: Math.min(4, Math.max(0.5, options.labelScale ?? 1)),
       onFrame: options.onFrame,
       onEnd: options.onEnd,
+      onQuality: options.onQuality,
     };
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: 'high-performance',
-    });
+    try {
+      this.renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: this.opts.transparent,
+        powerPreference: 'high-performance',
+      });
+    } catch (e) {
+      throw new WebGLUnavailableError(e);
+    }
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
-    this.renderer.setClearColor(0x02050b, 1);
+    this.renderer.setClearColor(0x02050b, this.opts.transparent ? 0 : 1);
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
@@ -254,6 +298,14 @@ export class RaceView {
     return this.t;
   }
 
+  /**
+   * Follow an external, authoritative timebase (the shared playback session).
+   * While set, play/pause/seek are driven only by the clock.
+   */
+  setClock(clock: RaceClock | null): void {
+    this.clockSource = clock;
+  }
+
   get isPlaying(): boolean {
     return this.playing;
   }
@@ -286,8 +338,13 @@ export class RaceView {
 
   private setupComposer(): void {
     const q = FX_QUALITY[this.opts.quality];
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.dpr));
-    if (!q.bloom) return;
+    this.renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio || 1, q.dpr) * this.opts.renderScale,
+    );
+    this.composer?.dispose();
+    this.composer = null;
+    // Bloom would erase the alpha channel of a transparent source.
+    if (!q.bloom || this.opts.transparent) return;
     const composer = new EffectComposer(this.renderer);
     composer.addPass(new RenderPass(this.scene, this.camera));
     composer.addPass(new UnrealBloomPass(new THREE.Vector2(1280, 720), 0.85, 0.55, 0.72));
@@ -301,7 +358,51 @@ export class RaceView {
     this.renderer.setSize(w, h, false);
     this.composer?.setSize(w, h);
     this.camera.aspect = w / h;
+    // Vertical (9:16) sources keep a usable horizontal field of view.
+    this.camera.fov =
+      this.camera.aspect >= 1
+        ? 55
+        : (2 * Math.atan(Math.tan((31 * Math.PI) / 180) / this.camera.aspect) * 180) / Math.PI;
     this.camera.updateProjectionMatrix();
+  }
+
+  /** Step quality down once, keeping the loaded race. Returns false at the lowest level. */
+  private stepDownQuality(): boolean {
+    const next: Record<Quality, Quality | null> = { high: 'medium', medium: 'low', low: null };
+    const q = next[this.opts.quality];
+    if (!q) return false;
+    this.opts.quality = q;
+    this.setupComposer();
+    this.resize();
+    this.emitters = [];
+    this.opts.onQuality?.(q, this.measuredFps);
+    return true;
+  }
+
+  private measureFps(nowMs: number): void {
+    if (this.fpsWindowStart === 0) this.fpsWindowStart = nowMs;
+    this.fpsFrames++;
+    const elapsed = nowMs - this.fpsWindowStart;
+    if (elapsed < 2000) return;
+    this.measuredFps = (this.fpsFrames * 1000) / elapsed;
+    this.fpsWindowStart = nowMs;
+    this.fpsFrames = 0;
+    if (!this.autoQuality || document.hidden) return;
+    if (this.measuredFps < this.opts.maxFps * 0.8) this.slowWindows++;
+    else this.slowWindows = 0;
+    if (this.slowWindows >= 2) {
+      this.slowWindows = 0;
+      if (!this.stepDownQuality()) this.autoQuality = false;
+    }
+  }
+
+  /** Last measured frames per second (2 s window). */
+  get fps(): number {
+    return this.measuredFps;
+  }
+
+  get quality(): Quality {
+    return this.opts.quality;
   }
 
   private track<T extends { dispose(): void }>(x: T): T {
@@ -341,6 +442,8 @@ export class RaceView {
         }),
       ),
     );
+    // A transparent source shows only the race over whatever is below it in OBS.
+    nebula.visible = !this.opts.transparent;
     world.add(nebula);
     const starGeo = this.track(new THREE.BufferGeometry());
     const stars = new Float32Array(5000 * 3);
@@ -351,19 +454,19 @@ export class RaceView {
       stars.set([v.x, v.y, v.z], i * 3);
     }
     starGeo.setAttribute('position', new THREE.BufferAttribute(stars, 3));
-    world.add(
-      new THREE.Points(
-        starGeo,
-        this.track(
-          new THREE.PointsMaterial({
-            color: 0xcfe8ff,
-            size: 1.6,
-            sizeAttenuation: false,
-            depthWrite: false,
-          }),
-        ),
+    const starField = new THREE.Points(
+      starGeo,
+      this.track(
+        new THREE.PointsMaterial({
+          color: 0xcfe8ff,
+          size: 1.6,
+          sizeAttenuation: false,
+          depthWrite: false,
+        }),
       ),
     );
+    starField.visible = !this.opts.transparent;
+    world.add(starField);
 
     // Lights
     world.add(new THREE.AmbientLight(0x6688aa, 0.25));
@@ -568,13 +671,13 @@ export class RaceView {
         top: '0',
         transform: 'translate(-50%, -100%)',
         whiteSpace: 'nowrap',
-        font: '600 12px "Exo 2", system-ui, sans-serif',
+        font: `600 ${Math.round(12 * this.opts.labelScale)}px "Exo 2", system-ui, sans-serif`,
         color: '#E8F4FF',
         textShadow: '0 0 6px rgba(0,0,0,0.9)',
-        padding: '1px 6px',
+        padding: `${Math.round(this.opts.labelScale)}px ${Math.round(6 * this.opts.labelScale)}px`,
         borderRadius: '3px',
         background: 'rgba(5,11,20,0.55)',
-        borderLeft: '3px solid #00D9FF',
+        borderLeft: `${Math.round(3 * this.opts.labelScale)}px solid #00D9FF`,
         display: 'none',
       });
       this.labelLayer.appendChild(el);
@@ -769,7 +872,7 @@ export class RaceView {
         const a = this.t * (this.opts.reducedMotion ? 0.00012 : 0.00028);
         pos.copy(w).add(this.tmpV.set(Math.cos(a) * 15, 4, Math.sin(a) * 15));
         // Look slightly below the ship so it sits in the upper half, above the victory card.
-        look.copy(w).add(this.tmpV.set(0, -4.5, 0));
+        look.copy(w).add(this.tmpV.set(0, -3, 0));
         break;
       }
     }
@@ -800,6 +903,10 @@ export class RaceView {
   private loop = (): void => {
     this.raf = requestAnimationFrame(this.loop);
     const nowMs = performance.now();
+    // Frame cap: skip callbacks that come too early (small tolerance for vsync jitter).
+    if (this.lastRender !== 0 && nowMs - this.lastRender < 1000 / this.opts.maxFps - 2) return;
+    this.lastRender = nowMs;
+    this.measureFps(nowMs);
     const dt = this.lastFrame === 0 ? 0 : Math.min(0.1, (nowMs - this.lastFrame) / 1000);
     this.lastFrame = nowMs;
     if (!this.plan) {
@@ -808,10 +915,16 @@ export class RaceView {
     }
     const plan = this.plan;
     const prevT = this.t;
-    if (this.playing) {
-      const slowMo =
-        this.t > plan.finishMs - SLOW_MO_BEFORE && this.t < plan.finishMs + SLOW_MO_AFTER;
-      this.t = Math.min(plan.durationMs, this.t + dt * 1000 * (slowMo ? SLOW_MO_RATE : 1));
+    if (this.clockSource) {
+      const target = Math.min(Math.max(0, this.clockSource.now()), plan.durationMs);
+      const wasPlaying = this.playing;
+      this.playing = this.clockSource.playing() && target < plan.durationMs;
+      // A jump (seek, restart, reconnect) must not replay every effect in between.
+      if (target < this.t - 1 || target - this.t > 1500) this.seek(target);
+      this.t = target;
+      if (wasPlaying && !this.playing && target >= plan.durationMs) this.opts.onEnd?.();
+    } else if (this.playing) {
+      this.t = advanceRaceTime(plan, this.t, dt * 1000);
       if (this.t >= plan.durationMs) {
         this.playing = false;
         this.opts.onEnd?.();
