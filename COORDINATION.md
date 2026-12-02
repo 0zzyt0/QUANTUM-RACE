@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-02 by chatgpt (owner Windows functional validation)_
+_Last updated: 2026-12-02 by chatgpt (QR-006 implementation and CI review)_
 
 ## Board
 
@@ -16,7 +16,7 @@ _Last updated: 2026-12-02 by chatgpt (owner Windows functional validation)_
 | QR-003 | Mirror this board to GitHub Issues + labels (`phase:N`, `critical`, `agent:*`)                                    | 1     | P1       | REVIEW_REQUIRED | chatgpt             | —                    | `feature/chatgpt/QR-004-draw-spec` | #4 |
 | QR-004 | ADR-0005: draw algorithm spec v1 + verification file format + shared test vectors                                 | 3     | P0       | REVIEW_REQUIRED | chatgpt             | —                    | `feature/chatgpt/QR-004-draw-spec` | #5 |
 | QR-005 | Giveaway engine: integer weighted selection with rejection sampling, immutable snapshot, commitment               | 3     | P0       | REVIEW_REQUIRED | claude | QR-004               | `feature/claude/QR-005-giveaway-engine` | #6 |
-| QR-006 | Independent verifier (CLI + browser), written without importing the engine                                        | 3     | P0       | CLAIMED | chatgpt | QR-004               | `feature/chatgpt/QR-006-independent-verifier` | #7 |
+| QR-006 | Independent verifier (CLI + browser), written without importing the engine                                        | 3     | P0       | REVIEW_REQUIRED | chatgpt | QR-004               | `feature/chatgpt/QR-006-independent-verifier` / #38 | #7 |
 | QR-007 | drand integration + published failure policy + commitment publishing (chat, Discord, GitHub)                      | 3     | P0       | IN_PROGRESS | claude | QR-004               | `feature/claude/QR-005-giveaway-engine` | #8 |
 | QR-008 | Statistical test suite (chi-square / binomial, 99:1, 999:1, many participants, huge totals)                       | 3     | P1       | BACKLOG         | (proposed: chatgpt) | QR-005               | —                                          | #9 |
 | QR-009 | Season states DRAW_COMMITTED → COMPLETED, crash recovery, prize manager basics                                    | 3     | P1       | BACKLOG         | (proposed: claude)  | QR-005               | —                                          | #10 |
@@ -60,6 +60,8 @@ _Last updated: 2026-12-02 by chatgpt (owner Windows functional validation)_
 - QR-021 build support: owner requested a QR-018 Windows installer. ChatGPT claims a temporary CI-only lockfile repair branch `feature/chatgpt/QR-021-windows-nova-preview`, based on bb5a08f. Owner retains hardware/voice smoke-test responsibility. No changes to Claude branches, no merge, no official use.
 
 - Owner Windows validation (2026-12-02): owner reports cinematic race works, NOVA speaks race commentary, OBS integration and browser sources work in the QR-018 preview delivered by PR #37 (artifact 15581395218, CI success). QR-021 functional smoke-test passed by owner report; measured FPS, stress, migration/recovery and security acceptance remain pending. QR-016/017/018 remain REVIEW_REQUIRED; this report is not approval for official giveaways. Next priorities recommended: QR-006/008 independent verification/statistics and QR-002/030/031 security closure in parallel with QR-010–013 Twitch, then QR-009/027/028 and production preparation.
+
+- QR-006 implementation: PR #38 (draft, dependent on QR-005) includes independent Web Crypto HMAC/SHA-256, strict v2 envelope parser, pinned quicknet BLS verification using noble/curves, CLI/browser, ten synthetic ADR vectors and signed rehearsal fixture with malformed/forged-proof tests. Local repository checkout unavailable (DNS blocked, pnpm absent); CI 46839802228 started, not yet approved. Publication proof, eligibility and non-abort remain unconfirmed. Keep official draws disabled.
 
 ## READY task details
 
