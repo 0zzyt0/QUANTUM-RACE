@@ -1,0 +1,31 @@
+{
+  "name": "@quantum-race/ui",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared React UI: race HUD and theme for the desktop app and OBS overlays.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./theme.css": "./src/theme.css"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@quantum-race/race-engine": "workspace:*",
+    "@fontsource/exo-2": "^5.2.0",
+    "@fontsource/jetbrains-mono": "^5.2.0",
+    "@fontsource/orbitron": "^5.2.0",
+    "lucide-react": "^1.85.0"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-i18next": "^18.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "react": "^19.3.1",
+    "react-i18next": "^18.0.3",
+    "i18next": "*"
+  }
+}

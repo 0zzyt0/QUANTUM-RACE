@@ -1,0 +1,447 @@
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  safeStorage,
+  session,
+  shell,
+  type IpcMainInvokeEvent,
+} from 'electron';
+import type { SeedVault } from '@quantum-race/giveaway-engine';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync } from 'node:fs';
+import { ZodError } from 'zod';
+import { DomainError, isDomainError, type DataEnvironment } from '@quantum-race/shared';
+import {
+  openDatabase,
+  getActiveConfig,
+  verifyAuditChain,
+  type OpenedDatabase,
+} from '@quantum-race/database';
+import es from '../../../../locales/es.json';
+import en from '../../../../locales/en.json';
+import { IPC_CHANNEL, ipcRequests, type IpcMethod, type IpcResult } from '../shared/ipc.js';
+import {
+  PLANNED_CONFIRMATION,
+  SENSITIVE_METHODS,
+  SerialQueue,
+  isTrustedSender,
+  type ExpectedRenderer,
+} from './ipc-security.js';
+import * as svc from './services.js';
+import { OverlayRuntime } from './overlay.js';
+
+// ---------------------------------------------------------------------------
+// Data location & mode (production vs isolated demo database)
+// ---------------------------------------------------------------------------
+
+const dataDir = process.env.QR_DATA_DIR || join(app.getPath('userData'), 'data');
+const modeFile = join(dataDir, 'mode.json');
+const dbFile = (mode: DataEnvironment) =>
+  join(dataDir, mode === 'demo' ? 'quantum-race.demo.sqlite' : 'quantum-race.sqlite');
+
+function readMode(): DataEnvironment {
+  if (process.env.QR_DEMO_MODE === 'true') return 'demo';
+  try {
+    const m = JSON.parse(readFileSync(modeFile, 'utf8')) as { mode?: string };
+    return m.mode === 'demo' ? 'demo' : 'production';
+  } catch {
+    return 'production';
+  }
+}
+
+let current: OpenedDatabase | null = null;
+let overlayRuntime: OverlayRuntime | null = null;
+
+function overlay(): OverlayRuntime {
+  if (!overlayRuntime) throw new Error('overlay runtime not started');
+  return overlayRuntime;
+}
+let mainWindow: BrowserWindow | null = null;
+let lang: 'es' | 'en' = 'es';
+
+async function openMode(mode: DataEnvironment): Promise<void> {
+  // A race loaded from one database must never keep playing over the other.
+  overlayRuntime?.hub.unload();
+  current?.close();
+  current = null;
+  mkdirSync(dataDir, { recursive: true });
+  current = await openDatabase({
+    filename: dbFile(mode),
+    environment: mode,
+    backupDir: join(dataDir, 'backups'),
+  });
+  writeFileSync(modeFile, JSON.stringify({ mode }));
+}
+
+function db() {
+  if (!current) throw new Error('database not open');
+  return current.db;
+}
+
+/**
+ * Draw seeds are sealed with the OS credential store (Windows DPAPI via Electron
+ * safeStorage). Production refuses to commit if encryption is unavailable; the
+ * isolated demo database may fall back to an explicitly labelled plain encoding.
+ */
+const vault: SeedVault = {
+  seal(seed) {
+    if (safeStorage.isEncryptionAvailable())
+      return `ss1:${safeStorage.encryptString(seed.toString('hex')).toString('base64')}`;
+    if (current?.environment === 'demo') return `demo-plain:${seed.toString('hex')}`;
+    throw new DomainError(
+      'INTEGRITY_ERROR',
+      'OS encryption is unavailable: cannot protect the draw seed',
+    );
+  },
+  unseal(sealed) {
+    if (sealed.startsWith('ss1:'))
+      return Buffer.from(safeStorage.decryptString(Buffer.from(sealed.slice(4), 'base64')), 'hex');
+    if (sealed.startsWith('demo-plain:') && current?.environment === 'demo')
+      return Buffer.from(sealed.slice(11), 'hex');
+    throw new DomainError('INTEGRITY_ERROR', 'cannot unseal the draw seed');
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Native confirmation for privilege-sensitive mutations (QR-025)
+// ---------------------------------------------------------------------------
+
+function tr(key: string, vars: Record<string, string | number> = {}): string {
+  let node: unknown = lang === 'en' ? en : es;
+  for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
+  let text = typeof node === 'string' ? node : key;
+  for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{{${k}}}`, String(v));
+  return text;
+}
+
+function confirmationText(method: IpcMethod, p: Record<string, unknown>): string {
+  switch (method) {
+    case 'app.setMode':
+      return tr('confirm.setMode', {
+        mode: tr(`status.mode.${p.mode === 'demo' ? 'demo' : 'production'}`),
+      });
+    case 'season.open':
+      return tr('confirm.seasonOpen');
+    case 'season.lock':
+      return tr('confirm.seasonLock');
+    case 'season.cancel':
+      return tr('confirm.seasonCancel', { reason: String(p.reason) });
+    case 'qp.adjust':
+      return tr('confirm.qpAdjust', {
+        amount: Number(p.amount),
+        kind: String(p.kind),
+        userId: Number(p.userId),
+        reason: String(p.reason),
+      });
+    case 'tickets.adjust':
+      return tr('confirm.ticketsAdjust', {
+        amount: Number(p.amount),
+        userId: Number(p.userId),
+        reason: String(p.reason),
+      });
+    case 'demo.reset':
+      return tr('confirm.demoReset');
+    case 'overlay.rotateToken':
+      return tr('confirm.overlayRotate');
+    case 'demo.quickSeason':
+      return tr('confirm.demoQuickSeason');
+    case 'giveaway.precommit':
+      return tr('confirm.giveawayPrecommit');
+    case 'giveaway.confirmPublications':
+      return tr('confirm.giveawayPublications', {
+        manifest: String(p.manifestUrl),
+        snapshot: String(p.snapshotUrl),
+      });
+    case 'giveaway.finalize':
+      return tr('confirm.giveawayFinalize');
+    default:
+      return tr('confirm.title');
+  }
+}
+
+async function confirmInMain(method: IpcMethod, payload: Record<string, unknown>): Promise<void> {
+  await confirmMessage(confirmationText(method, payload));
+}
+
+const MAX_LISTED_CHANGES = 15;
+
+/** Native before → after confirmation for reward rules, built from the main-process plan. */
+async function confirmRules(plan: svc.RulesChangePlan): Promise<void> {
+  const lines = [tr('confirm.rules.header', { version: plan.baseVersion + 1 }), ''];
+  for (const c of plan.changes.slice(0, MAX_LISTED_CHANGES)) {
+    lines.push(`• ${c.path}: ${c.before} → ${c.after}`);
+  }
+  if (plan.changes.length > MAX_LISTED_CHANGES) {
+    lines.push(tr('confirm.rules.more', { count: plan.changes.length - MAX_LISTED_CHANGES }));
+  }
+  if (plan.affectsOdds) {
+    lines.push(
+      '',
+      plan.openSeason
+        ? tr('confirm.rules.odds', { season: plan.openSeason.name })
+        : tr('confirm.rules.oddsNoSeason'),
+    );
+  }
+  if (plan.enablesPaidAdvantage) lines.push('', tr('confirm.rules.paid'));
+  await confirmMessage(lines.join('\n'));
+}
+
+async function confirmMessage(message: string): Promise<void> {
+  if (!mainWindow) throw new DomainError('INVALID_ARGUMENT', 'no window');
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    type: 'warning',
+    title: tr('confirm.title'),
+    message,
+    buttons: [tr('confirm.cancel'), tr('confirm.ok')],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  });
+  if (response !== 1) throw new DomainError('CANCELLED', 'cancelled by the owner');
+}
+
+// ---------------------------------------------------------------------------
+// IPC: single validated, authorized and serialized entry point
+// ---------------------------------------------------------------------------
+
+type Handler = (payload: never) => unknown | Promise<unknown>;
+
+const handlers: { [M in IpcMethod]: Handler } = {
+  'app.info': () => ({
+    version: app.getVersion(),
+    mode: current?.environment ?? 'production',
+    platform: process.platform,
+    electron: process.versions.electron,
+  }),
+  'app.setMode': async (p: { mode: DataEnvironment }) => {
+    await openMode(p.mode);
+    return { mode: p.mode };
+  },
+  'app.setLanguage': (p: { lang: 'es' | 'en' }) => {
+    lang = p.lang;
+    return { lang };
+  },
+  'dashboard.get': () => svc.getDashboard(db(), Date.now()),
+  'viewers.list': (p: { search: string; limit: number; offset: number }) =>
+    svc.listViewers(db(), p.search, p.limit, p.offset),
+  'qp.adjust': (p: {
+    userId: number;
+    kind: 'giveaway' | 'loyalty';
+    amount: number;
+    reason: string;
+  }) => svc.manualQpAdjust(db(), p, Date.now()),
+  'qp.recent': (p: { limit: number }) => svc.recentQp(db(), p.limit),
+  'season.current': () => svc.getCurrentSeason(db()),
+  'season.createMonthly': (p: { prizeSummary?: string }) =>
+    svc.createMonthly(db(), p.prizeSummary, Date.now()),
+  'season.open': (p: { seasonId: number }) => svc.seasonOps.open(db(), p.seasonId, Date.now()),
+  'season.lock': (p: { seasonId: number }) => svc.seasonOps.lock(db(), p.seasonId, Date.now()),
+  'season.cancel': (p: { seasonId: number; reason: string }) =>
+    svc.seasonOps.cancel(db(), p.seasonId, p.reason, Date.now()),
+  'tickets.standings': (p: { seasonId?: number }) => svc.getStandings(db(), p.seasonId),
+  'tickets.adjust': (p: { userId: number; amount: number; reason: string }) =>
+    svc.manualTicketAdjust(db(), p, Date.now()),
+  'config.get': () => getActiveConfig(db()),
+  // Reached only through dispatch(), after the native before → after dialog.
+  'config.save': (p: { config: unknown; confirmedBaseVersion: number }) =>
+    svc.applyRulesChange(db(), p.config, p.confirmedBaseVersion, Date.now()),
+  'audit.list': (p: { limit: number }) => svc.listAudit(db(), p.limit),
+  'audit.verify': () => verifyAuditChain(db()),
+  'demo.seed': (p: { size: number; distribution: 'equal' | 'realistic' | 'whale' }) =>
+    svc.demoSeed(db(), p.size, p.distribution, Date.now()),
+  'demo.tick': (p: { count: number }) => svc.demoTicks(db(), p.count, Date.now()),
+  'demo.quickSeason': () => svc.demoQuickSeason(db(), Date.now()),
+  'giveaway.status': () => svc.giveawayStatus(db(), Date.now()),
+  // ---- shared race session (QR-017): one clock for the desktop and every OBS source
+  'race.load': (p: svc.RaceLoadRequest) => {
+    const { input, meta } = svc.buildRaceSession(db(), p);
+    overlay().hub.load(input, meta);
+    return overlay().hub.trustedSnapshot();
+  },
+  'race.control': (p: { action: 'play' | 'pause' | 'restart' | 'seek'; t?: number }) => {
+    const hub = overlay().hub;
+    const cur = hub.current;
+    if (!cur) throw new DomainError('RACE_NOT_READY', 'no race loaded');
+    if (
+      (p.action === 'play' || p.action === 'restart') &&
+      cur.meta.drawId &&
+      cur.meta.kind !== 'demo'
+    ) {
+      // First broadcast of an official/rehearsal race is recorded; later ones are REPLAY.
+      const first = svc.markRaceStarted(db(), cur.meta.drawId, cur.meta.kind, Date.now());
+      if (!first && !cur.meta.replay && cur.t === 0) hub.markReplay();
+    }
+    if (p.action === 'play') hub.play();
+    else if (p.action === 'pause') hub.pause();
+    else if (p.action === 'restart') hub.restart();
+    else hub.seek(p.t ?? 0);
+    return hub.trustedSnapshot();
+  },
+  'race.session': () => overlay().hub.trustedSnapshot(),
+  'overlay.info': () => overlay().info(),
+  'overlay.rotateToken': () => overlay().rotateToken(),
+  'giveaway.precommit': (p: { seasonId: number }) =>
+    svc.giveawayOps.precommit(db(), vault, p.seasonId, Date.now()),
+  'giveaway.confirmPublications': (p: {
+    seasonId: number;
+    manifestUrl: string;
+    snapshotUrl: string;
+  }) => svc.giveawayOps.confirmPublications(db(), p, Date.now()),
+  'giveaway.finalize': (p: { seasonId: number }) =>
+    svc.giveawayOps.finalize(db(), vault, p.seasonId, Date.now),
+  'demo.reset': async () => {
+    if (current?.environment !== 'demo') throw new DomainError('DEMO_ONLY', 'demo only');
+    current.close();
+    current = null;
+    for (const suffix of ['', '-wal', '-shm']) {
+      const f = dbFile('demo') + suffix;
+      if (existsSync(f)) rmSync(f);
+    }
+    await openMode('demo');
+    return { reset: true };
+  },
+};
+
+function expectedRenderer(): ExpectedRenderer {
+  const dev = process.env.ELECTRON_RENDERER_URL;
+  if (dev && !app.isPackaged) return { kind: 'dev', origin: new URL(dev).origin };
+  return {
+    kind: 'file',
+    href: pathToFileURL(join(import.meta.dirname, '../renderer/index.html')).href,
+  };
+}
+
+const queue = new SerialQueue();
+
+async function dispatch(m: IpcMethod, payload: unknown): Promise<unknown> {
+  const input = ipcRequests[m].parse(payload ?? {}) as Record<string, unknown>;
+  if (SENSITIVE_METHODS.has(m)) {
+    await confirmInMain(m, input);
+  }
+  if (PLANNED_CONFIRMATION.has(m)) {
+    // QR-031: every rules change is planned and shown in MAIN; refusals that no
+    // confirmation can override are raised before the dialog appears.
+    const plan = svc.planRulesChange(db(), input.config, Date.now());
+    svc.assertRulesChangeAllowed(plan);
+    await confirmRules(plan);
+    return (handlers[m] as (p: unknown) => unknown)({
+      config: input.config,
+      confirmedBaseVersion: plan.baseVersion,
+    });
+  }
+  return (handlers[m] as (p: unknown) => unknown)(input);
+}
+
+function registerIpc() {
+  ipcMain.handle(
+    IPC_CHANNEL,
+    async (
+      event: IpcMainInvokeEvent,
+      method: unknown,
+      payload: unknown,
+    ): Promise<IpcResult<unknown>> => {
+      const trusted = isTrustedSender(
+        {
+          senderId: event.sender.id,
+          trustedId: mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.id : null,
+          isMainFrame: event.senderFrame !== null && event.senderFrame === event.sender.mainFrame,
+          url: event.senderFrame?.url ?? '',
+        },
+        expectedRenderer(),
+      );
+      if (!trusted) {
+        return { ok: false, error: { code: 'FORBIDDEN', message: 'untrusted sender' } };
+      }
+      if (typeof method !== 'string' || !Object.hasOwn(ipcRequests, method)) {
+        return { ok: false, error: { code: 'INVALID_ARGUMENT', message: 'unknown method' } };
+      }
+      const m = method as IpcMethod;
+      try {
+        // Serialized: mode switches / resets never interleave with other calls.
+        const data = await queue.run(() => dispatch(m, payload));
+        return { ok: true, data };
+      } catch (e) {
+        if (e instanceof ZodError)
+          return {
+            ok: false,
+            error: { code: 'INVALID_ARGUMENT', message: e.issues[0]?.message ?? 'invalid' },
+          };
+        if (isDomainError(e)) return { ok: false, error: { code: e.code, message: e.message } };
+        console.error(`[ipc] ${m} failed`, e);
+        return { ok: false, error: { code: 'INTERNAL', message: 'internal error' } };
+      }
+    },
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Window
+// ---------------------------------------------------------------------------
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 1100,
+    minHeight: 700,
+    backgroundColor: '#050B14',
+    title: 'QUANTUM RACE',
+    show: false,
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: join(import.meta.dirname, '../preload/index.cjs'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webSecurity: true,
+      spellcheck: false,
+    },
+  });
+  mainWindow = win;
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null;
+  });
+  win.once('ready-to-show', () => win.show());
+
+  // Never open new windows or navigate away from the app; external links go to the browser.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.webContents.on('will-attach-webview', (e) => e.preventDefault());
+
+  if (process.env.ELECTRON_RENDERER_URL && !app.isPackaged) {
+    void win.loadURL(process.env.ELECTRON_RENDERER_URL);
+  } else {
+    void win.loadFile(join(import.meta.dirname, '../renderer/index.html'));
+  }
+  return win;
+}
+
+app.whenReady().then(async () => {
+  lang = app.getLocale().toLowerCase().startsWith('en') ? 'en' : 'es';
+  // Deny every permission request (camera, mic, notifications, …).
+  // Only clipboard writes are allowed (copy manifest / chat text buttons).
+  session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) =>
+    cb(perm === 'clipboard-sanitized-write'),
+  );
+  await openMode(readMode());
+  overlayRuntime = new OverlayRuntime(dataDir);
+  await overlayRuntime.start();
+  registerIpc();
+  createWindow();
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on('window-all-closed', () => {
+  void overlayRuntime?.stop();
+  current?.close();
+  current = null;
+  if (process.platform !== 'darwin') app.quit();
+});
