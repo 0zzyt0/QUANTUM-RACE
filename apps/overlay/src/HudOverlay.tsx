@@ -13,6 +13,8 @@ import type { OverlayParams, View } from './params';
 import { resolveLayout, Scaled, useViewport } from './scale';
 
 const ALERT_MS = 8000;
+/** Released events that drive commentary but are not shown as alerts. */
+const NOT_ALERTS = new Set(['phase', 'countdown', 'launch']);
 
 /**
  * HUD-only overlays. They receive the REDACTED live state and events whose time
@@ -62,7 +64,12 @@ export function HudOverlay({
     );
   if (view === 'alerts') {
     const recent = released
-      .filter((r) => r.sessionId === snapshot?.sessionId && Date.now() - r.receivedAt < ALERT_MS)
+      .filter(
+        (r) =>
+          r.sessionId === snapshot?.sessionId &&
+          !NOT_ALERTS.has(r.event.type) &&
+          Date.now() - r.receivedAt < ALERT_MS,
+      )
       .map((r) => r.event)
       .slice(-3)
       .reverse();

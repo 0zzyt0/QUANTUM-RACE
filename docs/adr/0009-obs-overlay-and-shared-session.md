@@ -92,6 +92,23 @@ The first play of an official or rehearsal race writes `race.started` to the has
 
 **Automatic fallback:** the FPS is measured over 2 s windows. After two windows below 80 % of the target, quality drops one level (high → medium → low: pixel ratio, bloom, trail emitters). It never goes back up, to avoid oscillation. These are targets, not benchmarks.
 
+## Review fixes (Issue #18, 2026-12-02)
+
+- **Separate keys per scope, enforced by the server.** `overlay.json` holds a `raceToken` and a different `hudToken`. The key alone decides the scope. A HUD key asking for `scope=race` gets 403, and so does a race key asking for `scope=hud`. A single-key file from an earlier build keeps its key for the race source and gets a new HUD key. NOVA AI has no network access to this server: it is fed in-process from HUD-scope data (QR-018), and it never holds a race or HUD key.
+- **Reveal semantics.** A session has runs: load = run 1, every `restart()` = next run.
+  - Within a run, the winner is revealed when race time first reaches the finish, by playing or by seeking.
+  - `winner_revealed` and `impossible_jump` are released exactly once per run, at that moment.
+  - Ordinary events jumped over by a seek are never released.
+  - Seeking back after the reveal neither repeats nor hides it.
+  - `meta.revealed` and `meta.run` are part of every snapshot.
+  - Before the reveal, no HUD message and no released event names the winner.
+- **Event schema and ids.** Released events use schema `v: 1`. Each has `id = qr:<session-prefix>:<run>:<index>`, which is stable, unique per run and at most 64 chars (it fits NOVA's id rule), plus `t`, `releasedAt`, `type` and public fields. The hub releases each plan event at most once per run (index set), independent of clock behaviour. Consumers can also deduplicate by id.
+- **Monotonic clock.** The hub's default time source is `performance.timeOrigin + performance.now()`, which never jumps with wall-clock changes. Clients re-derive their offset from every message's `serverNow`.
+- **Isolation and slow consumers.**
+  - Every subscriber call and the `onEvent` consumer are wrapped. A throwing client or an offline NOVA cannot stop the race or other clients.
+  - A WebSocket client with more than 1 MB buffered is closed (1013).
+  - Periodic HUD refreshes are skipped for a client with more than 128 KB buffered.
+
 ## Consequences
 
 - The plan (with the winner) reaches only the authenticated local race source. Anyone who can read the OBS config or the app's data folder can see the key. That is the same machine and the same user who can already open the database.

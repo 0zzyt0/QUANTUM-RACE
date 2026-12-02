@@ -247,8 +247,10 @@ export interface OverlayInfoDto {
   error: string | null;
   port: number;
   baseUrl: string;
-  /** Access key for OBS sources. Shown only in this trusted desktop window. */
-  token: string;
+  /** Key for the trusted race source. Shown only in this desktop window. */
+  raceToken: string;
+  /** Key for HUD-only sources (standings, countdown, winner, alerts, prize). */
+  hudToken: string;
 }
 
 export interface QuantumApi {

@@ -41,7 +41,11 @@ const PRESETS: Record<string, { size: string; options: Partial<Options> }> = {
 };
 
 function buildUrl(info: OverlayInfoDto, view: View, o: Options): string {
-  const q = new URLSearchParams({ token: info.token, lang: o.lang });
+  // Each kind of source gets only its own key: a HUD key cannot open the race scope.
+  const q = new URLSearchParams({
+    token: view === 'race' ? info.raceToken : info.hudToken,
+    lang: o.lang,
+  });
   if (o.layout !== 'auto') q.set('layout', o.layout);
   if (view === 'race') {
     if (o.transparent) q.set('transparent', '1');
@@ -97,7 +101,10 @@ export function Overlays() {
     }
   };
 
-  const mask = (url: string) => (reveal || !info ? url : url.replace(info.token, '•'.repeat(10)));
+  const mask = (url: string) =>
+    reveal || !info
+      ? url
+      : url.replace(info.raceToken, '•'.repeat(10)).replace(info.hudToken, '•'.repeat(10));
 
   return (
     <div className="flex flex-col gap-5">

@@ -7,7 +7,7 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   SessionHub,
   startOverlayServer,
@@ -20,6 +20,8 @@ import {
 import { planRace } from '@quantum-race/race-engine';
 
 const TOKEN = 'x'.repeat(20) + 'secret-overlay-token-0123456789';
+const HUD_TOKEN = 'h'.repeat(20) + 'secret-hud-only-token-0123456789';
+const TOKENS = { race: TOKEN, hud: HUD_TOKEN };
 const META: SessionMeta = {
   kind: 'official',
   drawId: 'qr-test',
@@ -60,7 +62,7 @@ async function setup() {
   writeFileSync(join(dir, 'index.html'), '<!doctype html><title>overlay</title>');
   writeFileSync(join(dir, 'assets', 'app.js'), 'console.log(1)');
   writeFileSync(join(dir, 'secret.txt'), 'do not serve');
-  const server = await startOverlayServer({ hub, token: TOKEN, staticDir: join(dir), port: 0 });
+  const server = await startOverlayServer({ hub, tokens: TOKENS, staticDir: join(dir), port: 0 });
   cleanup.push(
     () => server.close(),
     () => rmSync(dir, { recursive: true, force: true }),
@@ -184,14 +186,17 @@ describe('QR-017 overlay server: HTTP surface', () => {
     await expect(
       startOverlayServer({
         hub,
-        token: TOKEN,
+        tokens: TOKENS,
         staticDir: tmpdir(),
         host: '0.0.0.0' as '127.0.0.1',
       }),
     ).rejects.toThrow(/loopback/);
-    await expect(startOverlayServer({ hub, token: 'short', staticDir: tmpdir() })).rejects.toThrow(
-      /token/,
-    );
+    await expect(
+      startOverlayServer({ hub, tokens: { race: TOKEN, hud: 'short' }, staticDir: tmpdir() }),
+    ).rejects.toThrow(/token/);
+    await expect(
+      startOverlayServer({ hub, tokens: { race: TOKEN, hud: TOKEN }, staticDir: tmpdir() }),
+    ).rejects.toThrow(/differ/);
     expect(tokenMatches(TOKEN, TOKEN)).toBe(true);
     expect(tokenMatches(TOKEN, TOKEN.slice(0, -1))).toBe(false);
     expect(tokenMatches(TOKEN, undefined)).toBe(false);
@@ -207,18 +212,18 @@ describe('QR-017 overlay server: WebSocket access', () => {
       connect(server, { token: TOKEN, scope: 'race' }, 'http://evil.example'),
     ).rejects.toThrow(/403/);
     await expect(connect(server, { token: TOKEN, scope: 'race' }, null)).rejects.toThrow(/403/);
-    await expect(connect(server, { token: TOKEN, scope: 'admin' })).rejects.toThrow(/400/);
+    await expect(connect(server, { token: TOKEN, scope: 'admin' })).rejects.toThrow(/403/);
     expect(server.clientCount()).toBe(0);
   });
 
   it('is read-only: anything but a ping closes the socket', async () => {
     const { server } = await setup();
-    const c = await connect(server, { token: TOKEN, scope: 'hud' });
+    const c = await connect(server, { token: HUD_TOKEN, scope: 'hud' });
     c.ws.send(JSON.stringify({ type: 'ping' }));
     await until(() => c.messages.some((m) => m.type === 'pong'));
     c.ws.send(JSON.stringify({ type: 'play' }));
     expect((await c.closed).code).toBe(1008);
-    const d = await connect(server, { token: TOKEN, scope: 'hud' });
+    const d = await connect(server, { token: HUD_TOKEN, scope: 'hud' });
     d.ws.send('not json');
     expect((await d.closed).code).toBe(1008);
   });
@@ -228,7 +233,7 @@ describe('QR-017 session: no early winner, no redraw', () => {
   it('HUD clients and NOVA never learn the winner before the finish; trusted race clients get the input', async () => {
     const { server, hub, released, advance } = await setup();
     const race = await connect(server, { token: TOKEN, scope: 'race' });
-    const hud = await connect(server, { token: TOKEN, scope: 'hud' });
+    const hud = await connect(server, { token: HUD_TOKEN, scope: 'hud' });
     hub.load(input(), META);
     const plan = planRace(input());
     hub.play();
@@ -297,14 +302,19 @@ describe('QR-017 session: no early winner, no redraw', () => {
     expect(hub.current?.id).toBe(id);
   });
 
-  it('restart replays the same race as REPLAY; seeking past events does not release them', async () => {
+  it('restart replays the same race as REPLAY; a seek skips ordinary events but reveals once', async () => {
     const { hub, released, advance } = await setup();
     hub.load(input(), META);
     hub.play();
     advance(3000);
+    const before = released.length;
     hub.seek(planRace(input()).finishMs + 5000);
     advance(500);
-    expect(released.some((e) => e.event.type === 'winner_revealed')).toBe(false);
+    const after = released.slice(before).map((e) => e.event.type);
+    expect(after.filter((t) => t === 'winner_revealed')).toHaveLength(1);
+    expect(
+      after.every((t) => t === 'winner_revealed' || t === 'impossible_jump' || t === 'phase'),
+    ).toBe(true);
     hub.restart();
     expect(hub.current?.meta.replay).toBe(true);
     expect(hub.current?.t).toBe(0);
@@ -312,5 +322,122 @@ describe('QR-017 session: no early winner, no redraw', () => {
     hub.play();
     hub.restart();
     expect(hub.current?.meta.replay).toBe(false); // demo previews are never REPLAY
+  });
+});
+
+describe('QR-017 review fixes (Issue #18)', () => {
+  it('each key opens only its own scope: a HUD key can never reach the race input', async () => {
+    const { server, hub } = await setup();
+    hub.load(input(), META);
+    await expect(connect(server, { token: HUD_TOKEN, scope: 'race' })).rejects.toThrow(/403/);
+    await expect(connect(server, { token: TOKEN, scope: 'hud' })).rejects.toThrow(/403/);
+    // Without a scope parameter the key decides: the HUD key gets HUD data only.
+    const hud = await connect(server, { token: HUD_TOKEN });
+    await until(() => hud.messages.length > 0);
+    expect(hud.messages[0]).toMatchObject({ scope: 'hud' });
+    expect(JSON.stringify(hud.messages)).not.toMatch(/"input"|winnerName|participants/);
+    const race = await connect(server, { token: TOKEN });
+    await until(() => race.messages.length > 0);
+    expect(race.messages[0]).toMatchObject({ scope: 'race' });
+  });
+
+  it('events have stable, unique ids and are released at most once per run', async () => {
+    const { hub, released, advance } = await setup();
+    hub.load(input(), META);
+    hub.play();
+    advance(20_000);
+    const ids = released.map((e) => e.event.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) expect(id).toMatch(/^[A-Za-z0-9_.:-]{1,64}$/);
+    expect(released.every((e) => e.v === 1 && e.event.releasedAt > 0)).toBe(true);
+    // Seeking back and playing over the same stretch releases nothing twice.
+    hub.seek(2_000);
+    hub.play();
+    advance(20_000);
+    const again = released.map((e) => e.event.id);
+    expect(new Set(again).size).toBe(again.length);
+    // A restart is a new run with new ids.
+    const before = released.length;
+    hub.restart();
+    advance(15_000);
+    const runTwo = released.slice(before);
+    expect(runTwo.length).toBeGreaterThan(0);
+    expect(runTwo.every((e) => e.event.id.split(':')[2] === '2' && e.meta.run === 2)).toBe(true);
+  });
+
+  it('reveal semantics: a seek past the finish reveals once; seeking back never repeats or hides it', async () => {
+    const { hub, released, advance } = await setup();
+    hub.load(input(), META);
+    const plan = planRace(input());
+    hub.play();
+    advance(5_000);
+    expect(hub.current?.meta.revealed).toBe(false);
+    hub.seek(plan.finishMs + 2_000);
+    const reveals = () => released.filter((e) => e.event.type === 'winner_revealed');
+    expect(reveals()).toHaveLength(1);
+    expect(reveals()[0]!.event).toMatchObject({ displayName: 'Pilot3', tickets: 1, total: 94 });
+    expect(hub.current?.meta.revealed).toBe(true);
+    // Ordinary events that were jumped over are not dumped on the audience.
+    expect(
+      released.filter(
+        (e) =>
+          e.event.t > 5_100 &&
+          e.event.type !== 'winner_revealed' &&
+          e.event.type !== 'impossible_jump',
+      ),
+    ).toHaveLength(0);
+    hub.seek(plan.finishMs - 10_000);
+    hub.play();
+    advance(15_000);
+    expect(reveals()).toHaveLength(1);
+    expect(hub.current?.meta.revealed).toBe(true);
+    hub.restart();
+    expect(hub.current?.meta).toMatchObject({ run: 2, revealed: false, replay: true });
+  });
+
+  it('a pause releases nothing; the clock is monotonic and immune to wall-clock jumps', async () => {
+    let mono = 50_000;
+    const released: ReleasedEvent[] = [];
+    const hub = new SessionHub({ now: () => mono, onEvent: (e) => released.push(e) });
+    hub.load(input(), META);
+    hub.play();
+    mono += 15_000;
+    hub.tick();
+    const n = released.length;
+    hub.pause();
+    mono += 30_000;
+    hub.tick();
+    expect(released.length).toBe(n);
+    expect(hub.current?.t).toBeCloseTo(15_000, -1);
+    // The default clock ignores Date.now(): moving the wall clock does not move the race.
+    const real = new SessionHub();
+    real.load(input(), META);
+    real.play();
+    const t0 = real.current!.t;
+    const spy = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 3_600_000);
+    expect(real.current!.t - t0).toBeLessThan(1_000);
+    spy.mockRestore();
+  });
+
+  it('a failing subscriber or event consumer cannot stop the race or other clients', async () => {
+    let now = 0;
+    const hub = new SessionHub({
+      now: () => now,
+      onEvent: () => {
+        throw new Error('NOVA offline');
+      },
+    });
+    const good: string[] = [];
+    hub.subscribe('hud', () => {
+      throw new Error('broken client');
+    });
+    hub.subscribe('hud', (m) => good.push(m.type));
+    hub.load(input(), META);
+    hub.play();
+    for (let i = 0; i < 200; i++) {
+      now += 100;
+      expect(() => hub.tick()).not.toThrow();
+    }
+    expect(good.filter((t) => t === 'event').length).toBeGreaterThan(5);
   });
 });

@@ -20,11 +20,18 @@ export type OverlayView = (typeof OVERLAY_VIEWS)[number];
 export const DEFAULT_OVERLAY_PORT = 8787;
 const MAX_CLIENTS = 32;
 const MAX_CLIENT_MESSAGE = 512;
+/** A client that cannot keep up is disconnected instead of growing memory. */
+const SLOW_CLIENT_BYTES = 1_000_000;
+/** Frequent HUD refreshes are skipped for a client that is behind. */
+const HUD_SKIP_BYTES = 128_000;
 
 export interface OverlayServerOptions {
   hub: SessionHub;
-  /** Access credential for WebSocket clients (≥ 32 chars, random). */
-  token: string;
+  /**
+   * One access key per scope (each ≥ 32 random chars). The key alone decides
+   * the scope: a HUD key can never open the trusted race scope.
+   */
+  tokens: { race: string; hud: string };
   /** Directory holding the built overlay app (index.html + assets/). */
   staticDir: string;
   port?: number;
@@ -79,7 +86,10 @@ export async function startOverlayServer(opts: OverlayServerOptions): Promise<Ov
   const host = opts.host ?? '127.0.0.1';
   if (!['127.0.0.1', '::1', 'localhost'].includes(host))
     throw new Error('overlay server must bind to loopback');
-  if (opts.token.length < 32) throw new Error('overlay token too short');
+  if (opts.tokens.race.length < 32 || opts.tokens.hud.length < 32)
+    throw new Error('overlay token too short');
+  if (tokenMatches(opts.tokens.race, opts.tokens.hud))
+    throw new Error('race and HUD tokens must differ');
   const port = opts.port ?? DEFAULT_OVERLAY_PORT;
   const indexFile = join(opts.staticDir, 'index.html');
   if (!existsSync(indexFile)) throw new Error(`overlay build not found in ${opts.staticDir}`);
@@ -137,9 +147,14 @@ export async function startOverlayServer(opts: OverlayServerOptions): Promise<Ov
   const authorize = (req: FastifyRequest): { scope: Scope } | { error: number } => {
     const q = req.query as Record<string, unknown>;
     if (!allowedOrigins().has(String(req.headers.origin ?? ''))) return { error: 403 };
-    if (!tokenMatches(opts.token, q.token)) return { error: 401 };
-    const scope = q.scope === 'race' || q.scope === 'hud' ? q.scope : null;
-    if (!scope) return { error: 400 };
+    // The key decides the scope; a requested scope must match it.
+    const scope: Scope | null = tokenMatches(opts.tokens.race, q.token)
+      ? 'race'
+      : tokenMatches(opts.tokens.hud, q.token)
+        ? 'hud'
+        : null;
+    if (!scope) return { error: 401 };
+    if (q.scope !== undefined && q.scope !== scope) return { error: 403 };
     if (clients >= MAX_CLIENTS) return { error: 429 };
     return { scope };
   };
@@ -161,8 +176,16 @@ export async function startOverlayServer(opts: OverlayServerOptions): Promise<Ov
         return;
       }
       clients++;
-      const send = (msg: unknown) => {
-        if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(msg));
+      const send = (msg: object) => {
+        if (socket.readyState !== socket.OPEN) return;
+        if (socket.bufferedAmount > SLOW_CLIENT_BYTES) {
+          socket.close(1013, 'too slow');
+          return;
+        }
+        // Periodic HUD refreshes can be dropped for a lagging client; changes cannot.
+        if ((msg as { scope?: string }).scope === 'hud' && socket.bufferedAmount > HUD_SKIP_BYTES)
+          return;
+        socket.send(JSON.stringify(msg));
       };
       const unsubscribe = opts.hub.subscribe(auth.scope, send);
       socket.on('message', (raw: Buffer) => {
