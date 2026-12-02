@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-02 by chatgpt (QR-006/008 CI green; QR-014 claimed)_
+_Last updated: 2026-12-02 by chatgpt (QR-006/008 CI verified, QR-014 security proposal)_
 
 ## Board
 
@@ -24,7 +24,7 @@ _Last updated: 2026-12-02 by chatgpt (QR-006/008 CI green; QR-014 claimed)_
 | QR-011 | EventSub WebSocket: stream online/offline, subs, gifts, chat messages; dedup by message id                        | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-010               | —                                          | #12 |
 | QR-012 | Chat commands (`!qp`, `!tickets`, `!reclamar`, `!chance`, …) with cooldowns and localized replies via bot account | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-011               | —                                          | #13 |
 | QR-013 | Presence tracking via Get Chatters snapshots (estimated eligible presence)                                        | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-010               | —                                          | #14 |
-| QR-014 | Security review: Electron hardening, IPC surface, local API threat model                                          | 1–4   | P1       | CLAIMED | chatgpt | QR-001               | `feature/chatgpt/QR-014-security-review` | #15 |
+| QR-014 | Security review: Electron hardening, IPC surface, local API threat model                                          | 1–4   | P1       | REVIEW_REQUIRED | chatgpt | QR-001               | `feature/chatgpt/QR-014-security-review` / #40 | #15 |
 | QR-015 | STAR CITIZEN QUIZ! rebuild — design doc + quiz engine | 7     | P1       | REVIEW_REQUIRED | claude | QR-001 | `feature/claude/QR-015-quiz-engine` | #16 |
 | QR-016 | Cinematic race engine prototype (Three.js/R3F, solar storm, placeholder ships)                                    | 5     | P1       | REVIEW_REQUIRED | claude | QR-005               | `feature/claude/QR-016-race-engine` / #34 | #17 |
 | QR-017 | OBS overlay server (localhost Fastify + WebSocket, read-only routes)                                              | 6     | P1       | REVIEW_REQUIRED | claude | QR-016 | `feature/claude/QR-017-obs-overlay` / #35 | #18 |
@@ -64,6 +64,8 @@ _Last updated: 2026-12-02 by chatgpt (QR-006/008 CI green; QR-014 claimed)_
 - QR-006 implementation: PR #38 (draft, dependent on QR-005) includes independent Web Crypto HMAC/SHA-256, strict v2 envelope parser, pinned quicknet BLS verification using noble/curves, CLI/browser, ten synthetic ADR vectors and signed rehearsal fixture with malformed/forged-proof tests. Local repository checkout unavailable (DNS blocked, pnpm absent); CI 46839802228 started, not yet approved. Publication proof, eligibility and non-abort remain unconfirmed. Keep official draws disabled.
 
 - QR-008: independently executed 410000 deterministic Python synthetic trials; counts match proportional expectations (99:1 minor 1010/100000, 999:1 minor 179/200000). Added engine regression tests with golden counts, chi-square, 1000 participants and exact large-total/rejection boundaries in draft PR #39. TypeScript CI pending, no official authorization. QR-006 initial CI passed lockfile, typecheck, lint; format failed. Repairs pushed and explicit browser build/CLI smoke step added; recheck CI. No Claude branch modified.
+
+- QR-006 CI 46854452858 green on Linux/Windows at eeab1a6: 23 verifier tests, browser build, CLI signed rehearsal fixture math valid, beacon valid, publication unconfirmed (voidcutlass27, 20/309). QR-008 CI 46854549491 green at 5c2fcd4: seven engine statistical/boundary tests and all 410000 fixed synthetic trials. Both remain REVIEW_REQUIRED pending cross-review and integration; artifacts omit later race features. QR-014 draft PR #40 includes threat model, persistence-boundary BLS recheck and regression, based on the owner-tested QR-018 preview, CI pending. Handoff: https://github.com/0zzyt0/QUANTUM-RACE/blob/feature/chatgpt/QR-014-security-review/docs/handoff/2026-12-02-chatgpt-QR-014.md . Outstanding publication timing, Twitch overlap/idempotency, NOVA credentials/queue and reveal policy must be addressed before official giveaways.
 
 ## READY task details
 
