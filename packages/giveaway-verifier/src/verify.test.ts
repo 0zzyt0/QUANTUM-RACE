@@ -7,19 +7,20 @@ const fixture = readFileSync(
   new URL('../../../tests/fixtures/draw-v1-real-demo-envelope.json', import.meta.url),
   'utf8',
 );
-const proof = () => JSON.parse(fixture) as {
-  schemaVersion: string;
-  drawId: string;
-  seed: string;
-  commitment: string;
-  snapshotHash: string;
-  totalTickets: string;
-  winnerName: string;
-  index: string;
-  counter: string;
-  participants: { name: string; weight: string }[];
-  beacon: { signature: string; randomness: string; round: string; chainHash: string };
-};
+const proof = () =>
+  JSON.parse(fixture) as {
+    schemaVersion: string;
+    drawId: string;
+    seed: string;
+    commitment: string;
+    snapshotHash: string;
+    totalTickets: string;
+    winnerName: string;
+    index: string;
+    counter: string;
+    participants: { name: string; weight: string }[];
+    beacon: { signature: string; randomness: string; round: string; chainHash: string };
+  };
 
 describe('independent draw verifier', () => {
   it.each(vectors)('reproduces $drawId', async (v) => {
@@ -60,14 +61,19 @@ describe('independent draw verifier', () => {
     });
   });
 
-  it.each(['seed', 'commitment', 'snapshotHash', 'winnerName', 'index', 'counter', 'totalTickets'] as const)(
-    'rejects a modified %s',
-    async (field) => {
-      const p = proof();
-      p[field] = field === 'winnerName' ? 'fakewinner' : '1';
-      expect((await verifyEnvelope(JSON.stringify(p))).math).toBe('invalid');
-    },
-  );
+  it.each([
+    'seed',
+    'commitment',
+    'snapshotHash',
+    'winnerName',
+    'index',
+    'counter',
+    'totalTickets',
+  ] as const)('rejects a modified %s', async (field) => {
+    const p = proof();
+    p[field] = field === 'winnerName' ? 'fakewinner' : '1';
+    expect((await verifyEnvelope(JSON.stringify(p))).math).toBe('invalid');
+  });
 
   it('rejects duplicate keys, including escaped keys', async () => {
     const duplicate = fixture.replace(
