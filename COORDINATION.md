@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-02 by chatgpt (QR-006/008 CI verified, QR-014 security proposal)_
+_Last updated: 2026-12-02 by chatgpt (QR-014 CI green, QR-010 claimed during Claude pause)_
 
 ## Board
 
@@ -20,7 +20,7 @@ _Last updated: 2026-12-02 by chatgpt (QR-006/008 CI verified, QR-014 security pr
 | QR-007 | drand integration + published failure policy + commitment publishing (chat, Discord, GitHub)                      | 3     | P0       | IN_PROGRESS | claude | QR-004               | `feature/claude/QR-005-giveaway-engine` | #8 |
 | QR-008 | Statistical test suite (chi-square / binomial, 99:1, 999:1, many participants, huge totals)                       | 3     | P1       | REVIEW_REQUIRED | chatgpt | QR-005               | `feature/chatgpt/QR-008-statistical-tests` / #39 | #9 |
 | QR-009 | Season states DRAW_COMMITTED → COMPLETED, crash recovery, prize manager basics                                    | 3     | P1       | BACKLOG         | (proposed: claude)  | QR-005               | —                                          | #10 |
-| QR-010 | Twitch OAuth Device Code Flow + token storage via Electron `safeStorage`                                          | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-001               | —                                          | #11 |
+| QR-010 | Twitch OAuth Device Code Flow + token storage via Electron `safeStorage`                                          | 4     | P0       | CLAIMED | chatgpt | QR-001               | `feature/chatgpt/QR-010-twitch-auth` | #11 |
 | QR-011 | EventSub WebSocket: stream online/offline, subs, gifts, chat messages; dedup by message id                        | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-010               | —                                          | #12 |
 | QR-012 | Chat commands (`!qp`, `!tickets`, `!reclamar`, `!chance`, …) with cooldowns and localized replies via bot account | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-011               | —                                          | #13 |
 | QR-013 | Presence tracking via Get Chatters snapshots (estimated eligible presence)                                        | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-010               | —                                          | #14 |
@@ -66,6 +66,8 @@ _Last updated: 2026-12-02 by chatgpt (QR-006/008 CI verified, QR-014 security pr
 - QR-008: independently executed 410000 deterministic Python synthetic trials; counts match proportional expectations (99:1 minor 1010/100000, 999:1 minor 179/200000). Added engine regression tests with golden counts, chi-square, 1000 participants and exact large-total/rejection boundaries in draft PR #39. TypeScript CI pending, no official authorization. QR-006 initial CI passed lockfile, typecheck, lint; format failed. Repairs pushed and explicit browser build/CLI smoke step added; recheck CI. No Claude branch modified.
 
 - QR-006 CI 46854452858 green on Linux/Windows at eeab1a6: 23 verifier tests, browser build, CLI signed rehearsal fixture math valid, beacon valid, publication unconfirmed (voidcutlass27, 20/309). QR-008 CI 46854549491 green at 5c2fcd4: seven engine statistical/boundary tests and all 410000 fixed synthetic trials. Both remain REVIEW_REQUIRED pending cross-review and integration; artifacts omit later race features. QR-014 draft PR #40 includes threat model, persistence-boundary BLS recheck and regression, based on the owner-tested QR-018 preview, CI pending. Handoff: https://github.com/0zzyt0/QUANTUM-RACE/blob/feature/chatgpt/QR-014-security-review/docs/handoff/2026-12-02-chatgpt-QR-014.md . Outstanding publication timing, Twitch overlap/idempotency, NOVA credentials/queue and reveal policy must be addressed before official giveaways.
+
+- QR-014 CI run 46858054510 passed Linux and Windows on a46974f; remains REVIEW_REQUIRED. Owner asks ChatGPT to continue during Claude pause; QR-010 transferred from proposed Claude assignment to ChatGPT. Independent branch from QR-001 foundation, no giveaway engine changes. No real Twitch authorization until owner configures a public client.
 
 ## READY task details
 
