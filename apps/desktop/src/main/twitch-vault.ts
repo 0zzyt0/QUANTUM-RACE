@@ -2,7 +2,22 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { safeStorage } from 'electron';
+import { z } from 'zod';
 import type { CredentialStore, StoredSession } from '@quantum-race/twitch-sdk';
+
+const storedSessionSchema = z.object({
+  tokens: z.object({
+    access: z.string().min(1).max(4096),
+    refresh: z.string().min(1).max(4096),
+    expiresIn: z.number().int().positive(),
+  }),
+  identity: z.object({
+    login: z.string().regex(/^[a-z0-9_]{1,25}$/),
+    userId: z.string().regex(/^[0-9]{1,32}$/),
+    scopes: z.array(z.string()).max(100),
+    expiresIn: z.number().int().positive(),
+  }),
+});
 
 /** No plaintext fallback. DPAPI/Keychain/secure Linux keyring only. */
 function secure(): boolean {
@@ -25,7 +40,7 @@ export class TwitchVault implements CredentialStore {
     }
     if (!secure()) throw new Error('Secure credential storage unavailable');
     try {
-      return JSON.parse(safeStorage.decryptString(sealed)) as StoredSession;
+      return storedSessionSchema.parse(JSON.parse(safeStorage.decryptString(sealed)));
     } catch {
       throw new Error('Cannot decrypt Twitch credentials; reconnect required');
     }
