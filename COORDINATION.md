@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-02 by chatgpt (QR-006 CI fixes and QR-008 statistical regressions)_
+_Last updated: 2026-12-02 by chatgpt (QR-006/008 CI green; QR-014 claimed)_
 
 ## Board
 
@@ -24,7 +24,7 @@ _Last updated: 2026-12-02 by chatgpt (QR-006 CI fixes and QR-008 statistical reg
 | QR-011 | EventSub WebSocket: stream online/offline, subs, gifts, chat messages; dedup by message id                        | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-010               | —                                          | #12 |
 | QR-012 | Chat commands (`!qp`, `!tickets`, `!reclamar`, `!chance`, …) with cooldowns and localized replies via bot account | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-011               | —                                          | #13 |
 | QR-013 | Presence tracking via Get Chatters snapshots (estimated eligible presence)                                        | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-010               | —                                          | #14 |
-| QR-014 | Security review: Electron hardening, IPC surface, local API threat model                                          | 1–4   | P1       | READY           | —                   | QR-001               | —                                          | #15 |
+| QR-014 | Security review: Electron hardening, IPC surface, local API threat model                                          | 1–4   | P1       | CLAIMED | chatgpt | QR-001               | `feature/chatgpt/QR-014-security-review` | #15 |
 | QR-015 | STAR CITIZEN QUIZ! rebuild — design doc + quiz engine | 7     | P1       | REVIEW_REQUIRED | claude | QR-001 | `feature/claude/QR-015-quiz-engine` | #16 |
 | QR-016 | Cinematic race engine prototype (Three.js/R3F, solar storm, placeholder ships)                                    | 5     | P1       | REVIEW_REQUIRED | claude | QR-005               | `feature/claude/QR-016-race-engine` / #34 | #17 |
 | QR-017 | OBS overlay server (localhost Fastify + WebSocket, read-only routes)                                              | 6     | P1       | REVIEW_REQUIRED | claude | QR-016 | `feature/claude/QR-017-obs-overlay` / #35 | #18 |
