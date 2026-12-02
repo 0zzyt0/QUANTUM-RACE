@@ -29,6 +29,7 @@ QUANTUM RACE is MIT-licensed. It bundles or depends on the following third-party
 | i18next, react-i18next                                                      | MIT        |
 | tailwindcss                                                                 | MIT        |
 | three (three.js, incl. examples/jsm postprocessing and BufferGeometryUtils) | MIT        |
+| fastify, @fastify/static, @fastify/websocket (bundles ws)                   | MIT        |
 
 ## Graphics, audio and 3D assets
 

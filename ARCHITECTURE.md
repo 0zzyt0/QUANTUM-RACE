@@ -34,7 +34,9 @@
 
 Race packages (QR-016, ADR-0008): `race-engine` (deterministic plan for an already-decided result, pure TS) and `race-renderer` (Three.js player, no React, shared by the desktop and the future OBS overlay). Neither can select or change a winner.
 
-Planned packages (created when implemented, not before): `twitch-sdk`, `quiz-connector`, `nova-connector`, `ui`, `apps/server`, `apps/overlay`, `tools/giveaway-verifier`.
+OBS (QR-017, ADR-0009): `overlay-server` runs the single shared playback session (`SessionHub`) and a read-only Fastify server on 127.0.0.1 inside the Electron main process. `apps/overlay` holds the browser-source pages served by it. `ui` holds the shared race HUD and theme. The desktop Race Director and every OBS source follow the same session clock.
+
+Planned packages (created when implemented, not before): `twitch-sdk`, `quiz-connector`, `nova-connector`, `apps/server`, `tools/giveaway-verifier`.
 
 ## Invariants
 

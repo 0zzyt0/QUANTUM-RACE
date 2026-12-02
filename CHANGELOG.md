@@ -4,6 +4,18 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added — QR-017 OBS overlays (ADR-0009)
+
+- One shared race session and clock for the desktop and every OBS source: reconnects and refreshes resume the same race without a new result.
+- Localhost read-only overlay server (Fastify + WebSocket) with an access key, Host/Origin checks and a strict CSP. Sources: race, standings, countdown, winner, alerts and prize.
+- The race source supports transparency, 16:9 and 9:16, 1080p/1440p/4K scaling, FPS cap and automatic quality fallback.
+- HUD-only sources never receive the winner before the reveal. REPLAY is recorded in the audit log.
+- «Overlays de OBS» page with copyable URLs, presets for RX 7900 XT + OBS and key rotation.
+
+### Changed — QR-016 review
+
+- Strict race-plan validation against the official roster, ranks and reveal event, with 32 corrupted-plan tests. Fixed a hue of 360 in large fleets.
+
 ### Added — QR-016 cinematic race (ADR-0008)
 
 - `race-engine`: deterministic race plans that always end with the official winner (seven phases, eliminations, boosts, overtakes, curated events, «Impossible Quantum Jump» for one-ticket winners).

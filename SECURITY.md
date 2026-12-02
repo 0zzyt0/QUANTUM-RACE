@@ -18,3 +18,9 @@ Only the latest release and `develop` receive fixes during alpha/beta.
 - **Integrity:** append-only ledgers and a hash-chained audit log, enforced by SQLite triggers with `recursive_triggers` ON, duplicate-key refusal against `INSERT OR REPLACE`, and exact-integer type checks; databases with invalid stored values are refused on open (QR-030). The chain is **tamper-evident, not tamper-proof**: someone with full control of the machine can rewrite the database. That is why draw commitments are also published externally (Twitch chat, Discord and GitHub).
 - **Randomness:** `Math.random()` is forbidden by lint. The official draw will use `node:crypto` plus a public drand round under a pre-published rule (Phase 3). A local-only commitment cannot fully prevent an operator from abandoning a draw; every committed, completed and cancelled draw stays visible in the public history.
 - **Privacy:** viewers are identified internally by Twitch id (never published). By owner decision (ADR-0007) public draw records list participants by their **Twitch login** with their ticket count; once published they cannot be fully withdrawn, so the official rules must say so. No hidden fingerprinting, no scraping.
+- **OBS overlays (QR-017, ADR-0009):**
+  - The server binds to 127.0.0.1 only and checks the Host header on every request (DNS rebinding).
+  - It is read-only: GET/HEAD and a ping-only WebSocket. There is no CORS, and pages carry a strict CSP.
+  - WebSockets need the 32-byte access key and an exact same-origin `Origin`.
+  - The full race input (it contains the winner) goes only to the authenticated race source. HUD sources get a redacted live state; commentators get events only when their time comes.
+  - Logging is off so the key is never written to logs. The key can be rotated from the app.
