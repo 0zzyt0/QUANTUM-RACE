@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-02 by chatgpt (QR-006 implementation and CI review)_
+_Last updated: 2026-12-02 by chatgpt (QR-008 claimed; QR-006 format repair)_
 
 ## Board
 
@@ -18,7 +18,7 @@ _Last updated: 2026-12-02 by chatgpt (QR-006 implementation and CI review)_
 | QR-005 | Giveaway engine: integer weighted selection with rejection sampling, immutable snapshot, commitment               | 3     | P0       | REVIEW_REQUIRED | claude | QR-004               | `feature/claude/QR-005-giveaway-engine` | #6 |
 | QR-006 | Independent verifier (CLI + browser), written without importing the engine                                        | 3     | P0       | REVIEW_REQUIRED | chatgpt | QR-004               | `feature/chatgpt/QR-006-independent-verifier` / #38 | #7 |
 | QR-007 | drand integration + published failure policy + commitment publishing (chat, Discord, GitHub)                      | 3     | P0       | IN_PROGRESS | claude | QR-004               | `feature/claude/QR-005-giveaway-engine` | #8 |
-| QR-008 | Statistical test suite (chi-square / binomial, 99:1, 999:1, many participants, huge totals)                       | 3     | P1       | BACKLOG         | (proposed: chatgpt) | QR-005               | —                                          | #9 |
+| QR-008 | Statistical test suite (chi-square / binomial, 99:1, 999:1, many participants, huge totals)                       | 3     | P1       | CLAIMED | chatgpt | QR-005               | `feature/chatgpt/QR-008-statistical-tests` | #9 |
 | QR-009 | Season states DRAW_COMMITTED → COMPLETED, crash recovery, prize manager basics                                    | 3     | P1       | BACKLOG         | (proposed: claude)  | QR-005               | —                                          | #10 |
 | QR-010 | Twitch OAuth Device Code Flow + token storage via Electron `safeStorage`                                          | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-001               | —                                          | #11 |
 | QR-011 | EventSub WebSocket: stream online/offline, subs, gifts, chat messages; dedup by message id                        | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-010               | —                                          | #12 |
