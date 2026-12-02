@@ -2,6 +2,7 @@
  * QR-005 lifecycle against the database, finalized with a REAL signed quicknet round.
  * Season times are placed in 2024 so that the committed target round is exactly 5000000.
  */
+import { createHash } from 'node:crypto';
 import * as svc from '../../apps/desktop/src/main/services';
 import { describe, expect, it } from 'vitest';
 import beacons from '../fixtures/quicknet-beacons.json';
@@ -235,6 +236,41 @@ describe('official draw lifecycle (ADR-0005 v1)', () => {
       finalizeDraw(db, vault, { seasonId, beacon: beacon(), actor: 'o', at: RELEASE - 1 }),
     ).toThrow(/not released/);
     expect(getOfficialResult(db, seasonId)).toBeNull();
+  });
+
+  it('refuses a mutated beacon proof at finalization and preserves the committed state', async () => {
+    const { db, seasonId } = await seasonWithEntries();
+    precommitDraw(db, vault, { seasonId, actor: 'owner', at: DURING });
+    lockWithSnapshot(db, { seasonId, actor: 'owner', at: CUTOFF });
+    confirmPublications(db, {
+      seasonId,
+      manifestUrl: 'https://a.b/c',
+      snapshotUrl: 'https://a.b/d',
+      actor: 'o',
+      at: CUTOFF + 1,
+    });
+    const tampered = beacon();
+    // The original brand survives mutation. Make the proof's hash consistent
+    // so the arithmetic-only envelope check would not detect a forged BLS proof.
+    const forgedSignature = Buffer.alloc(48);
+    const forgedRandomness = createHash('sha256').update(forgedSignature).digest();
+    forgedSignature.copy(tampered.signature);
+    forgedRandomness.copy(tampered.randomness);
+    tampered.proof.signature = forgedSignature.toString('hex');
+    tampered.proof.randomness = forgedRandomness.toString('hex');
+    expect(() =>
+      finalizeDraw(db, vault, { seasonId, beacon: tampered, actor: 'o', at: RELEASE + 1 }),
+    ).toThrow(/invalid BLS signature/);
+    const inconsistent = beacon();
+    inconsistent.randomness[0] = inconsistent.randomness[0]! ^ 1;
+    expect(() =>
+      finalizeDraw(db, vault, { seasonId, beacon: inconsistent, actor: 'o', at: RELEASE + 1 }),
+    ).toThrow(/beacon changed after verification/);
+    expect(getOfficialResult(db, seasonId)).toBeNull();
+    expect(getSeason(db, seasonId).state).toBe('DRAW_COMMITTED');
+    expect(() =>
+      finalizeDraw(db, vault, { seasonId, beacon: beacon(), actor: 'o', at: RELEASE + 1 }),
+    ).not.toThrow();
   });
 
   it('detects a seed that does not match the published commitment', async () => {
