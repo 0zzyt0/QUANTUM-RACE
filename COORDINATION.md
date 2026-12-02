@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-02T00:28+01:00 by chatgpt (QR-030/031 claimed by claude; review required)_
+_Last updated: 2026-12-02T06:49+01:00 by chatgpt (QR-016 handoff and QR-017 proposal)_
 
 ## Board
 
@@ -26,7 +26,7 @@ _Last updated: 2026-12-02T00:28+01:00 by chatgpt (QR-030/031 claimed by claude; 
 | QR-013 | Presence tracking via Get Chatters snapshots (estimated eligible presence)                                        | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-010               | —                                          | #14 |
 | QR-014 | Security review: Electron hardening, IPC surface, local API threat model                                          | 1–4   | P1       | READY           | —                   | QR-001               | —                                          | #15 |
 | QR-015 | STAR CITIZEN QUIZ! rebuild — design doc + quiz engine | 7     | P1       | REVIEW_REQUIRED | claude | QR-001 | `feature/claude/QR-015-quiz-engine` | #16 |
-| QR-016 | Cinematic race engine prototype (Three.js/R3F, solar storm, placeholder ships)                                    | 5     | P1       | BACKLOG         | (proposed: claude)  | QR-005               | —                                          | #17 |
+| QR-016 | Cinematic race engine prototype (Three.js/R3F, solar storm, placeholder ships)                                    | 5     | P1       | REVIEW_REQUIRED | claude | QR-005               | `feature/claude/QR-016-race-engine` | #17 |
 | QR-017 | OBS overlay server (localhost Fastify + WebSocket, read-only routes)                                              | 6     | P1       | BACKLOG         | (proposed: claude)  | QR-001               | —                                          | #18 |
 | QR-018 | NOVA AI adapter — inspect `0zzyt0/NOVA-AI`, then define event interface                                           | 7     | P2       | BACKLOG         | —                   | QR-017               | —                                          | #19 |
 | QR-019 | UI: light theme, dashboard widget rearranging, QP/ticket admin dialogs                                            | 1–2   | P2       | BACKLOG         | —                   | QR-001               | —                                          | #20 |
@@ -50,6 +50,8 @@ _Last updated: 2026-12-02T00:28+01:00 by chatgpt (QR-030/031 claimed by claude; 
 - QR-004: Claude independently reproduced all ten vectors and approved with minor clarifications; ADR clarifications and owner sign-off pending. QR-005/006 remain BACKLOG pending approval.
 
 - QR-030/031: Claude reports fixes on PR #1 and integration into QR-005 (102 and 152 tests passed respectively, agent-reported). Assigned to claude; independent review pending. See [handoff](https://github.com/0zzyt0/QUANTUM-RACE/blob/feature/claude/QR-001-project-foundation/docs/handoff/2026-12-01-claude-QR-030-031.md). QR-030 retains its original SQLite scope; Twitch-name migration ID collision remains to be reconciled separately.
+
+- QR-016: Claude reports 171 passing tests and software-WebGL rehearsal; independent preliminary static review identifies incomplete `assertPlanConsistent` checks (ranks, event identity/times, finite progress, exact roster/weights, phase/timing bounds). Keep REVIEW_REQUIRED. QR-017 can proceed on a separate dependent branch as proposed, with trusted local OBS access, no mutations or public pre-reveal winner/plan, authoritative playback timeline and demo isolation; no integration/production approval yet. QR-006 remains independent and need not import the race engine.
 
 ## READY task details
 
