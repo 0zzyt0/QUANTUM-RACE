@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  advanceRaceTime,
+  liveStateAt,
+  raceRate,
+  realDurationMs,
+  SLOW_MO,
+  VICTORY_DELAY_MS,
   assertPlanConsistent,
   formatChance,
   planRace,
@@ -354,5 +360,52 @@ describe('formatChance', () => {
     expect(formatChance(1, 4, 'en-US')).toBe('25.0 %');
     expect(formatChance(1, 426, 'en-US')).toBe('0.23 %');
     expect(formatChance(22, 426, 'es-ES')).toBe('5,16 %');
+  });
+});
+
+describe('race timeline and redacted live state (QR-017)', () => {
+  const p = () => plan(mixedWeights(30), 30, 4);
+
+  it('one shared timebase: slow motion around the finish, consistent in steps or at once', () => {
+    const race = p();
+    expect(raceRate(race, race.finishMs - 3000)).toBe(1);
+    expect(raceRate(race, race.finishMs)).toBe(SLOW_MO.rate);
+    const once = advanceRaceTime(race, 0, 60_000);
+    let stepped = 0;
+    for (let i = 0; i < 600; i++) stepped = advanceRaceTime(race, stepped, 100);
+    expect(stepped).toBeCloseTo(once, 6);
+    expect(advanceRaceTime(race, 0, realDurationMs(race))).toBeCloseTo(race.durationMs, 6);
+    expect(advanceRaceTime(race, 0, 10 ** 9)).toBe(race.durationMs);
+    expect(realDurationMs(race)).toBeGreaterThan(race.durationMs);
+  });
+
+  it('never names the winner before the finish', () => {
+    const race = p();
+    const winnerShown = race.ships.find((s) => s.name === race.winnerName)!.displayName;
+    for (let t = 0; t < race.finishMs; t += 250) {
+      const live = liveStateAt(race, t);
+      expect(live.winner).toBeNull();
+      expect(live.victory).toBe(false);
+      expect(
+        live.events.some((e) => e.type === 'winner_revealed' || e.type === 'impossible_jump'),
+      ).toBe(false);
+      expect(live.events.every((e) => e.t <= t)).toBe(true);
+      // No private identifiers: only display names, tickets and colours.
+      expect(JSON.stringify(live)).not.toMatch(
+        /"name":|"winnerName":|"finalists":|"progress":|"finishRank":/,
+      );
+    }
+    const after = liveStateAt(race, race.finishMs);
+    expect(after.winner?.displayName).toBe(winnerShown);
+    expect(liveStateAt(race, race.finishMs + VICTORY_DELAY_MS).victory).toBe(true);
+  });
+
+  it('shows the countdown and standings only when they are on screen', () => {
+    const race = p();
+    const fleet = race.phases[1]!;
+    expect(liveStateAt(race, fleet.endMs - 4500).countdown).toBe(5);
+    expect(liveStateAt(race, fleet.endMs - 100).countdown).toBe(1);
+    expect(liveStateAt(race, 1000).standings).toEqual([]);
+    expect(liveStateAt(race, race.motionStartMs + 5000).standings).toHaveLength(8);
   });
 });
