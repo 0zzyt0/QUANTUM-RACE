@@ -1,0 +1,134 @@
+/**
+ * QR-018: the desktop NOVA runtime. The pairing key stays in MAIN (sealed on
+ * disk, never in what the renderer gets back), the commentator listens with the
+ * HUD scope only, and lines go to 127.0.0.1 with the key.
+ */
+import { createServer, type Server } from 'node:http';
+import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { DEFAULT_NOVA_SETTINGS } from '@quantum-race/nova-connector';
+import { SessionHub, type Scope } from '@quantum-race/overlay-server';
+import { NovaRuntime, type KeySealer } from '../../apps/desktop/src/main/nova';
+
+const KEY = 'n0va-pairing-key-' + 'x'.repeat(26);
+
+const sealer = (available: boolean): KeySealer => ({
+  available: () => available,
+  seal: (k) => Buffer.from(k).reverse().toString('base64'),
+  unseal: (s) => Buffer.from(s, 'base64').reverse().toString(),
+});
+
+const cleanups: Array<() => void | Promise<void>> = [];
+afterEach(async () => {
+  for (const c of cleanups.splice(0).reverse()) await c();
+});
+
+function setup(encryption = true) {
+  const dir = mkdtempSync(join(tmpdir(), 'qr-nova-'));
+  const hub = new SessionHub({});
+  const scopes: Scope[] = [];
+  const subscribe = hub.subscribe.bind(hub);
+  hub.subscribe = (scope, listener) => {
+    scopes.push(scope);
+    return subscribe(scope, listener);
+  };
+  const rt = new NovaRuntime(dir, hub, sealer(encryption), 'es');
+  cleanups.push(() => {
+    rt.stop();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  return { dir, rt, scopes };
+}
+
+async function fakeNova() {
+  const seen: Array<{ auth?: string; host?: string; url?: string; body: string }> = [];
+  const server: Server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (c: Buffer) => (body += c.toString()));
+    req.on('end', () => {
+      seen.push({ auth: req.headers.authorization, host: req.headers.host, url: req.url, body });
+      const ok = req.headers.authorization === `Bearer ${KEY}`;
+      res
+        .writeHead(ok ? (req.url === '/quiz/v1/decir' ? 202 : 200) : 401, {
+          'Content-Type': 'application/json',
+        })
+        .end(JSON.stringify(ok ? { ok: true, protocolo: 1, version: 'test' } : { ok: false }));
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+  const addr = server.address();
+  const port = typeof addr === 'object' && addr ? addr.port : 0;
+  cleanups.push(() => new Promise<void>((r) => server.close(() => r())));
+  return { port, seen };
+}
+
+describe('QR-018 desktop NOVA runtime', () => {
+  it('listens to the shared session with the HUD scope only', () => {
+    const { rt, scopes } = setup();
+    rt.start();
+    expect(scopes).toEqual(['hud']);
+  });
+
+  it('starts disabled with defaults in the app language and no key', () => {
+    const { rt } = setup();
+    const info = rt.info();
+    expect(info.settings).toEqual({ ...DEFAULT_NOVA_SETTINGS, lang: 'es' });
+    expect(info.keySet).toBe(false);
+    expect(info.status.connection).toBe('disabled');
+  });
+
+  it('stores the key sealed in an owner-only file and never returns it', async () => {
+    const { dir, rt } = setup(true);
+    const info = await rt.setKey(KEY);
+    expect(info.keySet).toBe(true);
+    expect(info.keyProtected).toBe(true);
+    expect(JSON.stringify(info)).not.toContain(KEY);
+    const file = readFileSync(join(dir, 'nova.json'), 'utf8');
+    expect(file).not.toContain(KEY);
+    expect(file).toContain('"ss1:');
+    if (process.platform !== 'win32')
+      expect(statSync(join(dir, 'nova.json')).mode & 0o777).toBe(0o600);
+    // A fresh runtime (app restart) can still use it.
+    const again = new NovaRuntime(dir, new SessionHub({}), sealer(true), 'en');
+    expect(again.info().keySet).toBe(true);
+    expect(again.info().settings.lang).toBe('es');
+  });
+
+  it('without OS encryption the key is flagged as unprotected (still never returned)', async () => {
+    const { rt } = setup(false);
+    const info = await rt.setKey(KEY);
+    expect(info.keyProtected).toBe(false);
+    expect(JSON.stringify(info)).not.toContain(KEY);
+  });
+
+  it('«Probar voz» reaches NOVA on 127.0.0.1 with the key; without a key nothing is sent', async () => {
+    const nova = await fakeNova();
+    const { rt } = setup();
+    await rt.save({ ...DEFAULT_NOVA_SETTINGS, enabled: true, port: nova.port });
+    expect((await rt.test('Prueba')).outcome).toBe('offline'); // no key yet
+    expect(nova.seen.filter((s) => s.url === '/quiz/v1/decir')).toHaveLength(0);
+
+    await rt.setKey(KEY);
+    expect(rt.info().status.connection).toBe('online');
+    expect((await rt.test('Prueba')).outcome).toBe('queued');
+    const said = nova.seen.filter((s) => s.url === '/quiz/v1/decir');
+    expect(said).toHaveLength(1);
+    expect(said[0]!.auth).toBe(`Bearer ${KEY}`);
+    expect(said[0]!.host).toBe(`127.0.0.1:${nova.port}`);
+    expect(JSON.parse(said[0]!.body)).toMatchObject({ v: 1, tipo: 'prueba', texto: 'Prueba' });
+
+    await rt.clearKey();
+    expect((await rt.test('Prueba')).outcome).toBe('offline');
+    expect(nova.seen.filter((s) => s.url === '/quiz/v1/decir')).toHaveLength(1);
+  });
+
+  it('a wrong key is reported as unauthorized', async () => {
+    const nova = await fakeNova();
+    const { rt } = setup();
+    await rt.save({ ...DEFAULT_NOVA_SETTINGS, enabled: true, port: nova.port });
+    await rt.setKey('wrong-key-' + 'y'.repeat(20));
+    expect(rt.info().status.connection).toBe('unauthorized');
+  });
+});

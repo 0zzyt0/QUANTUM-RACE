@@ -1,0 +1,21 @@
+{
+  "name": "@quantum-race/race-renderer",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "type": "module",
+  "description": "Three.js renderer that plays a race plan. Read-only: it cannot choose or change a winner.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@quantum-race/race-engine": "workspace:*",
+    "@quantum-race/shared": "workspace:*",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0"
+  }
+}

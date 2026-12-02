@@ -1,0 +1,19 @@
+{
+  "name": "@quantum-race/giveaway-engine",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@noble/curves": "^2.4.0",
+    "@quantum-race/database": "workspace:*",
+    "@quantum-race/shared": "workspace:*",
+    "@quantum-race/ticket-engine": "workspace:*",
+    "drizzle-orm": "^0.45.4"
+  }
+}
