@@ -30,12 +30,14 @@
     "@quantum-race/database": "workspace:*",
     "@quantum-race/giveaway-engine": "workspace:*",
     "@quantum-race/quantum-economy": "workspace:*",
-    "@quantum-race/shared": "workspace:*",
+    "@quantum-race/overlay-server": "workspace:*",
     "@quantum-race/race-engine": "workspace:*",
+    "@quantum-race/shared": "workspace:*",
     "@quantum-race/simulator": "workspace:*",
     "@quantum-race/ticket-engine": "workspace:*",
     "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^22.19.0",
+    "@types/ws": "^8.18.2",
     "better-sqlite3": "^13.2.0",
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.0.0",
@@ -44,6 +46,7 @@
     "tsx": "^4.23.0",
     "typescript": "5.9.3",
     "typescript-eslint": "^8.74.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "ws": "^8.23.1"
   }
 }
