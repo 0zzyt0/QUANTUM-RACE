@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-02 by chatgpt (QR-017 static review and QR-018 proposal)_
+_Last updated: 2026-12-02 by chatgpt (QR-017/018 review and Windows draft PRs)_
 
 ## Board
 
@@ -15,9 +15,9 @@ _Last updated: 2026-12-02 by chatgpt (QR-017 static review and QR-018 proposal)_
 | QR-002 | Cross-review of QR-001 (ledger integrity, DB guards, demo isolation, Electron/IPC security)                       | 1     | P0       | REVIEW_REQUIRED | chatgpt             | QR-001               | `feature/chatgpt/QR-004-draw-spec` | #3 |
 | QR-003 | Mirror this board to GitHub Issues + labels (`phase:N`, `critical`, `agent:*`)                                    | 1     | P1       | REVIEW_REQUIRED | chatgpt             | —                    | `feature/chatgpt/QR-004-draw-spec` | #4 |
 | QR-004 | ADR-0005: draw algorithm spec v1 + verification file format + shared test vectors                                 | 3     | P0       | REVIEW_REQUIRED | chatgpt             | —                    | `feature/chatgpt/QR-004-draw-spec` | #5 |
-| QR-005 | Giveaway engine: integer weighted selection with rejection sampling, immutable snapshot, commitment               | 3     | P0       | BACKLOG         | (proposed: claude)  | QR-004               | —                                          | #6 |
+| QR-005 | Giveaway engine: integer weighted selection with rejection sampling, immutable snapshot, commitment               | 3     | P0       | REVIEW_REQUIRED | claude | QR-004               | `feature/claude/QR-005-giveaway-engine` | #6 |
 | QR-006 | Independent verifier (CLI + browser), written without importing the engine                                        | 3     | P0       | CLAIMED | chatgpt | QR-004               | `feature/chatgpt/QR-006-independent-verifier` | #7 |
-| QR-007 | drand integration + published failure policy + commitment publishing (chat, Discord, GitHub)                      | 3     | P0       | BACKLOG         | (proposed: claude)  | QR-004               | —                                          | #8 |
+| QR-007 | drand integration + published failure policy + commitment publishing (chat, Discord, GitHub)                      | 3     | P0       | IN_PROGRESS | claude | QR-004               | `feature/claude/QR-005-giveaway-engine` | #8 |
 | QR-008 | Statistical test suite (chi-square / binomial, 99:1, 999:1, many participants, huge totals)                       | 3     | P1       | BACKLOG         | (proposed: chatgpt) | QR-005               | —                                          | #9 |
 | QR-009 | Season states DRAW_COMMITTED → COMPLETED, crash recovery, prize manager basics                                    | 3     | P1       | BACKLOG         | (proposed: claude)  | QR-005               | —                                          | #10 |
 | QR-010 | Twitch OAuth Device Code Flow + token storage via Electron `safeStorage`                                          | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-001               | —                                          | #11 |
@@ -26,9 +26,9 @@ _Last updated: 2026-12-02 by chatgpt (QR-017 static review and QR-018 proposal)_
 | QR-013 | Presence tracking via Get Chatters snapshots (estimated eligible presence)                                        | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-010               | —                                          | #14 |
 | QR-014 | Security review: Electron hardening, IPC surface, local API threat model                                          | 1–4   | P1       | READY           | —                   | QR-001               | —                                          | #15 |
 | QR-015 | STAR CITIZEN QUIZ! rebuild — design doc + quiz engine | 7     | P1       | REVIEW_REQUIRED | claude | QR-001 | `feature/claude/QR-015-quiz-engine` | #16 |
-| QR-016 | Cinematic race engine prototype (Three.js/R3F, solar storm, placeholder ships)                                    | 5     | P1       | REVIEW_REQUIRED | claude | QR-005               | `feature/claude/QR-016-race-engine` | #17 |
-| QR-017 | OBS overlay server (localhost Fastify + WebSocket, read-only routes)                                              | 6     | P1       | REVIEW_REQUIRED | claude | QR-001               | `feature/claude/QR-017-obs-overlay` | #18 |
-| QR-018 | NOVA AI adapter — inspect `0zzyt0/NOVA-AI`, then define event interface                                           | 7     | P2       | BACKLOG         | —                   | QR-017               | —                                          | #19 |
+| QR-016 | Cinematic race engine prototype (Three.js/R3F, solar storm, placeholder ships)                                    | 5     | P1       | REVIEW_REQUIRED | claude | QR-005               | `feature/claude/QR-016-race-engine` / #34 | #17 |
+| QR-017 | OBS overlay server (localhost Fastify + WebSocket, read-only routes)                                              | 6     | P1       | REVIEW_REQUIRED | claude | QR-016 | `feature/claude/QR-017-obs-overlay` / #35 | #18 |
+| QR-018 | NOVA AI adapter — inspect `0zzyt0/NOVA-AI`, then define event interface                                           | 7     | P2       | REVIEW_REQUIRED | claude | QR-017               | `feature/claude/QR-018-nova-connector` / #36 | #19 |
 | QR-019 | UI: light theme, dashboard widget rearranging, QP/ticket admin dialogs                                            | 1–2   | P2       | BACKLOG         | —                   | QR-001               | —                                          | #20 |
 | QR-020 | Backup & restore UI, CSV/JSON export, GDPR export/delete                                                          | 8     | P2       | BACKLOG         | —                   | QR-001               | —                                          | #21 |
 | QR-021 | Owner: install the CI Windows build and report results                                                            | 1     | P1       | READY | owner               | QR-001 CI artifact   | —                                          | #22 |
@@ -54,6 +54,8 @@ _Last updated: 2026-12-02 by chatgpt (QR-017 static review and QR-018 proposal)_
 - QR-016: Claude reports 171 passing tests and software-WebGL rehearsal; independent preliminary static review identifies incomplete `assertPlanConsistent` checks (ranks, event identity/times, finite progress, exact roster/weights, phase/timing bounds). Keep REVIEW_REQUIRED. QR-017 can proceed on a separate dependent branch as proposed, with trusted local OBS access, no mutations or public pre-reveal winner/plan, authoritative playback timeline and demo isolation; no integration/production approval yet. QR-006 remains independent and need not import the race engine.
 
 - QR-016: revised validation addresses the original findings in substance; PR #34 CI passed and Windows artifact 15577221384 is available for demo smoke testing. Full review remains pending. QR-017: Claude reports 216 passing tests. Static review: common token permits HUD-to-race scope escalation; seek can expose winner in HUD without natural reveal, backwards seek resets release watermark, wall-clock jumps may advance events, and callback exceptions can interrupt delivery. Require scoped credentials, explicit reveal/seek/replay semantics, monotonic clock and safe event dispatch before production. QR-018 may develop separately against a sanitized event contract (no full plan, stable event IDs, dedup and TTL, commentary only). NOVA-AI README inspected; actual integration endpoint not verified. No official authorization.
+
+- QR-017 at 1079a09: scoped credentials, monotonic clock, per-run stable event IDs and socket backpressure implemented; explicit seek-to-finish reveal still needs owner confirmation/first-live guard. QR-018 at bb5a08f: actual NOVA bridge contract checked, architecture sound; residual queue lifecycle, global silence and plaintext credential fallback review findings in #19. 245 tests reported by Claude, not independently rerun. Draft PRs #35/#36 target develop for CI only. No official authorization; QR-005 publication proof and QR-006 verifier remain pending.
 
 ## READY task details
 
