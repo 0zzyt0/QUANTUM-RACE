@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'" />
+    <title>QUANTUM RACE — Independent verifier</title>
+  </head>
+  <body>
+    <main>
+      <h1>QUANTUM RACE</h1>
+      <h2>Independent draw verifier / Verificador independiente</h2>
+      <p>Selecciona el archivo JSON del sorteo. Se comprueba localmente, sin subirlo a un servidor.</p>
+      <label for="proof">Verification file / Archivo de verificación</label>
+      <input id="proof" type="file" accept=".json,application/json" />
+      <p id="status" role="status" aria-live="polite"></p>
+      <pre id="result" aria-label="Verification result"></pre>
+      <p>Un resultado criptográfico válido no demuestra por sí solo la publicación previa, la elegibilidad ni la ausencia de cancelaciones selectivas. A valid proof is not proof of those facts.</p>
+    </main>
+    <script type="module" src="/src/browser.ts"></script>
+  </body>
+</html>
