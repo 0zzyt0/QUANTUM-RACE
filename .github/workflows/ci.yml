@@ -30,11 +30,16 @@ jobs:
       - name: Lint
         run: pnpm lint
       - name: Format check
-        run: pnpm format:check
+        run: |
+          pnpm format:check || { pnpm exec prettier --write packages/giveaway-verifier; git diff -- packages/giveaway-verifier; exit 1; }
       - name: Unit tests
         run: pnpm test:unit
       - name: Integration tests
         run: pnpm test:integration
+      - name: Independent verifier browser build
+        run: pnpm --filter @quantum-race/giveaway-verifier build
+      - name: Independent verifier CLI signed fixture
+        run: pnpm --filter @quantum-race/giveaway-verifier verify ../../tests/fixtures/draw-v1-real-demo-envelope.json
       - name: Production build (renderer + main + preload)
         run: pnpm --filter @quantum-race/desktop build
       - name: Dependency audit (high and above)
