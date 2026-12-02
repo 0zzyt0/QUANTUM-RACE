@@ -1,0 +1,16 @@
+{
+  "name": "@quantum-race/nova-connector",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "type": "module",
+  "description": "NOVA AI race commentator over NOVA's local QUIZ! bridge (protocol v1). Sends only already-released, public race events.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@quantum-race/race-engine": "workspace:*"
+  }
+}
