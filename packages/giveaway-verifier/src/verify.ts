@@ -84,7 +84,10 @@ function parseStrict(text: string): unknown {
 }
 
 function object(value: unknown, keys: string[]): Record<string, unknown> {
-  requireThat(value !== null && typeof value === 'object' && !Array.isArray(value), 'Expected object');
+  requireThat(
+    value !== null && typeof value === 'object' && !Array.isArray(value),
+    'Expected object',
+  );
   const obj = value as Record<string, unknown>;
   requireThat(
     Object.keys(obj).length === keys.length && keys.every((k) => Object.hasOwn(obj, k)),
@@ -100,7 +103,10 @@ function string(value: unknown): string {
 
 function integer(value: unknown, max = U64): bigint {
   const s = string(value);
-  requireThat(s.length <= 20 && /^(0|[1-9][0-9]*)$/.test(s) && !/\s/.test(s), 'Invalid decimal');
+  requireThat(
+    s.length <= 20 && /^(0|[1-9][0-9]*)$/.test(s) && !/\s/.test(s),
+    'Invalid decimal',
+  );
   const n = BigInt(s);
   requireThat(n <= max, 'Integer out of range');
   return n;
@@ -154,12 +160,17 @@ export async function calculate(
   randomness: Bytes,
 ) {
   requireThat(/^[a-z0-9][a-z0-9-]{0,63}$/.test(drawId) && !/\s/.test(drawId), 'Invalid draw ID');
+  requireThat(seed.length === 32 && randomness.length === 32, 'Invalid seed or randomness length');
+  requireThat(round > 0n && round <= U64, 'Invalid round');
   requireThat(participants.length > 0 && participants.length <= 20000, 'Invalid participant count');
   let total = 0n;
   let previous = '';
   let snapshot = 'QR-SNAPSHOT-V1\n' + drawId + '\n';
   for (const p of participants) {
-    requireThat(/^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$/.test(p.name) && !/\s/.test(p.name), 'Invalid name');
+    requireThat(
+      /^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$/.test(p.name) && !/\s/.test(p.name),
+      'Invalid name',
+    );
     requireThat(p.name > previous, 'Unsorted or duplicate participant');
     previous = p.name;
     const weight = integer(p.weight, MAX_TOTAL);
@@ -169,14 +180,18 @@ export async function calculate(
     snapshot += p.name + '\t' + p.weight + '\n';
   }
   const hash = await digest(enc.encode(snapshot));
-  const key = await crypto.subtle.importKey('raw', seed, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const key = await crypto.subtle.importKey('raw', seed, { name: 'HMAC', hash: 'SHA-256' }, false, [
+    'sign',
+  ]);
   const prefix = concat([enc.encode('QR-DRAW-V1\0'), bytes(CHAIN, 32), u64(round), hash, randomness]);
   const space = 1n << 256n;
   const limit = space - (space % total);
   // Computational safety limit: an honest draw almost certainly accepts block 0.
   // Never skip or jump counters; report an error rather than accepting another draw.
   for (let counter = 0n; counter < 1024n; counter++) {
-    const block = hex(new Uint8Array(await crypto.subtle.sign('HMAC', key, concat([prefix, u64(counter)]))));
+    const block = hex(
+      new Uint8Array(await crypto.subtle.sign('HMAC', key, concat([prefix, u64(counter)]))),
+    );
     const x = BigInt('0x' + block);
     if (x >= limit) continue;
     const index = x % total;
@@ -218,11 +233,25 @@ export async function verifyEnvelope(text: string): Promise<Report> {
   const report: Report = { math: 'invalid', beacon: 'unchecked', publication: 'unconfirmed' };
   try {
     const e = object(parseStrict(text), [
-      'schemaVersion', 'algorithm', 'drawId', 'commitment', 'seed', 'cutoffUnixMs',
-      'scheduledDrawUnixMs', 'snapshotHash', 'participants', 'totalTickets', 'beacon',
-      'counter', 'index', 'winnerName',
+      'schemaVersion',
+      'algorithm',
+      'drawId',
+      'commitment',
+      'seed',
+      'cutoffUnixMs',
+      'scheduledDrawUnixMs',
+      'snapshotHash',
+      'participants',
+      'totalTickets',
+      'beacon',
+      'counter',
+      'index',
+      'winnerName',
     ]);
-    requireThat(e.schemaVersion === '2' && e.algorithm === 'QR-DRAW-V1', 'Unsupported schema/algorithm');
+    requireThat(
+      e.schemaVersion === '2' && e.algorithm === 'QR-DRAW-V1',
+      'Unsupported schema/algorithm',
+    );
     const drawId = string(e.drawId);
     report.drawId = drawId;
     report.demo = drawId.endsWith('-demo');
@@ -239,14 +268,24 @@ export async function verifyEnvelope(text: string): Promise<Report> {
     const b = object(e.beacon, ['chainHash', 'round', 'randomness', 'signature']);
     requireThat(b.chainHash === CHAIN, 'Wrong quicknet chain');
     const round = integer(b.round);
-    requireThat(round === expectedRound(integer(e.cutoffUnixMs), integer(e.scheduledDrawUnixMs)), 'Wrong round');
+    requireThat(
+      round === expectedRound(integer(e.cutoffUnixMs), integer(e.scheduledDrawUnixMs)),
+      'Wrong round',
+    );
     const signature = bytes(b.signature, 48);
     const randomness = bytes(b.randomness, 32);
     integer(e.totalTickets, MAX_TOTAL);
     integer(e.counter);
     integer(e.index, MAX_TOTAL);
     const result = await calculate(drawId, participants, seed, round, randomness);
-    for (const k of ['commitment', 'snapshotHash', 'totalTickets', 'counter', 'index', 'winnerName'] as const) {
+    for (const k of [
+      'commitment',
+      'snapshotHash',
+      'totalTickets',
+      'counter',
+      'index',
+      'winnerName',
+    ] as const) {
       requireThat(result[k] === e[k], 'Mismatch: ' + k);
     }
     report.math = 'valid';
