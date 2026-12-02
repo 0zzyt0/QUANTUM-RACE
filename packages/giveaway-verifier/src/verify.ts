@@ -84,10 +84,7 @@ function parseStrict(text: string): unknown {
 }
 
 function object(value: unknown, keys: string[]): Record<string, unknown> {
-  requireThat(
-    value !== null && typeof value === 'object' && !Array.isArray(value),
-    'Expected object',
-  );
+  requireThat(value !== null && typeof value === 'object' && !Array.isArray(value), 'Expected object');
   const obj = value as Record<string, unknown>;
   requireThat(
     Object.keys(obj).length === keys.length && keys.every((k) => Object.hasOwn(obj, k)),
@@ -103,10 +100,7 @@ function string(value: unknown): string {
 
 function integer(value: unknown, max = U64): bigint {
   const s = string(value);
-  requireThat(
-    s.length <= 20 && /^(0|[1-9][0-9]*)$/.test(s) && !/\s/.test(s),
-    'Invalid decimal',
-  );
+  requireThat(s.length <= 20 && /^(0|[1-9][0-9]*)$/.test(s) && !/\s/.test(s), 'Invalid decimal');
   const n = BigInt(s);
   requireThat(n <= max, 'Integer out of range');
   return n;
@@ -248,10 +242,7 @@ export async function verifyEnvelope(text: string): Promise<Report> {
       'index',
       'winnerName',
     ]);
-    requireThat(
-      e.schemaVersion === '2' && e.algorithm === 'QR-DRAW-V1',
-      'Unsupported schema/algorithm',
-    );
+    requireThat(e.schemaVersion === '2' && e.algorithm === 'QR-DRAW-V1', 'Unsupported schema/algorithm');
     const drawId = string(e.drawId);
     report.drawId = drawId;
     report.demo = drawId.endsWith('-demo');
