@@ -1,0 +1,66 @@
+# Changelog
+
+All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
+
+## [Unreleased]
+
+### Added — QR-018 NOVA AI commentator (ADR-0010)
+
+- NOVA AI calls the race in her own voice through her local «QUIZ!» bridge (protocol v1, `127.0.0.1:2957`). QUANTUM RACE writes the lines (ES/EN, five personalities or the owner's own); NOVA only voices them.
+- The commentator only sees what OBS HUD sources see: events once they have happened. The winner is announced after crossing the gate, never before.
+- Prioritised, expiring queue in race order; frequency, broadcast delay, mute, demo/replay switches and «interrupt for the winner». Stays under NOVA's rate limits.
+- «Integración NOVA AI» page: pairing key (stored sealed, never shown again), «Probar voz», «Callar» and live status. `pnpm nova:check` checks the bridge from a terminal.
+
+### Added — QR-017 OBS overlays (ADR-0009)
+
+- One shared race session and clock for the desktop and every OBS source: reconnects and refreshes resume the same race without a new result.
+- Localhost read-only overlay server (Fastify + WebSocket) with an access key, Host/Origin checks and a strict CSP. Sources: race, standings, countdown, winner, alerts and prize.
+- The race source supports transparency, 16:9 and 9:16, 1080p/1440p/4K scaling, FPS cap and automatic quality fallback.
+- HUD-only sources never receive the winner before the reveal. REPLAY is recorded in the audit log.
+- «Overlays de OBS» page with copyable URLs, presets for RX 7900 XT + OBS and key rotation.
+
+### Changed — QR-016 review
+
+- Strict race-plan validation against the official roster, ranks and reveal event, with 32 corrupted-plan tests. Fixed a hue of 360 in large fleets.
+
+### Added — QR-016 cinematic race (ADR-0008)
+
+- `race-engine`: deterministic race plans that always end with the official winner (seven phases, eliminations, boosts, overtakes, curated events, «Impossible Quantum Jump» for one-ticket winners).
+- `race-renderer`: Three.js solar-storm race with original procedural ships, asteroid field, storm and portal shaders, particles, bloom, automatic and manual cameras, name tags, reduced motion and quality levels.
+- «Director de Carrera» page with HUD, official/rehearsal race loading (read-only, public cinematic seed), demo previews, replay badge and full screen.
+
+### Changed — QR-032 Twitch names instead of aliases (owner decision)
+
+- Public draw records (snapshot, verification file) list participants by Twitch login; the UI shows Twitch names; aliases removed from the database and code.
+- Verification envelope schema v2 (`participants[].name`, `winnerName`).
+
+### Added — QR-005 fair draw engine (ADR-0005 v1, owner-approved)
+
+- `@quantum-race/giveaway-engine`: canonical snapshot, SHA-256 commitment, quicknet round rule, BLS beacon verification, HMAC-SHA256 + rejection sampling selection, verification envelope.
+- Immutable draw tables with state-gated triggers; seed sealed with Electron safeStorage.
+- Monthly Giveaway page (commit → lock → publish → draw) with native confirmations; demo quick rehearsal; `pnpm rehearse:draw`.
+
+### Fixed — QR-002 re-review (QR-030, QR-031)
+
+- QR-030: SQLite `recursive_triggers` is ON and append-only tables refuse duplicate keys, so `INSERT OR REPLACE` can no longer bypass the guards. Every amount, balance, counter and timestamp must be a non-negative exact integer (REAL values such as 1.5 are refused). Reward-rule versions and the production/demo binding are immutable. Databases holding invalid historical values are refused on open.
+- QR-031: every reward-rules change shows a native before → after dialog computed in the main process; the renderer can no longer supply a confirmation. Unchanged saves and stale confirmations are refused; payment-linked advantages can only be switched on between seasons; a season's entry window is fixed once it leaves DRAFT.
+
+### Fixed — QR-002 review (QR-022..QR-026)
+
+- Locked ticket balances can no longer be moved between seasons/users; season transitions and windows enforced by the database; lock reconciles balances with the ledger.
+- Public aliases are unique and immutable (`PREFIX-XXXXXX`).
+- All amounts, balances and totals are exact integers (≤ 2^53 − 1), checked in code and by triggers.
+- Electron IPC: exact sender/frame/URL check, native confirmation for sensitive actions, serialized calls.
+- Windows CI: better-sqlite3 is no longer compiled from source (its N-API prebuilds are used).
+
+### Added — QR-001 project foundation
+
+- pnpm monorepo with shared TypeScript, ESLint (Math.random ban), Prettier and Vitest configuration.
+- SQLite schema and migrations with automatic pre-migration backups, integrity check and demo/production file binding.
+- Append-only QP/ticket ledgers and hash-chained audit log enforced by database triggers.
+- Quantum Points economy: separate giveaway and loyalty balances, presence rewards, subscription and gifted-sub rewards, daily caps, audited manual adjustments.
+- Ticket engine: monthly seasons (Europe/Madrid), atomic `!reclamar` redemption, entry locking, quiz podium rewards, exact probabilities.
+- Owner-controlled, off-by-default switches for payment-linked advantages (loyalty QP → extra tickets, quiz subscriber shield).
+- Demo simulator with isolated database.
+- Electron desktop app: Command Center, Viewer Database, Quantum Points, Ticket Manager, Audit Logs, Settings; Spanish (default) and English.
+- CI and Windows build workflows.
