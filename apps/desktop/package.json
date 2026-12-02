@@ -9,14 +9,17 @@
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
-    "build": "electron-vite build",
+    "build": "pnpm --filter @quantum-race/overlay-app build && electron-vite build",
     "preview": "electron-vite preview",
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json",
-    "dist:win": "electron-vite build && electron-builder --win --x64 --publish never"
+    "dist:win": "pnpm --filter @quantum-race/overlay-app build && electron-vite build && electron-builder --win --x64 --publish never"
   },
   "dependencies": {
+    "@fastify/static": "^11.0.0",
+    "@fastify/websocket": "^11.3.0",
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
+    "fastify": "^5.12.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -25,12 +28,15 @@
     "@fontsource/orbitron": "^5.2.0",
     "@quantum-race/database": "workspace:*",
     "@quantum-race/giveaway-engine": "workspace:*",
+    "@quantum-race/overlay-app": "workspace:*",
+    "@quantum-race/overlay-server": "workspace:*",
     "@quantum-race/quantum-economy": "workspace:*",
     "@quantum-race/race-engine": "workspace:*",
     "@quantum-race/race-renderer": "workspace:*",
     "@quantum-race/shared": "workspace:*",
     "@quantum-race/simulator": "workspace:*",
     "@quantum-race/ticket-engine": "workspace:*",
+    "@quantum-race/ui": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",

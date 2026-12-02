@@ -292,7 +292,8 @@
       "odds": "WARNING: these changes alter the odds of the open season “{{season}}”. They will be recorded in the audit log.",
       "oddsNoSeason": "These changes will affect the odds of the next season.",
       "paid": "You are about to ENABLE a payment-linked advantage: paying will raise the chance of winning a real prize. Confirm only if you have reviewed Twitch rules and applicable law."
-    }
+    },
+    "overlayRotate": "Create a new key for the OBS overlays? The current URLs stop working and you must paste the new ones into every OBS source."
   },
   "giveaway": {
     "title": "Monthly giveaway",
@@ -386,7 +387,8 @@
       "title": "Graphics quality",
       "low": "Low",
       "medium": "Medium",
-      "high": "High"
+      "high": "High",
+      "auto": "Auto"
     },
     "labels": "Names above ships",
     "empty": "Load the official race or generate a demo preview.",
@@ -437,5 +439,69 @@
     },
     "loaded": "Race loaded: {{n}} pilots",
     "noWebgl": "This computer cannot show 3D graphics (WebGL unavailable). Update the graphics drivers or enable hardware acceleration. The official draw is not affected."
+  },
+  "overlays": {
+    "title": "OBS overlays",
+    "subtitle": "Browser sources to broadcast the race. Read-only and local to this PC.",
+    "server": "Local server",
+    "running": "Running at {{url}}",
+    "stopped": "Stopped",
+    "localOnly": "Only reachable from this PC (127.0.0.1).",
+    "sources": "OBS sources",
+    "copy": "Copy URL",
+    "copied": "URL copied",
+    "showKey": "Show key",
+    "hideKey": "Hide key",
+    "keyWarning": "The URL contains an access key: never show it on stream or share it.",
+    "view": {
+      "race": "Full race",
+      "standings": "Standings",
+      "countdown": "Countdown",
+      "winner": "Winner",
+      "alerts": "Race alerts",
+      "prize": "Prize"
+    },
+    "viewHelp": {
+      "race": "3D scene with HUD. Receives the full race: use it only in your OBS.",
+      "standings": "Live standings (transparent).",
+      "countdown": "Big number before launch.",
+      "winner": "Winner card, only after the final jump.",
+      "alerts": "Race commentary as it happens.",
+      "prize": "Prize and season."
+    },
+    "howto": {
+      "1": "In OBS: Add source → Browser → paste the URL.",
+      "2": "Source width and height: {{size}}.",
+      "3": "Untick “Shutdown source when not visible” so it does not restart.",
+      "4": "If OBS reloads the source, the race continues at the same moment: it is never drawn again."
+    },
+    "preset": "Presets (RX 7900 XT + OBS)",
+    "presets": {
+      "p1080": "1080p · 60 FPS",
+      "p1440": "1440p · 60 FPS",
+      "p2160": "4K",
+      "vertical": "Vertical 9:16"
+    },
+    "presetNote": "Targets, not measurements. “Auto” quality starts high and steps down on its own if it misses the FPS target.",
+    "options": "Race options",
+    "layout": "Format",
+    "auto": "Automatic",
+    "scale": "Internal resolution",
+    "lang": "Language",
+    "transparent": "Transparent background (no space or glow)",
+    "hudParts": "HUD elements",
+    "part": {
+      "status": "Status and mode",
+      "standings": "Standings",
+      "briefing": "Opening alert",
+      "countdown": "Countdown",
+      "ticker": "Alerts",
+      "victory": "Winner"
+    },
+    "badgeNote": "DEMO and REHEARSAL races and REPLAYS are always labelled, even with the HUD turned off.",
+    "key": "Access key",
+    "keyHelp": "If you think someone has seen a URL, create a new key and copy the URLs into OBS again.",
+    "rotate": "Create new key",
+    "rotated": "New key created: update your OBS sources"
   }
 }

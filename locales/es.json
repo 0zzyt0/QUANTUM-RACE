@@ -292,7 +292,8 @@
       "odds": "ATENCIÓN: estos cambios alteran las probabilidades de la temporada abierta «{{season}}». Quedarán registrados en la auditoría.",
       "oddsNoSeason": "Estos cambios afectarán a las probabilidades de la próxima temporada.",
       "paid": "Vas a ACTIVAR una ventaja ligada a pagos: pagar aumentará la probabilidad de ganar un premio real. Confirma solo si has revisado las normas de Twitch y la legislación aplicable."
-    }
+    },
+    "overlayRotate": "¿Crear una clave nueva para los overlays de OBS? Las URL actuales dejarán de funcionar y tendrás que volver a copiarlas en cada fuente de OBS."
   },
   "giveaway": {
     "title": "Sorteo mensual",
@@ -386,7 +387,8 @@
       "title": "Calidad gráfica",
       "low": "Baja",
       "medium": "Media",
-      "high": "Alta"
+      "high": "Alta",
+      "auto": "Auto"
     },
     "labels": "Nombres sobre las naves",
     "empty": "Carga la carrera oficial o genera una vista previa de demo.",
@@ -437,5 +439,69 @@
     },
     "loaded": "Carrera cargada: {{n}} pilotos",
     "noWebgl": "Este equipo no puede mostrar gráficos 3D (WebGL no disponible). Actualiza los controladores de la tarjeta gráfica o activa la aceleración por hardware. El sorteo oficial no se ve afectado."
+  },
+  "overlays": {
+    "title": "Overlays de OBS",
+    "subtitle": "Fuentes de navegador para emitir la carrera. Solo lectura y solo en este PC.",
+    "server": "Servidor local",
+    "running": "Activo en {{url}}",
+    "stopped": "Detenido",
+    "localOnly": "Solo accesible desde este PC (127.0.0.1).",
+    "sources": "Fuentes para OBS",
+    "copy": "Copiar URL",
+    "copied": "URL copiada",
+    "showKey": "Mostrar clave",
+    "hideKey": "Ocultar clave",
+    "keyWarning": "La URL lleva una clave de acceso: no la muestres en directo ni la compartas.",
+    "view": {
+      "race": "Carrera completa",
+      "standings": "Posiciones",
+      "countdown": "Cuenta atrás",
+      "winner": "Ganador",
+      "alerts": "Avisos de carrera",
+      "prize": "Premio"
+    },
+    "viewHelp": {
+      "race": "Escena 3D con HUD. Recibe la carrera completa: úsala solo en tu OBS.",
+      "standings": "Tabla de posiciones en directo (fondo transparente).",
+      "countdown": "Número grande antes del despegue.",
+      "winner": "Tarjeta del ganador, solo después del salto final.",
+      "alerts": "Comentarios de la carrera a medida que ocurren.",
+      "prize": "Premio y temporada."
+    },
+    "howto": {
+      "1": "En OBS: Añadir fuente → Navegador → pega la URL.",
+      "2": "Ancho y alto de la fuente: {{size}}.",
+      "3": "Desmarca «Apagar la fuente cuando no esté visible» para que no se reinicie.",
+      "4": "Si OBS recarga la fuente, la carrera continúa en el mismo punto: nunca se vuelve a sortear."
+    },
+    "preset": "Preajustes (RX 7900 XT + OBS)",
+    "presets": {
+      "p1080": "1080p · 60 FPS",
+      "p1440": "1440p · 60 FPS",
+      "p2160": "4K",
+      "vertical": "Vertical 9:16"
+    },
+    "presetNote": "Son objetivos, no mediciones. La calidad «Auto» empieza en alta y baja sola si no llega a los FPS pedidos.",
+    "options": "Opciones de la carrera",
+    "layout": "Formato",
+    "auto": "Automático",
+    "scale": "Resolución interna",
+    "lang": "Idioma",
+    "transparent": "Fondo transparente (sin espacio ni brillo)",
+    "hudParts": "Elementos del HUD",
+    "part": {
+      "status": "Estado y modo",
+      "standings": "Posiciones",
+      "briefing": "Alerta inicial",
+      "countdown": "Cuenta atrás",
+      "ticker": "Avisos",
+      "victory": "Ganador"
+    },
+    "badgeNote": "Las carreras de DEMO, ENSAYO y las REPETICIONES siempre llevan su etiqueta, aunque quites el HUD.",
+    "key": "Clave de acceso",
+    "keyHelp": "Si crees que alguien ha visto una URL, crea una clave nueva y vuelve a copiar las URL en OBS.",
+    "rotate": "Crear clave nueva",
+    "rotated": "Clave nueva creada: actualiza las fuentes de OBS"
   }
 }

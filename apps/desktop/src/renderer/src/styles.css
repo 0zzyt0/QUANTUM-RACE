@@ -1,28 +1,7 @@
 @import 'tailwindcss';
-@import '@fontsource/orbitron/500.css';
-@import '@fontsource/orbitron/700.css';
-@import '@fontsource/exo-2/400.css';
-@import '@fontsource/exo-2/500.css';
-@import '@fontsource/exo-2/600.css';
-@import '@fontsource/jetbrains-mono/400.css';
-@import '@fontsource/jetbrains-mono/600.css';
-
-@theme {
-  --color-void: #050b14;
-  --color-deck: #0b1626;
-  --color-hull: #10213a;
-  --color-cyan: #00d9ff;
-  --color-violet: #8b5cf6;
-  --color-ok: #00e5a0;
-  --color-warn: #ffaa00;
-  --color-crit: #ff334f;
-  --color-ink: #e8f4ff;
-  --color-ink-dim: #8ba3bd;
-  --color-ink-faint: #4f6680;
-  --font-display: 'Orbitron', 'Segoe UI', sans-serif;
-  --font-sans: 'Exo 2', 'Segoe UI', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
-}
+@import '@quantum-race/ui/theme.css';
+/* Shared HUD components live in packages/ui. */
+@source '../../../../../packages/ui/src';
 
 html,
 body,
@@ -118,32 +97,8 @@ body {
     border-bottom-right-radius: 10px;
   }
 
-  .qr-title {
-    font-family: var(--font-display);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-  }
-
   .qr-glow {
     text-shadow: 0 0 18px rgb(0 217 255 / 0.45);
-  }
-
-  .qr-num {
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .qr-pulse {
-    animation: qr-pulse 2.4s ease-in-out infinite;
-  }
-  @keyframes qr-pulse {
-    0%,
-    100% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0.35;
-    }
   }
 
   .qr-btn {

@@ -57,14 +57,28 @@ export const ipcRequests = {
   'demo.reset': z.object({}),
   'demo.quickSeason': z.object({}),
   'giveaway.status': z.object({}),
-  // Read-only race inputs (QR-016). Neither can choose or change an official winner.
-  'race.official': z.object({}),
-  'race.demo': z.object({
-    size: z.number().int().min(2).max(5000).default(50),
-    source: z.enum(['season', 'synthetic']).default('season'),
-    winner: z.enum(['weighted', 'oneTicket', 'favorite']).default('weighted'),
-    seed: z.number().int().min(0).max(0xffffffff).optional(),
+  // Shared race playback session (QR-016/QR-017). Loading builds the input from the
+  // FINALIZED draw (or a demo preview); nothing here can choose an official winner.
+  'race.load': z.discriminatedUnion('kind', [
+    z.object({
+      kind: z.literal('official'),
+      durationMs: z.number().int().min(30_000).max(300_000),
+    }),
+    z.object({
+      kind: z.literal('demo'),
+      durationMs: z.number().int().min(30_000).max(300_000),
+      size: z.number().int().min(2).max(5000).default(50),
+      source: z.enum(['season', 'synthetic']).default('season'),
+      winner: z.enum(['weighted', 'oneTicket', 'favorite']).default('weighted'),
+    }),
+  ]),
+  'race.control': z.object({
+    action: z.enum(['play', 'pause', 'restart', 'seek']),
+    t: z.number().int().min(0).max(300_000).optional(),
   }),
+  'race.session': z.object({}),
+  'overlay.info': z.object({}),
+  'overlay.rotateToken': z.object({}),
   'giveaway.precommit': z.object({ seasonId: z.number().int().positive() }),
   'giveaway.confirmPublications': z.object({
     seasonId: z.number().int().positive(),
@@ -206,6 +220,35 @@ export interface RaceStartDto {
     winnerName: string;
     seed: number;
   };
+}
+
+/** Trusted session snapshot for the desktop player (mirrors overlay-server TrustedSnapshot). */
+export interface RaceSessionDto {
+  sessionId: string | null;
+  version: number;
+  serverNow: number;
+  meta: {
+    kind: 'official' | 'rehearsal' | 'demo';
+    drawId: string | null;
+    seasonName: string | null;
+    prize: string | null;
+    replay: boolean;
+  } | null;
+  input: (RaceStartDto['input'] & { durationMs: number }) | null;
+  clock: {
+    status: 'ready' | 'playing' | 'paused' | 'ended';
+    anchorRealMs: number;
+    anchorRaceMs: number;
+  } | null;
+}
+
+export interface OverlayInfoDto {
+  running: boolean;
+  error: string | null;
+  port: number;
+  baseUrl: string;
+  /** Access key for OBS sources. Shown only in this trusted desktop window. */
+  token: string;
 }
 
 export interface QuantumApi {

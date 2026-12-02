@@ -378,3 +378,23 @@ describe('QR-016 the race reads the official result and nothing else', () => {
     assertPlanConsistent(planRace(race.input), w.name);
   });
 });
+
+describe('QR-017 shared session inputs', () => {
+  it('builds the official session and labels later showings as REPLAY (audit-backed)', async () => {
+    const { db, seasonId } = await seasonWithEntries();
+    const { result } = fullRun(db, seasonId);
+    const first = svc.buildRaceSession(db, { kind: 'official', durationMs: 100_000 });
+    expect(first.meta).toMatchObject({ kind: 'official', drawId: result.drawId, replay: false });
+    expect(first.input).toMatchObject({ winnerName: result.winnerName, durationMs: 100_000 });
+    expect(svc.markRaceStarted(db, result.drawId, 'official', RELEASE + 60_000)).toBe(true);
+    expect(svc.markRaceStarted(db, result.drawId, 'official', RELEASE + 90_000)).toBe(false);
+    expect(svc.buildRaceSession(db, { kind: 'official', durationMs: 90_000 }).meta.replay).toBe(
+      true,
+    );
+    const audits = db.$client
+      .prepare(`SELECT COUNT(*) FROM audit_logs WHERE action = 'race.started'`)
+      .pluck()
+      .get();
+    expect(audits).toBe(1);
+  });
+});

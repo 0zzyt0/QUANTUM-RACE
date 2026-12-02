@@ -31,6 +31,7 @@ import {
   type ExpectedRenderer,
 } from './ipc-security.js';
 import * as svc from './services.js';
+import { OverlayRuntime } from './overlay.js';
 
 // ---------------------------------------------------------------------------
 // Data location & mode (production vs isolated demo database)
@@ -52,10 +53,18 @@ function readMode(): DataEnvironment {
 }
 
 let current: OpenedDatabase | null = null;
+let overlayRuntime: OverlayRuntime | null = null;
+
+function overlay(): OverlayRuntime {
+  if (!overlayRuntime) throw new Error('overlay runtime not started');
+  return overlayRuntime;
+}
 let mainWindow: BrowserWindow | null = null;
 let lang: 'es' | 'en' = 'es';
 
 async function openMode(mode: DataEnvironment): Promise<void> {
+  // A race loaded from one database must never keep playing over the other.
+  overlayRuntime?.hub.unload();
   current?.close();
   current = null;
   mkdirSync(dataDir, { recursive: true });
@@ -135,6 +144,8 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
       });
     case 'demo.reset':
       return tr('confirm.demoReset');
+    case 'overlay.rotateToken':
+      return tr('confirm.overlayRotate');
     case 'demo.quickSeason':
       return tr('confirm.demoQuickSeason');
     case 'giveaway.precommit':
@@ -244,13 +255,34 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'demo.tick': (p: { count: number }) => svc.demoTicks(db(), p.count, Date.now()),
   'demo.quickSeason': () => svc.demoQuickSeason(db(), Date.now()),
   'giveaway.status': () => svc.giveawayStatus(db(), Date.now()),
-  'race.official': () => svc.officialRaceInput(db()),
-  'race.demo': (p: {
-    size: number;
-    source: 'season' | 'synthetic';
-    winner: 'weighted' | 'oneTicket' | 'favorite';
-    seed?: number;
-  }) => svc.demoRaceInput(db(), p),
+  // ---- shared race session (QR-017): one clock for the desktop and every OBS source
+  'race.load': (p: svc.RaceLoadRequest) => {
+    const { input, meta } = svc.buildRaceSession(db(), p);
+    overlay().hub.load(input, meta);
+    return overlay().hub.trustedSnapshot();
+  },
+  'race.control': (p: { action: 'play' | 'pause' | 'restart' | 'seek'; t?: number }) => {
+    const hub = overlay().hub;
+    const cur = hub.current;
+    if (!cur) throw new DomainError('RACE_NOT_READY', 'no race loaded');
+    if (
+      (p.action === 'play' || p.action === 'restart') &&
+      cur.meta.drawId &&
+      cur.meta.kind !== 'demo'
+    ) {
+      // First broadcast of an official/rehearsal race is recorded; later ones are REPLAY.
+      const first = svc.markRaceStarted(db(), cur.meta.drawId, cur.meta.kind, Date.now());
+      if (!first && !cur.meta.replay && cur.t === 0) hub.markReplay();
+    }
+    if (p.action === 'play') hub.play();
+    else if (p.action === 'pause') hub.pause();
+    else if (p.action === 'restart') hub.restart();
+    else hub.seek(p.t ?? 0);
+    return hub.trustedSnapshot();
+  },
+  'race.session': () => overlay().hub.trustedSnapshot(),
+  'overlay.info': () => overlay().info(),
+  'overlay.rotateToken': () => overlay().rotateToken(),
   'giveaway.precommit': (p: { seasonId: number }) =>
     svc.giveawayOps.precommit(db(), vault, p.seasonId, Date.now()),
   'giveaway.confirmPublications': (p: {
@@ -398,6 +430,8 @@ app.whenReady().then(async () => {
     cb(perm === 'clipboard-sanitized-write'),
   );
   await openMode(readMode());
+  overlayRuntime = new OverlayRuntime(dataDir);
+  await overlayRuntime.start();
   registerIpc();
   createWindow();
   app.on('activate', () => {
@@ -406,6 +440,7 @@ app.whenReady().then(async () => {
 });
 
 app.on('window-all-closed', () => {
+  void overlayRuntime?.stop();
   current?.close();
   current = null;
   if (process.platform !== 'darwin') app.quit();

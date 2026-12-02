@@ -22,6 +22,7 @@ import {
   saveConfig,
   users,
   verifyAuditChain,
+  writeAudit,
 } from '@quantum-race/database';
 import { adjustQp, reconcileBalances } from '@quantum-race/quantum-economy';
 import {
@@ -741,6 +742,83 @@ export function demoRaceInput(
       participants,
       winnerName: winner.name,
       seed: p.seed ?? randomInt(0, 0xffffffff),
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// QR-017 shared playback session
+// ---------------------------------------------------------------------------
+
+export type RaceLoadRequest =
+  | { kind: 'official'; durationMs: number }
+  | {
+      kind: 'demo';
+      durationMs: number;
+      size: number;
+      source: 'season' | 'synthetic';
+      winner: 'weighted' | 'oneTicket' | 'favorite';
+    };
+
+/** True once an official or rehearsal race for `drawId` has been started (audit-backed). */
+export function raceAlreadyShown(db: Db, drawId: string): boolean {
+  const row = db.$client
+    .prepare(
+      `SELECT 1 FROM audit_logs WHERE action = 'race.started'
+         AND json_extract(payload_json, '$.drawId') = ? LIMIT 1`,
+    )
+    .get(drawId);
+  return row !== undefined;
+}
+
+/**
+ * Record the first broadcast of an official/rehearsal race. Later loads of the
+ * same draw are labelled REPLAY. Returns true when this was the first time.
+ */
+export function markRaceStarted(
+  db: Db,
+  drawId: string,
+  kind: 'official' | 'rehearsal',
+  now: number,
+): boolean {
+  return db.transaction((tx) => {
+    // Same SQLite connection: the outer handle sees this transaction's state.
+    if (raceAlreadyShown(db, drawId)) return false;
+    writeAudit(tx as unknown as Db, {
+      action: 'race.started',
+      actor: ADMIN,
+      targetType: 'giveaway_draw',
+      targetId: drawId,
+      payload: { drawId, kind },
+      at: now,
+    });
+    return true;
+  });
+}
+
+/** Build the input and labels for the shared session. Never chooses an official winner. */
+export function buildRaceSession(
+  db: Db,
+  req: RaceLoadRequest,
+): {
+  input: RaceStartDto['input'] & { durationMs: number };
+  meta: {
+    kind: RaceStartDto['kind'];
+    drawId: string | null;
+    seasonName: string | null;
+    prize: string | null;
+    replay: boolean;
+  };
+} {
+  const dto = req.kind === 'official' ? officialRaceInput(db) : demoRaceInput(db, req);
+  return {
+    input: { ...dto.input, durationMs: req.durationMs },
+    meta: {
+      kind: dto.kind,
+      drawId: dto.drawId,
+      seasonName: dto.seasonName,
+      prize: dto.prize,
+      replay: dto.drawId !== null && raceAlreadyShown(db, dto.drawId),
     },
   };
 }

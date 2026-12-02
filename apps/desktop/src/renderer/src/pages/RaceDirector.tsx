@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Expand, FlaskConical, Pause, Play, RotateCcw, ShieldCheck, Video } from 'lucide-react';
-import { planRace, type RacePlan } from '@quantum-race/race-engine';
+import { advanceRaceTime, liveStateAt, planRace, type RacePlan } from '@quantum-race/race-engine';
 import { RaceView, type CameraMode, type Quality } from '@quantum-race/race-renderer';
+import { RaceHud, type HudMeta } from '@quantum-race/ui';
 import { Panel } from '../components/Panel';
 import { api, ApiError } from '../lib/api';
 import { useUi } from '../lib/store';
-import type { RaceStartDto } from '../../../shared/ipc';
-import { RaceHud } from './RaceHud';
+import type { RaceSessionDto } from '../../../shared/ipc';
 
 const CAMERAS: CameraMode[] = [
   'auto',
@@ -23,36 +23,28 @@ const CAMERAS: CameraMode[] = [
   'winner',
 ];
 const DURATIONS = [90_000, 100_000, 120_000];
+type QualityChoice = Quality | 'auto';
 
-interface LoadedRace {
-  dto: RaceStartDto;
-  plan: RacePlan;
-  replay: boolean;
-}
-
-function storedQuality(): Quality {
+function storedQuality(): QualityChoice {
   try {
     const q = localStorage.getItem('qr.race.quality');
-    return q === 'low' || q === 'high' ? q : 'medium';
+    return q === 'low' || q === 'medium' || q === 'high' ? q : 'auto';
   } catch {
-    return 'medium';
+    return 'auto';
   }
 }
 
-function playedKey(dto: RaceStartDto): string | null {
-  return dto.drawId ? `qr.race.played.${dto.drawId}` : null;
+/** Race time of the shared session right now (same formula as every OBS source). */
+function sessionTime(s: RaceSessionDto | null, plan: RacePlan | null, offset: number): number {
+  if (!s?.clock || !plan) return 0;
+  if (s.clock.status !== 'playing') return s.clock.anchorRaceMs;
+  return advanceRaceTime(plan, s.clock.anchorRaceMs, Date.now() + offset - s.clock.anchorRealMs);
 }
 
-function wasPlayed(dto: RaceStartDto): boolean {
-  const key = playedKey(dto);
-  if (!key) return false;
-  try {
-    return localStorage.getItem(key) !== null;
-  } catch {
-    return false;
-  }
-}
-
+/**
+ * Race Director. Controls the ONE shared playback session (QR-017); this view and
+ * every OBS source follow the same clock. Nothing here can choose a winner.
+ */
 export function RaceDirector() {
   const { t } = useTranslation();
   const mode = useUi((s) => s.mode);
@@ -61,13 +53,14 @@ export function RaceDirector() {
   const frameRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<RaceView | null>(null);
-  const timeRef = useRef(0);
-  const raceRef = useRef<LoadedRace | null>(null);
-  const [race, setRace] = useState<LoadedRace | null>(null);
+  const sessionRef = useRef<RaceSessionDto | null>(null);
+  const planRef = useRef<RacePlan | null>(null);
+  const offsetRef = useRef(0);
+  const [session, setSession] = useState<RaceSessionDto | null>(null);
   const [now, setNow] = useState(0);
-  const [playing, setPlaying] = useState(false);
+  const [fps, setFps] = useState(0);
   const [camera, setCamera] = useState<CameraMode>('auto');
-  const [quality, setQuality] = useState<Quality>(storedQuality);
+  const [quality, setQuality] = useState<QualityChoice>(storedQuality);
   const [labels, setLabels] = useState(true);
   const [duration, setDuration] = useState(100_000);
   const [size, setSize] = useState(50);
@@ -75,6 +68,37 @@ export function RaceDirector() {
   const [winner, setWinner] = useState<'weighted' | 'oneTicket' | 'favorite'>('weighted');
   const [busy, setBusy] = useState(false);
   const [noWebgl, setNoWebgl] = useState(false);
+
+  // The plan is rebuilt locally from the session input (deterministic, same as OBS).
+  const sessionId = session?.input ? session.sessionId : null;
+  const plan = useMemo(() => {
+    const input = sessionRef.current?.input;
+    return sessionId && input ? planRace(input) : null;
+  }, [sessionId]);
+
+  const accept = (s: RaceSessionDto) => {
+    offsetRef.current = s.serverNow - Date.now();
+    sessionRef.current = s;
+    setSession(s);
+  };
+
+  // Follow the shared session: poll its small state; the clock runs locally.
+  useEffect(() => {
+    let alive = true;
+    const poll = () =>
+      api<RaceSessionDto>('race.session', {})
+        .then((s) => {
+          const cur = sessionRef.current;
+          if (alive && (s.version !== cur?.version || s.sessionId !== cur?.sessionId)) accept(s);
+        })
+        .catch(() => undefined);
+    void poll();
+    const id = window.setInterval(poll, 250);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, []);
 
   // The 3D view is rebuilt when quality or labels change; the race is kept.
   useEffect(() => {
@@ -86,10 +110,6 @@ export function RaceDirector() {
         quality,
         reducedMotion: useUi.getState().motion === 'reduced',
         labels: labels ? 8 : 0,
-        onFrame: (ms) => {
-          timeRef.current = ms;
-        },
-        onEnd: () => setPlaying(false),
       });
     } catch {
       // No GPU / WebGL: keep the rest of the app usable and say so.
@@ -97,98 +117,83 @@ export function RaceDirector() {
       return;
     }
     setNoWebgl(false);
+    view.setClock({
+      now: () => sessionTime(sessionRef.current, planRef.current, offsetRef.current),
+      playing: () => sessionRef.current?.clock?.status === 'playing',
+    });
     viewRef.current = view;
-    const current = raceRef.current;
-    if (current) {
-      view.load(current.plan, current.dto.input);
-      view.seek(timeRef.current);
-    }
+    const p = planRef.current;
+    const input = sessionRef.current?.input;
+    if (p && input) view.load(p, input);
     return () => {
       view.dispose();
       viewRef.current = null;
     };
   }, [quality, labels]);
 
+  useEffect(() => {
+    planRef.current = plan;
+    const input = sessionRef.current?.input;
+    if (plan && input) {
+      viewRef.current?.load(plan, input);
+      viewRef.current?.setCameraMode('auto');
+      setCamera('auto');
+    }
+  }, [plan]);
+
   useEffect(() => viewRef.current?.setReducedMotion(motion === 'reduced'), [motion]);
 
   useEffect(() => {
-    const id = window.setInterval(() => setNow(timeRef.current), 100);
+    const id = window.setInterval(() => {
+      setNow(sessionTime(sessionRef.current, planRef.current, offsetRef.current));
+      setFps(viewRef.current?.fps ?? 0);
+    }, 100);
     return () => window.clearInterval(id);
   }, []);
 
-  const load = (dto: RaceStartDto, ms = duration) => {
-    const plan = planRace({ ...dto.input, durationMs: ms });
-    const loaded: LoadedRace = { dto, plan, replay: wasPlayed(dto) };
-    viewRef.current?.load(plan, dto.input);
-    viewRef.current?.setCameraMode('auto');
-    timeRef.current = 0;
-    raceRef.current = loaded;
-    setRace(loaded);
-    setNow(0);
-    setPlaying(false);
-    setCamera('auto');
-    toast('ok', t('race.loaded', { n: plan.ships.length }));
-  };
-
-  const fetchRace = async (method: 'race.official' | 'race.demo') => {
+  const run = async (op: () => Promise<RaceSessionDto>): Promise<boolean> => {
     setBusy(true);
     try {
-      const dto =
-        method === 'race.official'
-          ? await api<RaceStartDto>('race.official', {})
-          : await api<RaceStartDto>('race.demo', { size, source, winner });
-      load(dto);
+      accept(await op());
+      return true;
     } catch (e) {
       const code = e instanceof ApiError ? e.code : 'INTERNAL';
       toast('error', t(`errors.${code}`, { defaultValue: code }));
+      return false;
     } finally {
       setBusy(false);
     }
   };
 
-  const play = () => {
-    const view = viewRef.current;
-    const current = raceRef.current;
-    if (!view || !current) return;
-    const key = playedKey(current.dto);
-    if (key) {
-      try {
-        localStorage.setItem(key, String(Date.now()));
-      } catch {
-        /* storage unavailable: replay marker is best-effort */
-      }
-    }
-    view.play();
-    setPlaying(true);
+  const load = async (kind: 'official' | 'demo') => {
+    const ok = await run(() =>
+      kind === 'official'
+        ? api<RaceSessionDto>('race.load', { kind, durationMs: duration })
+        : api<RaceSessionDto>('race.load', { kind, durationMs: duration, size, source, winner }),
+    );
+    if (ok)
+      toast('ok', t('race.loaded', { n: sessionRef.current?.input?.participants.length ?? 0 }));
   };
 
-  const pause = () => {
-    viewRef.current?.pause();
-    setPlaying(false);
-  };
-
-  const restart = () => {
-    const current = raceRef.current;
-    if (!current || !viewRef.current) return;
-    // Same plan, same result: only the presentation starts again.
-    const again = { ...current, replay: current.dto.drawId !== null || current.replay };
-    raceRef.current = again;
-    setRace(again);
-    viewRef.current.seek(0);
-    play();
-  };
-
-  const changeDuration = (ms: number) => {
-    setDuration(ms);
-    if (raceRef.current && !playing) load(raceRef.current.dto, ms);
-  };
+  const control = (action: 'play' | 'pause' | 'restart' | 'seek', at?: number) =>
+    void run(() =>
+      api<RaceSessionDto>('race.control', {
+        action,
+        ...(at === undefined ? {} : { t: Math.round(at) }),
+      }),
+    );
+  const playing = session?.clock?.status === 'playing';
+  const play = () => control('play');
+  const pause = () => control('pause');
+  const restart = () => control('restart');
+  const seek = (ms: number) => control('seek', ms);
 
   const pickCamera = (c: CameraMode) => {
     setCamera(c);
     viewRef.current?.setCameraMode(c);
   };
 
-  const pickQuality = (q: Quality) => {
+  const pickQuality = (q: QualityChoice) => {
     setQuality(q);
     try {
       localStorage.setItem('qr.race.quality', q);
@@ -200,6 +205,16 @@ export function RaceDirector() {
   const fullscreen = () => {
     frameRef.current?.requestFullscreen().catch(() => undefined);
   };
+
+  const meta: HudMeta | null = session?.meta
+    ? {
+        kind: session.meta.kind,
+        replay: session.meta.replay,
+        prize: session.meta.prize,
+        drawId: session.meta.drawId,
+      }
+    : null;
+  const live = plan ? liveStateAt(plan, now) : null;
 
   return (
     <div className="flex flex-col gap-5">
@@ -219,8 +234,8 @@ export function RaceDirector() {
               <div className="absolute inset-0 flex items-center justify-center p-8 text-center text-[14px] text-crit">
                 {t('race.noWebgl')}
               </div>
-            ) : race ? (
-              <RaceHud plan={race.plan} dto={race.dto} t={now} replay={race.replay} />
+            ) : live && meta ? (
+              <RaceHud live={live} meta={meta} />
             ) : (
               <div className="absolute inset-0 flex items-center justify-center text-[14px] text-ink-dim">
                 {t('race.empty')}
@@ -230,7 +245,7 @@ export function RaceDirector() {
 
           <div className="flex flex-wrap items-center gap-2">
             {playing ? (
-              <button type="button" className="qr-btn" onClick={pause} disabled={!race}>
+              <button type="button" className="qr-btn" onClick={pause} disabled={!plan || busy}>
                 <Pause size={15} /> {t('race.pause')}
               </button>
             ) : (
@@ -238,33 +253,33 @@ export function RaceDirector() {
                 type="button"
                 className="qr-btn qr-btn-violet"
                 onClick={play}
-                disabled={!race}
+                disabled={!plan || busy}
               >
                 <Play size={15} /> {t('race.play')}
               </button>
             )}
-            <button type="button" className="qr-btn" onClick={restart} disabled={!race}>
+            <button type="button" className="qr-btn" onClick={restart} disabled={!plan || busy}>
               <RotateCcw size={15} /> {t('race.restart')}
             </button>
-            <button type="button" className="qr-btn" onClick={fullscreen} disabled={!race}>
+            <button type="button" className="qr-btn" onClick={fullscreen} disabled={!plan || busy}>
               <Expand size={15} /> {t('race.fullscreen')}
             </button>
-            {race && (
+            {plan && (
               <input
                 type="range"
                 className="ml-2 min-w-[160px] flex-1 accent-cyan"
                 min={0}
-                max={race.plan.durationMs}
+                max={plan.durationMs}
                 step={100}
-                value={now}
+                value={Math.round(now)}
                 aria-label="timeline"
-                onChange={(e) => {
-                  const ms = Number(e.target.value);
-                  viewRef.current?.seek(ms);
-                  timeRef.current = ms;
-                  setNow(ms);
-                }}
+                onChange={(e) => seek(Number(e.target.value))}
               />
+            )}
+            {plan && fps > 0 && (
+              <span className="qr-num text-[11px] text-ink-faint">
+                {Math.round(fps)} FPS · {t(`race.quality.${viewRef.current?.quality ?? 'medium'}`)}
+              </span>
             )}
           </div>
           <p className="text-[12px] leading-relaxed text-ink-faint">{t('race.disclaimer')}</p>
@@ -276,7 +291,7 @@ export function RaceDirector() {
               type="button"
               className="qr-btn w-full justify-center"
               disabled={busy}
-              onClick={() => fetchRace('race.official')}
+              onClick={() => void load('official')}
             >
               <ShieldCheck size={15} /> {t('race.source.official')}
             </button>
@@ -289,7 +304,7 @@ export function RaceDirector() {
               <select
                 className="qr-input mt-1"
                 value={duration}
-                onChange={(e) => changeDuration(Number(e.target.value))}
+                onChange={(e) => setDuration(Number(e.target.value))}
               >
                 {DURATIONS.map((d) => (
                   <option key={d} value={d}>
@@ -349,7 +364,7 @@ export function RaceDirector() {
                   type="button"
                   className="qr-btn mt-3 w-full justify-center"
                   disabled={busy}
-                  onClick={() => fetchRace('race.demo')}
+                  onClick={() => void load('demo')}
                 >
                   <FlaskConical size={15} /> {t('race.source.generate')}
                 </button>
@@ -364,7 +379,7 @@ export function RaceDirector() {
                   key={c}
                   type="button"
                   onClick={() => pickCamera(c)}
-                  disabled={!race}
+                  disabled={!plan || busy}
                   className={`flex items-center gap-1.5 rounded border px-2 py-1.5 text-left text-[12px] ${
                     camera === c
                       ? 'border-cyan bg-cyan/15 text-cyan'
@@ -380,7 +395,7 @@ export function RaceDirector() {
 
           <Panel title={t('race.quality.title')}>
             <div className="flex gap-1.5">
-              {(['low', 'medium', 'high'] as Quality[]).map((q) => (
+              {(['auto', 'low', 'medium', 'high'] as QualityChoice[]).map((q) => (
                 <button
                   key={q}
                   type="button"

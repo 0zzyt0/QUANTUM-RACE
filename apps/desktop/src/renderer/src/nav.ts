@@ -44,7 +44,7 @@ export const NAV: NavItem[] = [
   { route: 'hangar', icon: Warehouse, phase: 5 },
   { route: 'prizes', icon: Trophy, phase: 3 },
   { route: 'leaderboards', icon: ListOrdered, phase: 6 },
-  { route: 'overlays', icon: MonitorPlay, phase: 6 },
+  { route: 'overlays', icon: MonitorPlay },
   { route: 'nova', icon: Bot, phase: 7 },
   { route: 'fairness', icon: ShieldCheck, phase: 3 },
   { route: 'statistics', icon: BarChart3, phase: 8 },
