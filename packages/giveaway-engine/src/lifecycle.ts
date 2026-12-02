@@ -28,7 +28,7 @@ import {
 import { getSeason, lockEntries } from '@quantum-race/ticket-engine';
 import { ALGORITHM, QUICKNET, SCHEMA_VERSION } from './constants.js';
 import { TWITCH_LOGIN_RE, assertDrawId, buildSnapshot, sha256 } from './canonical.js';
-import { roundReleaseUnixMs, targetRound, type VerifiedBeacon } from './beacon.js';
+import { roundReleaseUnixMs, targetRound, verifyBeacon, type VerifiedBeacon } from './beacon.js';
 import { draw } from './select.js';
 import { selfCheckEnvelope, serializeEnvelope, type EnvelopeV1 } from './envelope.js';
 
@@ -418,6 +418,17 @@ export function finalizeDraw(
     if (input.at < Number(roundReleaseUnixMs(round)))
       throw new DomainError('INVALID_ARGUMENT', 'the committed round is not released yet');
 
+    // A TypeScript brand does not make the proof or its Buffers immutable.
+    // Reauthenticate the proof at the persistence boundary, then use ONLY the
+    // freshly verified bytes and proof for selection and the stored envelope.
+    const verified = verifyBeacon(input.beacon.proof, round);
+    if (
+      !verified.chainHash.equals(input.beacon.chainHash) ||
+      !verified.randomness.equals(input.beacon.randomness) ||
+      !verified.signature.equals(input.beacon.signature)
+    ) {
+      throw new DomainError('INTEGRITY_ERROR', 'beacon changed after verification');
+    }
     const seed = vault.unseal(c.seedSealed);
     try {
       const commitmentBytes = Buffer.from(c.commitment, 'hex');
@@ -446,10 +457,10 @@ export function finalizeDraw(
       const r = draw(
         {
           seed,
-          chainHash: input.beacon.chainHash,
+          chainHash: verified.chainHash,
           round,
           snapshotHash: snap.hash,
-          randomness: input.beacon.randomness,
+          randomness: verified.randomness,
         },
         snap.rows,
         snap.total,
@@ -465,7 +476,7 @@ export function finalizeDraw(
         snapshotHash: snap.hash.toString('hex'),
         participants: snap.rows.map((x) => ({ name: x.name, weight: x.weight.toString() })),
         totalTickets: snap.total.toString(),
-        beacon: { ...input.beacon.proof },
+        beacon: { ...verified.proof },
         counter: r.counter.toString(),
         index: r.index.toString(),
         winnerName: r.winner.name,
@@ -479,8 +490,8 @@ export function finalizeDraw(
           seasonId: input.seasonId,
           drawId: c.drawId,
           round: round.toString(),
-          randomness: input.beacon.proof.randomness,
-          signature: input.beacon.proof.signature,
+          randomness: verified.proof.randomness,
+          signature: verified.proof.signature,
           counter: r.counter.toString(),
           selectedIndex: r.index.toString(),
           winnerName: r.winner.name,
