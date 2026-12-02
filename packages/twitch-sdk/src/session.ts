@@ -33,6 +33,7 @@ export class AuthSession {
   private active: StoredSession | null = null;
   private tail: Promise<unknown> = Promise.resolve();
   private validatedAt = -Infinity;
+  private expiresAt = -Infinity;
   private unavailable = false;
 
   constructor(
@@ -62,11 +63,16 @@ export class AuthSession {
       };
     }
     if (this.unavailable) return { state: 'unavailable' };
-    if (this.active && this.now() - this.validatedAt < VALIDATION_INTERVAL) {
+    if (this.active && this.isUsable()) {
       const { login, userId, scopes } = this.active.identity;
       return { state: 'connected', login, userId, scopes: [...scopes] };
     }
     return { state: 'disconnected' };
+  }
+
+  private isUsable(): boolean {
+    const now = this.now();
+    return now < this.expiresAt && now - this.validatedAt < VALIDATION_INTERVAL;
   }
 
   private assertIdentity(identity: Identity, expected?: Identity): void {
@@ -78,6 +84,7 @@ export class AuthSession {
   private async forget(): Promise<void> {
     this.active = null;
     this.validatedAt = -Infinity;
+    this.expiresAt = -Infinity;
     await this.store.clear();
   }
 
@@ -88,6 +95,7 @@ export class AuthSession {
     await this.store.save(next);
     this.active = next;
     this.validatedAt = this.now();
+    this.expiresAt = this.validatedAt + identity.expiresIn * 1000;
     this.unavailable = false;
   }
 
@@ -170,6 +178,7 @@ export class AuthSession {
       await this.store.save({ ...previous, identity });
       this.active = { ...previous, identity };
       this.validatedAt = this.now();
+      this.expiresAt = this.validatedAt + identity.expiresIn * 1000;
       this.unavailable = false;
     } catch (error) {
       // A revoked session must not silently resurrect with a refresh token.
@@ -186,7 +195,18 @@ export class AuthSession {
   /** Call on startup and at least every minute from a lifecycle-owned timer. */
   maintain(): Promise<AuthView> {
     return this.serial(async () => {
-      if (this.active && this.now() - this.validatedAt >= VALIDATION_INTERVAL) {
+      if (this.active && this.now() >= this.expiresAt && Number.isFinite(this.expiresAt)) {
+        // Expiration was observed from a validated provider response, not an
+        // arbitrary 401. Rotate once; do not resurrect a revoked session.
+        const previous = this.active;
+        this.validatedAt = -Infinity;
+        try {
+          await this.accept(await this.oauth.refresh(previous.tokens.refresh), previous.identity);
+        } catch (error) {
+          await this.forget();
+          throw error;
+        }
+      } else if (this.active && this.now() - this.validatedAt >= VALIDATION_INTERVAL) {
         await this.validateActive();
       }
       return this.view();
@@ -203,6 +223,10 @@ export class AuthSession {
       const previous = this.active;
       if (!previous) throw new OAuthError('unauthorized');
       if (previous.tokens.access !== rejectedAccess) return;
+      if (this.now() < this.expiresAt) {
+        await this.forget();
+        throw new OAuthError('unauthorized');
+      }
       this.validatedAt = -Infinity;
       try {
         const tokens = await this.oauth.refresh(previous.tokens.refresh);
@@ -218,7 +242,7 @@ export class AuthSession {
 
   /** Main-process only. Never return in a DTO or log. */
   accessToken(): string {
-    if (!this.active || this.now() - this.validatedAt >= VALIDATION_INTERVAL) {
+    if (!this.active || !this.isUsable()) {
       throw new OAuthError('unauthorized');
     }
     return this.active.tokens.access;
