@@ -57,6 +57,8 @@ _Last updated: 2026-12-02 by chatgpt (QR-017/018 review and Windows draft PRs)_
 
 - QR-017 at 1079a09: scoped credentials, monotonic clock, per-run stable event IDs and socket backpressure implemented; explicit seek-to-finish reveal still needs owner confirmation/first-live guard. QR-018 at bb5a08f: actual NOVA bridge contract checked, architecture sound; residual queue lifecycle, global silence and plaintext credential fallback review findings in #19. 245 tests reported by Claude, not independently rerun. Draft PRs #35/#36 target develop for CI only. No official authorization; QR-005 publication proof and QR-006 verifier remain pending.
 
+- QR-021 build support: owner requested a QR-018 Windows installer. ChatGPT claims a temporary CI-only lockfile repair branch `feature/chatgpt/QR-021-windows-nova-preview`, based on bb5a08f. Owner retains hardware/voice smoke-test responsibility. No changes to Claude branches, no merge, no official use.
+
 ## READY task details
 
 ### QR-002 — Cross-review of QR-001
