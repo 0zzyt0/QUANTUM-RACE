@@ -19,7 +19,13 @@ Two packages, both read-only with respect to the result:
    - **The winner is an input.** It is the only ship whose progress reaches 1 (exactly at `finishMs`); all others end below it, finalists rank 2–5, everyone else is eliminated before the final phase. The winner is never eliminated.
    - Tickets only change cosmetics (boost charges, energy, trail glow) and soften which non-winners appear as finalists. They never change the winner. A one-ticket winner against heavier rivals sets `impossibleJump`.
    - Input order does not matter (participants are sorted by ASCII name). Same input → byte-identical plan.
-   - `assertPlanConsistent(plan, officialWinner)` is the gate every renderer applies before playing.
+   - `assertPlanConsistent(plan, expected)` is the gate every renderer applies before playing (`RaceView.load` requires `expected`). `expected` = the official winner plus, for official playback, the locked roster with weights. It rejects (after ChatGPT's review, Issue #17):
+     - header: unknown version or scenario, bad seed or duration, wrong keyframe step, a different winner;
+     - phases: missing, reordered or non-contiguous, a finish outside the final phase;
+     - values: non-finite or out-of-range progress, storm, lanes, hues or energy; ships moving backwards; plans above 10 000 ships, 3 000 000 keyframes or 20 000 events;
+     - roster: different from the official list, altered weights, chances or totals;
+     - finish: duplicate finalists, inconsistent ranks, a finishing order that contradicts the final positions, an eliminated winner, any other ship reaching the gate, a wrong impossible-jump flag;
+     - events: unknown types or ships, out-of-order or out-of-range times, events after the finish, a `winner_revealed` count other than exactly one, or a reveal with the wrong ship, time or data.
    - Cosmetic randomness uses the existing seeded xoshiro128** PRNG (ADR-0003 allows it only for demo/cosmetic use).
 
 2. **`@quantum-race/race-renderer`** (Three.js, no React). `RaceView` plays a plan: procedural original ships (instanced), asteroid field, solar-plasma sun and storm wall (original GLSL), Quantum Jump Gate, particle trails/sparks/explosions, bloom, an automatic camera director with manual override, name tags, slow motion around the finish, reduced-motion mode and three quality levels. It holds no randomness that can affect anything but visuals. Seeking, pausing, restarting or rebuilding the view replays the same plan. It is shared by the desktop Race Director now and by the OBS overlay later (QR-017).

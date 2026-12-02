@@ -100,7 +100,7 @@ export function RaceDirector() {
     viewRef.current = view;
     const current = raceRef.current;
     if (current) {
-      view.load(current.plan, current.dto.input.winnerName);
+      view.load(current.plan, current.dto.input);
       view.seek(timeRef.current);
     }
     return () => {
@@ -119,7 +119,7 @@ export function RaceDirector() {
   const load = (dto: RaceStartDto, ms = duration) => {
     const plan = planRace({ ...dto.input, durationMs: ms });
     const loaded: LoadedRace = { dto, plan, replay: wasPlayed(dto) };
-    viewRef.current?.load(plan, dto.input.winnerName);
+    viewRef.current?.load(plan, dto.input);
     viewRef.current?.setCameraMode('auto');
     timeRef.current = 0;
     raceRef.current = loaded;

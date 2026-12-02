@@ -347,7 +347,15 @@ describe('QR-016 the race reads the official result and nothing else', () => {
     expect(svc.officialRaceInput(db)).toEqual(race); // stable across calls / restarts
     // The plan built from it always ends with the official winner.
     const plan = planRace(race.input);
-    expect(() => assertPlanConsistent(plan, result.winnerName)).not.toThrow();
+    expect(() =>
+      assertPlanConsistent(plan, {
+        winnerName: result.winnerName,
+        participants: result.envelope.participants.map((p) => ({
+          name: p.name,
+          weight: Number(p.weight),
+        })),
+      }),
+    ).not.toThrow();
     expect(plan.finalists[0]).toBe(result.winnerName);
     // Demo previews are refused on the production database.
     expect(() =>

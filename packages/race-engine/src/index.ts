@@ -9,4 +9,10 @@ export {
   STEP_MS,
 } from './plan.js';
 export * from './sample.js';
-export { assertPlanConsistent } from './validate.js';
+export {
+  assertPlanConsistent,
+  RacePlanError,
+  MAX_PLAN_KEYFRAMES,
+  MAX_PLAN_EVENTS,
+  type ExpectedResult,
+} from './validate.js';

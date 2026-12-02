@@ -11,6 +11,7 @@ import {
   phaseProgress,
   progressAt,
   stormAt,
+  type ExpectedResult,
   type PhaseId,
   type RacePlan,
   type ShipPlan,
@@ -208,9 +209,13 @@ export class RaceView {
 
   // ---------------------------------------------------------------- public API
 
-  /** Load a plan. Throws if it is inconsistent or names a different winner. */
-  load(plan: RacePlan, officialWinner?: string): void {
-    assertPlanConsistent(plan, officialWinner);
+  /**
+   * Load a plan. `expected` is the trusted result (winner and, for official
+   * playback, the locked roster with weights); the plan is refused if it does
+   * not reproduce it exactly.
+   */
+  load(plan: RacePlan, expected: ExpectedResult): void {
+    assertPlanConsistent(plan, expected);
     this.clearWorld();
     this.plan = plan;
     this.t = 0;

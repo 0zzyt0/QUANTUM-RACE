@@ -251,7 +251,7 @@ export function planRace(input: RaceInput): RacePlan {
       displayName: pilot.displayName || pilot.name,
       weight: pilot.weight,
       chance: { weight: pilot.weight, total: totalWeight },
-      hue: Math.round((slot * 137.508) % 360),
+      hue: Math.round((slot * 137.508) % 360) % 360,
       lane: { x: round5(radius * Math.cos(angle)), y: round5(radius * Math.sin(angle)) },
       boostCharges,
       energy: round5(0.15 + 0.85 * Math.sqrt(pilot.weight / maxWeight)),

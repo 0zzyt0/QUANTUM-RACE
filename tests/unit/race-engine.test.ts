@@ -4,6 +4,8 @@ import {
   formatChance,
   planRace,
   progressAt,
+  MAX_DURATION_MS,
+  MAX_PARTICIPANTS,
   RaceInputError,
   standingsAt,
   type RacePilot,
@@ -183,15 +185,166 @@ describe('race engine: refuses invalid input and tampered plans', () => {
     for (const input of bad) expect(() => planRace(input)).toThrow(RaceInputError);
   });
 
-  it('a renderer rejects plans whose winner differs from the official result or was edited', () => {
-    const fresh = () => plan([5, 5, 5], 2) as RacePlan;
-    expect(() => assertPlanConsistent(fresh(), 'pilot3')).toThrow(/official/);
-    const swapped = fresh();
-    swapped.ships.find((s) => s.name === 'pilot1')!.progress.splice(-1, 1, 1);
-    expect(() => assertPlanConsistent(swapped)).toThrow(/reaches the gate/);
-    const killed = fresh();
-    killed.ships.find((s) => s.name === 'pilot2')!.eliminatedAtMs = 1000;
-    expect(() => assertPlanConsistent(killed)).toThrow(/eliminated/);
+  it('requires the expected official winner', () => {
+    const p = plan([5, 5, 5], 2);
+    expect(() => assertPlanConsistent(p, '')).toThrow(/expected winner/);
+    expect(() => assertPlanConsistent(p, undefined as unknown as string)).toThrow(
+      /expected winner/,
+    );
+    expect(() => assertPlanConsistent(p, 'pilot3')).toThrow(/official result/);
+  });
+});
+
+describe('race engine: corrupted plans are refused (QR-016 review)', () => {
+  const official = fleet([40, 25, 15, 9, 1, 30, 12, 7, 3, 2]);
+  const expected = {
+    winnerName: 'pilot5',
+    participants: official.map(({ name, weight }) => ({ name, weight })),
+  };
+  const genuine = () => planRace({ participants: official, winnerName: 'pilot5', seed: 123 });
+  const ship = (p: RacePlan, name: string) => p.ships.find((s) => s.name === name)!;
+  const reveal = (p: RacePlan) => p.events.find((e) => e.type === 'winner_revealed')!;
+  const steps = (p: RacePlan) => p.storm.length - 1;
+
+  it('accepts the genuine plan with the full official roster', () => {
+    expect(() => assertPlanConsistent(genuine(), expected)).not.toThrow();
+  });
+
+  const cases: Array<[string, (p: RacePlan) => void, RegExp]> = [
+    ['winner swapped in the header', (p) => void (p.winnerName = 'pilot1'), /official result/],
+    ['unknown version', (p) => void ((p as { version: string }).version = 'QR-RACE-V0'), /version/],
+    ['seed out of range', (p) => void (p.seed = -1), /seed/],
+    ['duration beyond the maximum', (p) => void (p.durationMs = MAX_DURATION_MS + 1), /duration/],
+    ['phase boundary gap', (p) => void (p.phases[3]!.startMs += 1), /bounds/],
+    ['phases reordered', (p) => void p.phases.reverse(), /phase 0/],
+    [
+      'finish outside the final phase',
+      (p) => void (p.finishMs = p.phases[6]!.startMs),
+      /final phase|mismatch/,
+    ],
+    ['NaN progress', (p) => void (ship(p, 'pilot1').progress[5] = Number.NaN), /invalid progress/],
+    [
+      'progress above 1',
+      (p) => void (ship(p, 'pilot1').progress[3] = 1.5),
+      /invalid progress|backwards/,
+    ],
+    ['infinite storm', (p) => void (p.storm[4] = Number.POSITIVE_INFINITY), /storm/],
+    ['truncated keyframes', (p) => void ship(p, 'pilot2').progress.pop(), /keyframe count/],
+    ['ship removed', (p) => void p.ships.splice(1, 1), /total weight|roster/],
+    [
+      'tickets altered with consistent totals',
+      (p) => {
+        const s = ship(p, 'pilot1');
+        s.weight += 1;
+        p.totalWeight += 1;
+        for (const x of p.ships) x.chance = { weight: x.weight, total: p.totalWeight };
+      },
+      /differ from the official list/,
+    ],
+    ['chance tampered', (p) => void (ship(p, 'pilot3').chance.weight = 99), /chance mismatch/],
+    ['duplicate finalists', (p) => void (p.finalists[2] = p.finalists[1]!), /duplicate finalists/],
+    [
+      'finish ranks swapped',
+      (p) => {
+        const a = ship(p, p.finalists[1]!);
+        const b = ship(p, p.finalists[2]!);
+        [a.finishRank, b.finishRank] = [b.finishRank, a.finishRank];
+      },
+      /rank/,
+    ],
+    [
+      'finishing order contradicts positions',
+      (p) => {
+        const a = ship(p, p.finalists[1]!);
+        const b = ship(p, p.finalists[2]!);
+        [p.finalists[1], p.finalists[2]] = [p.finalists[2]!, p.finalists[1]!];
+        [a.finishRank, b.finishRank] = [b.finishRank, a.finishRank];
+      },
+      /finishing order/,
+    ],
+    [
+      'winner eliminated',
+      (p) => {
+        const w = ship(p, 'pilot5');
+        w.eliminatedAtMs = p.finishMs - 2000;
+        w.eliminationCause = 'storm';
+        w.finishRank = null;
+      },
+      /winner cannot be eliminated/,
+    ],
+    [
+      'another ship reaches the gate',
+      (p) => void (ship(p, p.finalists[1]!).progress[steps(p)] = 1),
+      /reaches the gate/,
+    ],
+    [
+      'impossible-jump flag flipped',
+      (p) => void (p.impossibleJump = !p.impossibleJump),
+      /impossibleJump/,
+    ],
+    [
+      'winner event removed',
+      (p) => void (p.events = p.events.filter((e) => e.type !== 'winner_revealed')),
+      /exactly one/,
+    ],
+    [
+      'second winner event',
+      (p) => void p.events.splice(p.events.indexOf(reveal(p)) + 1, 0, { ...reveal(p) }),
+      /exactly one/,
+    ],
+    ['winner event names another ship', (p) => void (reveal(p).ship = 'pilot1'), /wrong ship/],
+    ['winner event early', (p) => void (reveal(p).t = p.finishMs - 500), /wrong time|time order/],
+    [
+      'winner event data altered',
+      (p) => void (reveal(p).data = { tickets: 40, total: p.totalWeight }),
+      /data mismatch/,
+    ],
+    [
+      'event names an unknown ship',
+      (p) => void (p.events.find((e) => e.ship)!.ship = 'ghost'),
+      /unknown ship/,
+    ],
+    [
+      'unknown event type',
+      (p) => void ((p.events[2] as { type: string }).type = 'teleport'),
+      /unknown event type/,
+    ],
+    [
+      'event after the race',
+      (p) => void (p.events[p.events.length - 1]!.t = p.durationMs + 1),
+      /outside the race/,
+    ],
+    [
+      'events out of order',
+      (p) => {
+        const i = p.events.findIndex((e, k) => k > 0 && e.t > p.events[k - 1]!.t);
+        [p.events[i - 1], p.events[i]] = [p.events[i]!, p.events[i - 1]!];
+      },
+      /time order/,
+    ],
+    [
+      'fleet larger than allowed',
+      (p) => void (p.ships = Array(MAX_PARTICIPANTS + 1).fill(p.ships[0])),
+      /fleet size/,
+    ],
+  ];
+
+  for (const [name, corrupt, error] of cases) {
+    it(`refuses: ${name}`, () => {
+      const p = structuredClone(genuine());
+      corrupt(p);
+      expect(() => assertPlanConsistent(p, expected)).toThrow(error);
+    });
+  }
+
+  it('refuses a self-consistent plan built for a different roster', () => {
+    const smaller = official.filter((p) => p.name !== 'pilot2');
+    const p = planRace({ participants: smaller, winnerName: 'pilot5', seed: 123 });
+    expect(() => assertPlanConsistent(p, 'pilot5')).not.toThrow();
+    expect(() => assertPlanConsistent(p, expected)).toThrow(/roster size/);
+    const reweighted = official.map((x) => (x.name === 'pilot1' ? { ...x, weight: 41 } : x));
+    const q = planRace({ participants: reweighted, winnerName: 'pilot5', seed: 123 });
+    expect(() => assertPlanConsistent(q, expected)).toThrow(/differ from the official list/);
   });
 });
 
