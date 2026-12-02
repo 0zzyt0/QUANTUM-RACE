@@ -153,6 +153,7 @@ describe('Twitch public-client OAuth (mock transport; no real account)', () => {
     s.transport
       .mockResolvedValueOnce(reply({ ...pair, access_token: 'next', refresh_token: 'rotated' }))
       .mockResolvedValueOnce(reply(identity));
+    s.advance(14400 * 1000);
     await Promise.all([
       s.auth.refreshAfterExpiry('test-access'),
       s.auth.refreshAfterExpiry('test-access'),
