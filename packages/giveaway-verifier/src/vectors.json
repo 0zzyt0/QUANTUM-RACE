@@ -1,9 +1,7 @@
 [
   {
     "drawId": "vector-01",
-    "weights": [
-      "1"
-    ],
+    "weights": ["1"],
     "seed": "1",
     "commitment": "ec4916dd28fc4c10d78e287ca5d9cc51ee1ae73cbfde08c6b37324cbfaac8bc5",
     "snapshotHash": "9c0a6ae53f5466d00578cd70ee2c8281b6997662fbbd233718a04a3a5dffcd17",
@@ -13,10 +11,7 @@
   },
   {
     "drawId": "vector-02",
-    "weights": [
-      "99",
-      "1"
-    ],
+    "weights": ["99", "1"],
     "seed": "58",
     "commitment": "e3f66227e36644d1e5cf34802868a8b22709e823709dea17469b066ae32f9221",
     "snapshotHash": "49bca2a971dbf67c9e656dcace89a4749708b31f56898e1d7aef7daec61a46f3",
@@ -26,10 +21,7 @@
   },
   {
     "drawId": "vector-03",
-    "weights": [
-      "1",
-      "1"
-    ],
+    "weights": ["1", "1"],
     "seed": "3",
     "commitment": "d9147961436944f43cd99d28b2bbddbf452ef872b30c8279e255e7daafc7f946",
     "snapshotHash": "102798c6e99cae0d3414668c7ad979edc2864b5f6828924ec75c6b540550ab0a",
@@ -39,11 +31,7 @@
   },
   {
     "drawId": "vector-04",
-    "weights": [
-      "1",
-      "3",
-      "6"
-    ],
+    "weights": ["1", "3", "6"],
     "seed": "6",
     "commitment": "d1ec675902ef1633427ca360b290b0b3045a0d9058ddb5e648b4c3c3224c5c68",
     "snapshotHash": "7d59e000a2ebc800ca31f8171c47b582ab442de9faafbaaad47c65e71ea3d758",
@@ -53,10 +41,7 @@
   },
   {
     "drawId": "vector-05",
-    "weights": [
-      "4294967296",
-      "1"
-    ],
+    "weights": ["4294967296", "1"],
     "seed": "5",
     "commitment": "96de8fc8c256fa1e1556d41af431cace7dca68707c78dd88c3acab8b17164c47",
     "snapshotHash": "4716b0d9210c95e93f997f5df0dfd3d0fad447a440eb92f2c7913e9e27ab5ad4",
@@ -66,10 +51,7 @@
   },
   {
     "drawId": "vector-06",
-    "weights": [
-      "1",
-      "4294967296"
-    ],
+    "weights": ["1", "4294967296"],
     "seed": "6",
     "commitment": "d1ec675902ef1633427ca360b290b0b3045a0d9058ddb5e648b4c3c3224c5c68",
     "snapshotHash": "a945d5e8d6439e8ee400c2a3c2ace52baf04d281cd1d615eb1d3676fa5ab8fc9",
@@ -79,11 +61,7 @@
   },
   {
     "drawId": "vector-07",
-    "weights": [
-      "2",
-      "2",
-      "2"
-    ],
+    "weights": ["2", "2", "2"],
     "seed": "7",
     "commitment": "48428bdb7ddd829410d6bbb924fdeb3a3d7e88c2577bffae073b990c6f061d08",
     "snapshotHash": "dbbac8f0919f9aed84bf81a539f2da4e09a8d21efd70af52a0b00149a1cd704c",
@@ -93,10 +71,7 @@
   },
   {
     "drawId": "vector-08",
-    "weights": [
-      "999",
-      "1"
-    ],
+    "weights": ["999", "1"],
     "seed": "2311",
     "commitment": "5d8b3530bcedbcf014eb9e969f5f112450cf6be46b7581bdd0119899c4d693fd",
     "snapshotHash": "84916523cc85027e2d766d8149fae68ee5dcad40b59e6f8b907d776b17a446b6",
@@ -106,12 +81,7 @@
   },
   {
     "drawId": "vector-09",
-    "weights": [
-      "1",
-      "1",
-      "1",
-      "1"
-    ],
+    "weights": ["1", "1", "1", "1"],
     "seed": "9",
     "commitment": "887bf140ce0b6a497ed8db5c7498a45454f0b2bd644b0313f7a82acc084d0027",
     "snapshotHash": "5f4fc7eb1264bcdeb28936f188449c7fe34062bf2cafb9ec2ec227642e383e13",
@@ -121,10 +91,7 @@
   },
   {
     "drawId": "vector-10",
-    "weights": [
-      "9223372036854775806",
-      "1"
-    ],
+    "weights": ["9223372036854775806", "1"],
     "seed": "10",
     "commitment": "81b04ae4944e1704a65bc3a57b6fc3b06a6b923e3c558d611f6a854b5539ec13",
     "snapshotHash": "4c584aab35caf83aa4ceb796471293cd13712f38acf6b519ce9173b6aed960af",
