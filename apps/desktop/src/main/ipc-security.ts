@@ -56,6 +56,10 @@ export function isTrustedSender(facts: SenderFacts, expected: ExpectedRenderer):
  */
 export const SENSITIVE_METHODS: ReadonlySet<IpcMethod> = new Set<IpcMethod>([
   'app.setMode',
+  'twitch.configure',
+  'twitch.start',
+  'twitch.disconnect',
+  'twitch.reset',
   'season.open',
   'season.lock',
   'season.cancel',
