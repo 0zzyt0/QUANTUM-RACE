@@ -39,6 +39,9 @@ import {
 import * as svc from './services.js';
 import { OverlayRuntime } from './overlay.js';
 import { NovaRuntime } from './nova.js';
+import { TwitchRuntime } from './twitch.js';
+import type { Role } from '@quantum-race/twitch-sdk';
+import type { TwitchConfigDto } from '../shared/ipc.js';
 
 // ---------------------------------------------------------------------------
 // Data location & mode (production vs isolated demo database)
@@ -46,6 +49,7 @@ import { NovaRuntime } from './nova.js';
 
 const dataDir = process.env.QR_DATA_DIR || join(app.getPath('userData'), 'data');
 const modeFile = join(dataDir, 'mode.json');
+const twitch = new TwitchRuntime(dataDir);
 const dbFile = (mode: DataEnvironment) =>
   join(dataDir, mode === 'demo' ? 'quantum-race.demo.sqlite' : 'quantum-race.sqlite');
 
@@ -143,6 +147,18 @@ function novaTr(voice: 'es' | 'en', key: string): string {
 
 function confirmationText(method: IpcMethod, p: Record<string, unknown>): string {
   switch (method) {
+    case 'twitch.configure':
+      return tr('twitch.confirmConfig', {
+        clientId: String(p.clientId),
+        bot: String(p.botLogin),
+      });
+    case 'twitch.start':
+    case 'twitch.disconnect':
+      return tr(`twitch.confirm.${method === 'twitch.start' ? 'start' : 'disconnect'}`, {
+        role: tr(`twitch.role.${String(p.role)}`),
+      });
+    case 'twitch.reset':
+      return tr('twitch.confirm.reset');
     case 'app.setMode':
       return tr('confirm.setMode', {
         mode: tr(`status.mode.${p.mode === 'demo' ? 'demo' : 'production'}`),
@@ -249,6 +265,13 @@ const handlers: { [M in IpcMethod]: Handler } = {
     return { lang };
   },
   'dashboard.get': () => svc.getDashboard(db(), Date.now()),
+  'twitch.info': () => twitch.info(),
+  'twitch.configure': (p: TwitchConfigDto) => twitch.configure(p),
+  'twitch.start': (p: { role: Role }) => twitch.start(p.role),
+  'twitch.activate': (p: { role: Role }) => twitch.openActivation(p.role),
+  'twitch.cancel': (p: { role: Role }) => twitch.cancel(p.role),
+  'twitch.disconnect': (p: { role: Role }) => twitch.disconnect(p.role),
+  'twitch.reset': () => twitch.reset(),
   'viewers.list': (p: { search: string; limit: number; offset: number }) =>
     svc.listViewers(db(), p.search, p.limit, p.offset),
   'qp.adjust': (p: {
@@ -400,7 +423,9 @@ function registerIpc() {
             error: { code: 'INVALID_ARGUMENT', message: e.issues[0]?.message ?? 'invalid' },
           };
         if (isDomainError(e)) return { ok: false, error: { code: e.code, message: e.message } };
-        console.error(`[ipc] ${m} failed`, e);
+        // OAuth/credential errors must never log raw provider or vault objects.
+        if (m.startsWith('twitch.')) console.error('[ipc] Twitch operation failed');
+        else console.error(`[ipc] ${m} failed`, e);
         return { ok: false, error: { code: 'INTERNAL', message: 'internal error' } };
       }
     },
@@ -474,12 +499,15 @@ app.whenReady().then(async () => {
     lang,
   );
   novaRuntime.start();
+  await twitch.initialize();
   registerIpc();
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
+
+app.on('before-quit', () => twitch.stop());
 
 app.on('window-all-closed', () => {
   novaRuntime?.stop();
