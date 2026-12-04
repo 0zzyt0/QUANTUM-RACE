@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-04 by chatgpt (QR-010 Twitch connection preview)_
+_Last updated: 2026-12-04 by chatgpt (QR-010 core CI green; QR-011 claimed)_
 
 ## Board
 
@@ -21,7 +21,7 @@ _Last updated: 2026-12-04 by chatgpt (QR-010 Twitch connection preview)_
 | QR-008 | Statistical test suite (chi-square / binomial, 99:1, 999:1, many participants, huge totals)                       | 3     | P1       | REVIEW_REQUIRED | chatgpt | QR-005               | `feature/chatgpt/QR-008-statistical-tests` / #39 | #9 |
 | QR-009 | Season states DRAW_COMMITTED → COMPLETED, crash recovery, prize manager basics                                    | 3     | P1       | BACKLOG         | (proposed: claude)  | QR-005               | —                                          | #10 |
 | QR-010 | Twitch OAuth Device Code Flow + token storage via Electron `safeStorage`                                          | 4     | P0       | IN_PROGRESS | chatgpt | QR-001               | `feature/chatgpt/QR-010-twitch-auth` / #41 | #11 |
-| QR-011 | EventSub WebSocket: stream online/offline, subs, gifts, chat messages; dedup by message id                        | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-010               | —                                          | #12 |
+| QR-011 | EventSub WebSocket: stream online/offline, subs, gifts, chat messages; dedup by message id                        | 4     | P0       | CLAIMED | chatgpt | QR-010               | `feature/chatgpt/QR-011-eventsub` | #12 |
 | QR-012 | Chat commands (`!qp`, `!tickets`, `!reclamar`, `!chance`, …) with cooldowns and localized replies via bot account | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-011               | —                                          | #13 |
 | QR-013 | Presence tracking via Get Chatters snapshots (estimated eligible presence)                                        | 4     | P0       | BACKLOG         | (proposed: claude)  | QR-010               | —                                          | #14 |
 | QR-014 | Security review: Electron hardening, IPC surface, local API threat model                                          | 1–4   | P1       | REVIEW_REQUIRED | chatgpt | QR-001               | `feature/chatgpt/QR-014-security-review` / #40 | #15 |
@@ -72,6 +72,8 @@ _Last updated: 2026-12-04 by chatgpt (QR-010 Twitch connection preview)_
 - QR-010: draft PR #41 adds Twitch public-client device grant transport, role scopes, serialized sessions, expiry and hourly validation contract, secureStorage vault adapter and mock tests. Desktop lifecycle/IPC/UI, identity binding and real authorization remain pending. Handoff: https://github.com/0zzyt0/QUANTUM-RACE/blob/feature/chatgpt/QR-010-twitch-auth/docs/handoff/2026-12-02-chatgpt-QR-010.md . QR-014 CI passed; no production authorization, no merge. Owner keeps PR #37 preview.
 
 - QR-010 (2026-12-04): original core PR #41 lint error in vault: first attempt e50489e still failed preserve-caught-error; revised fix c99d34e retains the filesystem cause in main and is pending CI. Integrated preview draft PR #42 on `feature/chatgpt/QR-010-twitch-preview`, based on QR-014 a46974f, preserves race/OBS/NOVA. ES/EN connection page, main-process lifecycle, expected broadcaster 0zzyt0 and separate bot, secure credentials, validated IPC/native confirmation. Latest preview head 0470c80; CI run 47354437629 is in progress (Typecheck at last observation). Earlier preview run 47354313580 was cancelled by the newer commit. Live authorization and runtime acceptance pending. See [handoff](https://github.com/0zzyt0/QUANTUM-RACE/blob/feature/chatgpt/QR-010-twitch-preview/docs/handoff/2026-12-04-chatgpt-QR-010-preview.md). No events, chat, automatic QP or official draws. QR-010 stays IN_PROGRESS.
+
+- QR-010 core PR #41 CI 47354430820 passed on Linux/Windows at c99d34e. Integrated PR #42 CI 47354437629 passed typecheck/lint but failed one formatting check in ipc.ts; exact formatter diff applied at 795f242. QR-011 claimed by ChatGPT while Claude unavailable; develop remains unintegrated, so use the fixed cinematic preview as dependency base. EventSub transport and parser only, no automatic rewards until durable event receipts and economy validation.
 
 ## READY task details
 
