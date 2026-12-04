@@ -113,7 +113,7 @@ export class TwitchRuntime {
   }
 
   info(): TwitchInfoDto {
-    const describe = (role: Role) => {
+    const describe = (role: Role): TwitchInfoDto['bot'] => {
       const view = this.sessions?.[role].view();
       if (view?.state === 'connected') {
         return {
