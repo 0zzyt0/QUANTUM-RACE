@@ -7,7 +7,6 @@ import { twitchConfigSchema, type TwitchConfigDto, type TwitchInfoDto } from '..
 import { TwitchVault } from './twitch-vault.js';
 
 const ROLES = ['broadcaster', 'bot'] as const;
-const ACTIVATE = 'https://www.twitch.tv/activate';
 const OWNER_CHANNEL = '0zzyt0';
 
 /** OAuth only. No chat, EventSub, rewards, or giveaway mutations in QR-010. */
@@ -91,7 +90,7 @@ export class TwitchRuntime {
         if (maintain) this.lastMaintain = performance.now();
         for (const role of ROLES) {
           const s = this.sessions![role];
-          if (s.view().state === 'pending') {
+          if (s.hasPending()) {
             await this.attempt(role, () => s.poll());
           } else if (maintain) {
             // Keep the last meaningful error when no active session exists.
@@ -165,9 +164,10 @@ export class TwitchRuntime {
     return this.serial(async () => {
       if (!this.sessions) throw new Error('Twitch configuration required');
       const started = await this.attempt(role, () => this.sessions![role].start());
-      if (started && this.sessions[role].view().state === 'pending') {
-        // Never open a URL received from an untrusted provider response or IPC.
-        await shell.openExternal(ACTIVATE).catch(() => undefined);
+      const view = this.sessions[role].view();
+      if (started && view.state === 'pending') {
+        // The SDK constructs the fixed Twitch URL from a validated public code.
+        await shell.openExternal(view.url).catch(() => undefined);
       }
       return this.info();
     });
@@ -175,7 +175,8 @@ export class TwitchRuntime {
 
   openActivation(role: Role): Promise<TwitchInfoDto> {
     return this.serial(async () => {
-      if (this.sessions?.[role].view().state === 'pending') await shell.openExternal(ACTIVATE);
+      const view = this.sessions?.[role].view();
+      if (view?.state === 'pending') await shell.openExternal(view.url);
       return this.info();
     });
   }
