@@ -53,6 +53,10 @@ export class AuthSession {
     return next;
   }
 
+  hasPending(): boolean {
+    return this.pending !== null;
+  }
+
   view(): AuthView {
     if (this.pending && this.now() < this.pending.deadline) {
       return {
