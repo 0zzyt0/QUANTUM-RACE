@@ -1,0 +1,99 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Search } from 'lucide-react';
+import { Panel, Empty } from '../components/Panel';
+import { useApi } from '../lib/useApi';
+import { num } from '../lib/format';
+import type { ViewerRow } from '../../../shared/ipc';
+
+const PAGE = 50;
+
+export function Viewers() {
+  const { t } = useTranslation();
+  const [search, setSearch] = useState('');
+  const [offset, setOffset] = useState(0);
+  const { data } = useApi<{ rows: ViewerRow[]; total: number }>('viewers.list', {
+    search,
+    limit: PAGE,
+    offset,
+  });
+
+  return (
+    <Panel
+      title={t('viewers.title')}
+      subtitle={data ? t('viewers.total', { count: data.total }) : undefined}
+      action={
+        <label className="relative block w-80">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" />
+          <input
+            className="qr-input pl-9"
+            placeholder={t('viewers.search')}
+            value={search}
+            maxLength={64}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setOffset(0);
+            }}
+          />
+        </label>
+      }
+    >
+      {!data || data.rows.length === 0 ? (
+        <Empty>{t('dashboard.empty')}</Empty>
+      ) : (
+        <>
+          <table className="qr-table">
+            <thead>
+              <tr>
+                <th>{t('viewers.col.pilot')}</th>
+                <th>{t('viewers.col.alias')}</th>
+                <th>{t('viewers.col.twitchId')}</th>
+                <th>{t('viewers.col.category')}</th>
+                <th className="text-right">{t('viewers.col.giveawayQp')}</th>
+                <th className="text-right">{t('viewers.col.loyaltyQp')}</th>
+                <th className="text-right">{t('viewers.col.tickets')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.rows.map((v) => (
+                <tr key={v.id}>
+                  <td className="font-medium">{v.displayName}</td>
+                  <td className="qr-num text-ink-dim">{v.alias}</td>
+                  <td className="qr-num text-ink-faint">{v.twitchUserId}</td>
+                  <td>
+                    <span
+                      className={v.category.startsWith('tier') ? 'text-violet' : 'text-ink-dim'}
+                    >
+                      {t(`viewers.category.${v.category}`)}
+                    </span>
+                  </td>
+                  <td className="qr-num text-right text-ok">{num(v.giveawayQp)}</td>
+                  <td className="qr-num text-right text-warn">{num(v.loyaltyQp)}</td>
+                  <td className="qr-num text-right text-cyan">{num(v.tickets)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="mt-4 flex justify-end gap-2">
+            <button
+              type="button"
+              className="qr-btn"
+              disabled={offset === 0}
+              onClick={() => setOffset(Math.max(0, offset - PAGE))}
+            >
+              {t('viewers.prev')}
+            </button>
+            <button
+              type="button"
+              className="qr-btn"
+              disabled={offset + PAGE >= data.total}
+              onClick={() => setOffset(offset + PAGE)}
+            >
+              {t('viewers.next')}
+            </button>
+          </div>
+        </>
+      )}
+    </Panel>
+  );
+}

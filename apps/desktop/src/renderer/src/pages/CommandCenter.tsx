@@ -1,0 +1,223 @@
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { CheckCircle2, AlertTriangle, CircleDashed, Trophy } from 'lucide-react';
+import { Panel, Stat, Empty } from '../components/Panel';
+import { DailyBarChart } from '../components/DailyBarChart';
+import { DemoPanel } from '../components/DemoPanel';
+import { useApi } from '../lib/useApi';
+import { countdown, dateTime, num, pct, TIMEZONE } from '../lib/format';
+import type { DashboardDto } from '../../../shared/ipc';
+
+function useNow(intervalMs = 30_000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), intervalMs);
+    return () => clearInterval(id);
+  }, [intervalMs]);
+  return now;
+}
+
+type HealthState = 'ok' | 'bad' | 'idle';
+
+function HealthRow({ label, state, text }: { label: string; state: HealthState; text: string }) {
+  const Icon = state === 'ok' ? CheckCircle2 : state === 'bad' ? AlertTriangle : CircleDashed;
+  const color = state === 'ok' ? 'text-ok' : state === 'bad' ? 'text-crit' : 'text-ink-faint';
+  return (
+    <li className="flex items-center gap-3 py-1.5 text-[13px]">
+      <Icon size={16} className={color} />
+      <span className="text-ink-dim">{label}</span>
+      <span className={`ml-auto ${color}`}>{text}</span>
+    </li>
+  );
+}
+
+export function CommandCenter() {
+  const { t } = useTranslation();
+  // Live dashboard: refresh every 10 s.
+  const { data } = useApi<DashboardDto>('dashboard.get', {}, { pollMs: 10_000 });
+  const now = useNow();
+
+  if (!data) return <p className="text-ink-faint">{t('app.loading')}</p>;
+  const cd = data.season ? countdown(data.season.drawAt - now) : null;
+
+  return (
+    <div className="grid grid-cols-12 gap-5">
+      <div className="col-span-12 grid grid-cols-4 gap-5">
+        <Stat
+          label={t('dashboard.participants')}
+          value={num(data.viewers)}
+          hint={
+            t('dashboard.subscribers') +
+            `: ${num(data.subscribers.tier1 + data.subscribers.tier2 + data.subscribers.tier3)}`
+          }
+        />
+        <Stat
+          label={t('dashboard.seasonTickets')}
+          value={num(data.seasonTickets)}
+          hint={t('dashboard.seasonParticipants', { count: data.seasonParticipants })}
+          accent="violet"
+        />
+        <Stat
+          label={t('dashboard.giveawayQp')}
+          value={num(data.qp.giveawayDistributed)}
+          accent="ok"
+        />
+        <Stat
+          label={t('dashboard.loyaltyQp')}
+          value={num(data.qp.loyaltyDistributed)}
+          accent="warn"
+        />
+      </div>
+
+      <Panel
+        className="col-span-8"
+        title={t('dashboard.chartTitle')}
+        subtitle={t('dashboard.chartSubtitle', { tz: TIMEZONE })}
+      >
+        <DailyBarChart data={data.dailyGiveawayQp} />
+      </Panel>
+
+      <Panel className="col-span-4" title={t('dashboard.prize')}>
+        <div className="flex items-start gap-3">
+          <Trophy className="mt-0.5 shrink-0 text-warn" size={22} />
+          <p className="text-[15px] font-semibold">
+            {data.season?.prizeSummary ?? t('dashboard.noPrize')}
+          </p>
+        </div>
+        {data.season && cd && (
+          <div className="mt-5">
+            <div className="text-[11px] uppercase tracking-[0.14em] text-ink-dim">
+              {t('dashboard.drawIn')}
+            </div>
+            <div className="qr-num qr-glow mt-1 text-[30px] font-semibold text-cyan">
+              {String(cd.d).padStart(2, '0')}d {String(cd.h).padStart(2, '0')}h{' '}
+              {String(cd.m).padStart(2, '0')}m
+            </div>
+            <div className="mt-2 text-[12px] text-ink-faint">
+              {t('dashboard.entriesClose')}: {dateTime(data.season.closesAt)}
+            </div>
+          </div>
+        )}
+        <div className="mt-5 grid grid-cols-3 gap-2">
+          {(['tier1', 'tier2', 'tier3'] as const).map((tier, i) => (
+            <div
+              key={tier}
+              className="rounded-lg border border-violet/25 bg-violet/8 px-3 py-2 text-center"
+            >
+              <div className="text-[10.5px] text-ink-dim">
+                {t('dashboard.tierShort', { n: i + 1 })}
+              </div>
+              <div className="qr-num text-[18px] font-semibold">{num(data.subscribers[tier])}</div>
+            </div>
+          ))}
+        </div>
+      </Panel>
+
+      <Panel className="col-span-5" title={t('dashboard.topPilots')}>
+        {data.topPilots.length === 0 ? (
+          <Empty>{t('dashboard.empty')}</Empty>
+        ) : (
+          <ol className="space-y-1.5">
+            {data.topPilots.map((p, i) => (
+              <li key={p.alias} className="flex items-center gap-3 text-[13.5px]">
+                <span className="qr-num w-5 text-ink-faint">{i + 1}</span>
+                <span className="truncate font-medium">{p.displayName}</span>
+                <span className="qr-num ml-auto text-ink-dim">{num(p.tickets)}</span>
+                <span className="qr-num w-20 text-right text-cyan">
+                  {t('dashboard.probability', { p: pct(p.probability) })}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </Panel>
+
+      <Panel className="col-span-4" title={t('dashboard.health')}>
+        <ul>
+          <HealthRow
+            label={t('dashboard.healthDb')}
+            state={data.health.database === 'ok' ? 'ok' : 'bad'}
+            text={t(`dashboard.${data.health.database}`)}
+          />
+          <HealthRow
+            label={t('dashboard.healthAudit')}
+            state={data.health.auditChain === 'ok' ? 'ok' : 'bad'}
+            text={data.health.auditChain === 'ok' ? t('dashboard.ok') : t('dashboard.broken')}
+          />
+          <HealthRow
+            label={t('dashboard.healthLedger')}
+            state={data.health.ledgerMismatches === 0 ? 'ok' : 'bad'}
+            text={
+              data.health.ledgerMismatches === 0
+                ? t('dashboard.ok')
+                : t('dashboard.mismatches', { count: data.health.ledgerMismatches })
+            }
+          />
+          <HealthRow
+            label={t('dashboard.healthTwitch')}
+            state="idle"
+            text={t('dashboard.notConnected')}
+          />
+          <HealthRow
+            label={t('dashboard.healthOverlay')}
+            state="idle"
+            text={t('dashboard.notConfigured')}
+          />
+        </ul>
+      </Panel>
+
+      <div className="col-span-3">
+        <DemoPanel />
+      </div>
+
+      <Panel className="col-span-4" title={t('dashboard.latestSubs')}>
+        {data.latestSubs.length === 0 ? (
+          <Empty>{t('dashboard.empty')}</Empty>
+        ) : (
+          <ul className="space-y-1.5 text-[13px]">
+            {data.latestSubs.map((s, i) => (
+              <li key={i} className="flex gap-3">
+                <span className="truncate">{s.displayName}</span>
+                <span className="ml-auto text-violet">{t(`viewers.category.${s.tier}`)}</span>
+                <span className="w-24 text-right text-ink-faint">{dateTime(s.at)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+      <Panel className="col-span-4" title={t('dashboard.latestGifts')}>
+        {data.latestGifts.length === 0 ? (
+          <Empty>{t('dashboard.empty')}</Empty>
+        ) : (
+          <ul className="space-y-1.5 text-[13px]">
+            {data.latestGifts.map((g, i) => (
+              <li key={i} className="flex gap-3">
+                <span className="truncate">{g.displayName ?? t('dashboard.anonymous')}</span>
+                <span className="qr-num ml-auto text-warn">
+                  {t('dashboard.giftedSubs', { count: g.quantity })}
+                </span>
+                <span className="w-24 text-right text-ink-faint">{dateTime(g.at)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+      <Panel className="col-span-4" title={t('dashboard.latestQuiz')}>
+        {data.latestQuiz.length === 0 ? (
+          <Empty>{t('dashboard.empty')}</Empty>
+        ) : (
+          <ul className="space-y-1.5 text-[13px]">
+            {data.latestQuiz.map((q, i) => (
+              <li key={i} className="flex gap-3">
+                <span className="truncate">{q.displayName}</span>
+                <span className="ml-auto text-ok">
+                  {t('dashboard.quizPlace', { position: q.position, tickets: q.tickets })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+    </div>
+  );
+}
