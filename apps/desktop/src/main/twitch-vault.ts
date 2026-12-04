@@ -36,10 +36,8 @@ export class TwitchVault implements CredentialStore {
       sealed = await readFile(this.path);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-      // Deliberately retain only the non-secret OS error code.
-      throw new Error('Cannot read Twitch credential store', {
-        cause: (error as NodeJS.ErrnoException).code ?? 'IO',
-      });
+      // Filesystem errors stay in main; the runtime exposes only a fixed error category.
+      throw new Error('Cannot read Twitch credential store', { cause: error });
     }
     if (!secure()) throw new Error('Secure credential storage unavailable');
     try {
