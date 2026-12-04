@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-02 by chatgpt (QR-010 OAuth core implementation)_
+_Last updated: 2026-12-04 by chatgpt (QR-010 Twitch connection preview)_
 
 ## Board
 
@@ -70,6 +70,8 @@ _Last updated: 2026-12-02 by chatgpt (QR-010 OAuth core implementation)_
 - QR-014 CI run 46858054510 passed Linux and Windows on a46974f; remains REVIEW_REQUIRED. Owner asks ChatGPT to continue during Claude pause; QR-010 transferred from proposed Claude assignment to ChatGPT. Independent branch from QR-001 foundation, no giveaway engine changes. No real Twitch authorization until owner configures a public client.
 
 - QR-010: draft PR #41 adds Twitch public-client device grant transport, role scopes, serialized sessions, expiry and hourly validation contract, secureStorage vault adapter and mock tests. Desktop lifecycle/IPC/UI, identity binding and real authorization remain pending. Handoff: https://github.com/0zzyt0/QUANTUM-RACE/blob/feature/chatgpt/QR-010-twitch-auth/docs/handoff/2026-12-02-chatgpt-QR-010.md . QR-014 CI passed; no production authorization, no merge. Owner keeps PR #37 preview.
+
+- QR-010 (2026-12-04): original core PR #41 lint error in vault corrected (e50489e). Integrated preview draft PR #42 on `feature/chatgpt/QR-010-twitch-preview`, based on QR-014 a46974f, preserves race/OBS/NOVA. ES/EN connection page, main-process lifecycle, expected broadcaster 0zzyt0 and separate bot, secure credentials, validated IPC/native confirmation. CI requested, live authorization and runtime acceptance pending. See [handoff](https://github.com/0zzyt0/QUANTUM-RACE/blob/feature/chatgpt/QR-010-twitch-preview/docs/handoff/2026-12-04-chatgpt-QR-010-preview.md). No events, chat, automatic QP or official draws. QR-010 stays IN_PROGRESS.
 
 ## READY task details
 
