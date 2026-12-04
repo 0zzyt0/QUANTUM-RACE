@@ -49,8 +49,14 @@ export type NovaSettingsDto = z.infer<typeof novaSettingsSchema>;
 
 export const twitchRoleSchema = z.enum(['broadcaster', 'bot']);
 export const twitchConfigSchema = z.object({
-  clientId: z.string().regex(/^[a-zA-Z0-9]{10,100}$/).refine((v) => !/\s/.test(v)),
-  botLogin: z.string().regex(/^[a-z0-9_]{1,25}$/).refine((v) => v !== '0zzyt0' && !/\s/.test(v)),
+  clientId: z
+    .string()
+    .regex(/^[a-zA-Z0-9]{10,100}$/)
+    .refine((v) => !/\s/.test(v)),
+  botLogin: z
+    .string()
+    .regex(/^[a-z0-9_]{1,25}$/)
+    .refine((v) => v !== '0zzyt0' && !/\s/.test(v)),
 });
 export type TwitchConfigDto = z.infer<typeof twitchConfigSchema>;
 export interface TwitchRoleDto {
