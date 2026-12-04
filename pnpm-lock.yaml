@@ -141,6 +141,9 @@ importers:
       '@quantum-race/ticket-engine':
         specifier: workspace:*
         version: link:../../packages/ticket-engine
+      '@quantum-race/twitch-sdk':
+        specifier: workspace:*
+        version: link:../../packages/twitch-sdk
       '@quantum-race/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -360,6 +363,8 @@ importers:
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@types/better-sqlite3@7.6.13)(better-sqlite3@13.2.0)
+
+  packages/twitch-sdk: {}
 
   packages/ui:
     dependencies:
