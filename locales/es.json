@@ -594,5 +594,46 @@
       "offline": "NOVA no responde en ese puerto",
       "error": "Error del puente de NOVA"
     }
+  },
+  "twitch": {
+    "title": "Centro de conexión Twitch",
+    "subtitle": "Vincula por separado tu canal y la cuenta del bot.",
+    "config": "Configuración OAuth pública",
+    "help": "Registra una aplicación de tipo Public en dev.twitch.tv/console/apps. Introduce únicamente el Client ID público, nunca el secreto de cliente. Usa una cuenta distinta para el bot.",
+    "clientId": "Client ID público",
+    "botLogin": "Nombre de usuario del bot",
+    "save": "Guardar configuración",
+    "reset": "Restablecer conexión",
+    "role": {
+      "broadcaster": "Cuenta del streamer",
+      "bot": "Cuenta del bot"
+    },
+    "state": {
+      "disconnected": "Desconectado",
+      "pending": "Esperando autorización",
+      "connected": "Autorización validada",
+      "unavailable": "Sesión no disponible"
+    },
+    "failure": {
+      "network": "Twitch no responde. Comprueba la conexión; si falla la revocación, retira el acceso en Twitch.",
+      "invalid_response": "Respuesta de Twitch no válida.",
+      "unauthorized": "La sesión ya no es válida. Vuelve a conectar.",
+      "denied": "Permisos insuficientes o cuenta incorrecta.",
+      "expired": "Código caducado. Vuelve a conectar.",
+      "storage": "No se puede utilizar el almacén seguro. Desconecta y revisa la configuración."
+    },
+    "enterCode": "Abre Twitch y escribe este código. Comprueba que has iniciado sesión con la cuenta indicada.",
+    "expires": "Caduca en {{seconds}} s",
+    "open": "Abrir Twitch",
+    "cancel": "Cancelar",
+    "connect": "Conectar",
+    "disconnect": "Desconectar",
+    "previewWarning": "Vista previa de autorización únicamente. EventSub, chat, estado del directo y recompensas automáticas todavía no están activos. No usar para sorteos oficiales. Si la revocación remota falla, elimina la aplicación desde los ajustes de conexiones de Twitch.",
+    "confirmConfig": "¿Guardar Client ID {{clientId}} y bot {{bot}}? Solo se aceptará el canal 0zzyt0 y esta cuenta separada.",
+    "confirm": {
+      "start": "¿Iniciar autorización de Twitch para {{role}}?",
+      "disconnect": "¿Desconectar {{role}} y revocar su acceso?",
+      "reset": "¿Borrar la configuración y las credenciales locales de Twitch? Si la revocación falla, elimínalas también desde Twitch."
+    }
   }
 }
