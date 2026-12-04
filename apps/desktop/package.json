@@ -37,6 +37,7 @@
     "@quantum-race/shared": "workspace:*",
     "@quantum-race/simulator": "workspace:*",
     "@quantum-race/ticket-engine": "workspace:*",
+    "@quantum-race/twitch-sdk": "workspace:*",
     "@quantum-race/ui": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.2.0",
