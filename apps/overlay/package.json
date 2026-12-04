@@ -1,0 +1,28 @@
+{
+  "name": "@quantum-race/overlay-app",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "type": "module",
+  "description": "OBS browser-source pages served read-only by the desktop app on 127.0.0.1.",
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@quantum-race/race-engine": "workspace:*",
+    "@quantum-race/race-renderer": "workspace:*",
+    "@quantum-race/ui": "workspace:*",
+    "i18next": "^27.2.10",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-i18next": "^18.0.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.0"
+  }
+}

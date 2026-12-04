@@ -1,0 +1,86 @@
+import { desc, eq } from 'drizzle-orm';
+import {
+  DEFAULT_ECONOMY_CONFIG,
+  economyConfigSchema,
+  type EconomyConfig,
+} from '@quantum-race/shared';
+import type { Db } from './connection.js';
+import { applicationSettings, rewardRules } from './schema.js';
+import { writeAudit } from './audit.js';
+
+export function getSetting<T>(db: Db, key: string): T | undefined {
+  const row = db.select().from(applicationSettings).where(eq(applicationSettings.key, key)).get();
+  return row ? (JSON.parse(row.valueJson) as T) : undefined;
+}
+
+export function setSetting(db: Db, key: string, value: unknown, at: number): void {
+  db.insert(applicationSettings)
+    .values({ key, valueJson: JSON.stringify(value), updatedAt: at })
+    .onConflictDoUpdate({
+      target: applicationSettings.key,
+      set: { valueJson: JSON.stringify(value), updatedAt: at },
+    })
+    .run();
+}
+
+/** Active (latest) reward rules. Seeds the defaults on first use. */
+export function getActiveConfig(db: Db, at: number = Date.now()): EconomyConfig {
+  const row = db.select().from(rewardRules).orderBy(desc(rewardRules.version)).limit(1).get();
+  if (row) return economyConfigSchema.parse(JSON.parse(row.configJson));
+  db.insert(rewardRules)
+    .values({
+      version: DEFAULT_ECONOMY_CONFIG.version,
+      configJson: JSON.stringify(DEFAULT_ECONOMY_CONFIG),
+      createdAt: at,
+      createdBy: 'system',
+    })
+    .run();
+  return DEFAULT_ECONOMY_CONFIG;
+}
+
+/**
+ * Save a NEW version of the reward rules (old versions are kept so every past
+ * transaction can be explained by the rule version it references).
+ */
+export function saveConfig(
+  db: Db,
+  next: Omit<EconomyConfig, 'version'>,
+  actor: string,
+  at: number = Date.now(),
+  /** Extra audit detail, e.g. the confirmed before/after change list (QR-031). */
+  auditDetail: Record<string, unknown> = {},
+): EconomyConfig {
+  return db.transaction((tx) => {
+    const current = getActiveConfig(tx as unknown as Db, at);
+    const config = economyConfigSchema.parse({ ...next, version: current.version + 1 });
+    tx.insert(rewardRules)
+      .values({
+        version: config.version,
+        configJson: JSON.stringify(config),
+        createdAt: at,
+        createdBy: actor,
+      })
+      .run();
+    const toggles: Record<string, unknown> = {};
+    if (config.tickets.loyaltyBonus.enabled !== current.tickets.loyaltyBonus.enabled) {
+      toggles.loyaltyBonusEnabled = config.tickets.loyaltyBonus.enabled;
+    }
+    if (config.quiz.subscriberShieldEnabled !== current.quiz.subscriberShieldEnabled) {
+      toggles.subscriberShieldEnabled = config.quiz.subscriberShieldEnabled;
+    }
+    writeAudit(tx as unknown as Db, {
+      action: 'reward_rules.updated',
+      actor,
+      targetType: 'reward_rules',
+      targetId: String(config.version),
+      payload: {
+        fromVersion: current.version,
+        toVersion: config.version,
+        paidAdvantageToggles: toggles,
+        ...auditDetail,
+      },
+      at,
+    });
+    return config;
+  });
+}

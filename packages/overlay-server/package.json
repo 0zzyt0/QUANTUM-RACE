@@ -1,0 +1,19 @@
+{
+  "name": "@quantum-race/overlay-server",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "type": "module",
+  "description": "Localhost read-only overlay server and the authoritative race playback session.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@quantum-race/race-engine": "workspace:*",
+    "@fastify/static": "^11.0.0",
+    "@fastify/websocket": "^11.3.0",
+    "fastify": "^5.12.0"
+  }
+}
