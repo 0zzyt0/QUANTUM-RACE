@@ -40,7 +40,7 @@ export async function createSubscription(
     const response = await transport(URL, {
       method: 'POST',
       redirect: 'error',
-      signal,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
       headers: {
         'Client-Id': clientId,
         Authorization: `Bearer ${access}`,
