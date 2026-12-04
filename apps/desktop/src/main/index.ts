@@ -480,7 +480,8 @@ function createWindow() {
 // Prevent two desktop instances from rotating the same public-client refresh token.
 const ownsInstance = app.requestSingleInstanceLock();
 if (!ownsInstance) app.quit();
-if (ownsInstance) void app.whenReady().then(async () => {
+app.whenReady().then(async () => {
+  if (!ownsInstance) return;
   lang = app.getLocale().toLowerCase().startsWith('en') ? 'en' : 'es';
   // Deny every permission request (camera, mic, notifications, …).
   // Only clipboard writes are allowed (copy manifest / chat text buttons).
@@ -502,9 +503,9 @@ if (ownsInstance) void app.whenReady().then(async () => {
     lang,
   );
   novaRuntime.start();
-  await twitch.initialize();
   registerIpc();
   createWindow();
+  void twitch.initialize();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
