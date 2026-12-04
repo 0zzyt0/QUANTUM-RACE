@@ -477,7 +477,10 @@ function createWindow() {
   return win;
 }
 
-app.whenReady().then(async () => {
+// Prevent two desktop instances from rotating the same public-client refresh token.
+const ownsInstance = app.requestSingleInstanceLock();
+if (!ownsInstance) app.quit();
+if (ownsInstance) void app.whenReady().then(async () => {
   lang = app.getLocale().toLowerCase().startsWith('en') ? 'en' : 'es';
   // Deny every permission request (camera, mic, notifications, …).
   // Only clipboard writes are allowed (copy manifest / chat text buttons).
