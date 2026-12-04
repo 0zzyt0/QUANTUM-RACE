@@ -594,5 +594,46 @@
       "offline": "NOVA is not answering on that port",
       "error": "NOVA bridge error"
     }
+  },
+  "twitch": {
+    "title": "Twitch Connection Center",
+    "subtitle": "Link your channel and bot account separately.",
+    "config": "Public OAuth configuration",
+    "help": "Register a Public app at dev.twitch.tv/console/apps. Enter only the public Client ID, never a client secret. Use a separate bot account.",
+    "clientId": "Public Client ID",
+    "botLogin": "Bot username",
+    "save": "Save configuration",
+    "reset": "Reset connection",
+    "role": {
+      "broadcaster": "Broadcaster account",
+      "bot": "Bot account"
+    },
+    "state": {
+      "disconnected": "Disconnected",
+      "pending": "Waiting for authorization",
+      "connected": "Authorization validated",
+      "unavailable": "Session unavailable"
+    },
+    "failure": {
+      "network": "Twitch is not responding. Check your connection; if revocation fails, remove access in Twitch.",
+      "invalid_response": "Invalid Twitch response.",
+      "unauthorized": "Session no longer valid. Reconnect.",
+      "denied": "Insufficient permissions or wrong account.",
+      "expired": "Code expired. Reconnect.",
+      "storage": "Secure storage unavailable. Disconnect and check configuration."
+    },
+    "enterCode": "Open Twitch and enter this code. Make sure you are signed in with the expected account.",
+    "expires": "Expires in {{seconds}} s",
+    "open": "Open Twitch",
+    "cancel": "Cancel",
+    "connect": "Connect",
+    "disconnect": "Disconnect",
+    "previewWarning": "Authorization preview only. EventSub, chat, stream status and automatic rewards are not active yet. Do not use for official draws. If remote revocation fails, remove the application in Twitch connection settings.",
+    "confirmConfig": "Save Client ID {{clientId}} and bot {{bot}}? Only channel 0zzyt0 and this separate account will be accepted.",
+    "confirm": {
+      "start": "Start Twitch authorization for {{role}}?",
+      "disconnect": "Disconnect {{role}} and revoke access?",
+      "reset": "Clear local Twitch configuration and credentials? If revocation fails, also remove access in Twitch."
+    }
   }
 }
