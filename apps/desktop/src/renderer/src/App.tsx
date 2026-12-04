@@ -13,6 +13,7 @@ import { Settings } from './pages/Settings';
 import { Giveaway } from './pages/Giveaway';
 import { Overlays } from './pages/Overlays';
 import { Nova } from './pages/Nova';
+import { Twitch } from './pages/Twitch';
 import { Placeholder } from './pages/Placeholder';
 import { NAV } from './nav';
 import { useUi, type Route } from './lib/store';
@@ -29,6 +30,8 @@ function Page({ route }: { route: Route }) {
   switch (route) {
     case 'commandCenter':
       return <CommandCenter />;
+    case 'twitch':
+      return <Twitch />;
     case 'viewers':
       return <Viewers />;
     case 'quantumPoints':
