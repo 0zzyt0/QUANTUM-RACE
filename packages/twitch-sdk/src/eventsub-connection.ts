@@ -1,9 +1,4 @@
-import {
-  EVENTSUB_URL,
-  type EventSubInbox,
-  type Frame,
-  type SubscriptionPlan,
-} from './eventsub.js';
+import { EVENTSUB_URL, type EventSubInbox, type Frame, type SubscriptionPlan } from './eventsub.js';
 import { EventSubRequestError } from './eventsub-helix.js';
 
 type Notice = Extract<Frame, { kind: 'notification' }>;
@@ -35,7 +30,14 @@ interface Connection {
   buffered: string[];
 }
 
-export type ConnectionState = 'stopped' | 'connecting' | 'subscribing' | 'online' | 'reconnecting' | 'backoff' | 'authorization_required';
+export type ConnectionState =
+  | 'stopped'
+  | 'connecting'
+  | 'subscribing'
+  | 'online'
+  | 'reconnecting'
+  | 'backoff'
+  | 'authorization_required';
 
 export interface ConnectionView {
   state: ConnectionState;
