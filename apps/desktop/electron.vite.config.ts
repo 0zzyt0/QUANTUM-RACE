@@ -9,6 +9,7 @@ const workspacePackages = [
   '@quantum-race/quantum-economy',
   '@quantum-race/ticket-engine',
   '@quantum-race/simulator',
+  '@quantum-race/twitch-sdk',
 ];
 
 export default defineConfig({
