@@ -47,6 +47,28 @@ export const novaSettingsSchema = z.object({
 });
 export type NovaSettingsDto = z.infer<typeof novaSettingsSchema>;
 
+export const twitchRoleSchema = z.enum(['broadcaster', 'bot']);
+export const twitchConfigSchema = z.object({
+  clientId: z.string().regex(/^[a-zA-Z0-9]{10,100}$/).refine((v) => !/\s/.test(v)),
+  botLogin: z.string().regex(/^[a-z0-9_]{1,25}$/).refine((v) => v !== '0zzyt0' && !/\s/.test(v)),
+});
+export type TwitchConfigDto = z.infer<typeof twitchConfigSchema>;
+export interface TwitchRoleDto {
+  state: 'disconnected' | 'pending' | 'connected' | 'unavailable';
+  login?: string;
+  scopes?: string[];
+  code?: string;
+  expiresInMs?: number;
+  error: string | null;
+}
+export interface TwitchInfoDto {
+  config: TwitchConfigDto | null;
+  configError: boolean;
+  channel: string;
+  broadcaster: TwitchRoleDto;
+  bot: TwitchRoleDto;
+}
+
 export const IPC_CHANNEL = 'qr:invoke';
 
 export const ipcRequests = {
@@ -54,6 +76,13 @@ export const ipcRequests = {
   'app.setMode': z.object({ mode: z.enum(['production', 'demo']) }),
   'app.setLanguage': z.object({ lang: z.enum(['es', 'en']) }),
   'dashboard.get': z.object({}),
+  'twitch.info': z.object({}),
+  'twitch.configure': twitchConfigSchema,
+  'twitch.start': z.object({ role: twitchRoleSchema }),
+  'twitch.activate': z.object({ role: twitchRoleSchema }),
+  'twitch.cancel': z.object({ role: twitchRoleSchema }),
+  'twitch.disconnect': z.object({ role: twitchRoleSchema }),
+  'twitch.reset': z.object({}),
   'viewers.list': z.object({
     search: z.string().max(64).default(''),
     limit: z.number().int().min(1).max(200).default(50),
