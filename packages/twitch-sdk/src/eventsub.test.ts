@@ -114,6 +114,23 @@ describe('EventSub protocol boundary', () => {
     expect(inbox.receive(frame(), 'session-2')).toEqual({ kind: 'ignored' });
   });
 
+  it('accepts only local-channel chat messages', () => {
+    const chatPlan = subscriptionPlan('bot', '123', '456')[0]!;
+    const inbox = new EventSubInbox(() => NOW);
+    inbox.register('sub-1', 'chat-session', chatPlan);
+    const chat = { chatter_user_id: '789', message_id: 'chat-1', message: { text: '!qp' } };
+    expect(
+      inbox.receive(
+        frame(chatPlan, { ...chat, source_broadcaster_user_id: '999' }),
+        'chat-session',
+      ),
+    ).toEqual({ kind: 'ignored' });
+    expect(inbox.receive(frame(chatPlan, chat), 'chat-session')).toMatchObject({
+      kind: 'notification',
+      event: { type: 'channel.chat.message', userId: '789', chatId: 'chat-1', text: '!qp' },
+    });
+  });
+
   it('rejects untrusted reconnect targets', () => {
     const valid = 'wss://eventsub.wss.twitch.tv/?token=opaque';
     expect(reconnectUrl(valid)).toBe(valid);
