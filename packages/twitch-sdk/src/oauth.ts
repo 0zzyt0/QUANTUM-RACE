@@ -153,7 +153,7 @@ export class TwitchOAuth {
       code,
       intervalMs: Math.max(5, interval) * 1000,
       expiresIn,
-      url: 'https://www.twitch.tv/activate',
+      url: 'https://www.twitch.tv/activate?public=true&device-code=' + encodeURIComponent(code),
     };
   }
 
