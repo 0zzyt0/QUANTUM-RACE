@@ -68,7 +68,7 @@ describe('Twitch public-client OAuth (mock transport; no real account)', () => {
     expect(view).toEqual({
       state: 'pending',
       code: 'ABCDEFGH',
-      url: 'https://www.twitch.tv/activate',
+      url: 'https://www.twitch.tv/activate?public=true&device-code=ABCDEFGH',
       expiresInMs: 1800000,
     });
     expect(s.transport).toHaveBeenCalledTimes(1);
