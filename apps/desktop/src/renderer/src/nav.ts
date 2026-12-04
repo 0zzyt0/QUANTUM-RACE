@@ -32,7 +32,7 @@ export interface NavItem {
 
 export const NAV: NavItem[] = [
   { route: 'commandCenter', icon: Gauge },
-  { route: 'twitch', icon: Tv, phase: 4 },
+  { route: 'twitch', icon: Tv },
   { route: 'viewers', icon: Users },
   { route: 'quantumPoints', icon: Atom },
   { route: 'tickets', icon: Ticket },
