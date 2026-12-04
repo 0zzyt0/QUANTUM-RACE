@@ -274,6 +274,16 @@ export class EventSubInbox {
     if (event.broadcaster_user_id !== registered.condition.broadcaster_user_id) {
       throw new Error('wrong channel');
     }
+    // Shared Chat can forward a message from another channel. Never treat it
+    // as a local command or presence signal in this channel.
+    if (
+      registered.type === 'channel.chat.message' &&
+      event.source_broadcaster_user_id !== null &&
+      event.source_broadcaster_user_id !== undefined &&
+      event.source_broadcaster_user_id !== registered.condition.broadcaster_user_id
+    ) {
+      return { kind: 'ignored' };
+    }
     const normalized = notification(registered.type, event);
     for (const [key, expiry] of this.seen) {
       if (expiry <= now) this.seen.delete(key);
