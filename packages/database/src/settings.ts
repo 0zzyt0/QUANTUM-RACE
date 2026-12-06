@@ -1,6 +1,7 @@
 import { desc, eq } from 'drizzle-orm';
 import {
   DEFAULT_ECONOMY_CONFIG,
+  DomainError,
   economyConfigSchema,
   type EconomyConfig,
 } from '@quantum-race/shared';
@@ -82,5 +83,59 @@ export function saveConfig(
       at,
     });
     return config;
+  });
+}
+
+/** Runtime switches are separate per isolated DB, not renderer state. */
+export interface EarningControls {
+  qp: boolean;
+  tickets: boolean;
+}
+
+export function getEarningControls(db: Db): EarningControls {
+  const value = getSetting<unknown>(db, 'earning_controls');
+  if (value === undefined) return { qp: true, tickets: true };
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    !('qp' in value) ||
+    !('tickets' in value) ||
+    typeof value.qp !== 'boolean' ||
+    typeof value.tickets !== 'boolean'
+  ) {
+    throw new DomainError('INTEGRITY_ERROR', 'invalid earning controls');
+  }
+  return { qp: value.qp, tickets: value.tickets };
+}
+
+export function assertEarningEnabled(db: Db, kind: keyof EarningControls): void {
+  if (!getEarningControls(db)[kind]) {
+    throw new DomainError('INVALID_ARGUMENT', 'EARNING_PAUSED');
+  }
+}
+
+/** Main process must confirm changes before invoking this service. */
+export function setEarningControl(
+  db: Db,
+  kind: keyof EarningControls,
+  enabled: boolean,
+  actor: string,
+  at: number,
+): EarningControls {
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    const before = getEarningControls(t);
+    if (before[kind] === enabled) return before;
+    const after = { ...before, [kind]: enabled };
+    setSetting(t, 'earning_controls', after, at);
+    writeAudit(t, {
+      action: 'earning.control_changed',
+      actor,
+      targetType: 'earning_controls',
+      targetId: kind,
+      payload: { before, after },
+      at,
+    });
+    return after;
   });
 }
