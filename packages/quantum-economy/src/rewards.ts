@@ -6,7 +6,12 @@ import {
   type SubTier,
   type ViewerCategory,
 } from '@quantum-race/shared';
-import { type Db, presenceIntervals, giftSubscriptionEvents, getEarningControls } from '@quantum-race/database';
+import {
+  type Db,
+  presenceIntervals,
+  giftSubscriptionEvents,
+  getEarningControls,
+} from '@quantum-race/database';
 import { eq } from 'drizzle-orm';
 import { recordQp, sumCredits } from './ledger.js';
 import { setSubscription, viewerCategory } from './viewers.js';
@@ -76,16 +81,20 @@ export function awardPresence(db: Db, config: EconomyConfig, input: PresenceInpu
 
     const day = localDayBounds(input.endedAt, config.timezone);
     const enabled = getEarningControls(t).qp;
-    const g = enabled ? capped(
-      minutes * config.presence.giveawayQpPerMinute,
-      sumCredits(t, input.userId, 'giveaway', 'presence', day.start, day.end),
-      config.presence.dailyGiveawayQpCap,
-    ) : 0;
-    const l = enabled ? capped(
-      minutes * config.presence.loyaltyQpPerMinute[category],
-      sumCredits(t, input.userId, 'loyalty', 'presence', day.start, day.end),
-      config.presence.dailyLoyaltyQpCap,
-    ) : 0;
+    const g = enabled
+      ? capped(
+          minutes * config.presence.giveawayQpPerMinute,
+          sumCredits(t, input.userId, 'giveaway', 'presence', day.start, day.end),
+          config.presence.dailyGiveawayQpCap,
+        )
+      : 0;
+    const l = enabled
+      ? capped(
+          minutes * config.presence.loyaltyQpPerMinute[category],
+          sumCredits(t, input.userId, 'loyalty', 'presence', day.start, day.end),
+          config.presence.dailyLoyaltyQpCap,
+        )
+      : 0;
     const base = {
       userId: input.userId,
       source: 'presence' as const,
