@@ -6,7 +6,7 @@ import {
   type SubTier,
   type ViewerCategory,
 } from '@quantum-race/shared';
-import { type Db, presenceIntervals, giftSubscriptionEvents } from '@quantum-race/database';
+import { type Db, presenceIntervals, giftSubscriptionEvents, getEarningControls } from '@quantum-race/database';
 import { eq } from 'drizzle-orm';
 import { recordQp, sumCredits } from './ledger.js';
 import { setSubscription, viewerCategory } from './viewers.js';
@@ -75,16 +75,17 @@ export function awardPresence(db: Db, config: EconomyConfig, input: PresenceInpu
       .run();
 
     const day = localDayBounds(input.endedAt, config.timezone);
-    const g = capped(
+    const enabled = getEarningControls(t).qp;
+    const g = enabled ? capped(
       minutes * config.presence.giveawayQpPerMinute,
       sumCredits(t, input.userId, 'giveaway', 'presence', day.start, day.end),
       config.presence.dailyGiveawayQpCap,
-    );
-    const l = capped(
+    ) : 0;
+    const l = enabled ? capped(
       minutes * config.presence.loyaltyQpPerMinute[category],
       sumCredits(t, input.userId, 'loyalty', 'presence', day.start, day.end),
       config.presence.dailyLoyaltyQpCap,
-    );
+    ) : 0;
     const base = {
       userId: input.userId,
       source: 'presence' as const,
@@ -143,7 +144,7 @@ export function awardGiftSubscriptions(db: Db, config: EconomyConfig, input: Gif
     if (dup) return { status: 'duplicate' as const, loyaltyQp: 0 };
 
     const anonymous = input.isAnonymous || input.gifterUserId === null;
-    const qp = anonymous ? 0 : giftLoyaltyQp(config, input.quantity);
+    const qp = anonymous || !getEarningControls(t).qp ? 0 : giftLoyaltyQp(config, input.quantity);
     t.insert(giftSubscriptionEvents)
       .values({
         eventId: input.eventId,
@@ -186,7 +187,9 @@ export function onSubscription(db: Db, config: EconomyConfig, input: Subscriptio
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
     setSubscription(t, input.userId, input.tier, input.isGift, input.at);
-    if (input.isGift) return { status: 'applied' as const, loyaltyQp: 0 };
+    if (input.isGift || !getEarningControls(t).qp) {
+      return { status: 'applied' as const, loyaltyQp: 0 };
+    }
     const amount = config.subscriptions.eventBonusQp[input.tier];
     if (amount <= 0) return { status: 'applied' as const, loyaltyQp: 0 };
     const r = recordQp(t, {
