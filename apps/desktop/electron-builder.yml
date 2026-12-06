@@ -1,0 +1,31 @@
+appId: com.ozzyto.quantumrace
+productName: QUANTUM RACE
+executableName: QuantumRace
+copyright: Copyright © 2026 0zzyt0 — MIT License
+directories:
+  output: release/${version}
+  buildResources: build
+files:
+  - out/**
+  - package.json
+  - '!**/*.{map,ts,tsx}'
+asarUnpack:
+  - '**/node_modules/better-sqlite3/**'
+# better-sqlite3 >= 13 ships N-API prebuilds (ABI-independent): no rebuild needed.
+npmRebuild: false
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+  artifactName: QUANTUM-RACE-${version}-${arch}-${target}.${ext}
+  # Unsigned until a valid code-signing certificate is configured (see docs/RELEASING.md).
+  signAndEditExecutable: false
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: QUANTUM RACE
+publish: null
