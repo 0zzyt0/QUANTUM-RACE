@@ -4,6 +4,7 @@ import { CheckCircle2, AlertTriangle, CircleDashed, Trophy } from 'lucide-react'
 import { Panel, Stat, Empty } from '../components/Panel';
 import { DailyBarChart } from '../components/DailyBarChart';
 import { DemoPanel } from '../components/DemoPanel';
+import { EarningControls } from '../components/EarningControls';
 import { useApi } from '../lib/useApi';
 import { countdown, dateTime, num, pct, TIMEZONE } from '../lib/format';
 import type { DashboardDto } from '../../../shared/ipc';
@@ -42,6 +43,7 @@ export function CommandCenter() {
 
   return (
     <div className="grid grid-cols-12 gap-5">
+      <EarningControls />
       <div className="col-span-12 grid grid-cols-4 gap-5">
         <Stat
           label={t('dashboard.participants')}
