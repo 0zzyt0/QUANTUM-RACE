@@ -8,6 +8,7 @@ export type Route =
   | 'tickets'
   | 'subRewards'
   | 'giftRewards'
+  | 'coin'
   | 'quiz'
   | 'giveaway'
   | 'raceDirector'
