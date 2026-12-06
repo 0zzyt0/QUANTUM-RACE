@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-04 by chatgpt (QR-011 EventSub transport implementation)_
+_Last updated: 2026-12-06 by chatgpt (owner requested QR-033/034)_
 
 ## Board
 
@@ -76,6 +76,11 @@ _Last updated: 2026-12-04 by chatgpt (QR-011 EventSub transport implementation)_
 - QR-010 core PR #41 CI 47354430820 passed on Linux/Windows at c99d34e. Integrated PR #42 CI 47354437629 passed typecheck/lint but failed one formatting check in ipc.ts; exact formatter diff applied at 795f242. QR-011 claimed by ChatGPT while Claude unavailable; develop remains unintegrated, so use the fixed cinematic preview as dependency base. EventSub transport and parser only, no automatic rewards until durable event receipts and economy validation.
 
 - QR-011 EventSub transport draft PR #43: role-scoped subscriptions, validated bounded Helix/WebSocket, session supervisor and handover/backoff, message-ID cache and mock tests. No desktop wiring, durable receipts, live Twitch authorization or economic side effects. CI pending. Handoff: https://github.com/0zzyt0/QUANTUM-RACE/blob/feature/chatgpt/QR-011-eventsub/docs/handoff/2026-12-04-chatgpt-QR-011.md . Remains IN_PROGRESS.
+
+| QR-033 | Independent dashboard earning switches (QP and tickets), persistent per environment, enforced at ledger boundaries | 4 | P1 | CLAIMED | chatgpt | QR-001, QR-031 | `feature/chatgpt/QR-033-034-reward-controls-coin` | pending |
+| QR-034 | Animated majority-vote Heads or Tails, per-winner QP/ticket award, demo and trusted chat integration | 4 | P1 | CLAIMED | chatgpt | QR-033, QR-011, QR-012 | `feature/chatgpt/QR-033-034-reward-controls-coin` | pending |
+
+- Owner feature request 2026-12-06: two independent ON/OFF earning switches on first tab and a majority-vote animated coin game. Default ON to preserve existing behavior. OFF preserves existing balances, blocks new positive credits for that currency (including manual positives); no retrospective reward. Majority reveals winner, not a random draw; ties/no votes no award; per-winner reward, first valid vote per verified identity, no paid weighting. Demo-only until trusted Twitch event ingestion and durable receipts are ready. Use successful PR #42 as base, not unverified QR-011.
 
 ## READY task details
 
