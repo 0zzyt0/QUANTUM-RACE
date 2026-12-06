@@ -1,12 +1,12 @@
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import {
   DEFAULT_ECONOMY_CONFIG,
   DomainError,
   economyConfigSchema,
   type EconomyConfig,
 } from '@quantum-race/shared';
-import type { Db } from './connection.js';
-import { applicationSettings, rewardRules } from './schema.js';
+import { getEnvironment, type Db } from './connection.js';
+import { applicationSettings, giveawayCommitments, giveawaySeasons, rewardRules } from './schema.js';
 import { writeAudit } from './audit.js';
 
 export function getSetting<T>(db: Db, key: string): T | undefined {
@@ -126,6 +126,16 @@ export function setEarningControl(
     const t = tx as unknown as Db;
     const before = getEarningControls(t);
     if (before[kind] === enabled) return before;
+    // The switches affect real-prize odds: freeze after precommitment.
+    if (getEnvironment(t) === 'production') {
+      const committed = t
+        .select({ id: giveawayCommitments.id })
+        .from(giveawayCommitments)
+        .innerJoin(giveawaySeasons, eq(giveawaySeasons.id, giveawayCommitments.seasonId))
+        .where(and(eq(giveawaySeasons.state, 'OPEN')))
+        .get();
+      if (committed) throw new DomainError('RULES_FROZEN', 'earning controls frozen after commitment');
+    }
     const after = { ...before, [kind]: enabled };
     setSetting(t, 'earning_controls', after, at);
     writeAudit(t, {
