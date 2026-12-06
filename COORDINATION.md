@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-06 by chatgpt (QR-033/034 implementation and demo review)_
+_Last updated: 2026-12-06 by chatgpt (QR-034 approved coin artwork integrated)_
 
 ## Board
 
@@ -83,6 +83,8 @@ _Last updated: 2026-12-06 by chatgpt (QR-033/034 implementation and demo review)
 - Owner feature request 2026-12-06: two independent ON/OFF earning switches on first tab and a majority-vote animated coin game. Default ON to preserve existing behavior. OFF preserves existing balances, blocks new positive credits for that currency (including manual positives); no retrospective reward. Majority reveals winner, not a random draw; ties/no votes no award; per-winner reward, first valid vote per verified identity, no paid weighting. Demo-only until trusted Twitch event ingestion and durable receipts are ready. Use successful PR #42 as base, not unverified QR-011.
 
 - QR-033/034: draft PR #46, first-tab earning switches persisted and enforced at ledger boundaries; majority coin animated demo, automatic atomic payout and tests. Actual live Twitch votes remain blocked pending trusted event intake/durable receipts. Native confirmations and freeze after production commitment. Handoff https://github.com/0zzyt0/QUANTUM-RACE/blob/feature/chatgpt/QR-033-034-reward-controls-coin/docs/handoff/2026-12-06-chatgpt-QR-033-034.md . Based on CI-green PR #42 (795f242). QR-011 still needs formatter fixes; not included. CI pending, no merge or official draws.
+
+- QR-034 visual update: owner-approved UEE heads and Vanduul tails in gold now bundled locally in PR #46 at 8bc47c4; asset `apps/desktop/src/renderer/src/assets/coins/coin-faces.jpg` (320x160 sprite, 160px per face), exact Git blob verified. Original 512px PNGs retained in conversation ZIP. CSS animation uses the two faces, labels identify factions, no changes to reward logic. Previous CI formatting errors patched; new CI 47644057671 running. Updated handoff and Issue #45. No live votes or merges.
 
 ## READY task details
 
