@@ -14,6 +14,7 @@ import { Giveaway } from './pages/Giveaway';
 import { Overlays } from './pages/Overlays';
 import { Nova } from './pages/Nova';
 import { Twitch } from './pages/Twitch';
+import { CoinGame } from './pages/CoinGame';
 import { Placeholder } from './pages/Placeholder';
 import { NAV } from './nav';
 import { useUi, type Route } from './lib/store';
@@ -30,6 +31,8 @@ function Page({ route }: { route: Route }) {
   switch (route) {
     case 'commandCenter':
       return <CommandCenter />;
+    case 'coin':
+      return <CoinGame />;
     case 'twitch':
       return <Twitch />;
     case 'viewers':
