@@ -157,7 +157,10 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
         state: tr(p.enabled ? 'earning.on' : 'earning.off'),
       });
     case 'coin.open':
-      return tr('coin.confirm', { amount: Number(p.amount), kind: tr(`earning.${String(p.kind)}`) });
+      return tr('coin.confirm', {
+        amount: Number(p.amount),
+        kind: tr(`earning.${String(p.kind)}`),
+      });
     case 'coin.cancel':
       return tr('coin.cancelConfirm');
     case 'twitch.configure':
@@ -542,9 +545,14 @@ app.whenReady().then(async () => {
   coinTimer = setInterval(() => {
     if (coinTickPending || current?.environment !== 'demo') return;
     coinTickPending = true;
-    void queue.run(() => {
-      if (current?.environment === 'demo') tickCoin(db(), Date.now());
-    }).catch(() => undefined).finally(() => { coinTickPending = false; });
+    void queue
+      .run(() => {
+        if (current?.environment === 'demo') tickCoin(db(), Date.now());
+      })
+      .catch(() => console.error('[coin] settlement failed'))
+      .finally(() => {
+        coinTickPending = false;
+      });
   }, 1000);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
