@@ -17,6 +17,9 @@ import { DomainError, isDomainError, type DataEnvironment } from '@quantum-race/
 import {
   openDatabase,
   getActiveConfig,
+  getEarningControls,
+  setEarningControl,
+  type Db,
   verifyAuditChain,
   type OpenedDatabase,
 } from '@quantum-race/database';
@@ -40,6 +43,7 @@ import * as svc from './services.js';
 import { OverlayRuntime } from './overlay.js';
 import { NovaRuntime } from './nova.js';
 import { TwitchRuntime } from './twitch.js';
+import { coinInfo, openCoin, demoCoinVotes, cancelCoin, tickCoin } from './coin.js';
 import type { Role } from '@quantum-race/twitch-sdk';
 import type { TwitchConfigDto } from '../shared/ipc.js';
 
@@ -147,6 +151,15 @@ function novaTr(voice: 'es' | 'en', key: string): string {
 
 function confirmationText(method: IpcMethod, p: Record<string, unknown>): string {
   switch (method) {
+    case 'earning.set':
+      return tr('earning.confirm', {
+        kind: tr(`earning.${String(p.kind)}`),
+        state: tr(p.enabled ? 'earning.on' : 'earning.off'),
+      });
+    case 'coin.open':
+      return tr('coin.confirm', { amount: Number(p.amount), kind: tr(`earning.${String(p.kind)}`) });
+    case 'coin.cancel':
+      return tr('coin.cancelConfirm');
     case 'twitch.configure':
       return tr('twitch.confirmConfig', {
         clientId: String(p.clientId),
@@ -265,6 +278,24 @@ const handlers: { [M in IpcMethod]: Handler } = {
     return { lang };
   },
   'dashboard.get': () => svc.getDashboard(db(), Date.now()),
+  'earning.get': () => getEarningControls(db()),
+  'earning.set': (p: { kind: 'qp' | 'tickets'; enabled: boolean }) =>
+    db().transaction((tx) => {
+      const t = tx as unknown as Db;
+      const at = Date.now();
+      const next = setEarningControl(t, p.kind, p.enabled, 'owner', at);
+      if (!p.enabled && current?.environment === 'demo') {
+        const round = coinInfo(t);
+        if (round?.state === 'open' && round.kind === p.kind) cancelCoin(t, round.id, at);
+      }
+      return next;
+    }),
+  'coin.info': () => coinInfo(db()),
+  'coin.open': (p: { kind: 'qp' | 'tickets'; amount: number; seconds: number }) =>
+    openCoin(db(), p.kind, p.amount, p.seconds, Date.now()),
+  'coin.demoVotes': (p: { id: string; heads: number; tails: number }) =>
+    demoCoinVotes(db(), p.id, p.heads, p.tails, Date.now()),
+  'coin.cancel': (p: { id: string }) => cancelCoin(db(), p.id, Date.now()),
   'twitch.info': () => twitch.info(),
   'twitch.configure': (p: TwitchConfigDto) => twitch.configure(p),
   'twitch.start': (p: { role: Role }) => twitch.start(p.role),
@@ -368,6 +399,8 @@ function expectedRenderer(): ExpectedRenderer {
 }
 
 const queue = new SerialQueue();
+let coinTimer: ReturnType<typeof setInterval> | null = null;
+let coinTickPending = false;
 
 async function dispatch(m: IpcMethod, payload: unknown): Promise<unknown> {
   const input = ipcRequests[m].parse(payload ?? {}) as Record<string, unknown>;
@@ -506,12 +539,22 @@ app.whenReady().then(async () => {
   registerIpc();
   createWindow();
   void twitch.initialize();
+  coinTimer = setInterval(() => {
+    if (coinTickPending || current?.environment !== 'demo') return;
+    coinTickPending = true;
+    void queue.run(() => {
+      if (current?.environment === 'demo') tickCoin(db(), Date.now());
+    }).catch(() => undefined).finally(() => { coinTickPending = false; });
+  }, 1000);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
 
-app.on('before-quit', () => twitch.stop());
+app.on('before-quit', () => {
+  twitch.stop();
+  if (coinTimer) clearInterval(coinTimer);
+});
 
 app.on('window-all-closed', () => {
   novaRuntime?.stop();
