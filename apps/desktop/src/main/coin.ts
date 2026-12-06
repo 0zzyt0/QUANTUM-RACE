@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { asc, isNull } from 'drizzle-orm';
 import {
   type Db,
   assertDemo,
@@ -9,6 +10,7 @@ import {
   getSetting,
   setSetting,
   writeAudit,
+  users,
 } from '@quantum-race/database';
 import { recordQp } from '@quantum-race/quantum-economy';
 import { awardCommunityTickets, getOpenSeason } from '@quantum-race/ticket-engine';
@@ -111,7 +113,7 @@ export function demoCoinVotes(db: Db, roundId: string, heads: number, tails: num
       throw new DomainError('INVALID_ARGUMENT', 'invalid vote counts');
     }
     const ids = (
-      t.$client.prepare('SELECT id FROM users WHERE anonymized_at IS NULL ORDER BY id LIMIT 10000').all() as { id: number }[]
+      t.select({ id: users.id }).from(users).where(isNull(users.anonymizedAt)).orderBy(asc(users.id)).limit(10000).all()
     ).filter((r) => !Object.hasOwn(round.votes, String(r.id)));
     const n = heads + tails;
     if (n > ids.length || Object.keys(round.votes).length + n > 10000) {
@@ -155,7 +157,8 @@ export function settleCoin(db: Db, id: string, at: number): CoinDto {
     if (round.state !== 'open') return view(round)!;
     if (at < round.closesAt) throw new DomainError('INVALID_ARGUMENT', 'voting still open');
     const counts = view(round)!;
-    const winner = counts.heads === counts.tails ? null : counts.heads > counts.tails ? 'heads' : 'tails';
+    const winner =
+      counts.heads === counts.tails ? null : counts.heads > counts.tails ? 'heads' : 'tails';
     if (!getEarningControls(t)[round.kind]) return cancelCoin(t, id, at);
     const config = getActiveConfig(t, at);
     if (winner) {
@@ -199,9 +202,28 @@ export function settleCoin(db: Db, id: string, at: number): CoinDto {
       actor: 'system',
       targetType: 'coin',
       targetId: id,
-      payload: { winner, heads: counts.heads, tails: counts.tails, awarded: round.awarded, amount: round.amount, kind: round.kind },
+      payload: {
+        winner,
+        heads: counts.heads,
+        tails: counts.tails,
+        awarded: round.awarded,
+        amount: round.amount,
+        kind: round.kind,
+      },
       at,
     });
     return view(round)!;
   });
+}
+
+/** Main-process timer only, runs through the same serial queue as IPC. */
+export function tickCoin(db: Db, at: number): void {
+  const round = read(db);
+  if (!round || round.state !== 'open' || at < round.closesAt) return;
+  try {
+    settleCoin(db, round.id, at);
+  } catch {
+    // All writes were rolled back. Do not retry an impossible reward later.
+    cancelCoin(db, round.id, at);
+  }
 }
