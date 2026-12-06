@@ -31,7 +31,7 @@ jobs:
         run: pnpm lint
       - name: Format check
         run: |
-          pnpm format:check || { pnpm exec prettier --write packages/twitch-sdk apps/desktop/src/main/twitch.ts apps/desktop/src/main/twitch-vault.ts apps/desktop/src/main/index.ts apps/desktop/src/shared/ipc.ts apps/desktop/src/renderer/src/pages/Twitch.tsx; git diff; exit 1; }
+          pnpm format:check || { pnpm exec prettier --write packages/database/src/settings.ts packages/quantum-economy/src/ledger.ts packages/quantum-economy/src/rewards.ts packages/ticket-engine/src/tickets.ts apps/desktop/src/main/coin.ts apps/desktop/src/main/index.ts apps/desktop/src/shared/ipc.ts apps/desktop/src/renderer/src/components/EarningControls.tsx apps/desktop/src/renderer/src/pages/CoinGame.tsx apps/desktop/src/renderer/src/pages/coin.css tests/integration/earning-coin.test.ts; git diff; exit 1; }
       - name: Unit tests
         run: pnpm test:unit
       - name: Integration tests
