@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-06 by chatgpt (owner requested QR-033/034)_
+_Last updated: 2026-12-06 by chatgpt (QR-033/034 implementation and demo review)_
 
 ## Board
 
@@ -42,6 +42,8 @@ _Last updated: 2026-12-06 by chatgpt (owner requested QR-033/034)_
 | QR-029 | Editorial review of the owner's question bank (fix SCQ-200; spot-check dated facts) — bank stays private | 7 | P2 | READY | owner / chatgpt | — | — | #31 |
 | QR-030 | Close remaining SQLite integrity guard gaps | 1 | P0 | REVIEW_REQUIRED | claude | QR-022, QR-024 | `feature/claude/QR-001-project-foundation` / #1 | #32 |
 | QR-031 | Require trusted confirmation for changes affecting giveaway odds and cutoffs | 1–3 | P0 | REVIEW_REQUIRED | claude | QR-025 | `feature/claude/QR-001-project-foundation` / #1 | #33 |
+| QR-033 | Independent dashboard earning switches (QP and tickets), persistent per environment, enforced at ledger boundaries | 4 | P1 | IN_PROGRESS | chatgpt | QR-001, QR-031 | `feature/chatgpt/QR-033-034-reward-controls-coin` / #46 | #44 |
+| QR-034 | Animated majority-vote Heads or Tails, per-winner QP/ticket award, demo and trusted chat integration | 4 | P1 | IN_PROGRESS | chatgpt | QR-033, QR-011, QR-012 | `feature/chatgpt/QR-033-034-reward-controls-coin` / #46 | #45 |
 
 ## Cross-agent review notes
 
@@ -77,10 +79,10 @@ _Last updated: 2026-12-06 by chatgpt (owner requested QR-033/034)_
 
 - QR-011 EventSub transport draft PR #43: role-scoped subscriptions, validated bounded Helix/WebSocket, session supervisor and handover/backoff, message-ID cache and mock tests. No desktop wiring, durable receipts, live Twitch authorization or economic side effects. CI pending. Handoff: https://github.com/0zzyt0/QUANTUM-RACE/blob/feature/chatgpt/QR-011-eventsub/docs/handoff/2026-12-04-chatgpt-QR-011.md . Remains IN_PROGRESS.
 
-| QR-033 | Independent dashboard earning switches (QP and tickets), persistent per environment, enforced at ledger boundaries | 4 | P1 | CLAIMED | chatgpt | QR-001, QR-031 | `feature/chatgpt/QR-033-034-reward-controls-coin` | pending |
-| QR-034 | Animated majority-vote Heads or Tails, per-winner QP/ticket award, demo and trusted chat integration | 4 | P1 | CLAIMED | chatgpt | QR-033, QR-011, QR-012 | `feature/chatgpt/QR-033-034-reward-controls-coin` | pending |
 
 - Owner feature request 2026-12-06: two independent ON/OFF earning switches on first tab and a majority-vote animated coin game. Default ON to preserve existing behavior. OFF preserves existing balances, blocks new positive credits for that currency (including manual positives); no retrospective reward. Majority reveals winner, not a random draw; ties/no votes no award; per-winner reward, first valid vote per verified identity, no paid weighting. Demo-only until trusted Twitch event ingestion and durable receipts are ready. Use successful PR #42 as base, not unverified QR-011.
+
+- QR-033/034: draft PR #46, first-tab earning switches persisted and enforced at ledger boundaries; majority coin animated demo, automatic atomic payout and tests. Actual live Twitch votes remain blocked pending trusted event intake/durable receipts. Native confirmations and freeze after production commitment. Handoff https://github.com/0zzyt0/QUANTUM-RACE/blob/feature/chatgpt/QR-033-034-reward-controls-coin/docs/handoff/2026-12-06-chatgpt-QR-033-034.md . Based on CI-green PR #42 (795f242). QR-011 still needs formatter fixes; not included. CI pending, no merge or official draws.
 
 ## READY task details
 
