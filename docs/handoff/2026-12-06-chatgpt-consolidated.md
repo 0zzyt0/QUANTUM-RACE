@@ -36,7 +36,8 @@ https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/<run>.
 artifact 15858567769, quantum-race-windows-unsigned, expires
 2026-12-18T15:58:27Z. #41, #38 and #39 lack later cinematic features.
 Do not install those over the working preview. #46 has no verified installer
-yet. CI success does not equal cross-review or a real Twitch/Windows test.
+yet. CI success does not equal cross-review. Initial real Twitch authorization on
+Windows is now owner-confirmed; other runtime tests remain pending.
 
 ## 3. Work delivered and review checklist
 
@@ -93,8 +94,14 @@ duplicating overlapping changes. Review official Twitch auth contract,
 stable Twitch ID binding (not only login), wrong-account/scope rejection,
 startup restore, expired vs revoked token, rotated refresh persistence,
 timeout/race/cancel/disconnect/reset, DPAPI failure and no secret logs.
-Real account authorization is untested. Ask owner to configure public
-Client ID locally, not send any token. Run Windows smoke test with OBS/NOVA.
+Owner now confirms real Windows OAuth authorization of both broadcaster
+and separate bot accounts (2026-12-06 screenshot). The UI reports validated
+sessions with all expected role scopes. This passes initial real authorization
+smoke testing; restart/restore, expiry/refresh, revocation, secure storage
+failure, actual API calls and EventSub remain untested. No tokens collected.
+Run remaining Windows smoke tests with OBS/NOVA. TopBar.tsx still renders
+status.twitchOffline unconditionally; fix it to consume sanitized twitch.info
+and distinguish OAuth authorization from EventSub health and stream status.
 
 ### QR-011 — EventSub
 
@@ -166,7 +173,8 @@ demo. Do not claim test or installer success yet.
    all stacked drafts blindly. Preserve race/OBS/NOVA, and reconcile
    divergent #43/#46 changes on the common #42 base. Verify migrations
    on a copied database; never destroy the owner's data.
-3. Complete QR-010 live smoke test, QR-011 runtime and durable event receipts
+3. Complete remaining QR-010 lifecycle tests (initial real authorization passed),
+   correct the header status, QR-011 runtime and durable event receipts
    (same transaction as side effects), then QR-012 bot, QR-013 presence.
    Use actual verified IDs, account role separation, command cooldowns,
    subscription state ordering, overlap-safe presence and pause semantics.
