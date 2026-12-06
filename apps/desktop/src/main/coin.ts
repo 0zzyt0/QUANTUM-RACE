@@ -67,6 +67,9 @@ export function openCoin(
   at: number,
 ): CoinDto {
   assertDemo(db);
+  if (!Number.isSafeInteger(seconds) || seconds < 10 || seconds > 180) {
+    throw new DomainError('INVALID_ARGUMENT', 'invalid voting duration');
+  }
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
     if (read(t)?.state === 'open') throw new DomainError('INVALID_ARGUMENT', 'round already open');
@@ -112,9 +115,14 @@ export function demoCoinVotes(db: Db, roundId: string, heads: number, tails: num
     if (!Number.isSafeInteger(heads) || !Number.isSafeInteger(tails) || heads < 0 || tails < 0) {
       throw new DomainError('INVALID_ARGUMENT', 'invalid vote counts');
     }
-    const ids = (
-      t.select({ id: users.id }).from(users).where(isNull(users.anonymizedAt)).orderBy(asc(users.id)).limit(10000).all()
-    ).filter((r) => !Object.hasOwn(round.votes, String(r.id)));
+    const ids = t
+      .select({ id: users.id })
+      .from(users)
+      .where(isNull(users.anonymizedAt))
+      .orderBy(asc(users.id))
+      .limit(10000)
+      .all()
+      .filter((r) => !Object.hasOwn(round.votes, String(r.id)));
     const n = heads + tails;
     if (n > ids.length || Object.keys(round.votes).length + n > 10000) {
       throw new DomainError('INVALID_ARGUMENT', 'not enough distinct demo viewers');
