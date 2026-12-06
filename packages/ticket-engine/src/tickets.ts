@@ -15,6 +15,8 @@ import {
   users,
   writeAudit,
   requireReason,
+  assertEarningEnabled,
+  getEarningControls,
 } from '@quantum-race/database';
 import { getQpBalance, recordQp } from '@quantum-race/quantum-economy';
 import { getSeason } from './seasons.js';
@@ -56,6 +58,7 @@ interface TicketWrite {
 
 /** Low-level append + balance update. Caller must hold a transaction. */
 function writeTickets(db: Db, w: TicketWrite): number {
+  if (w.amount > 0) assertEarningEnabled(db, 'tickets');
   const cur = getTicketBalance(db, w.userId, w.seasonId);
   assertExactInt(w.amount, 'ticket amount');
   const next = assertExactInt(cur.tickets + w.amount, 'ticket balance');
@@ -162,6 +165,7 @@ export function redeemTickets(db: Db, config: EconomyConfig, input: RedeemInput)
     }
     assertOpen(t, input.seasonId, input.at);
 
+    assertEarningEnabled(t, 'tickets');
     const cur = getTicketBalance(t, input.userId, input.seasonId);
     if (input.count > remainingUnderCap(config, cur.tickets)) {
       throw new DomainError('TICKET_LIMIT_REACHED', 'season ticket limit reached', {
@@ -364,7 +368,9 @@ export function awardQuizPodium(db: Db, config: EconomyConfig, input: QuizPodium
     const awarded: Array<{ userId: number; tickets: number }> = [];
     for (const r of [...podium].sort((a, b) => a.position - b.position)) {
       const cur = getTicketBalance(t, r.userId, input.seasonId);
-      const tickets = Math.min(ticketsFor(r.position), remainingUnderCap(config, cur.tickets));
+      const tickets = getEarningControls(t).tickets
+        ? Math.min(ticketsFor(r.position), remainingUnderCap(config, cur.tickets))
+        : 0;
       t.insert(quizResults)
         .values({
           quizSessionId: session.id,
@@ -434,4 +440,27 @@ export function formatProbability(tickets: number, total: number, decimals = 2):
   const intPart = rounded / scale;
   const frac = (rounded % scale).toString().padStart(decimals, '0');
   return decimals > 0 ? `${intPart}.${frac}` : `${intPart}`;
+}
+
+/** Exact free community reward, subject to the live gate, entry window and cap. */
+export function awardCommunityTickets(
+  db: Db,
+  config: EconomyConfig,
+  input: Omit<AdminTicketInput, 'reason'> & { reference: string },
+) {
+  if (!Number.isSafeInteger(input.amount) || input.amount < 1 || input.amount > 1000) {
+    throw new DomainError('INVALID_ARGUMENT', 'invalid community ticket reward');
+  }
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    if (ticketEventExists(t, [input.eventId])) return { status: 'duplicate' as const };
+    assertOpen(t, input.seasonId, input.at);
+    assertEarningEnabled(t, 'tickets');
+    const cur = getTicketBalance(t, input.userId, input.seasonId);
+    if (input.amount > remainingUnderCap(config, cur.tickets)) {
+      throw new DomainError('TICKET_LIMIT_REACHED', 'community reward exceeds season cap');
+    }
+    const balance = writeTickets(t, { ...input, source: 'community_event' });
+    return { status: 'applied' as const, ticketBalance: balance };
+  });
 }
