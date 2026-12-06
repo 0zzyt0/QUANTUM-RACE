@@ -31,7 +31,8 @@
     "backup": "Copias de Seguridad",
     "settings": "Ajustes",
     "collapse": "Contraer menú",
-    "expand": "Expandir menú"
+    "expand": "Expandir menú",
+    "coin": "Cara o Cruz"
   },
   "status": {
     "twitchOffline": "Twitch: sin conectar",
@@ -635,5 +636,40 @@
       "disconnect": "¿Desconectar {{role}} y revocar su acceso?",
       "reset": "¿Borrar la configuración y las credenciales locales de Twitch? Si la revocación falla, elimínalas también desde Twitch."
     }
+  },
+  "earning": {
+    "title": "Control de ganancias",
+    "help": "Interruptores independientes. OFF conserva los saldos y bloquea nuevas ganancias. Los canjes requieren Tickets ON.",
+    "tickets": "Tickets",
+    "qp": "Quantum Points",
+    "on": "ON · Activado",
+    "off": "OFF · Pausado",
+    "unavailable": "No se ha podido consultar el estado.",
+    "confirm": "¿Cambiar {{kind}} a {{state}}? Afecta a las ganancias y las probabilidades del sorteo. Si desactivas el premio de una ronda de Cara o Cruz abierta, se cancela."
+  },
+  "coin": {
+    "title": "Cara o Cruz",
+    "subtitle": "Votación de la comunidad: gana la opción con más votos. La moneda revela la mayoría, no un lanzamiento aleatorio.",
+    "config": "Configurar ronda",
+    "demoHelp": "Modo DEMO: usa espectadores de prueba y sus saldos aislados.",
+    "reward": "Tipo de premio",
+    "amount": "Cantidad por ganador",
+    "duration": "Duración (segundos)",
+    "start": "Abrir votación",
+    "heads": "Cara",
+    "tails": "Cruz",
+    "prizeLine": "Premio por ganador: {{amount}} {{kind}}",
+    "remaining": "Votación abierta · {{seconds}} s",
+    "result": "{{winner}} gana. {{count}} votantes reciben {{amount}} cada uno.",
+    "tie": "Empate o ningún voto: no se reparten premios.",
+    "cancelled": "Ronda cancelada; ningún premio abonado.",
+    "simulate": "Simular votos",
+    "simulateHelp": "Añade votos de espectadores demo distintos. Crea antes una flota en el Centro de Mando.",
+    "addVotes": "Añadir votos",
+    "cancel": "Cancelar ronda",
+    "demoOnly": "Disponible en modo DEMO",
+    "livePending": "La votación real por chat está pendiente de EventSub y del bot. Cambia a modo DEMO para probar la animación y el reparto.",
+    "confirm": "¿Abrir una votación con un premio de {{amount}} {{kind}} para cada votante de la mayoría?",
+    "cancelConfirm": "¿Cancelar la ronda sin repartir premios?"
   }
 }
