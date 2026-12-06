@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import {
   DEFAULT_ECONOMY_CONFIG,
   DomainError,
@@ -132,7 +132,7 @@ export function setEarningControl(
         .select({ id: giveawayCommitments.id })
         .from(giveawayCommitments)
         .innerJoin(giveawaySeasons, eq(giveawaySeasons.id, giveawayCommitments.seasonId))
-        .where(and(eq(giveawaySeasons.state, 'OPEN')))
+        .where(eq(giveawaySeasons.state, 'OPEN'))
         .get();
       if (committed) throw new DomainError('RULES_FROZEN', 'earning controls frozen after commitment');
     }
