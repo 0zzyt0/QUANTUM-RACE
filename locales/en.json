@@ -31,7 +31,8 @@
     "backup": "Backup & Restore",
     "settings": "Settings",
     "collapse": "Collapse menu",
-    "expand": "Expand menu"
+    "expand": "Expand menu",
+    "coin": "Heads or Tails"
   },
   "status": {
     "twitchOffline": "Twitch: not connected",
@@ -635,5 +636,40 @@
       "disconnect": "Disconnect {{role}} and revoke access?",
       "reset": "Clear local Twitch configuration and credentials? If revocation fails, also remove access in Twitch."
     }
+  },
+  "earning": {
+    "title": "Earning controls",
+    "help": "Independent switches. OFF keeps existing balances and blocks new credits. Redemptions require Tickets ON.",
+    "tickets": "Tickets",
+    "qp": "Quantum Points",
+    "on": "ON · Enabled",
+    "off": "OFF · Paused",
+    "unavailable": "Unable to read current status.",
+    "confirm": "Set {{kind}} to {{state}}? This affects earnings and giveaway odds. Disabling an open coin round's reward currency cancels the round."
+  },
+  "coin": {
+    "title": "Heads or Tails",
+    "subtitle": "Community vote: the majority wins. The coin reveals the vote, not a random flip.",
+    "config": "Round configuration",
+    "demoHelp": "DEMO mode: use test viewers and their isolated balances.",
+    "reward": "Reward type",
+    "amount": "Amount per winner",
+    "duration": "Duration (seconds)",
+    "start": "Open voting",
+    "heads": "Heads",
+    "tails": "Tails",
+    "prizeLine": "Reward per winner: {{amount}} {{kind}}",
+    "remaining": "Voting open · {{seconds}} s",
+    "result": "{{winner}} wins. {{count}} voters receive {{amount}} each.",
+    "tie": "Tie or no votes: no rewards.",
+    "cancelled": "Round cancelled; no rewards credited.",
+    "simulate": "Simulate votes",
+    "simulateHelp": "Add votes from distinct demo viewers. Seed a demo fleet in the Command Center first.",
+    "addVotes": "Add votes",
+    "cancel": "Cancel round",
+    "demoOnly": "Available in DEMO mode",
+    "livePending": "Live chat voting awaits EventSub and the bot. Switch to DEMO to test the animation and rewards.",
+    "confirm": "Open voting with a reward of {{amount}} {{kind}} for each majority voter?",
+    "cancelConfirm": "Cancel this round without awarding rewards?"
   }
 }
