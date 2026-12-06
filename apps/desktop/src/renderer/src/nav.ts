@@ -1,6 +1,7 @@
 import {
   Gauge,
   Tv,
+  Coins,
   Users,
   Atom,
   Ticket,
@@ -38,6 +39,7 @@ export const NAV: NavItem[] = [
   { route: 'tickets', icon: Ticket },
   { route: 'subRewards', icon: Star, phase: 4 },
   { route: 'giftRewards', icon: Gift, phase: 4 },
+  { route: 'coin', icon: Coins },
   { route: 'quiz', icon: HelpCircle, phase: 7 },
   { route: 'giveaway', icon: CalendarClock },
   { route: 'raceDirector', icon: Rocket },
