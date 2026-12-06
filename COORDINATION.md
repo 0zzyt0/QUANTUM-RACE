@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-06 by chatgpt (QR-034 approved coin artwork integrated)_
+_Last updated: 2026-12-06 by chatgpt (consolidated Claude handoff and verified CI checkpoint)_
 
 ## Board
 
@@ -85,6 +85,8 @@ _Last updated: 2026-12-06 by chatgpt (QR-034 approved coin artwork integrated)_
 - QR-033/034: draft PR #46, first-tab earning switches persisted and enforced at ledger boundaries; majority coin animated demo, automatic atomic payout and tests. Actual live Twitch votes remain blocked pending trusted event intake/durable receipts. Native confirmations and freeze after production commitment. Handoff https://github.com/0zzyt0/QUANTUM-RACE/blob/feature/chatgpt/QR-033-034-reward-controls-coin/docs/handoff/2026-12-06-chatgpt-QR-033-034.md . Based on CI-green PR #42 (795f242). QR-011 still needs formatter fixes; not included. CI pending, no merge or official draws.
 
 - QR-034 visual update: owner-approved UEE heads and Vanduul tails in gold now bundled locally in PR #46 at 8bc47c4; asset `apps/desktop/src/renderer/src/assets/coins/coin-faces.jpg` (320x160 sprite, 160px per face), exact Git blob verified. Original 512px PNGs retained in conversation ZIP. CSS animation uses the two faces, labels identify factions, no changes to reward logic. Previous CI formatting errors patched; new CI 47644057671 running. Updated handoff and Issue #45. No live votes or merges.
+
+- Latest consolidated checkpoint (supersedes earlier CI notes): [Claude resume handoff](docs/handoff/2026-12-06-chatgpt-consolidated.md). PRs #38/#39/#40/#41/#42 CI green; #42 artifact 15858567769 is the newest verified cinematic preview, expires 2026-12-18T15:58:27Z. #43 run 47370600981 failed format in eventsub.ts/eventsub.test.ts; #46 run 47644057671 failed format in CoinGame.tsx/coin.css, not test or installer success. Fix those, review and integrate divergent branches on shared #42 base, then complete durable Twitch intake and bot/presence before live coin rewards. All remain draft/unmerged; develop still 59977e0. See consolidated handoff for review checklist and production gates.
 
 ## READY task details
 
