@@ -6,6 +6,7 @@ import {
   quantumBalances,
   writeAudit,
   requireReason,
+  assertEarningEnabled,
 } from '@quantum-race/database';
 
 export interface QpTransactionInput {
@@ -43,6 +44,7 @@ export function recordQp(db: Db, input: QpTransactionInput): QpWriteResult {
       .where(eq(quantumTransactions.eventId, input.eventId))
       .get();
     if (dup) return { status: 'duplicate', transactionId: dup.id } as const;
+    if (input.amount > 0) assertEarningEnabled(tx as unknown as Db, 'qp');
 
     const bal = tx
       .select()
