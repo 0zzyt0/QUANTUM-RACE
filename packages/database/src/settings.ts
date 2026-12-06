@@ -6,7 +6,12 @@ import {
   type EconomyConfig,
 } from '@quantum-race/shared';
 import { getEnvironment, type Db } from './connection.js';
-import { applicationSettings, giveawayCommitments, giveawaySeasons, rewardRules } from './schema.js';
+import {
+  applicationSettings,
+  giveawayCommitments,
+  giveawaySeasons,
+  rewardRules,
+} from './schema.js';
 import { writeAudit } from './audit.js';
 
 export function getSetting<T>(db: Db, key: string): T | undefined {
@@ -134,7 +139,8 @@ export function setEarningControl(
         .innerJoin(giveawaySeasons, eq(giveawaySeasons.id, giveawayCommitments.seasonId))
         .where(eq(giveawaySeasons.state, 'OPEN'))
         .get();
-      if (committed) throw new DomainError('RULES_FROZEN', 'earning controls frozen after commitment');
+      if (committed)
+        throw new DomainError('RULES_FROZEN', 'earning controls frozen after commitment');
     }
     const after = { ...before, [kind]: enabled };
     setSetting(t, 'earning_controls', after, at);

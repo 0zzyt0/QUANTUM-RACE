@@ -173,7 +173,8 @@ export function settleCoin(db: Db, id: string, at: number): CoinDto {
       for (const [user, vote] of Object.entries(round.votes)) {
         if (vote !== winner) continue;
         const userId = Number(user);
-        if (!Number.isSafeInteger(userId)) throw new DomainError('INTEGRITY_ERROR', 'invalid voter');
+        if (!Number.isSafeInteger(userId))
+          throw new DomainError('INTEGRITY_ERROR', 'invalid voter');
         const eventId = `coin:${id}:${user}`;
         const result =
           round.kind === 'qp'

@@ -38,21 +38,50 @@ function DemoCoin() {
         <div className="grid gap-3 md:grid-cols-3">
           <label>
             {t('coin.reward')}
-            <select className="qr-input mt-1" value={kind} disabled={open || busy} onChange={(e) => setKind(e.target.value as 'qp' | 'tickets')}>
+            <select
+              className="qr-input mt-1"
+              value={kind}
+              disabled={open || busy}
+              onChange={(e) => setKind(e.target.value as 'qp' | 'tickets')}
+            >
               <option value="qp">{t('earning.qp')}</option>
               <option value="tickets">{t('earning.tickets')}</option>
             </select>
           </label>
           <label>
             {t('coin.amount')}
-            <input className="qr-input mt-1" type="number" min={1} max={1000} value={amount} disabled={open || busy} onChange={(e) => setAmount(Number(e.target.value))} />
+            <input
+              className="qr-input mt-1"
+              type="number"
+              min={1}
+              max={1000}
+              value={amount}
+              disabled={open || busy}
+              onChange={(e) => setAmount(Number(e.target.value))}
+            />
           </label>
           <label>
             {t('coin.duration')}
-            <input className="qr-input mt-1" type="number" min={10} max={180} value={seconds} disabled={open || busy} onChange={(e) => setSeconds(Number(e.target.value))} />
+            <input
+              className="qr-input mt-1"
+              type="number"
+              min={10}
+              max={180}
+              value={seconds}
+              disabled={open || busy}
+              onChange={(e) => setSeconds(Number(e.target.value))}
+            />
           </label>
         </div>
-        {!open && <button className="qr-btn mt-4" disabled={busy || !!error} onClick={() => void run(() => act('coin.open', { kind, amount, seconds }))}>{t('coin.start')}</button>}
+        {!open && (
+          <button
+            className="qr-btn mt-4"
+            disabled={busy || !!error}
+            onClick={() => void run(() => act('coin.open', { kind, amount, seconds }))}
+          >
+            {t('coin.start')}
+          </button>
+        )}
       </Panel>
       <Panel title={t('coin.title')}>
         <div className="qr-coin-stage">
@@ -61,32 +90,94 @@ function DemoCoin() {
             className={`qr-coin ${winner ? 'qr-coin-' + winner : ''} ${winner && motion === 'full' ? 'qr-coin-animate' : ''}`}
             aria-hidden="true"
           >
-            <div className="qr-coin-face qr-coin-heads">{t('coin.heads')}</div>
-            <div className="qr-coin-face qr-coin-tails">{t('coin.tails')}</div>
+            <div className="qr-coin-face qr-coin-heads" />
+            <div className="qr-coin-face qr-coin-tails" />
           </div>
         </div>
         <div className="flex justify-between font-semibold">
-          <span>{t('coin.heads')} · {round?.heads ?? 0} ({total ? percent.toFixed(1) : '0'}%)</span>
-          <span>{t('coin.tails')} · {round?.tails ?? 0} ({total ? (100 - percent).toFixed(1) : '0'}%)</span>
+          <span>
+            UEE · {t('coin.heads')} · {round?.heads ?? 0} ({total ? percent.toFixed(1) : '0'}%)
+          </span>
+          <span>
+            Vanduul · {t('coin.tails')} · {round?.tails ?? 0} ({total ? (100 - percent).toFixed(1) : '0'}%)
+          </span>
         </div>
         <div className="mt-2 flex h-3 overflow-hidden rounded-full bg-violet/70">
           <div className="bg-cyan transition-all" style={{ width: `${percent}%` }} />
         </div>
-        {round && <p className="mt-4 text-ink-dim">{t('coin.prizeLine', { amount: round.amount, kind: t(`earning.${round.kind}`) })}</p>}
-        {open && <p className="mt-2 qr-num text-xl text-cyan">{t('coin.remaining', { seconds: remaining })}</p>}
-        {round?.state === 'settled' && <p role="status" className="mt-4 text-ok">{winner ? t('coin.result', { winner: t(`coin.${winner}`), count: round.awarded, amount: round.amount }) : t('coin.tie')}</p>}
-        {round?.state === 'cancelled' && <p role="status" className="mt-4 text-warn">{t('coin.cancelled')}</p>}
-        {error && <p role="alert" className="text-warn">{t('earning.unavailable')}</p>}
+        {round && (
+          <p className="mt-4 text-ink-dim">
+            {t('coin.prizeLine', { amount: round.amount, kind: t(`earning.${round.kind}`) })}
+          </p>
+        )}
+        {open && (
+          <p className="mt-2 qr-num text-xl text-cyan">
+            {t('coin.remaining', { seconds: remaining })}
+          </p>
+        )}
+        {round?.state === 'settled' && (
+          <p role="status" className="mt-4 text-ok">
+            {winner
+              ? t('coin.result', {
+                  winner: t(`coin.${winner}`),
+                  count: round.awarded,
+                  amount: round.amount,
+                })
+              : t('coin.tie')}
+          </p>
+        )}
+        {round?.state === 'cancelled' && (
+          <p role="status" className="mt-4 text-warn">
+            {t('coin.cancelled')}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="text-warn">
+            {t('earning.unavailable')}
+          </p>
+        )}
       </Panel>
       {open && (
         <Panel title={t('coin.simulate')} subtitle={t('coin.simulateHelp')}>
           <div className="grid gap-3 md:grid-cols-2">
-            <label>{t('coin.heads')}<input className="qr-input mt-1" type="number" min={0} max={10000} value={heads} onChange={(e) => setHeads(Number(e.target.value))} /></label>
-            <label>{t('coin.tails')}<input className="qr-input mt-1" type="number" min={0} max={10000} value={tails} onChange={(e) => setTails(Number(e.target.value))} /></label>
+            <label>
+              {t('coin.heads')}
+              <input
+                className="qr-input mt-1"
+                type="number"
+                min={0}
+                max={10000}
+                value={heads}
+                onChange={(e) => setHeads(Number(e.target.value))}
+              />
+            </label>
+            <label>
+              {t('coin.tails')}
+              <input
+                className="qr-input mt-1"
+                type="number"
+                min={0}
+                max={10000}
+                value={tails}
+                onChange={(e) => setTails(Number(e.target.value))}
+              />
+            </label>
           </div>
           <div className="mt-4 flex gap-2">
-            <button className="qr-btn" disabled={busy || remaining === 0} onClick={() => void run(() => act('coin.demoVotes', { id: round.id, heads, tails }))}>{t('coin.addVotes')}</button>
-            <button className="qr-btn" disabled={busy} onClick={() => void run(() => act('coin.cancel', { id: round.id }))}>{t('coin.cancel')}</button>
+            <button
+              className="qr-btn"
+              disabled={busy || remaining === 0}
+              onClick={() => void run(() => act('coin.demoVotes', { id: round.id, heads, tails }))}
+            >
+              {t('coin.addVotes')}
+            </button>
+            <button
+              className="qr-btn"
+              disabled={busy}
+              onClick={() => void run(() => act('coin.cancel', { id: round.id }))}
+            >
+              {t('coin.cancel')}
+            </button>
           </div>
         </Panel>
       )}
@@ -103,7 +194,13 @@ export function CoinGame() {
         <h1 className="qr-title text-[18px] text-cyan">{t('coin.title')}</h1>
         <p className="mt-1 text-[13px] text-ink-dim">{t('coin.subtitle')}</p>
       </header>
-      {mode === 'demo' ? <DemoCoin /> : <Panel title={t('coin.demoOnly')}><p>{t('coin.livePending')}</p></Panel>}
+      {mode === 'demo' ? (
+        <DemoCoin />
+      ) : (
+        <Panel title={t('coin.demoOnly')}>
+          <p>{t('coin.livePending')}</p>
+        </Panel>
+      )}
     </div>
   );
 }

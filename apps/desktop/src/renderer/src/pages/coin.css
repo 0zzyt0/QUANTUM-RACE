@@ -21,21 +21,18 @@
 .qr-coin-face {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
   border-radius: 50%;
-  border: 8px double #f5d477;
-  box-shadow: inset 0 0 28px #895819, 0 0 32px #d8a73555;
-  background: radial-gradient(circle, #f8df94, #ac7423);
-  color: #38220d;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  box-shadow: 0 0 32px #d8a73555, 0 0 2px 1px #e6bb58;
+  background-color: #ac7423;
+  background-image: url('../assets/coins/coin-faces.jpg');
+  background-repeat: no-repeat;
+  background-size: 200% 100%;
+  background-position: left center;
   backface-visibility: hidden;
 }
 .qr-coin-face.qr-coin-tails {
   transform: rotateY(180deg);
-  background: radial-gradient(circle, #f8eab9, #9b6520);
+  background-position: right center;
 }
 @keyframes qr-coin-flip {
   from {
