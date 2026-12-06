@@ -75,6 +75,23 @@ export interface TwitchInfoDto {
   bot: TwitchRoleDto;
 }
 
+export interface EarningDto {
+  qp: boolean;
+  tickets: boolean;
+}
+
+export interface CoinDto {
+  id: string;
+  state: 'open' | 'settled' | 'cancelled';
+  kind: 'qp' | 'tickets';
+  amount: number;
+  closesAt: number;
+  heads: number;
+  tails: number;
+  winner: 'heads' | 'tails' | null;
+  awarded: number;
+}
+
 export const IPC_CHANNEL = 'qr:invoke';
 
 export const ipcRequests = {
@@ -82,6 +99,20 @@ export const ipcRequests = {
   'app.setMode': z.object({ mode: z.enum(['production', 'demo']) }),
   'app.setLanguage': z.object({ lang: z.enum(['es', 'en']) }),
   'dashboard.get': z.object({}),
+  'earning.get': z.object({}),
+  'earning.set': z.object({ kind: z.enum(['qp', 'tickets']), enabled: z.boolean() }),
+  'coin.info': z.object({}),
+  'coin.open': z.object({
+    kind: z.enum(['qp', 'tickets']),
+    amount: z.number().int().min(1).max(1000),
+    seconds: z.number().int().min(10).max(180),
+  }),
+  'coin.demoVotes': z.object({
+    id: z.string().uuid(),
+    heads: z.number().int().min(0).max(10000),
+    tails: z.number().int().min(0).max(10000),
+  }),
+  'coin.cancel': z.object({ id: z.string().uuid() }),
   'twitch.info': z.object({}),
   'twitch.configure': twitchConfigSchema,
   'twitch.start': z.object({ role: twitchRoleSchema }),
