@@ -62,8 +62,18 @@ export const EARNING_SWITCH_POLICY_V1 =
  * precommit. The draw cap and the QP→ticket rate cannot change afterwards
  * (refused by the app; the lock fails closed if they differ).
  */
+/** Reserves and claim period (owner decision 2026-12-07, ADR-0016). */
+export const DRAW_ALTERNATES = 2;
+export const PRIZE_CLAIM_DAYS_TOTAL = 7;
+export const UNCLAIMED_POLICY_V1 =
+  'The prize must be claimed within claimDays of the winner reveal, in total for the whole chain. ' +
+  'The organizer contacts the current candidate and records date, time and medium. If that person refuses, ' +
+  'is not eligible, does not answer, or the period ends, the prize passes to reserve 2, then to reserve 3 ' +
+  '(QR-ALT-V1, same draw). If none of them claims it in that order, a new draw is held on a later day ' +
+  'among the same complete list, with the same rules.';
+
 export interface ManifestRules {
-  version: '1';
+  version: '1' | '2';
   /** SHA-256 (hex) of the season's rules text exactly as stored (UTF-8), or null. */
   rulesHash: string | null;
   giveawayQpPerTicket: string;
@@ -72,6 +82,12 @@ export interface ManifestRules {
   weight: 'tickets' | 'min(tickets,drawCap)';
   carryOver: string;
   earningSwitches: { atCommit: { qp: boolean; tickets: boolean }; policy: string };
+  /** v2: number of reserves drawn after the winner (QR-ALT-V1). */
+  alternates?: string;
+  alternatesAlgorithm?: 'QR-ALT-V1';
+  /** v2: days to claim, in total for the winner and the reserves. */
+  claimDays?: string;
+  unclaimedPolicy?: string;
 }
 
 export interface PaidAdvantages {
@@ -143,9 +159,19 @@ export function committedRules(manifestJson: string): ManifestRules | null {
   const r = m.rules;
   if (r === undefined) return null;
   const okInt = (v: unknown) => typeof v === 'string' && /^[1-9][0-9]{0,15}$/.test(v);
+  const v2ok =
+    r !== null &&
+    (r.version === '1'
+      ? r.alternates === undefined && r.claimDays === undefined
+      : r.version === '2' &&
+        okInt(r.claimDays) &&
+        typeof r.alternates === 'string' &&
+        /^[0-9]$/.test(r.alternates) &&
+        r.alternatesAlgorithm === 'QR-ALT-V1' &&
+        typeof r.unclaimedPolicy === 'string');
   if (
     r === null ||
-    r.version !== '1' ||
+    !v2ok ||
     !okInt(r.giveawayQpPerTicket) ||
     !(r.drawCap === null || okInt(r.drawCap)) ||
     r.weight !== (r.drawCap === null ? 'tickets' : 'min(tickets,drawCap)')
@@ -184,7 +210,7 @@ export function precommitDraw(
     const cap = config.tickets.maxTicketsPerSeason;
     const switches = getEarningControls(t);
     const rules: ManifestRules = {
-      version: '1',
+      version: '2',
       rulesHash: season.rulesText === null ? null : sha256(season.rulesText).toString('hex'),
       giveawayQpPerTicket: String(config.tickets.giveawayQpPerTicket),
       drawCap: cap === null ? null : String(cap),
@@ -194,6 +220,10 @@ export function precommitDraw(
         atCommit: { qp: switches.qp, tickets: switches.tickets },
         policy: EARNING_SWITCH_POLICY_V1,
       },
+      alternates: String(DRAW_ALTERNATES),
+      alternatesAlgorithm: 'QR-ALT-V1',
+      claimDays: String(PRIZE_CLAIM_DAYS_TOTAL),
+      unclaimedPolicy: UNCLAIMED_POLICY_V1,
     };
     const drawId = drawIdFor(t, season.id, season.opensAt, season.timezone);
     const manifest: Manifest = {

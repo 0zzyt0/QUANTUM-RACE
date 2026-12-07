@@ -16,6 +16,16 @@ All notable changes to this project are documented here. Format: [Keep a Changel
   - presence is not watch time.
 - **Health rows** in the Command Center for the chat bot and presence.
 
+### Changed — 2026-12-07 (owner decisions, ADR-0016)
+
+- **Two reserves.** The draw also picks a 2nd and a 3rd from the same seed and beacon, with the same ticket odds. Anyone can check them from the verification file.
+- **7 days in total to claim.** If the winner does not claim, the prize passes to the 2nd, then the 3rd. If nobody claims, the app says that a new draw is due.
+- **Published in advance.** These rules go into the draw manifest before the entry cutoff.
+- **Contacts.** Each contact with the winner or a reserve is recorded with its date, time and medium (Twitch whisper, Discord, email, other).
+- **Reasons.** Passing the prize on needs a reason; "period ended" is only possible once the 7 days are over.
+- **Unfinished draws.** An older prize still pending stays visible when the next month opens.
+- **Startup check.** A startup test now runs in CI, so a build that cannot start is caught before release.
+
 ### Fixed — 2026-12-07 (packaging)
 
 - **The desktop app no longer fails to start after QR-012.**

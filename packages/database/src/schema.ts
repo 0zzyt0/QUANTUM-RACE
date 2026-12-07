@@ -297,14 +297,41 @@ export const prizeClaims = sqliteTable('prize_claims', {
     .references(() => users.id),
   /** Prize as announced (season prize summary at reveal). */
   prize: text('prize'),
-  /** pending | contacted | delivered | forfeited */
+  /**
+   * pending | contacted | delivered | forfeited. «forfeited» = nobody in the
+   * chain claimed it (a new draw is due, ADR-0016).
+   */
   status: text('status').notNull(),
+  /**
+   * QR-ALT-V1 chain fixed at the reveal: JSON array of
+   * {rank, userId, name} (1 = winner, 2–3 = reserves). Immutable.
+   */
+  candidatesJson: text('candidates_json').notNull().default('[]'),
+  /** Whose turn it is (1 = winner). Only moves forward by one. */
+  currentRank: integer('current_rank').notNull().default(1),
   claimDeadlineAt: integer('claim_deadline_at').notNull(),
   contactedAt: integer('contacted_at'),
   closedAt: integer('closed_at'),
   note: text('note'),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
+});
+
+/**
+ * QR-009 owner policy (2026-12-07): every contact with a candidate of the
+ * prize chain is recorded with its date/time and medium. Append-only; private.
+ */
+export const prizeContacts = sqliteTable('prize_contacts', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  claimId: integer('claim_id')
+    .notNull()
+    .references(() => prizeClaims.id),
+  /** Rank in the chain at the time of contact (1 = winner). */
+  rank: integer('rank').notNull(),
+  /** twitch_whisper | discord | email | other */
+  medium: text('medium').notNull(),
+  contactedAt: integer('contacted_at').notNull(),
+  createdAt: integer('created_at').notNull(),
 });
 
 /** Hash-chained audit log: tamper-EVIDENT, not tamper-proof (see SECURITY.md). */

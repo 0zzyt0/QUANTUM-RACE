@@ -344,9 +344,9 @@
     "giveawayCancelFailure": "Publicly cancel the draw under the failure policy? Reason: “{{note}}”. The seed will be revealed in a cancellation record that you must publish in chat, Discord and GitHub. There is no redraw with another round or seed; all tickets move to the next season.",
     "giveawayRevealWinner": "Mark the winner as already announced on stream? Use it only if the winner was already shown (e.g. the app closed during the race). Prize delivery will open.",
     "giveawayPrize": {
-      "contacted": "Mark that you have contacted the winner?",
-      "delivered": "Mark the prize as DELIVERED? The season will be completed and this cannot be changed.",
-      "forfeited": "Mark the prize as NOT CLAIMED? There is no redraw: the season will be completed and this cannot be changed."
+      "contacted": "Record the contact with {{name}} now?",
+      "delivered": "Mark the prize as DELIVERED to {{name}}? The season will be completed and this cannot be changed.",
+      "declined": "{{name}} does not claim the prize? It passes to the next reserve; if it was the last one, a new draw will be due. This cannot be undone."
     }
   },
   "giveaway": {
@@ -414,23 +414,50 @@
       "operator": "cancelled by the organizer"
     },
     "step5": "5 · Prize delivery",
-    "step5Help": "When the race shows the winner, delivery opens. Contact the winner privately and record the outcome. None of this changes the draw result.",
+    "step5Help": "When the race shows the winner, delivery opens. If the winner does not claim, it passes to the 2nd and then the 3rd, drawn in the same draw. There are 7 days in total. None of this changes the draw result.",
     "prizeWaitReveal": "It opens on its own when the official race shows the winner. If the app closed during the race or you announced it without a race, confirm it by hand.",
     "revealWinner": "The winner was already announced",
     "prizeStatus": "Status",
     "prizeStates": {
       "pending": "waiting for contact",
-      "contacted": "winner contacted",
+      "contacted": "contacted",
       "delivered": "delivered",
-      "forfeited": "not claimed"
+      "forfeited": "nobody claimed it: a new draw is due"
     },
-    "prizeDeadline": "Claim deadline: {{at}}",
-    "prizeNote": "Private note (optional; required if not claimed)",
+    "prizeDeadline": "Total claim deadline (winner and reserves): {{at}}",
+    "prizeNote": "Private note (optional)",
     "prizeNoteShown": "Note: {{note}}",
     "prizeNoCodes": "Do not write redemption codes or personal data here: send them to the winner privately.",
-    "prizeContacted": "Winner contacted",
+    "prizeContacted": "Contacted",
     "prizeDelivered": "Prize delivered",
-    "prizeForfeited": "Not claimed"
+    "prizeDeclined": "Does not claim → next",
+    "prizeChain": "Delivery order (same draw, verifiable)",
+    "prizeRank": {
+      "1": "Winner",
+      "2": "2nd (reserve)",
+      "3": "3rd (reserve)"
+    },
+    "prizeTurn": "current turn",
+    "redrawDue": "None of the three claimed the prize. Under the published rules, a new draw must be held on another day with the same complete list. (The new draw is still to be built: ADR-0016.)",
+    "unfinishedTitle": "Unfinished draws",
+    "unfinishedOpen": "Open",
+    "unfinishedBack": "Back to the current season",
+    "revealError": "The race showed the winner but it could not be saved. If it really was shown on stream, confirm it with the button below.",
+    "contactLine": "Contacted @{{who}} via {{medium}} on {{at}}",
+    "mediumLabel": "Contact medium",
+    "reasonLabel": "Reason",
+    "media": {
+      "twitch_whisper": "Twitch whisper",
+      "discord": "Discord",
+      "email": "email",
+      "other": "other"
+    },
+    "declineReasons": {
+      "no_response": "No answer",
+      "refused": "Refuses it",
+      "ineligible": "Not eligible",
+      "expired": "Period ended"
+    }
   },
   "race": {
     "title": "Race Director",

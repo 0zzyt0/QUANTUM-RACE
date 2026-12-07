@@ -3,26 +3,45 @@
  *
  *   DRAW_FINALIZED ──first broadcast──► RACING
  *   RACING ──winner shown (race reveal, or owner confirms)──► WINNER_REVEALED ──► PRIZE_PENDING
- *   PRIZE_PENDING ──delivered | forfeited──► COMPLETED
+ *   PRIZE_PENDING ──delivered──► COMPLETED
+ *   PRIZE_PENDING ──nobody in the chain claims──► (stays; a new draw is due, ADR-0016)
+ *
+ * Owner decision 2026-12-07 (ADR-0016): the prize passes winner → reserve 2 →
+ * reserve 3 (QR-ALT-V1 picks from the same draw), within 7 days in total.
  *
  * None of this can change the result: the winner is read from the stored,
  * immutable draw. Every step is idempotent (a crash and a retry, or a replayed
  * race, change nothing) and audited.
  */
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { DomainError, type SeasonState } from '@quantum-race/shared';
 import {
   type Db,
   giveawayCommitments,
+  giveawayDraws,
   giveawaySeasons,
+  giveawaySnapshotEntries,
   prizeClaims,
+  prizeContacts,
   writeAudit,
 } from '@quantum-race/database';
 import { getSeason } from '@quantum-race/ticket-engine';
-import { getOfficialResult } from './lifecycle.js';
+import {
+  PRIZE_CLAIM_DAYS_TOTAL,
+  committedRules,
+  getCommitment,
+  getOfficialResult,
+} from './lifecycle.js';
+import { alternatesFromEnvelope } from './envelope.js';
 
-/** Default time the winner has to claim the prize, from the reveal. */
-export const PRIZE_CLAIM_DAYS = 14;
+/** Days to claim, in total for the whole chain, when the manifest says nothing. */
+export const PRIZE_CLAIM_DAYS = PRIZE_CLAIM_DAYS_TOTAL;
+
+export interface ClaimCandidate {
+  rank: number;
+  userId: number;
+  name: string;
+}
 
 const AFTER_RACING: readonly string[] = ['WINNER_REVEALED', 'PRIZE_PENDING', 'COMPLETED'];
 
@@ -101,14 +120,41 @@ export function revealWinner(
     } else if (season.state !== 'RACING') {
       throw new DomainError('INVALID_STATE_TRANSITION', `season is ${season.state}`);
     }
-    advance(t, seasonId, 'RACING', 'WINNER_REVEALED', input.actor, input.at, {
-      drawId: input.drawId,
-      winnerName: result.winnerName,
-    });
-    const days = input.claimDays ?? PRIZE_CLAIM_DAYS;
+    // The chain and the period are the ones published before the draw.
+    const c = getCommitment(t, seasonId)!;
+    const rules = committedRules(c.manifestJson);
+    const reserves = rules?.version === '2' ? Number(rules.alternates) : 0;
+    const days = input.claimDays ?? (rules?.claimDays ? Number(rules.claimDays) : PRIZE_CLAIM_DAYS);
     if (!Number.isSafeInteger(days) || days < 1 || days > 365) {
       throw new DomainError('INVALID_ARGUMENT', 'invalid claim period');
     }
+    const userOf = (name: string): number => {
+      const row = t
+        .select({ userId: giveawaySnapshotEntries.userId })
+        .from(giveawaySnapshotEntries)
+        .where(
+          and(
+            eq(giveawaySnapshotEntries.drawId, input.drawId),
+            eq(giveawaySnapshotEntries.name, name),
+          ),
+        )
+        .get();
+      if (!row) throw new DomainError('INTEGRITY_ERROR', `${name} is not in the snapshot`);
+      return row.userId;
+    };
+    const candidates: ClaimCandidate[] = [
+      { rank: 1, userId: result.winnerUserId, name: result.winnerName },
+      ...alternatesFromEnvelope(result.envelope, reserves).map((a) => ({
+        rank: a.rank,
+        userId: userOf(a.name),
+        name: a.name,
+      })),
+    ];
+    advance(t, seasonId, 'RACING', 'WINNER_REVEALED', input.actor, input.at, {
+      drawId: input.drawId,
+      winnerName: result.winnerName,
+      reserves: candidates.slice(1).map((x) => x.name),
+    });
     t.insert(prizeClaims)
       .values({
         seasonId,
@@ -116,6 +162,8 @@ export function revealWinner(
         winnerUserId: result.winnerUserId,
         prize: season.prizeSummary,
         status: 'pending',
+        candidatesJson: JSON.stringify(candidates),
+        currentRank: 1,
         claimDeadlineAt: input.at + days * 86_400_000,
         createdAt: input.at,
         updatedAt: input.at,
@@ -128,64 +176,144 @@ export function revealWinner(
   });
 }
 
-export type PrizeAction = 'contacted' | 'delivered' | 'forfeited';
+export type PrizeAction = 'contacted' | 'delivered' | 'declined';
+export type ContactMedium = 'twitch_whisper' | 'discord' | 'email' | 'other';
+/** Public category of why the prize passed on (the private note stays private). */
+export type DeclineReason = 'refused' | 'ineligible' | 'no_response' | 'expired';
+
+const MEDIA: readonly string[] = ['twitch_whisper', 'discord', 'email', 'other'];
+const REASONS: readonly string[] = ['refused', 'ineligible', 'no_response', 'expired'];
 
 /**
- * Owner records the delivery. `delivered` or `forfeited` closes the season
- * (PRIZE_PENDING → COMPLETED). A forfeited prize is NOT redrawn (ADR-0005 v1:
- * no rerolls); what happens to it is the owner's published rules' business.
+ * Owner records the delivery for the CURRENT candidate of the chain.
+ * - `contacted` (medium required): appended to `prize_contacts` with date/time.
+ * - `delivered`: the current candidate received the prize → COMPLETED.
+ * - `declined` (reason required): refused, ineligible, no answer, or `expired`
+ *   — the last one only after the published deadline (review R1). The prize
+ *   passes to the next candidate, or after the last one the claim is
+ *   `forfeited` (a new draw is due, ADR-0016). Nothing happens automatically.
  * The note is private; never put redemption codes in it.
  */
 export function updatePrizeClaim(
   db: Db,
-  input: { seasonId: number; action: PrizeAction; note: string; actor: string; at: number },
+  input: {
+    seasonId: number;
+    action: PrizeAction;
+    note: string;
+    medium?: ContactMedium;
+    reason?: DeclineReason;
+    actor: string;
+    at: number;
+  },
 ) {
   const note = input.note.trim();
   if (note.length > 500) throw new DomainError('INVALID_ARGUMENT', 'note too long');
-  if (input.action === 'forfeited' && note.length < 3) {
-    throw new DomainError('AUDIT_REASON_REQUIRED', 'a reason is required to forfeit a prize');
+  if (input.action === 'contacted' && !MEDIA.includes(input.medium ?? '')) {
+    throw new DomainError('INVALID_ARGUMENT', 'say how the candidate was contacted');
+  }
+  if (input.action === 'declined' && !REASONS.includes(input.reason ?? '')) {
+    throw new DomainError('AUDIT_REASON_REQUIRED', 'a reason is required to pass the prize on');
   }
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
     const claim = getPrizeClaim(t, input.seasonId);
     if (!claim) throw new DomainError('INVALID_STATE_TRANSITION', 'no prize claim yet');
-    if (claim.status === input.action) return claim; // idempotent retry
     if (claim.status === 'delivered' || claim.status === 'forfeited') {
+      if (claim.status === input.action) return claim; // idempotent retry
       throw new DomainError('INVALID_STATE_TRANSITION', `prize already ${claim.status}`);
     }
-    if (input.action === 'contacted' && claim.status !== 'pending') {
-      throw new DomainError('INVALID_STATE_TRANSITION', 'already contacted');
+    if (getSeason(t, input.seasonId).state !== 'PRIZE_PENDING') {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'the season is not waiting for a prize');
     }
-    const closes = input.action !== 'contacted';
+    if (
+      input.action === 'declined' &&
+      input.reason === 'expired' &&
+      input.at <= claim.claimDeadlineAt
+    ) {
+      throw new DomainError(
+        'INVALID_STATE_TRANSITION',
+        'the claim period has not ended yet: use another reason or wait for the deadline',
+      );
+    }
+    const current = claim.candidates[claim.currentRank - 1]!;
+    const last = claim.currentRank >= claim.candidates.length;
+    if (input.action === 'contacted') {
+      t.insert(prizeContacts)
+        .values({
+          claimId: claim.id,
+          rank: claim.currentRank,
+          medium: input.medium!,
+          contactedAt: input.at,
+          createdAt: input.at,
+        })
+        .run();
+    }
+    const set =
+      input.action === 'contacted'
+        ? { status: 'contacted', contactedAt: input.at }
+        : input.action === 'delivered'
+          ? { status: 'delivered', closedAt: input.at }
+          : last
+            ? { status: 'forfeited', closedAt: input.at }
+            : { status: 'pending', currentRank: claim.currentRank + 1, contactedAt: null };
     t.update(prizeClaims)
-      .set({
-        status: input.action,
-        contactedAt: input.action === 'contacted' ? input.at : claim.contactedAt,
-        closedAt: closes ? input.at : null,
-        note: note.length > 0 ? note : claim.note,
-        updatedAt: input.at,
-      })
+      .set({ ...set, note: note.length > 0 ? note : claim.note, updatedAt: input.at })
       .where(eq(prizeClaims.id, claim.id))
       .run();
     writeAudit(t, {
-      action: `prize.${input.action}`,
+      action:
+        input.action === 'declined'
+          ? last
+            ? 'prize.unclaimed'
+            : 'prize.passed_on'
+          : `prize.${input.action}`,
       actor: input.actor,
       targetType: 'season',
       targetId: String(input.seasonId),
-      // The private note stays out of the audit payload's public parts.
-      payload: { drawId: claim.drawId, from: claim.status, to: input.action },
+      // Public categories only: the private note stays out of the audit payload.
+      payload: {
+        drawId: claim.drawId,
+        rank: current.rank,
+        name: current.name,
+        ...(input.action === 'contacted' ? { medium: input.medium } : {}),
+        ...(input.action === 'declined' ? { reason: input.reason } : {}),
+        ...(input.action === 'declined' && !last ? { nextRank: claim.currentRank + 1 } : {}),
+      },
       at: input.at,
     });
-    if (closes) {
+    if (input.action === 'delivered') {
       advance(t, input.seasonId, 'PRIZE_PENDING', 'COMPLETED', input.actor, input.at, {
         drawId: claim.drawId,
-        prize: input.action,
+        deliveredTo: current.name,
+        rank: current.rank,
       });
     }
     return getPrizeClaim(t, input.seasonId)!;
   });
 }
 
+/** Every recorded contact of a claim, oldest first (private). */
+export function getPrizeContacts(db: Db, claimId: number) {
+  return db
+    .select()
+    .from(prizeContacts)
+    .where(eq(prizeContacts.claimId, claimId))
+    .orderBy(prizeContacts.id)
+    .all();
+}
+
 export function getPrizeClaim(db: Db, seasonId: number) {
-  return db.select().from(prizeClaims).where(eq(prizeClaims.seasonId, seasonId)).get() ?? null;
+  const row = db.select().from(prizeClaims).where(eq(prizeClaims.seasonId, seasonId)).get();
+  if (!row) return null;
+  let candidates = JSON.parse(row.candidatesJson) as ClaimCandidate[];
+  if (candidates.length === 0) {
+    // A claim opened before migration 0009 has no chain: the winner only.
+    const d = db
+      .select({ name: giveawayDraws.winnerName })
+      .from(giveawayDraws)
+      .where(eq(giveawayDraws.drawId, row.drawId))
+      .get();
+    candidates = [{ rank: 1, userId: row.winnerUserId, name: d?.name ?? '' }];
+  }
+  return { ...row, candidates };
 }

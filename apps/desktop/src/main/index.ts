@@ -87,6 +87,8 @@ function fence(role: 'broadcaster' | 'bot', extra: () => boolean = () => true) {
 }
 
 /** A distinct number per opened database instance (a mode round-trip opens a new one). */
+/** Review R4: a race reveal that could not be recorded (shown to the owner). */
+let revealError: { drawId: string; at: number } | null = null;
 const dbIds = new WeakMap<object, number>();
 let nextDbId = 1;
 /**
@@ -335,8 +337,12 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
       return tr('confirm.giveawayFinalize');
     case 'giveaway.revealWinner':
       return tr('confirm.giveawayRevealWinner');
-    case 'giveaway.prize':
-      return tr(`confirm.giveawayPrize.${String(p.action)}`);
+    case 'giveaway.prize': {
+      // Name the person whose turn it is, so the owner confirms the right one.
+      const claim = current ? svc.giveawayStatus(db(), Date.now(), Number(p.seasonId)).prize : null;
+      const who = claim?.candidates[claim.currentRank - 1]?.name ?? '?';
+      return tr(`confirm.giveawayPrize.${String(p.action)}`, { name: who });
+    }
     case 'giveaway.cancelForFailure':
       return tr('confirm.giveawayCancelFailure', { note: String(p.note) });
     default:
@@ -457,11 +463,8 @@ const handlers: { [M in IpcMethod]: Handler } = {
     svc.seasonOps.cancel(db(), vault, p.seasonId, p.reason, Date.now()),
   'giveaway.revealWinner': (p: { seasonId: number }) =>
     svc.giveawayOps.revealWinner(db(), p.seasonId, Date.now()),
-  'giveaway.prize': (p: {
-    seasonId: number;
-    action: 'contacted' | 'delivered' | 'forfeited';
-    note: string;
-  }) => svc.giveawayOps.prize(db(), p.seasonId, p.action, p.note, Date.now()),
+  'giveaway.prize': (p: Parameters<typeof svc.giveawayOps.prize>[1]) =>
+    svc.giveawayOps.prize(db(), p, Date.now()),
   'giveaway.cancelForFailure': (p: { seasonId: number; note: string }) =>
     svc.giveawayOps.cancelForFailure(db(), vault, p.seasonId, p.note, Date.now()),
   'tickets.standings': (p: { seasonId?: number }) => svc.getStandings(db(), p.seasonId),
@@ -477,7 +480,10 @@ const handlers: { [M in IpcMethod]: Handler } = {
     svc.demoSeed(db(), p.size, p.distribution, Date.now()),
   'demo.tick': (p: { count: number }) => svc.demoTicks(db(), p.count, Date.now()),
   'demo.quickSeason': () => svc.demoQuickSeason(db(), Date.now()),
-  'giveaway.status': () => svc.giveawayStatus(db(), Date.now()),
+  'giveaway.status': (p: { seasonId?: number }) => ({
+    ...svc.giveawayStatus(db(), Date.now(), p.seasonId),
+    revealError,
+  }),
   // ---- shared race session (QR-017): one clock for the desktop and every OBS source
   'race.load': (p: svc.RaceLoadRequest) => {
     const { input, meta } = svc.buildRaceSession(db(), p);
@@ -697,7 +703,13 @@ app.whenReady().then(async () => {
       .run(() =>
         dbAt && current === dbAt ? svc.revealFromRace(dbAt.db, drawId, Date.now()) : false,
       )
-      .catch(() => undefined); // the owner can still confirm it by hand
+      .then(() => {
+        if (revealError?.drawId === drawId) revealError = null;
+      })
+      .catch(() => {
+        // Review R4: never silent; the Giveaway page asks the owner to confirm it.
+        revealError = { drawId, at: Date.now() };
+      });
   });
   await overlayRuntime.start();
   // NOVA listens with the HUD scope only: released, public events (QR-018).
