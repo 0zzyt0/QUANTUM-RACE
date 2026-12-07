@@ -23,6 +23,7 @@ import {
   auditLogs,
   canonicalJson,
   getEnvironment,
+  giveawayPublicationDestinations,
   giveawayPublications,
   giveawaySeasons,
   writeAudit,
@@ -335,6 +336,72 @@ export function receiptsJson(db: Db, seasonId: number): string | null {
 
 const DEADLINED: RepoKind[] = ['repo_manifest', 'repo_snapshot'];
 
+export interface PublicationDestination {
+  repoId: number;
+  fullName: string;
+  branch: string;
+}
+
+/** The destination pinned for this draw (review H2), or null. */
+export function getPublicationDestination(db: Db, seasonId: number): PublicationDestination | null {
+  const c = getCommitment(db, seasonId);
+  if (!c) return null;
+  const row = db
+    .select()
+    .from(giveawayPublicationDestinations)
+    .where(eq(giveawayPublicationDestinations.drawId, c.drawId))
+    .get();
+  return row ? { repoId: row.repoId, fullName: row.fullName, branch: row.branch } : null;
+}
+
+/**
+ * Pin the draw's public destination BEFORE the first external attempt
+ * (review H2). Idempotent for the same destination; a different one is
+ * refused forever (append-only), so an acknowledged-but-unrecorded first
+ * upload can never be followed by files in another repository.
+ */
+export function pinPublicationDestination(
+  db: Db,
+  input: { seasonId: number; destination: PublicationDestination; actor: string; at: number },
+): PublicationDestination {
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    if (getEnvironment(t) !== 'production') {
+      throw new DomainError('INVALID_ARGUMENT', 'a demo database never publishes');
+    }
+    const c = getCommitment(t, input.seasonId);
+    if (!c) throw new DomainError('INVALID_STATE_TRANSITION', 'no commitment');
+    const d = input.destination;
+    if (
+      !Number.isSafeInteger(d.repoId) ||
+      d.repoId <= 0 ||
+      !FULL_NAME_RE.test(d.fullName) ||
+      !BRANCH_RE.test(d.branch)
+    ) {
+      throw new DomainError('INVALID_ARGUMENT', 'invalid publication destination');
+    }
+    const have = getPublicationDestination(t, input.seasonId);
+    if (have) {
+      if (have.repoId !== d.repoId || have.fullName !== d.fullName || have.branch !== d.branch) {
+        throw new DomainError('INTEGRITY_ERROR', 'publication destination changed within the draw');
+      }
+      return have;
+    }
+    t.insert(giveawayPublicationDestinations)
+      .values({ drawId: c.drawId, ...d, pinnedAt: input.at, actor: input.actor })
+      .run();
+    writeAudit(t, {
+      action: 'draw.publication_pinned',
+      actor: input.actor,
+      targetType: 'season',
+      targetId: String(input.seasonId),
+      payload: { drawId: c.drawId, ...d },
+      at: input.at,
+    });
+    return d;
+  });
+}
+
 export interface EvidenceCheck {
   /** Latest instant an independent TSA dates the receipt to (min over tokens). */
   timestampedBy: number | null;
@@ -371,7 +438,12 @@ export function checkRepoEvidence(
   ) {
     throw new DomainError('INTEGRITY_ERROR', 'publication is not this draw file');
   }
-  // One destination per draw: same repository id, name and branch for every file.
+  // One destination per draw, pinned before the first attempt (review H2).
+  const pin = getPublicationDestination(db, input.seasonId);
+  if (!pin) throw new DomainError('INTEGRITY_ERROR', 'no pinned publication destination');
+  if (pin.repoId !== ev.repoId || pin.fullName !== ev.fullName || pin.branch !== ev.branch) {
+    throw new DomainError('INTEGRITY_ERROR', 'publication destination changed within the draw');
+  }
   for (const o of input.others) {
     if (o.kind === input.kind || !o.evidence) continue;
     if (

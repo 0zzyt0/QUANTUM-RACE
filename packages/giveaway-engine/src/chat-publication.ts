@@ -254,10 +254,36 @@ export function getAnnouncements(db: Db, seasonId: number): AnnouncementKind[] {
 }
 
 /** Record that the bot announced something (idempotent per kind, production only). */
+/**
+ * Whether `kind` is the announcement of the draw's CURRENT stage at `at`
+ * (review G4/S3): open while OPEN and before the cutoff; closed while locked or
+ * committed and before the beacon round; result once the winner is public.
+ */
+export function announcementEligible(
+  db: Db,
+  seasonId: number,
+  kind: AnnouncementKind,
+  at: number,
+): boolean {
+  const c = getCommitment(db, seasonId);
+  if (!c || getAnnouncements(db, seasonId).includes(kind)) return false;
+  const state = getSeason(db, seasonId).state;
+  if (kind === 'chat_open') return state === 'OPEN' && at < c.cutoffUnixMs;
+  if (kind === 'chat_closed') {
+    return (
+      (state === 'ENTRIES_LOCKED' || state === 'DRAW_COMMITTED') &&
+      at < Number(roundReleaseUnixMs(BigInt(c.targetRound)))
+    );
+  }
+  return state === 'WINNER_REVEALED' || state === 'PRIZE_PENDING' || state === 'COMPLETED';
+}
+
 export function recordAnnouncement(
   db: Db,
   input: {
     seasonId: number;
+    /** Draw the message was prepared for (bound at preparation, review S3). */
+    drawId: string;
     kind: AnnouncementKind;
     ref: string;
     text: string;
@@ -269,6 +295,23 @@ export function recordAnnouncement(
   if (!c || getAnnouncements(db, input.seasonId).includes(input.kind)) return;
   if (getEnvironment(db) !== 'production' || !CHAT_REF_RE.test(input.ref)) {
     throw new DomainError('INVALID_ARGUMENT', 'announcements are production chat messages');
+  }
+  // Verify draw, stage and time at record (review S3). A message that went out
+  // but no longer fits is kept only as an audit trace, never as the stage's
+  // announcement.
+  if (
+    c.drawId !== input.drawId ||
+    !announcementEligible(db, input.seasonId, input.kind, input.at)
+  ) {
+    writeAudit(db, {
+      action: 'draw.announcement_stale',
+      actor: input.actor,
+      targetType: 'season',
+      targetId: String(input.seasonId),
+      payload: { drawId: input.drawId, kind: input.kind, ref: input.ref },
+      at: input.at,
+    });
+    return;
   }
   db.transaction((tx) => {
     const t = tx as unknown as Db;

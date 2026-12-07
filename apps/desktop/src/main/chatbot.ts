@@ -45,7 +45,7 @@ export interface ChatBotDeps {
 
 export type PublishResult =
   | { ok: true; ref: string; at: number }
-  | { ok: false; reason: ChatSendOutcome | 'no_bot' | 'busy' };
+  | { ok: false; reason: ChatSendOutcome | 'no_bot' | 'busy' | 'stale' };
 
 export interface ChatBotStats {
   commands: number;
@@ -137,12 +137,18 @@ export class ChatBot {
    * Only in production with the bot connected, and only if the scope did not
    * change while sending.
    */
-  async publish(text: string, expected?: string): Promise<PublishResult> {
+  /**
+   * `expected`: the bot scope bound when the message was prepared (S3).
+   * `precheck`: synchronous re-check of the prepared intent, run immediately
+   * before dispatch (same season/draw, stage still current).
+   */
+  async publish(text: string, expected?: string, precheck?: () => boolean): Promise<PublishResult> {
     const ctx = this.deps.context();
     const scope = this.deps.scope();
     if (!ctx || !scope || !this.deps.production()) return { ok: false, reason: 'no_bot' };
     if (expected !== undefined && scope !== expected) return { ok: false, reason: 'no_bot' };
     if (this.sending) return { ok: false, reason: 'busy' };
+    if (precheck && !precheck()) return { ok: false, reason: 'stale' };
     this.sending = true;
     try {
       const send =

@@ -50,7 +50,11 @@ import {
   getRepoPublications,
   manifestPublished,
   pendingRepoArtifact,
+  announcementEligible,
+  getPublicationDestination,
+  pinPublicationDestination,
   recordAnnouncement,
+  type PublicationDestination,
   recordRepoPublication,
   type AnnouncementKind,
   type RepoEvidence,
@@ -612,6 +616,14 @@ export interface AutopilotDeps {
   /** Runs DB work in the main serial queue; null if the database changed meanwhile. */
   run<T>(work: (db: Db) => T): Promise<T | null>;
   /**
+   * The destination the configured repository would use now (production with
+   * a configured repository), or null. Pinned per draw before the first
+   * external attempt (review H2).
+   */
+  repoDestination: () => PublicationDestination | null;
+  /** Bot authorization scope now (null without a bot) — bound at preparation (S3). */
+  chatScope: () => string | null;
+  /**
    * Publishes one file to the public repository (production), or null if not
    * set up. `stillDue` is the fence: it must hold (synchronously, on the same
    * database) before the write and after every await (review G3).
@@ -622,8 +634,15 @@ export interface AutopilotDeps {
         stillDue: (db: Db) => boolean,
       ) => Promise<{ url: string; evidence: RepoEvidence }>)
     | null;
-  /** Posts in Twitch chat (production) — see ChatBot.publish. */
-  publish(text: string): Promise<PublishResult>;
+  /**
+   * Posts a chat message prepared for `intent` (review S3): the bot scope seen
+   * at preparation must still be the current one, and `stillValid` must hold
+   * on the same database right before dispatch.
+   */
+  publish: (
+    text: string,
+    intent: { scope: string; stillValid: (db: Db) => boolean },
+  ) => Promise<PublishResult>;
   /** Readable announcement text (localised by the caller). */
   text(kind: AnnouncementKind, vars: AnnouncementVars): string;
   /** Public folder link for a published file. */
@@ -636,6 +655,8 @@ export interface AutopilotReport {
   seasonId: number | null;
   note: AutopilotNote;
   detail?: string;
+  /** Older draws with public records still to publish (review H3). */
+  backlog?: Array<{ seasonId: number; kind: RepoKind; failure: string | null; retryAt: number }>;
 }
 
 const DEADLINE_NOTE: Partial<Record<RepoKind, AutopilotNote>> = {
@@ -644,7 +665,24 @@ const DEADLINE_NOTE: Partial<Record<RepoKind, AutopilotNote>> = {
 };
 
 /** One pass. Safe to call often: every step is idempotent and time-checked. */
+/**
+ * One autopilot pass: first the newest giveaway's deadline-critical work, then
+ * a fair pass over older draws' records still due (review H3). The outbox
+ * never waits behind a scheduled draft or a failing active step.
+ */
 export async function autopilotStep(deps: AutopilotDeps): Promise<AutopilotReport> {
+  let report: AutopilotReport;
+  try {
+    report = await activeStep(deps);
+  } finally {
+    // Even when the active step failed, older draws still make progress.
+    await outboxStep(deps).catch(() => undefined);
+  }
+  const backlog = await outboxBacklog(deps);
+  return backlog.length ? { ...report, backlog } : report;
+}
+
+async function activeStep(deps: AutopilotDeps): Promise<AutopilotReport> {
   let seasonId: number | null = null;
   let note: AutopilotNote = 'ok';
   let detail: string | undefined;
@@ -673,7 +711,6 @@ export async function autopilotStep(deps: AutopilotDeps): Promise<AutopilotRepor
         snapshotPub: getRepoPublications(db, id).some((p) => p.kind === 'repo_snapshot'),
         repo,
         drawId: c?.drawId ?? '',
-        outbox: outboxSeason(db, id),
         announced: getAnnouncements(db, id),
         participants: totals?.participants ?? 0,
         tickets: totals?.totalDrawTickets ?? '0',
@@ -705,14 +742,6 @@ export async function autopilotStep(deps: AutopilotDeps): Promise<AutopilotRepor
       (view.state === 'OPEN' || view.state === 'ENTRIES_LOCKED')
     ) {
       return { seasonId, note: 'too_late' };
-    }
-    // 2a. Records still due for an OLDER draw (result, receipts, cancellation)
-    //     are never stranded by a newer giveaway (review G5).
-    if (view.outbox !== null) {
-      const r = await publishDue(deps, view.outbox, Infinity, view.env);
-      if (r === 'done') continue;
-      if (r !== 'none')
-        return { seasonId, note: r.note, ...(r.detail ? { detail: r.detail } : {}) };
     }
     // 2. The public record due now (manifest, snapshot, verification, result, receipts, cancellation).
     if (view.due) {
@@ -757,8 +786,14 @@ export async function autopilotStep(deps: AutopilotDeps): Promise<AutopilotRepor
             : POST_REVEAL.includes(view.state)
               ? ['chat_result', 'repo_result']
               : null;
-      if (stage && pub(stage[1]) && !view.announced.includes(stage[0])) {
+      const scope = deps.chatScope();
+      if (stage && pub(stage[1]) && !view.announced.includes(stage[0]) && !scope) {
+        return { seasonId, note: 'waiting_bot' };
+      }
+      if (stage && scope && pub(stage[1]) && !view.announced.includes(stage[0])) {
         const [kind, repoKind] = stage;
+        const drawId = view.drawId;
+        const seasonAt = view.id;
         const url = deps.folderLink(pub(repoKind)!.url);
         const text = deps.text(kind, {
           name: view.name,
@@ -772,7 +807,13 @@ export async function autopilotStep(deps: AutopilotDeps): Promise<AutopilotRepor
         });
         // The link must survive any shortening intact.
         if (text.length <= 500 && text.includes(url)) {
-          const res = await deps.publish(text);
+          const res = await deps.publish(text, {
+            scope,
+            stillValid: (db) =>
+              latestSimpleSeasonId(db) === seasonAt &&
+              getCommitment(db, seasonAt)?.drawId === drawId &&
+              announcementEligible(db, seasonAt, kind, deps.now()),
+          });
           if (!res.ok) {
             note = res.reason === 'no_bot' ? 'waiting_bot' : 'publish_failed';
             detail = res.reason;
@@ -781,6 +822,7 @@ export async function autopilotStep(deps: AutopilotDeps): Promise<AutopilotRepor
           await deps.run((db) =>
             recordAnnouncement(db, {
               seasonId: view.id,
+              drawId,
               kind,
               ref: res.ref,
               text,
@@ -800,24 +842,75 @@ export async function autopilotStep(deps: AutopilotDeps): Promise<AutopilotRepor
 const POST_REVEAL = ['WINNER_REVEALED', 'PRIZE_PENDING', 'COMPLETED'];
 
 /**
- * An older draw (not the latest giveaway) with a post-reveal or cancellation
- * record still to publish, or null. Deadlined files of old draws are never
- * published late.
+ * Durable outbox (review H3): every older draw (not the newest giveaway) with
+ * a post-reveal or cancellation record still due, oldest first, no history
+ * cutoff. Deadlined files of old draws are never published late. The queue is
+ * the database itself (what is still due), so it survives restarts; only the
+ * retry backoff is kept in memory.
  */
-function outboxSeason(db: Db, latest: number): number | null {
+function outboxSeasons(db: Db): Array<{ id: number; kind: RepoKind }> {
+  const latest = latestSimpleSeasonId(db);
   const rows = db.$client
-    .prepare('SELECT season_id AS id FROM giveaway_commitments ORDER BY season_id DESC LIMIT 24')
+    .prepare('SELECT season_id AS id FROM giveaway_commitments ORDER BY season_id ASC')
     .all() as Array<{ id: number }>;
+  const out: Array<{ id: number; kind: RepoKind }> = [];
   for (const { id } of rows) {
     if (id === latest) continue;
     try {
       const due = pendingRepoArtifact(db, id);
-      if (due && due.kind !== 'repo_manifest' && due.kind !== 'repo_snapshot') return id;
+      if (due && due.kind !== 'repo_manifest' && due.kind !== 'repo_snapshot') {
+        out.push({ id, kind: due.kind });
+      }
     } catch {
-      /* a broken old record must not block the others; the UI shows it */
+      out.push({ id, kind: 'repo_result' }); // broken record: listed in the backlog, retried
     }
   }
-  return null;
+  return out;
+}
+
+const OUTBOX_MIN_MS = 30_000;
+const OUTBOX_MAX_MS = 60 * 60_000;
+/** Per-draw retry state (in memory; the due records themselves are durable). */
+const outboxRetry = new Map<number, { failures: number; retryAt: number; failure: string }>();
+
+/** Publish at most one due record per older draw, skipping those backing off. */
+async function outboxStep(deps: AutopilotDeps): Promise<void> {
+  const head = await deps.run((db) => ({ env: getEnvironment(db), queue: outboxSeasons(db) }));
+  if (!head) return;
+  for (const { id } of head.queue) {
+    const now = deps.now();
+    const st = outboxRetry.get(id);
+    if (st && now < st.retryAt) continue;
+    const r: DueResult = await publishDue(deps, id, Infinity, head.env).catch((e: unknown) => ({
+      note: 'error' as AutopilotNote,
+      detail: (e as { code?: string }).code ?? 'error',
+    }));
+    if (r === 'done' || r === 'none') {
+      outboxRetry.delete(id);
+      continue;
+    }
+    const failures = (st?.failures ?? 0) + 1;
+    outboxRetry.set(id, {
+      failures,
+      retryAt: now + Math.min(OUTBOX_MAX_MS, OUTBOX_MIN_MS * 2 ** (failures - 1)),
+      failure: r.detail ?? r.note,
+    });
+  }
+}
+
+async function outboxBacklog(
+  deps: AutopilotDeps,
+): Promise<NonNullable<AutopilotReport['backlog']>> {
+  const queue = (await deps.run((db) => outboxSeasons(db))) ?? [];
+  return queue.map(({ id, kind }) => {
+    const st = outboxRetry.get(id);
+    return { seasonId: id, kind, failure: st?.failure ?? null, retryAt: st?.retryAt ?? 0 };
+  });
+}
+
+/** TEST-ONLY: forget the in-memory retry state between tests. */
+export function resetOutboxForTests(): void {
+  outboxRetry.clear();
 }
 
 /** Same file still due, with the same bytes (fence for external writes). */
@@ -845,12 +938,23 @@ async function publishDue(
     const due = pendingRepoArtifact(db, seasonId);
     if (!due) return null;
     const c = getCommitment(db, seasonId)!;
-    const first = getRepoPublications(db, seasonId).find((p) => p.evidence)?.evidence;
-    return {
-      due,
-      drawId: c.drawId,
-      pin: first ? { repoId: first.repoId, fullName: first.fullName, branch: first.branch } : null,
-    };
+    // Review H2: the draw's destination is pinned in the database BEFORE the
+    // first external attempt, so an uncertain write can never be followed by
+    // files in another repository (even after a restart or a new setup).
+    const prod = getEnvironment(db) === 'production';
+    let pin = prod ? getPublicationDestination(db, seasonId) : null;
+    if (!pin && prod && deps.publishRepo) {
+      const dest = deps.repoDestination();
+      if (dest) {
+        pin = pinPublicationDestination(db, {
+          seasonId,
+          destination: dest,
+          actor: SYSTEM,
+          at: deps.now(),
+        });
+      }
+    }
+    return { due, drawId: c.drawId, pin };
   });
   if (!job) return 'none';
   const { due } = job;
@@ -867,7 +971,7 @@ async function publishDue(
     );
     return 'done';
   }
-  if (!deps.publishRepo) return { note: 'repo_not_configured' };
+  if (!deps.publishRepo || !job.pin) return { note: 'repo_not_configured' };
   const deadlined = due.kind === 'repo_manifest' || due.kind === 'repo_snapshot';
   let res: { url: string; evidence: RepoEvidence };
   try {

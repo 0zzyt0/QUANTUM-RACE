@@ -847,13 +847,25 @@ async function runAutopilot(): Promise<void> {
   try {
     const r = await simple.autopilotStep({
       run: (work) => queue.run(() => (current === dbAt ? work(dbAt.db) : null)),
-      // Review S3: the post is bound to the database and the bot authorization
-      // seen now; a mode, account or sign-in change in between drops it.
-      publish: async (text) => {
-        const scope = chatBot.currentScope();
-        if (current !== dbAt || !scope) return { ok: false, reason: 'no_bot' as const };
-        const r = await chatBot.publish(text, scope);
+      // Review S3: the post is bound to the database, to the bot authorization
+      // seen when the message was PREPARED, and to its season/draw/stage, all
+      // re-checked synchronously right before dispatch.
+      chatScope: () => chatBot.currentScope(),
+      publish: async (text, intent) => {
+        if (current !== dbAt) return { ok: false, reason: 'no_bot' as const };
+        const r = await chatBot.publish(
+          text,
+          intent.scope,
+          () => current === dbAt && intent.stillValid(dbAt.db),
+        );
         return current === dbAt ? r : { ok: false, reason: 'error' as const };
+      },
+      // Review H2: what a draw's destination is pinned to before its first upload.
+      repoDestination: () => {
+        const c = publicDraws.config();
+        return dbAt.environment === 'production' && c
+          ? { repoId: c.repoId, fullName: c.fullName, branch: c.branch }
+          : null;
       },
       // QR-045: public repository (production only; the autopilot never calls it in DEMO).
       // Review G3: fenced on this database AND on the same file still being due,
@@ -1062,6 +1074,12 @@ function simpleView(): SimpleGiveawayDto {
       ready: phase === 'ready' || drawn,
       drawn: !!st?.result,
     },
+    publicBacklog: autopilotReport?.backlog?.length
+      ? {
+          count: autopilotReport.backlog.length,
+          failure: autopilotReport.backlog.find((b) => b.failure)?.failure ?? null,
+        }
+      : null,
     autopilot:
       autopilotReport && (autopilotReport.seasonId === null || autopilotReport.seasonId === id)
         ? {

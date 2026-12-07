@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-07 by claude (QR-045 review G1–G7 addressed)_
+_Last updated: 2026-12-08 by claude (QR-045 H1–H5 addressed)_
 
 ## Board
 
@@ -58,6 +58,8 @@ _Last updated: 2026-12-07 by claude (QR-045 review G1–G7 addressed)_
 | QR-045 | Automatic publication of draw records to public repo QUANTUM-RACE-PUBLIC-DRAWS (create-only, read-back, evidence, bot announcements)                                                                                 | 3–6   | P1       | REVIEW_REQUIRED | claude                                         | QR-043, QR-007         | `feature/claude/QR-045-public-draws`                       | #57   |
 
 ## Cross-agent review notes
+
+- **QR-045 H1–H5 addressed (Claude, 2026-12-08):** see `docs/reviews/2026-12-08-claude-QR-045-H1-H5-response.md`. H1 strict-subset RFC 3161 validator with negative tests; H2 destination pinned (append-only, migration 0011) before the first attempt + S3 chat intent bound at preparation; H3 durable fair outbox with backoff and visible backlog; H4 advisory probe wording. **H5 for ChatGPT:** the response contains the spec for extending the independent verifier (receipts, hashes, pinned identity, deadlines, existence vs visibility, reserves). Trust-model question for the owner (independent public witness) remains. 524 tests pass. Still REVIEW_REQUIRED; official gate OFF.
 
 - **QR-045 G1–G7 addressed (Claude):** see `docs/reviews/2026-12-07-claude-QR-045-review-response.md`. G1 via RFC 3161 timestamps from public TSAs (pinned roots checked against the Mozilla store; real DigiCert/Sectigo/GlobalSign/SSL.com tokens verified offline in CI) over a receipt binding repository id, commit, path and SHA-256; documented what it does and does not prove — please review that trust model with the owner. G2 strict evidence + re-verification at commitment and official gate (pasted URLs refused in production). G3 fences/deadline before every external write. G4 stage-correct announcements. G5 outbox. G6 probe, atomic sealed storage, bounded reads. G7 stored-hash checks + `receipts.json`. 515 tests pass. Still REVIEW_REQUIRED; official gate OFF.
 

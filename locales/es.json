@@ -976,7 +976,9 @@
       "too_late": "La app estuvo cerrada demasiado tiempo y ya no se puede preparar a tiempo. Cancélalo en «Transparencia y verificación»; los tickets pasan al mes siguiente.",
       "opening_missed": "La app estuvo cerrada durante la apertura y el cierre. Cancela este sorteo programado en «Transparencia y verificación» y abre uno nuevo.",
       "error": "Error al preparar el sorteo ({{detail}}). Se reintenta solo; si sigue, mira «Transparencia y verificación».",
-      "repo_not_configured": "Falta configurar el registro público de sorteos (QUANTUM-RACE-PUBLIC-DRAWS). Sin él, el sorteo no se puede preparar a tiempo."
+      "repo_not_configured": "Falta configurar el registro público de sorteos (QUANTUM-RACE-PUBLIC-DRAWS). Sin él, el sorteo no se puede preparar a tiempo.",
+      "backlog_one": "Hay {{count}} sorteo anterior con archivos públicos pendientes; se reintenta solo. {{detail}}",
+      "backlog_other": "Hay {{count}} sorteos anteriores con archivos públicos pendientes; se reintenta solo. {{detail}}"
     },
     "podium": {
       "title": "Podio",
@@ -1331,11 +1333,13 @@
         "deadline": "Ya no queda tiempo antes del plazo: no se sube nada tarde.",
         "fenced": "Cambió la base de datos, el sorteo o la configuración durante la subida: se repite si hace falta.",
         "too_large": "La respuesta o el archivo es demasiado grande.",
-        "secure_storage": "El almacenamiento seguro de Windows no está disponible: el token no se usa."
+        "secure_storage": "El almacenamiento seguro de Windows no está disponible: el token no se usa.",
+        "stale": "La etapa del sorteo cambió antes de enviar: no se envía."
       },
-      "probeSkipped": "Sin README: no se pudo comprobar la escritura todavía (se comprobará al publicar).",
+      "probeSkipped": "Sin README: la escritura no se ha comprobado (no cuenta como comprobada); se verá en la primera publicación.",
       "broadToken_one": "Aviso: este token también puede escribir en {{count}} repositorio más. Mejor uno limitado solo a este.",
-      "broadToken_other": "Aviso: este token también puede escribir en {{count}} repositorios más. Mejor uno limitado solo a este."
+      "broadToken_other": "Aviso: este token también puede escribir en {{count}} repositorios más. Mejor uno limitado solo a este.",
+      "probeOk": "Permiso de escritura comprobado de forma orientativa; la primera publicación real lo confirma."
     }
   }
 }

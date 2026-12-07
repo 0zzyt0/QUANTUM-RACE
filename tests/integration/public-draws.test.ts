@@ -7,19 +7,23 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import beacons from '../fixtures/quicknet-beacons.json';
 import {
   DEMO_REF,
   QUICKNET,
+  announcementEligible,
   assertPublicRecord,
   cancelDraw,
   commitWithPublicEvidence,
   drawFolder,
   finalizeDraw,
   getCommitment,
+  getPublicationDestination,
   getRepoPublications,
+  pinPublicationDestination,
   receiptHash,
+  recordAnnouncement,
   recordRepoPublication,
   revealWinner,
   roundReleaseUnixMs,
@@ -45,13 +49,15 @@ import {
 import {
   autopilotStep,
   openSimpleGiveaway,
+  resetOutboxForTests,
   type AutopilotDeps,
 } from '../../apps/desktop/src/main/simple-giveaway';
 import { memoryDb } from '../helpers/db.js';
-import { FULL, fakeGitHub, fakeRepo, trustTestTsa } from '../helpers/repo.js';
+import { DEST, FULL, fakeGitHub, fakeRepo, trustTestTsa } from '../helpers/repo.js';
 import { testTimestamp } from '../helpers/tsa.js';
 
 beforeAll(trustTestTsa);
+beforeEach(resetOutboxForTests);
 
 const ROUND = 5_000_000n;
 const RELEASE = Number(roundReleaseUnixMs(ROUND));
@@ -141,7 +147,10 @@ function deps(
   return {
     run: async (work) => work(db),
     publishRepo: repo.publishRepo,
-    publish: async (text) => {
+    repoDestination: () => DEST,
+    chatScope: () => (bot.up ? 'bot-scope' : null),
+    publish: async (text, intent) => {
+      if (!intent.stillValid(db)) return { ok: false, reason: 'stale' };
       if (!bot.up) return { ok: false, reason: 'no_bot' };
       posted.push(text);
       return { ok: true, ref: `twitch-chat:42:msg-${posted.length}-abcdef`, at: clock.t };
@@ -415,6 +424,7 @@ describe('runtime: credential storage, write probe, timestamps, generation fence
 /** A manifest of an open production season, published by the test publisher. */
 async function manifestOf(db: Db, seasonId: number) {
   const c = getCommitment(db, seasonId)!;
+  pinPublicationDestination(db, { seasonId, destination: DEST, actor: 'system', at: NOW + 5 });
   const repo = fakeRepo({ t: NOW + 10 });
   const path = `${drawFolder(c.drawId, c.cutoffUnixMs, 'Europe/Madrid')}/manifest.json`;
   const good = await repo.publishRepo!(
@@ -763,5 +773,154 @@ describe('full production lifecycle with a public record', () => {
     await autopilotStep(d);
     expect(getSeason(db, s.id).state).toBe('DRAW_COMMITTED');
     expect(getRepoPublications(db, s.id).every((p) => p.url === DEMO_REF)).toBe(true);
+  });
+});
+
+describe('review H2/H3/S3', () => {
+  it('H2: the destination is pinned before the first attempt and never changes, even after a failed upload and a restart', async () => {
+    const { db } = await memoryDb('production');
+    const s = open(db);
+    const clock = { t: NOW + 100 };
+    const repo = fakeRepo(clock);
+    repo.failWith('network'); // e.g. PUT acknowledged but the read-back timed out
+    expect((await autopilotStep(deps(db, clock, repo))).note).toBe('publish_failed');
+    expect(getPublicationDestination(db, s.id)).toEqual(DEST);
+    expect(getRepoPublications(db, s.id)).toEqual([]);
+    // "Restart" with a different repository configured: the job keeps the pin.
+    repo.failWith(null);
+    const other = { repoId: 777, fullName: 'someone/else', branch: 'main' };
+    await autopilotStep({ ...deps(db, clock, repo), repoDestination: () => other });
+    expect(repo.jobs.at(-1)!.pin).toEqual(DEST);
+    expect(() =>
+      pinPublicationDestination(db, {
+        seasonId: s.id,
+        destination: other,
+        actor: 'x',
+        at: clock.t,
+      }),
+    ).toThrow(/destination changed/);
+    expect(() =>
+      db.$client.prepare('UPDATE giveaway_publication_destinations SET repo_id = 1').run(),
+    ).toThrow(/APPEND_ONLY/);
+    // DEMO never pins.
+    const demo = await memoryDb('demo');
+    const d = open(demo.db);
+    expect(() =>
+      pinPublicationDestination(demo.db, {
+        seasonId: d.id,
+        destination: DEST,
+        actor: 'x',
+        at: NOW,
+      }),
+    ).toThrow(/never publishes/);
+  });
+
+  it('H3: more than 24 older draws behind a scheduled draft all get published; failures back off and are reported', async () => {
+    const { db } = await memoryDb('production');
+    const clock = { t: NOW };
+    const repo = fakeRepo(clock);
+    repo.failWith('network');
+    const DAY = 86_400_000;
+    const ids: number[] = [];
+    for (let i = 0; i < 26; i++) {
+      const at = NOW + i * DAY;
+      clock.t = at;
+      const s = open(db, at, { cutoffAt: at + 3 * DAY, drawAt: at + 3 * DAY + 600_000 });
+      ids.push(s.id);
+      cancelDraw(db, vault, {
+        seasonId: s.id,
+        reason: 'operator',
+        note: 'test',
+        actor: 'owner',
+        at: at + 1000,
+      });
+    }
+    // A scheduled giveaway (DRAFT, opens later) is now the newest one.
+    clock.t = NOW + 30 * DAY;
+    openSimpleGiveaway(
+      db,
+      vault,
+      {
+        name: 'Futuro',
+        prize: { name: 'x', description: '', value: '', instructions: '' },
+        opensAt: clock.t + 5 * DAY,
+        cutoffAt: clock.t + 8 * DAY,
+        drawAt: clock.t + 8 * DAY + 600_000,
+        template: {},
+        image: null,
+      },
+      clock.t,
+    );
+    const r1 = await autopilotStep(deps(db, clock, repo));
+    expect(r1.backlog).toHaveLength(26);
+    expect(r1.backlog![0]).toMatchObject({ kind: 'repo_cancellation', failure: 'network' });
+    // Backing off: an immediate second pass does not hammer the failing destination.
+    const calls = repo.jobs.length;
+    await autopilotStep(deps(db, clock, repo));
+    expect(repo.jobs.length).toBe(calls);
+    // Destination back, retry window passed: everything goes out, oldest first.
+    repo.failWith(null);
+    clock.t += 31_000;
+    await autopilotStep(deps(db, clock, repo));
+    for (const id of ids) {
+      expect(getRepoPublications(db, id).map((p) => p.kind)).toContain('repo_cancellation');
+    }
+    clock.t += 1000;
+    const r3 = await autopilotStep(deps(db, clock, repo));
+    expect(r3.backlog ?? []).toEqual([]);
+  });
+
+  it('S3: an announcement is bound to its draw and stage; a stale one is never recorded', async () => {
+    const { db } = await memoryDb('production');
+    const s = open(db);
+    entries(db, s.id, [2]);
+    const clock = { t: NOW + 100 };
+    const repo = fakeRepo(clock);
+    const posted: string[] = [];
+    // The stage changes between preparation and dispatch → not sent.
+    let flip = true;
+    const d = deps(db, clock, repo, posted);
+    await autopilotStep({
+      ...d,
+      publish: async (text, intent) => {
+        if (flip) {
+          flip = false;
+          clock.t = CUTOFF + 1; // the cutoff passed meanwhile
+        }
+        return d.publish(text, intent);
+      },
+    });
+    expect(posted).toEqual([]);
+    expect(announcementEligible(db, s.id, 'chat_open', clock.t)).toBe(false);
+    // A message for another draw, or after its stage, is kept only as an audit trace.
+    const c = getCommitment(db, s.id)!;
+    recordAnnouncement(db, {
+      seasonId: s.id,
+      drawId: 'qr-other',
+      kind: 'chat_open',
+      ref: 'twitch-chat:42:msg-1-abcdef',
+      text: 'x',
+      actor: 'system',
+      at: NOW + 200,
+    });
+    recordAnnouncement(db, {
+      seasonId: s.id,
+      drawId: c.drawId,
+      kind: 'chat_open',
+      ref: 'twitch-chat:42:msg-2-abcdef',
+      text: 'x',
+      actor: 'system',
+      at: CUTOFF + 5,
+    });
+    expect(
+      db.$client
+        .prepare("SELECT COUNT(*) AS n FROM giveaway_publications WHERE kind = 'chat_open'")
+        .get(),
+    ).toEqual({ n: 0 });
+    expect(
+      db.$client
+        .prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'draw.announcement_stale'")
+        .get(),
+    ).toEqual({ n: 2 });
   });
 });

@@ -70,6 +70,9 @@ export function PublicRepoSetup({ compact = false }: { compact?: boolean }) {
               {t('gw.public.checked', { at: dateTime(data.verifiedAt) })}
             </span>
           )}
+          {data.writeProbe === 'ok' && (
+            <span className="text-ink-faint">{t('gw.public.probeOk')}</span>
+          )}
           {data.writeProbe === 'skipped' && (
             <span className="text-warn">{t('gw.public.probeSkipped')}</span>
           )}
