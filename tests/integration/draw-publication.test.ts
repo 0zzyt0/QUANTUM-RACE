@@ -1,0 +1,268 @@
+/**
+ * QR-007: rules bound into the public manifest, the 24 h beacon window and the
+ * public cancellation record (ADR-0005 v1 failure policy).
+ */
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import beacons from '../fixtures/quicknet-beacons.json';
+import * as svc from '../../apps/desktop/src/main/services';
+import {
+  BEACON_RETRY_WINDOW_MS,
+  QUICKNET,
+  cancelDraw,
+  committedRules,
+  confirmPublications,
+  finalizeDraw,
+  lastCancellation,
+  lockWithSnapshot,
+  precommitDraw,
+  roundReleaseUnixMs,
+  verifyBeacon,
+  type SeedVault,
+} from '@quantum-race/giveaway-engine';
+import {
+  createSeason,
+  getSeason,
+  getTicketBalance,
+  openSeason,
+  openSeasonWithCarryOver,
+  redeemTickets,
+} from '@quantum-race/ticket-engine';
+import { recordQp } from '@quantum-race/quantum-economy';
+import { getActiveConfig, saveConfig, type Db } from '@quantum-race/database';
+import { memoryDb, viewer } from '../helpers/db.js';
+
+const ROUND = 5_000_000n;
+const RELEASE = Number(roundReleaseUnixMs(ROUND));
+const SCHEDULED = RELEASE - 1;
+const CUTOFF = SCHEDULED - 3_600_000;
+const OPENS = CUTOFF - 10 * 86_400_000;
+const DURING = CUTOFF - 86_400_000;
+const URLS = {
+  manifestUrl: 'https://github.com/0zzyt0/QUANTUM-RACE/blob/main/draws/m.json',
+  snapshotUrl: 'https://discord.com/channels/x/y',
+};
+
+const vault: SeedVault = {
+  seal: (s) => `test:${s.toString('hex')}`,
+  unseal: (x) => Buffer.from(x.slice(5), 'hex'),
+};
+
+const real = beacons.rounds.find((r) => BigInt(r.round) === ROUND)!;
+const beacon = () =>
+  verifyBeacon(
+    {
+      chainHash: QUICKNET.chainHash,
+      round: String(real.round),
+      randomness: real.randomness,
+      signature: real.signature,
+    },
+    ROUND,
+  );
+
+async function season(opts: { cap?: number | null; rulesText?: string } = {}) {
+  const { db } = await memoryDb();
+  if (opts.cap !== undefined) {
+    const c = getActiveConfig(db, OPENS);
+    saveConfig(
+      db,
+      { ...c, tickets: { ...c.tickets, maxTicketsPerSeason: opts.cap } },
+      'owner',
+      OPENS - 1,
+    );
+  }
+  const config = getActiveConfig(db, OPENS);
+  const s = createSeason(db, {
+    name: 'Feb 2024',
+    opensAt: OPENS,
+    closesAt: CUTOFF,
+    drawAt: SCHEDULED,
+    timezone: 'Europe/Madrid',
+    prizeSummary: 'Aurora MR',
+    rulesText: opts.rulesText,
+    actor: 't',
+    at: OPENS,
+  });
+  openSeason(db, s.id, 'owner', OPENS);
+  const ids: number[] = [];
+  [30, 5].forEach((n, i) => {
+    const v = viewer(db, i + 1);
+    ids.push(v.id);
+    recordQp(db, {
+      eventId: `f${i}`,
+      userId: v.id,
+      kind: 'giveaway',
+      amount: n * 1000,
+      source: 'demo',
+      ruleVersion: config.version,
+      actor: 't',
+      at: DURING,
+    });
+    redeemTickets(db, config, {
+      eventId: `r${i}`,
+      userId: v.id,
+      seasonId: s.id,
+      count: n,
+      actor: 'chat',
+      at: DURING,
+    });
+  });
+  return { db, seasonId: s.id, ids };
+}
+
+const nextSeason = (db: Db) =>
+  createSeason(db, {
+    name: 'Mar 2024',
+    opensAt: RELEASE + 2 * BEACON_RETRY_WINDOW_MS,
+    closesAt: RELEASE + 20 * 86_400_000,
+    drawAt: RELEASE + 21 * 86_400_000,
+    timezone: 'Europe/Madrid',
+    actor: 't',
+    at: RELEASE + 2 * BEACON_RETRY_WINDOW_MS,
+  });
+
+describe('QR-007 rules in the public manifest', () => {
+  it('binds rate, cap, rules hash, carry-over and switch policy at precommit', async () => {
+    const rulesText = 'Bases oficiales — febrero 2024';
+    const { db, seasonId } = await season({ cap: 10, rulesText });
+    const c = precommitDraw(db, vault, { seasonId, actor: 'owner', at: DURING });
+    expect(c.manifest.rules).toMatchObject({
+      version: '1',
+      rulesHash: createHash('sha256').update(rulesText, 'utf8').digest('hex'),
+      giveawayQpPerTicket: '1000',
+      drawCap: '10',
+      weight: 'min(tickets,drawCap)',
+      earningSwitches: { atCommit: { qp: true, tickets: true } },
+    });
+    expect(c.manifest.rules!.carryOver).toMatch(/ALL its tickets/);
+    expect(c.manifestJson).toContain('"rules":{');
+    expect(committedRules(c.manifestJson)).toEqual(c.manifest.rules);
+    // The snapshot then caps the 30-ticket holder at 10.
+    const snap = lockWithSnapshot(db, { seasonId, actor: 'owner', at: CUTOFF });
+    expect(snap.total).toBe('15');
+  });
+
+  it('without a cap every ticket counts and the rules say so', async () => {
+    const { db, seasonId } = await season();
+    const c = precommitDraw(db, vault, { seasonId, actor: 'owner', at: DURING });
+    expect(c.manifest.rules).toMatchObject({ drawCap: null, weight: 'tickets', rulesHash: null });
+  });
+
+  it('the QP→ticket rate is frozen after commitment; the lock fails closed if altered', async () => {
+    const { db, seasonId } = await season();
+    precommitDraw(db, vault, { seasonId, actor: 'owner', at: DURING });
+    const next = structuredClone(getActiveConfig(db, DURING));
+    next.tickets.giveawayQpPerTicket = 500;
+    expect(() => svc.assertRulesChangeAllowed(svc.planRulesChange(db, next, DURING + 1))).toThrow(
+      /DRAW_RATE_FROZEN/,
+    );
+    saveConfig(db, next, 'bypass', DURING + 1); // written behind the services
+    expect(() => lockWithSnapshot(db, { seasonId, actor: 'owner', at: CUTOFF })).toThrow(
+      /QP per ticket changed after the commitment/,
+    );
+  });
+
+  it('rejects a tampered rules block', () => {
+    const base = { version: '1', giveawayQpPerTicket: '1000', rulesHash: null };
+    const bad = [
+      { ...base, drawCap: '10', weight: 'tickets' },
+      { ...base, drawCap: null, weight: 'min(tickets,drawCap)' },
+      { ...base, drawCap: '-1', weight: 'min(tickets,drawCap)' },
+      { ...base, version: '2', drawCap: null, weight: 'tickets' },
+    ];
+    for (const rules of bad) {
+      expect(() => committedRules(JSON.stringify({ rules }))).toThrow(/invalid rules/);
+    }
+    expect(committedRules(JSON.stringify({}))).toBeNull(); // pre-QR-007 manifest
+  });
+});
+
+describe('QR-007 failure policy (ADR-0005 v1)', () => {
+  it('finalization is refused after the 24 h window; then the draw is cancelled publicly', async () => {
+    const { db, seasonId, ids } = await season();
+    const c = precommitDraw(db, vault, { seasonId, actor: 'owner', at: DURING });
+    lockWithSnapshot(db, { seasonId, actor: 'owner', at: CUTOFF });
+    confirmPublications(db, { seasonId, ...URLS, actor: 'owner', at: CUTOFF + 60_000 });
+    const late = RELEASE + BEACON_RETRY_WINDOW_MS + 1;
+    // Inside the window it is not a failure yet.
+    expect(() =>
+      cancelDraw(db, vault, {
+        seasonId,
+        reason: 'beacon_unavailable',
+        note: 'relays down',
+        actor: 'owner',
+        at: RELEASE + 60_000,
+      }),
+    ).toThrow(/after the 24 h/);
+    expect(svc.giveawayStatus(db, RELEASE + 60_000).failure).toBeNull();
+    expect(() =>
+      finalizeDraw(db, vault, { seasonId, beacon: beacon(), actor: 'owner', at: late }),
+    ).toThrow(/24 h beacon window/);
+    expect(svc.giveawayStatus(db, late).failure).toBe('beacon_unavailable');
+    const st = svc.giveawayOps.cancelForFailure(db, vault, seasonId, 'relays down', late);
+    const rec = JSON.parse(st.lastCancellation!.recordJson);
+    expect(rec).toMatchObject({
+      kind: 'QR-DRAW-V1-CANCELLED',
+      drawId: c.drawId,
+      commitment: c.commitment,
+      reason: 'beacon_unavailable',
+      targetRound: '5000000',
+      ticketPolicy: 'all-tickets-move-to-next-season',
+      totalTickets: '35',
+    });
+    // Anyone can check the revealed seed against the published commitment.
+    expect(createHash('sha256').update(Buffer.from(rec.seed, 'hex')).digest('hex')).toBe(
+      c.commitment,
+    );
+    expect(getSeason(db, seasonId).state).toBe('CANCELLED');
+    // No reroll: the cancelled draw cannot be finalized afterwards.
+    expect(() =>
+      finalizeDraw(db, vault, { seasonId, beacon: beacon(), actor: 'owner', at: late + 1 }),
+    ).toThrow();
+    // Owner policy: every ticket moves to the next season.
+    const mar = nextSeason(db);
+    openSeasonWithCarryOver(db, mar.id, 'owner', RELEASE + 2 * BEACON_RETRY_WINDOW_MS);
+    expect(getTicketBalance(db, ids[0]!, mar.id).tickets).toBe(30);
+    expect(getTicketBalance(db, ids[1]!, mar.id).tickets).toBe(5);
+  });
+
+  it('publications not confirmed before the release: cancelled as publication_missed', async () => {
+    const { db, seasonId } = await season();
+    precommitDraw(db, vault, { seasonId, actor: 'owner', at: DURING });
+    lockWithSnapshot(db, { seasonId, actor: 'owner', at: CUTOFF });
+    expect(svc.giveawayStatus(db, RELEASE - 1).failure).toBeNull();
+    expect(svc.giveawayStatus(db, RELEASE).failure).toBe('publication_missed');
+    expect(() => svc.giveawayOps.cancelForFailure(db, vault, seasonId, 'x', RELEASE)).toThrow(); // a written reason is required
+    svc.giveawayOps.cancelForFailure(db, vault, seasonId, 'forgot to publish', RELEASE);
+    expect(lastCancellation(db)).toMatchObject({ seasonId, reason: 'publication_missed' });
+  });
+
+  it('an ordinary cancel of a committed season also publishes the record', async () => {
+    const { db, seasonId } = await season();
+    precommitDraw(db, vault, { seasonId, actor: 'owner', at: DURING });
+    svc.seasonOps.cancel(db, vault, seasonId, 'prize no longer available', DURING + 1);
+    expect(getSeason(db, seasonId).state).toBe('CANCELLED');
+    expect(lastCancellation(db)).toMatchObject({ seasonId, reason: 'operator' });
+  });
+
+  it('a finalized draw can never be cancelled', async () => {
+    const { db, seasonId } = await season();
+    precommitDraw(db, vault, { seasonId, actor: 'owner', at: DURING });
+    lockWithSnapshot(db, { seasonId, actor: 'owner', at: CUTOFF });
+    confirmPublications(db, { seasonId, ...URLS, actor: 'owner', at: CUTOFF + 60_000 });
+    finalizeDraw(db, vault, { seasonId, beacon: beacon(), actor: 'owner', at: RELEASE + 5_000 });
+    expect(() =>
+      cancelDraw(db, vault, {
+        seasonId,
+        reason: 'operator',
+        note: 'change of mind',
+        actor: 'owner',
+        at: RELEASE + 10_000,
+      }),
+    ).toThrow(/already finalized/);
+    expect(() =>
+      svc.seasonOps.cancel(db, vault, seasonId, 'change of mind', RELEASE + 10_000),
+    ).toThrow();
+    expect(getSeason(db, seasonId).state).toBe('DRAW_FINALIZED');
+  });
+});

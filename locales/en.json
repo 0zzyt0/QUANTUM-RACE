@@ -279,7 +279,8 @@
     "saved": "Rules saved (version {{version}})",
     "paidFrozen": "Payment-linked advantages can not change: the open season already has a committed draw.",
     "paidMidSeason": "Payment-linked advantages can only be enabled between seasons, not while a season is open.",
-    "drawCapFrozen": "The draw ticket cap cannot change: the open season already has a committed draw. Change it before the commitment or for the next season."
+    "drawCapFrozen": "The draw ticket cap cannot change: the open season already has a committed draw. Change it before the commitment or for the next season.",
+    "drawRateFrozen": "QP per ticket cannot change: the open season already has a committed draw and this value is published in its manifest. Change it for the next season."
   },
   "errors": {
     "INVALID_ARGUMENT": "Invalid data",
@@ -303,7 +304,8 @@
     "CONFLICT": "The data changed while you were confirming; try again",
     "RULES_FROZEN": "The rules of the open season cannot be changed this way",
     "RACE_NOT_READY": "There is no finalized draw for this season yet",
-    "EARNING_PAUSED": "Those earnings are switched off. Turn them on in the Command Center. Manual corrections still work."
+    "EARNING_PAUSED": "Those earnings are switched off. Turn them on in the Command Center. Manual corrections still work.",
+    "DRAW_WINDOW_EXPIRED": "The 24 h beacon retry window has passed: the draw must be publicly cancelled under the failure policy."
   },
   "common": {
     "confirm": "Confirm",
@@ -338,7 +340,8 @@
       "paid": "You are about to ENABLE a payment-linked advantage: paying will raise the chance of winning a real prize. Confirm only if you have reviewed Twitch rules and applicable law."
     },
     "overlayRotate": "Create a new key for the OBS overlays? The current URLs stop working and you must paste the new ones into every OBS source.",
-    "raceSeekReveal": "This is the FIRST broadcast of the OFFICIAL race. Jumping to the end reveals the winner on air without the race. It will be recorded in the audit log. Continue?"
+    "raceSeekReveal": "This is the FIRST broadcast of the OFFICIAL race. Jumping to the end reveals the winner on air without the race. It will be recorded in the audit log. Continue?",
+    "giveawayCancelFailure": "Publicly cancel the draw under the failure policy? Reason: “{{note}}”. The seed will be revealed in a cancellation record that you must publish in chat, Discord and GitHub. There is no redraw with another round or seed; all tickets move to the next season."
   },
   "giveaway": {
     "title": "Monthly giveaway",
@@ -381,7 +384,29 @@
     "demoQuick": "Quick rehearsal (DEMO, ~4 min)",
     "demoHint": "Rehearse the full protocol with demo data and a real drand beacon.",
     "seconds": "{{s}} s",
-    "minutes": "{{m}} min {{s}} s"
+    "minutes": "{{m}} min {{s}} s",
+    "rules": "Rules published in the manifest: {{rate}} giveaway QP per ticket · {{cap}}. They cannot change until the draw ends.",
+    "rulesCap": "at most {{cap}} tickets per viewer count (the rest moves to next month)",
+    "rulesNoCap": "no cap: every ticket counts",
+    "rulesLegacy": "This commitment was made by an older version: its manifest does not include the rules.",
+    "retryUntil": "If the beacon does not answer, you can retry the same round until {{at}}. After that, the draw is cancelled publicly.",
+    "failureTitle": "Draw failure policy",
+    "failure": {
+      "publication_missed": "The beacon round is already public and the publications were not confirmed in time. This draw can no longer take place.",
+      "beacon_unavailable": "24 h have passed since the committed round without a verified beacon. This draw can no longer take place."
+    },
+    "failureHelp": "Under the published rules it is cancelled publicly: the seed is revealed, there is no redraw with another round or seed, and every ticket moves to the next season.",
+    "failureNote": "Reason (kept in the audit log)",
+    "cancelForFailure": "Cancel the draw publicly",
+    "cancelledTitle": "Draw cancelled · {{drawId}}",
+    "cancelledHelp": "Cancelled on {{at}}. Publish this record in chat, Discord and GitHub: anyone can check that the seed matches the commitment (SHA-256). Tickets move to the next season.",
+    "cancelledRecord": "Cancellation record (JSON)",
+    "cancelledChat": "QUANTUM RACE · {{drawId}} CANCELLED ({{reason}}) · revealed seed: {{seed}} · SHA-256 commitment: {{commitment}} · your tickets move to the next season",
+    "cancelReason": {
+      "beacon_unavailable": "beacon unavailable for 24 h",
+      "publication_missed": "publication not confirmed in time",
+      "operator": "cancelled by the organizer"
+    }
   },
   "race": {
     "title": "Race Director",

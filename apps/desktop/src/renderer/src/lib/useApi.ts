@@ -5,6 +5,13 @@ import { api, ApiError } from './api';
 import { useUi } from './store';
 
 /** Load data from the main process; reloads when `refreshKey` changes. */
+const RULE_MESSAGES: Record<string, string> = {
+  PAID_ADVANTAGE_MID_SEASON: 'settings.paidMidSeason',
+  PAID_ADVANTAGE_FROZEN: 'settings.paidFrozen',
+  DRAW_CAP_FROZEN: 'settings.drawCapFrozen',
+  DRAW_RATE_FROZEN: 'settings.drawRateFrozen',
+};
+
 export function useApi<T>(
   method: IpcMethod,
   payload?: IpcRequest<typeof method>,
@@ -52,14 +59,9 @@ export function useAction() {
         return r;
       } catch (e) {
         const code = e instanceof ApiError ? e.code : 'INTERNAL';
-        const msg =
-          e instanceof ApiError && e.message === 'PAID_ADVANTAGE_MID_SEASON'
-            ? t('settings.paidMidSeason')
-            : e instanceof ApiError && e.message === 'PAID_ADVANTAGE_FROZEN'
-              ? t('settings.paidFrozen')
-              : e instanceof ApiError && e.message === 'DRAW_CAP_FROZEN'
-                ? t('settings.drawCapFrozen')
-                : t(`errors.${code}`, { defaultValue: code });
+        // Rule-change refusals carry a specific reason in the message.
+        const special = e instanceof ApiError ? RULE_MESSAGES[e.message] : undefined;
+        const msg = special ? t(special) : t(`errors.${code}`, { defaultValue: code });
         toast('error', msg);
         return null;
       }

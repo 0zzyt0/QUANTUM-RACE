@@ -333,6 +333,8 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
       });
     case 'giveaway.finalize':
       return tr('confirm.giveawayFinalize');
+    case 'giveaway.cancelForFailure':
+      return tr('confirm.giveawayCancelFailure', { note: String(p.note) });
     default:
       return tr('confirm.title');
   }
@@ -448,7 +450,9 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'season.open': (p: { seasonId: number }) => svc.seasonOps.open(db(), p.seasonId, Date.now()),
   'season.lock': (p: { seasonId: number }) => svc.seasonOps.lock(db(), p.seasonId, Date.now()),
   'season.cancel': (p: { seasonId: number; reason: string }) =>
-    svc.seasonOps.cancel(db(), p.seasonId, p.reason, Date.now()),
+    svc.seasonOps.cancel(db(), vault, p.seasonId, p.reason, Date.now()),
+  'giveaway.cancelForFailure': (p: { seasonId: number; note: string }) =>
+    svc.giveawayOps.cancelForFailure(db(), vault, p.seasonId, p.note, Date.now()),
   'tickets.standings': (p: { seasonId?: number }) => svc.getStandings(db(), p.seasonId),
   'tickets.adjust': (p: { userId: number; amount: number; reason: string }) =>
     svc.manualTicketAdjust(db(), p, Date.now()),

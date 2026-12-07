@@ -16,6 +16,7 @@ import {
   type Db,
   canonicalJson,
   getActiveConfig,
+  getEarningControls,
   getEnvironment,
   giveawayCommitments,
   giveawayDraws,
@@ -26,7 +27,7 @@ import {
   rewardRules,
   writeAudit,
 } from '@quantum-race/database';
-import { getSeason, lockEntries } from '@quantum-race/ticket-engine';
+import { cancelSeasonKeepingTickets, getSeason, lockEntries } from '@quantum-race/ticket-engine';
 import { ALGORITHM, QUICKNET, SCHEMA_VERSION } from './constants.js';
 import { TWITCH_LOGIN_RE, assertDrawId, buildSnapshot, sha256 } from './canonical.js';
 import { roundReleaseUnixMs, targetRound, verifyBeacon, type VerifiedBeacon } from './beacon.js';
@@ -42,6 +43,36 @@ export interface SeedVault {
 export const FAILURE_POLICY_V1 =
   'ADR-0005 v1: only the committed round is valid; retry the same round from independent relays for up to 24 h; ' +
   'no other round, no new seed, no late snapshot; on failure the draw is publicly cancelled and the seed revealed.';
+
+/** ADR-0005 v1: the committed round is retried for this long after its release. */
+export const BEACON_RETRY_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** Published meaning of `rules.carryOver` (QR-041, owner decisions 2026-12-07). */
+export const CARRY_OVER_POLICY_V1 =
+  'Tickets above drawCap still belong to the viewer and move to the next season when it opens; ' +
+  'if this season is cancelled, ALL its tickets move to the next season (no cap).';
+
+/** Published meaning of `rules.earningSwitches` (QR-033, owner decision 2026-12-07). */
+export const EARNING_SWITCH_POLICY_V1 =
+  'The operator may pause or resume QP and ticket earning at any time; every change is audited; ' +
+  'tickets already held are never removed; manual corrections require a written reason.';
+
+/**
+ * QR-007: rules that change the odds, bound into the public manifest at
+ * precommit. The draw cap and the QP→ticket rate cannot change afterwards
+ * (refused by the app; the lock fails closed if they differ).
+ */
+export interface ManifestRules {
+  version: '1';
+  /** SHA-256 (hex) of the season's rules text exactly as stored (UTF-8), or null. */
+  rulesHash: string | null;
+  giveawayQpPerTicket: string;
+  /** Maximum tickets per viewer that count in this draw; null = every ticket counts. */
+  drawCap: string | null;
+  weight: 'tickets' | 'min(tickets,drawCap)';
+  carryOver: string;
+  earningSwitches: { atCommit: { qp: boolean; tickets: boolean }; policy: string };
+}
 
 export interface PaidAdvantages {
   loyaltyBonusTickets: boolean;
@@ -102,6 +133,26 @@ export interface Manifest {
   /** QR-032: participants are published under their Twitch login. */
   participantIdentity: 'twitch-login';
   failurePolicy: string;
+  /** QR-007 (absent in manifests committed before it). */
+  rules?: ManifestRules;
+}
+
+/** Rules bound by a commitment's manifest, or null for older manifests. */
+export function committedRules(manifestJson: string): ManifestRules | null {
+  const m = JSON.parse(manifestJson) as Partial<Manifest>;
+  const r = m.rules;
+  if (r === undefined) return null;
+  const okInt = (v: unknown) => typeof v === 'string' && /^[1-9][0-9]{0,15}$/.test(v);
+  if (
+    r === null ||
+    r.version !== '1' ||
+    !okInt(r.giveawayQpPerTicket) ||
+    !(r.drawCap === null || okInt(r.drawCap)) ||
+    r.weight !== (r.drawCap === null ? 'tickets' : 'min(tickets,drawCap)')
+  ) {
+    throw new DomainError('INTEGRITY_ERROR', 'invalid rules in the committed manifest');
+  }
+  return r;
 }
 
 // ---------------------------------------------------------------------------
@@ -129,6 +180,21 @@ export function precommitDraw(
     const seed = randomBytes(32);
     const commitment = sha256(seed).toString('hex');
     const round = targetRound(season.closesAt, season.drawAt);
+    const config = getActiveConfig(t, input.at);
+    const cap = config.tickets.maxTicketsPerSeason;
+    const switches = getEarningControls(t);
+    const rules: ManifestRules = {
+      version: '1',
+      rulesHash: season.rulesText === null ? null : sha256(season.rulesText).toString('hex'),
+      giveawayQpPerTicket: String(config.tickets.giveawayQpPerTicket),
+      drawCap: cap === null ? null : String(cap),
+      weight: cap === null ? 'tickets' : 'min(tickets,drawCap)',
+      carryOver: CARRY_OVER_POLICY_V1,
+      earningSwitches: {
+        atCommit: { qp: switches.qp, tickets: switches.tickets },
+        policy: EARNING_SWITCH_POLICY_V1,
+      },
+    };
     const drawId = drawIdFor(t, season.id, season.opensAt, season.timezone);
     const manifest: Manifest = {
       schemaVersion: SCHEMA_VERSION,
@@ -149,6 +215,7 @@ export function precommitDraw(
       paidAdvantages: paidAdvantagesDuring(t, season.opensAt, input.at + 1),
       participantIdentity: 'twitch-login',
       failurePolicy: FAILURE_POLICY_V1,
+      rules,
     };
     const manifestJson = canonicalJson(manifest);
     const manifestHash = sha256(manifestJson).toString('hex');
@@ -181,7 +248,8 @@ export function precommitDraw(
         round: round.toString(),
         manifestHash,
         // QR-041 C2: the draw cap is fixed from here on (rule changes refused).
-        drawCap: getActiveConfig(t, input.at).tickets.maxTicketsPerSeason,
+        drawCap: cap,
+        giveawayQpPerTicket: config.tickets.giveawayQpPerTicket,
       },
       at: input.at,
     });
@@ -242,12 +310,25 @@ export function lockWithSnapshot(db: Db, input: { seasonId: number; actor: strin
     // QR-041 (owner decision 2026-12-07): at most `maxTicketsPerSeason` tickets
     // per viewer count in this draw (rules in force at lock); the surplus is
     // carried to the next season when it opens. null = no cap.
-    const capValue = getActiveConfig(t, input.at).tickets.maxTicketsPerSeason;
-    // The cap must be the one in force at precommit (QR-041 C2). Rule changes
-    // are refused after commitment; anything else is tampering: fail closed.
-    const committedCap = precommittedDrawCap(db, input.seasonId);
+    const lockConfig = getActiveConfig(t, input.at);
+    const capValue = lockConfig.tickets.maxTicketsPerSeason;
+    // The cap must be the one in force at precommit (QR-041 C2), as published in
+    // the manifest (QR-007). Rule changes are refused after commitment; anything
+    // else is tampering: fail closed.
+    const published = committedRules(c.manifestJson);
+    const committedCap = published
+      ? published.drawCap === null
+        ? null
+        : Number(published.drawCap)
+      : precommittedDrawCap(db, input.seasonId);
     if (committedCap !== undefined && committedCap !== capValue) {
       throw new DomainError('INTEGRITY_ERROR', 'draw cap changed after the commitment');
+    }
+    if (
+      published &&
+      published.giveawayQpPerTicket !== String(lockConfig.tickets.giveawayQpPerTicket)
+    ) {
+      throw new DomainError('INTEGRITY_ERROR', 'QP per ticket changed after the commitment');
     }
     const drawCap = capValue === null ? null : BigInt(capValue);
     for (const r of rows) if (drawCap !== null && r.weight > drawCap) r.weight = drawCap;
@@ -452,6 +533,13 @@ export function finalizeDraw(
       throw new DomainError('INTEGRITY_ERROR', 'beacon chain mismatch');
     if (input.at < Number(roundReleaseUnixMs(round)))
       throw new DomainError('INVALID_ARGUMENT', 'the committed round is not released yet');
+    // ADR-0005 v1: the same round is retried for 24 h; after that the draw is
+    // publicly cancelled (cancelDraw), never finalized late.
+    if (input.at > Number(roundReleaseUnixMs(round)) + BEACON_RETRY_WINDOW_MS)
+      throw new DomainError(
+        'DRAW_WINDOW_EXPIRED',
+        'the 24 h beacon window has passed: cancel the draw under the failure policy',
+      );
 
     // A TypeScript brand does not make the proof or its Buffers immutable.
     // Reauthenticate the proof at the persistence boundary, then use ONLY the
@@ -569,4 +657,132 @@ export function finalizeDraw(
       seed.fill(0);
     }
   });
+}
+
+// ---------------------------------------------------------------------------
+// 5. Public cancellation of a committed draw (ADR-0005 v1 failure policy)
+// ---------------------------------------------------------------------------
+
+export type DrawCancelReason = 'beacon_unavailable' | 'publication_missed' | 'operator';
+
+export interface CancellationRecord {
+  schemaVersion: '1';
+  kind: 'QR-DRAW-V1-CANCELLED';
+  drawId: string;
+  commitment: string;
+  /** Revealed so anyone can check it matches the commitment (SHA-256). */
+  seed: string;
+  targetRound: string;
+  snapshotHash: string | null;
+  totalTickets: string | null;
+  reason: DrawCancelReason;
+  cancelledAtUnixMs: string;
+  ticketPolicy: 'all-tickets-move-to-next-season';
+}
+
+/**
+ * Cancel a season whose draw was committed, under the published failure
+ * policy, and produce the public cancellation record (seed revealed). There is
+ * no reroll: the season is cancelled and, per the owner's policy, every ticket
+ * moves to the next season.
+ *
+ * - `publication_missed`: entries locked but publications not confirmed before
+ *   the beacon release.
+ * - `beacon_unavailable`: committed, not finalized, and the 24 h retry window
+ *   after the release has passed.
+ * - `operator`: any other cancellation before finalization (written reason
+ *   required); recorded publicly the same way.
+ *
+ * Never possible once a result exists (finalized draws are not cancellable).
+ */
+export function cancelDraw(
+  db: Db,
+  vault: SeedVault,
+  input: { seasonId: number; reason: DrawCancelReason; note: string; actor: string; at: number },
+): { record: CancellationRecord; recordJson: string } {
+  const note = input.note.trim();
+  if (note.length < 3 || note.length > 500) {
+    throw new DomainError('INVALID_ARGUMENT', 'a written reason (3–500 characters) is required');
+  }
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    const season = getSeason(t, input.seasonId);
+    const c = getCommitment(t, input.seasonId);
+    if (!c) throw new DomainError('INVALID_STATE_TRANSITION', 'this season has no commitment');
+    if (getOfficialResult(t, input.seasonId)) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'the draw is already finalized');
+    }
+    const release = Number(roundReleaseUnixMs(BigInt(c.targetRound)));
+    if (input.reason === 'publication_missed') {
+      if (season.state !== 'ENTRIES_LOCKED' || input.at < release) {
+        throw new DomainError(
+          'INVALID_STATE_TRANSITION',
+          'publication_missed applies only to a locked draw after the beacon release',
+        );
+      }
+    } else if (input.reason === 'beacon_unavailable') {
+      if (season.state !== 'DRAW_COMMITTED' || input.at <= release + BEACON_RETRY_WINDOW_MS) {
+        throw new DomainError(
+          'INVALID_STATE_TRANSITION',
+          'beacon_unavailable applies only after the 24 h retry window',
+        );
+      }
+    } else if (!['OPEN', 'ENTRIES_LOCKED', 'DRAW_COMMITTED'].includes(season.state)) {
+      throw new DomainError('INVALID_STATE_TRANSITION', `season is ${season.state}`);
+    }
+    const seed = vault.unseal(c.seedSealed);
+    try {
+      if (seed.length !== 32 || !timingSafeEqual(sha256(seed), Buffer.from(c.commitment, 'hex'))) {
+        throw new DomainError('INTEGRITY_ERROR', 'stored seed does not match the commitment');
+      }
+      const snap = getSnapshot(t, input.seasonId);
+      const record: CancellationRecord = {
+        schemaVersion: '1',
+        kind: 'QR-DRAW-V1-CANCELLED',
+        drawId: c.drawId,
+        commitment: c.commitment,
+        seed: seed.toString('hex'),
+        targetRound: c.targetRound,
+        snapshotHash: snap?.snapshotHash ?? null,
+        totalTickets: snap?.totalTickets ?? null,
+        reason: input.reason,
+        cancelledAtUnixMs: String(Math.trunc(input.at)),
+        ticketPolicy: 'all-tickets-move-to-next-season',
+      };
+      const recordJson = canonicalJson(record);
+      // Cancels the season and moves every ticket on (owner decision 2026-12-07).
+      cancelSeasonKeepingTickets(
+        db,
+        input.seasonId,
+        input.actor,
+        `draw ${input.reason}: ${note}`,
+        input.at,
+      );
+      writeAudit(t, {
+        action: 'draw.cancelled',
+        actor: input.actor,
+        targetType: 'season',
+        targetId: String(input.seasonId),
+        payload: { drawId: c.drawId, reason: input.reason, note, recordJson },
+        at: input.at,
+      });
+      return { record, recordJson };
+    } finally {
+      seed.fill(0);
+    }
+  });
+}
+
+/** The most recent public cancellation record, if any (for re-publishing). */
+export function lastCancellation(
+  db: Db,
+): { seasonId: number; recordJson: string; reason: DrawCancelReason; at: number } | null {
+  const row = db.$client
+    .prepare(
+      "SELECT target_id AS id, payload_json AS p, created_at AS at FROM audit_logs WHERE action = 'draw.cancelled' ORDER BY id DESC LIMIT 1",
+    )
+    .get() as { id: string; p: string; at: number } | undefined;
+  if (!row) return null;
+  const p = JSON.parse(row.p) as { recordJson: string; reason: DrawCancelReason };
+  return { seasonId: Number(row.id), recordJson: p.recordJson, reason: p.reason, at: row.at };
 }

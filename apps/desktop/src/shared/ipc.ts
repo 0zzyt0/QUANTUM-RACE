@@ -229,6 +229,11 @@ export const ipcRequests = {
     snapshotUrl: z.string().url().max(500),
   }),
   'giveaway.finalize': z.object({ seasonId: z.number().int().positive() }),
+  // QR-007: public cancellation under the published failure policy.
+  'giveaway.cancelForFailure': z.object({
+    seasonId: z.number().int().positive(),
+    note: z.string().trim().min(3).max(500),
+  }),
 } as const;
 
 export type IpcMethod = keyof typeof ipcRequests;
@@ -332,7 +337,11 @@ export interface GiveawayStatusDto {
     commitment: string;
     round: string;
     roundReleaseUnixMs: number;
+    /** ADR-0005 v1: the same round may be retried until this time (release + 24 h). */
+    retryDeadlineUnixMs: number;
     cutoffUnixMs: number;
+    /** Rules bound in the published manifest (QR-007); null for older manifests. */
+    rules: { drawCap: string | null; giveawayQpPerTicket: string; rulesHash: string | null } | null;
     manifestJson: string;
     manifestHash: string;
     paidAdvantages: { loyaltyBonusTickets: boolean; quizShield: boolean };
@@ -348,6 +357,15 @@ export interface GiveawayStatusDto {
     index: string;
     counter: string;
     envelopeJson: string;
+  } | null;
+  /** Which failure-policy cancellation applies right now, if any (QR-007). */
+  failure: 'publication_missed' | 'beacon_unavailable' | null;
+  /** Latest public cancellation record (seed revealed), to publish or re-publish. */
+  lastCancellation: {
+    seasonId: number;
+    reason: 'beacon_unavailable' | 'publication_missed' | 'operator';
+    recordJson: string;
+    at: number;
   } | null;
 }
 
