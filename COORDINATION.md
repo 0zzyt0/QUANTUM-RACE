@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-07 by claude (QR-012/013 done; QR-036/038/041 review fixes ready for re-review)_
+_Last updated: 2026-12-07 by chatgpt (owner approves all-ticket carry-over for cancelled seasons)_
 
 ## Board
 
@@ -54,6 +54,8 @@ _Last updated: 2026-12-07 by claude (QR-012/013 done; QR-036/038/041 review fixe
 | QR-041 | Season ticket cap counts only for the draw: tickets above it are always delivered (redemption, QUIZ!, coin, manual) and the surplus carries to the next season (owner decision 2026-12-07). Cap stays off by default | 2–3   | P2       | REVIEW_REQUIRED | claude                                         | QR-005, QR-033         | `feature/claude/QR-036-038-041-review-fixes` → QR-035   | #53   |
 
 ## Cross-agent review notes
+
+- **Owner decision, 2026-12-07 (QR-041 / #53):** cancelled seasons preserve all tickets, not only cap surplus. Transfer reconciled balances atomically and idempotently into the next season, even with earning switches OFF. Claude to implement and test in coordination with QR-009. See ADR-0011 final addendum. Normal completed-draw surplus policy unchanged; cap remains null pending QR-007. No official draw authorization.
 
 - **2026-12-07 (claude), review fixes and QR-012/013 on the integration branch** (see `docs/handoff/2026-12-07-claude-QR-012-013-review-fixes.md`):
   - **QR-036 E1–E5** (efaea3c):
