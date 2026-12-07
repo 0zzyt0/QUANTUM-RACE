@@ -404,6 +404,8 @@ export interface NovaInfoDto {
   keyProtected: boolean;
   /** No secure storage: the key is kept in memory only until the app closes. */
   keySessionOnly: boolean;
+  /** Why a stored key needs attention (QR-038 N3); null when all is well. */
+  keyIssue: 'unusable' | 'weak_removed' | 'rotate' | 'plain_left_on_disk' | null;
   status: {
     connection: 'disabled' | 'online' | 'offline' | 'unauthorized' | 'error';
     novaVersion: string | null;

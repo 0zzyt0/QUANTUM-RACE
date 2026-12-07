@@ -309,7 +309,13 @@ describe('QR-038 bridge client limits', () => {
     const odd = await server((_req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(
-        JSON.stringify({ ok: true, protocolo: 1, version: '1.0\n<b>evil</b>' + 'v'.repeat(50) }),
+        JSON.stringify({
+          ok: true,
+          protocolo: 1,
+          app: 'NOVA AI',
+          hablando: false,
+          version: '1.0\n<b>evil</b>' + 'v'.repeat(50),
+        }),
       );
     });
     try {
@@ -322,6 +328,62 @@ describe('QR-038 bridge client limits', () => {
         x.srv.closeAllConnections();
         await new Promise((r) => x.srv.close(r));
       }
+    }
+  });
+
+  it('QR-038 N4: accepts only the exact reply shapes of the real bridge', async () => {
+    let reply: [number, unknown] = [202, { ok: true }];
+    const { srv, port } = await server((_req, res) => {
+      res.writeHead(reply[0], { 'Content-Type': 'application/json' });
+      res.end(typeof reply[1] === 'string' ? reply[1] : JSON.stringify(reply[1]));
+    });
+    const c = new NovaBridgeClient(port, KEY);
+    const line = { id: 'qr:1', kind: 'launch', text: 'hola' };
+    try {
+      const cases: Array<[[number, unknown], string]> = [
+        [[202, { ok: true }], 'queued'],
+        [[200, { ok: true, repetida: true }], 'duplicate'],
+        [[202, 'not json'], 'error'],
+        [[202, { ok: false }], 'error'],
+        [[202, {}], 'error'],
+        [[200, { ok: true }], 'error'], // 200 without «repetida» is not an acceptance
+        [[200, 'garbage'], 'error'],
+        [[429, { ok: false }], 'rate_limited'],
+        [[401, { ok: false }], 'unauthorized'],
+        [[500, { ok: false }], 'error'],
+      ];
+      for (const [r, expected] of cases) {
+        reply = r;
+        expect(await c.say(line), JSON.stringify(r)).toBe(expected);
+      }
+      reply = [200, { ok: true }];
+      expect(await c.silence()).toBe('queued');
+      reply = [200, 'garbage'];
+      expect(await c.silence()).toBe('error');
+      // Status must look like NOVA: right app and a boolean «hablando».
+      reply = [200, { ok: true, protocolo: 1, version: '1' }];
+      expect((await c.status()).ok).toBe(false);
+      reply = [200, { ok: true, protocolo: 1, app: 'Other', hablando: false }];
+      expect((await c.status()).ok).toBe(false);
+    } finally {
+      srv.closeAllConnections();
+      await new Promise((r) => srv.close(r));
+    }
+  });
+
+  it('QR-038 N4: a reply cut before its end is never taken as an answer', async () => {
+    const { srv, port } = await server((_req, res) => {
+      res.writeHead(202, { 'Content-Type': 'application/json', 'Content-Length': '100' });
+      res.write('{"ok":true');
+      setTimeout(() => res.destroy(), 20);
+    });
+    try {
+      expect(
+        await new NovaBridgeClient(port, KEY).say({ id: 'qr:2', kind: 'launch', text: 'x' }),
+      ).toBe('offline');
+    } finally {
+      srv.closeAllConnections();
+      await new Promise((r) => srv.close(r));
     }
   });
 });

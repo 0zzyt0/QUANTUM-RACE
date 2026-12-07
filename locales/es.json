@@ -640,7 +640,13 @@
     },
     "confirmPort": "¿Enviar la clave de NOVA al puerto {{to}} de este PC (antes {{from}})? Comprueba que ese puerto es el puente de NOVA.",
     "keySession": "Este equipo no ofrece almacenamiento seguro: la clave solo se guarda en memoria hasta cerrar la app. Habrá que pegarla de nuevo.",
-    "interruptHelp": "«Callar» corta todo lo que NOVA esté diciendo, también lo que no tenga que ver con la carrera. Por eso viene apagado."
+    "interruptHelp": "«Callar» corta todo lo que NOVA esté diciendo, también lo que no tenga que ver con la carrera. Por eso viene apagado.",
+    "keyIssue": {
+      "unusable": "La clave guardada no se puede abrir en este equipo o usuario. Pega la clave de nuevo.",
+      "weak_removed": "Había una clave guardada sin almacenamiento seguro del sistema y se ha borrado. Crea una clave nueva en NOVA y pégala aquí.",
+      "rotate": "Una versión anterior guardó la clave sin cifrar. Ya está protegida, pero por seguridad crea una clave nueva en NOVA y pégala aquí.",
+      "plain_left_on_disk": "No se pudo borrar del disco la clave antigua sin cifrar: solo se usa durante esta sesión. Crea una clave nueva en NOVA y pégala aquí."
+    }
   },
   "twitch": {
     "title": "Centro de conexión Twitch",

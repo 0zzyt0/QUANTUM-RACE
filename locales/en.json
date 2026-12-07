@@ -640,7 +640,13 @@
     },
     "confirmPort": "Send the NOVA key to port {{to}} on this PC (was {{from}})? Make sure that port is the NOVA bridge.",
     "keySession": "This computer offers no secure storage: the key is kept in memory only until the app closes. You will need to paste it again.",
-    "interruptHelp": "«Callar» stops everything NOVA is saying, including things unrelated to the race. That is why it is off by default."
+    "interruptHelp": "«Callar» stops everything NOVA is saying, including things unrelated to the race. That is why it is off by default.",
+    "keyIssue": {
+      "unusable": "The stored key cannot be opened on this computer or user. Paste the key again.",
+      "weak_removed": "A key stored without the OS secure storage was found and removed. Create a new key in NOVA and paste it here.",
+      "rotate": "An older version stored the key unencrypted. It is protected now, but to be safe create a new key in NOVA and paste it here.",
+      "plain_left_on_disk": "The old unencrypted key could not be removed from disk: it is used for this session only. Create a new key in NOVA and paste it here."
+    }
   },
   "twitch": {
     "title": "Twitch Connection Center",
