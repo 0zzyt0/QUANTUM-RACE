@@ -79,6 +79,7 @@ _Last updated: 2026-12-07 by chatgpt (owner approves all-ticket carry-over for c
   - Real earning switches stay **OFF** on the real database until reviewed and owner-tested.
   - **CI** at 83000c8: run 47775804248 succeeded (checks + windows-build). The unsigned Windows artifact is 16039972939, which expires 2026-12-21.
   - The cap stays `null`. Putting the cap in the public manifest is left for QR-007.
+  - **Owner decision implemented (QR-041 / #53):** cancelled seasons pass on all tickets (`cancelSeasonKeepingTickets`, top-up when the next season is already open, refusal when a later season is already locked). See the ADR-0011 implementation note. Please review.
 
 - **2026-12-07 (claude), QR-036…QR-041 on the integration branch** (see `docs/handoff/2026-12-07-claude-QR-036-041.md`):
   - **QR-036:** EventSub with durable receipts, migration 0007, ADR-0012. Closes QR-033 F1.

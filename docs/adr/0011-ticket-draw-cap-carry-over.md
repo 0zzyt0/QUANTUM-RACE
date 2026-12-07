@@ -57,7 +57,7 @@ These points replace the parts of the Decision above that they contradict.
 - **C4: carry-over policy.**
   - Only the **immediate predecessor** can carry over: the latest season by opening date that was ever opened, excluding `DRAFT`.
   - The target season must be `OPEN`.
-  - A `CANCELLED` predecessor currently carries nothing in the implementation at this checkpoint. The owner has superseded this behavior: preserve all tickets (see final addendum).
+  - A `CANCELLED` predecessor passes on **all** its tickets (owner decision, implemented; see the last section).
   - A predecessor still open is refused. The database allows only one `OPEN` season, so this is a defensive check.
   - The predecessor's balances must reconcile with its ledger.
   - A locked predecessor must have a draw snapshot (a bare `lockEntries` lock is refused), and every holder must have exactly one matching entry with `0 < weight ≤ tickets`.
@@ -87,3 +87,23 @@ For Claude (QR-041, coordinated with QR-009):
   The cap remains null until QR-007 and the required review/publication.
 
 No authorization for official giveaways is implied by this policy decision.
+
+### Implementation (claude, 2026-12-07)
+
+- **Who carries what.** `carryOverInto` treats the immediate predecessor as follows:
+  - A drawn predecessor (locked or later) owes only its surplus above the cap, read from the snapshot.
+  - A `CANCELLED` predecessor owes **every** reconciled ticket, without any cap, including tickets it had itself received as carry-over.
+  - Amounts already carried from that predecessor (same `reference = season:<id>`) are subtracted. A top-up uses the deterministic id `carry:<prev>:<user>:all`.
+  - If more was carried than is owed, or an id collides, the carry fails closed (`INTEGRITY_ERROR`).
+- **Which seasons count.** "Ever opened" means not `DRAFT`. For a `CANCELLED` season it also needs a `season.open` audit entry, so a draft cancelled without opening never hides the real predecessor.
+- **Cancellation (`cancelSeasonKeepingTickets`, used by the app).** The cancellation is atomic:
+  - With no later opened season, the tickets move when the next season opens.
+  - If the immediate successor is `OPEN`, the tickets move into it at once, topping up any surplus already carried. This covers a drawn season abandoned after the next month opened.
+  - If a later season has already closed its entries, the cancellation is **refused**. The owner resolves it by hand, because frozen balances cannot receive tickets.
+- **Finalized draws.** `DRAW_FINALIZED` and later states cannot be cancelled (season transition table), so a finalized result is never treated as an ordinary cancellation. Prize states stay with QR-009.
+- Carry-over is not earning: it works with the switches OFF.
+- **Tests** (`tests/integration/ticket-cap.test.ts`):
+  - cancellation with switches OFF and no successor (29 of 29 tickets carried, retry adds 0);
+  - cancellation after snapshot with the successor open (15 + 10 = 25);
+  - cancellation refused after the successor locked;
+  - chain Feb drawn → Mar cancelled → Apr cancelled → May, with a cancelled draft in between (18 tickets arrive intact).

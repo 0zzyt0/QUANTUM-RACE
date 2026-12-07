@@ -16,6 +16,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
   - presence is not watch time.
 - **Health rows** in the Command Center for the chat bot and presence.
 
+### Changed — 2026-12-07 (owner decision, QR-041)
+
+- **A cancelled season keeps all its tickets.** They move to the next season, or right away if that season is already open. The cap does not apply to this move.
+
 ### Fixed — 2026-12-07 (ChatGPT review of QR-036, QR-038, QR-041)
 
 - **Twitch events:**
