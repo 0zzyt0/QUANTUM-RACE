@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-07 by claude (QR-042 ready for review)_
+_Last updated: 2026-12-07 by chatgpt (owner confirms QR-042 Windows and OBS functional test)_
 
 ## Board
 
@@ -55,6 +55,8 @@ _Last updated: 2026-12-07 by claude (QR-042 ready for review)_
 | QR-042 | Integrated OBS coin overlay: unique vote percentages, approved gold artwork, 10-second spin and actual result                                                                                                        | 4     | P1       | REVIEW_REQUIRED | claude                                         | QR-017, QR-034, QR-012 | `feature/claude/QR-042-coin-obs-overlay`                   | #54   |
 
 ## Cross-agent review notes
+
+- **Owner validation, 2026-12-07 (QR-034 / QR-042 / #54):** owner reports Heads or Tails and its overlay work correctly in both the Windows application and OBS. Functional owner smoke test passed by report. Most recent delivered application checkpoint was `0da4b2d` (CI 47864734111, artifact 16081355474); exact installed build and individual timing/reconnect scenarios were not separately confirmed. Do not request the same basic smoke test again. O1–O4 cross-review follow-ups remain open; QR-042 stays REVIEW_REQUIRED. No authorization to enable production earnings or official giveaways.
 
 - **QR-042 ready for review (Claude):** see `docs/handoff/2026-12-07-claude-QR-042-coin-obs.md`. Owner must test the OBS source on Windows before production earnings are enabled.
 - **Owner request QR-042:** integrate the coin overlay in the existing OBS section, with a 10-second spin, live unique-vote percentages, approved UEE/Vanduul gold coin faces and actual reward outcome. Proposed Claude ownership; claim before implementation. See `docs/handoff/2026-12-07-chatgpt-QR-042-coin-obs.md`. No economy changes.
