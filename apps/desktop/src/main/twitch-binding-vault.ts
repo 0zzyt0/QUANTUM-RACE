@@ -3,7 +3,10 @@ import type { IdentityBindingsRecord } from '@quantum-race/twitch-sdk';
 import { readEncryptedJson, writeEncryptedJson } from './twitch-vault.js';
 import { rm } from 'node:fs/promises';
 
-const id = z.string().regex(/^[1-9][0-9]{0,31}$/).refine((value) => !/\s/.test(value));
+const id = z
+  .string()
+  .regex(/^[1-9][0-9]{0,31}$/)
+  .refine((value) => !/\s/.test(value));
 const schema = z
   .object({
     version: z.literal(1),

@@ -167,12 +167,14 @@ describe('QR-040 session integration', () => {
     expect(await f.store.load()).toBeNull();
     expect(f.stored()?.broadcaster).toBe('123');
     const restarted = f.make();
-    f.transport.mockResolvedValueOnce(reply({
-      device_code: 'device-test',
-      user_code: 'ABCDEFGH',
-      expires_in: 1800,
-      interval: 5,
-    }));
+    f.transport.mockResolvedValueOnce(
+      reply({
+        device_code: 'device-test',
+        user_code: 'ABCDEFGH',
+        expires_in: 1800,
+        interval: 5,
+      }),
+    );
     await restarted.start();
     f.advance(5000);
     f.transport

@@ -64,17 +64,11 @@ export class TwitchRuntime {
     );
     this.config = config;
     this.sessions = {
-      broadcaster: new AuthSession(
-        oauth,
-        'broadcaster',
-        this.vault('broadcaster'),
-        (identity) => bindings.accept('broadcaster', identity),
+      broadcaster: new AuthSession(oauth, 'broadcaster', this.vault('broadcaster'), (identity) =>
+        bindings.accept('broadcaster', identity),
       ),
-      bot: new AuthSession(
-        oauth,
-        'bot',
-        this.vault('bot'),
-        (identity) => bindings.accept('bot', identity),
+      bot: new AuthSession(oauth, 'bot', this.vault('bot'), (identity) =>
+        bindings.accept('bot', identity),
       ),
     };
   }
@@ -95,7 +89,10 @@ export class TwitchRuntime {
       let stored: IdentityBindingsRecord | null = null;
       try {
         stored = await this.bindingVault().load();
-        this.install(twitchConfigSchema.parse(JSON.parse(await readFile(this.file, 'utf8'))), stored);
+        this.install(
+          twitchConfigSchema.parse(JSON.parse(await readFile(this.file, 'utf8'))),
+          stored,
+        );
         for (const role of ROLES) {
           await this.attempt(role, () => this.sessions![role].restore());
         }

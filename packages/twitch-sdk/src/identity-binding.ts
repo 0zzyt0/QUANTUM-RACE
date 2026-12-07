@@ -36,9 +36,7 @@ export class IdentityBindings {
     ) {
       throw new Error('Invalid Twitch identity bindings');
     }
-    this.record = stored
-      ? { ...stored }
-      : { version: 1, clientId, broadcaster: null, bot: null };
+    this.record = stored ? { ...stored } : { version: 1, clientId, broadcaster: null, bot: null };
   }
 
   accept(role: Role, identity: Identity): Promise<boolean> {

@@ -81,7 +81,10 @@ export class AuthSession {
   }
 
   private async assertIdentity(identity: Identity, expected?: Identity): Promise<void> {
-    if ((expected && identity.userId !== expected.userId) || !(await this.acceptsIdentity(identity))) {
+    if (
+      (expected && identity.userId !== expected.userId) ||
+      !(await this.acceptsIdentity(identity))
+    ) {
       throw new OAuthError('denied');
     }
   }
