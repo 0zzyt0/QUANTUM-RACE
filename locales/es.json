@@ -1324,8 +1324,18 @@
         "conflict": "Ya existe un archivo distinto con ese nombre: no se sobrescribe.",
         "readback_mismatch": "Lo publicado no coincide al leerlo: no se da por publicado.",
         "network": "Sin conexión con GitHub.",
-        "provider": "GitHub respondió con un error."
-      }
+        "provider": "GitHub respondió con un error.",
+        "branch_changed": "La rama principal del repositorio cambió: vuelve a configurarlo.",
+        "destination_changed": "Este sorteo ya se publicó en otro repositorio: no se mezclan destinos.",
+        "timestamp": "No se pudo obtener el sello de tiempo independiente: se reintenta.",
+        "deadline": "Ya no queda tiempo antes del plazo: no se sube nada tarde.",
+        "fenced": "Cambió la base de datos, el sorteo o la configuración durante la subida: se repite si hace falta.",
+        "too_large": "La respuesta o el archivo es demasiado grande.",
+        "secure_storage": "El almacenamiento seguro de Windows no está disponible: el token no se usa."
+      },
+      "probeSkipped": "Sin README: no se pudo comprobar la escritura todavía (se comprobará al publicar).",
+      "broadToken_one": "Aviso: este token también puede escribir en {{count}} repositorio más. Mejor uno limitado solo a este.",
+      "broadToken_other": "Aviso: este token también puede escribir en {{count}} repositorios más. Mejor uno limitado solo a este."
     }
   }
 }

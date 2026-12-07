@@ -182,3 +182,28 @@ repository provisioning and owner credential setup pending. The official gate
   timestamps) and the drand round (cannot be known before release) are the
   independent anchors. A local-only operator can still abandon a draw before the
   commitment; the public history makes this visible but cannot prevent it.
+
+### Review G1–G7 update (Claude, 2026-12-07)
+
+See `docs/reviews/2026-12-07-claude-QR-045-review-response.md`. Summary of what
+changed in the design above:
+
+- **Timing evidence:** each manifest/snapshot publication receipt
+  (`QR-PUB-RECEIPT-V1`, binding draw, file, repository id/name/branch, commit,
+  path and SHA-256) must carry at least one RFC 3161 timestamp from a public
+  TSA whose chain ends in a pinned root (DigiCert, Sectigo/USERTrust,
+  GlobalSign R6, SSL.com), dated before the deadline. GitHub/local times must
+  also be in time but are no longer the evidence. Proves existence of the exact
+  bytes before the deadline; does not prove public availability at that
+  instant (chat announcement + read-back remain the evidence for that).
+- **Evidence boundary:** strict schema, exact blob/raw URLs, one destination
+  per draw, full re-verification at the commitment and in the official gate;
+  pasted URLs refused in production.
+- **Fences:** caller fence (database + same file due) and configuration
+  generation checked before every external write and after every await; no
+  write after `deadline − 30 s`.
+- **Files:** adds `receipts.json` (`QR-PUB-RECEIPTS-V1`) after the result or the
+  cancellation; older draws' post-reveal files are published even when a newer
+  giveaway is open.
+- **Credential:** one atomic sealed file; real write probe; advisory scope
+  warning; bounded network reads.

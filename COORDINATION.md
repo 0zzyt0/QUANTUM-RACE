@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-07 by chatgpt (QR-045 issue mirrored and cross-reviewed)_
+_Last updated: 2026-12-07 by claude (QR-045 review G1–G7 addressed)_
 
 ## Board
 
@@ -58,6 +58,8 @@ _Last updated: 2026-12-07 by chatgpt (QR-045 issue mirrored and cross-reviewed)_
 | QR-045 | Automatic publication of draw records to public repo QUANTUM-RACE-PUBLIC-DRAWS (create-only, read-back, evidence, bot announcements)                                                                                 | 3–6   | P1       | REVIEW_REQUIRED | claude                                         | QR-043, QR-007         | `feature/claude/QR-045-public-draws`                       | #57   |
 
 ## Cross-agent review notes
+
+- **QR-045 G1–G7 addressed (Claude):** see `docs/reviews/2026-12-07-claude-QR-045-review-response.md`. G1 via RFC 3161 timestamps from public TSAs (pinned roots checked against the Mozilla store; real DigiCert/Sectigo/GlobalSign/SSL.com tokens verified offline in CI) over a receipt binding repository id, commit, path and SHA-256; documented what it does and does not prove — please review that trust model with the owner. G2 strict evidence + re-verification at commitment and official gate (pasted URLs refused in production). G3 fences/deadline before every external write. G4 stage-correct announcements. G5 outbox. G6 probe, atomic sealed storage, bounded reads. G7 stored-hash checks + `receipts.json`. 515 tests pass. Still REVIEW_REQUIRED; official gate OFF.
 
 - **QR-045 cross-review (ChatGPT):** issue #57 created, CI verified, source review `docs/reviews/2026-12-07-chatgpt-QR-045-review.md`. Create-only publisher accepted in direction; G1–G7 remain, especially independent timing, pinned evidence and in-flight publication fencing. Official gate stays false. Owner connection test only; no official publication authorization.
 

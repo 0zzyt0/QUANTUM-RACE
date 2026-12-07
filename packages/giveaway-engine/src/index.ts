@@ -8,3 +8,4 @@ export * from './cinematic.js';
 export * from './delivery.js';
 export * from './chat-publication.js';
 export * from './public-record.js';
+export * from './timestamp.js';

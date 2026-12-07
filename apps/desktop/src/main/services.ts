@@ -63,6 +63,7 @@ import {
   roundReleaseUnixMs,
   type FetchLike,
   type SeedVault,
+  assertPublicRecord,
 } from '@quantum-race/giveaway-engine';
 import { giveawayPublications, assertDemo } from '@quantum-race/database';
 import type {
@@ -701,13 +702,19 @@ export function revealFromRace(db: Db, drawId: string, now: number): boolean {
  */
 export const OFFICIAL_DRAWS_ENABLED = false;
 
-export function assertOfficialDrawAllowed(db: Db): void {
-  if (getEnvironment(db) === 'production' && !OFFICIAL_DRAWS_ENABLED) {
+export function assertOfficialDrawAllowed(db: Db, seasonId: number): void {
+  if (getEnvironment(db) !== 'production') return;
+  if (!OFFICIAL_DRAWS_ENABLED) {
     throw new DomainError(
       'OFFICIAL_NOT_APPROVED',
       'official draws are not approved yet: rehearse in DEMO',
     );
   }
+  // Even once enabled: only with the full public record re-verified (manifest
+  // and snapshot, exact bytes, one destination, independent timestamps before
+  // the deadlines). No manual URL or chat-only route can stand in for it
+  // (QR-045 review G2).
+  assertPublicRecord(db, seasonId);
 }
 
 export const giveawayOps = {
@@ -720,6 +727,14 @@ export const giveawayOps = {
     p: { seasonId: number; manifestUrl: string; snapshotUrl: string },
     now: number,
   ) => {
+    // QR-045 review G2: in production the automatic public record is the only
+    // route; pasted links stay available for DEMO rehearsals.
+    if (getEnvironment(db) === 'production') {
+      throw new DomainError(
+        'PUBLICATION_MISSING',
+        'production uses the automatic public record (QUANTUM-RACE-PUBLIC-DRAWS)',
+      );
+    }
     confirmPublications(db, { ...p, actor: ADMIN, at: now });
     return giveawayStatus(db, now);
   },
@@ -765,7 +780,7 @@ export const giveawayOps = {
   ) => {
     // QR-043 review S5: an enforceable gate, not only a policy. A REAL draw is
     // refused until the reviewed publication evidence exists (ADR-0017 / QR-007).
-    assertOfficialDrawAllowed(db);
+    assertOfficialDrawAllowed(db, seasonId);
     const c = getCommitment(db, seasonId);
     if (!c) throw new DomainError('INVALID_STATE_TRANSITION', 'no commitment');
     const existing = getOfficialResult(db, seasonId);

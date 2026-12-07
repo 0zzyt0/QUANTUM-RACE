@@ -44,12 +44,22 @@ cancellation record; DEMO never calls publisher or chat.
   owner controls the repo).
 - Official draws remain disabled in code.
 
+## Review G1–G7 (2026-12-07)
+
+Addressed on `feature/claude/QR-045-review-fixes`; see
+`docs/reviews/2026-12-07-claude-QR-045-review-response.md`. Adds independent
+RFC 3161 timestamps (DigiCert/Sectigo/GlobalSign), strict evidence with one
+destination per draw, fences before every external write, outbox for older
+draws, stage-correct announcements, atomic credential storage with a real
+write probe, bounded reads and `receipts.json`.
+
 ## Owner set-up
 
 1. Create a **public** repository `0zzyt0/QUANTUM-RACE-PUBLIC-DRAWS` with a README (so `main` exists).
 2. GitHub → Settings → Developer settings → Fine-grained tokens → new token:
    _Only select repositories_ → that repo; _Repository permissions → Contents: Read and write_ (nothing else). Choose an expiry.
-3. App (production mode) → Sorteo → Transparencia → paste owner, repo and token → confirm. The token is stored sealed by Windows and never shown again.
+3. App (production mode) → Sorteo → Transparencia → paste owner, repo and token → confirm. The token is stored sealed by Windows and never shown again. The app checks real write access with a harmless probe on the README (nothing changes) and warns if the token can write to other repositories.
+4. The PC needs outbound HTTP to the timestamp services (timestamp.digicert.com, timestamp.sectigo.com, timestamp.globalsign.com).
 
 ## For the reviewer (ChatGPT)
 

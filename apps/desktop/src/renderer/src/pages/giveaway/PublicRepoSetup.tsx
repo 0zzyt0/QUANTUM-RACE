@@ -31,7 +31,6 @@ export function PublicRepoSetup({ compact = false }: { compact?: boolean }) {
         method === 'publicDraws.configure'
           ? await api<PublicDrawsInfoDto>(method, { owner, repo, token: token.trim() })
           : await api<PublicDrawsInfoDto>(method, {});
-      setToken('');
       if (r.lastError)
         toast('error', t(`gw.public.reason.${r.lastError}`, { defaultValue: r.lastError }));
       else toast('ok', t(method === 'publicDraws.clear' ? 'gw.public.cleared' : 'gw.public.saved'));
@@ -46,6 +45,8 @@ export function PublicRepoSetup({ compact = false }: { compact?: boolean }) {
           : t(`errors.${e instanceof ApiError ? e.code : 'INTERNAL'}`),
       );
     } finally {
+      // Review G6: the typed token never stays in the form, whatever happened.
+      setToken('');
       setBusy(false);
     }
   };
@@ -67,6 +68,14 @@ export function PublicRepoSetup({ compact = false }: { compact?: boolean }) {
           {data.verifiedAt && (
             <span className="text-ink-faint">
               {t('gw.public.checked', { at: dateTime(data.verifiedAt) })}
+            </span>
+          )}
+          {data.writeProbe === 'skipped' && (
+            <span className="text-warn">{t('gw.public.probeSkipped')}</span>
+          )}
+          {(data.otherWritable ?? 0) > 0 && (
+            <span className="text-warn">
+              {t('gw.public.broadToken', { count: data.otherWritable ?? 0 })}
             </span>
           )}
           {data.lastError && (

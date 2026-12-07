@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import beacons from '../fixtures/quicknet-beacons.json';
 import {
   DEMO_REF,
@@ -48,7 +48,9 @@ import {
 } from '../../apps/desktop/src/main/simple-giveaway';
 import { ImageRejected, inspectImage } from '../../apps/desktop/src/main/banner-image';
 import { memoryDb } from '../helpers/db.js';
-import { fakeRepo } from '../helpers/repo.js';
+import { fakeRepo, trustTestTsa } from '../helpers/repo.js';
+
+beforeAll(trustTestTsa);
 
 const ROUND = 5_000_000n;
 const RELEASE = Number(roundReleaseUnixMs(ROUND));

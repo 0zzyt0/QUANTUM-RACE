@@ -32,9 +32,15 @@ import { roundReleaseUnixMs } from './beacon.js';
 import { DEMO_REF, getChatPublications } from './chat-publication.js';
 import { getCommitment, getOfficialResult, getSnapshot } from './lifecycle.js';
 import { getPrizeClaim } from './delivery.js';
+import { TSA_ANCHORS, activeTsaAnchors, verifyTimestampToken } from './timestamp.js';
 
 export type RepoKind =
-  'repo_manifest' | 'repo_snapshot' | 'repo_verification' | 'repo_result' | 'repo_cancellation';
+  | 'repo_manifest'
+  | 'repo_snapshot'
+  | 'repo_verification'
+  | 'repo_result'
+  | 'repo_cancellation'
+  | 'repo_receipts';
 
 export const REPO_FILES: Record<RepoKind, string> = {
   repo_manifest: 'manifest.json',
@@ -42,20 +48,36 @@ export const REPO_FILES: Record<RepoKind, string> = {
   repo_verification: 'verification.json',
   repo_result: 'result.json',
   repo_cancellation: 'cancellation.json',
+  repo_receipts: 'receipts.json',
 };
 
-/** Commit-addressed public URL of a file in the verification repository. */
-export const REPO_URL_RE =
-  /^https:\/\/github\.com\/[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}\/blob\/[0-9a-f]{40}\/draws\/\d{4}\/\d{2}\/[A-Za-z0-9._-]{1,120}\/(manifest\.json|snapshot\.txt|verification\.json|result\.json|cancellation\.json)$/;
+const FULL_NAME_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
+const BRANCH_RE = /^[A-Za-z0-9._/-]{1,100}$/;
+const HEX40 = /^[0-9a-f]{40}$/;
+const HEX64 = /^[0-9a-f]{64}$/;
+const B64 = /^[A-Za-z0-9+/]{16,24000}={0,2}$/;
+export const TSA_URL_RE = /^https?:\/\/[A-Za-z0-9.-]{3,100}(?:\/[A-Za-z0-9._~/-]{0,100})?$/;
+
+/** An RFC 3161 token from a public TSA over the publication receipt (base64 DER). */
+export interface RepoTimestamp {
+  tsaUrl: string;
+  token: string;
+}
 
 export interface RepoEvidence {
+  /** Numeric GitHub repository id (survives renames; pinned per draw). */
+  repoId: number;
+  /** `owner/repo` as GitHub reported it. */
+  fullName: string;
+  /** Branch the file was committed to. */
+  branch: string;
   /** Commit that added the file (40 hex). */
   commitSha: string;
   /** SHA-256 of the exact bytes read back publicly at that commit. */
   sha256: string;
   /** Repository path of the file. */
   path: string;
-  /** Commit time reported by the provider (GitHub) — provider record, not proof by itself. */
+  /** Commit time reported by GitHub — operator-influenced, never proof by itself. */
   providerAt: number;
   /** Local time when the upload was acknowledged. */
   ackAt: number;
@@ -63,6 +85,80 @@ export interface RepoEvidence {
   readBackAt: number;
   /** Public raw URL used for the read-back. */
   rawUrl: string;
+  /**
+   * Independent RFC 3161 timestamps over the publication receipt (review G1).
+   * Required before the deadline for the manifest and the snapshot.
+   */
+  timestamps: RepoTimestamp[];
+}
+
+/** Exact public URLs of a published file. */
+export const blobUrl = (fullName: string, commit: string, path: string) =>
+  `https://github.com/${fullName}/blob/${commit}/${path}`;
+export const rawUrlOf = (fullName: string, commit: string, path: string) =>
+  `https://raw.githubusercontent.com/${fullName}/${commit}/${path}`;
+
+/**
+ * Canonical publication receipt (QR-PUB-RECEIPT-V1): binds the draw, the file,
+ * the repository identity, the commit and the exact bytes. Its SHA-256 is what
+ * the public TSAs timestamp.
+ */
+export function publicationReceiptJson(drawId: string, kind: RepoKind, ev: RepoEvidence): string {
+  return canonicalJson({
+    schemaVersion: '1',
+    kind: 'QR-PUB-RECEIPT-V1',
+    drawId,
+    file: REPO_FILES[kind],
+    repoId: String(ev.repoId),
+    repository: ev.fullName,
+    branch: ev.branch,
+    commit: ev.commitSha,
+    path: ev.path,
+    sha256: ev.sha256,
+  });
+}
+export const receiptHash = (drawId: string, kind: RepoKind, ev: RepoEvidence) =>
+  createHash('sha256')
+    .update(publicationReceiptJson(drawId, kind, ev))
+    .digest();
+
+const safeTime = (x: unknown): x is number =>
+  typeof x === 'number' && Number.isSafeInteger(x) && x > 0;
+
+/** Strict shape check (stored or incoming evidence). */
+export function parseRepoEvidence(x: unknown): RepoEvidence {
+  const e = x as Partial<RepoEvidence> | null;
+  const ok =
+    !!e &&
+    typeof e === 'object' &&
+    Number.isSafeInteger(e.repoId) &&
+    (e.repoId as number) > 0 &&
+    typeof e.fullName === 'string' &&
+    FULL_NAME_RE.test(e.fullName) &&
+    typeof e.branch === 'string' &&
+    BRANCH_RE.test(e.branch) &&
+    typeof e.commitSha === 'string' &&
+    HEX40.test(e.commitSha) &&
+    typeof e.sha256 === 'string' &&
+    HEX64.test(e.sha256) &&
+    typeof e.path === 'string' &&
+    typeof e.rawUrl === 'string' &&
+    safeTime(e.providerAt) &&
+    safeTime(e.ackAt) &&
+    safeTime(e.readBackAt) &&
+    Array.isArray(e.timestamps) &&
+    e.timestamps.length <= 4 &&
+    e.timestamps.every(
+      (t) =>
+        !!t &&
+        typeof t.tsaUrl === 'string' &&
+        TSA_URL_RE.test(t.tsaUrl) &&
+        typeof t.token === 'string' &&
+        B64.test(t.token),
+    ) &&
+    Object.keys(e).length === 11;
+  if (!ok) throw new DomainError('INVALID_ARGUMENT', 'invalid publication evidence');
+  return e as RepoEvidence;
 }
 
 const sha256hex = (b: Buffer | string) => createHash('sha256').update(b).digest('hex');
@@ -119,11 +215,24 @@ export function artifactBytes(db: Db, seasonId: number, kind: RepoKind): Buffer 
   const c = getCommitment(db, seasonId);
   if (!c) return null;
   switch (kind) {
-    case 'repo_manifest':
+    case 'repo_manifest': {
+      // Review G7: the bytes must still be the committed ones.
+      if (sha256hex(c.manifestJson) !== c.manifestHash) {
+        throw new DomainError('INTEGRITY_ERROR', 'manifest does not match its stored hash');
+      }
       return Buffer.from(c.manifestJson, 'utf8');
+    }
     case 'repo_snapshot': {
       const s = getSnapshot(db, seasonId);
-      return s ? Buffer.from(s.snapshotText, 'utf8') : null;
+      if (!s) return null;
+      if (sha256hex(s.snapshotText) !== s.snapshotHash) {
+        throw new DomainError('INTEGRITY_ERROR', 'snapshot does not match its stored hash');
+      }
+      return Buffer.from(s.snapshotText, 'utf8');
+    }
+    case 'repo_receipts': {
+      const j = receiptsJson(db, seasonId);
+      return j ? Buffer.from(j, 'utf8') : null;
     }
     case 'repo_verification': {
       // The envelope reveals the seed: only after the public reveal.
@@ -161,7 +270,7 @@ export function getRepoPublications(db: Db, seasonId: number): RepoPublication[]
       kind: p.kind as RepoKind,
       url: p.url,
       at: p.recordedAt,
-      evidence: p.evidenceJson ? (JSON.parse(p.evidenceJson) as RepoEvidence) : null,
+      evidence: p.evidenceJson ? parseRepoEvidence(JSON.parse(p.evidenceJson)) : null,
     }));
 }
 
@@ -180,20 +289,140 @@ export function pendingRepoArtifact(
     const bytes = artifactBytes(db, seasonId, kind);
     return bytes ? { kind, path: `${folder}/${REPO_FILES[kind]}`, bytes } : null;
   };
-  if (season.state === 'CANCELLED') return want('repo_cancellation');
+  if (season.state === 'CANCELLED') return want('repo_cancellation') ?? want('repo_receipts');
   if (season.state === 'OPEN') return want('repo_manifest');
   if (season.state === 'ENTRIES_LOCKED') return want('repo_manifest') ?? want('repo_snapshot');
   if (season.state === 'DRAW_COMMITTED') return null;
   // After the draw: verification + result once the winner was shown.
-  return want('repo_verification') ?? want('repo_result');
+  return want('repo_verification') ?? want('repo_result') ?? want('repo_receipts');
+}
+
+/**
+ * Public receipts of the deadlined files (manifest, snapshot): exact links,
+ * commits, hashes and the independent timestamps. Published with the result
+ * or the cancellation (review G7), so anyone can check the timing offline.
+ */
+export function receiptsJson(db: Db, seasonId: number): string | null {
+  const c = getCommitment(db, seasonId);
+  if (!c) return null;
+  const season = getSeason(db, seasonId);
+  const pubs = getRepoPublications(db, seasonId);
+  const after = season.state === 'CANCELLED' ? 'repo_cancellation' : 'repo_result';
+  if (!pubs.some((p) => p.kind === after)) return null;
+  const files = pubs
+    .filter((p) => p.evidence && DEADLINED.includes(p.kind))
+    .map((p) => {
+      const ev = p.evidence!;
+      return {
+        file: REPO_FILES[p.kind],
+        url: p.url,
+        rawUrl: ev.rawUrl,
+        receipt: publicationReceiptJson(c.drawId, p.kind, ev),
+        timestamps: ev.timestamps,
+      };
+    });
+  if (files.length === 0) return null;
+  return canonicalJson({
+    schemaVersion: '1',
+    kind: 'QR-PUB-RECEIPTS-V1',
+    drawId: c.drawId,
+    manifestSha256: c.manifestHash,
+    snapshotSha256: getSnapshot(db, seasonId)?.snapshotHash ?? null,
+    tsaAnchors: TSA_ANCHORS.map((a) => `${a.name} ${a.spkiSha256}`),
+    files,
+  });
 }
 
 const DEADLINED: RepoKind[] = ['repo_manifest', 'repo_snapshot'];
 
+export interface EvidenceCheck {
+  /** Latest instant an independent TSA dates the receipt to (min over tokens). */
+  timestampedBy: number | null;
+  tsas: string[];
+}
+
+/**
+ * Full check of production evidence for one file (review G2): exact URLs,
+ * pinned destination, exact bytes, chronology, deadlines by every clock, and
+ * — for the deadlined files — at least one independent timestamp before the
+ * deadline. Used at insertion AND again at the commitment boundary.
+ */
+export function checkRepoEvidence(
+  db: Db,
+  input: {
+    seasonId: number;
+    kind: RepoKind;
+    url: string;
+    evidence: unknown;
+    at: number;
+    /** Other publications of the draw already recorded (destination pin). */
+    others: RepoPublication[];
+  },
+): EvidenceCheck {
+  const c = getCommitment(db, input.seasonId);
+  if (!c) throw new DomainError('INVALID_STATE_TRANSITION', 'no commitment');
+  const ev = parseRepoEvidence(input.evidence);
+  const season = getSeason(db, input.seasonId);
+  const expectedPath = `${drawFolder(c.drawId, c.cutoffUnixMs, season.timezone)}/${REPO_FILES[input.kind]}`;
+  if (
+    ev.path !== expectedPath ||
+    input.url !== blobUrl(ev.fullName, ev.commitSha, expectedPath) ||
+    ev.rawUrl !== rawUrlOf(ev.fullName, ev.commitSha, expectedPath)
+  ) {
+    throw new DomainError('INTEGRITY_ERROR', 'publication is not this draw file');
+  }
+  // One destination per draw: same repository id, name and branch for every file.
+  for (const o of input.others) {
+    if (o.kind === input.kind || !o.evidence) continue;
+    if (
+      o.evidence.repoId !== ev.repoId ||
+      o.evidence.fullName !== ev.fullName ||
+      o.evidence.branch !== ev.branch
+    ) {
+      throw new DomainError('INTEGRITY_ERROR', 'publication destination changed within the draw');
+    }
+  }
+  const bytes = artifactBytes(db, input.seasonId, input.kind);
+  if (!bytes) throw new DomainError('INVALID_STATE_TRANSITION', 'nothing to publish yet');
+  if (ev.sha256 !== sha256hex(bytes)) {
+    throw new DomainError('INTEGRITY_ERROR', 'published bytes differ from the record');
+  }
+  if (!(ev.ackAt <= ev.readBackAt && ev.readBackAt <= input.at)) {
+    throw new DomainError('INTEGRITY_ERROR', 'publication times are not in order');
+  }
+  // Every timestamp given must verify and bind this exact receipt.
+  const hash = receiptHash(c.drawId, input.kind, ev);
+  const anchors = activeTsaAnchors();
+  const verified = ev.timestamps.map((t) => {
+    try {
+      return verifyTimestampToken(Buffer.from(t.token, 'base64'), hash, anchors);
+    } catch {
+      throw new DomainError('INTEGRITY_ERROR', 'publication timestamp does not verify');
+    }
+  });
+  const timestampedBy = verified.length ? Math.min(...verified.map((v) => v.latestMs)) : null;
+  if (DEADLINED.includes(input.kind)) {
+    const snap = getSnapshot(db, input.seasonId);
+    const release = Number(roundReleaseUnixMs(BigInt(c.targetRound)));
+    const deadline = input.kind === 'repo_manifest' ? c.cutoffUnixMs : release;
+    const madeAt = input.kind === 'repo_manifest' ? c.createdAt : (snap?.createdAt ?? Infinity);
+    if ([ev.providerAt, ev.ackAt, ev.readBackAt, input.at].some((x) => !(x < deadline))) {
+      throw new DomainError('SEASON_LOCKED', 'published too late');
+    }
+    if (timestampedBy === null || !(timestampedBy < deadline)) {
+      throw new DomainError('SEASON_LOCKED', 'no independent timestamp before the deadline');
+    }
+    if (!(ev.ackAt >= madeAt)) {
+      throw new DomainError('INTEGRITY_ERROR', 'publication before the record existed');
+    }
+  }
+  return { timestampedBy, tsas: verified.map((v) => v.tsa) };
+}
+
 /**
  * Record a verified publication. Idempotent per kind. Fails closed when the
- * bytes differ from the stored canonical record, the URL is not a commit-
- * addressed file of this draw, or a deadline was missed (provider OR local time).
+ * evidence does not pass {@link checkRepoEvidence} (production) or is not the
+ * DEMO marker (demo databases never publish).
  */
 export function recordRepoPublication(
   db: Db,
@@ -210,48 +439,28 @@ export function recordRepoPublication(
     const t = tx as unknown as Db;
     const c = getCommitment(t, input.seasonId);
     if (!c) throw new DomainError('INVALID_STATE_TRANSITION', 'no commitment');
-    const existing = getRepoPublications(t, input.seasonId).find((p) => p.kind === input.kind);
+    const others = getRepoPublications(t, input.seasonId);
+    const existing = others.find((p) => p.kind === input.kind);
     if (existing) return existing;
-    const bytes = artifactBytes(t, input.seasonId, input.kind);
-    if (!bytes) throw new DomainError('INVALID_STATE_TRANSITION', 'nothing to publish yet');
-    const env = getEnvironment(t);
-    const ev = input.evidence;
-    if (env === 'production') {
-      if (!ev || !REPO_URL_RE.test(input.url)) {
+    let check: EvidenceCheck | null = null;
+    if (getEnvironment(t) === 'production') {
+      if (!input.evidence)
         throw new DomainError('INVALID_ARGUMENT', 'invalid publication reference');
+      check = checkRepoEvidence(t, { ...input, others });
+    } else {
+      if (input.url !== DEMO_REF || input.evidence !== null) {
+        throw new DomainError('INVALID_ARGUMENT', 'a demo database never publishes');
       }
-      const season = getSeason(t, input.seasonId);
-      const expectedPath = `${drawFolder(c.drawId, c.cutoffUnixMs, season.timezone)}/${REPO_FILES[input.kind]}`;
-      if (
-        ev.path !== expectedPath ||
-        !input.url.endsWith(`/blob/${ev.commitSha}/${expectedPath}`) ||
-        !/^[0-9a-f]{40}$/.test(ev.commitSha)
-      ) {
-        throw new DomainError('INTEGRITY_ERROR', 'publication is not this draw file');
+      if (!artifactBytes(t, input.seasonId, input.kind)) {
+        throw new DomainError('INVALID_STATE_TRANSITION', 'nothing to publish yet');
       }
-      if (ev.sha256 !== sha256hex(bytes)) {
-        throw new DomainError('INTEGRITY_ERROR', 'published bytes differ from the record');
-      }
-      if (!(ev.ackAt <= ev.readBackAt && ev.readBackAt <= input.at)) {
-        throw new DomainError('INTEGRITY_ERROR', 'publication times are not in order');
-      }
-    } else if (input.url !== DEMO_REF || ev !== null) {
-      throw new DomainError('INVALID_ARGUMENT', 'a demo database never publishes');
-    }
-    // Deadlines: before the cutoff (manifest), before the beacon round (snapshot).
-    if (DEADLINED.includes(input.kind)) {
-      const snap = getSnapshot(t, input.seasonId);
-      const release = Number(roundReleaseUnixMs(BigInt(c.targetRound)));
-      const deadline = input.kind === 'repo_manifest' ? c.cutoffUnixMs : release;
-      const madeAt = input.kind === 'repo_manifest' ? c.createdAt : (snap?.createdAt ?? Infinity);
-      const times = ev ? [ev.providerAt, ev.ackAt, ev.readBackAt, input.at] : [input.at];
-      if (times.some((x) => !(x < deadline))) {
-        throw new DomainError('SEASON_LOCKED', 'published too late');
-      }
-      if (!((ev ? ev.ackAt : input.at) >= madeAt)) {
-        throw new DomainError('INTEGRITY_ERROR', 'publication before the record existed');
+      if (DEADLINED.includes(input.kind)) {
+        const release = Number(roundReleaseUnixMs(BigInt(c.targetRound)));
+        const deadline = input.kind === 'repo_manifest' ? c.cutoffUnixMs : release;
+        if (!(input.at < deadline)) throw new DomainError('SEASON_LOCKED', 'published too late');
       }
     }
+    const ev = input.evidence;
     t.insert(giveawayPublications)
       .values({
         drawId: c.drawId,
@@ -267,11 +476,51 @@ export function recordRepoPublication(
       actor: input.actor,
       targetType: 'season',
       targetId: String(input.seasonId),
-      payload: { drawId: c.drawId, kind: input.kind, url: input.url, evidence: ev },
+      payload: {
+        drawId: c.drawId,
+        kind: input.kind,
+        url: input.url,
+        repoId: ev?.repoId ?? null,
+        commit: ev?.commitSha ?? null,
+        sha256: ev?.sha256 ?? null,
+        timestampedBy: check?.timestampedBy ?? null,
+        tsas: check?.tsas ?? [],
+      },
       at: input.at,
     });
     return { kind: input.kind, url: input.url, at: input.at, evidence: ev };
   });
+}
+
+/**
+ * Re-verify the recorded manifest and snapshot evidence (production). Throws
+ * when anything no longer holds. Used at the commitment and by the official
+ * gate, so no manual/legacy route can stand in for it (review G2).
+ */
+export function assertPublicRecord(
+  db: Db,
+  seasonId: number,
+): { manifest: RepoPublication; snapshot: RepoPublication } {
+  const pubs = getRepoPublications(db, seasonId);
+  const m = pubs.find((p) => p.kind === 'repo_manifest');
+  const s = pubs.find((p) => p.kind === 'repo_snapshot');
+  if (!m?.evidence || !s?.evidence) {
+    throw new DomainError(
+      'PUBLICATION_MISSING',
+      'manifest and snapshot must be in the public record',
+    );
+  }
+  for (const p of [m, s]) {
+    checkRepoEvidence(db, {
+      seasonId,
+      kind: p.kind,
+      url: p.url,
+      evidence: p.evidence,
+      at: p.at,
+      others: pubs,
+    });
+  }
+  return { manifest: m, snapshot: s };
 }
 
 /** True once the manifest is durably public (production) or recorded (demo). */
@@ -319,6 +568,10 @@ export function commitWithPublicEvidence(
     const pubs = getRepoPublications(t, input.seasonId);
     const m = pubs.find((p) => p.kind === 'repo_manifest');
     const s = pubs.find((p) => p.kind === 'repo_snapshot');
+    if (getEnvironment(t) === 'production') {
+      // Every field, byte, deadline and timestamp again (review G2).
+      assertPublicRecord(t, input.seasonId);
+    }
     if (m && s) {
       // commitment made ≤ manifest public < cutoff ≤ snapshot made ≤ snapshot public < round
       const mAt = m.evidence?.ackAt ?? m.at;

@@ -1324,8 +1324,18 @@
         "conflict": "A different file already exists at that path: it is not overwritten.",
         "readback_mismatch": "The published file did not read back identical: not counted as published.",
         "network": "No connection to GitHub.",
-        "provider": "GitHub answered with an error."
-      }
+        "provider": "GitHub answered with an error.",
+        "branch_changed": "The repository's default branch changed: set it up again.",
+        "destination_changed": "This draw was already published to another repository: destinations are never mixed.",
+        "timestamp": "Could not get the independent timestamp: retrying.",
+        "deadline": "No time left before the deadline: nothing is uploaded late.",
+        "fenced": "The database, the draw or the setup changed during the upload: it is repeated if needed.",
+        "too_large": "The response or the file is too large.",
+        "secure_storage": "The OS secure storage is not available: the token is not used."
+      },
+      "probeSkipped": "No README: write access not checked yet (checked when publishing).",
+      "broadToken_one": "Warning: this token can also write to {{count}} other repository. Prefer one limited to this repository.",
+      "broadToken_other": "Warning: this token can also write to {{count}} other repositories. Prefer one limited to this repository."
     }
   }
 }
