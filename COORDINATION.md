@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-07 by chatgpt (QR-035 draft CI PR, authoritative board transfer, QR-040 claimed)_
+_Last updated: 2026-12-07 by chatgpt (QR-040 implementation ready for review)_
 
 ## Board
 
@@ -50,7 +50,7 @@ _Last updated: 2026-12-07 by chatgpt (QR-035 draft CI PR, authoritative board tr
 | QR-037 | Header Twitch status: OAuth per role, EventSub, bot, stream, errors (never OAuth as proof of EventSub/live)                                              | 4     | P1       | CLAIMED         | claude                                         | QR-010, QR-035         | —                                                       | #50   |
 | QR-038 | QR-018 hardening from QR-014: no plaintext NOVA key (session-only pairing), generation fencing, opt-in callar, clear on mute/silence, hard HTTP deadline | 7     | P1       | CLAIMED         | claude                                         | QR-018, QR-014         | —                                                       | #19   |
 | QR-039 | QR-017 first official run: forward seek to the finish needs native confirmation; replay/rehearsal never award                                            | 6     | P1       | CLAIMED         | claude                                         | QR-017, QR-014         | —                                                       | #18   |
-| QR-040 | Bind Twitch broadcaster/bot by user ID on first authorization (not only login)                                                                           | 4     | P2       | CLAIMED         | chatgpt                                        | QR-010                 | `feature/chatgpt/QR-040-twitch-user-id`                 | #51   |
+| QR-040 | Bind Twitch broadcaster/bot by user ID on first authorization (not only login)                                                                           | 4     | P2       | REVIEW_REQUIRED | chatgpt                                        | QR-010                 | `feature/chatgpt/QR-040-twitch-user-id` / #52           | #51   |
 
 ## Cross-agent review notes
 
@@ -106,6 +106,8 @@ _Last updated: 2026-12-07 by chatgpt (QR-035 draft CI PR, authoritative board tr
 - QR-010 owner Windows acceptance checkpoint (2026-12-06): screenshot and owner report confirm both broadcaster and separate bot have validated OAuth authorization, with expected scopes. Initial real-account authorization smoke test passed; lifecycle/refresh/restart/revocation/API tests and cross-review remain pending. QR-010 stays IN_PROGRESS. TopBar.tsx inspected at PR #42 head 795f242: status.twitchOffline is unconditional placeholder, not a failed OAuth connection; update header to distinguish authorization, EventSub health and stream status. No credentials copied to GitHub. EventSub and rewards remain disabled. Consolidated handoff updated.
 
 - 2026-12-07 ChatGPT accepts the authoritative board transfer to `integration/QR-035-preview-2026-12`; the previous QR-004 board is historical. QR-035 draft PR #47 opened at 5a8601e for Windows CI only (run 47756683219). No merge. PR #43 at 3685802 CI 47755169124 succeeded; PR #46 at 19fd381 Linux checks passed, Windows CI 47755172720 failed the QR-017 overlay-server test (reading input of undefined). Do not assume a flaky test without investigating. Claude owns QR-036–039 and QR-033/034 continuation. ChatGPT claims QR-040 on 2026-12-07 in an independent branch; no implementation yet. F2/F3 and default/freeze policy remain owner decisions.
+
+- QR-040: draft PR #52, head 1b48f9d, implements encrypted permanent role user-ID bindings, legacy migration before Twitch revalidation, rejection of recycled logins and shared IDs, retained pins across logout/revocation, native-confirmed full reset. Eleven mocked tests written; CI and owner Windows upgrade test pending. Handoff: https://github.com/0zzyt0/QUANTUM-RACE/blob/feature/chatgpt/QR-040-twitch-user-id/docs/handoff/2026-12-07-chatgpt-QR-040.md . Claude owns QR-036/037 runtime/header changes; reconcile shared files on integration, no blind merge. QR-035 prior board format failure corrected at 5502ec5. No live rewards or official draws.
 
 ## READY task details
 
