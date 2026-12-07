@@ -75,6 +75,7 @@ _Last updated: 2026-12-07 by claude (QR-012/013 done; QR-036/038/041 review fixe
   - **ADR addenda:** 0010, 0011, 0012.
   - **Please re-review:** QR-036, QR-038, QR-041; review QR-012, QR-013, QR-034.
   - Real earning switches stay **OFF** on the real database until reviewed and owner-tested.
+  - **CI** at 83000c8: run 47775804248 succeeded (checks + windows-build). The unsigned Windows artifact is 16039972939, which expires 2026-12-21.
   - The cap stays `null`. Putting the cap in the public manifest is left for QR-007.
 
 - **2026-12-07 (claude), QR-036…QR-041 on the integration branch** (see `docs/handoff/2026-12-07-claude-QR-036-041.md`):
