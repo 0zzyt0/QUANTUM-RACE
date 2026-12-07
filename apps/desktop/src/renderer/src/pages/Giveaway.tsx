@@ -576,7 +576,7 @@ function CancelledDraw({
       <p className="text-[12.5px] text-ink-dim">
         {t('giveaway.cancelledHelp', { at: dateTime(cancellation.at) })}
       </p>
-      <CopyBox label={t('giveaway.chatText')} text={chat} rows={2} />
+      <CopyBox label={t('giveaway.chatText')} text={chat} rows={3} />
       <CopyBox
         label={t('giveaway.cancelledRecord')}
         text={JSON.stringify(JSON.parse(cancellation.recordJson), null, 2)}

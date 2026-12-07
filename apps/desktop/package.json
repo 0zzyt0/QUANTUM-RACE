@@ -17,7 +17,6 @@
   "dependencies": {
     "@fastify/static": "^11.0.0",
     "@fastify/websocket": "^11.3.0",
-    "@quantum-race/chat-commands": "workspace:*",
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.0",
@@ -27,6 +26,7 @@
     "@fontsource/exo-2": "^5.2.0",
     "@fontsource/jetbrains-mono": "^5.2.0",
     "@fontsource/orbitron": "^5.2.0",
+    "@quantum-race/chat-commands": "workspace:*",
     "@quantum-race/database": "workspace:*",
     "@quantum-race/giveaway-engine": "workspace:*",
     "@quantum-race/nova-connector": "workspace:*",

@@ -16,6 +16,14 @@ All notable changes to this project are documented here. Format: [Keep a Changel
   - presence is not watch time.
 - **Health rows** in the Command Center for the chat bot and presence.
 
+### Fixed — 2026-12-07 (packaging)
+
+- **The desktop app no longer fails to start after QR-012.**
+  - Since QR-012 (cb02de6), the chat-commands package was declared as a runtime dependency, so the built app loaded it as raw TypeScript from `node_modules` and stopped at start.
+  - It is bundled again, like every other workspace package.
+  - A unit test and a CI step after both builds (`scripts/check-main-bundle.mjs`) now prevent this from happening again.
+  - Found while checking the app visually under Xvfb.
+
 ### Added — 2026-12-07 (QR-009)
 
 - **Prize delivery.**

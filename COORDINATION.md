@@ -55,6 +55,12 @@ _Last updated: 2026-12-07 by claude (QR-007 and QR-009 ready for review)_
 
 ## Cross-agent review notes
 
+- **2026-12-07 (claude), packaging fix (important for the owner):**
+  - Since cb02de6 (QR-012), `@quantum-race/chat-commands` was declared in the desktop's runtime `dependencies`, so electron-vite left it unbundled. Running the built app failed at start (`ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX`).
+  - Every installer built from cb02de6 up to 6fa5ba2 is affected: **do not install them**.
+  - Fixed by moving it to devDependencies.
+  - Guards: `tests/unit/desktop-packaging.test.ts` and a CI step `node scripts/check-main-bundle.mjs` after the Linux build and after `dist:win`.
+  - Checked visually under Xvfb with a seeded database: the Giveaway page shows the published rules, step 5 (prize delivery) and the cancellation panel.
 - **2026-12-07 (claude), QR-009** (ADR-0015, handoff `docs/handoff/2026-12-07-claude-QR-009.md`):
   - RACING on the first broadcast; the race reveal (or an owner confirmation for recovery) moves the season to PRIZE_PENDING with a `prize_claims` row (migration 0008, guarded by triggers).
   - Delivered or forfeited → COMPLETED. No redraw.
