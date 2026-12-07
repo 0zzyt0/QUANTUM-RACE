@@ -23,6 +23,7 @@ import {
   giveawaySnapshotEntries,
   prizeClaims,
   prizeContacts,
+  prizeOperations,
   writeAudit,
 } from '@quantum-race/database';
 import { getSeason } from '@quantum-race/ticket-engine';
@@ -202,10 +203,20 @@ export function updatePrizeClaim(
     note: string;
     medium?: ContactMedium;
     reason?: DeclineReason;
+    /**
+     * Review A1: what the owner saw when confirming — the draw, whose turn it
+     * was and the claim revision. Anything else changed meanwhile → refused.
+     */
+    expect: { drawId: string; rank: number; revision: number };
+    /** Review A1: one id per owner action; a retry with it changes nothing. */
+    opId: string;
     actor: string;
     at: number;
   },
 ) {
+  if (!/^[A-Za-z0-9-]{16,64}$/.test(input.opId)) {
+    throw new DomainError('INVALID_ARGUMENT', 'invalid operation id');
+  }
   const note = input.note.trim();
   if (note.length > 500) throw new DomainError('INVALID_ARGUMENT', 'note too long');
   if (input.action === 'contacted' && !MEDIA.includes(input.medium ?? '')) {
@@ -218,9 +229,27 @@ export function updatePrizeClaim(
     const t = tx as unknown as Db;
     const claim = getPrizeClaim(t, input.seasonId);
     if (!claim) throw new DomainError('INVALID_STATE_TRANSITION', 'no prize claim yet');
+    // Idempotent retry of the SAME owner action: nothing more happens.
+    const done = t.select().from(prizeOperations).where(eq(prizeOperations.opId, input.opId)).get();
+    if (done) {
+      if (done.claimId !== claim.id || done.action !== input.action) {
+        throw new DomainError('DUPLICATE_EVENT', 'this operation id was used for another action');
+      }
+      return claim;
+    }
     if (claim.status === 'delivered' || claim.status === 'forfeited') {
-      if (claim.status === input.action) return claim; // idempotent retry
       throw new DomainError('INVALID_STATE_TRANSITION', `prize already ${claim.status}`);
+    }
+    // Stale command (another action happened since the owner looked): refused.
+    if (
+      input.expect.drawId !== claim.drawId ||
+      input.expect.rank !== claim.currentRank ||
+      input.expect.revision !== claim.revision
+    ) {
+      throw new DomainError(
+        'INVALID_STATE_TRANSITION',
+        'the prize changed meanwhile: reload and confirm again',
+      );
     }
     if (getSeason(t, input.seasonId).state !== 'PRIZE_PENDING') {
       throw new DomainError('INVALID_STATE_TRANSITION', 'the season is not waiting for a prize');
@@ -256,9 +285,28 @@ export function updatePrizeClaim(
           : last
             ? { status: 'forfeited', closedAt: input.at }
             : { status: 'pending', currentRank: claim.currentRank + 1, contactedAt: null };
-    t.update(prizeClaims)
-      .set({ ...set, note: note.length > 0 ? note : claim.note, updatedAt: input.at })
-      .where(eq(prizeClaims.id, claim.id))
+    const res = t
+      .update(prizeClaims)
+      .set({
+        ...set,
+        note: note.length > 0 ? note : claim.note,
+        updatedAt: input.at,
+        revision: claim.revision + 1,
+      })
+      .where(and(eq(prizeClaims.id, claim.id), eq(prizeClaims.revision, claim.revision)))
+      .run();
+    if (res.changes !== 1) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'the prize changed meanwhile');
+    }
+    t.insert(prizeOperations)
+      .values({
+        opId: input.opId,
+        claimId: claim.id,
+        action: input.action,
+        rank: claim.currentRank,
+        revisionAfter: claim.revision + 1,
+        at: input.at,
+      })
       .run();
     writeAudit(t, {
       action:

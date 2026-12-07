@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 (QR-046 integrity)
+
+- **Seasons in order:** a new season can only open after the previous one, never at the same time or backdated, and never while another is still taking entries.
+- **Published rules checked strictly:** the rules fixed when the draw is prepared are checked exactly; older draws without the full rules can never be official.
+- **Prize delivery buttons are safe to repeat:** pressing twice or after a lost answer never passes the prize on twice, and an outdated action for the wrong person is refused.
+
 ### Changed — 2026-12-08 (QR-045 re-review H1–H5)
 
 - **Stricter time stamps:** a time stamp is only accepted if it follows the expected format exactly; anything unusual is rejected.

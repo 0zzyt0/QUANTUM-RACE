@@ -247,6 +247,13 @@ export const ipcRequests = {
     note: z.string().max(500),
     medium: z.enum(['twitch_whisper', 'discord', 'email', 'other']).optional(),
     reason: z.enum(['refused', 'ineligible', 'no_response', 'expired']).optional(),
+    // Review A1: what the owner saw, and one id per owner action.
+    expect: z.object({
+      drawId: z.string().min(1).max(80),
+      rank: z.number().int().min(1).max(10),
+      revision: z.number().int().min(0),
+    }),
+    opId: z.string().regex(/^[A-Za-z0-9-]{16,64}$/),
   }),
   'giveaway.cancelForFailure': z.object({
     seasonId: z.number().int().positive(),
@@ -566,6 +573,9 @@ export interface GiveawayStatusDto {
     status: 'pending' | 'contacted' | 'delivered' | 'forfeited';
     /** Winner (rank 1) and reserves (QR-ALT-V1), Twitch logins as published. */
     candidates: Array<{ rank: number; name: string }>;
+    /** Review A1: sent back with every action (stale actions are refused). */
+    drawId: string;
+    revision: number;
     /** Every recorded contact: rank, medium and date/time (owner policy). */
     contacts: Array<{
       rank: number;

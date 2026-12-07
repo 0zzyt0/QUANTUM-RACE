@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import {
   DomainError,
   localMonthBounds,
@@ -137,8 +137,49 @@ function transition(
   });
 }
 
+/**
+ * Review T1: seasons open in strict chronological order, never side by side.
+ * Against every season that was ever opened (cancelled-after-opening
+ * included), the season being opened must
+ *  - open strictly LATER (no ties, no backdated opening);
+ *  - not run alongside one still accepting entries (OPEN);
+ *  - not overlap the entry window of a predecessor that was not cancelled
+ *    (a cancelled one stopped taking entries when it was cancelled).
+ * So "the immediate predecessor" used by the carry-over is always unique.
+ */
+export function assertChronologicalOpening(db: Db, seasonId: number): void {
+  const s = getSeason(db, seasonId);
+  const latest = db.get<{ id: number; state: string; opensAt: number; closesAt: number }>(
+    sql`SELECT id, state, opens_at AS opensAt, closes_at AS closesAt FROM giveaway_seasons s
+       WHERE s.id <> ${seasonId} AND s.state <> 'DRAFT' AND (s.state <> 'CANCELLED' OR EXISTS (
+         SELECT 1 FROM audit_logs a WHERE a.action = 'season.open' AND a.target_type = 'season'
+         AND a.target_id = CAST(s.id AS TEXT)))
+       ORDER BY s.opens_at DESC, s.id DESC LIMIT 1`,
+  );
+  if (!latest) return;
+  if (!(s.opensAt > latest.opensAt)) {
+    throw new DomainError(
+      'INVALID_STATE_TRANSITION',
+      'seasons open in chronological order: this one would open at or before an earlier opened season',
+    );
+  }
+  if (latest.state === 'OPEN') {
+    throw new DomainError('INVALID_STATE_TRANSITION', 'another season is still accepting entries');
+  }
+  if (latest.state !== 'CANCELLED' && s.opensAt < latest.closesAt) {
+    throw new DomainError(
+      'INVALID_STATE_TRANSITION',
+      'this season would overlap the entry window of the previous one',
+    );
+  }
+}
+
 export function openSeason(db: Db, seasonId: number, actor: string, at: number) {
-  return transition(db, seasonId, 'OPEN', actor, at);
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    assertChronologicalOpening(t, seasonId);
+    return transition(t, seasonId, 'OPEN', actor, at);
+  });
 }
 
 export interface TicketMismatch {
