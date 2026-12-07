@@ -7,7 +7,7 @@
  * restarting or a reconnect shows the same moment again. It never votes, pays
  * or decides anything, and an empty state paints nothing (transparent).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import ueeFace from '../../desktop/src/renderer/src/assets/coins/coin-uee.png';
 import vanduulFace from '../../desktop/src/renderer/src/assets/coins/coin-vanduul.png';
@@ -18,6 +18,8 @@ import { spinAngle } from './coinMath';
 export interface CoinState {
   type: 'coin';
   serverNow: number;
+  epoch: string;
+  seq: number;
   phase:
     | 'idle'
     | 'voting'
@@ -46,49 +48,152 @@ export interface CoinState {
   credited: number | null;
 }
 
-/** Read-only feed with reconnection; the clock is kept on a monotonic base. */
+/** Ping period and the silence after which the feed is considered dead (review O1). */
+const PING_MS = 5_000;
+const SILENCE_MS = 12_000;
+/** After a disconnect the last state may stay this long; then the source goes blank. */
+const STALE_MS = 3_000;
+
+/**
+ * Read-only feed with reconnection (review O1/O2).
+ *
+ * - A disconnect, a heartbeat timeout or a key change blanks the source after
+ *   STALE_MS unless a fresh state arrived: a closed app never leaves an old
+ *   voting screen frozen in OBS.
+ * - The clock is performance.now() plus an offset to the hub's monotonic clock.
+ *   Within one app run (epoch) the offset only ever grows, taking the least
+ *   delayed sample, so a late packet or a heartbeat never moves the clock back.
+ * - Messages older than the newest one of the same epoch are ignored.
+ */
 function useCoinFeed(token: string) {
   const [state, setState] = useState<CoinState | null>(null);
-  const [connected, setConnected] = useState(false);
-  // server time ≈ performance.now() + offset (monotonic, immune to PC clock jumps)
-  const offset = useRef(0);
+  const offset = useRef<number | null>(null);
+  const epoch = useRef<string | null>(null);
+  const lastSeq = useRef(0);
 
   useEffect(() => {
     let ws: WebSocket | null = null;
     let retry = 500;
     let timer: number | undefined;
     let ping: number | undefined;
+    let stale: number | undefined;
+    let lastHeard = performance.now();
     let stopped = false;
+    // A new key is a new feed: nothing from the previous one stays on screen.
+    setState(null);
+    offset.current = null;
+    epoch.current = null;
+    lastSeq.current = 0;
+
+    const blankLater = () => {
+      if (stale === undefined) stale = window.setTimeout(() => setState(null), STALE_MS);
+    };
+    const reconnect = () => {
+      window.clearInterval(ping);
+      if (stopped) return;
+      blankLater();
+      timer = window.setTimeout(open, retry);
+      retry = Math.min(5000, retry * 2);
+    };
     const open = () => {
-      ws = new WebSocket(`ws://${location.host}/ws?scope=coin&token=${encodeURIComponent(token)}`);
-      ws.onopen = () => {
+      const sock = new WebSocket(
+        `ws://${location.host}/ws?scope=coin&token=${encodeURIComponent(token)}`,
+      );
+      ws = sock;
+      sock.onopen = () => {
         retry = 500;
-        setConnected(true);
-        ping = window.setInterval(() => ws?.send(JSON.stringify({ type: 'ping' })), 15_000);
+        lastHeard = performance.now();
+        ping = window.setInterval(() => {
+          if (performance.now() - lastHeard > SILENCE_MS) {
+            // Half-open connection: drop it without waiting for the browser.
+            sock.onclose = null;
+            sock.onmessage = null;
+            sock.close();
+            reconnect();
+            return;
+          }
+          sock.send(JSON.stringify({ type: 'ping' }));
+        }, PING_MS);
       };
-      ws.onmessage = (m) => {
-        const msg = JSON.parse(String(m.data)) as { type: string; serverNow?: number };
-        if (typeof msg.serverNow === 'number') offset.current = msg.serverNow - performance.now();
-        if (msg.type === 'coin') setState(msg as unknown as CoinState);
+      sock.onmessage = (m) => {
+        if (ws !== sock) return;
+        lastHeard = performance.now();
+        let msg: Omit<Partial<CoinState>, 'type'> & { type?: string };
+        try {
+          msg = JSON.parse(String(m.data));
+        } catch {
+          return;
+        }
+        if (msg.type === 'coin' && typeof msg.epoch === 'string' && typeof msg.seq === 'number') {
+          if (msg.epoch !== epoch.current) {
+            // The app restarted: its clock is a new one.
+            epoch.current = msg.epoch;
+            lastSeq.current = 0;
+            offset.current = null;
+          } else if (msg.seq <= lastSeq.current) {
+            return; // stale message
+          }
+          lastSeq.current = msg.seq;
+        } else if (msg.type !== 'pong') {
+          return;
+        }
+        if (typeof msg.serverNow === 'number') {
+          const sample = msg.serverNow - performance.now();
+          if (offset.current === null || sample > offset.current) offset.current = sample;
+        }
+        if (msg.type === 'coin') {
+          window.clearTimeout(stale);
+          stale = undefined;
+          setState(msg as unknown as CoinState);
+        }
       };
-      ws.onclose = () => {
-        setConnected(false);
-        window.clearInterval(ping);
-        if (stopped) return;
-        timer = window.setTimeout(open, retry);
-        retry = Math.min(5000, retry * 2);
+      sock.onclose = () => {
+        if (ws !== sock) return;
+        reconnect();
       };
     };
     open();
     return () => {
       stopped = true;
       window.clearTimeout(timer);
+      window.clearTimeout(stale);
       window.clearInterval(ping);
-      ws?.close();
+      if (ws) {
+        ws.onclose = null;
+        ws.close();
+      }
     };
   }, [token]);
 
-  return { state, connected, serverTime: () => performance.now() + offset.current };
+  const serverTime = useCallback(
+    () => (offset.current === null ? null : performance.now() + offset.current),
+    [],
+  );
+  return { state, serverTime };
+}
+
+/**
+ * Per-round presentation clock (review O2): never earlier than what was already
+ * shown for the same round, and a round that has cleared never comes back.
+ */
+function useRoundClock(state: CoinState | null, serverTime: () => number | null) {
+  const shown = useRef<{ id: string | null; t: number }>({ id: null, t: -Infinity });
+  const cleared = useRef(new Set<string>());
+  const current = useRef(state);
+  current.current = state;
+  const clock = useCallback((): number | null => {
+    const raw = serverTime();
+    const st = current.current;
+    if (raw === null || !st) return null;
+    const id = st.roundId;
+    if (shown.current.id !== id) shown.current = { id, t: raw };
+    shown.current.t = Math.max(shown.current.t, raw);
+    const t = shown.current.t;
+    if (id && st.clearsAt !== null && t >= st.clearsAt) cleared.current.add(id);
+    return t;
+  }, [serverTime]);
+  const isCleared = (id: string | null) => id !== null && cleared.current.has(id);
+  return { clock, isCleared };
 }
 
 function reducedMotionWanted(params: OverlayParams): boolean {
@@ -100,23 +205,21 @@ function reducedMotionWanted(params: OverlayParams): boolean {
 export function CoinOverlay({ params }: { params: OverlayParams }) {
   const { t } = useTranslation();
   const { state, serverTime } = useCoinFeed(params.token);
+  const { clock, isCleared } = useRoundClock(state, serverTime);
   const { w, h } = useViewport();
   const coinRef = useRef<HTMLDivElement>(null);
-  const [now, setNow] = useState(() => serverTime());
+  const [now, setNow] = useState<number | null>(null);
   const reduced = reducedMotionWanted(params);
 
-  // One clock for the whole page: animation frame for the coin, a 4 Hz tick for text.
+  // One clock for the whole page. Text and phases follow a 4 Hz timer, which
+  // keeps running when the browser does not paint frames (a hidden or
+  // throttled source); the coin is drawn on every animation frame AND on every
+  // tick, so it never freezes on a wrong face.
   useEffect(() => {
-    let raf = 0;
-    let lastText = 0;
-    const frame = () => {
-      const tNow = serverTime();
-      if (tNow - lastText > 250) {
-        lastText = tNow;
-        setNow(tNow);
-      }
+    const paint = (tNow: number) => {
       const el = coinRef.current;
-      if (el && state?.spinStartsAt && state.spinEndsAt && state.landOn) {
+      if (!el) return;
+      if (state?.spinStartsAt && state.spinEndsAt && state.landOn) {
         const dur = state.spinEndsAt - state.spinStartsAt;
         const elapsed = tNow - state.spinStartsAt;
         if (reduced) {
@@ -127,16 +230,32 @@ export function CoinOverlay({ params }: { params: OverlayParams }) {
         } else {
           el.style.transform = `rotateY(${spinAngle(elapsed, dur, state.landOn)}deg)`;
         }
-      } else if (el) {
+      } else {
         el.style.transform = 'rotateY(0deg)';
       }
+    };
+    const tick = () => {
+      const tNow = clock();
+      setNow(tNow);
+      if (tNow !== null) paint(tNow);
+    };
+    let raf = 0;
+    const frame = () => {
+      const tNow = clock();
+      if (tNow !== null) paint(tNow);
       raf = requestAnimationFrame(frame);
     };
+    tick();
+    const timer = window.setInterval(tick, 250);
     raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
-  }, [state, reduced, serverTime]);
+    return () => {
+      window.clearInterval(timer);
+      cancelAnimationFrame(raf);
+    };
+  }, [state, reduced, clock]);
 
-  if (!state || state.phase === 'idle') return null;
+  if (!state || state.phase === 'idle' || now === null) return null;
+  if (isCleared(state.roundId)) return null;
   // The final card disappears on time even if the next message is late.
   if (state.clearsAt !== null && now >= state.clearsAt) return null;
 

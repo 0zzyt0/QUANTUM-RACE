@@ -129,8 +129,9 @@ describe('majority coin demo', () => {
     const round = openCoin(db, 'qp', 100, 10, T0);
     demoCoinVotes(db, round.id, 1, 1, T0 + 1);
     expect(settleCoin(db, round.id, T0 + 10000)).toMatchObject({ winner: null, awarded: 0 });
-    const empty = openCoin(db, 'qp', 100, 10, T0 + 10001);
-    expect(settleCoin(db, empty.id, T0 + 20001)).toMatchObject({ winner: null, awarded: 0 });
+    // QR-042 O3: the next round opens once the tie card has left OBS (10 s).
+    const empty = openCoin(db, 'qp', 100, 10, T0 + 20000);
+    expect(settleCoin(db, empty.id, T0 + 30000)).toMatchObject({ winner: null, awarded: 0 });
     expect(getQpBalance(db, u.id).giveawayQp).toBe(0);
   });
 

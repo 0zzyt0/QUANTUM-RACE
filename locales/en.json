@@ -305,7 +305,8 @@
     "RULES_FROZEN": "The rules of the open season cannot be changed this way",
     "RACE_NOT_READY": "There is no finalized draw for this season yet",
     "EARNING_PAUSED": "Those earnings are switched off. Turn them on in the Command Center. Manual corrections still work.",
-    "DRAW_WINDOW_EXPIRED": "The 24 h beacon retry window has passed: the draw must be publicly cancelled under the failure policy."
+    "DRAW_WINDOW_EXPIRED": "The 24 h beacon retry window has passed: the draw must be publicly cancelled under the failure policy.",
+    "COIN_PRESENTING": "The previous coin is still showing in OBS. Wait a few seconds for it to finish before opening another round."
   },
   "common": {
     "confirm": "Confirm",

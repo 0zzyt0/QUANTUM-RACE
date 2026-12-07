@@ -73,7 +73,9 @@ const twitch = new TwitchRuntime(dataDir);
 /** Identity of a role's connection: account + channel (QR-036 review E3). */
 const contextKey = (role: 'broadcaster' | 'bot') => {
   const c = twitch.eventsContext(role);
-  return c ? `${c.clientId}:${c.channelId}:${c.userId}` : null;
+  // The authorization generation (QR-042 review O3, coordinates T2): signing in
+  // again, even with the same account, is a new scope.
+  return c ? `${c.clientId}:${c.channelId}:${c.userId}#${twitch.generation(role)}` : null;
 };
 
 /**
@@ -588,7 +590,14 @@ function expectedRenderer(): ExpectedRenderer {
 const queue = new SerialQueue();
 let coinTimer: ReturnType<typeof setInterval> | null = null;
 /** A coin win waiting for the end of the OBS spin before going to chat (QR-042). */
-let coinChatPending: { db: object; at: number; text: string } | null = null;
+let coinChatPending: {
+  db: object;
+  roundId: string;
+  /** Bot + database + authorization scope at settlement (review O3). */
+  scope: string;
+  at: number;
+  text: string;
+} | null = null;
 
 /** QR-042: the OBS coin source always shows the round of the OPEN database. */
 function pushCoinOverlay(): void {
@@ -809,18 +818,27 @@ app.whenReady().then(async () => {
         // when the 10-second OBS spin has finished (QR-042); demo stays local.
         if (ended && current.environment === 'production') {
           if (ended.state === 'settled' && ended.winner) {
-            coinChatPending = {
-              db: current,
-              at: now + COIN_SPIN_MS,
-              text: coinAnnouncement(ended, 'end'),
-            };
+            const scope = chatBot.currentScope();
+            coinChatPending = scope
+              ? {
+                  db: current,
+                  roundId: ended.id,
+                  scope,
+                  at: now + COIN_SPIN_MS,
+                  text: coinAnnouncement(ended, 'end'),
+                }
+              : null; // no usable bot session now: nothing to announce later
           } else {
             chatBot.announce(coinAnnouncement(ended, 'end'));
           }
         }
         if (coinChatPending && now >= coinChatPending.at) {
-          if (coinChatPending.db === current) chatBot.announce(coinChatPending.text);
+          const p = coinChatPending;
           coinChatPending = null;
+          // Same database, same stored round, same bot authorization: else dropped.
+          if (p.db === current && coinOverlayInput(current.db)?.id === p.roundId) {
+            chatBot.announce(p.text, p.scope);
+          }
         }
         pushCoinOverlay();
       })

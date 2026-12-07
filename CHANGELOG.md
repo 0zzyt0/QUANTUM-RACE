@@ -14,6 +14,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
   - A tie, no votes, a cancellation or a failed payout shows its real status.
   - Refreshing the source never restarts the spin.
 - **Separate key.** The source has its own read-only key and a preview button. The chat win message waits until the spin ends.
+- **Review fixes (O1–O4).**
+  - If the app closes or the key changes, the source goes blank within a few seconds instead of freezing.
+  - Changing the PC clock or a late message can no longer rewind or bring back the coin.
+  - The chat win message is dropped if the bot signed in again meanwhile.
+  - A new round can only open once the previous coin has left the screen.
+  - CI now renders the built source in Chromium.
 
 ### Added — 2026-12-07 (QR-012, QR-013, QR-034)
 

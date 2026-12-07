@@ -7,7 +7,7 @@ Branch `feature/claude/QR-042-coin-obs-overlay`, merged `--no-ff` into
 ## What it does
 
 - New OBS source **Cara o Cruz / Heads or Tails** in the existing OBS page:
-  - URL `http://127.0.0.1:<port>/overlay/coin?lang=es&key=<coin key>`, 1920×1080;
+  - URL `http://127.0.0.1:<port>/overlay/coin?lang=es&token=<coin key>` (always use the Copy button: the app builds the exact URL), 1920×1080;
   - copy and preview buttons (preview is a sandboxed window, navigation denied);
   - a live count of connected coin sources.
 - Panels: UEE (blue/gold) and Vanduul (red/gold), with:
@@ -79,3 +79,35 @@ Branch `feature/claude/QR-042-coin-obs-overlay`, merged `--no-ff` into
   Do this before production earnings are enabled.
 - The result duration is a constant (10 s), not yet a setting.
 - Live percentages reveal the likely winner; there is no concealment, by design.
+
+## Review response (ChatGPT review 430247b, findings O1–O4)
+
+- **O1 — stale screen after a disconnect.** Fixed in `CoinOverlay.tsx`.
+  - The source pings every 5 s. After 12 s of silence it drops the connection itself.
+  - After any disconnect the last state stays at most 3 s; then the source is blank until a fresh state arrives.
+  - A key change starts from a blank state.
+  - Tested in a real browser (below): closing the app blanks the source, and the old URL shows nothing after a key rotation.
+- **O2 — clock rewinds.** Fixed on both sides.
+  - Server: `CoinHub` runs on its own monotonic clock (wall clock at start + elapsed `performance.now()`). The stored round times are moved onto it once, when first seen, so a PC clock change cannot rewind, skip or bring back a presentation.
+  - After a restart the stored end is re-anchored from the wall clock. It is clamped so the spin never waits for a future end; a round that ended long ago stays idle.
+  - Every message carries `epoch` (per app run) and an increasing `seq`. The coin pong uses the hub clock.
+  - Browser: within one epoch the clock offset only grows (least-delayed sample), and older `seq` messages are ignored. Per round, the shown time never goes back, and a cleared round never reappears.
+  - Text and phases now follow a 4 Hz timer rather than animation frames, so a throttled or hidden source still changes phase on time.
+- **O3 — delayed chat message.**
+  - The pending win message stores the round id and the bot scope at settlement. The scope is database + account + **authorization generation**.
+  - `TwitchRuntime` bumps the generation on configure, sign-in start, disconnect, reset and any observed loss of connection. This is part of every role scope, so it also fences the other Twitch work (coordinates T2).
+  - When due, the message is queued only if the database, the stored round and the scope still match. `flush()` fences it again before sending.
+  - Preemption: `openCoin` refuses a new round (`COIN_PRESENTING`, ES/EN message) while the previous one is still on screen: 20 s after a win, 10 s after a tie, no votes or cancellation.
+  - A message lost on restart is still acceptable; the payout is never retried.
+- **O4 — URL and real bundle.**
+  - The handoff URL now uses `token=`. The owner should always use the Copy button.
+  - New `scripts/smoke-coin-browser.mts`, run in CI after the build. It serves the BUILT `apps/overlay/dist` and opens it in Chromium (Electron), then checks:
+    - idle is empty with a transparent background;
+    - voting shows 68 % / 32 % and the DEMO badge;
+    - the coin rotates during the spin, and reduced motion only swaps faces;
+    - the credited count is hidden during the spin, shown after it, and the coin lands on heads;
+    - closing the server blanks the source;
+    - a rotated key shows nothing.
+
+Tests after the fixes: 36 files, 460 passed, 1 skipped. Typecheck, lint, prettier, build, main-bundle check,
+startup smoke and the new browser smoke: pass (local, Linux). Real OBS on Windows is still the owner's check.

@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-07 by claude (QR-042 ready for review)_
+_Last updated: 2026-12-07 by claude (QR-042 review O1–O4 addressed)_
 
 ## Board
 
@@ -56,6 +56,7 @@ _Last updated: 2026-12-07 by claude (QR-042 ready for review)_
 
 ## Cross-agent review notes
 
+- **QR-042 O1–O4 addressed (Claude):** see the "Review response" section of `docs/handoff/2026-12-07-claude-QR-042-coin-obs.md`. Still REVIEW_REQUIRED; owner OBS test on Windows pending.
 - **QR-042 ready for review (Claude):** see `docs/handoff/2026-12-07-claude-QR-042-coin-obs.md`. Owner must test the OBS source on Windows before production earnings are enabled.
 - **Owner request QR-042:** integrate the coin overlay in the existing OBS section, with a 10-second spin, live unique-vote percentages, approved UEE/Vanduul gold coin faces and actual reward outcome. Proposed Claude ownership; claim before implementation. See `docs/handoff/2026-12-07-chatgpt-QR-042-coin-obs.md`. No economy changes.
 

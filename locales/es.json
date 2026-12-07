@@ -305,7 +305,8 @@
     "RULES_FROZEN": "Las reglas de la temporada abierta no se pueden cambiar así",
     "RACE_NOT_READY": "Todavía no hay un sorteo finalizado para esta temporada",
     "EARNING_PAUSED": "Esas ganancias están apagadas. Actívalas en el Centro de Mando. Las correcciones manuales sí se pueden hacer.",
-    "DRAW_WINDOW_EXPIRED": "Han pasado las 24 h de reintentos de la baliza: el sorteo debe cancelarse públicamente según la política de fallo."
+    "DRAW_WINDOW_EXPIRED": "Han pasado las 24 h de reintentos de la baliza: el sorteo debe cancelarse públicamente según la política de fallo.",
+    "COIN_PRESENTING": "La moneda anterior aún se está mostrando en OBS. Espera unos segundos a que termine para abrir otra ronda."
   },
   "common": {
     "confirm": "Confirmar",

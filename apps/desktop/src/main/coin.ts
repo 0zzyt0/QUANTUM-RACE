@@ -17,7 +17,7 @@ import { recordQp } from '@quantum-race/quantum-economy';
 import { awardCommunityTickets, getOpenSeason } from '@quantum-race/ticket-engine';
 import { DomainError } from '@quantum-race/shared';
 import type { CoinDto } from '../shared/ipc.js';
-import type { CoinRoundInput } from '@quantum-race/overlay-server';
+import { COIN_RESULT_MS, COIN_SPIN_MS, type CoinRoundInput } from '@quantum-race/overlay-server';
 
 const KEY = 'coin_round_v1';
 const side = z.enum(['heads', 'tails']);
@@ -103,7 +103,16 @@ export function openCoin(
   }
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
-    if (read(t)?.state === 'open') throw new DomainError('INVALID_ARGUMENT', 'round already open');
+    const prev = read(t);
+    if (prev?.state === 'open') throw new DomainError('INVALID_ARGUMENT', 'round already open');
+    // Review O3: no new round while the previous one is still on the OBS
+    // timeline (spin + result), so its presentation and its delayed chat
+    // announcement are never pre-empted by another round.
+    const onScreen =
+      prev?.state === 'settled' && prev.winner ? COIN_SPIN_MS + COIN_RESULT_MS : COIN_RESULT_MS;
+    if (prev?.endedAt !== undefined && at < prev.endedAt + onScreen) {
+      throw new DomainError('COIN_PRESENTING', 'previous coin presentation still on screen');
+    }
     assertEarningEnabled(t, kind);
     const season = kind === 'tickets' ? getOpenSeason(t) : null;
     const closesAt = at + seconds * 1000;

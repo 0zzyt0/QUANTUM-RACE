@@ -23,7 +23,8 @@ export type DomainErrorCode =
   | 'RULES_FROZEN'
   | 'EARNING_PAUSED'
   | 'RACE_NOT_READY'
-  | 'DRAW_WINDOW_EXPIRED';
+  | 'DRAW_WINDOW_EXPIRED'
+  | 'COIN_PRESENTING';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;
