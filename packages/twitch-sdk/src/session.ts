@@ -35,12 +35,13 @@ export class AuthSession {
   private validatedAt = -Infinity;
   private expiresAt = -Infinity;
   private unavailable = false;
+  private restoreBlocked = false;
 
   constructor(
     private readonly oauth: TwitchOAuth,
     private readonly role: Role,
     private readonly store: CredentialStore,
-    private readonly acceptsIdentity: (identity: Identity) => boolean,
+    private readonly acceptsIdentity: (identity: Identity) => boolean | Promise<boolean>,
     private readonly now: () => number = () => performance.now(),
   ) {}
 
@@ -79,8 +80,8 @@ export class AuthSession {
     return now < this.expiresAt && now - this.validatedAt < VALIDATION_INTERVAL;
   }
 
-  private assertIdentity(identity: Identity, expected?: Identity): void {
-    if (!this.acceptsIdentity(identity) || (expected && identity.userId !== expected.userId)) {
+  private async assertIdentity(identity: Identity, expected?: Identity): Promise<void> {
+    if ((expected && identity.userId !== expected.userId) || !(await this.acceptsIdentity(identity))) {
       throw new OAuthError('denied');
     }
   }
@@ -94,7 +95,7 @@ export class AuthSession {
 
   private async accept(tokens: Tokens, expected?: Identity): Promise<void> {
     const identity = await this.oauth.validate(tokens.access, this.role);
-    this.assertIdentity(identity, expected);
+    await this.assertIdentity(identity, expected);
     const next = { tokens, identity };
     await this.store.save(next);
     this.active = next;
@@ -105,7 +106,7 @@ export class AuthSession {
 
   start(): Promise<AuthView> {
     return this.serial(async () => {
-      if (this.active) throw new OAuthError('denied');
+      if (this.active || this.restoreBlocked) throw new OAuthError('denied');
       if (this.pending && this.now() < this.pending.deadline) return this.view();
       const grant = await this.oauth.start(this.role);
       const now = this.now();
@@ -165,9 +166,24 @@ export class AuthSession {
 
   restore(): Promise<AuthView> {
     return this.serial(async () => {
-      this.active = await this.store.load();
-      if (!this.active) return this.view();
+      this.active = null;
       this.validatedAt = -Infinity;
+      this.expiresAt = -Infinity;
+      // A legacy encrypted session was already accepted by QR-010. Pin its
+      // stored identity before contacting Twitch, so revocation or expiry
+      // cannot cause a previously authorized account to be silently rebound.
+      // The token still needs fresh provider validation before use.
+      try {
+        const previous = await this.store.load();
+        if (previous) await this.assertIdentity(previous.identity);
+        this.active = previous;
+        this.restoreBlocked = false;
+      } catch (error) {
+        this.restoreBlocked = true;
+        this.unavailable = true;
+        throw error;
+      }
+      if (!this.active) return this.view();
       await this.validateActive();
       return this.view();
     });
@@ -178,7 +194,7 @@ export class AuthSession {
     if (!previous) return;
     try {
       const identity = await this.oauth.validate(previous.tokens.access, this.role);
-      this.assertIdentity(identity, previous.identity);
+      await this.assertIdentity(identity, previous.identity);
       await this.store.save({ ...previous, identity });
       this.active = { ...previous, identity };
       this.validatedAt = this.now();

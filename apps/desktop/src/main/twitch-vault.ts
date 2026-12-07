@@ -27,37 +27,48 @@ function secure(): boolean {
   );
 }
 
+/** Main-process encrypted file helpers; no plaintext fallback. */
+export async function readEncryptedJson(path: string): Promise<unknown> {
+  let sealed: Buffer;
+  try {
+    sealed = await readFile(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw new Error('Cannot read Twitch credential store', { cause: error });
+  }
+  if (!secure()) throw new Error('Secure credential storage unavailable');
+  try {
+    const value: unknown = JSON.parse(safeStorage.decryptString(sealed));
+    if (value === null) throw new Error('Invalid encrypted record');
+    return value;
+  } catch {
+    throw new Error('Cannot decrypt Twitch credentials; reset required');
+  }
+}
+
+export async function writeEncryptedJson(path: string, value: unknown): Promise<void> {
+  if (!secure()) throw new Error('Secure credential storage unavailable');
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  const temp = path + '.' + randomUUID() + '.tmp';
+  try {
+    const sealed = safeStorage.encryptString(JSON.stringify(value));
+    await writeFile(temp, sealed, { mode: 0o600, flag: 'wx' });
+    await rename(temp, path);
+  } finally {
+    await rm(temp, { force: true });
+  }
+}
+
 export class TwitchVault implements CredentialStore {
   constructor(private readonly path: string) {}
 
   async load(): Promise<StoredSession | null> {
-    let sealed: Buffer;
-    try {
-      sealed = await readFile(this.path);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-      // Filesystem errors stay in main; the runtime exposes only a fixed error category.
-      throw new Error('Cannot read Twitch credential store', { cause: error });
-    }
-    if (!secure()) throw new Error('Secure credential storage unavailable');
-    try {
-      return storedSessionSchema.parse(JSON.parse(safeStorage.decryptString(sealed)));
-    } catch {
-      throw new Error('Cannot decrypt Twitch credentials; reconnect required');
-    }
+    const value = await readEncryptedJson(this.path);
+    return value === null ? null : storedSessionSchema.parse(value);
   }
 
   async save(value: StoredSession): Promise<void> {
-    if (!secure()) throw new Error('Secure credential storage unavailable');
-    await mkdir(dirname(this.path), { recursive: true, mode: 0o700 });
-    const temp = this.path + '.' + randomUUID() + '.tmp';
-    try {
-      const sealed = safeStorage.encryptString(JSON.stringify(value));
-      await writeFile(temp, sealed, { mode: 0o600, flag: 'wx' });
-      await rename(temp, this.path);
-    } finally {
-      await rm(temp, { force: true });
-    }
+    await writeEncryptedJson(this.path, storedSessionSchema.parse(value));
   }
 
   async clear(): Promise<void> {

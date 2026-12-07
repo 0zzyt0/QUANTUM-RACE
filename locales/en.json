@@ -634,7 +634,7 @@
     "confirm": {
       "start": "Start Twitch authorization for {{role}}?",
       "disconnect": "Disconnect {{role}} and revoke access?",
-      "reset": "Clear local Twitch configuration and credentials? If revocation fails, also remove access in Twitch."
+      "reset": "Clear Twitch configuration, credentials and both permanent account bindings? Only do this if you intend to authorize the accounts from scratch. If revocation fails, also remove access in Twitch."
     }
   },
   "earning": {
