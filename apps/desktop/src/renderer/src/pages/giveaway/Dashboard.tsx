@@ -242,6 +242,23 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
                         at: dto.launchAt ? dateTime(dto.launchAt) : '',
                       })}
           </p>
+          {dto.publicUrl && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-ink-dim">
+              <span>{t('gw.dash.publicRecord')}</span>
+              <code className="qr-num truncate text-ink-faint">{dto.publicUrl}</code>
+              <button
+                type="button"
+                className="qr-btn"
+                onClick={() =>
+                  navigator.clipboard
+                    .writeText(dto.publicUrl!)
+                    .then(() => toast('ok', t('gw.dash.linkCopied')))
+                }
+              >
+                {t('gw.dash.copyLink')}
+              </button>
+            </div>
+          )}
           {note && note !== 'ok' && (
             <p
               className={`mt-3 rounded border px-3 py-2 text-[12.5px] ${note === 'waiting_bot' || note === 'publish_failed' ? 'border-warn/50 bg-warn/10 text-warn' : 'border-crit/50 bg-crit/10 text-crit'}`}

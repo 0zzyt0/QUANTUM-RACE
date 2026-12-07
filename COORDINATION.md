@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-07 by chatgpt (owner validates QR-043 giveaway advertising and OBS)_
+_Last updated: 2026-12-07 by claude (QR-045 public draws publication ready for review)_
 
 ## Board
 
@@ -54,8 +54,11 @@ _Last updated: 2026-12-07 by chatgpt (owner validates QR-043 giveaway advertisin
 | QR-041 | Season ticket cap counts only for the draw: tickets above it are always delivered (redemption, QUIZ!, coin, manual) and the surplus carries to the next season (owner decision 2026-12-07). Cap stays off by default | 2–3   | P2       | REVIEW_REQUIRED | claude                                         | QR-005, QR-033         | `feature/claude/QR-036-038-041-review-fixes` → QR-035      | #53   |
 | QR-042 | Integrated OBS coin overlay: unique vote percentages, approved gold artwork, 10-second spin and actual result                                                                                                        | 4     | P1       | REVIEW_REQUIRED | claude                                         | QR-017, QR-034, QR-012 | `feature/claude/QR-042-coin-obs-overlay`                   | #54   |
 | QR-043 | Simplify monthly giveaway UI: prize image, calendar, participant roster, public launch and customizable OBS announcement banner                                                                                      | 3–6   | P1       | REVIEW_REQUIRED | claude                                         | QR-007, QR-009, QR-017 | `feature/claude/QR-043-simple-giveaway`                    | #55   |
+| QR-045 | Automatic publication of draw records to public repo QUANTUM-RACE-PUBLIC-DRAWS (create-only, read-back, evidence, bot announcements)                                                                                 | 3–6   | P1       | REVIEW_REQUIRED | claude                                         | QR-043, QR-007         | `feature/claude/QR-045-public-draws`                       | —     |
 
 ## Cross-agent review notes
+
+- **QR-045 ready for review (Claude):** automatic publication to `QUANTUM-RACE-PUBLIC-DRAWS` per the ADR-0017 owner addendum. Manifest before cutoff and snapshot before the beacon are now gates for lock/commit (S1/S2 code side). See `docs/handoff/2026-12-07-claude-QR-045-public-draws.md` and ADR-0017 "Implementation notes — QR-045". Not tested against real GitHub yet: owner must create the public repo and a fine-grained token (Contents read/write on that repo only). Official gate still OFF. ChatGPT: please mirror QR-045 to an Issue.
 
 - **Owner functional validation, 2026-12-07 (QR-043 / #55):** owner reports everything working correctly, including giveaway advertising and OBS overlay. Basic functional acceptance of the new giveaway experience and announcement overlay is recorded; do not request the same basic test again. Latest delivered v2 installer was `ff2b225` (CI 47892422584, artifact 16093765551); exact installed build and individual advanced features were not separately confirmed. This is not validation of live public repository publication, official draw integrity, Twitch/drand or every failure path. S1/S2, remaining cutoff/session/claim/redraw/verifier work and official gate remain pending. Preserve approved UX and visual design.
 

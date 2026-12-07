@@ -127,3 +127,58 @@ not the creation of a credential or the release of an official draw.
 **Status:** owner architecture decision approved; implementation, provisioning,
 credential setup and cross-review pending. Keep `OFFICIAL_DRAWS_ENABLED = false`,
 real earning switches OFF and no merge to develop/main until required approval.
+
+### Implementation notes — QR-045 (Claude, 2026-12-07)
+
+**Status:** implemented on `feature/claude/QR-045-public-draws`; cross-review,
+repository provisioning and owner credential setup pending. The official gate
+(`OFFICIAL_DRAWS_ENABLED = false`) is unchanged.
+
+- **What is published** (`packages/giveaway-engine/src/public-record.ts`), under
+  `draws/YYYY/MM/<drawId>/` (month of the cutoff in the season timezone):
+  `manifest.json` (exact canonical manifest bytes, while OPEN, before the cutoff),
+  `snapshot.txt` (exact canonical snapshot bytes, after the lock, before the
+  beacon round release), `verification.json` (the existing draw envelope, with
+  the revealed seed) and `result.json` (`QR-RESULT-V1`: winner login, QR-ALT-V1
+  reserves, total tickets, beacon round) **only after the winner reveal**, and
+  `cancellation.json` (the existing public cancellation record) when cancelled.
+  The canonical encodings are not changed or re-serialised.
+- **Publisher** (`apps/desktop/src/main/public-draws.ts`): GitHub REST Contents
+  API, create-only (PUT without `sha`, so GitHub refuses to replace a file).
+  Before every upload it re-verifies the destination: public, not archived,
+  token has push, same `full_name` and same numeric repo id as when configured
+  (rename/transfer → `identity_changed`), anonymous read OK. A retry that finds
+  the file with the same bytes reuses its commit; different bytes → `conflict`
+  (never overwritten, no force push). After the upload it reads the file back
+  **anonymously** from `raw.githubusercontent.com` pinned to the commit SHA and
+  compares the bytes (`readback_mismatch` otherwise).
+- **Credential:** fine-grained token only (`github_pat_…`), entered once by the
+  owner, sealed with Electron `safeStorage` (refused when only Linux
+  `basic_text` is available → `SECURE_STORAGE_UNAVAILABLE`, nothing written).
+  Main process only: never sent to the renderer, logs, chat or OBS, never in the
+  installer. Setting, changing destination and removing need native
+  confirmation (sensitive IPC).
+- **Recorded evidence** (`giveaway_publications.evidence_json`, migration 0010):
+  commit SHA, path, SHA-256 of the bytes, provider time (commit date reported by
+  GitHub), local acknowledgement time and read-back time. The engine refuses a
+  record whose URL is not a commit-pinned blob of the expected path, whose
+  SHA-256 differs from the stored bytes, whose times are out of order or before
+  the record existed, or whose manifest/snapshot is late by **any** of the times.
+  Production refuses `demo-local`; DEMO refuses real URLs.
+- **Gates:** the automatic lock requires the published manifest; the commit to
+  the draw requires the published snapshot and chronology (S1/S2). A failed
+  publication shows the reason and is retried by the autopilot every pass within
+  the window; past the deadline the existing failure policy applies (public
+  cancellation, tickets carried over). Fences: the desktop publishes only while
+  the same production database is current (checked before and after the
+  upload); DEMO never calls the publisher or the chat.
+- **Announcements:** 0zzy_bot posts opening (link to the draw folder), entries
+  closed and the result (after the reveal), localised, best effort and never
+  blocking; each recorded once (`chat_open|chat_closed|chat_result`).
+- **Evidence limits (documented, not solved):** GitHub commit dates and local
+  times are operator-influenced; the provider time is what GitHub reports and
+  GitHub is a single trusted third party. The owner controls the repository and
+  could delete it; forks/stars by viewers, the chat announcements (Twitch
+  timestamps) and the drand round (cannot be known before release) are the
+  independent anchors. A local-only operator can still abandon a draw before the
+  commitment; the public history makes this visible but cannot prevent it.

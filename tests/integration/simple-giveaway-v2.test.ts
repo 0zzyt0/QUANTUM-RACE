@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEMO_REF,
-  getChatPublications,
+  getRepoPublications,
   getCommitment,
   roundReleaseUnixMs,
   type SeedVault,
@@ -107,6 +107,9 @@ function entries(db: Db, seasonId: number, tickets: number[], at: number) {
 
 const deps = (db: Db, clock: { t: number }): AutopilotDeps => ({
   run: async (work) => work(db),
+  publishRepo: null,
+  text: (kind) => kind,
+  folderLink: (url) => url,
   publish: async () => ({ ok: false, reason: 'no_bot' }),
   vault,
   now: () => clock.t,
@@ -128,7 +131,10 @@ describe('QR-043 v2 — scheduled opening and closing entries', () => {
     await autopilotStep(deps(db, clock));
     expect(getSeason(db, s.id).state).toBe('OPEN');
     expect(getCommitment(db, s.id)).not.toBeNull();
-    expect(getChatPublications(db, s.id)[0]).toMatchObject({ ref: DEMO_REF });
+    expect(getRepoPublications(db, s.id)[0]).toMatchObject({
+      kind: 'repo_manifest',
+      url: DEMO_REF,
+    });
   });
 
   it('a scheduled opening missed entirely is reported, never opened after the cutoff', async () => {
@@ -159,7 +165,7 @@ describe('QR-043 v2 — scheduled opening and closing entries', () => {
     const { db } = await memoryDb('production');
     const s = open(db);
     entries(db, s.id, [2], NOW + 1000);
-    expect(() => closeEntries(db, s.id, CUTOFF)).toThrow(/not published/);
+    expect(() => closeEntries(db, s.id, CUTOFF)).toThrow(/manifest was not published/);
     expect(getSeason(db, s.id).state).toBe('OPEN');
   });
 

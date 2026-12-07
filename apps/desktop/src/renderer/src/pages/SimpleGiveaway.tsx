@@ -19,6 +19,7 @@ import { Dashboard } from './giveaway/Dashboard';
 import { Roster } from './giveaway/Roster';
 import { CalendarView } from './giveaway/CalendarView';
 import { History } from './giveaway/History';
+import { PublicRepoSetup } from './giveaway/PublicRepoSetup';
 
 type Tab = 'giveaway' | 'calendar' | 'history';
 
@@ -100,6 +101,7 @@ export function SimpleGiveaway() {
               </p>
             </Panel>
           )}
+          {dto.mode === 'production' && !dto.repoConfigured && <PublicRepoSetup compact />}
           {showWizard && (
             <Wizard
               key={seed?.n ?? 0}
@@ -127,7 +129,10 @@ export function SimpleGiveaway() {
               {t(phase === 'drawn' ? 'gw.transparencyPrize' : 'gw.transparency')}
             </summary>
             <p className="mt-2 text-[12px] text-ink-faint">{t('gw.transparencyHelp')}</p>
-            <div className="mt-4">{details && <Transparency />}</div>
+            <div className="mt-4 grid gap-4">
+              {details && dto.mode === 'production' && <PublicRepoSetup />}
+              {details && <Transparency />}
+            </div>
           </details>
         </>
       )}

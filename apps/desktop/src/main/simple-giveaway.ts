@@ -39,16 +39,23 @@ import {
   DEMO_REF,
   MIN_CUTOFF_TO_BEACON_MS,
   type SeedVault,
-  commitWithChatEvidence,
+  commitWithPublicEvidence,
   committedRules,
-  getChatPublications,
   getCommitment,
   getPrizeClaim,
   getSnapshot,
   lockWithSnapshot,
-  pendingChatText,
+  getAnnouncements,
+  getOfficialResult,
+  getRepoPublications,
+  manifestPublished,
+  pendingRepoArtifact,
+  recordAnnouncement,
+  recordRepoPublication,
+  type AnnouncementKind,
+  type RepoEvidence,
+  type RepoKind,
   precommitDraw,
-  recordChatPublication,
   roundReleaseUnixMs,
 } from '@quantum-race/giveaway-engine';
 import { createSeason, getSeason, openSeasonWithCarryOver } from '@quantum-race/ticket-engine';
@@ -118,8 +125,6 @@ export function latestSimpleSeasonId(db: Db): number | null {
     .get() as { id: number } | undefined;
   return row ? row.id : null;
 }
-
-const ACTIVE = ['OPEN', 'ENTRIES_LOCKED', 'DRAW_COMMITTED'];
 
 export function validateDates(
   now: number,
@@ -390,8 +395,9 @@ export function closeEntries(db: Db, seasonId: number, now: number) {
       closesAt: s.closesAt,
     });
   }
-  const published = getChatPublications(db, seasonId).some((p) => p.kind === 'chat_commitment');
-  if (!published) throw new DomainError('PUBLICATION_MISSING', 'the commitment was not published');
+  if (!manifestPublished(db, seasonId)) {
+    throw new DomainError('PUBLICATION_MISSING', 'the manifest was not published');
+  }
   lockWithSnapshot(db, { seasonId, actor: OWNER, at: now });
   return getSeason(db, seasonId);
 }
@@ -582,18 +588,42 @@ export function bannerInput(db: Db, now: number): BannerInput | null {
 
 export type AutopilotNote =
   | 'ok'
-  | 'waiting_bot' // production: the bot must be connected to publish
-  | 'publish_failed' // Twitch refused or dropped the message; retried
-  | 'commitment_late' // the cutoff passed without the published commitment
+  | 'waiting_bot' // production: the bot must be connected to announce in chat (not blocking)
+  | 'publish_failed' // the public repository refused or failed; retried
+  | 'repo_not_configured' // production: the public verification repository is not set up
+  | 'commitment_late' // the cutoff passed without the public manifest
   | 'too_late' // the beacon round passed before entries could be prepared
   | 'opening_missed' // the app was closed through the scheduled opening and the cutoff
   | 'error';
 
+export interface AnnouncementVars {
+  name: string;
+  prize: string;
+  cutoffAt: number;
+  drawAt: number;
+  url: string;
+  participants: number;
+  tickets: string;
+  winner: string;
+}
+
 export interface AutopilotDeps {
   /** Runs DB work in the main serial queue; null if the database changed meanwhile. */
   run<T>(work: (db: Db) => T): Promise<T | null>;
+  /** Publishes one file to the public repository (production), or null if not set up. */
+  publishRepo:
+    | ((
+        path: string,
+        bytes: Buffer,
+        message: string,
+      ) => Promise<{ url: string; evidence: RepoEvidence }>)
+    | null;
   /** Posts in Twitch chat (production) — see ChatBot.publish. */
   publish(text: string): Promise<PublishResult>;
+  /** Readable announcement text (localised by the caller). */
+  text(kind: AnnouncementKind, vars: AnnouncementVars): string;
+  /** Public folder link for a published file. */
+  folderLink(url: string): string;
   vault: SeedVault;
   now(): number;
 }
@@ -604,41 +634,57 @@ export interface AutopilotReport {
   detail?: string;
 }
 
+const DEADLINE_NOTE: Partial<Record<RepoKind, AutopilotNote>> = {
+  repo_manifest: 'commitment_late',
+  repo_snapshot: 'too_late',
+};
+
 /** One pass. Safe to call often: every step is idempotent and time-checked. */
 export async function autopilotStep(deps: AutopilotDeps): Promise<AutopilotReport> {
-  const note: AutopilotNote = 'ok';
   let seasonId: number | null = null;
-  for (let pass = 0; pass < 4; pass++) {
+  let note: AutopilotNote = 'ok';
+  let detail: string | undefined;
+  for (let pass = 0; pass < 8; pass++) {
     const view = await deps.run((db) => {
       const id = latestSimpleSeasonId(db);
       if (id === null) return null;
       const s = getSeason(db, id);
       const c = getCommitment(db, id);
-      const pubs = getChatPublications(db, id).map((p) => p.kind);
+      const repo = getRepoPublications(db, id);
+      const totals = s.state === 'DRAFT' ? null : roster(db, id, deps.now());
+      const r = getSimple(db, id);
       return {
         id,
         state: s.state,
+        name: s.name,
+        prize: r?.prize?.name ?? s.prizeSummary ?? '',
         opensAt: s.opensAt,
         cutoff: s.closesAt,
+        drawAt: s.drawAt,
         env: getEnvironment(db),
         hasCommitment: !!c,
         release: c ? Number(roundReleaseUnixMs(BigInt(c.targetRound))) : null,
-        pubs,
-        due: pendingChatText(db, id),
+        due: pendingRepoArtifact(db, id),
+        manifestPub: manifestPublished(db, id),
+        snapshotPub: getRepoPublications(db, id).some((p) => p.kind === 'repo_snapshot'),
+        repo,
+        announced: getAnnouncements(db, id),
+        participants: totals?.participants ?? 0,
+        tickets: totals?.totalDrawTickets ?? '0',
+        winner: getOfficialResult(db, id)?.winnerName ?? '',
       };
     });
     if (!view) return { seasonId, note };
     seasonId = view.id;
     const now = deps.now();
+
     // 0. A scheduled giveaway opens at its opening time (never after its cutoff).
     if (view.state === 'DRAFT') {
-      if (now < view.opensAt) return { seasonId, note: 'ok' };
+      if (now < view.opensAt) return { seasonId, note };
       if (now >= view.cutoff - MIN_CUTOFF_TO_BEACON_MS) return { seasonId, note: 'opening_missed' };
       await deps.run((db) => openNow(db, deps.vault, view.id, SYSTEM, deps.now()));
       continue;
     }
-    if (!ACTIVE.includes(view.state)) return { seasonId, note: 'ok' };
-
     // 1. Commitment (normally made at opening).
     if (view.state === 'OPEN' && !view.hasCommitment) {
       if (now >= view.cutoff) return { seasonId, note: 'commitment_late' };
@@ -647,69 +693,116 @@ export async function autopilotStep(deps: AutopilotDeps): Promise<AutopilotRepor
       );
       continue;
     }
-    if (view.release !== null && now >= view.release && view.state !== 'DRAW_COMMITTED') {
+    if (
+      view.release !== null &&
+      now >= view.release &&
+      (view.state === 'OPEN' || view.state === 'ENTRIES_LOCKED')
+    ) {
       return { seasonId, note: 'too_late' };
     }
-    // 2. Publication of the due text (commitment while open, snapshot once locked).
-    const timely =
-      view.due &&
-      (view.due.kind === 'chat_commitment'
-        ? now < view.cutoff
-        : view.release !== null && now < view.release);
-    if (view.due && timely) {
-      const text = view.due.text;
-      const kind = view.due.kind;
+    // 2. The public record due now (manifest, snapshot, verification, result, cancellation).
+    if (view.due) {
+      const due = view.due;
+      const deadline =
+        due.kind === 'repo_manifest'
+          ? view.cutoff
+          : due.kind === 'repo_snapshot'
+            ? (view.release ?? 0)
+            : Infinity;
+      if (now >= deadline) return { seasonId, note: DEADLINE_NOTE[due.kind] ?? 'too_late' };
       if (view.env === 'demo') {
         await deps.run((db) =>
-          recordChatPublication(db, {
+          recordRepoPublication(db, {
             seasonId: view.id,
-            kind,
-            ref: DEMO_REF,
-            text,
+            kind: due.kind,
+            url: DEMO_REF,
+            evidence: null,
             actor: SYSTEM,
             at: deps.now(),
           }),
         );
         continue;
       }
-      const res = await deps.publish(text);
-      if (!res.ok) {
-        return {
-          seasonId,
-          note: res.reason === 'no_bot' ? 'waiting_bot' : 'publish_failed',
-          detail: res.reason,
-        };
+      if (!deps.publishRepo) return { seasonId, note: 'repo_not_configured' };
+      let res: { url: string; evidence: RepoEvidence };
+      try {
+        res = await deps.publishRepo(due.path, due.bytes, `QUANTUM RACE: ${due.path}`);
+      } catch (e) {
+        const reason = (e as { reason?: string }).reason;
+        return { seasonId, note: 'publish_failed', detail: reason ?? 'provider' };
       }
       await deps.run((db) =>
-        recordChatPublication(db, {
+        recordRepoPublication(db, {
           seasonId: view.id,
-          kind,
-          ref: res.ref,
-          text,
+          kind: due.kind,
+          url: res.url,
+          evidence: res.evidence,
           actor: SYSTEM,
-          at: res.at,
+          at: deps.now(),
         }),
       );
       continue;
     }
-    // 3. Entries close by themselves at the cutoff (only with the commitment published).
+    // 3. Entries close by themselves at the cutoff (only with the public manifest).
     if (view.state === 'OPEN' && now >= view.cutoff) {
-      if (!view.pubs.includes('chat_commitment')) return { seasonId, note: 'commitment_late' };
+      if (!view.manifestPub) return { seasonId, note: 'commitment_late' };
       await deps.run((db) =>
         lockWithSnapshot(db, { seasonId: view.id, actor: SYSTEM, at: deps.now() }),
       );
       continue;
     }
-    // 4. Both publications in time → ready to launch.
-    if (
-      view.state === 'ENTRIES_LOCKED' &&
-      view.pubs.includes('chat_commitment') &&
-      view.pubs.includes('chat_snapshot')
-    ) {
+    // 4. Both records public in time → ready to launch.
+    if (view.state === 'ENTRIES_LOCKED' && view.manifestPub && view.snapshotPub) {
       await deps.run((db) =>
-        commitWithChatEvidence(db, { seasonId: view.id, actor: SYSTEM, at: deps.now() }),
+        commitWithPublicEvidence(db, { seasonId: view.id, actor: SYSTEM, at: deps.now() }),
       );
       continue;
+    }
+    // 5. Readable chat announcements (production; never blocks the steps above).
+    if (view.env === 'production') {
+      const pub = (k: RepoKind) => view.repo.find((p) => p.kind === k);
+      const want: Array<[AnnouncementKind, RepoKind]> = [
+        ['chat_open', 'repo_manifest'],
+        ['chat_closed', 'repo_snapshot'],
+        ['chat_result', 'repo_result'],
+      ];
+      const next = want.find(([a, r]) => pub(r) && !view.announced.includes(a));
+      // Only the latest relevant one: no "open" message once entries are closed.
+      if (next) {
+        const [kind, repoKind] = next;
+        const stale =
+          (kind === 'chat_open' && view.state !== 'OPEN') ||
+          (kind === 'chat_closed' && !['ENTRIES_LOCKED', 'DRAW_COMMITTED'].includes(view.state));
+        if (!stale) {
+          const text = deps.text(kind, {
+            name: view.name,
+            prize: view.prize,
+            cutoffAt: view.cutoff,
+            drawAt: view.drawAt,
+            url: deps.folderLink(pub(repoKind)!.url),
+            participants: view.participants,
+            tickets: view.tickets,
+            winner: view.winner,
+          });
+          const res = await deps.publish(text);
+          if (!res.ok) {
+            note = res.reason === 'no_bot' ? 'waiting_bot' : 'publish_failed';
+            detail = res.reason;
+            return { seasonId, note, ...(detail ? { detail } : {}) };
+          }
+          await deps.run((db) =>
+            recordAnnouncement(db, {
+              seasonId: view.id,
+              kind,
+              ref: res.ref,
+              text,
+              actor: SYSTEM,
+              at: res.at,
+            }),
+          );
+          continue;
+        }
+      }
     }
     return { seasonId, note };
   }
@@ -784,4 +877,9 @@ export function calendar(db: Db, from: number, to: number) {
     }
   }
   return events.sort((a, b) => a.at - b.at);
+}
+
+/** For the UI checklist. */
+export function manifestPublishedFor(db: Db, seasonId: number): boolean {
+  return manifestPublished(db, seasonId);
 }

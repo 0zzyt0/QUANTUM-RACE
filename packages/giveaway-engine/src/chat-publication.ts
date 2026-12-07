@@ -232,3 +232,62 @@ export function commitWithChatEvidence(
     return getSeason(t, input.seasonId);
   });
 }
+
+// ---------------------------------------------------------------------------
+// QR-045: readable chat announcements (not evidence; the public repository is)
+// ---------------------------------------------------------------------------
+
+export type AnnouncementKind = 'chat_open' | 'chat_closed' | 'chat_result';
+
+export function getAnnouncements(db: Db, seasonId: number): AnnouncementKind[] {
+  const c = getCommitment(db, seasonId);
+  if (!c) return [];
+  return db
+    .select()
+    .from(giveawayPublications)
+    .where(eq(giveawayPublications.drawId, c.drawId))
+    .all()
+    .map((p) => p.kind)
+    .filter(
+      (k): k is AnnouncementKind => k === 'chat_open' || k === 'chat_closed' || k === 'chat_result',
+    );
+}
+
+/** Record that the bot announced something (idempotent per kind, production only). */
+export function recordAnnouncement(
+  db: Db,
+  input: {
+    seasonId: number;
+    kind: AnnouncementKind;
+    ref: string;
+    text: string;
+    actor: string;
+    at: number;
+  },
+): void {
+  const c = getCommitment(db, input.seasonId);
+  if (!c || getAnnouncements(db, input.seasonId).includes(input.kind)) return;
+  if (getEnvironment(db) !== 'production' || !CHAT_REF_RE.test(input.ref)) {
+    throw new DomainError('INVALID_ARGUMENT', 'announcements are production chat messages');
+  }
+  db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    t.insert(giveawayPublications)
+      .values({
+        drawId: c.drawId,
+        kind: input.kind,
+        url: input.ref,
+        recordedAt: input.at,
+        actor: input.actor,
+      })
+      .run();
+    writeAudit(t, {
+      action: 'draw.announced_chat',
+      actor: input.actor,
+      targetType: 'season',
+      targetId: String(input.seasonId),
+      payload: { drawId: c.drawId, kind: input.kind, ref: input.ref, text: input.text },
+      at: input.at,
+    });
+  });
+}

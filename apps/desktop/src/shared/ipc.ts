@@ -296,6 +296,15 @@ export const ipcRequests = {
   'giveaway.closeEntries': z.object({ seasonId: z.number().int().positive() }),
   'giveaway.launch': z.object({ seasonId: z.number().int().positive(), hideBanner: z.boolean() }),
   'giveaway.history': z.object({}),
+  // ---- QR-045 public verification repository (owner set-up)
+  'publicDraws.info': z.object({}),
+  'publicDraws.configure': z.object({
+    owner: z.string().regex(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/),
+    repo: z.string().regex(/^[A-Za-z0-9._-]{1,100}$/),
+    token: z.string().min(40).max(300),
+  }),
+  'publicDraws.check': z.object({}),
+  'publicDraws.clear': z.object({}),
   'giveaway.calendar': z.object({
     year: z.number().int().min(2024).max(2100),
     month: z.number().int().min(1).max(12),
@@ -420,6 +429,10 @@ export interface SimpleGiveawayDto {
   bannerShowing: boolean;
   bannerNextChangeAt: number | null;
   obs: { running: boolean; bannerClients: number };
+  /** Public verification folder of this giveaway (commit-pinned), once published. */
+  publicUrl: string | null;
+  /** Public verification repository set up (production). */
+  repoConfigured: boolean;
   /** Internal steps done (for the checklist). */
   steps: {
     committed: boolean;
@@ -437,6 +450,7 @@ export interface SimpleGiveawayDto {
       | 'commitment_late'
       | 'too_late'
       | 'opening_missed'
+      | 'repo_not_configured'
       | 'error';
     detail?: string;
     at: number;
@@ -449,6 +463,16 @@ export interface SimpleGiveawayDto {
   prizeStatus: 'pending' | 'contacted' | 'delivered' | 'forfeited' | null;
   /** Another season is running (opened with the technical flow). */
   otherActive: { id: number; name: string; state: string } | null;
+}
+
+export interface PublicDrawsInfoDto {
+  configured: boolean;
+  owner: string | null;
+  repo: string | null;
+  fullName: string | null;
+  verifiedAt: number | null;
+  secureStorage: boolean;
+  lastError: string | null;
 }
 
 export interface SavedTemplateDto {

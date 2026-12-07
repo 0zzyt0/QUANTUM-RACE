@@ -31,7 +31,9 @@ export type DomainErrorCode =
   | 'ENTRIES_STILL_OPEN'
   | 'PUBLICATION_MISSING'
   | 'OFFICIAL_NOT_APPROVED'
-  | 'EXPORT_NOT_READY';
+  | 'EXPORT_NOT_READY'
+  | 'PUBLICATION_FAILED'
+  | 'SECURE_STORAGE_UNAVAILABLE';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;

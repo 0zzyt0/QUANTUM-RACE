@@ -80,6 +80,8 @@ export const SENSITIVE_METHODS: ReadonlySet<IpcMethod> = new Set<IpcMethod>([
   'giveaway.openSimple',
   'giveaway.closeEntries',
   'giveaway.launch',
+  'publicDraws.configure',
+  'publicDraws.clear',
 ]);
 
 /**
