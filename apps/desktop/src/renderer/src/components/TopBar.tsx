@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { Radio, Database } from 'lucide-react';
+import { Database } from 'lucide-react';
+import { TwitchStatus } from './TwitchStatus';
 import { useUi } from '../lib/store';
 import { useApi } from '../lib/useApi';
 import type { SeasonDto } from '../../../shared/ipc';
@@ -13,10 +14,7 @@ export function TopBar() {
     <header className="relative z-10 flex h-[72px] shrink-0 items-center gap-6 border-b border-cyan/10 px-8">
       <h1 className="qr-title text-[18px] font-bold text-ink">{t(`nav.${route}`)}</h1>
       <div className="ml-auto flex items-center gap-5 text-[12.5px] text-ink-dim">
-        <span className="flex items-center gap-2">
-          <Radio size={15} className="text-ink-faint" />
-          {t('status.twitchOffline')}
-        </span>
+        <TwitchStatus />
         <span className="flex items-center gap-2">
           <span
             className={`h-2 w-2 rounded-full ${season?.state === 'OPEN' ? 'qr-pulse bg-ok' : 'bg-ink-faint'}`}

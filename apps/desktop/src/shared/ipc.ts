@@ -67,12 +67,26 @@ export interface TwitchRoleDto {
   expiresInMs?: number;
   error: string | null;
 }
+/**
+ * Live Twitch event feed (QR-036). Separate from OAuth on purpose: a valid
+ * login says nothing about whether events arrive or the stream is live.
+ */
+export interface TwitchEventsDto {
+  /** off = not running (no session, demo mode or not started). */
+  state: 'off' | 'connecting' | 'connected' | 'reconnecting' | 'error';
+  /** Only known while events are connected; otherwise 'unknown'. */
+  stream: 'unknown' | 'online' | 'offline';
+  /** Fixed error category (never a raw message). */
+  error: string | null;
+}
+
 export interface TwitchInfoDto {
   config: TwitchConfigDto | null;
   configError: boolean;
   channel: string;
   broadcaster: TwitchRoleDto;
   bot: TwitchRoleDto;
+  events: TwitchEventsDto;
 }
 
 export interface EarningDto {

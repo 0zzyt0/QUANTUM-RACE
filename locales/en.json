@@ -42,6 +42,30 @@
     "mode": {
       "production": "PRODUCTION",
       "demo": "DEMO"
+    },
+    "twitch": {
+      "label": "Twitch status",
+      "unknown": "Twitch: status unknown",
+      "bot": "bot",
+      "errorHint": "Error: {{code}}",
+      "role": {
+        "connected": "✓",
+        "pending": "awaiting code",
+        "disconnected": "not connected",
+        "unavailable": "unavailable"
+      },
+      "events": {
+        "off": "Events: off",
+        "connecting": "Events: connecting…",
+        "connected": "Events: connected",
+        "reconnecting": "Events: reconnecting…",
+        "error": "Events: error"
+      },
+      "stream": {
+        "unknown": "Live: ?",
+        "online": "LIVE",
+        "offline": "Offline"
+      }
     }
   },
   "dashboard": {
