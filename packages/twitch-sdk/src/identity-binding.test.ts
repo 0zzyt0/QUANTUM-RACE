@@ -244,6 +244,7 @@ describe('QR-040 session integration', () => {
     await expect(auth.restore()).rejects.toThrow('storage failure');
     expect(f.transport).not.toHaveBeenCalled();
     await expect(auth.start()).rejects.toThrow('denied');
+    await expect(auth.disconnect()).rejects.toThrow('full reset');
     expect(await f.store.load()).toEqual(legacy);
     expect(() => auth.accessToken()).toThrow();
   });

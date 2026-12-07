@@ -178,6 +178,7 @@ export class AuthSession {
         if (previous) await this.assertIdentity(previous.identity);
         this.active = previous;
         this.restoreBlocked = false;
+        this.unavailable = false;
       } catch (error) {
         this.restoreBlocked = true;
         this.unavailable = true;
@@ -270,6 +271,9 @@ export class AuthSession {
 
   disconnect(): Promise<void> {
     return this.serial(async () => {
+      // Do not discard an unreadable/unmigrated legacy identity on ordinary logout.
+      // The trusted full configuration reset owns destructive recovery.
+      if (this.restoreBlocked) throw new Error('Twitch identity recovery requires full reset');
       this.pending = null;
       const access = this.active?.tokens.access;
       await this.forget();
