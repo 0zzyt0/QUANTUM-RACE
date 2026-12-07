@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-07 by claude (QR-035 integration preview + review of ChatGPT PRs #38–#46)_
+_Last updated: 2026-12-07 by claude (QR-036…QR-041 on the QR-035 integration preview)_
 
 ## Current phase
 
@@ -44,6 +44,18 @@ _Last updated: 2026-12-07 by claude (QR-035 integration preview + review of Chat
 
 ## In progress / next
 
+- **2026-12-07 (claude), on `integration/QR-035-preview-2026-12`:**
+  - QR-036 live EventSub feed with durable receipts (migration 0007, ADR-0012);
+  - QR-037 real Twitch header and health rows;
+  - QR-038 NOVA hardening (ADR-0010 addendum);
+  - QR-039 confirmation before a seek reveals the winner on the first official run;
+  - QR-041 draw cap with carry-over (ADR-0011);
+  - the owner's decisions on the earning switches;
+  - the 512 px coin faces;
+  - QR-040 (ChatGPT) reviewed and merged.
+
+  Local results: typecheck/lint/format 0; 359 tests pass (1 skipped: private bank); verifier build and CLI OK; desktop build 0. An old-build database upgrades to 0007 with an automatic backup and its data intact. Not yet tested against real Twitch. See `docs/handoff/2026-12-07-claude-QR-036-041.md`.
+
 - **QR-035 integration preview (2026-12-07, claude):** branch `integration/QR-035-preview-2026-12` merges QR-001…QR-018, QR-021, QR-014, QR-010 preview, QR-011, QR-033/034, QR-008, QR-006, QR-015 and the QR-004 board. Local results: typecheck/lint/format 0; 236 unit tests pass (1 skipped: private bank) and 91 integration tests pass; verifier build and CLI OK; desktop build 0. No new migrations. Windows CI needs a draft PR to develop. See `docs/handoff/2026-12-07-claude-QR-035.md` and `docs/reviews/2026-12-07-claude-review-chatgpt-prs.md`.
 - **QR-015 quiz engine** (claude) is merged into QR-035; QR-027/028 follow.
 - **QR-018 NOVA AI commentator** on `feature/claude/QR-018-nova-connector` (on top of QR-017) — see `docs/handoff/2026-12-02-claude-QR-018.md` and ADR-0010. `pnpm test`: 245 passed. Tested against NOVA's real bridge code with a logging voice; **the real voice test with NOVA is still pending** (owner).
@@ -81,12 +93,13 @@ _Last updated: 2026-12-07 by claude (QR-035 integration preview + review of Chat
 | `0004_sqlite_integrity_hardening` | QR-030/031: integer-type and non-negative guards, duplicate-key (REPLACE) refusal, immutable rule versions and environment binding, append-only quiz/gift/presence rows, season window fixed after DRAFT                                                          |
 | `0005_twitch_names_and_fair_draw` | QR-005/QR-032: draw tables (commitments, snapshots, entries, publications, draws); alias column, index, trigger and salt removed                                                                                                                                  |
 | `0006_fair_draw_guards`           | QR-005: immutable, state-gated draw rows; duplicate-key (REPLACE) refusal on draw tables                                                                                                                                                                          |
+| `0007_twitch_event_receipts`      | QR-036: durable, append-only Twitch EventSub receipts (one row per economic event, never replaceable)                                                                                                                                                             |
 
 > Migrations of the QR-005 branch were renumbered (0004→0005, 0005→0006) after merging QR-030 from PR #1. Only throwaway dev/demo databases created from earlier QR-005 builds are affected: delete them.
 
 ## Technical decisions
 
-ADR-0001 stack · ADR-0002 two QP balances & paid-advantage switches · ADR-0003 randomness policy · ADR-0004 append-only ledgers & demo isolation · ADR-0006 draw engine · ADR-0007 Twitch names · ADR-0008 cinematic race · ADR-0009 OBS overlays & shared session · ADR-0010 NOVA AI commentator. See `docs/adr/`.
+ADR-0001 stack · ADR-0002 two QP balances & paid-advantage switches · ADR-0003 randomness policy · ADR-0004 append-only ledgers & demo isolation · ADR-0006 draw engine · ADR-0007 Twitch names · ADR-0008 cinematic race · ADR-0009 OBS overlays & shared session · ADR-0010 NOVA AI commentator · ADR-0011 ticket draw cap and carry-over · ADR-0012 Twitch event receipts. See `docs/adr/`.
 
 ## Latest verified build
 

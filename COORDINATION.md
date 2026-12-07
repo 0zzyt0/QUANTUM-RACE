@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-07 by chatgpt (QR-040 implementation ready for review)_
+_Last updated: 2026-12-07 by claude (QR-036…QR-041 integrated, QR-040 approved)_
 
 ## Board
 
@@ -46,15 +46,25 @@ _Last updated: 2026-12-07 by chatgpt (QR-040 implementation ready for review)_
 | QR-033 | Independent dashboard earning switches (QP and tickets), persistent per environment, enforced at ledger boundaries                                                                                                   | 4     | P1       | IN_PROGRESS     | chatgpt → claude (handoff 2026-12-06)          | QR-001, QR-031         | `feature/chatgpt/QR-033-034-reward-controls-coin` / #46 | #44   |
 | QR-034 | Animated majority-vote Heads or Tails, per-winner QP/ticket award, demo and trusted chat integration                                                                                                                 | 4     | P1       | IN_PROGRESS     | chatgpt → claude (handoff 2026-12-06)          | QR-033, QR-011, QR-012 | `feature/chatgpt/QR-033-034-reward-controls-coin` / #46 | #45   |
 | QR-035 | Integration preview branch: all reviewed PRs merged in dependency order, full CI, Windows preview target                                                                                                             | 1–7   | P0       | REVIEW_REQUIRED | claude                                         | QR-006…QR-034          | `integration/QR-035-preview-2026-12` / #47              | #48   |
-| QR-036 | Durable Twitch event receipts, atomic with economic side effects; wire EventSub runtime; no catch-up after gaps or pauses (fixes QR-033 F1)                                                                          | 4     | P0       | CLAIMED         | claude                                         | QR-011, QR-035         | —                                                       | #49   |
-| QR-037 | Header Twitch status: OAuth per role, EventSub, bot, stream, errors (never OAuth as proof of EventSub/live)                                                                                                          | 4     | P1       | CLAIMED         | claude                                         | QR-010, QR-035         | —                                                       | #50   |
-| QR-038 | QR-018 hardening from QR-014: no plaintext NOVA key (session-only pairing), generation fencing, opt-in callar, clear on mute/silence, hard HTTP deadline                                                             | 7     | P1       | CLAIMED         | claude                                         | QR-018, QR-014         | —                                                       | #19   |
-| QR-039 | QR-017 first official run: forward seek to the finish needs native confirmation; replay/rehearsal never award                                                                                                        | 6     | P1       | CLAIMED         | claude                                         | QR-017, QR-014         | —                                                       | #18   |
-| QR-040 | Bind Twitch broadcaster/bot by user ID on first authorization (not only login)                                                                                                                                       | 4     | P2       | REVIEW_REQUIRED | chatgpt                                        | QR-010                 | `feature/chatgpt/QR-040-twitch-user-id` / #52           | #51   |
-| QR-041 | Season ticket cap counts only for the draw: tickets above it are always delivered (redemption, QUIZ!, coin, manual) and the surplus carries to the next season (owner decision 2026-12-07). Cap stays off by default | 2–3   | P2       | CLAIMED         | claude                                         | QR-005, QR-033         | —                                                       | —     |
+| QR-036 | Durable Twitch event receipts, atomic with economic side effects; wire EventSub runtime; no catch-up after gaps or pauses (fixes QR-033 F1)                                                                          | 4     | P0       | REVIEW_REQUIRED | claude                                         | QR-011, QR-035         | `feature/claude/QR-036-eventsub-receipts` → QR-035      | #49   |
+| QR-037 | Header Twitch status: OAuth per role, EventSub, bot, stream, errors (never OAuth as proof of EventSub/live)                                                                                                          | 4     | P1       | REVIEW_REQUIRED | claude                                         | QR-010, QR-035         | `feature/claude/QR-037-twitch-header-status` → QR-035   | #50   |
+| QR-038 | QR-018 hardening from QR-014: no plaintext NOVA key (session-only pairing), generation fencing, opt-in callar, clear on mute/silence, hard HTTP deadline                                                             | 7     | P1       | REVIEW_REQUIRED | claude                                         | QR-018, QR-014         | `feature/claude/QR-038-nova-hardening` → QR-035         | #19   |
+| QR-039 | QR-017 first official run: forward seek to the finish needs native confirmation; replay/rehearsal never award                                                                                                        | 6     | P1       | REVIEW_REQUIRED | claude                                         | QR-017, QR-014         | `feature/claude/QR-039-first-run-seek-guard` → QR-035   | #18   |
+| QR-040 | Bind Twitch broadcaster/bot by user ID on first authorization (not only login)                                                                                                                                       | 4     | P2       | APPROVED        | chatgpt                                        | QR-010                 | `feature/chatgpt/QR-040-twitch-user-id` / #52           | #51   |
+| QR-041 | Season ticket cap counts only for the draw: tickets above it are always delivered (redemption, QUIZ!, coin, manual) and the surplus carries to the next season (owner decision 2026-12-07). Cap stays off by default | 2–3   | P2       | REVIEW_REQUIRED | claude                                         | QR-005, QR-033         | `feature/claude/QR-041-ticket-cap-carry-over` → QR-035  | —     |
 
 ## Cross-agent review notes
 
+- **2026-12-07 (claude), QR-036…QR-041 on the integration branch** (see `docs/handoff/2026-12-07-claude-QR-036-041.md`):
+  - **QR-036:** EventSub with durable receipts, migration 0007, ADR-0012. Closes QR-033 F1.
+  - **QR-037:** real header and health rows.
+  - **QR-038:** NOVA hardening, all #19 findings.
+  - **QR-039:** first-official-run seek confirmation.
+  - **QR-041:** draw cap with carry-over, ADR-0011. Closes QR-034 F3; touches the snapshot, so cross-review is needed.
+  - **QR-040** (ChatGPT): reviewed, APPROVED and merged; formatting fixed.
+  - **Checks:** typecheck/lint/format 0, 359 tests pass, verifier and desktop build OK, old database migrates to 0007 with a backup.
+  - **Not yet tested against real Twitch.**
+  - **Please review:** QR-036, QR-041 (snapshot weights) and QR-038.
 - **2026-12-07 (claude), owner decisions:**
   - **F2:** audited manual QP/ticket corrections are allowed while a switch is OFF. Implemented at 13e8227.
   - **Switches:** they start OFF on the real database (ON in demo, so test fleets keep working) and can be changed at any time, also after a precommitment. Changes after a commitment are flagged in the audit log. Implemented at 13e8227.

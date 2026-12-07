@@ -27,5 +27,11 @@ Only the latest release and `develop` receive fixes during alpha/beta.
 - **NOVA AI commentator (QR-018, ADR-0010):**
   - It listens to the race with the HUD scope only, so it never holds the plan, future events, the winner before the reveal, seeds, the verification file, Twitch ids or OBS keys.
   - QUANTUM RACE writes every line from fixed tables; pilot names are stripped of control/invisible characters and braces and inserted in a single pass. No AI model receives race data.
-  - The NOVA pairing key is write-only from the UI, stored sealed with `safeStorage` in an owner-only file, and sent only to `127.0.0.1`.
+  - The NOVA pairing key is write-only from the UI, stored sealed with `safeStorage` in an owner-only file (never in plain text: without secure storage it is kept in memory for the session only), and sent only to `127.0.0.1`; changing the port needs a native confirmation (QR-038).
   - The bridge can only speak or stop speaking: no keyboard or game control.
+- **Twitch events (QR-036, ADR-0012):**
+  - Every EventSub notification is applied with a durable, append-only receipt in the same transaction as its effect: a message id is processed at most once, also across restarts.
+  - Only the real database receives real events.
+  - Viewers are keyed by Twitch user id, and anonymous gifts are never attributed.
+  - Gaps are not replayed.
+  - Tokens stay in the main process; the header gets only fixed state categories.

@@ -133,3 +133,23 @@ Deduplication happens at two levels:
   - protocol level, against NOVA's real `QuizBridge` Python code run locally with a logging voice;
   - from the packaged desktop flow: pairing, «Probar voz» and a full demo race, with the winner line only after the finish.
 - Future: if NOVA adds richer endpoints (AI-written commentary), only already-released event data may be sent, under the same HUD-scope rule.
+
+## QR-038 hardening (2026-12-07, from the QR-014 review, issue #19)
+
+- **Key at rest:**
+  - never stored in plain text;
+  - without secure storage (including Linux `basic_text`) the key is kept in memory for the session only, and the page says so;
+  - a `plain:` key left by an older build is sealed or removed on load.
+- **Endpoint:** changing the port, which is where the key is sent, needs a native confirmation.
+- **Queue lifecycle:** every event that makes pending speech obsolete bumps a generation, and a late reply from an older generation can no longer re-queue a line. Those events are:
+  - a session or run change, a seek, a pause, an unload;
+  - any settings change or a client change;
+  - mute, or the owner's «Callar».
+- **«callar» is opt-in.** `interruptForWinner` now defaults to false, for both the winner and pauses, because «callar» also stops NOVA's own speech. When enabled, it is sent right before the winner line, at its **delayed** time, and awaited first.
+- **Owner «Callar» and mute** drop everything pending, the winner line included.
+- **Bridge client:**
+  - a hard overall deadline (not only a socket idle timeout);
+  - an 8 KiB response cap (the connection is destroyed beyond it);
+  - JSON-object check;
+  - a bounded, printable version string.
+- **Wording:** HTTP acceptance is not audible delivery; the status says «Última frase entregada a NOVA».

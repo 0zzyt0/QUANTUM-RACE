@@ -4,6 +4,19 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added — 2026-12-07 (QR-036, QR-037, QR-041)
+
+- Live Twitch events (EventSub) with the broadcaster account: stream start/end, subscriptions, subscription end and gifted subscriptions. Each event is stored once and never paid twice, also after a restart. Events that arrive while earnings are off never pay later. Real events only reach the real database.
+- Header and Command Center show the real Twitch state: each account, the live event feed and, when known, whether the stream is live.
+- The season ticket cap now only limits what counts in the month's draw: tickets are always delivered in full and the surplus carries to the next month. No cap by default.
+- Owner-designed 512 px UEE and Vanduul coin faces.
+
+### Changed — 2026-12-07 (owner decisions, QR-033, QR-038, QR-039)
+
+- Earning switches start OFF on the real database (ON in demo) and can be changed at any time; manual QP/ticket corrections work while they are off.
+- NOVA: the pairing key is never stored in plain text (session-only without secure storage); cutting NOVA off is now optional and happens right before the winner line, respecting the broadcast delay; «Callar» and mute clear everything pending; port changes need confirmation.
+- Race Director: on the first run of an official race, jumping to the end asks for confirmation and is audited.
+
 ### Added — QR-018 NOVA AI commentator (ADR-0010)
 
 - NOVA AI calls the race in her own voice through her local «QUIZ!» bridge (protocol v1, `127.0.0.1:2957`). QUANTUM RACE writes the lines (ES/EN, five personalities or the owner's own); NOVA only voices them.
