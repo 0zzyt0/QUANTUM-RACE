@@ -25,6 +25,8 @@ const roundSchema = z.object({
   kind: z.enum(['qp', 'tickets']),
   amount: z.number().int().min(1).max(1000),
   seasonId: z.number().int().positive().nullable(),
+  /** When voting opened (review V1). Absent in rounds stored by older builds. */
+  opensAt: z.number().int().positive().optional(),
   closesAt: z.number().int().positive(),
   votes: z.record(z.string().regex(/^[1-9][0-9]*$/), side),
   winner: side.nullable(),
@@ -85,6 +87,7 @@ export function openCoin(
       kind,
       amount,
       seasonId: season?.id ?? null,
+      opensAt: Math.trunc(at),
       closesAt,
       votes: {},
       winner: null,
@@ -244,7 +247,10 @@ export type VoteOutcome = 'counted' | 'already_voted' | 'no_round' | 'closed';
 /**
  * QR-034: one equal vote per verified viewer (internal id resolved from the
  * Twitch user id by the caller). The FIRST vote counts; changes and repeats are
- * ignored, so a redelivered chat message can never count twice.
+ * ignored. `at` is when the chat message was SENT (review V1): a message sent
+ * before this round opened or after it closed never counts, so an old message
+ * replayed into a new round cannot vote. Each chat message is also receipted
+ * once by the caller (chat.ts), in the same transaction.
  */
 export function voteCoin(db: Db, userId: number, side: 'heads' | 'tails', at: number): VoteOutcome {
   if (!Number.isSafeInteger(userId) || userId < 1) {
@@ -254,7 +260,7 @@ export function voteCoin(db: Db, userId: number, side: 'heads' | 'tails', at: nu
     const t = tx as unknown as Db;
     const round = read(t);
     if (!round || round.state !== 'open') return 'no_round';
-    if (at >= round.closesAt) return 'closed';
+    if (round.opensAt === undefined || at < round.opensAt || at >= round.closesAt) return 'closed';
     const key = String(userId);
     if (Object.hasOwn(round.votes, key)) return 'already_voted';
     if (Object.keys(round.votes).length >= 10_000) return 'closed';

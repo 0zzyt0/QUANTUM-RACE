@@ -1,4 +1,10 @@
-import { getActiveConfig, getEnvironment, type Db } from '@quantum-race/database';
+import { eq } from 'drizzle-orm';
+import {
+  getActiveConfig,
+  getEnvironment,
+  twitchEventReceipts,
+  type Db,
+} from '@quantum-race/database';
 import { getQpBalance, upsertViewer } from '@quantum-race/quantum-economy';
 import {
   drawTickets,
@@ -23,6 +29,9 @@ export interface ChatInput {
   messageId: string;
   chatter: Chatter;
   command: ParsedCommand;
+  /** When Twitch says the message was sent (EventSub metadata), ms. */
+  sentAt: number;
+  /** When it reached us, ms. */
   at: number;
 }
 
@@ -32,6 +41,48 @@ export type Translate = (key: string, vars?: Record<string, string | number>) =>
 export type ChatReply = string | null;
 
 const MAX_REDEEM = 100;
+
+/** Receipt key of a chat message (never collides with EventSub notification ids). */
+const receiptKey = (messageId: string) => `chat:${messageId}`;
+
+function receiptExists(db: Db, messageId: string): boolean {
+  return !!db
+    .select({ id: twitchEventReceipts.messageId })
+    .from(twitchEventReceipts)
+    .where(eq(twitchEventReceipts.messageId, receiptKey(messageId)))
+    .get();
+}
+
+/**
+ * QR-012 review B1: run an economic chat command at most once per chat
+ * message. The outcome (applied, refused or paused) is stored in the same
+ * transaction as any effect, so a redelivery or a later retry can never turn a
+ * refusal into an effect, or an effect into a second one.
+ */
+function once(
+  db: Db,
+  input: ChatInput,
+  eventType: string,
+  eventAt: number,
+  run: (t: Db) => { outcome: 'applied' | 'paused' | 'ignored'; reply: ChatReply },
+): ChatReply {
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    if (receiptExists(t, input.messageId)) return null; // already answered once
+    const r = run(t);
+    t.insert(twitchEventReceipts)
+      .values({
+        messageId: receiptKey(input.messageId),
+        eventType,
+        twitchUserId: input.chatter.twitchUserId,
+        outcome: r.outcome,
+        sentAt: eventAt,
+        receivedAt: Math.trunc(input.at),
+      })
+      .run();
+    return r.reply;
+  });
+}
 
 function name(c: Chatter): string {
   // Display names are untrusted; keep only the safe login for mentions.
@@ -51,7 +102,12 @@ export function handleChatCommand(
   timezone = 'Europe/Madrid',
 ): ChatReply {
   if (getEnvironment(db) !== 'production') return null;
-  const { chatter, command, at } = input;
+  const { chatter, command } = input;
+  // Event time (as for EventSub notices, review E1): never later than arrival.
+  const at = Math.min(
+    Number.isFinite(input.sentAt) ? Math.trunc(input.sentAt) : Infinity,
+    Math.trunc(input.at),
+  );
   const viewer = upsertViewer(
     db,
     { twitchUserId: chatter.twitchUserId, login: chatter.login, displayName: chatter.displayName },
@@ -80,37 +136,51 @@ export function handleChatCommand(
         : tr('chat.tickets', { who, tickets: t });
     }
     case 'redeem': {
-      if (!season) return tr('chat.noSeason', { who });
-      const count = Math.min(command.count ?? 1, MAX_REDEEM);
-      try {
-        const r = redeemTickets(db, config, {
-          eventId: `chat:${input.messageId}`,
-          userId: viewer.id,
-          seasonId: season.id,
-          count,
-          actor: 'chat',
-          at,
-        });
-        if (r.status === 'duplicate') return null;
-        return tr('chat.redeemed', { who, count, balance: r.ticketBalance });
-      } catch (e) {
-        const code = isDomainError(e) ? e.code : 'INTERNAL';
-        const key =
-          code === 'INSUFFICIENT_QP'
-            ? 'chat.redeemNoQp'
-            : code === 'EARNING_PAUSED'
-              ? 'chat.redeemPaused'
-              : code === 'SEASON_NOT_OPEN' || code === 'SEASON_LOCKED'
-                ? 'chat.noSeason'
-                : code === 'TICKET_LIMIT_REACHED'
-                  ? 'chat.redeemLimit'
-                  : 'chat.redeemError';
-        return tr(key, {
-          who,
-          count,
-          rate: config.tickets.giveawayQpPerTicket.toLocaleString('es-ES'),
-        });
+      // B2: only an explicit, plain quantity in range; nothing means one.
+      const count = command.arg === 'none' ? 1 : command.count;
+      if (count === null || count < 1 || count > MAX_REDEEM) {
+        return tr('chat.redeemBadCount', { who, max: MAX_REDEEM });
       }
+      return once(db, input, 'chat.redeem', at, () => {
+        if (!season) return { outcome: 'ignored', reply: tr('chat.noSeason', { who }) };
+        try {
+          // Outer handle: nested transaction = savepoint, rolled back on refusal.
+          const r = redeemTickets(db, config, {
+            eventId: `chat:${input.messageId}`,
+            userId: viewer.id,
+            seasonId: season.id,
+            count,
+            actor: 'chat',
+            at,
+          });
+          if (r.status === 'duplicate') return { outcome: 'applied', reply: null };
+          return {
+            outcome: 'applied',
+            reply: tr('chat.redeemed', { who, count, balance: r.ticketBalance }),
+          };
+        } catch (e) {
+          if (!isDomainError(e)) throw e; // unexpected: nothing is recorded
+          const code = e.code;
+          const key =
+            code === 'INSUFFICIENT_QP'
+              ? 'chat.redeemNoQp'
+              : code === 'EARNING_PAUSED'
+                ? 'chat.redeemPaused'
+                : code === 'SEASON_NOT_OPEN' || code === 'SEASON_LOCKED'
+                  ? 'chat.noSeason'
+                  : code === 'TICKET_LIMIT_REACHED'
+                    ? 'chat.redeemLimit'
+                    : 'chat.redeemError';
+          return {
+            outcome: code === 'EARNING_PAUSED' ? 'paused' : 'ignored',
+            reply: tr(key, {
+              who,
+              count,
+              rate: config.tickets.giveawayQpPerTicket.toLocaleString('es-ES'),
+            }),
+          };
+        }
+      });
     }
     case 'chance': {
       if (!season) return tr('chat.noSeason', { who });
@@ -155,8 +225,14 @@ export function handleChatCommand(
     case 'help':
       return tr('chat.help');
     case 'heads':
-    case 'tails':
-      voteCoin(db, viewer.id, command.command, at);
-      return null; // silent: the result is announced once for everyone
+    case 'tails': {
+      const side = command.command;
+      // V1: one receipt per chat message; the vote must be SENT inside the
+      // current round's window. Silent: the result is announced for everyone.
+      return once(db, input, 'chat.coin_vote', at, (t) => ({
+        outcome: voteCoin(t, viewer.id, side, at) === 'counted' ? 'applied' : 'ignored',
+        reply: null,
+      }));
+    }
   }
 }

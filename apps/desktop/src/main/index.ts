@@ -86,6 +86,22 @@ function fence(role: 'broadcaster' | 'bot', extra: () => boolean = () => true) {
     extra();
 }
 
+/** A distinct number per opened database instance (a mode round-trip opens a new one). */
+const dbIds = new WeakMap<object, number>();
+let nextDbId = 1;
+/**
+ * Scope of work for a role (reviews B3, P1): the open REAL database instance
+ * plus the role's account/channel. Null outside production or disconnected.
+ */
+function scopeOf(role: 'broadcaster' | 'bot'): string | null {
+  const c = current;
+  const key = contextKey(role);
+  if (!c || c.environment !== 'production' || !key) return null;
+  let id = dbIds.get(c);
+  if (id === undefined) dbIds.set(c, (id = nextDbId++));
+  return `${id}|${key}`;
+}
+
 const twitchFeed = new TwitchEventFeed({
   context: () => twitch.eventsContext('broadcaster'),
   production: () => current?.environment === 'production',
@@ -101,6 +117,7 @@ const twitchFeed = new TwitchEventFeed({
 const chatBot = new ChatBot({
   context: () => twitch.eventsContext('bot'),
   production: () => current?.environment === 'production',
+  scope: () => scopeOf('bot'),
   handle: (input, stillCurrent) => {
     const ok = fence('bot', stillCurrent);
     return queue.run(() => (ok() ? handleChatCommand(db(), input, tr) : null));
@@ -117,10 +134,11 @@ const presence = new PresenceTracker({
   context: () => twitch.eventsContext('broadcaster'),
   botUserId: () => twitch.eventsContext('bot')?.userId ?? null,
   production: () => current?.environment === 'production',
+  scope: () => scopeOf('broadcaster'),
   intervalMinutes: () =>
     current ? getActiveConfig(current.db, Date.now()).presence.intervalMinutes : 5,
-  award: (input) => {
-    const ok = fence('broadcaster');
+  award: (input, stillCurrent) => {
+    const ok = fence('broadcaster', stillCurrent);
     return queue.run(() =>
       ok() ? awardPresenceBucket(db(), input) : { rewarded: 0, duplicates: 0 },
     );
@@ -185,6 +203,9 @@ let lang: 'es' | 'en' = 'es';
 async function openMode(mode: DataEnvironment): Promise<void> {
   // A race loaded from one database must never keep playing over the other.
   overlayRuntime?.hub.unload();
+  // Nothing queued or sampled for the old database may reach the new one.
+  chatBot.reset();
+  presence.reset();
   current?.close();
   current = null;
   mkdirSync(dataDir, { recursive: true });

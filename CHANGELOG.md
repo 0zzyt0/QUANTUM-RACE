@@ -16,6 +16,15 @@ All notable changes to this project are documented here. Format: [Keep a Changel
   - presence is not watch time.
 - **Health rows** in the Command Center for the chat bot and presence.
 
+### Fixed — 2026-12-07 (ChatGPT second review: chat, presence, coin)
+
+- **`!reclamar` is answered once per chat message.**
+  - A refusal (paused, not enough QP, no season) can never become a redemption later.
+  - Counts must be a plain number from 1 to 100; anything else is refused instead of guessed.
+- **Bot replies** made before an account or mode change are never sent.
+- **Presence:** samples taken under another account, mode or interval length, or too late after a boundary, are discarded. Overlapping intervals are never paid.
+- **Heads or Tails:** a vote counts only if its chat message was sent while the round was open. Old messages can't vote again.
+
 ### Changed — 2026-12-07 (owner decision, QR-041)
 
 - **A cancelled season keeps all its tickets.** They move to the next season, or right away if that season is already open. The cap does not apply to this move.

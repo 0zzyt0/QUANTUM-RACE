@@ -750,6 +750,7 @@
     "coinTie": "Tie ({{heads}} – {{tails}}) or no votes: no prize this time.",
     "coinCancelled": "The Heads or Tails vote was cancelled. No prize.",
     "coinHeads": "HEADS (UEE)",
-    "coinTails": "TAILS (Vanduul)"
+    "coinTails": "TAILS (Vanduul)",
+    "redeemBadCount": "{{who}} say how many tickets with a number from 1 to {{max}}, e.g. «!redeem 3». With no number, 1 is redeemed."
   }
 }
