@@ -382,6 +382,8 @@ export interface RulesChangePlan {
   enablesPaidAdvantage: boolean;
   /** True when a payment-linked switch changes in either direction. */
   togglesPaidSwitch: boolean;
+  /** True when the per-season draw cap changes (QR-041 review C2). */
+  changesDrawCap: boolean;
   /** The open season's draw is already committed (its manifest disclosed the switches). */
   openSeason: { id: number; name: string; drawCommitted: boolean } | null;
 }
@@ -438,6 +440,7 @@ export function planRulesChange(db: Db, raw: unknown, now: number): RulesChangeP
     togglesPaidSwitch:
       next.tickets.loyaltyBonus.enabled !== current.tickets.loyaltyBonus.enabled ||
       next.quiz.subscriberShieldEnabled !== current.quiz.subscriberShieldEnabled,
+    changesDrawCap: next.tickets.maxTicketsPerSeason !== current.tickets.maxTicketsPerSeason,
     openSeason: open
       ? { id: open.id, name: open.name, drawCommitted: getCommitment(db, open.id) !== null }
       : null,
@@ -453,6 +456,11 @@ export function assertRulesChangeAllowed(plan: RulesChangePlan): void {
     throw new DomainError('RULES_FROZEN', 'PAID_ADVANTAGE_MID_SEASON', {
       seasonId: plan.openSeason.id,
     });
+  }
+  if (plan.changesDrawCap && plan.openSeason?.drawCommitted) {
+    // The draw cap decides each viewer's weight: fixed once the draw is
+    // committed, so it cannot be changed between cutoff and lock (QR-041 C2).
+    throw new DomainError('RULES_FROZEN', 'DRAW_CAP_FROZEN', { seasonId: plan.openSeason.id });
   }
   if (plan.togglesPaidSwitch && plan.openSeason?.drawCommitted) {
     // Once a draw is committed, the disclosed payment-linked switches cannot

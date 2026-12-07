@@ -278,7 +278,8 @@
     "save": "Save rules",
     "saved": "Rules saved (version {{version}})",
     "paidFrozen": "Payment-linked advantages can not change: the open season already has a committed draw.",
-    "paidMidSeason": "Payment-linked advantages can only be enabled between seasons, not while a season is open."
+    "paidMidSeason": "Payment-linked advantages can only be enabled between seasons, not while a season is open.",
+    "drawCapFrozen": "The draw ticket cap cannot change: the open season already has a committed draw. Change it before the commitment or for the next season."
   },
   "errors": {
     "INVALID_ARGUMENT": "Invalid data",

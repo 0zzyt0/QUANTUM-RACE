@@ -17,13 +17,12 @@ import {
   requireReason,
   assertEarningEnabled,
   earningEnabledAt,
-  getActiveConfig,
   giveawaySeasons,
   giveawaySnapshots,
   giveawaySnapshotEntries,
 } from '@quantum-race/database';
 import { getQpBalance, recordQp } from '@quantum-race/quantum-economy';
-import { getSeason, openSeason } from './seasons.js';
+import { getSeason, openSeason, reconcileSeasonTickets } from './seasons.js';
 
 export const MAX_TICKETS_PER_REQUEST = 1000;
 
@@ -417,7 +416,47 @@ export interface Standing {
   drawTickets: number;
 }
 
-/** Current ticket distribution. Probability = tickets / totalTickets (exact rational). */
+/**
+ * Draw weights fixed by a season's snapshot (userId → weight), or null when the
+ * season has no snapshot yet. Integrity-checked against the frozen balances.
+ */
+function snapshotWeights(db: Db, seasonId: number): Map<number, number> | null {
+  const snap = db
+    .select({ drawId: giveawaySnapshots.drawId })
+    .from(giveawaySnapshots)
+    .where(eq(giveawaySnapshots.seasonId, seasonId))
+    .get();
+  if (!snap) return null;
+  const weights = new Map<number, number>();
+  for (const e of db
+    .select({ userId: giveawaySnapshotEntries.userId, weight: giveawaySnapshotEntries.weight })
+    .from(giveawaySnapshotEntries)
+    .where(eq(giveawaySnapshotEntries.drawId, snap.drawId))
+    .all()) {
+    if (weights.has(e.userId)) {
+      throw new DomainError('INTEGRITY_ERROR', 'draw snapshot entries are inconsistent');
+    }
+    weights.set(e.userId, e.weight);
+  }
+  return weights;
+}
+
+/** Draw weight of a holder in a snapshotted season; fails closed on any mismatch. */
+function snapshotWeightFor(weights: Map<number, number>, userId: number, tickets: number): number {
+  const w = weights.get(userId);
+  if (w === undefined || w <= 0 || w > tickets) {
+    throw new DomainError('INTEGRITY_ERROR', 'ticket balances do not match the draw snapshot', {
+      userId,
+    });
+  }
+  return w;
+}
+
+/**
+ * Current ticket distribution. Probability = drawTickets / totalTickets (exact).
+ * Once the season has a draw snapshot (QR-041 C3), the draw weights are the
+ * snapshot's, not a recomputation from the (possibly changed) current rules.
+ */
 export function seasonStandings(
   db: Db,
   seasonId: number,
@@ -435,9 +474,17 @@ export function seasonStandings(
     .where(and(eq(ticketBalances.seasonId, seasonId), sql`${ticketBalances.tickets} > 0`))
     .orderBy(desc(ticketBalances.tickets), ticketBalances.userId)
     .all();
+  const weights = snapshotWeights(db, seasonId);
+  if (weights && weights.size !== rows.length) {
+    throw new DomainError('INTEGRITY_ERROR', 'ticket balances do not match the draw snapshot');
+  }
   const standings = rows.map((r) => ({
     ...r,
-    drawTickets: config ? drawTickets(config, r.tickets) : r.tickets,
+    drawTickets: weights
+      ? snapshotWeightFor(weights, r.userId, r.tickets)
+      : config
+        ? drawTickets(config, r.tickets)
+        : r.tickets,
   }));
   // Probabilities use the tickets that COUNT in the draw. Exact BigInt sum;
   // refuses totals outside the exact integer range (QR-024).
@@ -448,8 +495,8 @@ export function seasonStandings(
   return { standings, totalTickets };
 }
 
-/** Seasons whose entries were locked for a draw (tickets frozen). */
-const LOCKED_STATES = [
+/** Seasons whose entries were locked for a draw (tickets frozen, snapshot taken). */
+const LOCKED_STATES: readonly string[] = [
   'ENTRIES_LOCKED',
   'DRAW_COMMITTED',
   'DRAW_FINALIZED',
@@ -457,14 +504,19 @@ const LOCKED_STATES = [
   'WINNER_REVEALED',
   'PRIZE_PENDING',
   'COMPLETED',
-] as const;
+];
 
 /**
- * QR-041: credit into `seasonId` (OPEN) the tickets of the previous locked
- * season that did NOT count in its draw because of the draw cap. What counted
- * is read from that draw's snapshot entries; without a snapshot, from the cap
- * of the rules in force when the season closed. Idempotent (`carry:<from>:<user>`).
- * A cancelled previous season carries nothing.
+ * QR-041: credit into `seasonId` (must be OPEN) the tickets of its IMMEDIATE
+ * predecessor (the latest season by opening date that was ever opened) that did
+ * NOT count in that draw because of the draw cap. What counted is read from the
+ * predecessor's draw snapshot; there is no recomputation from current rules.
+ *
+ * Fail-closed (C4): the predecessor's balances must reconcile with its ledger,
+ * a locked predecessor must have a snapshot, and every holder must have a
+ * matching snapshot entry. A predecessor still OPEN is refused (lock or cancel
+ * it first). A CANCELLED predecessor carries nothing (owner policy pending).
+ * Idempotent per viewer (`carry:<from>:<user>`).
  */
 export function carryOverInto(
   db: Db,
@@ -474,6 +526,9 @@ export function carryOverInto(
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
     const target = getSeason(t, seasonId);
+    if (target.state !== 'OPEN') {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'carry-over needs an OPEN season');
+    }
     const prev = t
       .select()
       .from(giveawaySeasons)
@@ -481,37 +536,48 @@ export function carryOverInto(
         and(
           sql`${giveawaySeasons.id} <> ${seasonId}`,
           sql`${giveawaySeasons.opensAt} < ${target.opensAt}`,
-          inArray(giveawaySeasons.state, [...LOCKED_STATES]),
+          sql`${giveawaySeasons.state} <> 'DRAFT'`,
         ),
       )
-      .orderBy(desc(giveawaySeasons.opensAt))
+      .orderBy(desc(giveawaySeasons.opensAt), desc(giveawaySeasons.id))
       .get();
-    if (!prev) return { fromSeasonId: null, viewers: 0, tickets: 0 };
-    const snap = t
-      .select({ drawId: giveawaySnapshots.drawId })
-      .from(giveawaySnapshots)
-      .where(eq(giveawaySnapshots.seasonId, prev.id))
-      .get();
-    const counted = new Map<number, number>();
-    if (snap) {
-      for (const e of t
-        .select({ userId: giveawaySnapshotEntries.userId, weight: giveawaySnapshotEntries.weight })
-        .from(giveawaySnapshotEntries)
-        .where(eq(giveawaySnapshotEntries.drawId, snap.drawId))
-        .all()) {
-        counted.set(e.userId, e.weight);
-      }
+    if (!prev || prev.state === 'CANCELLED') {
+      return { fromSeasonId: prev?.id ?? null, viewers: 0, tickets: 0 };
     }
-    const capConfig = getActiveConfig(t, prev.closesAt);
-    let viewers = 0;
-    let tickets = 0;
-    for (const b of t
+    if (!LOCKED_STATES.includes(prev.state)) {
+      throw new DomainError(
+        'INVALID_STATE_TRANSITION',
+        'the previous season is still open: lock or cancel it first',
+      );
+    }
+    // better-sqlite3 uses one connection: the raw client runs inside this transaction.
+    const mismatches = reconcileSeasonTickets(db, prev.id);
+    if (mismatches.length > 0) {
+      throw new DomainError(
+        'INTEGRITY_ERROR',
+        'previous season ticket balances do not match the ledger; carry-over refused',
+        { mismatches: mismatches.slice(0, 20) },
+      );
+    }
+    const weights = snapshotWeights(t, prev.id);
+    if (!weights) {
+      throw new DomainError(
+        'INTEGRITY_ERROR',
+        'the previous season was locked without a draw snapshot; carry-over refused',
+      );
+    }
+    const holders = t
       .select({ userId: ticketBalances.userId, tickets: ticketBalances.tickets })
       .from(ticketBalances)
       .where(and(eq(ticketBalances.seasonId, prev.id), sql`${ticketBalances.tickets} > 0`))
-      .all()) {
-      const inDraw = snap ? (counted.get(b.userId) ?? 0) : drawTickets(capConfig, b.tickets);
-      const surplus = b.tickets - inDraw;
+      .all();
+    if (holders.length !== weights.size) {
+      throw new DomainError('INTEGRITY_ERROR', 'ticket balances do not match the draw snapshot');
+    }
+    let viewers = 0;
+    let tickets = 0;
+    for (const b of holders) {
+      const surplus = b.tickets - snapshotWeightFor(weights, b.userId, b.tickets);
       if (surplus <= 0) continue;
       const eventId = `carry:${prev.id}:${b.userId}`;
       if (ticketEventExists(t, [eventId])) continue;
@@ -547,7 +613,8 @@ export function openSeasonWithCarryOver(db: Db, seasonId: number, actor: string,
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
     const season = openSeason(t, seasonId, actor, at);
-    const carried = carryOverInto(t, seasonId, at);
+    // Outer handle: carry-over needs the raw client (nested = savepoint).
+    const carried = carryOverInto(db, seasonId, at);
     return { season, carried };
   });
 }
