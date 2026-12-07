@@ -279,7 +279,8 @@
     "saved": "Reglas guardadas (versión {{version}})",
     "paidFrozen": "Las ventajas de pago no se pueden cambiar: la temporada abierta ya tiene el sorteo comprometido.",
     "paidMidSeason": "Las ventajas ligadas a pagos solo pueden activarse entre temporadas, no con una temporada abierta.",
-    "drawCapFrozen": "El tope de tickets del sorteo no se puede cambiar: la temporada abierta ya tiene un sorteo comprometido. Cámbialo antes del compromiso o para la próxima temporada."
+    "drawCapFrozen": "El tope de tickets del sorteo no se puede cambiar: la temporada abierta ya tiene un sorteo comprometido. Cámbialo antes del compromiso o para la próxima temporada.",
+    "drawRateFrozen": "Los QP por ticket no se pueden cambiar: la temporada abierta ya tiene un sorteo comprometido y ese valor está publicado en su manifiesto. Cámbialo para la próxima temporada."
   },
   "errors": {
     "INVALID_ARGUMENT": "Datos no válidos",
@@ -303,7 +304,8 @@
     "CONFLICT": "Los datos cambiaron mientras confirmabas; vuelve a intentarlo",
     "RULES_FROZEN": "Las reglas de la temporada abierta no se pueden cambiar así",
     "RACE_NOT_READY": "Todavía no hay un sorteo finalizado para esta temporada",
-    "EARNING_PAUSED": "Esas ganancias están apagadas. Actívalas en el Centro de Mando. Las correcciones manuales sí se pueden hacer."
+    "EARNING_PAUSED": "Esas ganancias están apagadas. Actívalas en el Centro de Mando. Las correcciones manuales sí se pueden hacer.",
+    "DRAW_WINDOW_EXPIRED": "Han pasado las 24 h de reintentos de la baliza: el sorteo debe cancelarse públicamente según la política de fallo."
   },
   "common": {
     "confirm": "Confirmar",
@@ -338,7 +340,8 @@
       "paid": "Vas a ACTIVAR una ventaja ligada a pagos: pagar aumentará la probabilidad de ganar un premio real. Confirma solo si has revisado las normas de Twitch y la legislación aplicable."
     },
     "overlayRotate": "¿Crear una clave nueva para los overlays de OBS? Las URL actuales dejarán de funcionar y tendrás que volver a copiarlas en cada fuente de OBS.",
-    "raceSeekReveal": "Estás en la PRIMERA emisión de la carrera OFICIAL. Saltar al final revela al ganador en directo sin ver la carrera. Quedará en la auditoría. ¿Continuar?"
+    "raceSeekReveal": "Estás en la PRIMERA emisión de la carrera OFICIAL. Saltar al final revela al ganador en directo sin ver la carrera. Quedará en la auditoría. ¿Continuar?",
+    "giveawayCancelFailure": "¿Cancelar públicamente el sorteo según la política de fallo? Motivo: «{{note}}». Se revelará la semilla en un registro de cancelación que debes publicar en el chat, Discord y GitHub. No habrá otro sorteo con otra ronda ni otra semilla; todos los tickets pasan a la siguiente temporada."
   },
   "giveaway": {
     "title": "Sorteo mensual",
@@ -381,7 +384,29 @@
     "demoQuick": "Ensayo rápido (DEMO, ~4 min)",
     "demoHint": "Ensaya el protocolo completo con datos de demo y una baliza drand real.",
     "seconds": "{{s}} s",
-    "minutes": "{{m}} min {{s}} s"
+    "minutes": "{{m}} min {{s}} s",
+    "rules": "Reglas publicadas en el manifiesto: {{rate}} QP de sorteo por ticket · {{cap}}. No se pueden cambiar hasta que acabe el sorteo.",
+    "rulesCap": "cuentan como máximo {{cap}} tickets por espectador (el resto pasa al mes siguiente)",
+    "rulesNoCap": "sin tope: cuentan todos los tickets",
+    "rulesLegacy": "Este compromiso se generó con una versión anterior: el manifiesto no incluye las reglas.",
+    "retryUntil": "Si la baliza no responde, puedes reintentar con la misma ronda hasta el {{at}}. Después, el sorteo se cancela públicamente.",
+    "failureTitle": "Política de fallo del sorteo",
+    "failure": {
+      "publication_missed": "La ronda de la baliza ya es pública y las publicaciones no se confirmaron a tiempo. Este sorteo ya no puede hacerse.",
+      "beacon_unavailable": "Han pasado 24 h desde la ronda comprometida sin poder obtener la baliza verificada. Este sorteo ya no puede hacerse."
+    },
+    "failureHelp": "Según las reglas publicadas, se cancela públicamente: se revela la semilla, no se repite con otra ronda ni otra semilla y todos los tickets pasan a la siguiente temporada.",
+    "failureNote": "Motivo (se guarda en la auditoría)",
+    "cancelForFailure": "Cancelar el sorteo públicamente",
+    "cancelledTitle": "Sorteo cancelado · {{drawId}}",
+    "cancelledHelp": "Cancelado el {{at}}. Publica este registro en el chat, Discord y GitHub: cualquiera puede comprobar que la semilla corresponde al compromiso (SHA-256). Los tickets pasan a la siguiente temporada.",
+    "cancelledRecord": "Registro de cancelación (JSON)",
+    "cancelledChat": "QUANTUM RACE · {{drawId}} CANCELADO ({{reason}}) · semilla revelada: {{seed}} · compromiso SHA-256: {{commitment}} · tus tickets pasan a la próxima temporada",
+    "cancelReason": {
+      "beacon_unavailable": "baliza no disponible en 24 h",
+      "publication_missed": "publicación no confirmada a tiempo",
+      "operator": "cancelado por el organizador"
+    }
   },
   "race": {
     "title": "Director de Carrera",

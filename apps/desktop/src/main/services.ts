@@ -39,8 +39,12 @@ import {
 } from '@quantum-race/ticket-engine';
 import { demoPilots, seedDemoFleet, simulateTick } from '@quantum-race/simulator';
 import {
+  BEACON_RETRY_WINDOW_MS,
+  cancelDraw,
   cinematicSeedForEnvelope,
+  committedRules,
   confirmPublications,
+  lastCancellation,
   fetchVerifiedBeacon,
   finalizeDraw,
   getCommitment,
@@ -329,8 +333,21 @@ export const seasonOps = {
     return toSeasonDto(getSeason(db, id));
   },
   // Owner decision 2026-12-07: a cancelled season keeps all its tickets (QR-041).
-  cancel: (db: Db, id: number, reason: string, now: number) =>
-    toSeasonDto(cancelSeasonKeepingTickets(db, id, ADMIN, reason, now).season),
+  // A season whose draw was committed is cancelled publicly (QR-007): the
+  // cancellation record with the revealed seed is produced for publication.
+  cancel: (db: Db, vault: SeedVault, id: number, reason: string, now: number) => {
+    if (getCommitment(db, id) && !getOfficialResult(db, id)) {
+      cancelDraw(db, vault, {
+        seasonId: id,
+        reason: 'operator',
+        note: reason,
+        actor: ADMIN,
+        at: now,
+      });
+      return toSeasonDto(getSeason(db, id));
+    }
+    return toSeasonDto(cancelSeasonKeepingTickets(db, id, ADMIN, reason, now).season);
+  },
 };
 
 export function getStandings(db: Db, seasonId?: number): StandingsDto {
@@ -386,6 +403,8 @@ export interface RulesChangePlan {
   togglesPaidSwitch: boolean;
   /** True when the per-season draw cap changes (QR-041 review C2). */
   changesDrawCap: boolean;
+  /** True when the QP → ticket rate changes (published in the manifest, QR-007). */
+  changesQpPerTicket: boolean;
   /** The open season's draw is already committed (its manifest disclosed the switches). */
   openSeason: { id: number; name: string; drawCommitted: boolean } | null;
 }
@@ -443,6 +462,7 @@ export function planRulesChange(db: Db, raw: unknown, now: number): RulesChangeP
       next.tickets.loyaltyBonus.enabled !== current.tickets.loyaltyBonus.enabled ||
       next.quiz.subscriberShieldEnabled !== current.quiz.subscriberShieldEnabled,
     changesDrawCap: next.tickets.maxTicketsPerSeason !== current.tickets.maxTicketsPerSeason,
+    changesQpPerTicket: next.tickets.giveawayQpPerTicket !== current.tickets.giveawayQpPerTicket,
     openSeason: open
       ? { id: open.id, name: open.name, drawCommitted: getCommitment(db, open.id) !== null }
       : null,
@@ -463,6 +483,10 @@ export function assertRulesChangeAllowed(plan: RulesChangePlan): void {
     // The draw cap decides each viewer's weight: fixed once the draw is
     // committed, so it cannot be changed between cutoff and lock (QR-041 C2).
     throw new DomainError('RULES_FROZEN', 'DRAW_CAP_FROZEN', { seasonId: plan.openSeason.id });
+  }
+  if (plan.changesQpPerTicket && plan.openSeason?.drawCommitted) {
+    // Published in the committed manifest (QR-007): fixed until the draw ends.
+    throw new DomainError('RULES_FROZEN', 'DRAW_RATE_FROZEN', { seasonId: plan.openSeason.id });
   }
   if (plan.togglesPaidSwitch && plan.openSeason?.drawCommitted) {
     // Once a draw is committed, the disclosed payment-linked switches cannot
@@ -549,6 +573,17 @@ export function giveawayStatus(db: Db, now: number): GiveawayStatusDto {
         paidAdvantages: { loyaltyBonusTickets: boolean; quizShield: boolean };
       })
     : null;
+  const rules = c ? committedRules(c.manifestJson) : null;
+  const release = c ? Number(roundReleaseUnixMs(BigInt(c.targetRound))) : 0;
+  const failure: GiveawayStatusDto['failure'] =
+    !c || result || !season
+      ? null
+      : season.state === 'ENTRIES_LOCKED' && now >= release
+        ? 'publication_missed'
+        : season.state === 'DRAW_COMMITTED' && now > release + BEACON_RETRY_WINDOW_MS
+          ? 'beacon_unavailable'
+          : null;
+  const cancelled = lastCancellation(db);
   const winner = result
     ? (db
         .select({ n: users.displayName })
@@ -566,8 +601,16 @@ export function giveawayStatus(db: Db, now: number): GiveawayStatusDto {
             drawId: c.drawId,
             commitment: c.commitment,
             round: c.targetRound,
-            roundReleaseUnixMs: Number(roundReleaseUnixMs(BigInt(c.targetRound))),
+            roundReleaseUnixMs: release,
+            retryDeadlineUnixMs: release + BEACON_RETRY_WINDOW_MS,
             cutoffUnixMs: c.cutoffUnixMs,
+            rules: rules
+              ? {
+                  drawCap: rules.drawCap,
+                  giveawayQpPerTicket: rules.giveawayQpPerTicket,
+                  rulesHash: rules.rulesHash,
+                }
+              : null,
             manifestJson: c.manifestJson,
             manifestHash: c.manifestHash,
             paidAdvantages: manifest.paidAdvantages,
@@ -599,6 +642,8 @@ export function giveawayStatus(db: Db, now: number): GiveawayStatusDto {
           envelopeJson: result.envelopeJson,
         }
       : null,
+    failure,
+    lastCancellation: cancelled,
   };
 }
 
@@ -613,6 +658,15 @@ export const giveawayOps = {
     now: number,
   ) => {
     confirmPublications(db, { ...p, actor: ADMIN, at: now });
+    return giveawayStatus(db, now);
+  },
+  /** Public cancellation under the failure policy (reason decided from the state). */
+  cancelForFailure: (db: Db, vault: SeedVault, seasonId: number, note: string, now: number) => {
+    const status = giveawayStatus(db, now);
+    if (status.season?.id !== seasonId || !status.failure) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'the failure policy does not apply now');
+    }
+    cancelDraw(db, vault, { seasonId, reason: status.failure, note, actor: ADMIN, at: now });
     return giveawayStatus(db, now);
   },
   finalize: async (

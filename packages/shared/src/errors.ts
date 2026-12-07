@@ -22,7 +22,8 @@ export type DomainErrorCode =
   | 'CONFLICT'
   | 'RULES_FROZEN'
   | 'EARNING_PAUSED'
-  | 'RACE_NOT_READY';
+  | 'RACE_NOT_READY'
+  | 'DRAW_WINDOW_EXPIRED';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;

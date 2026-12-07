@@ -16,6 +16,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
   - presence is not watch time.
 - **Health rows** in the Command Center for the chat bot and presence.
 
+### Added — 2026-12-07 (QR-007)
+
+- **Rules in the public manifest.** The draw commitment now publishes the rules that change the odds: QP per ticket, the ticket cap, a fingerprint of the season rules text, the carry-over policy and the earning-switch policy. Cap and rate can't change afterwards.
+- **Beacon failure policy.**
+  - The committed round can be retried for 24 h. After that, or if the publications were not confirmed in time, the draw is cancelled publicly.
+  - The cancellation record reveals the seed, so anyone can check it against the commitment. There is no redraw, and every ticket moves to the next season.
+
 ### Fixed — 2026-12-07 (ChatGPT second review: chat, presence, coin)
 
 - **`!reclamar` is answered once per chat message.**

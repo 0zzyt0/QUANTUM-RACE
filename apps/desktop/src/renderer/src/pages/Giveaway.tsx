@@ -7,6 +7,7 @@ import {
   FlaskConical,
   KeyRound,
   Lock,
+  OctagonX,
   Radio,
   Send,
   ShieldCheck,
@@ -99,6 +100,7 @@ export function Giveaway() {
   const [manifestUrl, setManifestUrl] = useState('');
   const [snapshotUrl, setSnapshotUrl] = useState('');
   const [busy, setBusy] = useState(false);
+  const [failureNote, setFailureNote] = useState('');
 
   if (!st) return <p className="text-ink-faint">{t('app.loading')}</p>;
   const s = st.season;
@@ -125,14 +127,21 @@ export function Giveaway() {
       </button>
     ) : null;
 
+  const lc = st.lastCancellation;
+  const cancelledPanel =
+    lc && now - lc.at < 30 * 86_400_000 ? <CancelledDraw cancellation={lc} /> : null;
+
   if (!s || s.state === 'CANCELLED') {
     return (
-      <Panel title={t('giveaway.title')} subtitle={t('giveaway.intro')} action={demoButton}>
-        <p className="text-[13px] text-ink-dim">{t('giveaway.noSeason')}</p>
-        {st.mode === 'demo' && (
-          <p className="mt-2 text-[12px] text-ink-faint">{t('giveaway.demoHint')}</p>
-        )}
-      </Panel>
+      <div className="mx-auto grid max-w-5xl gap-5">
+        <Panel title={t('giveaway.title')} subtitle={t('giveaway.intro')} action={demoButton}>
+          <p className="text-[13px] text-ink-dim">{t('giveaway.noSeason')}</p>
+          {st.mode === 'demo' && (
+            <p className="mt-2 text-[12px] text-ink-faint">{t('giveaway.demoHint')}</p>
+          )}
+        </Panel>
+        {cancelledPanel}
+      </div>
     );
   }
 
@@ -174,12 +183,42 @@ export function Giveaway() {
           <span>{t('giveaway.cutoff', { at: dateTime(s.closesAt) })}</span>
           {s.prizeSummary && <span className="text-warn">{s.prizeSummary}</span>}
         </div>
-        {tooLate && (
+        {tooLate && !st.failure && (
           <p className="mt-3 rounded border border-crit/50 bg-crit/10 px-3 py-2 text-[13px] text-crit">
             {t('giveaway.tooLate')}
           </p>
         )}
       </Panel>
+
+      {st.failure && (
+        <Panel title={t('giveaway.failureTitle')} className="border-crit/50">
+          <p className="text-[13px] text-crit">{t(`giveaway.failure.${st.failure}`)}</p>
+          <p className="mt-2 text-[12.5px] text-ink-dim">{t('giveaway.failureHelp')}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <input
+              className="qr-input min-w-[260px] flex-1"
+              placeholder={t('giveaway.failureNote')}
+              value={failureNote}
+              maxLength={500}
+              onChange={(e) => setFailureNote(e.target.value)}
+            />
+            <button
+              type="button"
+              className="qr-btn qr-btn-danger"
+              disabled={busy || failureNote.trim().length < 3}
+              onClick={() =>
+                run(() =>
+                  act('giveaway.cancelForFailure', { seasonId: s.id, note: failureNote.trim() }),
+                )
+              }
+            >
+              <OctagonX size={16} /> {t('giveaway.cancelForFailure')}
+            </button>
+          </div>
+        </Panel>
+      )}
+
+      {cancelledPanel}
 
       <Step
         n={1}
@@ -209,6 +248,16 @@ export function Giveaway() {
                 #{c.round} · {t('giveaway.roundAt', { at: dateTime(c.roundReleaseUnixMs) })}
               </span>
             </div>
+            <p className="mt-2 text-[12.5px] text-ink-dim">
+              {c.rules
+                ? t('giveaway.rules', {
+                    rate: num(Number(c.rules.giveawayQpPerTicket)),
+                    cap: c.rules.drawCap
+                      ? t('giveaway.rulesCap', { cap: c.rules.drawCap })
+                      : t('giveaway.rulesNoCap'),
+                  })
+                : t('giveaway.rulesLegacy')}
+            </p>
             <p className={`mt-2 text-[12.5px] ${paid.length ? 'text-warn' : 'text-ink-faint'}`}>
               {paid.length
                 ? t('giveaway.paidOn', { list: paid.join(', ') })
@@ -337,14 +386,23 @@ export function Giveaway() {
               {t('giveaway.waitRound', { in: wait(release - now) })}
             </p>
           ) : (
-            <button
-              type="button"
-              className="qr-btn"
-              disabled={busy || !published}
-              onClick={() => run(() => act('giveaway.finalize', { seasonId: s.id }))}
-            >
-              <ShieldCheck size={16} /> {t('giveaway.finalize')}
-            </button>
+            <div className="grid gap-2">
+              <div>
+                <button
+                  type="button"
+                  className="qr-btn"
+                  disabled={busy || !published || st.failure !== null}
+                  onClick={() => run(() => act('giveaway.finalize', { seasonId: s.id }))}
+                >
+                  <ShieldCheck size={16} /> {t('giveaway.finalize')}
+                </button>
+              </div>
+              {published && c && (
+                <p className="text-[12px] text-ink-faint">
+                  {t('giveaway.retryUntil', { at: dateTime(c.retryDeadlineUnixMs) })}
+                </p>
+              )}
+            </div>
           )
         ) : (
           <>
@@ -378,5 +436,38 @@ export function Giveaway() {
         )}
       </Step>
     </div>
+  );
+}
+
+/** Public record of a cancelled draw (seed revealed), ready to publish. */
+function CancelledDraw({
+  cancellation,
+}: {
+  cancellation: NonNullable<GiveawayStatusDto['lastCancellation']>;
+}) {
+  const { t } = useTranslation();
+  const rec = JSON.parse(cancellation.recordJson) as {
+    drawId: string;
+    commitment: string;
+    seed: string;
+  };
+  const chat = t('giveaway.cancelledChat', {
+    drawId: rec.drawId,
+    reason: t(`giveaway.cancelReason.${cancellation.reason}`),
+    seed: rec.seed,
+    commitment: rec.commitment,
+  });
+  return (
+    <Panel title={t('giveaway.cancelledTitle', { drawId: rec.drawId })}>
+      <p className="text-[12.5px] text-ink-dim">
+        {t('giveaway.cancelledHelp', { at: dateTime(cancellation.at) })}
+      </p>
+      <CopyBox label={t('giveaway.chatText')} text={chat} rows={2} />
+      <CopyBox
+        label={t('giveaway.cancelledRecord')}
+        text={JSON.stringify(JSON.parse(cancellation.recordJson), null, 2)}
+        rows={8}
+      />
+    </Panel>
   );
 }
