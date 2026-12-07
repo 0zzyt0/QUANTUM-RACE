@@ -365,7 +365,14 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'overlay.info': () => overlay().info(),
   'overlay.rotateToken': () => overlay().rotateToken(),
   'nova.get': () => nova().info(),
-  'nova.save': (p: { settings: NovaSettingsDto }) => nova().save(p.settings),
+  'nova.save': async (p: { settings: NovaSettingsDto }) => {
+    // Changing where the pairing key is sent needs a trusted confirmation (QR-038).
+    const from = nova().info().settings.port;
+    if (p.settings.port !== from) {
+      await confirmMessage(tr('nova.confirmPort', { from, to: p.settings.port }));
+    }
+    return nova().save(p.settings);
+  },
   'nova.setKey': (p: { key: string }) => nova().setKey(p.key),
   'nova.clearKey': () => nova().clearKey(),
   'nova.test': () => nova().test(novaTr(nova().info().settings.lang, 'nova.testLine')),
@@ -532,7 +539,10 @@ app.whenReady().then(async () => {
     dataDir,
     overlayRuntime.hub,
     {
-      available: () => safeStorage.isEncryptionAvailable(),
+      // Same rule as the Twitch vault: no Linux basic_text "encryption".
+      available: () =>
+        safeStorage.isEncryptionAvailable() &&
+        (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'),
       seal: (k) => safeStorage.encryptString(k).toString('base64'),
       unseal: (s) => safeStorage.decryptString(Buffer.from(s, 'base64')),
     },

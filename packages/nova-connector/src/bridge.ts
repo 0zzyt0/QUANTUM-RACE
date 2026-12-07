@@ -18,6 +18,8 @@ export const NOVA_DEFAULT_PORT = 2957;
 export const NOVA_MAX_TEXT = 400;
 export const NOVA_ID_RE = /^[A-Za-z0-9_.:-]{1,64}$/;
 export const NOVA_KIND_RE = /^[a-z0-9_]{1,32}$/;
+const MAX_RESPONSE_BYTES = 8192;
+const VERSION_RE = /^[\x20-\x7E]{1,32}$/;
 
 export type SayOutcome =
   | 'queued' // 202: NOVA will say it
@@ -66,6 +68,10 @@ export class NovaBridgeClient implements NovaClient {
       throw new Error('invalid NOVA port');
   }
 
+  /**
+   * One request with a HARD overall deadline (connect + send + full response),
+   * not just a socket idle timeout, and a bounded response (8 KiB).
+   */
   private call(
     method: 'GET' | 'POST',
     path: string,
@@ -73,6 +79,13 @@ export class NovaBridgeClient implements NovaClient {
   ): Promise<{ code: number; json: Record<string, unknown> }> {
     const payload = body === undefined ? undefined : Buffer.from(JSON.stringify(body), 'utf8');
     return new Promise((resolve, reject) => {
+      let settled = false;
+      const finish = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(deadline);
+        fn();
+      };
       const req = request(
         {
           host: '127.0.0.1',
@@ -93,21 +106,36 @@ export class NovaBridgeClient implements NovaClient {
           let size = 0;
           res.on('data', (c: Buffer) => {
             size += c.length;
-            if (size <= 8192) chunks.push(c);
-          });
-          res.on('end', () => {
-            let json: Record<string, unknown> = {};
-            try {
-              json = JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<string, unknown>;
-            } catch {
-              /* non-JSON answer */
+            if (size > MAX_RESPONSE_BYTES) {
+              req.destroy();
+              finish(() => reject(new Error('response too large')));
+              return;
             }
-            resolve({ code: res.statusCode ?? 0, json });
+            chunks.push(c);
           });
+          res.on('end', () =>
+            finish(() => {
+              let json: Record<string, unknown> = {};
+              try {
+                const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+                if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                  json = parsed as Record<string, unknown>;
+                }
+              } catch {
+                /* non-JSON answer */
+              }
+              resolve({ code: res.statusCode ?? 0, json });
+            }),
+          );
+          res.on('error', (e) => finish(() => reject(e)));
         },
       );
+      const deadline = setTimeout(() => {
+        req.destroy();
+        finish(() => reject(new Error('deadline')));
+      }, this.timeoutMs);
       req.on('timeout', () => req.destroy(new Error('timeout')));
-      req.on('error', reject);
+      req.on('error', (e) => finish(() => reject(e)));
       if (payload) req.write(payload);
       req.end();
     });
@@ -120,7 +148,10 @@ export class NovaBridgeClient implements NovaClient {
         return {
           ok: true,
           outcome: 'queued',
-          version: typeof json.version === 'string' ? json.version : undefined,
+          version:
+            typeof json.version === 'string' && VERSION_RE.test(json.version)
+              ? json.version
+              : undefined,
           speaking: json.hablando === true,
         };
       }

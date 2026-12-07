@@ -275,6 +275,7 @@ export function Nova() {
             </button>
             {dirty && <span className="text-[12px] text-warn">{t('nova.unsaved')}</span>}
           </div>
+          <p className="mt-2 text-[11.5px] text-ink-faint">{t('nova.interruptHelp')}</p>
           <p className="mt-3 text-[11.5px] text-ink-faint">{t('nova.volumeNote')}</p>
         </Panel>
 
@@ -287,7 +288,7 @@ export function Nova() {
           <div className="mt-4 text-[12px]">
             {info.keySet ? (
               <span className={info.keyProtected ? 'text-ok' : 'text-warn'}>
-                {info.keyProtected ? t('nova.keyProtected') : t('nova.keyPlain')}
+                {info.keyProtected ? t('nova.keyProtected') : t('nova.keySession')}
               </span>
             ) : (
               <span className="text-ink-faint">{t('nova.noKey')}</span>

@@ -4,7 +4,7 @@
  * HUD scope only, and lines go to 127.0.0.1 with the key.
  */
 import { createServer, type Server } from 'node:http';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -96,11 +96,33 @@ describe('QR-018 desktop NOVA runtime', () => {
     expect(again.info().settings.lang).toBe('es');
   });
 
-  it('without OS encryption the key is flagged as unprotected (still never returned)', async () => {
-    const { rt } = setup(false);
+  it('without secure storage the key is session-only and never written (QR-038)', async () => {
+    const { dir, rt } = setup(false);
     const info = await rt.setKey(KEY);
-    expect(info.keyProtected).toBe(false);
+    expect(info).toMatchObject({ keySet: true, keyProtected: false, keySessionOnly: true });
     expect(JSON.stringify(info)).not.toContain(KEY);
+    expect(readFileSync(join(dir, 'nova.json'), 'utf8')).not.toContain(KEY);
+    // After a restart the key is gone: it has to be pasted again.
+    const again = new NovaRuntime(dir, new SessionHub({}), sealer(false), 'es');
+    expect(again.info().keySet).toBe(false);
+  });
+
+  it('a plain-text key left by an older build is sealed or removed on load', async () => {
+    for (const secure of [true, false]) {
+      const dir = mkdtempSync(join(tmpdir(), 'qr-nova-old-'));
+      cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+      writeFileSync(
+        join(dir, 'nova.json'),
+        JSON.stringify({ settings: DEFAULT_NOVA_SETTINGS, key: `plain:${KEY}` }),
+      );
+      const rt = new NovaRuntime(dir, new SessionHub({}), sealer(secure), 'es');
+      expect(readFileSync(join(dir, 'nova.json'), 'utf8')).not.toContain(KEY);
+      expect(rt.info()).toMatchObject({
+        keySet: true,
+        keyProtected: secure,
+        keySessionOnly: !secure,
+      });
+    }
   });
 
   it('«Probar voz» reaches NOVA on 127.0.0.1 with the key; without a key nothing is sent', async () => {

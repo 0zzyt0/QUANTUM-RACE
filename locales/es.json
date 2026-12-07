@@ -522,7 +522,7 @@
     },
     "version": "NOVA {{v}}",
     "counts": "{{sent}} frases enviadas · {{dropped}} descartadas",
-    "lastLine": "Última frase:",
+    "lastLine": "Última frase entregada a NOVA:",
     "privacy": "NOVA solo recibe eventos públicos cuando ya han ocurrido en la carrera (nombre visible, tickets y fase). Nunca el plan, la semilla, el fichero de verificación, los ID de Twitch ni las claves de OBS. El ganador solo se anuncia cuando cruza la puerta.",
     "voice": "Comentarios",
     "enabled": "Activar comentarista",
@@ -545,7 +545,7 @@
     "delay": "Retardo de la voz: {{s}} s",
     "delayHelp": "Úsalo si el directo lleva retardo, para que la voz no se adelante a la imagen.",
     "muted": "Silenciar (no enviar frases)",
-    "interrupt": "Cortar a NOVA para anunciar al ganador",
+    "interrupt": "Permitir cortar a NOVA (justo antes del ganador y al pausar)",
     "commentDemo": "Comentar demos y ensayos",
     "commentReplay": "Comentar repeticiones",
     "customTitle": "Frases propias",
@@ -578,7 +578,6 @@
       "3": "Pulsa «Probar voz»: NOVA debería decir la frase de prueba."
     },
     "keyProtected": "Clave guardada y cifrada por el sistema.",
-    "keyPlain": "Clave guardada sin cifrar (el sistema no ofrece cifrado). Solo tu usuario puede leer el archivo.",
     "noKey": "Sin clave: NOVA no recibirá nada.",
     "key": "Clave del puente",
     "saveKey": "Guardar clave",
@@ -595,7 +594,10 @@
       "rejected": "NOVA rechazó la frase",
       "offline": "NOVA no responde en ese puerto",
       "error": "Error del puente de NOVA"
-    }
+    },
+    "confirmPort": "¿Enviar la clave de NOVA al puerto {{to}} de este PC (antes {{from}})? Comprueba que ese puerto es el puente de NOVA.",
+    "keySession": "Este equipo no ofrece almacenamiento seguro: la clave solo se guarda en memoria hasta cerrar la app. Habrá que pegarla de nuevo.",
+    "interruptHelp": "«Callar» corta todo lo que NOVA esté diciendo, también lo que no tenga que ver con la carrera. Por eso viene apagado."
   },
   "twitch": {
     "title": "Centro de conexión Twitch",

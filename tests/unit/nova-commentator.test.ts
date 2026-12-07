@@ -135,17 +135,18 @@ describe('QR-018 commentator: what NOVA hears', () => {
   });
 
   it('the winner outranks and clears obsolete chatter, and can interrupt NOVA', async () => {
-    const { nova, ev, run, c } = rig();
+    const { nova, ev, run, c } = rig({ interruptForWinner: true });
     ev('overtake', { displayName: 'A' });
     await run(400);
     ev('shield_damage', { displayName: 'B' });
     ev('engine_failure', { displayName: 'C' });
     ev('winner_revealed', { displayName: 'Winner_1', tickets: 1, total: 94 });
     expect(c.pending().map((p) => p.event)).toEqual(['winner_revealed']);
-    expect(nova.silenced).toBe(1);
+    // QR-038: «callar» goes out right before the winner line, not on arrival.
+    expect(nova.silenced).toBe(0);
     ev('impossible_jump', { displayName: 'Winner_1' });
-    expect(nova.silenced).toBe(1); // one interruption per reveal, not one per line
     await run(400);
+    expect(nova.silenced).toBe(1); // one interruption per reveal, not one per line
     await run(4_000);
     const kinds = nova.said.map((l) => l.kind);
     expect(kinds.indexOf('winner_revealed')).toBeLessThan(kinds.indexOf('impossible_jump'));
@@ -164,7 +165,7 @@ describe('QR-018 commentator: what NOVA hears', () => {
   });
 
   it('pause, seek, restart and unload drop queued lines; pause silences NOVA', async () => {
-    const { nova, ev, run, c } = rig({ frequency: 'low' });
+    const { nova, ev, run, c } = rig({ frequency: 'low', interruptForWinner: true });
     ev('storm_critical', { n: 9 });
     await run(400);
     ev('finalists', { n: 5 });
@@ -240,6 +241,71 @@ describe('QR-018 commentator: what NOVA hears', () => {
     ev('impossible_jump', { displayName: 'W' });
     await run(5_000);
     expect(c.status.connection).toBe('unauthorized');
+  });
+});
+
+describe('QR-038 hardening', () => {
+  it('by default never cuts NOVA (no «callar» on pause or winner)', async () => {
+    const { nova, ev, run, c } = rig();
+    ev('overtake', { displayName: 'A' });
+    await run(400);
+    ev('winner_revealed', { displayName: 'W', tickets: 1, total: 9 });
+    await run(400);
+    c.handle({
+      type: 'session',
+      sessionId: 's1',
+      version: 2,
+      status: 'paused',
+      meta: META,
+    } as never);
+    expect(nova.silenced).toBe(0);
+    expect(nova.said.map((l) => l.kind)).toEqual(['overtake', 'winner_revealed']);
+  });
+
+  it('the opt-in «callar» honours the broadcast delay and precedes the winner line', async () => {
+    const order: string[] = [];
+    const { nova, ev, run } = rig({ interruptForWinner: true, delayMs: 3_000 });
+    const say = nova.say.bind(nova);
+    nova.say = async (l) => (order.push(`say:${l.kind}`), say(l));
+    nova.silence = async () => (order.push('callar'), 'queued' as const);
+    ev('overtake', { displayName: 'A' });
+    await run(3_200);
+    ev('winner_revealed', { displayName: 'W', tickets: 1, total: 9 });
+    await run(2_800);
+    expect(order).toEqual(['say:overtake']); // nothing cut before the delayed moment
+    await run(400);
+    expect(order).toEqual(['say:overtake', 'callar', 'say:winner_revealed']);
+  });
+
+  it('owner «Callar» and mute drop everything pending, the winner line included', async () => {
+    const a = rig({ delayMs: 5_000 });
+    a.ev('winner_revealed', { displayName: 'W', tickets: 1, total: 9 });
+    await a.c.callSilence();
+    expect(a.c.pending()).toHaveLength(0);
+    await a.run(10_000);
+    expect(a.nova.said).toHaveLength(0);
+    const b = rig({ delayMs: 5_000 });
+    b.ev('winner_revealed', { displayName: 'W', tickets: 1, total: 9 });
+    b.c.updateSettings({ ...DEFAULT_NOVA_SETTINGS, enabled: true, muted: true });
+    expect(b.c.pending()).toHaveLength(0);
+  });
+
+  it('a late reply from before a reset cannot resurrect the ended queue', async () => {
+    const { nova, ev, c } = rig();
+    let release!: (o: SayOutcome) => void;
+    nova.say = () => new Promise<SayOutcome>((r) => (release = r));
+    ev('winner_revealed', { displayName: 'W', tickets: 1, total: 9 });
+    const sending = c.tick(); // in flight
+    c.handle({
+      type: 'session',
+      sessionId: 's1',
+      version: 2,
+      status: 'playing',
+      meta: { ...META, run: 2 },
+    } as never); // restart: new run
+    release('rate_limited'); // NOVA answers «retry later» for the OLD run
+    await sending;
+    expect(c.pending()).toHaveLength(0);
   });
 });
 
