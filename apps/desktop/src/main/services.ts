@@ -32,7 +32,7 @@ import {
   formatProbability,
   getOpenSeason,
   monthlySeasonWindow,
-  openSeason,
+  openSeasonWithCarryOver,
   seasonStandings,
   getSeason,
 } from '@quantum-race/ticket-engine';
@@ -102,7 +102,7 @@ export function getDashboard(db: Db, now: number): DashboardDto {
   const c = db.$client;
   const count = (q: string) => (c.prepare(q).get() as { n: number }).n;
   const season = resolveSeason(db);
-  const st = season ? seasonStandings(db, season.id) : { standings: [], totalTickets: 0 };
+  const st = season ? seasonStandings(db, season.id, config) : { standings: [], totalTickets: 0 };
 
   const tiers = c
     .prepare(
@@ -204,7 +204,7 @@ export function getDashboard(db: Db, now: number): DashboardDto {
       login: s.login,
       displayName: s.displayName,
       tickets: s.tickets,
-      probability: formatProbability(s.tickets, st.totalTickets),
+      probability: formatProbability(s.drawTickets, st.totalTickets),
     })),
     latestSubs,
     latestGifts,
@@ -320,7 +320,8 @@ export function createMonthly(db: Db, prizeSummary: string | undefined, now: num
 }
 
 export const seasonOps = {
-  open: (db: Db, id: number, now: number) => toSeasonDto(openSeason(db, id, ADMIN, now)),
+  open: (db: Db, id: number, now: number) =>
+    toSeasonDto(openSeasonWithCarryOver(db, id, ADMIN, now).season),
   // Official lock = reconcile + freeze + immutable draw snapshot (requires the precommitment).
   lock: (db: Db, id: number, now: number) => {
     lockWithSnapshot(db, { seasonId: id, actor: ADMIN, at: now });
@@ -333,13 +334,14 @@ export const seasonOps = {
 export function getStandings(db: Db, seasonId?: number): StandingsDto {
   const season = seasonId ? getSeason(db, seasonId) : resolveSeason(db);
   if (!season) return { season: null, totalTickets: 0, rows: [] };
-  const st = seasonStandings(db, season.id);
+  // Probabilities use the tickets that count in the draw (cap, QR-041).
+  const st = seasonStandings(db, season.id, getActiveConfig(db, Date.now()));
   return {
     season: toSeasonDto(season),
     totalTickets: st.totalTickets,
     rows: st.standings.map((s) => ({
       ...s,
-      probability: formatProbability(s.tickets, st.totalTickets, 3),
+      probability: formatProbability(s.drawTickets, st.totalTickets, 3),
     })),
   };
 }
@@ -640,7 +642,7 @@ export function demoQuickSeason(db: Db, now: number) {
     actor: ADMIN,
     at: now,
   });
-  openSeason(db, s.id, ADMIN, now);
+  openSeasonWithCarryOver(db, s.id, ADMIN, now);
   seedDemoFleet(db, {
     size: 50,
     distribution: 'realistic',
@@ -714,9 +716,9 @@ export function demoRaceInput(
   const season = resolveSeason(db);
   let participants: RaceStartDto['input']['participants'] = [];
   if (p.source === 'season' && season) {
-    participants = seasonStandings(db, season.id)
-      .standings.filter((s) => s.tickets > 0)
-      .map((s) => ({ name: s.login, displayName: s.displayName, weight: s.tickets }));
+    participants = seasonStandings(db, season.id, getActiveConfig(db, Date.now()))
+      .standings.filter((s) => s.drawTickets > 0)
+      .map((s) => ({ name: s.login, displayName: s.displayName, weight: s.drawTickets }));
   }
   if (participants.length < 2) {
     participants = demoPilots(p.seed ?? randomInt(0, 0x7fffffff), p.size);

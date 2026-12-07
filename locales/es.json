@@ -227,7 +227,7 @@
     "dataModeHelp": "Producción y demo usan archivos de base de datos distintos.",
     "economy": "Reglas de la economía",
     "ticketRate": "QP de sorteo por ticket",
-    "maxTickets": "Máximo de tickets por temporada (vacío = sin límite)",
+    "maxTickets": "Tope de tickets que cuentan en el sorteo del mes (vacío = sin tope). Se entregan siempre todos; lo que pase del tope se traslada al mes siguiente.",
     "paidTitle": "Ventajas ligadas a pagos",
     "paidWarning": "Estas opciones hacen que pagar (suscripciones, subs regaladas) aumente la probabilidad de ganar un premio real. En España un sorteo promocional solo está libre de autorización si la participación es gratuita. Antes de activarlas revisa las normas de Twitch y la legislación aplicable. Cada cambio queda auditado.",
     "loyaltyBonus": "Permitir canjear QP de lealtad por tickets extra",

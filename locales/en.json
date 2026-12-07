@@ -227,7 +227,7 @@
     "dataModeHelp": "Production and demo use different database files.",
     "economy": "Economy rules",
     "ticketRate": "Giveaway QP per ticket",
-    "maxTickets": "Max tickets per season (empty = unlimited)",
+    "maxTickets": "Tickets that count in the month's draw (empty = no cap). All tickets are always delivered; anything above the cap moves to the next month.",
     "paidTitle": "Payment-linked advantages",
     "paidWarning": "These options let payments (subscriptions, gifted subs) increase the chance of winning a real prize. In Spain a promotional draw is only exempt from authorization when participation is free. Review Twitch rules and applicable law before enabling them. Every change is audited.",
     "loyaltyBonus": "Allow redeeming loyalty QP for extra tickets",
