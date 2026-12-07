@@ -25,16 +25,16 @@
   box-shadow:
     0 0 32px #d8a73555,
     0 0 2px 1px #e6bb58;
-  background-color: #ac7423;
-  background-image: url('../assets/coins/coin-faces.jpg');
+  /* Owner-designed 512 px transparent faces: UEE = heads (Cara), Vanduul = tails (Cruz). */
+  background-image: url('../assets/coins/coin-uee.png');
   background-repeat: no-repeat;
-  background-size: 200% 100%;
-  background-position: left center;
+  background-size: contain;
+  background-position: center;
   backface-visibility: hidden;
 }
 .qr-coin-face.qr-coin-tails {
   transform: rotateY(180deg);
-  background-position: right center;
+  background-image: url('../assets/coins/coin-vanduul.png');
 }
 @keyframes qr-coin-flip {
   from {

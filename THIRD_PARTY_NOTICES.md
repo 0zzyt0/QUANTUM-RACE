@@ -33,4 +33,6 @@ QUANTUM RACE is MIT-licensed. It bundles or depends on the following third-party
 
 ## Graphics, audio and 3D assets
 
-No image, model or audio files are bundled. Race ships, asteroids, the sun, the storm and the jump gate are generated at runtime from original code and GLSL shaders written for this project. The QUANTUM RACE logo is an original work of this project. Star Citizen™ and related names are trademarks of Cloud Imperium Rights LLC; no Star Citizen assets are included, and this project is not affiliated with or endorsed by Cloud Imperium Games.
+- **Coin faces** (`apps/desktop/src/renderer/src/assets/coins/coin-uee.png`, `coin-vanduul.png`, 512×512): original artwork designed by the project owner (0zzyt0), who holds the rights and approved them for QUANTUM RACE (2026-12-07). They are fan-made depictions of the Star Citizen UEE and Vanduul factions and contain no Star Citizen game assets.
+
+No other image, model or audio files are bundled. Race ships, asteroids, the sun, the storm and the jump gate are generated at runtime from original code and GLSL shaders written for this project. The QUANTUM RACE logo is an original work of this project. Star Citizen™ and related names are trademarks of Cloud Imperium Rights LLC; no Star Citizen assets are included, and this project is not affiliated with or endorsed by Cloud Imperium Games.
