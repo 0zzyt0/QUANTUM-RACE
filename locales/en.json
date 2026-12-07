@@ -42,6 +42,30 @@
     "mode": {
       "production": "PRODUCTION",
       "demo": "DEMO"
+    },
+    "twitch": {
+      "label": "Twitch status",
+      "unknown": "Twitch: status unknown",
+      "bot": "bot",
+      "errorHint": "Error: {{code}}",
+      "role": {
+        "connected": "✓",
+        "pending": "awaiting code",
+        "disconnected": "not connected",
+        "unavailable": "unavailable"
+      },
+      "events": {
+        "off": "Events: off",
+        "connecting": "Events: connecting…",
+        "connected": "Events: connected",
+        "reconnecting": "Events: reconnecting…",
+        "error": "Events: error"
+      },
+      "stream": {
+        "unknown": "Live: ?",
+        "online": "LIVE",
+        "offline": "Offline"
+      }
     }
   },
   "dashboard": {
@@ -630,7 +654,7 @@
     "cancel": "Cancel",
     "connect": "Connect",
     "disconnect": "Disconnect",
-    "previewWarning": "Authorization preview only. EventSub, chat, stream status and automatic rewards are not active yet. Do not use for official draws. If remote revocation fails, remove the application in Twitch connection settings.",
+    "previewWarning": "Preview. With the streamer account connected and the real database open, the app receives live: stream start and end, subscriptions, subscription end and gifted subscriptions (loyalty QP, if the QP switch is on). Each event is stored once and never paid twice. Chat, commands and presence are not active yet. Do not use for official giveaways. If remote revocation fails, remove the application from your Twitch connection settings.",
     "confirmConfig": "Save Client ID {{clientId}} and bot {{bot}}? Only channel 0zzyt0 and this separate account will be accepted.",
     "confirm": {
       "start": "Start Twitch authorization for {{role}}?",

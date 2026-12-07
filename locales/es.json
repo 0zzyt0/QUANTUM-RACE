@@ -42,6 +42,30 @@
     "mode": {
       "production": "PRODUCCIÓN",
       "demo": "DEMO"
+    },
+    "twitch": {
+      "label": "Estado de Twitch",
+      "unknown": "Twitch: estado desconocido",
+      "bot": "bot",
+      "errorHint": "Error: {{code}}",
+      "role": {
+        "connected": "✓",
+        "pending": "esperando código",
+        "disconnected": "sin conectar",
+        "unavailable": "no disponible"
+      },
+      "events": {
+        "off": "Eventos: apagados",
+        "connecting": "Eventos: conectando…",
+        "connected": "Eventos: conectados",
+        "reconnecting": "Eventos: reconectando…",
+        "error": "Eventos: error"
+      },
+      "stream": {
+        "unknown": "Directo: ?",
+        "online": "EN DIRECTO",
+        "offline": "Offline"
+      }
     }
   },
   "dashboard": {
@@ -630,7 +654,7 @@
     "cancel": "Cancelar",
     "connect": "Conectar",
     "disconnect": "Desconectar",
-    "previewWarning": "Vista previa de autorización únicamente. EventSub, chat, estado del directo y recompensas automáticas todavía no están activos. No usar para sorteos oficiales. Si la revocación remota falla, elimina la aplicación desde los ajustes de conexiones de Twitch.",
+    "previewWarning": "Vista previa. Con la cuenta del streamer conectada y la base de datos real abierta, la app recibe en directo: inicio y fin del directo, suscripciones, fin de suscripción y suscripciones regaladas (QP de lealtad, si el interruptor de QP está encendido). Cada evento se guarda una sola vez y nunca se paga dos veces. El chat, los comandos y la presencia todavía no están activos. No usar para sorteos oficiales. Si la revocación remota falla, elimina la aplicación desde los ajustes de conexiones de Twitch.",
     "confirmConfig": "¿Guardar Client ID {{clientId}} y bot {{bot}}? Solo se aceptará el canal 0zzyt0 y esta cuenta separada.",
     "confirm": {
       "start": "¿Iniciar autorización de Twitch para {{role}}?",

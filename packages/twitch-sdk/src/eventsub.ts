@@ -70,6 +70,18 @@ function opaque(v: unknown): string {
   return value;
 }
 
+/** Twitch login (lower case) — needed to create a viewer on first sight (QR-036). */
+function login(v: unknown): string {
+  const value = str(v, 25);
+  if (!/^[a-z0-9_]{1,25}$/.test(value)) throw new Error('invalid Twitch login');
+  return value;
+}
+
+/** Display names are untrusted text: bounded here, sanitised again by the economy. */
+function displayName(v: unknown): string {
+  return str(v, 100);
+}
+
 function bool(v: unknown): boolean {
   if (typeof v !== 'boolean') throw new Error('invalid boolean');
   return v;
@@ -110,16 +122,38 @@ export function reconnectUrl(v: unknown): string {
 export type Notification =
   | { type: 'stream.online'; startedAt: number; streamId: string }
   | { type: 'stream.offline' }
-  | { type: 'channel.subscribe'; userId: string; tier: ReturnType<typeof tier>; isGift: boolean }
-  | { type: 'channel.subscription.end'; userId: string; tier: ReturnType<typeof tier> }
+  | {
+      type: 'channel.subscribe';
+      userId: string;
+      login: string;
+      displayName: string;
+      tier: ReturnType<typeof tier>;
+      isGift: boolean;
+    }
+  | {
+      type: 'channel.subscription.end';
+      userId: string;
+      login: string;
+      displayName: string;
+      tier: ReturnType<typeof tier>;
+    }
   | {
       type: 'channel.subscription.gift';
       userId: string | null;
+      /** Null for anonymous gifts: never identify the anonymous purchaser. */
+      user: { login: string; displayName: string } | null;
       tier: ReturnType<typeof tier>;
       quantity: number;
       anonymous: boolean;
     }
-  | { type: 'channel.chat.message'; userId: string; chatId: string; text: string };
+  | {
+      type: 'channel.chat.message';
+      userId: string;
+      login: string;
+      displayName: string;
+      chatId: string;
+      text: string;
+    };
 
 export type Frame =
   | { kind: 'welcome'; sessionId: string; keepaliveMs: number }
@@ -144,11 +178,19 @@ function notification(type: EventType, event: Record<string, unknown>): Notifica
       return {
         type,
         userId: id(event.user_id),
+        login: login(event.user_login),
+        displayName: displayName(event.user_name),
         tier: tier(event.tier),
         isGift: bool(event.is_gift),
       };
     case 'channel.subscription.end':
-      return { type, userId: id(event.user_id), tier: tier(event.tier) };
+      return {
+        type,
+        userId: id(event.user_id),
+        login: login(event.user_login),
+        displayName: displayName(event.user_name),
+        tier: tier(event.tier),
+      };
     case 'channel.subscription.gift': {
       const anonymous = bool(event.is_anonymous);
       const n = event.total;
@@ -158,6 +200,9 @@ function notification(type: EventType, event: Record<string, unknown>): Notifica
       return {
         type,
         userId: anonymous ? null : id(event.user_id),
+        user: anonymous
+          ? null
+          : { login: login(event.user_login), displayName: displayName(event.user_name) },
         tier: tier(event.tier),
         quantity: n,
         anonymous,
@@ -167,6 +212,8 @@ function notification(type: EventType, event: Record<string, unknown>): Notifica
       return {
         type,
         userId: id(event.chatter_user_id),
+        login: login(event.chatter_user_login),
+        displayName: displayName(event.chatter_user_name),
         chatId: opaque(event.message_id),
         text: str(object(event.message).text, 2000),
       };

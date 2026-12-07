@@ -43,6 +43,8 @@ import * as svc from './services.js';
 import { OverlayRuntime } from './overlay.js';
 import { NovaRuntime } from './nova.js';
 import { TwitchRuntime } from './twitch.js';
+import { TwitchEventFeed } from './twitch-feed.js';
+import { processTwitchNotice } from './twitch-events.js';
 import { coinInfo, openCoin, demoCoinVotes, cancelCoin, tickCoin } from './coin.js';
 import type { Role } from '@quantum-race/twitch-sdk';
 import type { TwitchConfigDto } from '../shared/ipc.js';
@@ -54,6 +56,19 @@ import type { TwitchConfigDto } from '../shared/ipc.js';
 const dataDir = process.env.QR_DATA_DIR || join(app.getPath('userData'), 'data');
 const modeFile = join(dataDir, 'mode.json');
 const twitch = new TwitchRuntime(dataDir);
+// Live Twitch events (QR-036): real database only, each event applied through
+// the same serial queue as IPC, with a durable receipt.
+const twitchFeed = new TwitchEventFeed({
+  context: () => twitch.eventsContext('broadcaster'),
+  production: () => current?.environment === 'production',
+  apply: (notice) =>
+    queue.run(() =>
+      current?.environment === 'production'
+        ? processTwitchNotice(db(), notice, Date.now())
+        : ('not_production' as const),
+    ),
+});
+twitch.attachEvents(() => twitchFeed.info());
 const dbFile = (mode: DataEnvironment) =>
   join(dataDir, mode === 'demo' ? 'quantum-race.demo.sqlite' : 'quantum-race.sqlite');
 
@@ -541,7 +556,7 @@ app.whenReady().then(async () => {
   novaRuntime.start();
   registerIpc();
   createWindow();
-  void twitch.initialize();
+  void twitch.initialize().then(() => twitchFeed.start());
   coinTimer = setInterval(() => {
     if (coinTickPending || current?.environment !== 'demo') return;
     coinTickPending = true;
@@ -560,6 +575,7 @@ app.whenReady().then(async () => {
 });
 
 app.on('before-quit', () => {
+  twitchFeed.stop();
   twitch.stop();
   if (coinTimer) clearInterval(coinTimer);
 });
