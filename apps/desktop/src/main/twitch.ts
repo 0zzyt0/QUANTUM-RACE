@@ -1,0 +1,218 @@
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { shell } from 'electron';
+import { AuthSession, OAuthError, TwitchOAuth, type Role } from '@quantum-race/twitch-sdk';
+import { twitchConfigSchema, type TwitchConfigDto, type TwitchInfoDto } from '../shared/ipc.js';
+import { TwitchVault } from './twitch-vault.js';
+
+const ROLES = ['broadcaster', 'bot'] as const;
+const OWNER_CHANNEL = '0zzyt0';
+
+/** OAuth only. No chat, EventSub, rewards, or giveaway mutations in QR-010. */
+export class TwitchRuntime {
+  private config: TwitchConfigDto | null = null;
+  private sessions: Record<Role, AuthSession> | null = null;
+  private errors: Record<Role, string | null> = { broadcaster: null, bot: null };
+  private configError = false;
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private tail: Promise<unknown> = Promise.resolve();
+  private busy = 0;
+  private lastMaintain = -Infinity;
+
+  constructor(private readonly dir: string) {}
+
+  private get file(): string {
+    return join(this.dir, 'twitch.json');
+  }
+
+  private serial<T>(work: () => Promise<T>): Promise<T> {
+    this.busy++;
+    const next = this.tail.then(work, work).finally(() => {
+      this.busy--;
+    });
+    this.tail = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  }
+
+  private vault(role: Role): TwitchVault {
+    return new TwitchVault(join(this.dir, `twitch-${role}.sealed`));
+  }
+
+  private install(config: TwitchConfigDto): void {
+    const oauth = new TwitchOAuth(config.clientId);
+    this.config = config;
+    this.sessions = {
+      broadcaster: new AuthSession(
+        oauth,
+        'broadcaster',
+        this.vault('broadcaster'),
+        (identity) => identity.login === OWNER_CHANNEL,
+      ),
+      bot: new AuthSession(
+        oauth,
+        'bot',
+        this.vault('bot'),
+        (identity) => identity.login === config.botLogin && identity.login !== OWNER_CHANNEL,
+      ),
+    };
+  }
+
+  private async attempt(role: Role, work: () => Promise<unknown>): Promise<boolean> {
+    try {
+      await work();
+      this.errors[role] = null;
+      return true;
+    } catch (error) {
+      this.errors[role] = error instanceof OAuthError ? error.code : 'storage';
+      return false;
+    }
+  }
+
+  async initialize(): Promise<void> {
+    await this.serial(async () => {
+      try {
+        this.install(twitchConfigSchema.parse(JSON.parse(await readFile(this.file, 'utf8'))));
+        for (const role of ROLES) {
+          await this.attempt(role, () => this.sessions![role].restore());
+        }
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') this.configError = true;
+      }
+    });
+    this.timer = setInterval(() => {
+      if (this.busy || !this.sessions) return;
+      void this.serial(async () => {
+        const maintain = performance.now() - this.lastMaintain >= 60_000;
+        if (maintain) this.lastMaintain = performance.now();
+        for (const role of ROLES) {
+          const s = this.sessions![role];
+          if (s.hasPending()) {
+            await this.attempt(role, () => s.poll());
+          } else if (maintain) {
+            // Keep the last meaningful error when no active session exists.
+            try {
+              await s.maintain();
+              if (s.view().state === 'connected') this.errors[role] = null;
+            } catch (error) {
+              this.errors[role] = error instanceof OAuthError ? error.code : 'storage';
+            }
+          }
+        }
+      });
+    }, 1000);
+  }
+
+  stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+
+  info(): TwitchInfoDto {
+    const describe = (role: Role): TwitchInfoDto['bot'] => {
+      const view = this.sessions?.[role].view();
+      if (view?.state === 'connected') {
+        return {
+          state: view.state,
+          login: view.login,
+          scopes: view.scopes,
+          error: this.errors[role],
+        };
+      }
+      if (view?.state === 'pending') {
+        return {
+          state: view.state,
+          code: view.code,
+          expiresInMs: view.expiresInMs,
+          error: this.errors[role],
+        };
+      }
+      return { state: view?.state ?? 'disconnected', error: this.errors[role] };
+    };
+    return {
+      config: this.config,
+      configError: this.configError,
+      channel: OWNER_CHANNEL,
+      broadcaster: describe('broadcaster'),
+      bot: describe('bot'),
+    };
+  }
+
+  configure(config: TwitchConfigDto): Promise<TwitchInfoDto> {
+    return this.serial(async () => {
+      if (this.config || this.configError) throw new Error('Reset Twitch configuration first');
+      // Client ID and expected bot login are public configuration, not tokens.
+      // Refuse to adopt orphaned credential files from another configuration.
+      for (const role of ROLES) await this.vault(role).clear();
+      await mkdir(this.dir, { recursive: true, mode: 0o700 });
+      const tmp = this.file + '.' + randomUUID() + '.tmp';
+      try {
+        await writeFile(tmp, JSON.stringify(config), { flag: 'wx', mode: 0o600 });
+        await rename(tmp, this.file);
+      } finally {
+        await rm(tmp, { force: true });
+      }
+      this.install(config);
+      return this.info();
+    });
+  }
+
+  start(role: Role): Promise<TwitchInfoDto> {
+    return this.serial(async () => {
+      if (!this.sessions) throw new Error('Twitch configuration required');
+      const started = await this.attempt(role, () => this.sessions![role].start());
+      const view = this.sessions[role].view();
+      if (started && view.state === 'pending') {
+        // The SDK constructs the fixed Twitch URL from a validated public code.
+        await shell.openExternal(view.url).catch(() => undefined);
+      }
+      return this.info();
+    });
+  }
+
+  openActivation(role: Role): Promise<TwitchInfoDto> {
+    return this.serial(async () => {
+      const view = this.sessions?.[role].view();
+      if (view?.state === 'pending') await shell.openExternal(view.url);
+      return this.info();
+    });
+  }
+
+  cancel(role: Role): Promise<TwitchInfoDto> {
+    return this.serial(async () => {
+      await this.sessions?.[role].cancel();
+      this.errors[role] = null;
+      return this.info();
+    });
+  }
+
+  disconnect(role: Role): Promise<TwitchInfoDto> {
+    return this.serial(async () => {
+      if (this.sessions) {
+        await this.attempt(role, () => this.sessions![role].disconnect());
+      } else {
+        await this.vault(role).clear();
+      }
+      return this.info();
+    });
+  }
+
+  reset(): Promise<TwitchInfoDto> {
+    return this.serial(async () => {
+      // Local logout succeeds even if Twitch is unreachable; the UI warns
+      // the owner to revoke access at Twitch if remote revocation failed.
+      for (const role of ROLES) {
+        if (this.sessions) await this.attempt(role, () => this.sessions![role].disconnect());
+        await this.vault(role).clear();
+      }
+      await rm(this.file, { force: true });
+      this.sessions = null;
+      this.config = null;
+      this.configError = false;
+      return this.info();
+    });
+  }
+}

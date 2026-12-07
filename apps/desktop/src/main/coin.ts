@@ -1,0 +1,238 @@
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import { asc, isNull } from 'drizzle-orm';
+import {
+  type Db,
+  assertDemo,
+  assertEarningEnabled,
+  getActiveConfig,
+  getEarningControls,
+  getSetting,
+  setSetting,
+  writeAudit,
+  users,
+} from '@quantum-race/database';
+import { recordQp } from '@quantum-race/quantum-economy';
+import { awardCommunityTickets, getOpenSeason } from '@quantum-race/ticket-engine';
+import { DomainError } from '@quantum-race/shared';
+import type { CoinDto } from '../shared/ipc.js';
+
+const KEY = 'coin_round_v1';
+const side = z.enum(['heads', 'tails']);
+const roundSchema = z.object({
+  id: z.string().uuid(),
+  state: z.enum(['open', 'settled', 'cancelled']),
+  kind: z.enum(['qp', 'tickets']),
+  amount: z.number().int().min(1).max(1000),
+  seasonId: z.number().int().positive().nullable(),
+  closesAt: z.number().int().positive(),
+  votes: z.record(z.string().regex(/^[1-9][0-9]*$/), side),
+  winner: side.nullable(),
+  awarded: z.number().int().nonnegative(),
+});
+type Round = z.infer<typeof roundSchema>;
+
+function read(db: Db): Round | null {
+  const value = getSetting<unknown>(db, KEY);
+  return value === undefined ? null : roundSchema.parse(value);
+}
+
+function view(round: Round | null): CoinDto | null {
+  if (!round) return null;
+  const votes = Object.values(round.votes);
+  const heads = votes.filter((v) => v === 'heads').length;
+  return {
+    id: round.id,
+    state: round.state,
+    kind: round.kind,
+    amount: round.amount,
+    closesAt: round.closesAt,
+    heads,
+    tails: votes.length - heads,
+    winner: round.winner,
+    awarded: round.awarded,
+  };
+}
+
+export function coinInfo(db: Db): CoinDto | null {
+  assertDemo(db);
+  return view(read(db));
+}
+
+export function openCoin(
+  db: Db,
+  kind: 'qp' | 'tickets',
+  amount: number,
+  seconds: number,
+  at: number,
+): CoinDto {
+  assertDemo(db);
+  if (!Number.isSafeInteger(seconds) || seconds < 10 || seconds > 180) {
+    throw new DomainError('INVALID_ARGUMENT', 'invalid voting duration');
+  }
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    if (read(t)?.state === 'open') throw new DomainError('INVALID_ARGUMENT', 'round already open');
+    assertEarningEnabled(t, kind);
+    const season = kind === 'tickets' ? getOpenSeason(t) : null;
+    const closesAt = at + seconds * 1000;
+    if (kind === 'tickets' && (!season || at < season.opensAt || closesAt >= season.closesAt)) {
+      throw new DomainError('SEASON_NOT_OPEN', 'ticket round requires an open season');
+    }
+    const round = roundSchema.parse({
+      id: randomUUID(),
+      state: 'open',
+      kind,
+      amount,
+      seasonId: season?.id ?? null,
+      closesAt,
+      votes: {},
+      winner: null,
+      awarded: 0,
+    });
+    setSetting(t, KEY, round, at);
+    writeAudit(t, {
+      action: 'coin.opened',
+      actor: 'owner',
+      targetType: 'coin',
+      targetId: round.id,
+      payload: { kind, amount, closesAt, seasonId: round.seasonId },
+      at,
+    });
+    return view(round)!;
+  });
+}
+
+/** Demo only: add distinct existing viewers, never fabricate production votes. */
+export function demoCoinVotes(db: Db, roundId: string, heads: number, tails: number, at: number) {
+  assertDemo(db);
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    const round = read(t);
+    if (!round || round.id !== roundId || round.state !== 'open' || at >= round.closesAt) {
+      throw new DomainError('INVALID_ARGUMENT', 'voting closed');
+    }
+    if (!Number.isSafeInteger(heads) || !Number.isSafeInteger(tails) || heads < 0 || tails < 0) {
+      throw new DomainError('INVALID_ARGUMENT', 'invalid vote counts');
+    }
+    const ids = t
+      .select({ id: users.id })
+      .from(users)
+      .where(isNull(users.anonymizedAt))
+      .orderBy(asc(users.id))
+      .limit(10000)
+      .all()
+      .filter((r) => !Object.hasOwn(round.votes, String(r.id)));
+    const n = heads + tails;
+    if (n > ids.length || Object.keys(round.votes).length + n > 10000) {
+      throw new DomainError('INVALID_ARGUMENT', 'not enough distinct demo viewers');
+    }
+    for (let i = 0; i < n; i++) round.votes[String(ids[i]!.id)] = i < heads ? 'heads' : 'tails';
+    setSetting(t, KEY, round, at);
+    return view(round)!;
+  });
+}
+
+export function cancelCoin(db: Db, id: string, at: number): CoinDto {
+  assertDemo(db);
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    const round = read(t);
+    if (!round || round.id !== id || round.state !== 'open') {
+      throw new DomainError('INVALID_ARGUMENT', 'round not open');
+    }
+    round.state = 'cancelled';
+    setSetting(t, KEY, round, at);
+    writeAudit(t, {
+      action: 'coin.cancelled',
+      actor: 'owner',
+      targetType: 'coin',
+      targetId: id,
+      payload: {},
+      at,
+    });
+    return view(round)!;
+  });
+}
+
+/** Majority is determined before the animation; all credits commit atomically. */
+export function settleCoin(db: Db, id: string, at: number): CoinDto {
+  assertDemo(db);
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    const round = read(t);
+    if (!round || round.id !== id) throw new DomainError('INVALID_ARGUMENT', 'unknown round');
+    if (round.state !== 'open') return view(round)!;
+    if (at < round.closesAt) throw new DomainError('INVALID_ARGUMENT', 'voting still open');
+    const counts = view(round)!;
+    const winner =
+      counts.heads === counts.tails ? null : counts.heads > counts.tails ? 'heads' : 'tails';
+    if (!getEarningControls(t)[round.kind]) return cancelCoin(t, id, at);
+    const config = getActiveConfig(t, at);
+    if (winner) {
+      for (const [user, vote] of Object.entries(round.votes)) {
+        if (vote !== winner) continue;
+        const userId = Number(user);
+        if (!Number.isSafeInteger(userId))
+          throw new DomainError('INTEGRITY_ERROR', 'invalid voter');
+        const eventId = `coin:${id}:${user}`;
+        const result =
+          round.kind === 'qp'
+            ? recordQp(t, {
+                eventId,
+                userId,
+                kind: 'giveaway',
+                amount: round.amount,
+                source: 'community_event',
+                actor: 'system',
+                ruleVersion: config.version,
+                at,
+              })
+            : awardCommunityTickets(t, config, {
+                eventId,
+                userId,
+                seasonId: round.seasonId!,
+                amount: round.amount,
+                reference: id,
+                actor: 'system',
+                at,
+              });
+        if (result.status !== 'applied') {
+          throw new DomainError('INTEGRITY_ERROR', 'unexpected prior coin reward');
+        }
+        round.awarded++;
+      }
+    }
+    round.state = 'settled';
+    round.winner = winner;
+    setSetting(t, KEY, round, at);
+    writeAudit(t, {
+      action: 'coin.settled',
+      actor: 'system',
+      targetType: 'coin',
+      targetId: id,
+      payload: {
+        winner,
+        heads: counts.heads,
+        tails: counts.tails,
+        awarded: round.awarded,
+        amount: round.amount,
+        kind: round.kind,
+      },
+      at,
+    });
+    return view(round)!;
+  });
+}
+
+/** Main-process timer only, runs through the same serial queue as IPC. */
+export function tickCoin(db: Db, at: number): void {
+  const round = read(db);
+  if (!round || round.state !== 'open' || at < round.closesAt) return;
+  try {
+    settleCoin(db, round.id, at);
+  } catch {
+    // All writes were rolled back. Do not retry an impossible reward later.
+    cancelCoin(db, round.id, at);
+  }
+}
