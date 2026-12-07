@@ -31,6 +31,8 @@ function frame(
       event: {
         broadcaster_user_id: '123',
         user_id: '456',
+        user_login: 'giver',
+        user_name: 'Giver',
         total: 5,
         tier: '1000',
         is_anonymous: false,
@@ -69,6 +71,7 @@ describe('EventSub protocol boundary', () => {
       event: {
         type: 'channel.subscription.gift',
         userId: '456',
+        user: { login: 'giver', displayName: 'Giver' },
         quantity: 5,
         tier: '1000',
         anonymous: false,
@@ -123,7 +126,13 @@ describe('EventSub protocol boundary', () => {
     const chatPlan = subscriptionPlan('bot', '123', '456')[0]!;
     const inbox = new EventSubInbox(() => NOW);
     inbox.register('sub-1', 'chat-session', chatPlan);
-    const chat = { chatter_user_id: '789', message_id: 'chat-1', message: { text: '!qp' } };
+    const chat = {
+      chatter_user_id: '789',
+      chatter_user_login: 'viewer',
+      chatter_user_name: 'Viewer',
+      message_id: 'chat-1',
+      message: { text: '!qp' },
+    };
     expect(
       inbox.receive(
         frame(chatPlan, { ...chat, source_broadcaster_user_id: '999' }),

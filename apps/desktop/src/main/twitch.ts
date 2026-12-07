@@ -142,9 +142,31 @@ export class TwitchRuntime {
     };
   }
 
-  /** Overridden by the EventSub runtime (QR-036); OAuth alone never reports live events. */
-  protected eventsInfo(): TwitchInfoDto['events'] {
-    return { state: 'off', stream: 'unknown', error: null };
+  private eventsSource: (() => TwitchInfoDto['events']) | null = null;
+
+  /** The EventSub feed (QR-036) reports its own state; OAuth alone never implies live events. */
+  attachEvents(source: () => TwitchInfoDto['events']): void {
+    this.eventsSource = source;
+  }
+
+  private eventsInfo(): TwitchInfoDto['events'] {
+    return this.eventsSource?.() ?? { state: 'off', stream: 'unknown', error: null };
+  }
+
+  /**
+   * Main-process only (QR-036): what the EventSub feed needs for one role, or
+   * null if that role is not connected. The token getter throws once the
+   * session is no longer usable; it is never put in a DTO or a log.
+   */
+  eventsContext(role: Role): { clientId: string; userId: string; token: () => string } | null {
+    const session = this.sessions?.[role];
+    const view = session?.view();
+    if (!this.config || !session || view?.state !== 'connected') return null;
+    return {
+      clientId: this.config.clientId,
+      userId: view.userId,
+      token: () => session.accessToken(),
+    };
   }
 
   configure(config: TwitchConfigDto): Promise<TwitchInfoDto> {

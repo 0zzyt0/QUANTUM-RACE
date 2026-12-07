@@ -262,6 +262,24 @@ export const applicationSettings = sqliteTable('application_settings', {
   updatedAt: integer('updated_at').notNull(),
 });
 
+/**
+ * Durable receipt of every Twitch EventSub notification (QR-036). Written in the
+ * SAME transaction as the event's economic effect (or its explicit non-effect),
+ * so a redelivered or replayed message id can never pay twice, also across
+ * restarts. Append-only (triggers in migration 0007).
+ */
+export const twitchEventReceipts = sqliteTable('twitch_event_receipts', {
+  /** EventSub metadata.message_id. */
+  messageId: text('message_id').primaryKey(),
+  eventType: text('event_type').notNull(),
+  /** Twitch user id the event is about (null for stream events / anonymous gifts). */
+  twitchUserId: text('twitch_user_id'),
+  /** applied | paused | ignored | demo — what this receipt decided. */
+  outcome: text('outcome').notNull(),
+  sentAt: integer('sent_at').notNull(),
+  receivedAt: integer('received_at').notNull(),
+});
+
 /** Hash-chained audit log: tamper-EVIDENT, not tamper-proof (see SECURITY.md). */
 export const auditLogs = sqliteTable(
   'audit_logs',

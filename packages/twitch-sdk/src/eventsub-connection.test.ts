@@ -73,6 +73,8 @@ function chat(messageId: string, status = 'enabled', type = 'notification') {
       event: {
         broadcaster_user_id: '123',
         chatter_user_id: '789',
+        chatter_user_login: 'viewer',
+        chatter_user_name: 'Viewer',
         message_id: 'chat-1',
         message: { text: '!qp' },
       },

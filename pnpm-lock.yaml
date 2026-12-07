@@ -41,6 +41,9 @@ importers:
       '@quantum-race/ticket-engine':
         specifier: workspace:*
         version: link:packages/ticket-engine
+      '@quantum-race/twitch-sdk':
+        specifier: workspace:*
+        version: link:packages/twitch-sdk
       '@types/better-sqlite3':
         specifier: ^7.6.13
         version: 7.6.13
