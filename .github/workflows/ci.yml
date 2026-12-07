@@ -31,11 +31,16 @@ jobs:
         run: pnpm lint
       - name: Format check
         run: |
-          pnpm format:check || { pnpm exec prettier --write packages/database/src/settings.ts packages/quantum-economy/src/ledger.ts packages/quantum-economy/src/rewards.ts packages/ticket-engine/src/tickets.ts apps/desktop/src/main/coin.ts apps/desktop/src/main/index.ts apps/desktop/src/shared/ipc.ts apps/desktop/src/renderer/src/components/EarningControls.tsx apps/desktop/src/renderer/src/pages/CoinGame.tsx apps/desktop/src/renderer/src/pages/coin.css tests/integration/earning-coin.test.ts; git diff; exit 1; }
+          # Print the exact formatter diff for any file so CI logs show the fix.
+          pnpm format:check || { pnpm exec prettier --write . >/dev/null; git diff; exit 1; }
       - name: Unit tests
         run: pnpm test:unit
       - name: Integration tests
         run: pnpm test:integration
+      - name: Independent verifier browser build
+        run: pnpm --filter @quantum-race/giveaway-verifier build
+      - name: Independent verifier CLI signed fixture
+        run: pnpm --filter @quantum-race/giveaway-verifier verify ../../tests/fixtures/draw-v1-real-demo-envelope.json
       - name: Production build (renderer + main + preload)
         run: pnpm --filter @quantum-race/desktop build
       - name: Dependency audit (high and above)
