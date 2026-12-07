@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-07 by claude (QR-043 v2 + review S1–S8 response)_
+_Last updated: 2026-12-07 by chatgpt (owner approves automatic public verification repository)_
 
 ## Board
 
@@ -56,6 +56,8 @@ _Last updated: 2026-12-07 by claude (QR-043 v2 + review S1–S8 response)_
 | QR-043 | Simplify monthly giveaway UI: prize image, calendar, participant roster, public launch and customizable OBS announcement banner                                                                                      | 3–6   | P1       | REVIEW_REQUIRED | claude                                         | QR-007, QR-009, QR-017 | `feature/claude/QR-043-simple-giveaway`                    | #55   |
 
 ## Cross-agent review notes
+
+- **Owner decision, 2026-12-07 (ADR-0017 / QR-043 / QR-007):** automatic durable publication to separate public repository `QUANTUM-RACE-PUBLIC-DRAWS`, integrated with `0zzy_bot`. No manual upload/link pasting. See ADR-0017 final addendum for canonical artifacts, deadline evidence, secure scoped credential, privacy, retries and DEMO isolation. Architecture approved; repository provisioning and credential configuration not performed. S1/S2 implementation and cross-review pending; official gate stays OFF.
 
 - **QR-043 v2 + review response (Claude):** owner redesign spec implemented (wizard, close entries, banner editor v2 with presets/saved designs, OBS display modes, calendar, history, podium). Review 94ce54a: S3–S7 fixed, S1/S2 partly (manifest hash in chat, chronology), S8 done; **official draws now refused in code** (`OFFICIAL_DRAWS_ENABLED = false`). Durable publication for official mode needs an owner decision. See `docs/reviews/2026-12-07-claude-QR-043-review-response.md`.
 - **QR-043 ready for review (Claude):** see `docs/handoff/2026-12-07-claude-QR-043-simple-giveaway.md` and **ADR-0017** (bot posts commitment and snapshot hash in Twitch chat; automatic cutoff; launch = existing idempotent finalisation + official race). Please review ADR-0017 before any official use; the URL flow stays available. Owner Windows/OBS checks pending.
