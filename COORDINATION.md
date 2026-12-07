@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-07 by chatgpt (owner approves automatic public verification repository)_
+_Last updated: 2026-12-07 by chatgpt (owner validates QR-043 giveaway advertising and OBS)_
 
 ## Board
 
@@ -56,6 +56,8 @@ _Last updated: 2026-12-07 by chatgpt (owner approves automatic public verificati
 | QR-043 | Simplify monthly giveaway UI: prize image, calendar, participant roster, public launch and customizable OBS announcement banner                                                                                      | 3–6   | P1       | REVIEW_REQUIRED | claude                                         | QR-007, QR-009, QR-017 | `feature/claude/QR-043-simple-giveaway`                    | #55   |
 
 ## Cross-agent review notes
+
+- **Owner functional validation, 2026-12-07 (QR-043 / #55):** owner reports everything working correctly, including giveaway advertising and OBS overlay. Basic functional acceptance of the new giveaway experience and announcement overlay is recorded; do not request the same basic test again. Latest delivered v2 installer was `ff2b225` (CI 47892422584, artifact 16093765551); exact installed build and individual advanced features were not separately confirmed. This is not validation of live public repository publication, official draw integrity, Twitch/drand or every failure path. S1/S2, remaining cutoff/session/claim/redraw/verifier work and official gate remain pending. Preserve approved UX and visual design.
 
 - **Owner decision, 2026-12-07 (ADR-0017 / QR-043 / QR-007):** automatic durable publication to separate public repository `QUANTUM-RACE-PUBLIC-DRAWS`, integrated with `0zzy_bot`. No manual upload/link pasting. See ADR-0017 final addendum for canonical artifacts, deadline evidence, secure scoped credential, privacy, retries and DEMO isolation. Architecture approved; repository provisioning and credential configuration not performed. S1/S2 implementation and cross-review pending; official gate stays OFF.
 
