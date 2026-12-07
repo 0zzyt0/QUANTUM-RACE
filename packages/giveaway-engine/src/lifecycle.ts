@@ -15,6 +15,7 @@ import { DomainError, economyConfigSchema } from '@quantum-race/shared';
 import {
   type Db,
   canonicalJson,
+  getActiveConfig,
   getEnvironment,
   giveawayCommitments,
   giveawayDraws,
@@ -217,6 +218,12 @@ export function lockWithSnapshot(db: Db, input: { seasonId: number; actor: strin
       )
       .safeIntegers(true)
       .all(input.seasonId) as Array<{ name: string; weight: bigint; userId: bigint }>;
+    // QR-041 (owner decision 2026-12-07): at most `maxTicketsPerSeason` tickets
+    // per viewer count in this draw (rules in force at lock); the surplus is
+    // carried to the next season when it opens. null = no cap.
+    const capValue = getActiveConfig(t, input.at).tickets.maxTicketsPerSeason;
+    const drawCap = capValue === null ? null : BigInt(capValue);
+    for (const r of rows) if (drawCap !== null && r.weight > drawCap) r.weight = drawCap;
     if (rows.length === 0)
       throw new DomainError('INVALID_ARGUMENT', 'no eligible tickets: cancel the season instead');
     // Public name = Twitch login (QR-032). Two participants can only share a login if our
@@ -273,6 +280,7 @@ export function lockWithSnapshot(db: Db, input: { seasonId: number; actor: strin
         total: snap.total.toString(),
         participants: snap.rows.length,
         paidAdvantagesDuringSeason: paid,
+        drawCap: capValue,
       },
       at: input.at,
     });

@@ -187,7 +187,7 @@ describe('ticket redemption (!reclamar)', () => {
     expect(getTicketBalance(db, v.id, s.id)).toEqual({ tickets: 4, loyaltyBonusTickets: 2 });
   });
 
-  it('enforces the per-season ticket cap', async () => {
+  it('never refuses tickets above the season cap: it is a draw cap (QR-041)', async () => {
     const { db, config } = await memoryDb();
     const capped = withConfig(config, (c) => {
       c.tickets.maxTicketsPerSeason = 3;
@@ -195,16 +195,18 @@ describe('ticket redemption (!reclamar)', () => {
     const s = openDecemberSeason(db);
     const v = viewer(db, 1);
     fund(db, v.id, 10_000);
-    expect(() =>
-      redeemTickets(db, capped, {
-        eventId: 'm1',
-        userId: v.id,
-        seasonId: s.id,
-        count: 4,
-        actor: 'chat',
-        at: T0,
-      }),
-    ).toThrow(/limit/);
+    redeemTickets(db, capped, {
+      eventId: 'm1',
+      userId: v.id,
+      seasonId: s.id,
+      count: 4,
+      actor: 'chat',
+      at: T0,
+    });
+    expect(getTicketBalance(db, v.id, s.id).tickets).toBe(4);
+    const st = seasonStandings(db, s.id, capped);
+    expect(st.standings[0]).toMatchObject({ tickets: 4, drawTickets: 3 });
+    expect(st.totalTickets).toBe(3);
   });
 });
 

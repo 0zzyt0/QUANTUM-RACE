@@ -17,9 +17,13 @@ import {
   requireReason,
   assertEarningEnabled,
   getEarningControls,
+  getActiveConfig,
+  giveawaySeasons,
+  giveawaySnapshots,
+  giveawaySnapshotEntries,
 } from '@quantum-race/database';
 import { getQpBalance, recordQp } from '@quantum-race/quantum-economy';
-import { getSeason } from './seasons.js';
+import { getSeason, openSeason } from './seasons.js';
 
 export const MAX_TICKETS_PER_REQUEST = 1000;
 
@@ -58,8 +62,11 @@ interface TicketWrite {
 
 /** Low-level append + balance update. Caller must hold a transaction. */
 function writeTickets(db: Db, w: TicketWrite): number {
-  // Audited manual corrections are not earnings: allowed while paused (owner decision 2026-12-07).
-  if (w.amount > 0 && w.source !== 'admin_adjustment') assertEarningEnabled(db, 'tickets');
+  // Audited manual corrections and carried-over tickets are not new earnings:
+  // allowed while paused (owner decisions 2026-12-07).
+  if (w.amount > 0 && w.source !== 'admin_adjustment' && w.source !== 'carry_over') {
+    assertEarningEnabled(db, 'tickets');
+  }
   const cur = getTicketBalance(db, w.userId, w.seasonId);
   assertExactInt(w.amount, 'ticket amount');
   const next = assertExactInt(cur.tickets + w.amount, 'ticket balance');
@@ -105,9 +112,15 @@ function ticketEventExists(db: Db, eventIds: string[]): boolean {
     .get();
 }
 
-function remainingUnderCap(config: EconomyConfig, current: number): number {
+/**
+ * Owner decision 2026-12-07 (QR-041): `maxTicketsPerSeason` is a DRAW cap, not
+ * an earning limit. Tickets are always delivered in full; at most `cap` of a
+ * viewer's tickets count in this season's draw, and the surplus is carried to
+ * the next season when it opens. `null` = no cap (everything counts).
+ */
+export function drawTickets(config: EconomyConfig, tickets: number): number {
   const cap = config.tickets.maxTicketsPerSeason;
-  return cap === null ? Number.MAX_SAFE_INTEGER : Math.max(0, cap - current);
+  return cap === null ? tickets : Math.min(tickets, cap);
 }
 
 export interface RedeemInput {
@@ -167,13 +180,8 @@ export function redeemTickets(db: Db, config: EconomyConfig, input: RedeemInput)
     assertOpen(t, input.seasonId, input.at);
 
     assertEarningEnabled(t, 'tickets');
+    // No season-cap refusal: tickets are always delivered (QR-041); the cap applies at lock.
     const cur = getTicketBalance(t, input.userId, input.seasonId);
-    if (input.count > remainingUnderCap(config, cur.tickets)) {
-      throw new DomainError('TICKET_LIMIT_REACHED', 'season ticket limit reached', {
-        current: cur.tickets,
-        max: config.tickets.maxTicketsPerSeason,
-      });
-    }
 
     const qp = getQpBalance(t, input.userId);
     const gRate = config.tickets.giveawayQpPerTicket;
@@ -368,9 +376,8 @@ export function awardQuizPodium(db: Db, config: EconomyConfig, input: QuizPodium
 
     const awarded: Array<{ userId: number; tickets: number }> = [];
     for (const r of [...podium].sort((a, b) => a.position - b.position)) {
-      const cur = getTicketBalance(t, r.userId, input.seasonId);
       const tickets = getEarningControls(t).tickets
-        ? Math.min(ticketsFor(r.position), remainingUnderCap(config, cur.tickets))
+        ? ticketsFor(r.position) // always in full; the draw cap applies at lock (QR-041)
         : 0;
       t.insert(quizResults)
         .values({
@@ -404,13 +411,17 @@ export interface Standing {
   /** Twitch login (public participant name). */
   login: string;
   displayName: string;
+  /** All tickets held this season. */
   tickets: number;
+  /** Tickets that count in this season's draw (= tickets without a cap, QR-041). */
+  drawTickets: number;
 }
 
 /** Current ticket distribution. Probability = tickets / totalTickets (exact rational). */
 export function seasonStandings(
   db: Db,
   seasonId: number,
+  config?: EconomyConfig,
 ): { standings: Standing[]; totalTickets: number } {
   const rows = db
     .select({
@@ -424,12 +435,121 @@ export function seasonStandings(
     .where(and(eq(ticketBalances.seasonId, seasonId), sql`${ticketBalances.tickets} > 0`))
     .orderBy(desc(ticketBalances.tickets), ticketBalances.userId)
     .all();
-  // Exact BigInt sum; refuses totals outside the exact integer range (QR-024).
+  const standings = rows.map((r) => ({
+    ...r,
+    drawTickets: config ? drawTickets(config, r.tickets) : r.tickets,
+  }));
+  // Probabilities use the tickets that COUNT in the draw. Exact BigInt sum;
+  // refuses totals outside the exact integer range (QR-024).
   const totalTickets = exactSum(
-    rows.map((r) => r.tickets),
+    standings.map((r) => r.drawTickets),
     'season ticket total',
   );
-  return { standings: rows, totalTickets };
+  return { standings, totalTickets };
+}
+
+/** Seasons whose entries were locked for a draw (tickets frozen). */
+const LOCKED_STATES = [
+  'ENTRIES_LOCKED',
+  'DRAW_COMMITTED',
+  'DRAW_FINALIZED',
+  'RACING',
+  'WINNER_REVEALED',
+  'PRIZE_PENDING',
+  'COMPLETED',
+] as const;
+
+/**
+ * QR-041: credit into `seasonId` (OPEN) the tickets of the previous locked
+ * season that did NOT count in its draw because of the draw cap. What counted
+ * is read from that draw's snapshot entries; without a snapshot, from the cap
+ * of the rules in force when the season closed. Idempotent (`carry:<from>:<user>`).
+ * A cancelled previous season carries nothing.
+ */
+export function carryOverInto(
+  db: Db,
+  seasonId: number,
+  at: number,
+): { fromSeasonId: number | null; viewers: number; tickets: number } {
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    const target = getSeason(t, seasonId);
+    const prev = t
+      .select()
+      .from(giveawaySeasons)
+      .where(
+        and(
+          sql`${giveawaySeasons.id} <> ${seasonId}`,
+          sql`${giveawaySeasons.opensAt} < ${target.opensAt}`,
+          inArray(giveawaySeasons.state, [...LOCKED_STATES]),
+        ),
+      )
+      .orderBy(desc(giveawaySeasons.opensAt))
+      .get();
+    if (!prev) return { fromSeasonId: null, viewers: 0, tickets: 0 };
+    const snap = t
+      .select({ drawId: giveawaySnapshots.drawId })
+      .from(giveawaySnapshots)
+      .where(eq(giveawaySnapshots.seasonId, prev.id))
+      .get();
+    const counted = new Map<number, number>();
+    if (snap) {
+      for (const e of t
+        .select({ userId: giveawaySnapshotEntries.userId, weight: giveawaySnapshotEntries.weight })
+        .from(giveawaySnapshotEntries)
+        .where(eq(giveawaySnapshotEntries.drawId, snap.drawId))
+        .all()) {
+        counted.set(e.userId, e.weight);
+      }
+    }
+    const capConfig = getActiveConfig(t, prev.closesAt);
+    let viewers = 0;
+    let tickets = 0;
+    for (const b of t
+      .select({ userId: ticketBalances.userId, tickets: ticketBalances.tickets })
+      .from(ticketBalances)
+      .where(and(eq(ticketBalances.seasonId, prev.id), sql`${ticketBalances.tickets} > 0`))
+      .all()) {
+      const inDraw = snap ? (counted.get(b.userId) ?? 0) : drawTickets(capConfig, b.tickets);
+      const surplus = b.tickets - inDraw;
+      if (surplus <= 0) continue;
+      const eventId = `carry:${prev.id}:${b.userId}`;
+      if (ticketEventExists(t, [eventId])) continue;
+      writeTickets(t, {
+        eventId,
+        userId: b.userId,
+        seasonId,
+        amount: surplus,
+        source: 'carry_over',
+        reference: `season:${prev.id}`,
+        actor: 'system',
+        at,
+      });
+      viewers++;
+      tickets += surplus;
+    }
+    if (viewers > 0) {
+      writeAudit(t, {
+        action: 'season.carry_over',
+        actor: 'system',
+        targetType: 'season',
+        targetId: String(seasonId),
+        payload: { fromSeasonId: prev.id, viewers, tickets },
+        at,
+      });
+    }
+    return { fromSeasonId: prev.id, viewers, tickets };
+  });
+}
+
+/** Open a season and, in the same transaction, carry over the previous season's surplus. */
+export function openSeasonWithCarryOver(db: Db, seasonId: number, actor: string, at: number) {
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    const season = openSeason(t, seasonId, actor, at);
+    const carried = carryOverInto(t, seasonId, at);
+    return { season, carried };
+  });
 }
 
 /** Percentage with fixed decimals computed from integers (display only). */
@@ -457,10 +577,6 @@ export function awardCommunityTickets(
     if (ticketEventExists(t, [input.eventId])) return { status: 'duplicate' as const };
     assertOpen(t, input.seasonId, input.at);
     assertEarningEnabled(t, 'tickets');
-    const cur = getTicketBalance(t, input.userId, input.seasonId);
-    if (input.amount > remainingUnderCap(config, cur.tickets)) {
-      throw new DomainError('TICKET_LIMIT_REACHED', 'community reward exceeds season cap');
-    }
     const balance = writeTickets(t, { ...input, source: 'community_event' });
     return { status: 'applied' as const, ticketBalance: balance };
   });

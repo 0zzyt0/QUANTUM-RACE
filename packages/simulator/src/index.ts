@@ -15,7 +15,7 @@ import {
   createSeason,
   getOpenSeason,
   monthlySeasonWindow,
-  openSeason,
+  openSeasonWithCarryOver,
   redeemTickets,
   awardQuizPodium,
 } from '@quantum-race/ticket-engine';
@@ -109,7 +109,7 @@ function ensureOpenSeason(db: Db, config: EconomyConfig, at: number): number {
     .prepare("SELECT id FROM giveaway_seasons WHERE state = 'DRAFT' ORDER BY id DESC LIMIT 1")
     .get() as { id: number } | undefined;
   if (draft) {
-    openSeason(db, draft.id, 'simulator', at);
+    openSeasonWithCarryOver(db, draft.id, 'simulator', at);
     return draft.id;
   }
   const w = monthlySeasonWindow(at, config.timezone);
@@ -123,7 +123,7 @@ function ensureOpenSeason(db: Db, config: EconomyConfig, at: number): number {
     actor: 'simulator',
     at,
   });
-  openSeason(db, s.id, 'simulator', at);
+  openSeasonWithCarryOver(db, s.id, 'simulator', at);
   return s.id;
 }
 
