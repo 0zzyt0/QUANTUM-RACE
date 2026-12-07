@@ -146,3 +146,18 @@ describe('QR-013 Helix reads', () => {
     await expect(getChatters('abcdefghij1234567890', 't', '42', '42', denied)).rejects.toThrow();
   });
 });
+
+describe('QR-013 + review E1: presence needs the switch ON for the whole interval', () => {
+  it('an interval during which QP was switched ON pays nothing', async () => {
+    const { db } = await memoryDb('production', { earnings: 'default' });
+    setEarningControl(db, 'qp', true, 'owner', T0 + 2 * MIN);
+    awardPresenceBucket(db, { bucketStart: T0, bucketEnd: T0 + 5 * MIN, viewers: [c('1')] });
+    expect(qp(db, '1')!.giveawayQp).toBe(0);
+    awardPresenceBucket(db, {
+      bucketStart: T0 + 5 * MIN,
+      bucketEnd: T0 + 10 * MIN,
+      viewers: [c('1')],
+    });
+    expect(qp(db, '1')!.giveawayQp).toBe(50);
+  });
+});

@@ -16,7 +16,7 @@ import {
   writeAudit,
   requireReason,
   assertEarningEnabled,
-  getEarningControls,
+  earningEnabledAt,
   getActiveConfig,
   giveawaySeasons,
   giveawaySnapshots,
@@ -65,7 +65,7 @@ function writeTickets(db: Db, w: TicketWrite): number {
   // Audited manual corrections and carried-over tickets are not new earnings:
   // allowed while paused (owner decisions 2026-12-07).
   if (w.amount > 0 && w.source !== 'admin_adjustment' && w.source !== 'carry_over') {
-    assertEarningEnabled(db, 'tickets');
+    assertEarningEnabled(db, 'tickets', w.at);
   }
   const cur = getTicketBalance(db, w.userId, w.seasonId);
   assertExactInt(w.amount, 'ticket amount');
@@ -179,7 +179,7 @@ export function redeemTickets(db: Db, config: EconomyConfig, input: RedeemInput)
     }
     assertOpen(t, input.seasonId, input.at);
 
-    assertEarningEnabled(t, 'tickets');
+    assertEarningEnabled(t, 'tickets', input.at);
     // No season-cap refusal: tickets are always delivered (QR-041); the cap applies at lock.
     const cur = getTicketBalance(t, input.userId, input.seasonId);
 
@@ -376,7 +376,7 @@ export function awardQuizPodium(db: Db, config: EconomyConfig, input: QuizPodium
 
     const awarded: Array<{ userId: number; tickets: number }> = [];
     for (const r of [...podium].sort((a, b) => a.position - b.position)) {
-      const tickets = getEarningControls(t).tickets
+      const tickets = earningEnabledAt(t, 'tickets', input.at)
         ? ticketsFor(r.position) // always in full; the draw cap applies at lock (QR-041)
         : 0;
       t.insert(quizResults)
@@ -576,7 +576,7 @@ export function awardCommunityTickets(
     const t = tx as unknown as Db;
     if (ticketEventExists(t, [input.eventId])) return { status: 'duplicate' as const };
     assertOpen(t, input.seasonId, input.at);
-    assertEarningEnabled(t, 'tickets');
+    assertEarningEnabled(t, 'tickets', input.at);
     const balance = writeTickets(t, { ...input, source: 'community_event' });
     return { status: 'applied' as const, ticketBalance: balance };
   });

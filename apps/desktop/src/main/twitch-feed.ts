@@ -26,8 +26,14 @@ export interface FeedDeps {
   context: () => FeedContext | null;
   /** True only while the REAL (production) database is open. */
   production: () => boolean;
-  /** Apply one notice (through the main serial queue). */
-  apply: (notice: TwitchNotice) => Promise<NoticeOutcome | unknown>;
+  /**
+   * Apply one notice (through the main serial queue). `stillCurrent` must be
+   * checked INSIDE the queue, right before writing: false once this connection
+   * was torn down or rebuilt (review E3).
+   */
+  apply: (notice: TwitchNotice, stillCurrent: () => boolean) => Promise<NoticeOutcome | unknown>;
+  /** Initial live state when the connection comes up (Helix Get Streams, review E4). */
+  live?: (ctx: FeedContext) => Promise<boolean>;
   openSocket?: SocketFactory;
   subscribe?: (
     ctx: FeedContext,
@@ -57,6 +63,11 @@ export class TwitchEventFeed {
   private error: string | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private processed = 0;
+  /** Bumped on every teardown: notices of an older connection are stale. */
+  private generation = 0;
+  private lastStreamAt = -Infinity;
+  private authFailedAt: number | null = null;
+  private seeded = false;
 
   constructor(private readonly deps: FeedDeps) {}
 
@@ -73,10 +84,13 @@ export class TwitchEventFeed {
   }
 
   private teardown(key: string | null): void {
+    this.generation++;
     this.conn?.stop();
     this.conn = null;
     this.key = key;
     this.stream = 'unknown';
+    this.lastStreamAt = -Infinity;
+    this.seeded = false;
   }
 
   /** Called every second: follows account/mode changes and drives timeouts. */
@@ -89,11 +103,45 @@ export class TwitchEventFeed {
       if (ctx) this.build(ctx);
     }
     const conn = this.conn;
-    if (!conn) return;
+    if (!conn || !ctx) return;
     conn.tick();
     const state = conn.view().state;
-    if (state !== 'online') this.stream = 'unknown'; // events may have been missed
-    if (state === 'authorization_required') this.error = 'authorization';
+    if (state !== 'online') {
+      this.stream = 'unknown'; // events may have been missed
+      this.seeded = false;
+    } else if (!this.seeded) {
+      this.seeded = true;
+      void this.seed(ctx, this.generation);
+    }
+    if (state === 'authorization_required') {
+      this.error = 'authorization';
+      // Same account re-authorised meanwhile? Retry once a minute (review E4).
+      const now = (this.deps.now ?? (() => performance.now()))();
+      this.authFailedAt ??= now;
+      if (now - this.authFailedAt >= 60_000) {
+        this.authFailedAt = null;
+        const key = this.key;
+        this.teardown(key);
+        this.build(ctx);
+      }
+    } else {
+      this.authFailedAt = null;
+      if (state === 'online' && this.error === 'authorization') this.error = null;
+    }
+  }
+
+  /** Initial stream state from Helix when the feed comes online (broadcaster only). */
+  private async seed(ctx: FeedContext, generation: number): Promise<void> {
+    if ((this.deps.role ?? 'broadcaster') !== 'broadcaster' || !this.deps.live) return;
+    try {
+      const live = await this.deps.live(ctx);
+      // Only if no event arrived meanwhile and the connection is the same.
+      if (generation === this.generation && this.lastStreamAt === -Infinity) {
+        this.stream = live ? 'online' : 'offline';
+      }
+    } catch {
+      /* stays unknown */
+    }
   }
 
   private build(ctx: FeedContext): void {
@@ -115,12 +163,24 @@ export class TwitchEventFeed {
   }
 
   private onNotice(n: TwitchNotice): void {
-    if (n.event.type === 'stream.online') this.stream = 'online';
-    else if (n.event.type === 'stream.offline') this.stream = 'offline';
+    const generation = this.generation;
+    const stillCurrent = () => generation === this.generation;
     void this.deps
-      .apply({ messageId: n.messageId, sentAt: n.sentAt, event: n.event })
-      .then(() => {
-        this.processed++;
+      .apply({ messageId: n.messageId, sentAt: n.sentAt, event: n.event }, stillCurrent)
+      .then((outcome) => {
+        if (!stillCurrent()) return;
+        if (outcome === 'applied' || outcome === 'paused' || outcome === 'ignored') {
+          this.processed++;
+        }
+        // Stream state follows EVENT time, and only once the event was accepted (E2/E4).
+        if (
+          (n.event.type === 'stream.online' || n.event.type === 'stream.offline') &&
+          (outcome === 'applied' || outcome === undefined) &&
+          n.sentAt >= this.lastStreamAt
+        ) {
+          this.lastStreamAt = n.sentAt;
+          this.stream = n.event.type === 'stream.online' ? 'online' : 'offline';
+        }
       })
       .catch(() => {
         // Nothing was written (the transaction rolled back). Fixed category only.

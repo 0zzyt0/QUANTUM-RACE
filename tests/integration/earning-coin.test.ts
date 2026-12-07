@@ -29,7 +29,8 @@ describe('independent earning switches', () => {
     expect(getEarningControls(db)).toEqual({ qp: true, tickets: true });
     recordQp(db, credit);
     setEarningControl(db, 'qp', false, 'owner', T0 + 1);
-    expect(() => recordQp(db, { ...credit, eventId: 'blocked' })).toThrow(
+    // Judged at the earning's own time (review E1): this one happens after the switch-off.
+    expect(() => recordQp(db, { ...credit, eventId: 'blocked', at: T0 + 2 })).toThrow(
       expect.objectContaining({ code: 'EARNING_PAUSED' }),
     );
     expect(getQpBalance(db, u.id).giveawayQp).toBe(2000);

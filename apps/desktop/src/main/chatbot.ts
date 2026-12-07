@@ -15,8 +15,11 @@ export interface ChatBotDeps {
   context: () => FeedContext | null;
   /** True only while the REAL database is open. */
   production: () => boolean;
-  /** Run the command against the database (through the main serial queue). */
-  handle: (input: ChatInput) => Promise<ChatReply>;
+  /**
+   * Run the command against the database (through the main serial queue);
+   * `stillCurrent` must be re-checked inside the queue (review E3).
+   */
+  handle: (input: ChatInput, stillCurrent: () => boolean) => Promise<ChatReply>;
   send?: (
     ctx: FeedContext,
     message: string,
@@ -66,7 +69,7 @@ export class ChatBot {
   }
 
   /** Feed every notice of the bot's EventSub connection here. */
-  async onNotice(n: TwitchNotice): Promise<void> {
+  async onNotice(n: TwitchNotice, stillCurrent: () => boolean = () => true): Promise<void> {
     const e = n.event;
     if (e.type !== 'channel.chat.message' || !this.deps.production()) return;
     const ctx = this.deps.context();
@@ -74,12 +77,15 @@ export class ChatBot {
     const command: ParsedCommand | null = parseCommand(e.text);
     if (!command || !this.cooldowns.allow(e.userId, command.command)) return;
     this.stat.commands++;
-    const reply = await this.deps.handle({
-      messageId: e.chatId,
-      chatter: { twitchUserId: e.userId, login: e.login, displayName: e.displayName },
-      command,
-      at: Date.now(),
-    });
+    const reply = await this.deps.handle(
+      {
+        messageId: e.chatId,
+        chatter: { twitchUserId: e.userId, login: e.login, displayName: e.displayName },
+        command,
+        at: Date.now(),
+      },
+      stillCurrent,
+    );
     if (reply && !SILENT.has(command.command)) {
       this.outbox.push({ text: reply, replyTo: e.chatId, priority: 'reply' });
     }

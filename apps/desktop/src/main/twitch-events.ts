@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import {
   getActiveConfig,
-  getEarningControls,
+  earningEnabledAt,
   getEnvironment,
   twitchEventReceipts,
   type Db,
@@ -56,8 +56,12 @@ export function processTwitchNotice(db: Db, n: TwitchNotice, at: number): Notice
       .get();
     if (seen) return 'duplicate';
 
-    const config = getActiveConfig(t, at);
-    const qpOn = getEarningControls(t).qp;
+    // Effects are judged at EVENT time (Twitch's message timestamp, already
+    // bounded by the SDK to [now−10 min, now+60 s]), never at processing time:
+    // a delayed or queued event cannot slip through an OFF→ON change (review E1).
+    const eventAt = Math.min(Math.trunc(n.sentAt), at);
+    const config = getActiveConfig(t, eventAt);
+    const qpOn = earningEnabledAt(t, 'qp', eventAt);
     let outcome: 'applied' | 'paused' | 'ignored' = 'applied';
     let twitchUserId: string | null = null;
     switch (e.type) {
@@ -70,14 +74,14 @@ export function processTwitchNotice(db: Db, n: TwitchNotice, at: number): Notice
         const v = upsertViewer(
           t,
           { twitchUserId: e.userId, login: e.login, displayName: e.displayName },
-          at,
+          eventAt,
         );
         onSubscription(t, config, {
           eventId: n.messageId,
           userId: v.id,
           tier: TIER[e.tier],
           isGift: e.isGift,
-          at,
+          at: eventAt,
         });
         // A received gift never pays the recipient; an own sub pays only if QP is on.
         if (!e.isGift && !qpOn) outcome = 'paused';
@@ -88,9 +92,9 @@ export function processTwitchNotice(db: Db, n: TwitchNotice, at: number): Notice
         const v = upsertViewer(
           t,
           { twitchUserId: e.userId, login: e.login, displayName: e.displayName },
-          at,
+          eventAt,
         );
-        onSubscriptionEnd(t, v.id, at);
+        onSubscriptionEnd(t, v.id, eventAt);
         break;
       }
       case 'channel.subscription.gift': {
@@ -100,7 +104,7 @@ export function processTwitchNotice(db: Db, n: TwitchNotice, at: number): Notice
           gifter = upsertViewer(
             t,
             { twitchUserId: e.userId, login: e.user.login, displayName: e.user.displayName },
-            at,
+            eventAt,
           ).id;
         }
         awardGiftSubscriptions(t, config, {
@@ -109,7 +113,7 @@ export function processTwitchNotice(db: Db, n: TwitchNotice, at: number): Notice
           isAnonymous: e.anonymous,
           tier: TIER[e.tier],
           quantity: e.quantity,
-          at,
+          at: eventAt,
         });
         if (gifter !== null && !qpOn) outcome = 'paused';
         break;

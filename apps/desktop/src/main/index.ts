@@ -50,7 +50,7 @@ import { handleChatCommand } from './chat.js';
 import { PresenceTracker, awardPresenceBucket } from './presence.js';
 import type { CoinDto } from '../shared/ipc.js';
 import { coinInfo, openCoin, demoCoinVotes, cancelCoin, tickCoin } from './coin.js';
-import type { Role } from '@quantum-race/twitch-sdk';
+import { getStreamLive, type Role } from '@quantum-race/twitch-sdk';
 import type { TwitchConfigDto } from '../shared/ipc.js';
 
 // ---------------------------------------------------------------------------
@@ -62,30 +62,55 @@ const modeFile = join(dataDir, 'mode.json');
 const twitch = new TwitchRuntime(dataDir);
 // Live Twitch events (QR-036): real database only, each event applied through
 // the same serial queue as IPC, with a durable receipt.
+/** Identity of a role's connection: account + channel (QR-036 review E3). */
+const contextKey = (role: 'broadcaster' | 'bot') => {
+  const c = twitch.eventsContext(role);
+  return c ? `${c.clientId}:${c.channelId}:${c.userId}` : null;
+};
+
+/**
+ * Fence for work that crosses the serial queue (review E3): captured when the
+ * event ARRIVES, re-checked inside the queue right before writing. The same
+ * open database instance (a switch to demo and back opens a new one), still
+ * the real database, and the same account/channel.
+ */
+function fence(role: 'broadcaster' | 'bot', extra: () => boolean = () => true) {
+  const dbAt = current;
+  const key = contextKey(role);
+  return () =>
+    !!dbAt &&
+    current === dbAt &&
+    dbAt.environment === 'production' &&
+    key !== null &&
+    contextKey(role) === key &&
+    extra();
+}
+
 const twitchFeed = new TwitchEventFeed({
   context: () => twitch.eventsContext('broadcaster'),
   production: () => current?.environment === 'production',
-  apply: (notice) =>
-    queue.run(() =>
-      current?.environment === 'production'
-        ? processTwitchNotice(db(), notice, Date.now())
-        : ('not_production' as const),
-    ),
+  apply: (notice, stillCurrent) => {
+    const ok = fence('broadcaster', stillCurrent);
+    return queue.run(() =>
+      ok() ? processTwitchNotice(db(), notice, Date.now()) : ('not_production' as const),
+    );
+  },
+  live: (c) => getStreamLive(c.clientId, c.token(), c.channelId),
 });
 // Chat bot (QR-012): its own EventSub connection with the bot account.
 const chatBot = new ChatBot({
   context: () => twitch.eventsContext('bot'),
   production: () => current?.environment === 'production',
-  handle: (input) =>
-    queue.run(() =>
-      current?.environment === 'production' ? handleChatCommand(db(), input, tr) : null,
-    ),
+  handle: (input, stillCurrent) => {
+    const ok = fence('bot', stillCurrent);
+    return queue.run(() => (ok() ? handleChatCommand(db(), input, tr) : null));
+  },
 });
 const botFeed = new TwitchEventFeed({
   role: 'bot',
   context: () => twitch.eventsContext('bot'),
   production: () => current?.environment === 'production',
-  apply: (notice) => chatBot.onNotice(notice),
+  apply: (notice, stillCurrent) => chatBot.onNotice(notice, stillCurrent),
 });
 // Estimated presence (QR-013): chat snapshots at interval boundaries while live.
 const presence = new PresenceTracker({
@@ -94,12 +119,12 @@ const presence = new PresenceTracker({
   production: () => current?.environment === 'production',
   intervalMinutes: () =>
     current ? getActiveConfig(current.db, Date.now()).presence.intervalMinutes : 5,
-  award: (input) =>
-    queue.run(() =>
-      current?.environment === 'production'
-        ? awardPresenceBucket(db(), input)
-        : { rewarded: 0, duplicates: 0 },
-    ),
+  award: (input) => {
+    const ok = fence('broadcaster');
+    return queue.run(() =>
+      ok() ? awardPresenceBucket(db(), input) : { rewarded: 0, duplicates: 0 },
+    );
+  },
 });
 twitch.attachEvents(() => ({
   ...twitchFeed.info(),

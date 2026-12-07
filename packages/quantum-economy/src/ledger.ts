@@ -46,7 +46,8 @@ export function recordQp(db: Db, input: QpTransactionInput): QpWriteResult {
     if (dup) return { status: 'duplicate', transactionId: dup.id } as const;
     // Audited manual corrections are not earnings: allowed while paused (owner decision 2026-12-07).
     if (input.amount > 0 && input.source !== 'admin_adjustment') {
-      assertEarningEnabled(tx as unknown as Db, 'qp');
+      // Judged at the time of the earning (event time), not of processing (review E1).
+      assertEarningEnabled(tx as unknown as Db, 'qp', input.at);
     }
 
     const bal = tx

@@ -254,3 +254,166 @@ describe('QR-036 TwitchEventFeed', () => {
     feed.stop();
   });
 });
+
+describe('QR-036 review fixes (E1, E2, E5)', () => {
+  it('E1: distinct events are judged by the switch state at EVENT time', async () => {
+    const { db } = await memoryDb('production', { earnings: 'default' }); // OFF
+    setEarningControl(db, 'qp', true, 'owner', T0 + 10_000);
+    // Sent while OFF, processed after ON (queued/delayed): pays nothing.
+    expect(
+      processTwitchNotice(
+        db,
+        { messageId: 'e1-a', sentAt: T0 + 5_000, event: sub({ userId: '9101', login: 'early' }) },
+        T0 + 20_000,
+      ),
+    ).toBe('paused');
+    expect(userQp(db, '9101')!.loyaltyQp).toBe(0);
+    // Sent while ON, processed after OFF: still pays (it happened while ON).
+    setEarningControl(db, 'qp', false, 'owner', T0 + 30_000);
+    expect(
+      processTwitchNotice(
+        db,
+        { messageId: 'e1-b', sentAt: T0 + 25_000, event: sub({ userId: '9102', login: 'late' }) },
+        T0 + 40_000,
+      ),
+    ).toBe('applied');
+    expect(userQp(db, '9102')!.loyaltyQp).toBeGreaterThan(0);
+  });
+
+  it('E2: an older subscription end delivered late never clears a newer subscription', async () => {
+    const { db } = await memoryDb();
+    const end = {
+      type: 'channel.subscription.end',
+      userId: '9201',
+      login: 'renamed',
+      displayName: 'Renamed',
+      tier: '1000',
+    } as Notification;
+    processTwitchNotice(
+      db,
+      { messageId: 's-new', sentAt: T0 + 2_000, event: sub({ userId: '9201', login: 'current' }) },
+      T0 + 3_000,
+    );
+    processTwitchNotice(db, { messageId: 'end-old', sentAt: T0 + 1_000, event: end }, T0 + 4_000);
+    const row = db.$client
+      .prepare(
+        'SELECT s.tier AS tier, u.login AS login FROM subscription_status s JOIN users u ON u.id = s.user_id WHERE u.twitch_user_id = ?',
+      )
+      .get('9201') as { tier: string | null; login: string };
+    expect(row).toEqual({ tier: 'tier1', login: 'current' }); // neither tier nor name went back
+    processTwitchNotice(db, { messageId: 'end-new', sentAt: T0 + 5_000, event: end }, T0 + 6_000);
+    expect(
+      (
+        db.$client
+          .prepare(
+            'SELECT s.tier AS tier FROM subscription_status s JOIN users u ON u.id = s.user_id WHERE u.twitch_user_id = ?',
+          )
+          .get('9201') as { tier: string | null }
+      ).tier,
+    ).toBeNull();
+  });
+
+  it('E5: a failing effect rolls back the receipt too, and a retry applies once', async () => {
+    const { db } = await memoryDb();
+    const bad = {
+      type: 'channel.subscription.gift',
+      userId: '9301',
+      user: { login: 'giver', displayName: 'Giver' },
+      tier: '1000',
+      quantity: 0, // the economy refuses it
+      anonymous: false,
+    } as Notification;
+    expect(() =>
+      processTwitchNotice(db, { messageId: 'g-x', sentAt: T0, event: bad }, T0),
+    ).toThrow();
+    expect(db.select().from(twitchEventReceipts).all()).toHaveLength(0);
+    expect(userQp(db, '9301')).toBeNull(); // the viewer upsert rolled back as well
+    const good = { ...bad, quantity: 1 } as Notification;
+    expect(processTwitchNotice(db, { messageId: 'g-x', sentAt: T0, event: good }, T0)).toBe(
+      'applied',
+    );
+    expect(processTwitchNotice(db, { messageId: 'g-x', sentAt: T0, event: good }, T0)).toBe(
+      'duplicate',
+    );
+  });
+});
+
+describe('QR-036 review fixes (E3, E4): feed fencing and recovery', () => {
+  it('a notice of a torn-down connection is stale; initial stream state comes from Helix', async () => {
+    const tw = fakeTwitch();
+    let production = true;
+    const checks: Array<() => boolean> = [];
+    const feed = new TwitchEventFeed({
+      context: () => ({
+        clientId: 'abcdefghij1234567890',
+        channelId: '42',
+        userId: '42',
+        token: () => 't',
+      }),
+      production: () => production,
+      apply: async (_n, stillCurrent) => (checks.push(stillCurrent), 'applied'),
+      openSocket: tw.openSocket,
+      subscribe: async (_c, _s, plan) => `sub-${plan.type.replaceAll('.', '_')}`,
+      live: async () => true,
+    });
+    feed.tick();
+    tw.welcome();
+    await new Promise((r) => setTimeout(r, 0));
+    feed.tick(); // online → seeds the stream state from Helix
+    await new Promise((r) => setTimeout(r, 0));
+    expect(feed.info()).toMatchObject({ state: 'connected', stream: 'online' });
+    tw.notify(
+      'channel.subscribe',
+      { user_id: '77', user_login: 'v', user_name: 'V', tier: '1000', is_gift: false },
+      'q1',
+    );
+    expect(checks).toHaveLength(1);
+    expect(checks[0]!()).toBe(true);
+    production = false; // switched to demo before the queued write runs
+    feed.tick();
+    expect(checks[0]!()).toBe(false); // the queued write must not happen
+    feed.stop();
+  });
+
+  it('after a revocation it retries the same account once a minute', async () => {
+    const tw = fakeTwitch();
+    let now = 0;
+    let fail = true;
+    const feed = new TwitchEventFeed({
+      context: () => ({
+        clientId: 'abcdefghij1234567890',
+        channelId: '42',
+        userId: '42',
+        token: () => 't',
+      }),
+      production: () => true,
+      apply: async () => 'applied',
+      openSocket: tw.openSocket,
+      subscribe: async (_c, _s, plan) => {
+        if (fail) {
+          const { EventSubRequestError } = await import('@quantum-race/twitch-sdk');
+          throw new EventSubRequestError(401);
+        }
+        return `sub-${plan.type.replaceAll('.', '_')}`;
+      },
+      now: () => now,
+    });
+    feed.tick();
+    tw.welcome();
+    await new Promise((r) => setTimeout(r, 0));
+    feed.tick();
+    expect(feed.info()).toMatchObject({ state: 'error', error: 'authorization' });
+    fail = false; // the owner re-authorised the same account
+    now += 30_000;
+    feed.tick(); // under a minute since the failure: still waiting
+    expect(feed.info().state).toBe('error');
+    now += 31_000;
+    feed.tick(); // a minute later: rebuilds the connection
+    tw.welcome();
+    await new Promise((r) => setTimeout(r, 0));
+    feed.tick();
+    expect(feed.info().state).toBe('connected');
+    expect(feed.info().error).toBeNull();
+    feed.stop();
+  });
+});
