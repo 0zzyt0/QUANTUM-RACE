@@ -1,3 +1,4 @@
+import { COIN_SPIN_MS } from '@quantum-race/overlay-server';
 import {
   app,
   BrowserWindow,
@@ -49,7 +50,14 @@ import { ChatBot } from './chatbot.js';
 import { handleChatCommand } from './chat.js';
 import { PresenceTracker, awardPresenceBucket } from './presence.js';
 import type { CoinDto } from '../shared/ipc.js';
-import { coinInfo, openCoin, demoCoinVotes, cancelCoin, tickCoin } from './coin.js';
+import {
+  coinInfo,
+  coinOverlayInput,
+  openCoin,
+  demoCoinVotes,
+  cancelCoin,
+  tickCoin,
+} from './coin.js';
 import { getStreamLive, type Role } from '@quantum-race/twitch-sdk';
 import type { TwitchConfigDto } from '../shared/ipc.js';
 
@@ -208,6 +216,8 @@ async function openMode(mode: DataEnvironment): Promise<void> {
   // Nothing queued or sampled for the old database may reach the new one.
   chatBot.reset();
   presence.reset();
+  coinChatPending = null;
+  overlayRuntime?.coin.update(null);
   current?.close();
   current = null;
   mkdirSync(dataDir, { recursive: true });
@@ -421,7 +431,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
       const next = setEarningControl(t, p.kind, p.enabled, 'owner', at);
       if (!p.enabled && current?.environment === 'demo') {
         const round = coinInfo(t);
-        if (round?.state === 'open' && round.kind === p.kind) cancelCoin(t, round.id, at);
+        if (round?.state === 'open' && round.kind === p.kind) cancelCoin(t, round.id, at, 'paused');
       }
       return next;
     }),
@@ -429,13 +439,18 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'coin.open': (p: { kind: 'qp' | 'tickets'; amount: number; seconds: number }) => {
     const round = openCoin(db(), p.kind, p.amount, p.seconds, Date.now());
     chatBot.announce(coinAnnouncement(round, 'open'));
+    pushCoinOverlay();
     return round;
   },
-  'coin.demoVotes': (p: { id: string; heads: number; tails: number }) =>
-    demoCoinVotes(db(), p.id, p.heads, p.tails, Date.now()),
+  'coin.demoVotes': (p: { id: string; heads: number; tails: number }) => {
+    const round = demoCoinVotes(db(), p.id, p.heads, p.tails, Date.now());
+    pushCoinOverlay();
+    return round;
+  },
   'coin.cancel': (p: { id: string }) => {
     const round = cancelCoin(db(), p.id, Date.now());
     chatBot.announce(coinAnnouncement(round, 'end'));
+    pushCoinOverlay();
     return round;
   },
   'twitch.info': () => twitch.info(),
@@ -525,6 +540,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'race.session': () => overlay().hub.trustedSnapshot(),
   'overlay.info': () => overlay().info(),
   'overlay.rotateToken': () => overlay().rotateToken(),
+  'overlay.preview': (p: { view: 'coin'; lang: 'es' | 'en' }) => openOverlayPreview(p.lang),
   'nova.get': () => nova().info(),
   'nova.save': async (p: { settings: NovaSettingsDto }) => {
     // Changing where the pairing key is sent needs a trusted confirmation (QR-038).
@@ -571,6 +587,17 @@ function expectedRenderer(): ExpectedRenderer {
 
 const queue = new SerialQueue();
 let coinTimer: ReturnType<typeof setInterval> | null = null;
+/** A coin win waiting for the end of the OBS spin before going to chat (QR-042). */
+let coinChatPending: { db: object; at: number; text: string } | null = null;
+
+/** QR-042: the OBS coin source always shows the round of the OPEN database. */
+function pushCoinOverlay(): void {
+  try {
+    overlayRuntime?.coin.update(current ? coinOverlayInput(current.db) : null);
+  } catch {
+    overlayRuntime?.coin.update(null); // never show a half-read round
+  }
+}
 let coinTickPending = false;
 
 async function dispatch(m: IpcMethod, payload: unknown): Promise<unknown> {
@@ -681,6 +708,41 @@ function createWindow() {
   return win;
 }
 
+/**
+ * QR-042: preview of the OBS coin source in its own sandboxed window — the same
+ * read-only page OBS loads, at 1920×1080 scaled to half size. No preload, no
+ * Node, no navigation away from the local overlay server.
+ */
+let previewWindow: BrowserWindow | null = null;
+function openOverlayPreview(previewLang: 'es' | 'en'): boolean {
+  const info = overlay().info();
+  if (!info.running) throw new DomainError('INVALID_ARGUMENT', 'the overlay server is not running');
+  const url = `${info.baseUrl}/overlay/coin?${new URLSearchParams({
+    token: info.coinToken,
+    lang: previewLang,
+  })}`;
+  if (previewWindow && !previewWindow.isDestroyed()) previewWindow.close();
+  const win = new BrowserWindow({
+    width: 960,
+    height: 540,
+    useContentSize: true,
+    title: tr('overlays.view.coin'),
+    backgroundColor: '#20262f',
+    autoHideMenuBar: true,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+  });
+  previewWindow = win;
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  // OBS renders at 1920×1080: show that canvas at 50 %.
+  win.webContents.on('did-finish-load', () => win.webContents.setZoomFactor(0.5));
+  void win.loadURL(url);
+  win.on('closed', () => {
+    if (previewWindow === win) previewWindow = null;
+  });
+  return true;
+}
+
 // Prevent two desktop instances from rotating the same public-client refresh token.
 const ownsInstance = app.requestSingleInstanceLock();
 if (!ownsInstance) app.quit();
@@ -741,11 +803,26 @@ app.whenReady().then(async () => {
     void queue
       .run(() => {
         if (!current) return;
-        const ended = tickCoin(db(), Date.now());
-        // Real rounds: tell chat who won (QR-034). Demo stays local.
+        const now = Date.now();
+        const ended = tickCoin(db(), now);
+        // Real rounds: tell chat the result (QR-034). A WIN is announced only
+        // when the 10-second OBS spin has finished (QR-042); demo stays local.
         if (ended && current.environment === 'production') {
-          chatBot.announce(coinAnnouncement(ended, 'end'));
+          if (ended.state === 'settled' && ended.winner) {
+            coinChatPending = {
+              db: current,
+              at: now + COIN_SPIN_MS,
+              text: coinAnnouncement(ended, 'end'),
+            };
+          } else {
+            chatBot.announce(coinAnnouncement(ended, 'end'));
+          }
         }
+        if (coinChatPending && now >= coinChatPending.at) {
+          if (coinChatPending.db === current) chatBot.announce(coinChatPending.text);
+          coinChatPending = null;
+        }
+        pushCoinOverlay();
       })
       .catch(() => console.error('[coin] settlement failed'))
       .finally(() => {

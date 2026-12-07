@@ -209,6 +209,8 @@ export const ipcRequests = {
   'race.session': z.object({}),
   'overlay.info': z.object({}),
   'overlay.rotateToken': z.object({}),
+  // QR-042: open a local preview window of the coin source (read-only page).
+  'overlay.preview': z.object({ view: z.literal('coin'), lang: z.enum(['es', 'en']) }),
   // NOVA AI commentator (QR-018). The pairing key is write-only: it never comes back.
   'nova.get': z.object({}),
   'nova.save': z.object({ settings: novaSettingsSchema }),
@@ -443,6 +445,10 @@ export interface OverlayInfoDto {
   raceToken: string;
   /** Key for HUD-only sources (standings, countdown, winner, alerts, prize). */
   hudToken: string;
+  /** QR-042: key for the Heads or Tails source (coin aggregates only). */
+  coinToken: string;
+  /** OBS coin sources connected right now. */
+  coinClients: number;
 }
 
 export interface NovaInfoDto {

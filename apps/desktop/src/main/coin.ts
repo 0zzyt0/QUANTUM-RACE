@@ -7,6 +7,7 @@ import {
   assertEarningEnabled,
   getActiveConfig,
   getEarningControls,
+  getEnvironment,
   getSetting,
   setSetting,
   writeAudit,
@@ -16,6 +17,7 @@ import { recordQp } from '@quantum-race/quantum-economy';
 import { awardCommunityTickets, getOpenSeason } from '@quantum-race/ticket-engine';
 import { DomainError } from '@quantum-race/shared';
 import type { CoinDto } from '../shared/ipc.js';
+import type { CoinRoundInput } from '@quantum-race/overlay-server';
 
 const KEY = 'coin_round_v1';
 const side = z.enum(['heads', 'tails']);
@@ -31,6 +33,9 @@ const roundSchema = z.object({
   votes: z.record(z.string().regex(/^[1-9][0-9]*$/), side),
   winner: side.nullable(),
   awarded: z.number().int().nonnegative(),
+  /** QR-042: when and why it ended (absent in rounds stored by older builds). */
+  endedAt: z.number().int().positive().optional(),
+  endReason: z.enum(['owner', 'paused', 'payout_failed']).optional(),
 });
 type Round = z.infer<typeof roundSchema>;
 
@@ -58,6 +63,30 @@ function view(round: Round | null): CoinDto | null {
 
 export function coinInfo(db: Db): CoinDto | null {
   return view(read(db));
+}
+
+/**
+ * QR-042: sanitized round for the OBS coin overlay — counts only, never who
+ * voted. The overlay derives its whole timeline from these stored values.
+ */
+export function coinOverlayInput(db: Db): CoinRoundInput | null {
+  const round = read(db);
+  const v = view(round);
+  if (!round || !v) return null;
+  return {
+    id: round.id,
+    mode: getEnvironment(db),
+    state: round.state,
+    kind: round.kind,
+    amount: round.amount,
+    closesAt: round.closesAt,
+    endedAt: round.endedAt,
+    endReason: round.endReason,
+    heads: v.heads,
+    tails: v.tails,
+    winner: round.winner,
+    awarded: round.awarded,
+  };
 }
 
 export function openCoin(
@@ -136,7 +165,12 @@ export function demoCoinVotes(db: Db, roundId: string, heads: number, tails: num
   });
 }
 
-export function cancelCoin(db: Db, id: string, at: number): CoinDto {
+export function cancelCoin(
+  db: Db,
+  id: string,
+  at: number,
+  reason: 'owner' | 'paused' | 'payout_failed' = 'owner',
+): CoinDto {
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
     const round = read(t);
@@ -144,13 +178,15 @@ export function cancelCoin(db: Db, id: string, at: number): CoinDto {
       throw new DomainError('INVALID_ARGUMENT', 'round not open');
     }
     round.state = 'cancelled';
+    round.endedAt = Math.trunc(at);
+    round.endReason = reason;
     setSetting(t, KEY, round, at);
     writeAudit(t, {
       action: 'coin.cancelled',
-      actor: 'owner',
+      actor: reason === 'owner' ? 'owner' : 'system',
       targetType: 'coin',
       targetId: id,
-      payload: {},
+      payload: { reason },
       at,
     });
     return view(round)!;
@@ -168,7 +204,7 @@ export function settleCoin(db: Db, id: string, at: number): CoinDto {
     const counts = view(round)!;
     const winner =
       counts.heads === counts.tails ? null : counts.heads > counts.tails ? 'heads' : 'tails';
-    if (!getEarningControls(t)[round.kind]) return cancelCoin(t, id, at);
+    if (!getEarningControls(t)[round.kind]) return cancelCoin(t, id, at, 'paused');
     const config = getActiveConfig(t, at);
     if (winner) {
       for (const [user, vote] of Object.entries(round.votes)) {
@@ -206,6 +242,7 @@ export function settleCoin(db: Db, id: string, at: number): CoinDto {
     }
     round.state = 'settled';
     round.winner = winner;
+    round.endedAt = Math.trunc(at);
     setSetting(t, KEY, round, at);
     writeAudit(t, {
       action: 'coin.settled',
@@ -237,8 +274,9 @@ export function tickCoin(db: Db, at: number): CoinDto | null {
   try {
     return settleCoin(db, round.id, at);
   } catch {
-    // All writes were rolled back. Do not retry an impossible reward later.
-    return cancelCoin(db, round.id, at);
+    // All writes were rolled back. Do not retry an impossible reward later,
+    // and say so on screen (QR-042): never show a reward that was not paid.
+    return cancelCoin(db, round.id, at, 'payout_failed');
   }
 }
 

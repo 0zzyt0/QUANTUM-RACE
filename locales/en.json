@@ -580,7 +580,8 @@
       "countdown": "Countdown",
       "winner": "Winner",
       "alerts": "Race alerts",
-      "prize": "Prize"
+      "prize": "Prize",
+      "coin": "Heads or Tails"
     },
     "viewHelp": {
       "race": "3D scene with HUD. Receives the full race: use it only in your OBS.",
@@ -588,7 +589,8 @@
       "countdown": "Big number before launch.",
       "winner": "Winner card, only after the final jump.",
       "alerts": "Race commentary as it happens.",
-      "prize": "Prize and season."
+      "prize": "Prize and season.",
+      "coin": "Coin vote: live percentages, 10-second spin and the actual result. 1920 × 1080, transparent background."
     },
     "howto": {
       "1": "In OBS: Add source → Browser → paste the URL.",
@@ -623,7 +625,9 @@
     "key": "Access key",
     "keyHelp": "If you think someone has seen a URL, create a new key and copy the URLs into OBS again.",
     "rotate": "Create new key",
-    "rotated": "New key created: update your OBS sources"
+    "rotated": "New key created: update your OBS sources",
+    "preview": "Preview",
+    "coinClients": "{{count}} OBS source(s) connected"
   },
   "nova": {
     "title": "NOVA AI · Commentator",
@@ -828,5 +832,32 @@
     "coinHeads": "HEADS (UEE)",
     "coinTails": "TAILS (Vanduul)",
     "redeemBadCount": "{{who}} say how many tickets with a number from 1 to {{max}}, e.g. «!redeem 3». With no number, 1 is redeemed."
+  },
+  "coinOverlay": {
+    "title": "HEADS OR TAILS",
+    "side": {
+      "heads": "HEADS · UEE",
+      "tails": "TAILS · VANDUUL"
+    },
+    "voting": "Voting open · {{time}} left",
+    "counting": "Voting closed · counting votes…",
+    "spinning": "Flipping the coin!",
+    "settling": "Checking the payout…",
+    "result": "{{side}} wins!",
+    "final": {
+      "tie": "Tie: nobody wins this time",
+      "no_votes": "No votes: nobody wins this time",
+      "cancelled": "Round cancelled",
+      "paused": "Round cancelled: earnings are paused",
+      "failed": "The reward could not be paid: round voided, nobody receives anything"
+    },
+    "votes_one": "{{count}} vote",
+    "votes_other": "{{count}} votes",
+    "voters_one": "{{count}} voter",
+    "voters_other": "{{count}} voters",
+    "reward": "Prize: {{amount}} {{kind}} per voter on the winning side",
+    "howTo": "Type !cara or !cruz in chat",
+    "credited_one": "{{count}} viewer receives {{amount}} {{kind}}",
+    "credited_other": "{{count}} viewers receive {{amount}} {{kind}}"
   }
 }

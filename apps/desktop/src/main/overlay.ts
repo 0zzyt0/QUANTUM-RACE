@@ -3,6 +3,7 @@ import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { app } from 'electron';
 import {
+  CoinHub,
   DEFAULT_OVERLAY_PORT,
   SessionHub,
   startOverlayServer,
@@ -16,6 +17,8 @@ interface OverlayConfig {
   raceToken: string;
   /** HUD-only sources: redacted live state and released events only. */
   hudToken: string;
+  /** QR-042 Heads or Tails source: sanitized coin aggregates only. */
+  coinToken: string;
   port: number;
 }
 
@@ -29,6 +32,8 @@ const isKey = (k: unknown): k is string => typeof k === 'string' && k.length >= 
  */
 export class OverlayRuntime {
   readonly hub: SessionHub;
+  readonly coin = new CoinHub();
+  private coinTimer: NodeJS.Timeout | null = null;
   private server: OverlayServer | null = null;
   private error: string | null = null;
   private config: OverlayConfig;
@@ -53,11 +58,26 @@ export class OverlayRuntime {
         };
         const port = Number.isInteger(c.port) ? (c.port as number) : DEFAULT_OVERLAY_PORT;
         if (isKey(c.raceToken) && isKey(c.hudToken) && c.raceToken !== c.hudToken) {
-          return { raceToken: c.raceToken, hudToken: c.hudToken, port };
+          const ok =
+            isKey(c.coinToken) && c.coinToken !== c.raceToken && c.coinToken !== c.hudToken;
+          if (ok)
+            return { raceToken: c.raceToken, hudToken: c.hudToken, coinToken: c.coinToken!, port };
+          // File from before QR-042: keep the race/HUD keys, add a coin key.
+          return this.saveConfig({
+            raceToken: c.raceToken,
+            hudToken: c.hudToken,
+            coinToken: newToken(),
+            port,
+          });
         }
-        // Single-key file from an earlier build: keep it for the race source, add a HUD key.
+        // Single-key file from an earlier build: keep it for the race source, add the others.
         if (isKey(c.token))
-          return this.saveConfig({ raceToken: c.token, hudToken: newToken(), port });
+          return this.saveConfig({
+            raceToken: c.token,
+            hudToken: newToken(),
+            coinToken: newToken(),
+            port,
+          });
       }
     } catch {
       /* regenerate below */
@@ -65,6 +85,7 @@ export class OverlayRuntime {
     return this.saveConfig({
       raceToken: newToken(),
       hudToken: newToken(),
+      coinToken: newToken(),
       port: DEFAULT_OVERLAY_PORT,
     });
   }
@@ -88,10 +109,20 @@ export class OverlayRuntime {
 
   async start(): Promise<void> {
     this.hub.start();
+    if (!this.coinTimer) {
+      // Phase changes (end of the 10-second spin, end of the result) go out on time.
+      this.coinTimer = setInterval(() => this.coin.tick(), 250);
+      this.coinTimer.unref?.();
+    }
     try {
       this.server = await startOverlayServer({
         hub: this.hub,
-        tokens: { race: this.config.raceToken, hud: this.config.hudToken },
+        coin: this.coin,
+        tokens: {
+          race: this.config.raceToken,
+          hud: this.config.hudToken,
+          coin: this.config.coinToken,
+        },
         staticDir: OverlayRuntime.staticDir(),
         port: this.config.port,
       });
@@ -104,19 +135,27 @@ export class OverlayRuntime {
           ? e.message
               .replaceAll(this.config.raceToken, '***')
               .replaceAll(this.config.hudToken, '***')
+              .replaceAll(this.config.coinToken, '***')
           : 'unknown error';
     }
   }
 
   async stop(): Promise<void> {
     this.hub.stop();
+    if (this.coinTimer) clearInterval(this.coinTimer);
+    this.coinTimer = null;
     await this.server?.close();
     this.server = null;
   }
 
   /** New access keys: every OBS source must be updated with the new URLs. */
   async rotateToken(): Promise<OverlayInfoDto> {
-    this.config = this.saveConfig({ ...this.config, raceToken: newToken(), hudToken: newToken() });
+    this.config = this.saveConfig({
+      ...this.config,
+      raceToken: newToken(),
+      hudToken: newToken(),
+      coinToken: newToken(),
+    });
     await this.server?.close();
     this.server = null;
     await this.start();
@@ -132,6 +171,8 @@ export class OverlayRuntime {
       baseUrl: `http://127.0.0.1:${port}`,
       raceToken: this.config.raceToken,
       hudToken: this.config.hudToken,
+      coinToken: this.config.coinToken,
+      coinClients: this.coin.clientCount(),
     };
   }
 }
