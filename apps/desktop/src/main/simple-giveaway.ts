@@ -17,7 +17,7 @@
  * When a step cannot happen in time the giveaway stops with a clear status and
  * the existing public-cancellation path, never a hidden fallback.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   DomainError,
   bannerDisplaySchema,
@@ -61,6 +61,7 @@ import {
 import { createSeason, getSeason, openSeasonWithCarryOver } from '@quantum-race/ticket-engine';
 import type { BannerInput } from '@quantum-race/overlay-server';
 import type { PublishResult } from './chatbot.js';
+import type { PublishJob } from './public-draws.js';
 
 const OWNER = 'owner';
 const SYSTEM = 'system';
@@ -610,12 +611,15 @@ export interface AnnouncementVars {
 export interface AutopilotDeps {
   /** Runs DB work in the main serial queue; null if the database changed meanwhile. */
   run<T>(work: (db: Db) => T): Promise<T | null>;
-  /** Publishes one file to the public repository (production), or null if not set up. */
+  /**
+   * Publishes one file to the public repository (production), or null if not
+   * set up. `stillDue` is the fence: it must hold (synchronously, on the same
+   * database) before the write and after every await (review G3).
+   */
   publishRepo:
     | ((
-        path: string,
-        bytes: Buffer,
-        message: string,
+        job: PublishJob & { seasonId: number },
+        stillDue: (db: Db) => boolean,
       ) => Promise<{ url: string; evidence: RepoEvidence }>)
     | null;
   /** Posts in Twitch chat (production) — see ChatBot.publish. */
@@ -668,6 +672,8 @@ export async function autopilotStep(deps: AutopilotDeps): Promise<AutopilotRepor
         manifestPub: manifestPublished(db, id),
         snapshotPub: getRepoPublications(db, id).some((p) => p.kind === 'repo_snapshot'),
         repo,
+        drawId: c?.drawId ?? '',
+        outbox: outboxSeason(db, id),
         announced: getAnnouncements(db, id),
         participants: totals?.participants ?? 0,
         tickets: totals?.totalDrawTickets ?? '0',
@@ -700,48 +706,27 @@ export async function autopilotStep(deps: AutopilotDeps): Promise<AutopilotRepor
     ) {
       return { seasonId, note: 'too_late' };
     }
-    // 2. The public record due now (manifest, snapshot, verification, result, cancellation).
+    // 2a. Records still due for an OLDER draw (result, receipts, cancellation)
+    //     are never stranded by a newer giveaway (review G5).
+    if (view.outbox !== null) {
+      const r = await publishDue(deps, view.outbox, Infinity, view.env);
+      if (r === 'done') continue;
+      if (r !== 'none')
+        return { seasonId, note: r.note, ...(r.detail ? { detail: r.detail } : {}) };
+    }
+    // 2. The public record due now (manifest, snapshot, verification, result, receipts, cancellation).
     if (view.due) {
-      const due = view.due;
       const deadline =
-        due.kind === 'repo_manifest'
+        view.due.kind === 'repo_manifest'
           ? view.cutoff
-          : due.kind === 'repo_snapshot'
+          : view.due.kind === 'repo_snapshot'
             ? (view.release ?? 0)
             : Infinity;
-      if (now >= deadline) return { seasonId, note: DEADLINE_NOTE[due.kind] ?? 'too_late' };
-      if (view.env === 'demo') {
-        await deps.run((db) =>
-          recordRepoPublication(db, {
-            seasonId: view.id,
-            kind: due.kind,
-            url: DEMO_REF,
-            evidence: null,
-            actor: SYSTEM,
-            at: deps.now(),
-          }),
-        );
-        continue;
-      }
-      if (!deps.publishRepo) return { seasonId, note: 'repo_not_configured' };
-      let res: { url: string; evidence: RepoEvidence };
-      try {
-        res = await deps.publishRepo(due.path, due.bytes, `QUANTUM RACE: ${due.path}`);
-      } catch (e) {
-        const reason = (e as { reason?: string }).reason;
-        return { seasonId, note: 'publish_failed', detail: reason ?? 'provider' };
-      }
-      await deps.run((db) =>
-        recordRepoPublication(db, {
-          seasonId: view.id,
-          kind: due.kind,
-          url: res.url,
-          evidence: res.evidence,
-          actor: SYSTEM,
-          at: deps.now(),
-        }),
-      );
-      continue;
+      if (now >= deadline) return { seasonId, note: DEADLINE_NOTE[view.due.kind] ?? 'too_late' };
+      const r = await publishDue(deps, view.id, deadline, view.env);
+      if (r === 'done') continue;
+      if (r !== 'none')
+        return { seasonId, note: r.note, ...(r.detail ? { detail: r.detail } : {}) };
     }
     // 3. Entries close by themselves at the cutoff (only with the public manifest).
     if (view.state === 'OPEN' && now >= view.cutoff) {
@@ -759,31 +744,34 @@ export async function autopilotStep(deps: AutopilotDeps): Promise<AutopilotRepor
       continue;
     }
     // 5. Readable chat announcements (production; never blocks the steps above).
+    //    Only the one that matches the CURRENT stage is eligible; a missed
+    //    earlier one is obsolete and never blocks the later ones (review G4).
     if (view.env === 'production') {
       const pub = (k: RepoKind) => view.repo.find((p) => p.kind === k);
-      const want: Array<[AnnouncementKind, RepoKind]> = [
-        ['chat_open', 'repo_manifest'],
-        ['chat_closed', 'repo_snapshot'],
-        ['chat_result', 'repo_result'],
-      ];
-      const next = want.find(([a, r]) => pub(r) && !view.announced.includes(a));
-      // Only the latest relevant one: no "open" message once entries are closed.
-      if (next) {
-        const [kind, repoKind] = next;
-        const stale =
-          (kind === 'chat_open' && view.state !== 'OPEN') ||
-          (kind === 'chat_closed' && !['ENTRIES_LOCKED', 'DRAW_COMMITTED'].includes(view.state));
-        if (!stale) {
-          const text = deps.text(kind, {
-            name: view.name,
-            prize: view.prize,
-            cutoffAt: view.cutoff,
-            drawAt: view.drawAt,
-            url: deps.folderLink(pub(repoKind)!.url),
-            participants: view.participants,
-            tickets: view.tickets,
-            winner: view.winner,
-          });
+      const stage: [AnnouncementKind, RepoKind] | null =
+        view.state === 'OPEN' && now < view.cutoff
+          ? ['chat_open', 'repo_manifest']
+          : (view.state === 'ENTRIES_LOCKED' || view.state === 'DRAW_COMMITTED') &&
+              (view.release === null || now < view.release)
+            ? ['chat_closed', 'repo_snapshot']
+            : POST_REVEAL.includes(view.state)
+              ? ['chat_result', 'repo_result']
+              : null;
+      if (stage && pub(stage[1]) && !view.announced.includes(stage[0])) {
+        const [kind, repoKind] = stage;
+        const url = deps.folderLink(pub(repoKind)!.url);
+        const text = deps.text(kind, {
+          name: view.name,
+          prize: view.prize,
+          cutoffAt: view.cutoff,
+          drawAt: view.drawAt,
+          url,
+          participants: view.participants,
+          tickets: view.tickets,
+          winner: view.winner,
+        });
+        // The link must survive any shortening intact.
+        if (text.length <= 500 && text.includes(url)) {
           const res = await deps.publish(text);
           if (!res.ok) {
             note = res.reason === 'no_bot' ? 'waiting_bot' : 'publish_failed';
@@ -807,6 +795,111 @@ export async function autopilotStep(deps: AutopilotDeps): Promise<AutopilotRepor
     return { seasonId, note };
   }
   return { seasonId, note };
+}
+
+const POST_REVEAL = ['WINNER_REVEALED', 'PRIZE_PENDING', 'COMPLETED'];
+
+/**
+ * An older draw (not the latest giveaway) with a post-reveal or cancellation
+ * record still to publish, or null. Deadlined files of old draws are never
+ * published late.
+ */
+function outboxSeason(db: Db, latest: number): number | null {
+  const rows = db.$client
+    .prepare('SELECT season_id AS id FROM giveaway_commitments ORDER BY season_id DESC LIMIT 24')
+    .all() as Array<{ id: number }>;
+  for (const { id } of rows) {
+    if (id === latest) continue;
+    try {
+      const due = pendingRepoArtifact(db, id);
+      if (due && due.kind !== 'repo_manifest' && due.kind !== 'repo_snapshot') return id;
+    } catch {
+      /* a broken old record must not block the others; the UI shows it */
+    }
+  }
+  return null;
+}
+
+/** Same file still due, with the same bytes (fence for external writes). */
+function stillDueFn(seasonId: number, kind: RepoKind, sha: string) {
+  return (db: Db) => {
+    try {
+      const d = pendingRepoArtifact(db, seasonId);
+      return !!d && d.kind === kind && createHash('sha256').update(d.bytes).digest('hex') === sha;
+    } catch {
+      return false;
+    }
+  };
+}
+
+type DueResult = 'done' | 'none' | { note: AutopilotNote; detail?: string };
+
+/** Publish (or, in DEMO, mark) the next due record of one season. */
+async function publishDue(
+  deps: AutopilotDeps,
+  seasonId: number,
+  deadline: number,
+  env: string,
+): Promise<DueResult> {
+  const job = await deps.run((db) => {
+    const due = pendingRepoArtifact(db, seasonId);
+    if (!due) return null;
+    const c = getCommitment(db, seasonId)!;
+    const first = getRepoPublications(db, seasonId).find((p) => p.evidence)?.evidence;
+    return {
+      due,
+      drawId: c.drawId,
+      pin: first ? { repoId: first.repoId, fullName: first.fullName, branch: first.branch } : null,
+    };
+  });
+  if (!job) return 'none';
+  const { due } = job;
+  if (env === 'demo') {
+    await deps.run((db) =>
+      recordRepoPublication(db, {
+        seasonId,
+        kind: due.kind,
+        url: DEMO_REF,
+        evidence: null,
+        actor: SYSTEM,
+        at: deps.now(),
+      }),
+    );
+    return 'done';
+  }
+  if (!deps.publishRepo) return { note: 'repo_not_configured' };
+  const deadlined = due.kind === 'repo_manifest' || due.kind === 'repo_snapshot';
+  let res: { url: string; evidence: RepoEvidence };
+  try {
+    res = await deps.publishRepo(
+      {
+        seasonId,
+        drawId: job.drawId,
+        kind: due.kind,
+        path: due.path,
+        bytes: due.bytes,
+        message: `QUANTUM RACE: ${due.path}`,
+        deadlineAt: deadline,
+        pin: job.pin,
+        timestampsRequired: deadlined,
+      },
+      stillDueFn(seasonId, due.kind, createHash('sha256').update(due.bytes).digest('hex')),
+    );
+  } catch (e) {
+    const reason = (e as { reason?: string }).reason;
+    return { note: 'publish_failed', detail: reason ?? 'provider' };
+  }
+  await deps.run((db) =>
+    recordRepoPublication(db, {
+      seasonId,
+      kind: due.kind,
+      url: res.url,
+      evidence: res.evidence,
+      actor: SYSTEM,
+      at: deps.now(),
+    }),
+  );
+  return 'done';
 }
 
 // ---------------------------------------------------------------------------

@@ -1,12 +1,12 @@
 # QR-045 cross-review — 2026-12-07
 
 Reviewed integration 689cf9baef266b9d713bb543f78ce4c4e4fd7c69, CI
-47905195934 checks and windows-build successful; unsigned Windows artifact
-16097248452. Claude reports 500 passed / 1 skipped. Static inspection only;
+47905195934 checks and windows-build successful; unsigned Windows artifact 16097248452. Claude reports 500 passed / 1 skipped. Static inspection only;
 no independent test execution, actual GitHub credential, publication or Windows
 run. QR-044 remains audio; formatter-only handoff change acknowledged.
 
 ## Accepted direction
+
 Separate public repository, create-only Contents PUT without sha, same-byte
 retry and conflict rejection, anonymous commit-pinned read-back, canonical
 manifest/snapshot bytes, reveal-gated verification/result via existing claim,
@@ -15,6 +15,7 @@ OS-sealed token are meaningful improvements. Official service gate stays false.
 S1 code path substantially improved; S2 evidence not yet sufficient.
 
 ## Findings
+
 - G1 P0 timing: providerAt is commit.committer.date (operator-influenced),
   not independently attested first public availability. Raw anonymous read-back
   proves bytes available when checked, local readBackAt is not trusted time.

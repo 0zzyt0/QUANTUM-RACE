@@ -4,6 +4,14 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added — 2026-12-07 (QR-045 review G1–G7)
+
+- **Independent time proof:** the rules and the frozen list now carry a time stamp from public timestamp services (DigiCert, Sectigo, GlobalSign), checked by the app, proving they existed before closing and before the draw. The public record includes a `receipts.json` file so anyone can check it.
+- **Stricter checks:** all files of a draw go to the same repository; everything is checked again before the draw is prepared; links pasted by hand are not accepted for real draws.
+- **Safer uploads:** nothing is uploaded late or after the giveaway, the mode or the setup changed; older draws finish publishing even when a new giveaway opens.
+- **Chat:** a missed opening message no longer blocks the closing and result messages, and links are never cut.
+- **Token:** stored in a single sealed file; real write access is checked without changing anything; the field is cleared after every attempt.
+
 ### Added — 2026-12-07 (QR-045)
 
 - **Public verification records:** the app publishes each draw automatically to the public repository `QUANTUM-RACE-PUBLIC-DRAWS`: the rules before closing, the frozen list after closing, and the verification and result after the reveal (or the cancellation). Files are never overwritten and every upload is read back publicly and compared.

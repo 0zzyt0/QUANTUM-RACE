@@ -856,26 +856,42 @@ async function runAutopilot(): Promise<void> {
         return current === dbAt ? r : { ok: false, reason: 'error' as const };
       },
       // QR-045: public repository (production only; the autopilot never calls it in DEMO).
+      // Review G3: fenced on this database AND on the same file still being due,
+      // checked synchronously before the write and after every await.
       publishRepo:
         dbAt.environment === 'production' && publicDraws.config()
-          ? async (path, bytes, message) => {
-              if (current !== dbAt) throw new DomainError('CANCELLED', 'database changed');
-              const res = await publicDraws.publish(path, bytes, message);
-              if (current !== dbAt) throw new DomainError('CANCELLED', 'database changed');
-              return res;
-            }
+          ? (job, stillDue) =>
+              publicDraws.publish(job, () => {
+                if (current !== dbAt || !stillDue(dbAt.db)) {
+                  throw new DomainError('PUBLICATION_FAILED', 'public repository: fenced', {
+                    reason: 'fenced',
+                  });
+                }
+              })
           : null,
-      text: (kind, v) =>
-        tr(`gw.chat.${kind}`, {
-          name: v.name,
-          prize: v.prize,
-          cutoff: formatWhen(v.cutoffAt, getActiveConfig(dbAt.db, Date.now()).timezone),
-          draw: formatWhen(v.drawAt, getActiveConfig(dbAt.db, Date.now()).timezone),
-          url: v.url,
-          count: v.participants,
-          tickets: v.tickets,
-          winner: v.winner,
-        }).slice(0, 500),
+      // Review G4: shorten name/prize, never the link; the autopilot refuses a
+      // text over 500 characters or without its link.
+      text: (kind, v) => {
+        const tz = getActiveConfig(dbAt.db, Date.now()).timezone;
+        const render = (name: string, prize: string) =>
+          tr(`gw.chat.${kind}`, {
+            name,
+            prize,
+            cutoff: formatWhen(v.cutoffAt, tz),
+            draw: formatWhen(v.drawAt, tz),
+            url: v.url,
+            count: v.participants,
+            tickets: v.tickets,
+            winner: v.winner,
+          });
+        let text = render(v.name, v.prize);
+        for (const keep of [60, 30, 12]) {
+          if (text.length <= 500) break;
+          const cut = (x: string) => (x.length > keep ? `${x.slice(0, keep - 1)}…` : x);
+          text = render(cut(v.name), cut(v.prize));
+        }
+        return text;
+      },
       folderLink: (url) => url.replace('/blob/', '/tree/').replace(/\/[^/]+$/, ''),
       vault,
       now: Date.now,
@@ -1193,6 +1209,8 @@ function registerIpc() {
         if (isDomainError(e)) return { ok: false, error: { code: e.code, message: e.message } };
         // OAuth/credential errors must never log raw provider or vault objects.
         if (m.startsWith('twitch.')) console.error('[ipc] Twitch operation failed');
+        else if (m.startsWith('publicDraws.'))
+          console.error(`[ipc] ${m} failed`); // QR-045 G6: no objects
         else console.error(`[ipc] ${m} failed`, e);
         return { ok: false, error: { code: 'INTERNAL', message: 'internal error' } };
       }

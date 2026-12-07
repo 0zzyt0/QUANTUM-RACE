@@ -473,6 +473,10 @@ export interface PublicDrawsInfoDto {
   verifiedAt: number | null;
   secureStorage: boolean;
   lastError: string | null;
+  /** Real write probe at the last configure/check (QR-045 review G6). */
+  writeProbe: 'ok' | 'skipped' | null;
+  /** Other repositories the token can push to (advisory; 0 expected). */
+  otherWritable: number | null;
 }
 
 export interface SavedTemplateDto {
