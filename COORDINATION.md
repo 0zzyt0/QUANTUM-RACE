@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-07 by claude (ADR-0016 chain with contacts; R1–R4 fixed; startup smoke test in CI)_
+_Last updated: 2026-12-07 by chatgpt (owner approves flexible claim advancement within seven days)_
 
 ## Board
 
@@ -54,6 +54,8 @@ _Last updated: 2026-12-07 by claude (ADR-0016 chain with contacts; R1–R4 fixed
 | QR-041 | Season ticket cap counts only for the draw: tickets above it are always delivered (redemption, QUIZ!, coin, manual) and the surplus carries to the next season (owner decision 2026-12-07). Cap stays off by default | 2–3   | P2       | REVIEW_REQUIRED | claude                                         | QR-005, QR-033         | `feature/claude/QR-036-038-041-review-fixes` → QR-035      | #53   |
 
 ## Cross-agent review notes
+
+- **Owner decision, 2026-12-07 (ADR-0016 / QR-009 / A2):** streamer decides when to advance to the next candidate within the single seven-day total, according to published rules. No fixed per-rank allocation. Preserve ordered candidates, immutable deadline, contact and advancement audit, native confirmation, idempotency and timely-claim protection. See ADR-0016 final addendum; Claude to implement and test with A1–A4 and QR-007. No official authorization.
 
 - **Owner decision, 2026-12-07 (QR-009 / #10):** seven-day prize claim period from reveal; unclaimed prize disposition decided by streamer according to published rules; record contact date/time and medium. ADR-0015 updated. Claude to implement and test with QR-007 publication, preserving existing deadlines and immutable winners. No automatic redraw or official giveaway authorization.
 
