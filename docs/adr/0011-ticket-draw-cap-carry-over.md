@@ -30,7 +30,7 @@ The owner decided on 2026-12-07:
    - audited as `season.carry_over`;
    - it is not an earning, so it is allowed with the tickets switch OFF;
    - what counted is read from the previous draw's snapshot entries, or, if that season was locked without a draw, from the cap of the rules in force when it closed.
-4. **Cancelled seasons carry nothing.** The owner can change this later.
+4. **Cancelled seasons preserve all tickets.** Owner approval 2026-12-07; implementation pending (see final addendum).
 5. **Probabilities.** Standings, the dashboard, `!chance` (later) and race previews use the tickets that count (`drawTickets`).
 6. **Default.** `null` (no cap). With no cap nothing changes in practice: every ticket counts in its own month.
 
@@ -57,8 +57,33 @@ These points replace the parts of the Decision above that they contradict.
 - **C4: carry-over policy.**
   - Only the **immediate predecessor** can carry over: the latest season by opening date that was ever opened, excluding `DRAFT`.
   - The target season must be `OPEN`.
-  - A `CANCELLED` predecessor carries nothing, and the search does not look further back. Whether a cancelled season's surplus should survive is still an open owner question.
+  - A `CANCELLED` predecessor currently carries nothing in the implementation at this checkpoint. The owner has superseded this behavior: preserve all tickets (see final addendum).
   - A predecessor still open is refused. The database allows only one `OPEN` season, so this is a defensive check.
   - The predecessor's balances must reconcile with its ledger.
   - A locked predecessor must have a draw snapshot (a bare `lockEntries` lock is refused), and every holder must have exactly one matching entry with `0 < weight ≤ tickets`.
   - There is **no recomputation from today's rules**. This replaces "or, if that season was locked without a draw, from the cap of the rules in force when it closed": `getActiveConfig` does not return historical versions.
+
+## Owner decision — cancelled seasons (2026-12-07)
+
+The owner explicitly approved preserving **all tickets** when a season is
+cancelled. This supersedes the earlier cancellation policy, not the normal
+completed-draw cap policy. Implementation and cross-review are pending.
+
+For Claude (QR-041, coordinated with QR-009):
+
+- When a season is cancelled without a completed draw, transfer each viewer's
+  entire reconciled ticket balance to the next season, including any surplus
+  carried from earlier seasons. Do not apply a draw cap to this transfer.
+- Preserve the original ledger and cancellation audit. Use atomic, idempotent
+  carry-over with source-season and viewer identity; never duplicate a transfer
+  already applied. Carry-over is not new earning and works with switches OFF.
+- Keep the immediate-predecessor rule and prevent skipped or out-of-order
+  seasons from losing or duplicating balances. Test consecutive cancellations,
+  cancellation before and after snapshot, restart/retry, and no open successor.
+- If a result has already been finalized or a prize awarded, do not treat it as
+  an ordinary cancelled draw; coordinate the state transition with QR-009 and
+  prevent double participation. Escalate ambiguous existing partial transfers.
+- Normal completed draws still carry only surplus above the applicable cap.
+  The cap remains null until QR-007 and the required review/publication.
+
+No authorization for official giveaways is implied by this policy decision.
