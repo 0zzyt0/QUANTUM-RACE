@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-07 by chatgpt (QR-042 OBS coin overlay requested by owner)_
+_Last updated: 2026-12-07 by claude (QR-042 claimed)_
 
 ## Board
 
@@ -52,7 +52,7 @@ _Last updated: 2026-12-07 by chatgpt (QR-042 OBS coin overlay requested by owner
 | QR-039 | QR-017 first official run: forward seek to the finish needs native confirmation; replay/rehearsal never award                                                                                                        | 6     | P1       | REVIEW_REQUIRED | claude                                         | QR-017, QR-014         | `feature/claude/QR-039-first-run-seek-guard` → QR-035      | #18   |
 | QR-040 | Bind Twitch broadcaster/bot by user ID on first authorization (not only login)                                                                                                                                       | 4     | P2       | APPROVED        | chatgpt                                        | QR-010                 | `feature/chatgpt/QR-040-twitch-user-id` / #52              | #51   |
 | QR-041 | Season ticket cap counts only for the draw: tickets above it are always delivered (redemption, QUIZ!, coin, manual) and the surplus carries to the next season (owner decision 2026-12-07). Cap stays off by default | 2–3   | P2       | REVIEW_REQUIRED | claude                                         | QR-005, QR-033         | `feature/claude/QR-036-038-041-review-fixes` → QR-035      | #53   |
-| QR-042 | Integrated OBS coin overlay: unique vote percentages, approved gold artwork, 10-second spin and actual result                                                                                                        | 4     | P1       | READY           | (proposed: claude)                             | QR-017, QR-034, QR-012 | —                                                          | #54   |
+| QR-042 | Integrated OBS coin overlay: unique vote percentages, approved gold artwork, 10-second spin and actual result                                                                                                        | 4     | P1       | IN_PROGRESS     | claude                                         | QR-017, QR-034, QR-012 | `feature/claude/QR-042-coin-obs-overlay`                   | #54   |
 
 ## Cross-agent review notes
 
