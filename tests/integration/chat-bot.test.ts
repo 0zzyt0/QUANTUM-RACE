@@ -25,10 +25,19 @@ const chatter = (n: number) => ({
   displayName: `Chatter${n}`,
 });
 
-function say(db: Db, n: number, text: string, messageId: string, at = T0) {
+function say(db: Db, n: number, text: string, messageId: string, at = T0, receivedAt = at) {
   const command = parseCommand(text)!;
-  return handleChatCommand(db, { messageId, chatter: chatter(n), command, at }, tr);
+  return handleChatCommand(
+    db,
+    { messageId, chatter: chatter(n), command, sentAt: at, at: receivedAt },
+    tr,
+  );
 }
+
+const receipt = (db: Db, messageId: string) =>
+  db.$client
+    .prepare('SELECT event_type, outcome FROM twitch_event_receipts WHERE message_id = ?')
+    .get(`chat:${messageId}`) as { event_type: string; outcome: string } | undefined;
 
 function fund(db: Db, n: number, qp: number) {
   say(db, n, '!qp', `seed-${n}`); // creates the viewer from chat
@@ -140,6 +149,8 @@ describe('QR-012 ChatBot runtime', () => {
 
   function rig(production = true) {
     let now = 0;
+    let scope: string | null = 'db1|bot';
+    let hold: Promise<void> | null = null;
     const sent: Array<{ text: string; replyTo?: string }> = [];
     const handled: string[] = [];
     let next: 'sent' | 'rate_limited' = 'sent';
@@ -151,10 +162,12 @@ describe('QR-012 ChatBot runtime', () => {
         token: () => 't',
       }),
       production: () => production,
-      handle: async (input) => (
-        handled.push(input.command.command),
-        `reply:${input.command.command}`
-      ),
+      scope: () => scope,
+      handle: async (input) => {
+        handled.push(input.command.command);
+        if (hold) await hold;
+        return `reply:${input.command.command}`;
+      },
       send: async (_c, text, replyTo) => {
         if (next === 'sent') sent.push({ text, replyTo });
         return next;
@@ -167,6 +180,15 @@ describe('QR-012 ChatBot runtime', () => {
       handled,
       advance: (ms: number) => (now += ms),
       setNext: (o: 'sent' | 'rate_limited') => (next = o),
+      setScope: (s: string | null) => (scope = s),
+      holdHandle: () => {
+        let release!: () => void;
+        hold = new Promise<void>((r) => (release = r));
+        return () => {
+          hold = null;
+          release();
+        };
+      },
     };
   }
 
@@ -201,6 +223,47 @@ describe('QR-012 ChatBot runtime', () => {
     await r.bot.flush();
     // …and the ordinary reply, older than its 20 s lifetime, is dropped, not sent late.
     expect(r.sent.map((s) => s.text)).toEqual(['round open']);
+  });
+
+  it('B3: replies made for an older account or database are never sent', async () => {
+    const r = rig();
+    const release = r.holdHandle();
+    const pending = r.bot.onNotice(msg('1', '!qp', 'c1'));
+    r.setScope('db2|bot'); // mode switched while the command was being handled
+    release();
+    await pending;
+    await r.bot.flush();
+    expect(r.sent).toEqual([]);
+    // Queued, then the account changes before sending: dropped.
+    await r.bot.onNotice(msg('2', '!qp', 'c2'));
+    r.bot.announce('round open');
+    r.setScope('db2|other-bot');
+    await r.bot.flush();
+    await r.bot.flush();
+    expect(r.sent).toEqual([]);
+    // A 429 answered after the scope changed is not retried later.
+    r.advance(60_000);
+    await r.bot.onNotice(msg('3', '!qp', 'c3'));
+    r.setNext('rate_limited');
+    const sending = r.bot.flush();
+    r.setScope('db3|bot');
+    await sending;
+    r.setNext('sent');
+    r.advance(31_000);
+    await r.bot.flush();
+    expect(r.sent).toEqual([]);
+    // Disconnected: everything queued is cleared.
+    await r.bot.onNotice(msg('4', '!qp', 'c4'));
+    r.setScope(null);
+    await r.bot.flush();
+    r.setScope('db3|bot');
+    await r.bot.flush();
+    expect(r.sent).toEqual([]);
+    // Control: a reply made in the current scope is sent.
+    r.advance(31_000); // past the 429 back-off window
+    await r.bot.onNotice(msg('5', '!qp', 'c5'));
+    await r.bot.flush();
+    expect(r.sent).toEqual([{ text: 'reply:qp', replyTo: 'c5' }]);
   });
 
   it('does nothing while the demo database is open', async () => {
@@ -258,5 +321,93 @@ describe('QR-012 Helix send chat message', () => {
     expect(
       await sendChatMessage('abcdefghij1234567890', 'tok', { ...input, message: '\u0007' }, spy),
     ).toBe('error');
+  });
+});
+
+describe('QR-012/034 second cross-review (B1, B2, B3, V1)', () => {
+  it('B1: a refused !reclamar keeps its outcome; replaying the same message never redeems', async () => {
+    const { db } = await memoryDb();
+    // No season yet.
+    const id = fund(db, 1, 5000);
+    expect(say(db, 1, '!reclamar 2', 'ns')).toMatch(/^chat.noSeason/);
+    expect(receipt(db, 'ns')).toEqual({ event_type: 'chat.redeem', outcome: 'ignored' });
+    const season = openDecemberSeason(db);
+    expect(say(db, 1, '!reclamar 2', 'ns')).toBeNull();
+    // Paused, then the switch is turned on: the old message stays paused.
+    setEarningControl(db, 'tickets', false, 'owner', T0);
+    expect(say(db, 1, '!reclamar 2', 'pz', T0 + 1)).toMatch(/^chat.redeemPaused/);
+    expect(receipt(db, 'pz')?.outcome).toBe('paused');
+    setEarningControl(db, 'tickets', true, 'owner', T0 + 2);
+    expect(say(db, 1, '!reclamar 2', 'pz', T0 + 1, T0 + 3)).toBeNull();
+    // Not enough QP, then funded: the old message is not retried.
+    expect(say(db, 1, '!reclamar 9', 'nq', T0 + 4)).toMatch(/^chat.redeemNoQp/);
+    recordQp(db, {
+      eventId: 'more',
+      userId: id,
+      kind: 'giveaway',
+      amount: 9000,
+      source: 'community_event',
+      actor: 'test',
+      ruleVersion: 1,
+      at: T0 + 5,
+    });
+    expect(say(db, 1, '!reclamar 9', 'nq', T0 + 4, T0 + 6)).toBeNull();
+    // Success, then the same message again (redelivery or restart): once.
+    expect(say(db, 1, '!reclamar 2', 'ok', T0 + 7)).toMatch(/^chat.redeemed/);
+    expect(say(db, 1, '!reclamar 2', 'ok', T0 + 7)).toBeNull();
+    expect(receipt(db, 'ok')?.outcome).toBe('applied');
+    expect(getTicketBalance(db, id, season.id).tickets).toBe(2);
+  });
+
+  it('B1: a message sent while paused is judged paused even if it arrives after resuming', async () => {
+    const { db } = await memoryDb();
+    openDecemberSeason(db);
+    fund(db, 1, 5000);
+    setEarningControl(db, 'tickets', false, 'owner', T0 + 10);
+    setEarningControl(db, 'tickets', true, 'owner', T0 + 20);
+    expect(say(db, 1, '!reclamar', 'late', T0 + 15, T0 + 25)).toMatch(/^chat.redeemPaused/);
+  });
+
+  it('B2: malformed, zero, negative, excessive or ambiguous counts never redeem', async () => {
+    const { db } = await memoryDb();
+    const season = openDecemberSeason(db);
+    const id = fund(db, 1, 500_000);
+    for (const [text, n] of [
+      ['!reclamar abc', 'b1'],
+      ['!reclamar 0', 'b2'],
+      ['!reclamar -5', 'b3'],
+      ['!reclamar 1.5', 'b4'],
+      ['!reclamar 101', 'b5'],
+      ['!reclamar 99999999', 'b6'],
+      ['!reclamar 5 10', 'b7'],
+      ['!reclamar cinco', 'b8'],
+    ] as const) {
+      expect(say(db, 1, text, n), text).toBe('chat.redeemBadCount max=100 who=@chatter1');
+    }
+    expect(getTicketBalance(db, id, season.id).tickets).toBe(0);
+    expect(say(db, 1, '!reclamar', 'g1')).toBe('chat.redeemed balance=1 count=1 who=@chatter1');
+    expect(say(db, 1, '!reclamar 100 Kappa', 'g2')).toMatch(/^chat.redeemed .*count=100/);
+    expect(parseCommand('!reclamar 5 10')).toMatchObject({ arg: 'invalid', count: null });
+    expect(parseCommand('!reclamar')).toMatchObject({ arg: 'none', count: null });
+  });
+
+  it('V1: old or replayed chat votes never count in a new round', async () => {
+    const { db } = await memoryDb();
+    openCoin(db, 'qp', 100, 30, T0);
+    say(db, 1, '!cara', 'r1', T0 + 1);
+    tickCoin(db, T0 + 30_000);
+    const second = openCoin(db, 'qp', 100, 30, T0 + 60_000);
+    // Same chat message delivered again during the new round: receipted already.
+    expect(say(db, 1, '!cara', 'r1', T0 + 1, T0 + 61_000)).toBeNull();
+    // A message SENT before this round opened, processed late: not counted.
+    say(db, 2, '!cruz', 'early', T0 + 59_000, T0 + 61_000);
+    expect(receipt(db, 'early')).toEqual({ event_type: 'chat.coin_vote', outcome: 'ignored' });
+    // Sent in time but processed after the close, before settlement: counts.
+    say(db, 3, '!cruz', 'queued', T0 + 89_000, T0 + 90_500);
+    // Sent after the close: never.
+    say(db, 4, '!cara', 'after', T0 + 90_000);
+    expect(coinInfo(db)).toMatchObject({ id: second.id, heads: 0, tails: 1 });
+    expect(tickCoin(db, T0 + 91_000)).toMatchObject({ winner: 'tails', awarded: 1 });
+    expect(tickCoin(db, T0 + 92_000)).toBeNull(); // paid once
   });
 });

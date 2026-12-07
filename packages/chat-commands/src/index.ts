@@ -40,7 +40,13 @@ export const SILENT: ReadonlySet<Command> = new Set(['heads', 'tails']);
 export interface ParsedCommand {
   command: Command;
   alias: string;
-  /** Optional positive integer argument (e.g. «!reclamar 5»). */
+  /**
+   * What followed the alias (QR-012 review B2): `none` (nothing), `count` (a
+   * plain non-negative integer, value in `count`, range NOT checked here) or
+   * `invalid` (anything else: «-5», «1.5», «abc», two numbers…). Callers that
+   * take a quantity must refuse `invalid` and out-of-range counts, never guess.
+   */
+  arg: 'none' | 'count' | 'invalid';
   count: number | null;
 }
 
@@ -64,25 +70,27 @@ export function buildAliasIndex(
 const DEFAULT_INDEX = buildAliasIndex();
 
 /**
- * `!alias` or `!alias <n>` (n = 1…1000). Anything else → null. Extra words
- * after the number are ignored (chat often adds emotes).
+ * `!alias` or `!alias <n>`. Unknown commands → null. The first word after the
+ * alias, if any, must be a plain integer to be a count; later words may be
+ * emotes, but a second number makes the request ambiguous (→ `invalid`).
  */
 export function parseCommand(
   text: string,
   index: ReadonlyMap<string, Command> = DEFAULT_INDEX,
 ): ParsedCommand | null {
   if (typeof text !== 'string' || text.length === 0 || text.length > MAX_TEXT) return null;
-  const m = /^\s*!([A-Za-z0-9_]{1,25})(?:\s+(\S+))?/.exec(text);
+  const m = /^\s*!([A-Za-z0-9_]{1,25})(?:\s+(.*))?$/s.exec(text);
   if (!m) return null;
   const alias = m[1]!.toLowerCase();
   const command = index.get(alias);
   if (!command) return null;
-  let count: number | null = null;
-  if (m[2] !== undefined && /^[0-9]{1,4}$/.test(m[2])) {
-    const n = Number(m[2]);
-    if (n >= 1 && n <= 1000) count = n;
+  const words = (m[2] ?? '').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return { command, alias, arg: 'none', count: null };
+  const [first, ...rest] = words;
+  if (!/^[0-9]{1,7}$/.test(first!) || rest.some((w) => /[0-9]/.test(w))) {
+    return { command, alias, arg: 'invalid', count: null };
   }
-  return { command, alias, count };
+  return { command, alias, arg: 'count', count: Number(first) };
 }
 
 /**
@@ -126,6 +134,11 @@ export interface Outgoing {
   priority: 'announce' | 'reply';
   /** Drop it if it could not be sent by then. */
   expiresAt: number;
+  /**
+   * Account/database context it was produced for (review B3). The sender drops
+   * it if the current context differs; opaque to the queue.
+   */
+  scope?: string;
 }
 
 /**
@@ -176,6 +189,15 @@ export class OutboundQueue {
   backOff(): void {
     const now = this.now();
     this.sentAt = Array.from({ length: this.perWindow }, () => now);
+  }
+
+  /** Remove every queued message matching `stale` (e.g. another context). */
+  dropWhere(stale: (msg: Outgoing) => boolean): number {
+    const before = this.queue.length;
+    this.queue = this.queue.filter((q) => !stale(q));
+    const n = before - this.queue.length;
+    this.dropped += n;
+    return n;
   }
 
   get length(): number {

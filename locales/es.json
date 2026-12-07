@@ -750,6 +750,7 @@
     "coinTie": "Empate ({{heads}} – {{tails}}) o sin votos: esta vez no hay premio.",
     "coinCancelled": "La votación de Cara o Cruz se ha cancelado. No hay premio.",
     "coinHeads": "CARA (UEE)",
-    "coinTails": "CRUZ (Vanduul)"
+    "coinTails": "CRUZ (Vanduul)",
+    "redeemBadCount": "{{who}} indica cuántos tickets con un número del 1 al {{max}}, por ejemplo «!reclamar 3». Sin número se canjea 1."
   }
 }

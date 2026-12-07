@@ -41,43 +41,67 @@ describe('QR-013 awardPresenceBucket', () => {
   });
 });
 
-describe('QR-013 PresenceTracker', () => {
-  function rig() {
-    let now = T0 - (T0 % (5 * MIN)) + 10_000; // 10 s after a boundary
-    let live = true;
-    let chatters: Chatter[] = [];
-    let fail = false;
-    const awarded: BucketAward[] = [];
-    const t = new PresenceTracker({
-      context: () => ({
-        clientId: 'abcdefghij1234567890',
-        channelId: '42',
-        userId: '42',
-        token: () => 't',
-      }),
-      botUserId: () => '99',
-      production: () => true,
-      intervalMinutes: () => 5,
-      award: async (b) => (awarded.push(b), { rewarded: b.viewers.length, duplicates: 0 }),
-      live: async () => {
-        if (fail) throw new Error('down');
-        return live;
-      },
-      chatters: async () => chatters,
-      now: () => now,
-    });
-    return {
-      t,
-      awarded,
-      next: () => (now += 5 * MIN),
-      set: (o: { live?: boolean; chatters?: Chatter[]; fail?: boolean }) => {
-        if (o.live !== undefined) live = o.live;
-        if (o.chatters) chatters = o.chatters;
-        if (o.fail !== undefined) fail = o.fail;
-      },
-    };
-  }
+const rig = () => rigP();
 
+function rigP() {
+  let now = T0 - (T0 % (5 * MIN)) + 10_000; // 10 s after a boundary
+  let live = true;
+  let chatters: Chatter[] = [];
+  let fail = false;
+  let scope: string | null = 'db1|me';
+  let minutes = 5;
+  let gate: Promise<void> | null = null;
+  const awarded: BucketAward[] = [];
+  const t = new PresenceTracker({
+    context: () => ({
+      clientId: 'abcdefghij1234567890',
+      channelId: '42',
+      userId: '42',
+      token: () => 't',
+    }),
+    botUserId: () => '99',
+    production: () => true,
+    scope: () => scope,
+    intervalMinutes: () => minutes,
+    award: async (b, stillCurrent) => {
+      if (!stillCurrent()) return { rewarded: 0, duplicates: 0 };
+      awarded.push(b);
+      return { rewarded: b.viewers.length, duplicates: 0 };
+    },
+    live: async () => {
+      if (gate) await gate;
+      if (fail) throw new Error('down');
+      return live;
+    },
+    chatters: async () => chatters,
+    now: () => now,
+  });
+  return {
+    t,
+    awarded,
+    next: () => (now += minutes * MIN),
+    advance: (ms: number) => (now += ms),
+    now: () => now,
+    setScope: (x: string | null) => (scope = x),
+    setMinutes: (m: number) => (minutes = m),
+    /** Hold the next Twitch answer until released. */
+    hold: () => {
+      let release!: () => void;
+      gate = new Promise<void>((r) => (release = r));
+      return () => {
+        gate = null;
+        release();
+      };
+    },
+    set: (o: { live?: boolean; chatters?: Chatter[]; fail?: boolean }) => {
+      if (o.live !== undefined) live = o.live;
+      if (o.chatters) chatters = o.chatters;
+      if (o.fail !== undefined) fail = o.fail;
+    },
+  };
+}
+
+describe('QR-013 PresenceTracker', () => {
   it('rewards only viewers seen at both ends of a live interval, never the bot or streamer', async () => {
     const r = rig();
     r.set({ chatters: [c('1'), c('2'), c('42'), c('99')] });
@@ -111,6 +135,107 @@ describe('QR-013 PresenceTracker', () => {
     await r.t.tick(); // offline at the end → interval not rewarded
     expect(r.awarded).toHaveLength(1);
     expect(r.t.info().state).toBe('offline');
+  });
+});
+
+describe('QR-013 second cross-review P1', () => {
+  it('a deferred Twitch answer across an account or mode change is discarded', async () => {
+    const r = rigP();
+    r.set({ chatters: [c('1')] });
+    const release = r.hold();
+    const pending = r.t.tick();
+    r.setScope('db2|me'); // demo and back, or another account, while waiting
+    release();
+    await pending;
+    r.next();
+    await r.t.tick(); // the old sample must not start an interval
+    expect(r.awarded).toHaveLength(0);
+    r.next();
+    await r.t.tick();
+    expect(r.awarded).toHaveLength(1);
+  });
+
+  it('a mode round-trip between two samples pays nothing for that interval', async () => {
+    const r = rigP();
+    r.set({ chatters: [c('1')] });
+    await r.t.tick();
+    r.setScope(null);
+    await r.t.tick();
+    r.setScope('db2|me');
+    r.next();
+    await r.t.tick();
+    expect(r.awarded).toHaveLength(0);
+  });
+
+  it('a changed interval length invalidates samples; no overlapping payment', async () => {
+    const r = rigP();
+    r.set({ chatters: [c('1')] });
+    await r.t.tick();
+    r.setMinutes(10);
+    r.advance(10 * MIN - ((r.now() + 0) % (10 * MIN)) + 5_000); // next 10-min boundary
+    await r.t.tick();
+    expect(r.awarded).toHaveLength(0);
+    r.next();
+    await r.t.tick();
+    expect(r.awarded).toHaveLength(1);
+    expect(r.awarded[0]!.bucketEnd - r.awarded[0]!.bucketStart).toBe(10 * MIN);
+  });
+
+  it('a late first sample (far from its boundary) cannot open an interval', async () => {
+    const r = rigP();
+    r.set({ chatters: [c('1')] });
+    r.advance(3 * MIN); // the app started 3 min into the interval
+    await r.t.tick();
+    expect(r.t.info().state).toBe('waiting');
+    r.advance(2 * MIN); // next boundary, on time
+    await r.t.tick();
+    expect(r.awarded).toHaveLength(0);
+    expect(r.t.info().state).toBe('waiting');
+    r.next();
+    await r.t.tick();
+    expect(r.awarded).toHaveLength(1);
+  });
+
+  it('pause/resume of the stream: an interval with an offline end pays nobody', async () => {
+    const r = rigP();
+    r.set({ chatters: [c('1')] });
+    await r.t.tick();
+    r.next();
+    r.set({ live: false });
+    await r.t.tick();
+    r.next();
+    r.set({ live: true });
+    await r.t.tick();
+    expect(r.awarded).toHaveLength(0);
+  });
+
+  it('awardPresenceBucket refuses misaligned or wrong-length intervals and overlaps', async () => {
+    const { db } = await memoryDb();
+    const v = [c('1')];
+    expect(
+      awardPresenceBucket(db, { bucketStart: T0 + MIN, bucketEnd: T0 + 6 * MIN, viewers: v }),
+    ).toEqual({ rewarded: 0, duplicates: 0 }); // not on a boundary
+    expect(
+      awardPresenceBucket(db, { bucketStart: T0, bucketEnd: T0 + 10 * MIN, viewers: v }),
+    ).toEqual({ rewarded: 0, duplicates: 0 }); // not the configured length
+    expect(
+      awardPresenceBucket(db, { bucketStart: T0, bucketEnd: T0 + 5 * MIN, viewers: v }).rewarded,
+    ).toBe(1);
+    awardPresenceBucket(db, { bucketStart: T0 - 5 * MIN, bucketEnd: T0, viewers: [c('2')] });
+    // Simulate an earlier interval with different boundaries (rule change).
+    db.$client
+      .prepare(
+        `INSERT INTO presence_intervals (event_id, user_id, category, started_at, ended_at, minutes, method)
+         SELECT 'legacy', id, 'regular', ?, ?, 10, 'chatters_snapshot' FROM users WHERE twitch_user_id = '2'`,
+      )
+      .run(T0 + 5 * MIN, T0 + 15 * MIN);
+    expect(
+      awardPresenceBucket(db, {
+        bucketStart: T0 + 10 * MIN,
+        bucketEnd: T0 + 15 * MIN,
+        viewers: [c('2')],
+      }),
+    ).toEqual({ rewarded: 0, duplicates: 1 }); // overlaps the 10-min legacy row
   });
 });
 

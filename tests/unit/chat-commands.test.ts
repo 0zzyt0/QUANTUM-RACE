@@ -10,16 +10,22 @@ import { chatText } from '@quantum-race/twitch-sdk';
 
 describe('QR-012 chat command parsing', () => {
   it('understands only «!alias [n]» with ES/EN aliases', () => {
-    expect(parseCommand('!reclamar 5')).toEqual({ command: 'redeem', alias: 'reclamar', count: 5 });
+    expect(parseCommand('!reclamar 5')).toEqual({
+      command: 'redeem',
+      alias: 'reclamar',
+      arg: 'count',
+      count: 5,
+    });
     expect(parseCommand('!CANJEAR')).toMatchObject({ command: 'redeem', count: null });
     expect(parseCommand('!redeem 3 Kappa')).toMatchObject({ command: 'redeem', count: 3 });
     expect(parseCommand('!cruz')).toMatchObject({ command: 'tails' });
     expect(parseCommand('!heads')).toMatchObject({ command: 'heads' });
     expect(parseCommand('hola !qp')).toBeNull(); // must start with the command
     expect(parseCommand('!unknown')).toBeNull();
-    expect(parseCommand('!reclamar -5')).toMatchObject({ count: null });
-    expect(parseCommand('!reclamar 99999')).toMatchObject({ count: null });
-    expect(parseCommand('!reclamar 1.5')).toMatchObject({ count: null });
+    expect(parseCommand('!reclamar -5')).toMatchObject({ arg: 'invalid', count: null });
+    expect(parseCommand('!reclamar 99999')).toMatchObject({ arg: 'count', count: 99999 }); // range is the caller's job
+    expect(parseCommand('!reclamar 99999999')).toMatchObject({ arg: 'invalid' });
+    expect(parseCommand('!reclamar 1.5')).toMatchObject({ arg: 'invalid', count: null });
     expect(parseCommand('!' + 'q'.repeat(600))).toBeNull();
   });
 

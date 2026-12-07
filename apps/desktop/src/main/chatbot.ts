@@ -16,6 +16,12 @@ export interface ChatBotDeps {
   /** True only while the REAL database is open. */
   production: () => boolean;
   /**
+   * Identity of the current bot account + open database (review B3), or null.
+   * Replies and announcements are only sent within the scope they were made
+   * for; anything queued for an older scope is dropped.
+   */
+  scope: () => string | null;
+  /**
    * Run the command against the database (through the main serial queue);
    * `stillCurrent` must be re-checked inside the queue (review E3).
    */
@@ -73,7 +79,8 @@ export class ChatBot {
     const e = n.event;
     if (e.type !== 'channel.chat.message' || !this.deps.production()) return;
     const ctx = this.deps.context();
-    if (!ctx || e.userId === ctx.userId) return; // never react to itself
+    const scope = this.deps.scope();
+    if (!ctx || !scope || e.userId === ctx.userId) return; // never react to itself
     const command: ParsedCommand | null = parseCommand(e.text);
     if (!command || !this.cooldowns.allow(e.userId, command.command)) return;
     this.stat.commands++;
@@ -82,26 +89,39 @@ export class ChatBot {
         messageId: e.chatId,
         chatter: { twitchUserId: e.userId, login: e.login, displayName: e.displayName },
         command,
+        sentAt: n.sentAt,
         at: Date.now(),
       },
-      stillCurrent,
+      () => stillCurrent() && this.deps.scope() === scope,
     );
-    if (reply && !SILENT.has(command.command)) {
-      this.outbox.push({ text: reply, replyTo: e.chatId, priority: 'reply' });
+    // B3: a reply computed for an older account/database is never sent.
+    if (reply && !SILENT.has(command.command) && this.deps.scope() === scope) {
+      this.outbox.push({ text: reply, replyTo: e.chatId, priority: 'reply', scope });
     }
   }
 
   /** Announcement for everyone (e.g. a Heads or Tails round). */
   announce(text: string): void {
-    if (this.deps.production() && this.deps.context()) {
-      this.outbox.push({ text, priority: 'announce' }, 60_000);
+    const scope = this.deps.scope();
+    if (this.deps.production() && this.deps.context() && scope) {
+      this.outbox.push({ text, priority: 'announce', scope }, 60_000);
     }
+  }
+
+  /** Drop everything queued (account change, mode switch, disconnect). */
+  reset(): void {
+    this.outbox.dropWhere(() => true);
   }
 
   async flush(): Promise<void> {
     if (this.sending) return;
     const ctx = this.deps.context();
-    if (!ctx || !this.deps.production()) return;
+    const scope = this.deps.scope();
+    if (!ctx || !scope || !this.deps.production()) {
+      this.reset(); // nothing queued may survive into another context
+      return;
+    }
+    this.outbox.dropWhere((m) => m.scope !== scope);
     const msg = this.outbox.next();
     if (!msg) return;
     this.sending = true;
@@ -123,7 +143,7 @@ export class ChatBot {
       }
       this.stat.lastSend = outcome;
       if (outcome === 'sent') this.stat.replies++;
-      if (outcome === 'rate_limited') {
+      if (outcome === 'rate_limited' && this.deps.scope() === scope) {
         this.outbox.backOff();
         this.outbox.requeue(msg); // retried after the window, unless it expires first
       }
