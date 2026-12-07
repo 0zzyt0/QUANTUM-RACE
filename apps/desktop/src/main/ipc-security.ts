@@ -78,6 +78,7 @@ export const SENSITIVE_METHODS: ReadonlySet<IpcMethod> = new Set<IpcMethod>([
   'giveaway.prize',
   'overlay.rotateToken',
   'giveaway.openSimple',
+  'giveaway.closeEntries',
   'giveaway.launch',
 ]);
 

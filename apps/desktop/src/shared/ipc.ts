@@ -6,7 +6,10 @@
 import { z } from 'zod';
 import {
   BANNER_IMAGE_ID_RE,
+  bannerDisplaySchema,
   bannerTemplateSchema,
+  type BannerDisplay,
+  type BannerPhase,
   type BannerTemplate,
 } from '@quantum-race/shared';
 // Literal copies of the connector's lists: the renderer must not compile the
@@ -251,26 +254,52 @@ export const ipcRequests = {
   }),
   // ---- QR-043 simplified giveaway
   'giveaway.simple': z.object({}),
-  'giveaway.pickImage': z.object({}),
+  'giveaway.pickImage': z.object({ purpose: z.enum(['image', 'logo']) }),
   'giveaway.image': z.object({ id: z.string().regex(BANNER_IMAGE_ID_RE) }),
   'giveaway.openSimple': z.object({
     name: z.string().trim().min(1).max(80),
-    prize: z.string().trim().min(1).max(500),
-    /** Calendar values "YYYY-MM-DDTHH:mm" in the configured timezone. */
+    prize: z.object({
+      name: z.string().trim().min(1).max(120),
+      description: z.string().max(400),
+      value: z.string().max(40),
+      instructions: z.string().max(160),
+    }),
+    /** Calendar values "YYYY-MM-DDTHH:mm" in the configured timezone; "" = open now. */
+    openingLocal: z.string().max(16),
     cutoffLocal: z.string().max(16),
     drawLocal: z.string().max(16),
     template: bannerTemplateSchema,
+    display: bannerDisplaySchema,
     imageId: z.string().regex(BANNER_IMAGE_ID_RE).nullable(),
+    logoId: z.string().regex(BANNER_IMAGE_ID_RE).nullable(),
   }),
   'giveaway.banner': z.object({
     seasonId: z.number().int().positive(),
     template: bannerTemplateSchema.optional(),
     visible: z.boolean().optional(),
+    display: bannerDisplaySchema.optional(),
+    logoId: z.string().regex(BANNER_IMAGE_ID_RE).nullable().optional(),
   }),
+  'giveaway.templates': z.object({}),
+  'giveaway.saveTemplate': z.object({
+    id: z.string().uuid().optional(),
+    name: z.string().trim().min(1).max(40),
+    template: bannerTemplateSchema,
+  }),
+  'giveaway.deleteTemplate': z.object({ id: z.string().uuid() }),
   'giveaway.roster': z.object({ seasonId: z.number().int().positive() }),
-  'giveaway.exportRoster': z.object({ seasonId: z.number().int().positive() }),
-  'giveaway.exportBanner': z.object({}),
+  'giveaway.exportRoster': z.object({
+    seasonId: z.number().int().positive(),
+    format: z.enum(['csv', 'json']),
+  }),
+  'giveaway.exportBanner': z.object({ variant: z.enum(['overlay', 'poster']) }),
+  'giveaway.closeEntries': z.object({ seasonId: z.number().int().positive() }),
   'giveaway.launch': z.object({ seasonId: z.number().int().positive(), hideBanner: z.boolean() }),
+  'giveaway.history': z.object({}),
+  'giveaway.calendar': z.object({
+    year: z.number().int().min(2024).max(2100),
+    month: z.number().int().min(1).max(12),
+  }),
 } as const;
 
 export type IpcMethod = keyof typeof ipcRequests;
@@ -365,35 +394,99 @@ export interface AuditRow {
   hash: string;
 }
 
-/** QR-043: the simplified giveaway view. */
+/** QR-043: the simplified giveaway view (no hashes, rounds or identifiers). */
 export interface SimpleGiveawayDto {
   now: number;
   mode: 'production' | 'demo';
   timezone: string;
   /** Default calendar values for a new giveaway (configured timezone). */
-  suggest: { cutoffLocal: string; drawLocal: string };
+  suggest: { openingLocal: string; cutoffLocal: string; drawLocal: string };
   seasonId: number | null;
-  state: string | null;
+  phase: BannerPhase | null;
   name: string | null;
-  prize: string | null;
+  prize: { name: string; description: string; value: string; instructions: string } | null;
+  opensAt: number | null;
   cutoffAt: number | null;
   drawAt: number | null;
-  /** When «Lanzar sorteo» becomes possible (the committed beacon round). */
+  /** When «Lanzar sorteo» becomes possible. */
   launchAt: number | null;
   template: BannerTemplate | null;
   image: { id: string; width: number; height: number } | null;
+  logo: { id: string; width: number; height: number } | null;
+  /** Logo of the latest giveaway, offered for the next one. */
+  lastLogo: { id: string; width: number; height: number } | null;
   bannerVisible: boolean;
-  chat: Array<{ kind: 'chat_commitment' | 'chat_snapshot'; ref: string; at: number }>;
+  display: BannerDisplay | null;
+  bannerShowing: boolean;
+  bannerNextChangeAt: number | null;
+  obs: { running: boolean; bannerClients: number };
+  /** Internal steps done (for the checklist). */
+  steps: {
+    committed: boolean;
+    published: boolean;
+    closed: boolean;
+    listPublished: boolean;
+    ready: boolean;
+    drawn: boolean;
+  };
   autopilot: {
-    note: 'ok' | 'waiting_bot' | 'publish_failed' | 'commitment_late' | 'too_late' | 'error';
+    note:
+      | 'ok'
+      | 'waiting_bot'
+      | 'publish_failed'
+      | 'commitment_late'
+      | 'too_late'
+      | 'opening_missed'
+      | 'error';
     detail?: string;
     at: number;
   } | null;
   participants: number;
   totalDrawTickets: string;
   launching: boolean;
+  /** Winner + reserves, ONLY once the race revealed the winner. */
+  podium: Array<{ rank: number; name: string }> | null;
+  prizeStatus: 'pending' | 'contacted' | 'delivered' | 'forfeited' | null;
   /** Another season is running (opened with the technical flow). */
   otherActive: { id: number; name: string; state: string } | null;
+}
+
+export interface SavedTemplateDto {
+  id: string;
+  name: string;
+  template: BannerTemplate;
+  savedAt: number;
+}
+
+export interface GiveawayHistoryDto {
+  rows: Array<{
+    seasonId: number;
+    name: string;
+    prize: string;
+    phase: BannerPhase;
+    imageId: string | null;
+    opensAt: number;
+    drawAt: number;
+    participants: number;
+    totalTickets: string;
+    winner: string | null;
+    reserves: string[];
+    recipient: string | null;
+    prizeStatus: 'pending' | 'contacted' | 'delivered' | 'forfeited' | null;
+    template: BannerTemplate | null;
+    redraws: number;
+  }>;
+}
+
+export interface GiveawayCalendarDto {
+  timezone: string;
+  events: Array<{
+    seasonId: number;
+    name: string;
+    kind: 'opening' | 'cutoff' | 'draw' | 'claimDeadline';
+    at: number;
+    phase: BannerPhase;
+  }>;
 }
 
 export interface RosterDto {

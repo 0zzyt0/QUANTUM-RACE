@@ -17,7 +17,16 @@
  * When a step cannot happen in time the giveaway stops with a clear status and
  * the existing public-cancellation path, never a hidden fallback.
  */
-import { DomainError, bannerTemplateSchema, type BannerTemplate } from '@quantum-race/shared';
+import { randomUUID } from 'node:crypto';
+import {
+  DomainError,
+  bannerDisplaySchema,
+  bannerTemplateSchema,
+  type BannerDisplay,
+  type BannerTemplate,
+  type BannerPhase,
+  type BannerTemplateInput,
+} from '@quantum-race/shared';
 import {
   type Db,
   getActiveConfig,
@@ -33,6 +42,7 @@ import {
   commitWithChatEvidence,
   getChatPublications,
   getCommitment,
+  getPrizeClaim,
   getSnapshot,
   lockWithSnapshot,
   pendingChatText,
@@ -57,20 +67,45 @@ export interface SimpleImage {
   height: number;
 }
 
+export interface SimplePrize {
+  name: string;
+  description: string;
+  /** Optional, free text (e.g. "45 USD"). Shown only if the owner enables it. */
+  value: string;
+  /** Optional participation instructions for the banner. */
+  instructions: string;
+}
+
 export interface SimpleRecord {
   v: 1;
   template: BannerTemplate;
   image: SimpleImage | null;
+  logo: SimpleImage | null;
+  prize: SimplePrize | null;
+  /** The owner switched the announcement on (display mode decides when it shows). */
   bannerVisible: boolean;
+  /** When it was switched on: start of a temporary / periodic appearance. */
+  shownAt: number | null;
+  display: BannerDisplay;
   openedAt: number;
 }
 
 const key = (seasonId: number) => `giveaway.simple.${seasonId}`;
 
 export function getSimple(db: Db, seasonId: number): SimpleRecord | null {
-  const r = getSetting<SimpleRecord>(db, key(seasonId));
+  const r = getSetting<Partial<SimpleRecord> & { v?: number }>(db, key(seasonId));
   if (!r || r.v !== 1) return null;
-  return { ...r, template: bannerTemplateSchema.parse(r.template) };
+  return {
+    v: 1,
+    template: bannerTemplateSchema.parse(r.template ?? {}),
+    image: r.image ?? null,
+    logo: r.logo ?? null,
+    prize: r.prize ?? null,
+    bannerVisible: r.bannerVisible ?? false,
+    shownAt: r.shownAt ?? r.openedAt ?? null,
+    display: bannerDisplaySchema.parse(r.display ?? {}),
+    openedAt: r.openedAt ?? 0,
+  };
 }
 
 /** Latest season opened with the simple workflow (any state), or null. */
@@ -85,63 +120,108 @@ export function latestSimpleSeasonId(db: Db): number | null {
 
 const ACTIVE = ['OPEN', 'ENTRIES_LOCKED', 'DRAW_COMMITTED'];
 
-export function validateDates(now: number, cutoffAt: number, drawAt: number): void {
-  const bad = (field: 'cutoff' | 'draw', reason: string) =>
+export function validateDates(
+  now: number,
+  opensAt: number,
+  cutoffAt: number,
+  drawAt: number,
+): void {
+  const bad = (field: 'opening' | 'cutoff' | 'draw', reason: string) =>
     new DomainError('INVALID_DATE', `${field}: ${reason}`, { field, reason });
-  if (!Number.isSafeInteger(cutoffAt) || !Number.isSafeInteger(drawAt)) {
-    throw bad('cutoff', 'invalid');
+  for (const [f, v] of [
+    ['opening', opensAt],
+    ['cutoff', cutoffAt],
+    ['draw', drawAt],
+  ] as const) {
+    if (!Number.isSafeInteger(v)) throw bad(f, 'invalid');
   }
-  if (cutoffAt < now + MIN_OPEN_LEAD_MS) throw bad('cutoff', 'too_soon');
+  if (opensAt > now + MAX_AHEAD_MS) throw bad('opening', 'too_far');
+  if (cutoffAt < Math.max(now, opensAt) + MIN_OPEN_LEAD_MS) throw bad('cutoff', 'too_soon');
   if (cutoffAt > now + MAX_AHEAD_MS) throw bad('cutoff', 'too_far');
   if (drawAt < cutoffAt + MIN_CUTOFF_TO_BEACON_MS) throw bad('draw', 'before_cutoff');
   if (drawAt > cutoffAt + 7 * 24 * 3_600_000) throw bad('draw', 'too_far');
 }
 
-export interface OpenSimpleInput {
-  name: string;
-  prize: string;
-  cutoffAt: number;
-  drawAt: number;
-  template: BannerTemplate;
-  image: SimpleImage | null;
+/** The prize text frozen in the season and the draw manifest. */
+export function prizeSummary(p: SimplePrize): string {
+  const parts = [p.name.trim()];
+  if (p.description.trim()) parts.push(p.description.trim());
+  let s = parts.join(' — ');
+  if (p.value.trim()) s += ` (${p.value.trim()})`;
+  return s.slice(0, 500);
 }
 
-/** «Abrir sorteo»: one owner action, the commitment is made at once. */
-export function openSimpleGiveaway(db: Db, vault: SeedVault, input: OpenSimpleInput, now: number) {
-  const name = input.name.trim();
-  const prize = input.prize.trim();
-  if (name.length < 1 || name.length > 80) {
-    throw new DomainError('INVALID_ARGUMENT', 'name: length', { field: 'name' });
+export interface OpenSimpleInput {
+  name: string;
+  prize: SimplePrize;
+  /** Opening time; at most one minute ahead means "now". */
+  opensAt: number;
+  cutoffAt: number;
+  drawAt: number;
+  template: BannerTemplateInput;
+  image: SimpleImage | null;
+  logo?: SimpleImage | null;
+  display?: Partial<BannerDisplay>;
+}
+
+function checkLength(field: string, v: string, min: number, max: number): string {
+  const t = v.trim();
+  if (t.length < min || t.length > max) {
+    throw new DomainError('INVALID_ARGUMENT', `${field}: length`, { field });
   }
-  if (prize.length < 1 || prize.length > 500) {
-    throw new DomainError('INVALID_ARGUMENT', 'prize: length', { field: 'prize' });
-  }
-  validateDates(now, input.cutoffAt, input.drawAt);
-  const template = bannerTemplateSchema.parse(input.template);
-  const busy = db.$client
+  return t;
+}
+
+/** A giveaway (open or scheduled) that blocks opening another one. */
+export function busyGiveaway(db: Db): { id: number; name: string; state: string } | null {
+  const rows = db.$client
     .prepare(
-      `SELECT id FROM giveaway_seasons WHERE state IN (${ACTIVE.map(() => '?').join(',')}) LIMIT 1`,
+      "SELECT id, name, state FROM giveaway_seasons WHERE state IN ('OPEN','ENTRIES_LOCKED','DRAW_COMMITTED','DRAFT') ORDER BY id DESC",
     )
-    .get(...ACTIVE) as { id: number } | undefined;
-  if (busy) throw new DomainError('GIVEAWAY_RUNNING', 'a giveaway is already running');
+    .all() as Array<{ id: number; name: string; state: string }>;
+  return rows.find((r) => r.state !== 'DRAFT' || getSimple(db, r.id) !== null) ?? null;
+}
+
+/**
+ * «Abrir sorteo». Opening now: the season opens and the commitment is made at
+ * once. Opening later: the giveaway waits as scheduled (DRAFT) and the
+ * autopilot opens it at its opening time.
+ */
+export function openSimpleGiveaway(db: Db, vault: SeedVault, input: OpenSimpleInput, now: number) {
+  const name = checkLength('name', input.name, 1, 80);
+  const prize: SimplePrize = {
+    name: checkLength('prizeName', input.prize.name, 1, 120),
+    description: checkLength('description', input.prize.description, 0, 400),
+    value: checkLength('value', input.prize.value, 0, 40),
+    instructions: checkLength('instructions', input.prize.instructions, 0, 160),
+  };
+  const opensNow = input.opensAt <= now + 60_000;
+  const opensAt = opensNow ? now : input.opensAt;
+  validateDates(now, opensAt, input.cutoffAt, input.drawAt);
+  const template = bannerTemplateSchema.parse(input.template);
+  const display = bannerDisplaySchema.parse(input.display ?? {});
+  if (busyGiveaway(db)) throw new DomainError('GIVEAWAY_RUNNING', 'a giveaway is already running');
 
   const config = getActiveConfig(db, now);
   const season = createSeason(db, {
     name,
-    opensAt: now,
+    opensAt,
     closesAt: input.cutoffAt,
     drawAt: input.drawAt,
     timezone: config.timezone,
-    prizeSummary: prize,
+    prizeSummary: prizeSummary(prize),
     actor: OWNER,
     at: now,
   });
-  openSeasonWithCarryOver(db, season.id, OWNER, now);
   const record: SimpleRecord = {
     v: 1,
     template,
     image: input.image,
+    logo: input.logo ?? null,
+    prize,
     bannerVisible: true,
+    shownAt: now,
+    display,
     openedAt: now,
   };
   setSetting(db, key(season.id), record, now);
@@ -152,24 +232,36 @@ export function openSimpleGiveaway(db: Db, vault: SeedVault, input: OpenSimpleIn
     targetId: String(season.id),
     payload: {
       name,
-      prize,
+      prize: prizeSummary(prize),
+      opensAt,
       cutoffAt: input.cutoffAt,
       drawAt: input.drawAt,
+      scheduled: !opensNow,
       imageId: input.image?.id ?? null,
     },
     at: now,
   });
-  // The commitment is made right away (well before the cutoff). If this failed,
-  // the autopilot retries it while the cutoff is still ahead.
-  precommitDraw(db, vault, { seasonId: season.id, actor: OWNER, at: now });
+  if (opensNow) openNow(db, vault, season.id, OWNER, now);
   return getSeason(db, season.id);
 }
 
-/** Cosmetic banner changes (template, visibility). Never prize, dates or rules. */
+/** DRAFT → OPEN + commitment (owner at opening, or the autopilot at the opening time). */
+function openNow(db: Db, vault: SeedVault, seasonId: number, actor: string, at: number) {
+  openSeasonWithCarryOver(db, seasonId, actor, at);
+  // If the commitment failed here, the autopilot retries it while the cutoff is ahead.
+  precommitDraw(db, vault, { seasonId, actor, at });
+}
+
+/** Cosmetic banner changes (template, logo, display, visibility). Never prize, dates or rules. */
 export function updateBanner(
   db: Db,
   seasonId: number,
-  change: { template?: BannerTemplate; visible?: boolean },
+  change: {
+    template?: BannerTemplateInput;
+    visible?: boolean;
+    display?: Partial<BannerDisplay>;
+    logo?: SimpleImage | null;
+  },
   now: number,
 ): SimpleRecord {
   const r = getSimple(db, seasonId);
@@ -177,7 +269,13 @@ export function updateBanner(
   const next: SimpleRecord = {
     ...r,
     ...(change.template ? { template: bannerTemplateSchema.parse(change.template) } : {}),
-    ...(change.visible !== undefined ? { bannerVisible: change.visible } : {}),
+    ...(change.display
+      ? { display: bannerDisplaySchema.parse({ ...r.display, ...change.display }), shownAt: now }
+      : {}),
+    ...(change.logo !== undefined ? { logo: change.logo } : {}),
+    ...(change.visible !== undefined
+      ? { bannerVisible: change.visible, shownAt: change.visible ? now : r.shownAt }
+      : {}),
   };
   setSetting(db, key(seasonId), next, now);
   writeAudit(db, {
@@ -188,10 +286,106 @@ export function updateBanner(
     payload: {
       template: change.template ? true : undefined,
       visible: change.visible,
+      display: change.display ? next.display : undefined,
+      logo: change.logo !== undefined ? (change.logo?.id ?? null) : undefined,
     },
     at: now,
   });
   return next;
+}
+
+/**
+ * Whether the announcement is on screen at `now`, and when it next changes.
+ * Presentation only: it never touches participation or rewards.
+ */
+export function bannerSchedule(
+  r: Pick<SimpleRecord, 'bannerVisible' | 'shownAt' | 'display'>,
+  now: number,
+): { showing: boolean; nextChangeAt: number | null } {
+  if (!r.bannerVisible) return { showing: false, nextChangeAt: null };
+  const start = r.shownAt ?? now;
+  const on = r.display.seconds * 1000;
+  if (r.display.mode === 'permanent') return { showing: true, nextChangeAt: null };
+  if (r.display.mode === 'temporary') {
+    return now < start + on
+      ? { showing: true, nextChangeAt: start + on }
+      : { showing: false, nextChangeAt: null };
+  }
+  const every = Math.max(r.display.everyMinutes * 60_000, on + 1000);
+  const into = (((now - start) % every) + every) % every;
+  return into < on
+    ? { showing: true, nextChangeAt: now - into + on }
+    : { showing: false, nextChangeAt: now - into + every };
+}
+
+// ---------------------------------------------------------------------------
+// Saved banner templates (reusable across giveaways)
+// ---------------------------------------------------------------------------
+
+export interface SavedTemplate {
+  id: string;
+  name: string;
+  template: BannerTemplate;
+  savedAt: number;
+}
+const TEMPLATES = 'giveaway.templates';
+const MAX_TEMPLATES = 40;
+
+export function listTemplates(db: Db): SavedTemplate[] {
+  const list = getSetting<SavedTemplate[]>(db, TEMPLATES) ?? [];
+  return list.flatMap((t) => {
+    const parsed = bannerTemplateSchema.safeParse(t.template);
+    return parsed.success ? [{ ...t, template: parsed.data }] : [];
+  });
+}
+
+export function saveTemplate(
+  db: Db,
+  input: { id?: string; name: string; template: BannerTemplateInput },
+  now: number,
+): SavedTemplate[] {
+  const name = checkLength('templateName', input.name, 1, 40);
+  const template = bannerTemplateSchema.parse(input.template);
+  const list = listTemplates(db);
+  const at = input.id ? list.findIndex((t) => t.id === input.id) : -1;
+  if (input.id && at < 0) throw new DomainError('NOT_FOUND', 'template not found');
+  if (at < 0 && list.length >= MAX_TEMPLATES) {
+    throw new DomainError('OUT_OF_RANGE', 'too many saved templates');
+  }
+  const entry: SavedTemplate = { id: input.id ?? randomUUID(), name, template, savedAt: now };
+  if (at >= 0) list[at] = entry;
+  else list.push(entry);
+  setSetting(db, TEMPLATES, list, now);
+  return list;
+}
+
+export function deleteTemplate(db: Db, id: string, now: number): SavedTemplate[] {
+  const list = listTemplates(db).filter((t) => t.id !== id);
+  setSetting(db, TEMPLATES, list, now);
+  return list;
+}
+
+// ---------------------------------------------------------------------------
+// Closing entries by hand (same operation as the automatic cutoff)
+// ---------------------------------------------------------------------------
+
+/**
+ * «Cerrar participaciones». Only at or after the PUBLISHED closing time: closing
+ * earlier would change the published rules, so it is refused. In production the
+ * commitment must have been published in time, as for the automatic close.
+ */
+export function closeEntries(db: Db, seasonId: number, now: number) {
+  const s = getSeason(db, seasonId);
+  if (s.state !== 'OPEN') throw new DomainError('INVALID_STATE_TRANSITION', `season is ${s.state}`);
+  if (now < s.closesAt) {
+    throw new DomainError('ENTRIES_STILL_OPEN', 'the published closing time has not arrived', {
+      closesAt: s.closesAt,
+    });
+  }
+  const published = getChatPublications(db, seasonId).some((p) => p.kind === 'chat_commitment');
+  if (!published) throw new DomainError('PUBLICATION_MISSING', 'the commitment was not published');
+  lockWithSnapshot(db, { seasonId, actor: OWNER, at: now });
+  return getSeason(db, seasonId);
 }
 
 // ---------------------------------------------------------------------------
@@ -262,6 +456,32 @@ export function roster(db: Db, seasonId: number, now: number): Roster {
   };
 }
 
+/** Winning chance in percent with two decimals, from integer weights ("12.34"). */
+export function chancePct(drawTickets: number, total: string): string {
+  const t = BigInt(total);
+  if (t === 0n) return '0.00';
+  const bp = (BigInt(drawTickets) * 10_000n) / t;
+  return `${bp / 100n}.${String(bp % 100n).padStart(2, '0')}`;
+}
+
+/** Public JSON list (no ids, QP or contacts). */
+export function rosterJson(db: Db, r: Roster) {
+  const s = getSeason(db, r.seasonId);
+  return {
+    giveaway: s.name,
+    frozen: r.frozen,
+    participants: r.participants,
+    totalDrawTickets: r.totalDrawTickets,
+    rows: r.rows.map((x) => ({
+      login: x.login,
+      displayName: x.displayName,
+      tickets: x.tickets,
+      drawTickets: x.drawTickets,
+      chance: chancePct(x.drawTickets, r.totalDrawTickets),
+    })),
+  };
+}
+
 /** Public CSV (login, name, tickets, draw tickets). Cells are neutralised for spreadsheets. */
 export function rosterCsv(r: Roster): string {
   const cell = (v: string) => {
@@ -281,38 +501,51 @@ export function rosterCsv(r: Roster): string {
 // OBS banner input (sanitized)
 // ---------------------------------------------------------------------------
 
+/** User-facing phase of a season (no technical state names). */
+export function phaseOf(state: string): BannerPhase | null {
+  return state === 'DRAFT'
+    ? 'scheduled'
+    : state === 'OPEN'
+      ? 'open'
+      : state === 'ENTRIES_LOCKED'
+        ? 'closed'
+        : state === 'DRAW_COMMITTED'
+          ? 'ready'
+          : state === 'CANCELLED'
+            ? 'cancelled'
+            : 'drawn';
+}
+
 export function bannerInput(db: Db, now: number): BannerInput | null {
   const id = latestSimpleSeasonId(db);
   if (id === null) return null;
   const r = getSimple(db, id);
   if (!r) return null;
   const s = getSeason(db, id);
-  const phase =
-    s.state === 'OPEN'
-      ? 'open'
-      : s.state === 'ENTRIES_LOCKED'
-        ? 'closed'
-        : s.state === 'DRAW_COMMITTED'
-          ? 'ready'
-          : s.state === 'CANCELLED'
-            ? 'cancelled'
-            : s.state === 'DRAFT'
-              ? null
-              : 'drawn';
-  if (phase === null) return null;
-  const totals = roster(db, id, now);
+  const totals = s.state === 'DRAFT' ? null : roster(db, id, now);
+  const prize = r.prize ?? {
+    name: s.prizeSummary ?? '',
+    description: '',
+    value: '',
+    instructions: '',
+  };
   return {
-    visible: r.bannerVisible,
+    visible: bannerSchedule(r, now).showing,
     mode: getEnvironment(db),
-    phase,
+    phase: phaseOf(s.state),
     name: r.template.headline || s.name,
-    prize: s.prizeSummary ?? '',
+    prize: prize.name,
+    description: prize.description,
+    value: prize.value,
+    instructions: prize.instructions,
     timezone: s.timezone,
+    opensAt: s.opensAt,
     cutoffAt: s.closesAt,
     drawAt: s.drawAt,
-    participants: totals.participants,
-    totalTickets: totals.totalDrawTickets,
+    participants: totals?.participants ?? 0,
+    totalTickets: totals?.totalDrawTickets ?? '0',
     imageId: r.image?.id ?? null,
+    logoId: r.logo?.id ?? null,
     template: r.template,
   };
 }
@@ -327,6 +560,7 @@ export type AutopilotNote =
   | 'publish_failed' // Twitch refused or dropped the message; retried
   | 'commitment_late' // the cutoff passed without the published commitment
   | 'too_late' // the beacon round passed before entries could be prepared
+  | 'opening_missed' // the app was closed through the scheduled opening and the cutoff
   | 'error';
 
 export interface AutopilotDeps {
@@ -358,6 +592,7 @@ export async function autopilotStep(deps: AutopilotDeps): Promise<AutopilotRepor
       return {
         id,
         state: s.state,
+        opensAt: s.opensAt,
         cutoff: s.closesAt,
         env: getEnvironment(db),
         hasCommitment: !!c,
@@ -369,6 +604,13 @@ export async function autopilotStep(deps: AutopilotDeps): Promise<AutopilotRepor
     if (!view) return { seasonId, note };
     seasonId = view.id;
     const now = deps.now();
+    // 0. A scheduled giveaway opens at its opening time (never after its cutoff).
+    if (view.state === 'DRAFT') {
+      if (now < view.opensAt) return { seasonId, note: 'ok' };
+      if (now >= view.cutoff - MIN_CUTOFF_TO_BEACON_MS) return { seasonId, note: 'opening_missed' };
+      await deps.run((db) => openNow(db, deps.vault, view.id, SYSTEM, deps.now()));
+      continue;
+    }
     if (!ACTIVE.includes(view.state)) return { seasonId, note: 'ok' };
 
     // 1. Commitment (normally made at opening).
@@ -446,4 +688,74 @@ export async function autopilotStep(deps: AutopilotDeps): Promise<AutopilotRepor
     return { seasonId, note };
   }
   return { seasonId, note };
+}
+
+// ---------------------------------------------------------------------------
+// History and calendar
+// ---------------------------------------------------------------------------
+
+function seasonsForHistory(db: Db) {
+  return (
+    db.$client
+      .prepare('SELECT id, state FROM giveaway_seasons ORDER BY id DESC LIMIT 120')
+      .all() as Array<{ id: number; state: string }>
+  ).filter((r) => r.state !== 'DRAFT' || getSimple(db, r.id) !== null);
+}
+
+export function history(db: Db, now: number) {
+  return seasonsForHistory(db).map(({ id }) => {
+    const s = getSeason(db, id);
+    const r = getSimple(db, id);
+    const totals = s.state === 'DRAFT' ? null : roster(db, id, now);
+    const winner = db.$client
+      .prepare('SELECT winner_name AS w FROM giveaway_draws WHERE season_id = ?')
+      .get(id) as { w: string } | undefined;
+    const claim = getPrizeClaim(db, id);
+    const current = claim ? claim.candidates[claim.currentRank - 1] : undefined;
+    return {
+      seasonId: id,
+      name: s.name,
+      prize: r?.prize?.name ?? s.prizeSummary ?? '',
+      phase: phaseOf(s.state)!,
+      imageId: r?.image?.id ?? null,
+      opensAt: s.opensAt,
+      drawAt: s.drawAt,
+      participants: totals?.participants ?? 0,
+      totalTickets: totals?.totalDrawTickets ?? '0',
+      winner: winner?.w ?? null,
+      reserves: claim ? claim.candidates.slice(1).map((c) => c.name) : [],
+      recipient: claim?.status === 'delivered' ? (current?.name ?? null) : null,
+      prizeStatus: (claim?.status ?? null) as
+        'pending' | 'contacted' | 'delivered' | 'forfeited' | null,
+      template: r?.template ?? null,
+      redraws: 0, // ADR-0016 §4 later redraw: not implemented yet
+    };
+  });
+}
+
+export function calendar(db: Db, from: number, to: number) {
+  const events: Array<{
+    seasonId: number;
+    name: string;
+    kind: 'opening' | 'cutoff' | 'draw' | 'claimDeadline';
+    at: number;
+    phase: BannerPhase;
+  }> = [];
+  for (const { id } of seasonsForHistory(db)) {
+    const s = getSeason(db, id);
+    const phase = phaseOf(s.state)!;
+    const add = (kind: (typeof events)[number]['kind'], at: number | null | undefined) => {
+      if (at !== null && at !== undefined && at >= from && at < to) {
+        events.push({ seasonId: id, name: s.name, kind, at, phase });
+      }
+    };
+    add('opening', s.opensAt);
+    add('cutoff', s.closesAt);
+    add('draw', s.drawAt);
+    const claim = getPrizeClaim(db, id);
+    if (claim && (claim.status === 'pending' || claim.status === 'contacted')) {
+      add('claimDeadline', claim.claimDeadlineAt);
+    }
+  }
+  return events.sort((a, b) => a.at - b.at);
 }

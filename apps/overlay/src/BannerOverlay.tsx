@@ -108,6 +108,9 @@ export function BannerOverlay({ params }: { params: OverlayParams }) {
   const { state, offset } = useBannerFeed(params.token);
   const { w, h } = useViewport();
   const [now, setNow] = useState<number | null>(null);
+  // Entrance / exit: keep the last visible state on screen while it animates out.
+  const [shown, setShown] = useState<BannerPublicState | null>(null);
+  const [anim, setAnim] = useState<'in' | 'out' | null>(null);
 
   // Countdown only (display). A timer keeps running when the source is not painted.
   useEffect(() => {
@@ -117,12 +120,32 @@ export function BannerOverlay({ params }: { params: OverlayParams }) {
     return () => window.clearInterval(id);
   }, [offset]);
 
-  if (!state || !state.phase) return null;
-  if (!state.visible && !params.exportMode) return null;
+  const visible = !!state?.phase && (state.visible || params.exportMode);
+  useEffect(() => {
+    if (visible && state) {
+      if (!shown) setAnim(params.exportMode ? null : 'in');
+      setShown(state);
+      return;
+    }
+    if (!shown) return;
+    if (!state) {
+      // Disconnected / stale: blank at once (review O1), no exit animation.
+      setShown(null);
+      setAnim(null);
+      return;
+    }
+    setAnim('out');
+    const id = window.setTimeout(() => {
+      setShown(null);
+      setAnim(null);
+    }, 650);
+    return () => window.clearTimeout(id);
+  }, [visible, state]);
+
+  if (!shown || !shown.phase) return null;
   const scale = Math.min(w / 1920, h / 1080);
-  const imageSrc = state.imagePath
-    ? `${state.imagePath}?token=${encodeURIComponent(params.token)}`
-    : null;
+  const src = (path: string | null) =>
+    path ? `${path}?token=${encodeURIComponent(params.token)}` : null;
   return (
     <div
       style={{
@@ -136,18 +159,24 @@ export function BannerOverlay({ params }: { params: OverlayParams }) {
       }}
     >
       <GiveawayBanner
-        name={state.name}
-        prize={state.prize}
-        phase={state.phase}
-        mode={state.mode}
-        timezone={state.timezone}
-        cutoffAt={state.cutoffAt}
-        drawAt={state.drawAt}
-        participants={state.participants}
-        totalTickets={state.totalTickets}
-        template={state.template}
-        imageSrc={imageSrc}
+        name={shown.name}
+        prize={shown.prize}
+        description={shown.description}
+        value={shown.value}
+        instructions={shown.instructions}
+        phase={shown.phase}
+        mode={shown.mode}
+        timezone={shown.timezone}
+        cutoffAt={shown.cutoffAt}
+        drawAt={shown.drawAt}
+        participants={shown.participants}
+        totalTickets={shown.totalTickets}
+        template={shown.template}
+        imageSrc={src(shown.imagePath)}
+        logoSrc={src(shown.logoPath)}
         now={params.exportMode ? null : now}
+        variant={params.variant}
+        anim={anim}
       />
     </div>
   );

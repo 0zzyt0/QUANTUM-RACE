@@ -374,15 +374,26 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
       return tr('confirm.giveawayCancelFailure', { note: String(p.note) });
     case 'giveaway.openSimple': {
       const tz = getActiveConfig(db(), Date.now()).timezone;
+      const now = Date.now();
+      const opening = p.openingLocal ? parseLocal(String(p.openingLocal), 'opening', tz) : now;
       const cutoff = parseLocal(String(p.cutoffLocal), 'cutoff', tz);
       const draw = parseLocal(String(p.drawLocal), 'draw', tz);
-      simple.validateDates(Date.now(), cutoff, draw);
+      simple.validateDates(now, opening <= now + 60_000 ? now : opening, cutoff, draw);
+      const prize = p.prize as { name: string };
       return tr('confirm.giveawayOpenSimple', {
         name: String(p.name),
-        prize: String(p.prize),
+        prize: prize.name,
+        opening: opening <= now + 60_000 ? tr('giveawaySimple.now') : formatWhen(opening, tz),
         cutoff: formatWhen(cutoff, tz),
         draw: formatWhen(draw, tz),
         mode: tr(`status.mode.${current?.environment === 'demo' ? 'demo' : 'production'}`),
+      });
+    }
+    case 'giveaway.closeEntries': {
+      const r = simple.roster(db(), Number(p.seasonId), Date.now());
+      return tr('confirm.giveawayCloseEntries', {
+        count: r.participants,
+        tickets: r.totalDrawTickets,
       });
     }
     case 'giveaway.launch':
@@ -516,47 +527,48 @@ const handlers: { [M in IpcMethod]: Handler } = {
     svc.giveawayOps.cancelForFailure(db(), vault, p.seasonId, p.note, Date.now()),
   // ---- QR-043 simplified giveaway
   'giveaway.simple': () => simpleView(),
-  'giveaway.pickImage': () => importPrizeImage(),
+  'giveaway.pickImage': (p: { purpose: 'image' | 'logo' }) => importPrizeImage(p.purpose),
   'giveaway.image': (p: { id: string }) => ({ dataUrl: imageDataUrl(p.id) }),
   'giveaway.openSimple': (p: {
     name: string;
-    prize: string;
+    prize: simple.SimplePrize;
+    openingLocal: string;
     cutoffLocal: string;
     drawLocal: string;
     template: simple.SimpleRecord['template'];
+    display: simple.SimpleRecord['display'];
     imageId: string | null;
+    logoId: string | null;
   }) => {
     const d = db();
     const now = Date.now();
     const tz = getActiveConfig(d, now).timezone;
-    let image: simple.SimpleImage | null = null;
-    if (p.imageId) {
-      const file = assetPath(p.imageId);
-      if (!file) throw imageError('missing');
-      const size = nativeImage.createFromPath(file).getSize();
-      image = { id: p.imageId, width: size.width, height: size.height };
-    }
     simple.openSimpleGiveaway(
       d,
       vault,
       {
         name: p.name,
         prize: p.prize,
+        opensAt: p.openingLocal ? parseLocal(p.openingLocal, 'opening', tz) : now,
         cutoffAt: parseLocal(p.cutoffLocal, 'cutoff', tz),
         drawAt: parseLocal(p.drawLocal, 'draw', tz),
         template: p.template,
-        image,
+        display: p.display,
+        image: managedImage(p.imageId),
+        logo: managedImage(p.logoId),
       },
       now,
     );
     pushBanner();
-    void runAutopilot(); // publish the commitment right away
+    void runAutopilot(); // publish right away
     return simpleView();
   },
   'giveaway.banner': (p: {
     seasonId: number;
     template?: simple.SimpleRecord['template'];
     visible?: boolean;
+    display?: simple.SimpleRecord['display'];
+    logoId?: string | null;
   }) => {
     simple.updateBanner(
       db(),
@@ -564,28 +576,59 @@ const handlers: { [M in IpcMethod]: Handler } = {
       {
         ...(p.template ? { template: p.template } : {}),
         ...(p.visible !== undefined ? { visible: p.visible } : {}),
+        ...(p.display ? { display: p.display } : {}),
+        ...(p.logoId !== undefined ? { logo: managedImage(p.logoId) } : {}),
       },
       Date.now(),
     );
     pushBanner();
     return simpleView();
   },
+  'giveaway.templates': () => simple.listTemplates(db()),
+  'giveaway.saveTemplate': (p: {
+    id?: string;
+    name: string;
+    template: simple.SimpleRecord['template'];
+  }) => simple.saveTemplate(db(), p, Date.now()),
+  'giveaway.deleteTemplate': (p: { id: string }) => simple.deleteTemplate(db(), p.id, Date.now()),
   'giveaway.roster': (p: { seasonId: number }) => simple.roster(db(), p.seasonId, Date.now()),
-  'giveaway.exportRoster': async (p: { seasonId: number }) => {
-    const csv = simple.rosterCsv(simple.roster(db(), p.seasonId, Date.now()));
+  'giveaway.exportRoster': async (p: { seasonId: number; format: 'csv' | 'json' }) => {
+    const d = db();
+    const r = simple.roster(d, p.seasonId, Date.now());
+    const body =
+      p.format === 'csv'
+        ? '\ufeff' + simple.rosterCsv(r)
+        : JSON.stringify(simple.rosterJson(d, r), null, 2) + '\n';
     const opts: Electron.SaveDialogOptions = {
       title: tr('giveawaySimple.exportRoster'),
-      defaultPath: `participantes-${p.seasonId}.csv`,
-      filters: [{ name: 'CSV', extensions: ['csv'] }],
+      defaultPath: `participantes-${p.seasonId}.${p.format}`,
+      filters: [{ name: p.format.toUpperCase(), extensions: [p.format] }],
     };
-    const r = mainWindow
+    const res = mainWindow
       ? await dialog.showSaveDialog(mainWindow, opts)
       : await dialog.showSaveDialog(opts);
-    if (r.canceled || !r.filePath) return { saved: false };
-    writeFileSync(r.filePath, '\ufeff' + csv, 'utf8');
+    if (res.canceled || !res.filePath) return { saved: false };
+    writeFileSync(res.filePath, body, 'utf8');
     return { saved: true };
   },
-  'giveaway.exportBanner': () => exportBannerPng(),
+  'giveaway.exportBanner': (p: { variant: 'overlay' | 'poster' }) => exportBannerPng(p.variant),
+  'giveaway.closeEntries': (p: { seasonId: number }) => {
+    if (simple.latestSimpleSeasonId(db()) !== p.seasonId) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'not the current giveaway');
+    }
+    simple.closeEntries(db(), p.seasonId, Date.now());
+    pushBanner();
+    void runAutopilot(); // publish the frozen list and get ready
+    return simpleView();
+  },
+  'giveaway.history': () => ({ rows: simple.history(db(), Date.now()) }),
+  'giveaway.calendar': (p: { year: number; month: number }) => {
+    const tz = getActiveConfig(db(), Date.now()).timezone;
+    const from = zonedTimeToUtc(p.year, p.month, 1, 0, 0, tz);
+    const next = p.month === 12 ? [p.year + 1, 1] : [p.year, p.month + 1];
+    const to = zonedTimeToUtc(next[0]!, next[1]!, 1, 0, 0, tz);
+    return { timezone: tz, events: simple.calendar(db(), from, to) };
+  },
   'giveaway.launch': async (p: { seasonId: number; hideBanner: boolean }) => {
     if (launching) throw new DomainError('CONFLICT', 'launch already in progress');
     const d = db();
@@ -797,9 +840,18 @@ function imageError(reason: string): DomainError {
 }
 
 /** Native picker → checked, decoded and re-encoded copy in the asset store. */
-async function importPrizeImage() {
+/** A managed image of the open database, with its decoded size (or null). */
+function managedImage(id: string | null): simple.SimpleImage | null {
+  if (!id) return null;
+  const file = assetPath(id);
+  if (!file) throw imageError('missing');
+  const size = nativeImage.createFromPath(file).getSize();
+  return { id, width: size.width, height: size.height };
+}
+
+async function importPrizeImage(purpose: 'image' | 'logo') {
   const opts: Electron.OpenDialogOptions = {
-    title: tr('giveawaySimple.pickImage'),
+    title: tr(purpose === 'logo' ? 'giveawaySimple.pickLogo' : 'giveawaySimple.pickImage'),
     properties: ['openFile'],
     filters: [{ name: 'PNG, JPEG, WebP', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
   };
@@ -847,6 +899,7 @@ function imageDataUrl(id: string): string | null {
 }
 
 /** Default calendar values: last day of the month, entries close 20:30, draw 21:00. */
+/** Default calendar values: open now, last day of the month, close 20:30, draw 21:00. */
 function suggestDates(now: number, tz: string) {
   const local = formatZonedLocal(now, tz);
   let y = Number(local.slice(0, 4));
@@ -867,7 +920,11 @@ function suggestDates(now: number, tz: string) {
     }
     d = make();
   }
-  return { cutoffLocal: formatZonedLocal(d.cutoff, tz), drawLocal: formatZonedLocal(d.draw, tz) };
+  return {
+    openingLocal: '',
+    cutoffLocal: formatZonedLocal(d.cutoff, tz),
+    drawLocal: formatZonedLocal(d.draw, tz),
+  };
 }
 
 function simpleView(): SimpleGiveawayDto {
@@ -876,29 +933,50 @@ function simpleView(): SimpleGiveawayDto {
   const tz = getActiveConfig(d, now).timezone;
   const id = simple.latestSimpleSeasonId(d);
   const rec = id !== null ? simple.getSimple(d, id) : null;
-  const season = id !== null ? svc.giveawayStatus(d, now, id) : null;
-  const other = d.$client
-    .prepare(
-      "SELECT id, name, state FROM giveaway_seasons WHERE state IN ('OPEN','ENTRIES_LOCKED','DRAW_COMMITTED') ORDER BY id DESC LIMIT 1",
-    )
-    .get() as { id: number; name: string; state: string } | undefined;
-  const totals = id !== null ? simple.roster(d, id, now) : null;
+  const st = id !== null ? svc.giveawayStatus(d, now, id) : null;
+  const season = st?.season ?? null;
+  const busy = simple.busyGiveaway(d);
+  const totals = id !== null && season?.state !== 'DRAFT' ? simple.roster(d, id, now) : null;
+  const chat = id !== null ? getChatPublications(d, id).map((c) => c.kind) : [];
+  const sched = rec ? simple.bannerSchedule(rec, now) : { showing: false, nextChangeAt: null };
+  const phase = season ? simple.phaseOf(season.state) : null;
+  const info = overlayRuntime?.info();
+  const claim = st?.prize ?? null;
+  const drawn = phase === 'drawn';
   return {
     now,
     mode: current!.environment,
     timezone: tz,
     suggest: suggestDates(now, tz),
     seasonId: id,
-    state: season?.season?.state ?? null,
-    name: season?.season?.name ?? null,
-    prize: season?.season?.prizeSummary ?? null,
-    cutoffAt: season?.season?.closesAt ?? null,
-    drawAt: season?.season?.drawAt ?? null,
-    launchAt: season?.commitment?.roundReleaseUnixMs ?? null,
+    phase,
+    name: season?.name ?? null,
+    prize:
+      rec?.prize ??
+      (season
+        ? { name: season.prizeSummary ?? '', description: '', value: '', instructions: '' }
+        : null),
+    opensAt: season?.opensAt ?? null,
+    cutoffAt: season?.closesAt ?? null,
+    drawAt: season?.drawAt ?? null,
+    launchAt: st?.commitment?.roundReleaseUnixMs ?? null,
     template: rec?.template ?? null,
     image: rec?.image ?? null,
+    logo: rec?.logo ?? null,
+    lastLogo: rec?.logo ?? null,
     bannerVisible: rec?.bannerVisible ?? false,
-    chat: id !== null ? getChatPublications(d, id) : [],
+    display: rec?.display ?? null,
+    bannerShowing: sched.showing,
+    bannerNextChangeAt: sched.nextChangeAt,
+    obs: { running: info?.running ?? false, bannerClients: info?.bannerClients ?? 0 },
+    steps: {
+      committed: !!st?.commitment,
+      published: chat.includes('chat_commitment'),
+      closed: !!st?.snapshot,
+      listPublished: chat.includes('chat_snapshot'),
+      ready: phase === 'ready' || drawn,
+      drawn: !!st?.result,
+    },
     autopilot:
       autopilotReport && (autopilotReport.seasonId === null || autopilotReport.seasonId === id)
         ? {
@@ -910,11 +988,14 @@ function simpleView(): SimpleGiveawayDto {
     participants: totals?.participants ?? 0,
     totalDrawTickets: totals?.totalDrawTickets ?? '0',
     launching,
-    otherActive: other && other.id !== id ? other : null,
+    // Never before the race shows the winner: the claim chain opens at the reveal.
+    podium: drawn && claim ? claim.candidates.map((c) => ({ rank: c.rank, name: c.name })) : null,
+    prizeStatus: claim?.status ?? null,
+    otherActive: busy && busy.id !== id ? busy : null,
   };
 }
 
-function parseLocal(value: string, field: 'cutoff' | 'draw', tz: string): number {
+function parseLocal(value: string, field: 'opening' | 'cutoff' | 'draw', tz: string): number {
   const r = parseZonedLocal(value, tz);
   if (!r.ok) throw new DomainError('INVALID_DATE', `${field}: ${r.reason}`, { field });
   return r.utc;
@@ -928,13 +1009,14 @@ function formatWhen(utc: number, tz: string): string {
   }).format(new Date(utc));
 }
 
-async function exportBannerPng(): Promise<{ saved: boolean }> {
+async function exportBannerPng(variant: 'overlay' | 'poster'): Promise<{ saved: boolean }> {
   const info = overlay().info();
   if (!info.running) throw new DomainError('INVALID_ARGUMENT', 'the overlay server is not running');
   const url = `${info.baseUrl}/overlay/banner?${new URLSearchParams({
     token: info.bannerToken,
     lang,
     export: '1',
+    variant,
   })}`;
   const win = new BrowserWindow({
     width: 1920,

@@ -256,12 +256,17 @@ try {
     phase: 'open' as const,
     name: 'Sorteo de prueba',
     prize: 'Aurora MR',
+    description: 'Nave de inicio',
+    value: '',
+    instructions: '',
     timezone: 'Europe/Madrid',
+    opensAt: Date.now(),
     cutoffAt: Date.now() + 3_600_000,
     drawAt: Date.now() + 4_000_000,
     participants: 3,
     totalTickets: '76',
     imageId,
+    logoId: null,
     template: DEFAULT_BANNER_TEMPLATE,
   };
   banner.update(bannerState);
