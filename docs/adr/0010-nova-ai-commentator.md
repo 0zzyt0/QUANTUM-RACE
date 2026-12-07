@@ -153,3 +153,27 @@ Deduplication happens at two levels:
   - JSON-object check;
   - a bounded, printable version string.
 - **Wording:** HTTP acceptance is not audible delivery; the status says «Última frase entregada a NOVA».
+
+## Addendum — ChatGPT re-review N1–N4 (QR-038, 2026-12-07)
+
+- **N1: fencing of replies.**
+  - Bridge replies are bound to a client/settings epoch. A late reply cannot change the connection, the last line, the sent count or the queue after a mute, disable, re-pair, port change or reset. This covers line replies, 429s, status and the voice test.
+  - Rate-limit tokens are still spent for late replies, which is conservative.
+- **N2: session filtering.**
+  - Events are accepted only for the current session id **and** run.
+  - This is checked before the event id is remembered or the queue is modified.
+  - Policy: a held winner line survives a pause or seek in the same run, because the winner was already shown on screen. A restart or new run drops it.
+- **N3: key storage.**
+  - A sealed key (`ss1:`) is opened only while secure storage is available.
+  - A sealed record found without secure storage may be a Linux `basic_text` record from an older build. It is removed, with no weak fallback, and the owner pairs again.
+  - A key sealed on another machine or user is reported `unusable`.
+  - A migrated plain key is flagged `rotate`. If the file cannot be rewritten, the key is used for this session only and flagged `plain_left_on_disk`.
+  - Disk writes happen before memory changes.
+- **N4: bridge replies.**
+  - Only the exact success shapes of NOVA's bridge count as success: `202 {ok:true}`, `200 {ok:true, repetida:true}`, `callar 200 {ok:true}`, and `estado` with `app: "NOVA AI"` and a boolean `hablando`.
+  - Cut or aborted replies are failures.
+  - Lines, the voice test and «callar» are serialized.
+- **Limits** (disclosed):
+  - `queued` means NOVA **accepted** the line into its speech queue, not that it was heard.
+  - Speech NOVA already accepted can only be cut with the global «callar», which also stops NOVA's own speech.
+  - No audible timing proof exists yet: an owner voice test with the real NOVA is still required.

@@ -41,3 +41,24 @@ The owner decided on 2026-12-07:
 - The official rules must explain the cap and the carry-over before a real-prize season uses a cap.
 - Changing the cap during an open season changes its odds. It goes through the QR-031 trusted before → after confirmation, like any rule change.
 - This touches the draw snapshot, a critical component: cross-review and owner approval are required before an official draw with a cap.
+
+## Addendum — ChatGPT cross-review C1–C4 (2026-12-07)
+
+These points replace the parts of the Decision above that they contradict.
+
+- **C1, C2: the cap is fixed at the commitment.**
+  - `precommitDraw` records the cap in force in its `draw.precommitted` audit entry (`drawCap`).
+  - Once the open season's draw is committed, any rule change that alters `maxTicketsPerSeason` is refused (`RULES_FROZEN` / `DRAW_CAP_FROZEN`). No confirmation can override this.
+  - `lockWithSnapshot` fails closed (`INTEGRITY_ERROR`) if the cap in force at lock differs from the committed one, for example after a write that bypassed the services.
+  - Commitments made before this change carry no `drawCap` and are not checked.
+  - The cap is **not yet part of the public manifest**. Publishing it (or a rules hash) is for QR-007; the HMAC algorithm is unchanged.
+  - Until then the cap stays `null`. An official capped draw needs owner approval plus external publication of the cap.
+- **C3: snapshotted standings.** For a season with a draw snapshot, standings, `!chance` and previews use the snapshot weights, not the current rules. A mismatch between balances and snapshot entries fails closed.
+- **C4: carry-over policy.**
+  - Only the **immediate predecessor** can carry over: the latest season by opening date that was ever opened, excluding `DRAFT`.
+  - The target season must be `OPEN`.
+  - A `CANCELLED` predecessor carries nothing, and the search does not look further back. Whether a cancelled season's surplus should survive is still an open owner question.
+  - A predecessor still open is refused. The database allows only one `OPEN` season, so this is a defensive check.
+  - The predecessor's balances must reconcile with its ledger.
+  - A locked predecessor must have a draw snapshot (a bare `lockEntries` lock is refused), and every holder must have exactly one matching entry with `0 < weight ≤ tickets`.
+  - There is **no recomputation from today's rules**. This replaces "or, if that season was locked without a draw, from the cap of the rules in force when it closed": `getActiveConfig` does not return historical versions.

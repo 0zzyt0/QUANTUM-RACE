@@ -56,3 +56,28 @@ The QR-033 review also found that a subscription seen while QP earning was OFF w
 - Events missed during a gap are lost by design (Twitch does not replay them). This matches the spec: no retrospective rewards for unobserved periods.
 - Receipts grow by one row per economic event; chat is not stored.
 - **Real-Twitch validation is still required** (owner): a real subscription or gift, a reconnect, a token expiry and a revocation.
+
+## Addendum — ChatGPT cross-review E1–E5 (2026-12-07)
+
+- **E1 Event time.**
+  - Every effect is judged at `eventAt = min(sentAt, receivedAt)`, for rules, switches and the ledger timestamp alike.
+  - The earning switches are rebuilt from the audited `earning.control_changed` history (`earningEnabledAt`, and `earningEnabledThroughout` for presence intervals).
+  - An event sent while OFF never pays, even if it is delivered or processed after the switch is back ON. Its receipt is `paused`, a zero-award receipt.
+  - There is no catch-up for unknown intervals.
+- **E2 Ordering.**
+  - Subscription status and viewer names are only overwritten by an event at least as recent as the stored one (`updatedAt <= eventAt`). An older end can no longer clear a newer subscription, and vice versa.
+  - Stream state is updated by event time, and only after the receipt succeeded.
+  - Distinct message ids are distinct purchases; only identical ids are duplicates.
+- **E3 Fencing.**
+  - Each notice captures the open database instance, the account/channel context key and the feed generation on arrival.
+  - These are re-checked inside the serial queue, immediately before the write.
+  - Teardown bumps the generation synchronously. A disconnect, re-bind or production → demo → production switch therefore drops stale work, even before the next tick.
+- **E4 Status.**
+  - Authorization retries are driven by a session generation; the token is not part of any public status.
+  - `processed` counts only production effects.
+  - The initial live state is reconciled with Get Streams. Presence never credits time before that.
+- **E5 Subscriptions and rollback.**
+  - The feed creates exactly one subscription per event type and channel on its own socket.
+  - EventSub may still redeliver; identical message ids are handled by the receipts.
+  - A failure inside the transaction rolls back the receipt and every write, so a retry applies once.
+  - Retention: receipts keep only the Twitch user id, needed for at-most-once. Retention and deletion policy is QR-009 / privacy work.
