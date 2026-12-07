@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-02 by claude (QR-018 NOVA AI commentator)_
+_Last updated: 2026-12-07 by claude (QR-035 integration preview + review of ChatGPT PRs #38–#46)_
 
 ## Current phase
 
@@ -44,6 +44,8 @@ _Last updated: 2026-12-02 by claude (QR-018 NOVA AI commentator)_
 
 ## In progress / next
 
+- **QR-035 integration preview (2026-12-07, claude):** branch `integration/QR-035-preview-2026-12` merges QR-001…QR-018, QR-021, QR-014, QR-010 preview, QR-011, QR-033/034, QR-008, QR-006, QR-015 and the QR-004 board. Local results: typecheck/lint/format 0; 236 unit tests pass (1 skipped: private bank) and 91 integration tests pass; verifier build and CLI OK; desktop build 0. No new migrations. Windows CI needs a draft PR to develop. See `docs/handoff/2026-12-07-claude-QR-035.md` and `docs/reviews/2026-12-07-claude-review-chatgpt-prs.md`.
+- **QR-015 quiz engine** (claude) is merged into QR-035; QR-027/028 follow.
 - **QR-018 NOVA AI commentator** on `feature/claude/QR-018-nova-connector` (on top of QR-017) — see `docs/handoff/2026-12-02-claude-QR-018.md` and ADR-0010. `pnpm test`: 245 passed. Tested against NOVA's real bridge code with a logging voice; **the real voice test with NOVA is still pending** (owner).
 
 - **QR-017 OBS overlays** on `feature/claude/QR-017-obs-overlay` (on top of QR-016) — see `docs/handoff/2026-12-02-claude-QR-017.md` and ADR-0009. `pnpm test`: 216 passed. Real OBS on Windows and FPS on the owner's GPU still to be checked.
