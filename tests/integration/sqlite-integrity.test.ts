@@ -7,7 +7,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { getActiveConfig, openDatabase, saveConfig, type Db } from '@quantum-race/database';
+import {
+  getActiveConfig,
+  openDatabase,
+  saveConfig,
+  setSetting,
+  type Db,
+} from '@quantum-race/database';
 import { getQpBalance, recordQp } from '@quantum-race/quantum-economy';
 import { lockEntries, redeemTickets } from '@quantum-race/ticket-engine';
 import { memoryDb, openDecemberSeason, T0, viewer } from '../helpers/db.js';
@@ -226,6 +232,7 @@ describe('QR-030 existing databases fail closed on invalid historical values', (
     const filename = join(dir, 'quantum.sqlite');
     const first = await openDatabase({ filename, environment: 'production', now: () => T0 });
     getActiveConfig(first.db, T0);
+    setSetting(first.db, 'earning_controls', { qp: true, tickets: true }, T0);
     const v = viewer(first.db, 1);
     fund(first.db, v.id, 1000);
     // Simulate a database written by an older build or a manual SQL session

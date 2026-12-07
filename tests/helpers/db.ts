@@ -1,4 +1,4 @@
-import { openDatabase, getActiveConfig, type Db } from '@quantum-race/database';
+import { openDatabase, getActiveConfig, setSetting, type Db } from '@quantum-race/database';
 import type { DataEnvironment, EconomyConfig } from '@quantum-race/shared';
 import { upsertViewer } from '@quantum-race/quantum-economy';
 import { createSeason, openSeason } from '@quantum-race/ticket-engine';
@@ -8,9 +8,20 @@ export const T0 = Date.UTC(2026, 11, 10, 12, 0, 0);
 export const DEC_OPEN = Date.UTC(2026, 10, 30, 23, 0, 0); // 2026-12-01 00:00 Madrid
 export const JAN_OPEN = Date.UTC(2026, 11, 31, 23, 0, 0); // 2027-01-01 00:00 Madrid
 
-export async function memoryDb(environment: DataEnvironment = 'production') {
+/**
+ * In-memory DB for tests. Earnings start OFF on a real (production) DB (owner
+ * decision 2026-12-07); most tests exercise earning behaviour, so they switch
+ * both on here. Pass `{ earnings: 'default' }` to test the real defaults.
+ */
+export async function memoryDb(
+  environment: DataEnvironment = 'production',
+  opts: { earnings?: 'on' | 'default' } = {},
+) {
   const opened = await openDatabase({ filename: ':memory:', environment, now: () => T0 });
   const db = opened.db;
+  if ((opts.earnings ?? 'on') === 'on') {
+    setSetting(db, 'earning_controls', { qp: true, tickets: true }, T0);
+  }
   const config = getActiveConfig(db, T0);
   return { opened, db, config };
 }

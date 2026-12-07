@@ -260,7 +260,8 @@
     "NO_CHANGES": "There are no changes to save",
     "CONFLICT": "The data changed while you were confirming; try again",
     "RULES_FROZEN": "The rules of the open season cannot be changed this way",
-    "RACE_NOT_READY": "There is no finalized draw for this season yet"
+    "RACE_NOT_READY": "There is no finalized draw for this season yet",
+    "EARNING_PAUSED": "Those earnings are switched off. Turn them on in the Command Center. Manual corrections still work."
   },
   "common": {
     "confirm": "Confirm",
@@ -639,13 +640,13 @@
   },
   "earning": {
     "title": "Earning controls",
-    "help": "Independent switches. OFF keeps existing balances and blocks new credits. Redemptions require Tickets ON.",
+    "help": "OFF keeps balances and blocks new earnings; with Tickets OFF, redemptions are blocked too. Manual corrections still work. On the real database both start OFF.",
     "tickets": "Tickets",
     "qp": "Quantum Points",
     "on": "ON · Enabled",
     "off": "OFF · Paused",
     "unavailable": "Unable to read current status.",
-    "confirm": "Set {{kind}} to {{state}}? This affects earnings and giveaway odds. Disabling an open coin round's reward currency cancels the round."
+    "confirm": "Set {{kind}} to {{state}}? This affects what is earned from now on and the giveaway odds, and is recorded in the audit log (flagged if a draw is already committed). Pausing an open coin round's reward cancels the round."
   },
   "coin": {
     "title": "Heads or Tails",

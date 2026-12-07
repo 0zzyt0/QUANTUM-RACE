@@ -21,6 +21,7 @@ export type DomainErrorCode =
   | 'NO_CHANGES'
   | 'CONFLICT'
   | 'RULES_FROZEN'
+  | 'EARNING_PAUSED'
   | 'RACE_NOT_READY';
 
 export class DomainError extends Error {

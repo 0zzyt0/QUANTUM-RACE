@@ -44,7 +44,10 @@ export function recordQp(db: Db, input: QpTransactionInput): QpWriteResult {
       .where(eq(quantumTransactions.eventId, input.eventId))
       .get();
     if (dup) return { status: 'duplicate', transactionId: dup.id } as const;
-    if (input.amount > 0) assertEarningEnabled(tx as unknown as Db, 'qp');
+    // Audited manual corrections are not earnings: allowed while paused (owner decision 2026-12-07).
+    if (input.amount > 0 && input.source !== 'admin_adjustment') {
+      assertEarningEnabled(tx as unknown as Db, 'qp');
+    }
 
     const bal = tx
       .select()

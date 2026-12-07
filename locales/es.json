@@ -260,7 +260,8 @@
     "NO_CHANGES": "No hay cambios que guardar",
     "CONFLICT": "Los datos cambiaron mientras confirmabas; vuelve a intentarlo",
     "RULES_FROZEN": "Las reglas de la temporada abierta no se pueden cambiar así",
-    "RACE_NOT_READY": "Todavía no hay un sorteo finalizado para esta temporada"
+    "RACE_NOT_READY": "Todavía no hay un sorteo finalizado para esta temporada",
+    "EARNING_PAUSED": "Esas ganancias están apagadas. Actívalas en el Centro de Mando. Las correcciones manuales sí se pueden hacer."
   },
   "common": {
     "confirm": "Confirmar",
@@ -639,13 +640,13 @@
   },
   "earning": {
     "title": "Control de ganancias",
-    "help": "Interruptores independientes. OFF conserva los saldos y bloquea nuevas ganancias. Los canjes requieren Tickets ON.",
+    "help": "OFF: los saldos se conservan y no se gana nada nuevo; con Tickets en OFF tampoco se puede canjear. Las correcciones manuales siguen funcionando. En la base de datos real empiezan en OFF.",
     "tickets": "Tickets",
     "qp": "Quantum Points",
     "on": "ON · Activado",
     "off": "OFF · Pausado",
     "unavailable": "No se ha podido consultar el estado.",
-    "confirm": "¿Cambiar {{kind}} a {{state}}? Afecta a las ganancias y las probabilidades del sorteo. Si desactivas el premio de una ronda de Cara o Cruz abierta, se cancela."
+    "confirm": "¿Cambiar {{kind}} a {{state}}? Afecta a lo que se gana desde ahora y a las probabilidades del sorteo, y queda en la auditoría (marcado si ya hay un sorteo comprometido). Si pausas el premio de una ronda de Cara o Cruz abierta, se cancela."
   },
   "coin": {
     "title": "Cara o Cruz",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { getEarningControls, setEarningControl } from '@quantum-race/database';
-import { awardPresence, getQpBalance, recordQp } from '@quantum-race/quantum-economy';
-import { getTicketBalance, redeemTickets } from '@quantum-race/ticket-engine';
+import { auditLogs, getEarningControls, setEarningControl } from '@quantum-race/database';
+import { adjustQp, awardPresence, getQpBalance, recordQp } from '@quantum-race/quantum-economy';
+import { adjustTickets, getTicketBalance, redeemTickets } from '@quantum-race/ticket-engine';
 import {
   coinInfo,
   demoCoinVotes,
@@ -29,7 +29,9 @@ describe('independent earning switches', () => {
     expect(getEarningControls(db)).toEqual({ qp: true, tickets: true });
     recordQp(db, credit);
     setEarningControl(db, 'qp', false, 'owner', T0 + 1);
-    expect(() => recordQp(db, { ...credit, eventId: 'blocked' })).toThrow('EARNING_PAUSED');
+    expect(() => recordQp(db, { ...credit, eventId: 'blocked' })).toThrow(
+      expect.objectContaining({ code: 'EARNING_PAUSED' }),
+    );
     expect(getQpBalance(db, u.id).giveawayQp).toBe(2000);
     redeemTickets(db, config, {
       eventId: 'redeem',
@@ -68,7 +70,7 @@ describe('independent earning switches', () => {
         actor: 'test',
         at: T0 + 2,
       }),
-    ).toThrow('EARNING_PAUSED');
+    ).toThrow(expect.objectContaining({ code: 'EARNING_PAUSED' }));
     expect(getQpBalance(db, u.id).giveawayQp).toBe(2000);
     expect(getTicketBalance(db, u.id, season.id).tickets).toBe(0);
   });
@@ -141,5 +143,69 @@ describe('majority coin demo', () => {
     expect(getQpBalance(db, u.id).giveawayQp).toBe(0);
     const prod = await memoryDb();
     expect(() => openCoin(prod.db, 'qp', 100, 10, T0)).toThrow();
+  });
+});
+
+describe('owner decisions 2026-12-07', () => {
+  it('earnings start OFF on the real database and ON in demo', async () => {
+    const prod = await memoryDb('production', { earnings: 'default' });
+    expect(getEarningControls(prod.db)).toEqual({ qp: false, tickets: false });
+    const demo = await memoryDb('demo', { earnings: 'default' });
+    expect(getEarningControls(demo.db)).toEqual({ qp: true, tickets: true });
+  });
+
+  it('audited manual corrections work while both switches are OFF', async () => {
+    const { db, config } = await memoryDb('production', { earnings: 'default' });
+    const u = viewer(db, 1);
+    const season = openDecemberSeason(db);
+    adjustQp(db, {
+      eventId: 'fix-qp',
+      userId: u.id,
+      kind: 'giveaway',
+      amount: 50,
+      actor: 'owner',
+      ruleVersion: config.version,
+      at: T0 + 1,
+      reason: 'redemption error',
+    });
+    adjustTickets(db, {
+      eventId: 'fix-tickets',
+      userId: u.id,
+      seasonId: season.id,
+      amount: 2,
+      actor: 'owner',
+      at: T0 + 1,
+      reason: 'redemption error',
+    });
+    expect(getQpBalance(db, u.id).giveawayQp).toBe(50);
+    expect(getTicketBalance(db, u.id, season.id).tickets).toBe(2);
+    // Ordinary earnings stay blocked.
+    expect(() =>
+      recordQp(db, {
+        eventId: 'earn',
+        userId: u.id,
+        kind: 'giveaway',
+        amount: 10,
+        source: 'community_event',
+        actor: 'test',
+        ruleVersion: config.version,
+        at: T0 + 2,
+      }),
+    ).toThrow(expect.objectContaining({ code: 'EARNING_PAUSED' }));
+  });
+
+  it('switches can change at any time and every change is audited', async () => {
+    const { db } = await memoryDb('production', { earnings: 'default' });
+    setEarningControl(db, 'qp', true, 'owner', T0 + 1);
+    setEarningControl(db, 'tickets', true, 'owner', T0 + 2);
+    setEarningControl(db, 'qp', false, 'owner', T0 + 3);
+    expect(getEarningControls(db)).toEqual({ qp: false, tickets: true });
+    const changes = db
+      .select()
+      .from(auditLogs)
+      .all()
+      .filter((a) => a.action === 'earning.control_changed');
+    expect(changes).toHaveLength(3);
+    expect(JSON.parse(changes[0]!.payloadJson)).toMatchObject({ afterDrawCommitment: false });
   });
 });

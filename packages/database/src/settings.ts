@@ -97,9 +97,19 @@ export interface EarningControls {
   tickets: boolean;
 }
 
+/**
+ * Owner decision 2026-12-07: earnings start OFF on the real (production)
+ * database and are switched on from the Command Center. The demo database
+ * starts ON so test fleets and previews work out of the box.
+ */
+export function defaultEarningControls(db: Db): EarningControls {
+  const on = getEnvironment(db) === 'demo';
+  return { qp: on, tickets: on };
+}
+
 export function getEarningControls(db: Db): EarningControls {
   const value = getSetting<unknown>(db, 'earning_controls');
-  if (value === undefined) return { qp: true, tickets: true };
+  if (value === undefined) return defaultEarningControls(db);
   if (
     !value ||
     typeof value !== 'object' ||
@@ -115,7 +125,7 @@ export function getEarningControls(db: Db): EarningControls {
 
 export function assertEarningEnabled(db: Db, kind: keyof EarningControls): void {
   if (!getEarningControls(db)[kind]) {
-    throw new DomainError('INVALID_ARGUMENT', 'EARNING_PAUSED');
+    throw new DomainError('EARNING_PAUSED', `${kind} earnings are paused`, { kind });
   }
 }
 
@@ -131,17 +141,17 @@ export function setEarningControl(
     const t = tx as unknown as Db;
     const before = getEarningControls(t);
     if (before[kind] === enabled) return before;
-    // The switches affect real-prize odds: freeze after precommitment.
-    if (getEnvironment(t) === 'production') {
-      const committed = t
+    // Owner decision 2026-12-07: the switches can change at any time, also
+    // after a real draw is precommitted. Such changes stay visible: the audit
+    // entry is flagged so the season's history shows them.
+    const committed =
+      getEnvironment(t) === 'production' &&
+      t
         .select({ id: giveawayCommitments.id })
         .from(giveawayCommitments)
         .innerJoin(giveawaySeasons, eq(giveawaySeasons.id, giveawayCommitments.seasonId))
         .where(eq(giveawaySeasons.state, 'OPEN'))
-        .get();
-      if (committed)
-        throw new DomainError('RULES_FROZEN', 'earning controls frozen after commitment');
-    }
+        .get() !== undefined;
     const after = { ...before, [kind]: enabled };
     setSetting(t, 'earning_controls', after, at);
     writeAudit(t, {
@@ -149,7 +159,7 @@ export function setEarningControl(
       actor,
       targetType: 'earning_controls',
       targetId: kind,
-      payload: { before, after },
+      payload: { before, after, afterDrawCommitment: committed },
       at,
     });
     return after;

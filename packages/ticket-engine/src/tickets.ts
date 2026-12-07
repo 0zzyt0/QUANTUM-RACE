@@ -58,7 +58,8 @@ interface TicketWrite {
 
 /** Low-level append + balance update. Caller must hold a transaction. */
 function writeTickets(db: Db, w: TicketWrite): number {
-  if (w.amount > 0) assertEarningEnabled(db, 'tickets');
+  // Audited manual corrections are not earnings: allowed while paused (owner decision 2026-12-07).
+  if (w.amount > 0 && w.source !== 'admin_adjustment') assertEarningEnabled(db, 'tickets');
   const cur = getTicketBalance(db, w.userId, w.seasonId);
   assertExactInt(w.amount, 'ticket amount');
   const next = assertExactInt(cur.tickets + w.amount, 'ticket balance');
