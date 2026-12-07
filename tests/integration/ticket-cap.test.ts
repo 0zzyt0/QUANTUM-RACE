@@ -14,7 +14,7 @@ import {
 import {
   awardCommunityTickets,
   awardQuizPodium,
-  cancelSeason,
+  cancelSeasonKeepingTickets,
   carryOverInto,
   createSeason,
   getTicketBalance,
@@ -154,10 +154,14 @@ describe('QR-041 draw cap with carry-over', () => {
     expect(openSeasonWithCarryOver(db, mar.id, 'owner', NEXT_OPENS).carried.tickets).toBe(0);
   });
 
-  it('a cancelled season carries nothing', async () => {
+  it('owner 2026-12-07: a cancelled season passes ALL its tickets on, cap ignored, switches OFF', async () => {
     const { db, feb, give } = await withCap(10);
-    give(25, 0);
-    cancelSeason(db, feb.id, 'owner', 'test', DURING + 1);
+    const big = give(25, 0);
+    const small = give(4, 1);
+    setEarningControl(db, 'tickets', false, 'owner', DURING + 1);
+    setEarningControl(db, 'qp', false, 'owner', DURING + 1);
+    // No later season yet: the tickets wait for it.
+    expect(cancelSeasonKeepingTickets(db, feb.id, 'owner', 'test', DURING + 2).carried).toBeNull();
     const mar = season(
       db,
       'Mar',
@@ -165,13 +169,58 @@ describe('QR-041 draw cap with carry-over', () => {
       NEXT_OPENS + 20 * 86_400_000,
       NEXT_OPENS + 21 * 86_400_000,
     );
-    expect(openSeasonWithCarryOver(db, mar.id, 'owner', NEXT_OPENS).carried).toMatchObject({
+    expect(openSeasonWithCarryOver(db, mar.id, 'owner', NEXT_OPENS).carried).toEqual({
       fromSeasonId: feb.id,
-      tickets: 0,
+      viewers: 2,
+      tickets: 29,
     });
+    expect(getTicketBalance(db, big, mar.id).tickets).toBe(25);
+    expect(getTicketBalance(db, small, mar.id).tickets).toBe(4);
+    // Retry / restart: nothing more.
+    expect(carryOverInto(db, mar.id, NEXT_OPENS + 5).tickets).toBe(0);
+    expect(getTicketBalance(db, big, feb.id).tickets).toBe(25); // original ledger kept
   });
 
-  // --- ChatGPT cross-review C1–C4 ---------------------------------------
+  it('cancelled after the snapshot while the next season is open: topped up to all tickets', async () => {
+    const { db, feb, give } = await withCap(10);
+    const big = give(25, 0);
+    precommitDraw(db, vault, { seasonId: feb.id, actor: 'owner', at: DURING });
+    lockWithSnapshot(db, { seasonId: feb.id, actor: 'owner', at: CUTOFF });
+    const mar = season(
+      db,
+      'Mar',
+      NEXT_OPENS,
+      NEXT_OPENS + 20 * 86_400_000,
+      NEXT_OPENS + 21 * 86_400_000,
+    );
+    expect(openSeasonWithCarryOver(db, mar.id, 'owner', NEXT_OPENS).carried.tickets).toBe(15);
+    // February's draw is abandoned after March opened (e.g. beacon failure policy).
+    const r = cancelSeasonKeepingTickets(db, feb.id, 'owner', 'beacon failure', NEXT_OPENS + 10);
+    expect(r.carried).toEqual({ fromSeasonId: feb.id, viewers: 1, tickets: 10 });
+    expect(getTicketBalance(db, big, mar.id).tickets).toBe(25);
+    expect(carryOverInto(db, mar.id, NEXT_OPENS + 11).tickets).toBe(0);
+    expect(getTicketBalance(db, big, mar.id).tickets).toBe(25);
+  });
+
+  it('refuses to cancel when the next season has already closed its entries', async () => {
+    const { db, feb, give } = await withCap(10);
+    give(25, 0);
+    precommitDraw(db, vault, { seasonId: feb.id, actor: 'owner', at: DURING });
+    lockWithSnapshot(db, { seasonId: feb.id, actor: 'owner', at: CUTOFF });
+    const mar = season(
+      db,
+      'Mar',
+      NEXT_OPENS,
+      NEXT_OPENS + 20 * 86_400_000,
+      NEXT_OPENS + 21 * 86_400_000,
+    );
+    openSeasonWithCarryOver(db, mar.id, 'owner', NEXT_OPENS);
+    lockEntries(db, mar.id, 'owner', NEXT_OPENS + 20 * 86_400_000);
+    expect(() =>
+      cancelSeasonKeepingTickets(db, feb.id, 'owner', 'late', NEXT_OPENS + 20 * 86_400_000 + 1),
+    ).toThrow(/cannot be moved automatically/);
+    expect(getActiveSeasonState(db, feb.id)).toBe('ENTRIES_LOCKED');
+  });
 
   it('C1/C2: the cap is frozen once the draw is committed', async () => {
     const { db, feb, give } = await withCap(10);
@@ -232,10 +281,33 @@ describe('QR-041 draw cap with carry-over', () => {
     precommitDraw(db, vault, { seasonId: feb.id, actor: 'owner', at: DURING });
     lockWithSnapshot(db, { seasonId: feb.id, actor: 'owner', at: CUTOFF });
     const M = 30 * 86_400_000;
-    // March is opened and cancelled: April must NOT reach back to February.
+    // Feb drawn (15 surplus → Mar); Mar cancelled → Apr gets ALL of Mar (15 + 3 new);
+    // Apr cancelled too → May gets all of it. Nothing is ever taken twice from Feb.
     const mar = season(db, 'Mar', NEXT_OPENS, NEXT_OPENS + 20 * 86_400_000, NEXT_OPENS + M);
     expect(openSeasonWithCarryOver(db, mar.id, 'owner', NEXT_OPENS).carried.tickets).toBe(15);
-    cancelSeason(db, mar.id, 'owner', 'test', NEXT_OPENS + 1);
+    const marCfg = getActiveConfig(db, NEXT_OPENS + 1);
+    recordQp(db, {
+      eventId: 'mar-qp',
+      userId: big,
+      kind: 'giveaway',
+      amount: 3000,
+      source: 'demo',
+      ruleVersion: marCfg.version,
+      actor: 't',
+      at: NEXT_OPENS + 1,
+    });
+    redeemTickets(db, marCfg, {
+      eventId: 'mar-r',
+      userId: big,
+      seasonId: mar.id,
+      count: 3,
+      actor: 'chat',
+      at: NEXT_OPENS + 1,
+    });
+    cancelSeasonKeepingTickets(db, mar.id, 'owner', 'test', NEXT_OPENS + 2);
+    // A draft cancelled without ever opening is not a predecessor.
+    const ghost = season(db, 'Ghost', NEXT_OPENS + 3, NEXT_OPENS + 4, NEXT_OPENS + 5);
+    cancelSeasonKeepingTickets(db, ghost.id, 'owner', 'never used', NEXT_OPENS + 6);
     const apr = season(
       db,
       'Apr',
@@ -245,13 +317,23 @@ describe('QR-041 draw cap with carry-over', () => {
     );
     expect(openSeasonWithCarryOver(db, apr.id, 'owner', NEXT_OPENS + M).carried).toEqual({
       fromSeasonId: mar.id,
-      viewers: 0,
-      tickets: 0,
+      viewers: 1,
+      tickets: 18,
     });
-    expect(getTicketBalance(db, big, apr.id).tickets).toBe(0);
-    // A DRAFT season that was never opened is not a predecessor.
-    const draft = season(db, 'Draft', NEXT_OPENS + M + 1, NEXT_OPENS + M + 2, NEXT_OPENS + M + 3);
-    expect(draft.state).toBe('DRAFT');
+    cancelSeasonKeepingTickets(db, apr.id, 'owner', 'test', NEXT_OPENS + M + 1);
+    const may = season(
+      db,
+      'May',
+      NEXT_OPENS + 2 * M,
+      NEXT_OPENS + 2 * M + 20 * 86_400_000,
+      NEXT_OPENS + 3 * M,
+    );
+    expect(openSeasonWithCarryOver(db, may.id, 'owner', NEXT_OPENS + 2 * M).carried).toEqual({
+      fromSeasonId: apr.id,
+      viewers: 1,
+      tickets: 18,
+    });
+    expect(getTicketBalance(db, big, may.id).tickets).toBe(18);
   });
 
   it('C4: refuses a non-OPEN target and a predecessor locked without snapshot', async () => {

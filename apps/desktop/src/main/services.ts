@@ -33,6 +33,7 @@ import {
   getOpenSeason,
   monthlySeasonWindow,
   openSeasonWithCarryOver,
+  cancelSeasonKeepingTickets,
   seasonStandings,
   getSeason,
 } from '@quantum-race/ticket-engine';
@@ -327,8 +328,9 @@ export const seasonOps = {
     lockWithSnapshot(db, { seasonId: id, actor: ADMIN, at: now });
     return toSeasonDto(getSeason(db, id));
   },
+  // Owner decision 2026-12-07: a cancelled season keeps all its tickets (QR-041).
   cancel: (db: Db, id: number, reason: string, now: number) =>
-    toSeasonDto(cancelSeason(db, id, ADMIN, reason, now)),
+    toSeasonDto(cancelSeasonKeepingTickets(db, id, ADMIN, reason, now).season),
 };
 
 export function getStandings(db: Db, seasonId?: number): StandingsDto {

@@ -22,7 +22,7 @@ import {
   giveawaySnapshotEntries,
 } from '@quantum-race/database';
 import { getQpBalance, recordQp } from '@quantum-race/quantum-economy';
-import { getSeason, openSeason, reconcileSeasonTickets } from './seasons.js';
+import { cancelSeason, getSeason, openSeason, reconcileSeasonTickets } from './seasons.js';
 
 export const MAX_TICKETS_PER_REQUEST = 1000;
 
@@ -507,16 +507,61 @@ const LOCKED_STATES: readonly string[] = [
 ];
 
 /**
- * QR-041: credit into `seasonId` (must be OPEN) the tickets of its IMMEDIATE
- * predecessor (the latest season by opening date that was ever opened) that did
- * NOT count in that draw because of the draw cap. What counted is read from the
- * predecessor's draw snapshot; there is no recomputation from current rules.
+ * A season counts in the season chain only if it was ever opened: not DRAFT,
+ * and a CANCELLED one only if its audit shows it was opened (a draft that was
+ * cancelled never held tickets and must not hide the real predecessor).
+ */
+const everOpened = sql`(${giveawaySeasons.state} <> 'DRAFT' AND (${giveawaySeasons.state} <> 'CANCELLED' OR EXISTS (
+  SELECT 1 FROM audit_logs a WHERE a.action = 'season.open' AND a.target_type = 'season'
+  AND a.target_id = CAST(${giveawaySeasons.id} AS TEXT))))`;
+
+type SeasonRow = typeof giveawaySeasons.$inferSelect;
+
+function predecessorOf(t: Db, target: SeasonRow): SeasonRow | undefined {
+  return t
+    .select()
+    .from(giveawaySeasons)
+    .where(
+      and(
+        sql`${giveawaySeasons.id} <> ${target.id}`,
+        sql`${giveawaySeasons.opensAt} < ${target.opensAt}`,
+        everOpened,
+      ),
+    )
+    .orderBy(desc(giveawaySeasons.opensAt), desc(giveawaySeasons.id))
+    .get();
+}
+
+function successorOf(t: Db, source: SeasonRow): SeasonRow | undefined {
+  return t
+    .select()
+    .from(giveawaySeasons)
+    .where(
+      and(
+        sql`${giveawaySeasons.id} <> ${source.id}`,
+        sql`${giveawaySeasons.opensAt} > ${source.opensAt}`,
+        everOpened,
+      ),
+    )
+    .orderBy(giveawaySeasons.opensAt, giveawaySeasons.id)
+    .get();
+}
+
+/**
+ * QR-041: credit into `seasonId` (must be OPEN) what its IMMEDIATE predecessor
+ * (the latest season by opening date that was ever opened) owes forward:
  *
- * Fail-closed (C4): the predecessor's balances must reconcile with its ledger,
- * a locked predecessor must have a snapshot, and every holder must have a
- * matching snapshot entry. A predecessor still OPEN is refused (lock or cancel
- * it first). A CANCELLED predecessor carries nothing (owner policy pending).
- * Idempotent per viewer (`carry:<from>:<user>`).
+ * - predecessor with a draw (locked or later): the tickets that did NOT count
+ *   because of the draw cap, read from its snapshot (never recomputed);
+ * - predecessor CANCELLED (owner decision 2026-12-07): ALL its tickets, with no
+ *   cap, including what it had itself received as carry-over.
+ *
+ * What was already carried from that predecessor is subtracted, so a season
+ * cancelled after its surplus was carried gets topped up to its full balance.
+ * Fail-closed: the predecessor's balances must reconcile with its ledger, a
+ * drawn predecessor must have a matching snapshot, and nothing already carried
+ * may exceed what is owed. Carry-over is not new earning (works with switches
+ * OFF). Idempotent: a repeated call transfers nothing more.
  */
 export function carryOverInto(
   db: Db,
@@ -529,22 +574,10 @@ export function carryOverInto(
     if (target.state !== 'OPEN') {
       throw new DomainError('INVALID_STATE_TRANSITION', 'carry-over needs an OPEN season');
     }
-    const prev = t
-      .select()
-      .from(giveawaySeasons)
-      .where(
-        and(
-          sql`${giveawaySeasons.id} <> ${seasonId}`,
-          sql`${giveawaySeasons.opensAt} < ${target.opensAt}`,
-          sql`${giveawaySeasons.state} <> 'DRAFT'`,
-        ),
-      )
-      .orderBy(desc(giveawaySeasons.opensAt), desc(giveawaySeasons.id))
-      .get();
-    if (!prev || prev.state === 'CANCELLED') {
-      return { fromSeasonId: prev?.id ?? null, viewers: 0, tickets: 0 };
-    }
-    if (!LOCKED_STATES.includes(prev.state)) {
+    const prev = predecessorOf(t, target);
+    if (!prev) return { fromSeasonId: null, viewers: 0, tickets: 0 };
+    const cancelled = prev.state === 'CANCELLED';
+    if (!cancelled && !LOCKED_STATES.includes(prev.state)) {
       throw new DomainError(
         'INVALID_STATE_TRANSITION',
         'the previous season is still open: lock or cancel it first',
@@ -559,40 +592,84 @@ export function carryOverInto(
         { mismatches: mismatches.slice(0, 20) },
       );
     }
-    const weights = snapshotWeights(t, prev.id);
-    if (!weights) {
-      throw new DomainError(
-        'INTEGRITY_ERROR',
-        'the previous season was locked without a draw snapshot; carry-over refused',
-      );
-    }
     const holders = t
       .select({ userId: ticketBalances.userId, tickets: ticketBalances.tickets })
       .from(ticketBalances)
       .where(and(eq(ticketBalances.seasonId, prev.id), sql`${ticketBalances.tickets} > 0`))
       .all();
-    if (holders.length !== weights.size) {
-      throw new DomainError('INTEGRITY_ERROR', 'ticket balances do not match the draw snapshot');
+    let weights: Map<number, number> | null = null;
+    if (!cancelled) {
+      weights = snapshotWeights(t, prev.id);
+      if (!weights) {
+        throw new DomainError(
+          'INTEGRITY_ERROR',
+          'the previous season was locked without a draw snapshot; carry-over refused',
+        );
+      }
+      if (holders.length !== weights.size) {
+        throw new DomainError('INTEGRITY_ERROR', 'ticket balances do not match the draw snapshot');
+      }
+    }
+    // What was already carried from `prev` into this season, per viewer.
+    const already = new Map<number, number>();
+    for (const r of t
+      .select({
+        userId: ticketTransactions.userId,
+        total: sql<number>`SUM(${ticketTransactions.amount})`,
+      })
+      .from(ticketTransactions)
+      .where(
+        and(
+          eq(ticketTransactions.seasonId, seasonId),
+          eq(ticketTransactions.source, 'carry_over'),
+          eq(ticketTransactions.reference, `season:${prev.id}`),
+        ),
+      )
+      .groupBy(ticketTransactions.userId)
+      .all()) {
+      already.set(r.userId, r.total);
+    }
+    const holderIds = new Set(holders.map((h) => h.userId));
+    for (const userId of already.keys()) {
+      if (!holderIds.has(userId)) {
+        throw new DomainError('INTEGRITY_ERROR', 'carry-over exceeds what was owed', { userId });
+      }
     }
     let viewers = 0;
     let tickets = 0;
     for (const b of holders) {
-      const surplus = b.tickets - snapshotWeightFor(weights, b.userId, b.tickets);
-      if (surplus <= 0) continue;
-      const eventId = `carry:${prev.id}:${b.userId}`;
-      if (ticketEventExists(t, [eventId])) continue;
+      const owed = weights
+        ? b.tickets - snapshotWeightFor(weights, b.userId, b.tickets)
+        : b.tickets;
+      const done = already.get(b.userId) ?? 0;
+      if (done > owed) {
+        throw new DomainError('INTEGRITY_ERROR', 'carry-over exceeds what was owed', {
+          userId: b.userId,
+        });
+      }
+      const amount = owed - done;
+      if (amount <= 0) continue;
+      // First transfer keeps the historical id; a later top-up (season cancelled
+      // after its surplus was carried) gets its own, still deterministic, id.
+      const eventId =
+        done === 0 ? `carry:${prev.id}:${b.userId}` : `carry:${prev.id}:${b.userId}:all`;
+      if (ticketEventExists(t, [eventId])) {
+        throw new DomainError('INTEGRITY_ERROR', 'carry-over ledger is inconsistent', {
+          userId: b.userId,
+        });
+      }
       writeTickets(t, {
         eventId,
         userId: b.userId,
         seasonId,
-        amount: surplus,
+        amount,
         source: 'carry_over',
         reference: `season:${prev.id}`,
         actor: 'system',
         at,
       });
       viewers++;
-      tickets += surplus;
+      tickets += amount;
     }
     if (viewers > 0) {
       writeAudit(t, {
@@ -600,7 +677,7 @@ export function carryOverInto(
         actor: 'system',
         targetType: 'season',
         targetId: String(seasonId),
-        payload: { fromSeasonId: prev.id, viewers, tickets },
+        payload: { fromSeasonId: prev.id, cancelled, viewers, tickets },
         at,
       });
     }
@@ -608,7 +685,7 @@ export function carryOverInto(
   });
 }
 
-/** Open a season and, in the same transaction, carry over the previous season's surplus. */
+/** Open a season and, in the same transaction, carry over what its predecessor owes. */
 export function openSeasonWithCarryOver(db: Db, seasonId: number, actor: string, at: number) {
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
@@ -616,6 +693,37 @@ export function openSeasonWithCarryOver(db: Db, seasonId: number, actor: string,
     // Outer handle: carry-over needs the raw client (nested = savepoint).
     const carried = carryOverInto(db, seasonId, at);
     return { season, carried };
+  });
+}
+
+/**
+ * Cancel a season and keep its tickets (owner decision 2026-12-07): if the next
+ * season is already OPEN, all tickets move there now (topping up any surplus
+ * already carried); if there is no next season yet, they move when it opens.
+ * If the next season has already closed its entries, the cancellation is
+ * refused: frozen balances cannot receive tickets and a later season would
+ * never pick them up, so the owner must resolve it by hand (fail closed).
+ */
+export function cancelSeasonKeepingTickets(
+  db: Db,
+  seasonId: number,
+  actor: string,
+  reason: string,
+  at: number,
+) {
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    const season = cancelSeason(t, seasonId, actor, reason, at);
+    const next = successorOf(t, getSeason(t, seasonId));
+    if (!next) return { season, carried: null };
+    const nextPrev = predecessorOf(t, next);
+    if (next.state !== 'OPEN' || nextPrev?.id !== seasonId) {
+      throw new DomainError(
+        'INVALID_STATE_TRANSITION',
+        'a later season has already closed its entries: these tickets cannot be moved automatically',
+      );
+    }
+    return { season, carried: carryOverInto(db, next.id, at) };
   });
 }
 
