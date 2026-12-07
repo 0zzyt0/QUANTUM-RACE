@@ -186,7 +186,7 @@ export const ipcRequests = {
   'demo.tick': z.object({ count: z.number().int().min(1).max(50).default(1) }),
   'demo.reset': z.object({}),
   'demo.quickSeason': z.object({}),
-  'giveaway.status': z.object({}),
+  'giveaway.status': z.object({ seasonId: z.number().int().positive().optional() }),
   // Shared race playback session (QR-016/QR-017). Loading builds the input from the
   // FINALIZED draw (or a demo preview); nothing here can choose an official winner.
   'race.load': z.discriminatedUnion('kind', [
@@ -235,6 +235,8 @@ export const ipcRequests = {
     seasonId: z.number().int().positive(),
     action: z.enum(['contacted', 'delivered', 'declined']),
     note: z.string().max(500),
+    medium: z.enum(['twitch_whisper', 'discord', 'email', 'other']).optional(),
+    reason: z.enum(['refused', 'ineligible', 'no_response', 'expired']).optional(),
   }),
   'giveaway.cancelForFailure': z.object({
     seasonId: z.number().int().positive(),
@@ -372,6 +374,12 @@ export interface GiveawayStatusDto {
     status: 'pending' | 'contacted' | 'delivered' | 'forfeited';
     /** Winner (rank 1) and reserves (QR-ALT-V1), Twitch logins as published. */
     candidates: Array<{ rank: number; name: string }>;
+    /** Every recorded contact: rank, medium and date/time (owner policy). */
+    contacts: Array<{
+      rank: number;
+      medium: 'twitch_whisper' | 'discord' | 'email' | 'other';
+      at: number;
+    }>;
     currentRank: number;
     prize: string | null;
     deadlineAt: number;
@@ -379,6 +387,10 @@ export interface GiveawayStatusDto {
     closedAt: number | null;
     note: string | null;
   } | null;
+  /** Every season whose committed draw is not finished yet (review R2). */
+  unfinished: Array<{ seasonId: number; name: string; state: string }>;
+  /** The race reveal could not be recorded automatically (review R4). */
+  revealError: { drawId: string; at: number } | null;
   /** Latest public cancellation record (seed revealed), to publish or re-publish. */
   lastCancellation: {
     seasonId: number;

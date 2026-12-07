@@ -344,7 +344,7 @@
     "giveawayCancelFailure": "¿Cancelar públicamente el sorteo según la política de fallo? Motivo: «{{note}}». Se revelará la semilla en un registro de cancelación que debes publicar en el chat, Discord y GitHub. No habrá otro sorteo con otra ronda ni otra semilla; todos los tickets pasan a la siguiente temporada.",
     "giveawayRevealWinner": "¿Marcar al ganador como ya anunciado en directo? Úsalo solo si el ganador ya se mostró (por ejemplo, la app se cerró durante la carrera). Se abrirá la entrega del premio.",
     "giveawayPrize": {
-      "contacted": "¿Marcar que ya has contactado con {{name}}?",
+      "contacted": "¿Registrar el contacto con {{name}} ahora?",
       "delivered": "¿Marcar el premio como ENTREGADO a {{name}}? La temporada quedará completada y no se podrá cambiar.",
       "declined": "¿{{name}} no reclama el premio? Pasará al siguiente reserva; si era el último, quedará pendiente de un nuevo sorteo. No se puede deshacer."
     }
@@ -425,7 +425,7 @@
       "forfeited": "nadie lo reclamó: toca nuevo sorteo"
     },
     "prizeDeadline": "Plazo total para reclamar (ganador y reservas): {{at}}",
-    "prizeNote": "Nota privada (opcional; obligatoria si no reclama)",
+    "prizeNote": "Nota privada (opcional)",
     "prizeNoteShown": "Nota: {{note}}",
     "prizeNoCodes": "No escribas aquí códigos de canje ni datos personales: envíalos al ganador por privado.",
     "prizeContacted": "Contactado",
@@ -438,7 +438,26 @@
       "3": "3.º (reserva)"
     },
     "prizeTurn": "turno actual",
-    "redrawDue": "Ninguno de los tres reclamó el premio. Según las reglas publicadas, hay que hacer un nuevo sorteo otro día con la misma lista completa. (El nuevo sorteo está pendiente de programar: ADR-0016.)"
+    "redrawDue": "Ninguno de los tres reclamó el premio. Según las reglas publicadas, hay que hacer un nuevo sorteo otro día con la misma lista completa. (El nuevo sorteo está pendiente de programar: ADR-0016.)",
+    "unfinishedTitle": "Sorteos sin terminar",
+    "unfinishedOpen": "Ver",
+    "unfinishedBack": "Volver a la temporada actual",
+    "revealError": "La carrera mostró al ganador pero no se pudo guardar. Si de verdad se vio en directo, confírmalo con el botón de abajo.",
+    "contactLine": "Contacto con @{{who}} por {{medium}} el {{at}}",
+    "mediumLabel": "Medio de contacto",
+    "reasonLabel": "Motivo",
+    "media": {
+      "twitch_whisper": "susurro de Twitch",
+      "discord": "Discord",
+      "email": "correo",
+      "other": "otro medio"
+    },
+    "declineReasons": {
+      "no_response": "No contesta",
+      "refused": "Lo rechaza",
+      "ineligible": "No cumple los requisitos",
+      "expired": "Plazo terminado"
+    }
   },
   "race": {
     "title": "Director de Carrera",

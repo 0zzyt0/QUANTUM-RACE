@@ -344,7 +344,7 @@
     "giveawayCancelFailure": "Publicly cancel the draw under the failure policy? Reason: “{{note}}”. The seed will be revealed in a cancellation record that you must publish in chat, Discord and GitHub. There is no redraw with another round or seed; all tickets move to the next season.",
     "giveawayRevealWinner": "Mark the winner as already announced on stream? Use it only if the winner was already shown (e.g. the app closed during the race). Prize delivery will open.",
     "giveawayPrize": {
-      "contacted": "Mark that you have contacted {{name}}?",
+      "contacted": "Record the contact with {{name}} now?",
       "delivered": "Mark the prize as DELIVERED to {{name}}? The season will be completed and this cannot be changed.",
       "declined": "{{name}} does not claim the prize? It passes to the next reserve; if it was the last one, a new draw will be due. This cannot be undone."
     }
@@ -425,7 +425,7 @@
       "forfeited": "nobody claimed it: a new draw is due"
     },
     "prizeDeadline": "Total claim deadline (winner and reserves): {{at}}",
-    "prizeNote": "Private note (optional; required if they do not claim)",
+    "prizeNote": "Private note (optional)",
     "prizeNoteShown": "Note: {{note}}",
     "prizeNoCodes": "Do not write redemption codes or personal data here: send them to the winner privately.",
     "prizeContacted": "Contacted",
@@ -438,7 +438,26 @@
       "3": "3rd (reserve)"
     },
     "prizeTurn": "current turn",
-    "redrawDue": "None of the three claimed the prize. Under the published rules, a new draw must be held on another day with the same complete list. (The new draw is still to be built: ADR-0016.)"
+    "redrawDue": "None of the three claimed the prize. Under the published rules, a new draw must be held on another day with the same complete list. (The new draw is still to be built: ADR-0016.)",
+    "unfinishedTitle": "Unfinished draws",
+    "unfinishedOpen": "Open",
+    "unfinishedBack": "Back to the current season",
+    "revealError": "The race showed the winner but it could not be saved. If it really was shown on stream, confirm it with the button below.",
+    "contactLine": "Contacted @{{who}} via {{medium}} on {{at}}",
+    "mediumLabel": "Contact medium",
+    "reasonLabel": "Reason",
+    "media": {
+      "twitch_whisper": "Twitch whisper",
+      "discord": "Discord",
+      "email": "email",
+      "other": "other"
+    },
+    "declineReasons": {
+      "no_response": "No answer",
+      "refused": "Refuses it",
+      "ineligible": "Not eligible",
+      "expired": "Period ended"
+    }
   },
   "race": {
     "title": "Race Director",

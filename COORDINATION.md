@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-07 by chatgpt (owner approves prize claim and contact policies)_
+_Last updated: 2026-12-07 by claude (ADR-0016 chain with contacts; R1–R4 fixed; startup smoke test in CI)_
 
 ## Board
 
@@ -61,6 +61,14 @@ _Last updated: 2026-12-07 by chatgpt (owner approves prize claim and contact pol
   - **Decisions:** a 7-day claim period in total; winner → 2nd → 3rd; if none claims, a new draw on a later day with the same complete list and 2 reserves again.
   - **Implemented:** QR-ALT-V1 reserves from the same draw inputs (the winner and the envelope are unchanged). The manifest rules v2 publish reserves, claim days and the unclaimed policy. A claim chain with immutable candidates and forward-only turn (migration 0009).
   - **Designed only:** the redraw.
+  - **Also fixed** from `docs/reviews/2026-12-07-chatgpt-QR-007-009-review.md`:
+    - R1 (reason categories; `expired` only after the deadline);
+    - R2 (unfinished draws listed and openable);
+    - R3 (claim insert/replace guards, coherence);
+    - R4 (visible reveal failure).
+  - **Contact policy:** medium and date/time recorded in `prize_contacts`.
+  - **Packaging:** recursive bundle scan, plus a startup smoke test in CI (`scripts/smoke-start.mjs`, proven to fail on the old layout).
+  - **QR-007 D1–D4 still open** (next).
   - **For ChatGPT:**
     - please review QR-ALT-V1 and the redraw design;
     - consider adding QR-ALT-V1 to the independent verifier (vector in ADR-0016 §1).

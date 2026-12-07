@@ -99,12 +99,24 @@ function Step({
 export function Giveaway() {
   const { t } = useTranslation();
   const act = useAction();
-  const { data: st } = useApi<GiveawayStatusDto>('giveaway.status', {}, { pollMs: 3_000 });
+  // Review R2: an unfinished older draw can be opened explicitly.
+  const [viewSeason, setViewSeason] = useState<number | null>(null);
+  const { data: st } = useApi<GiveawayStatusDto>(
+    'giveaway.status',
+    viewSeason === null ? {} : { seasonId: viewSeason },
+    { pollMs: 3_000 },
+  );
   const [manifestUrl, setManifestUrl] = useState('');
   const [snapshotUrl, setSnapshotUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [failureNote, setFailureNote] = useState('');
   const [prizeNote, setPrizeNote] = useState('');
+  const [medium, setMedium] = useState<'twitch_whisper' | 'discord' | 'email' | 'other'>(
+    'twitch_whisper',
+  );
+  const [reason, setReason] = useState<'refused' | 'ineligible' | 'no_response' | 'expired'>(
+    'no_response',
+  );
 
   if (!st) return <p className="text-ink-faint">{t('app.loading')}</p>;
   const s = st.season;
@@ -223,6 +235,37 @@ export function Giveaway() {
       )}
 
       {cancelledPanel}
+
+      {(st.unfinished.some((u) => u.seasonId !== s.id) || viewSeason !== null) && (
+        <Panel title={t('giveaway.unfinishedTitle')}>
+          <ul className="grid gap-1 text-[13px]">
+            {st.unfinished.map((u) => (
+              <li key={u.seasonId} className="flex items-center gap-3">
+                <span className={u.seasonId === s.id ? 'text-cyan' : ''}>{u.name}</span>
+                <span className="text-ink-dim">{t(`tickets.states.${u.state}`)}</span>
+                {u.seasonId !== s.id && (
+                  <button
+                    type="button"
+                    className="ml-auto text-[12px] text-cyan underline"
+                    onClick={() => setViewSeason(u.seasonId)}
+                  >
+                    {t('giveaway.unfinishedOpen')}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {viewSeason !== null && (
+            <button
+              type="button"
+              className="mt-2 text-[12px] text-cyan underline"
+              onClick={() => setViewSeason(null)}
+            >
+              {t('giveaway.unfinishedBack')}
+            </button>
+          )}
+        </Panel>
+      )}
 
       <Step
         n={1}
@@ -450,6 +493,11 @@ export function Giveaway() {
         {!finalized ? null : !st.prize ? (
           <div className="grid gap-2">
             <p className="text-[12.5px] text-ink-dim">{t('giveaway.prizeWaitReveal')}</p>
+            {st.revealError && c && st.revealError.drawId === c.drawId && (
+              <p className="rounded border border-crit/50 bg-crit/10 px-3 py-2 text-[12.5px] text-crit">
+                {t('giveaway.revealError')}
+              </p>
+            )}
             <div>
               <button
                 type="button"
@@ -512,6 +560,19 @@ export function Giveaway() {
                 {t('giveaway.redrawDue')}
               </p>
             )}
+            {st.prize.contacts.length > 0 && (
+              <ul className="text-[12px] text-ink-dim">
+                {st.prize.contacts.map((ct, i) => (
+                  <li key={i}>
+                    {t('giveaway.contactLine', {
+                      who: st.prize!.candidates[ct.rank - 1]?.name ?? '?',
+                      medium: t(`giveaway.media.${ct.medium}`),
+                      at: dateTime(ct.at),
+                    })}
+                  </li>
+                ))}
+              </ul>
+            )}
             {st.prize.note && (
               <p className="text-[12px] text-ink-faint">
                 {t('giveaway.prizeNoteShown', { note: st.prize.note })}
@@ -527,7 +588,21 @@ export function Giveaway() {
                   onChange={(e) => setPrizeNote(e.target.value)}
                 />
                 <p className="text-[11.5px] text-warn">{t('giveaway.prizeNoCodes')}</p>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {st.prize.status === 'pending' && (
+                    <select
+                      className="qr-input w-auto"
+                      value={medium}
+                      onChange={(e) => setMedium(e.target.value as typeof medium)}
+                      aria-label={t('giveaway.mediumLabel')}
+                    >
+                      {(['twitch_whisper', 'discord', 'email', 'other'] as const).map((m) => (
+                        <option key={m} value={m}>
+                          {t(`giveaway.media.${m}`)}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                   {st.prize.status === 'pending' && (
                     <button
                       type="button"
@@ -539,6 +614,7 @@ export function Giveaway() {
                             seasonId: s.id,
                             action: 'contacted',
                             note: prizeNote,
+                            medium,
                           }),
                         )
                       }
@@ -562,16 +638,35 @@ export function Giveaway() {
                   >
                     <PackageCheck size={16} /> {t('giveaway.prizeDelivered')}
                   </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    className="qr-input w-auto"
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value as typeof reason)}
+                    aria-label={t('giveaway.reasonLabel')}
+                  >
+                    {(['no_response', 'refused', 'ineligible', 'expired'] as const).map((r) => (
+                      <option
+                        key={r}
+                        value={r}
+                        disabled={r === 'expired' && now <= st.prize!.deadlineAt}
+                      >
+                        {t(`giveaway.declineReasons.${r}`)}
+                      </option>
+                    ))}
+                  </select>
                   <button
                     type="button"
                     className="qr-btn qr-btn-danger"
-                    disabled={busy || prizeNote.trim().length < 3}
+                    disabled={busy || (reason === 'expired' && now <= st.prize.deadlineAt)}
                     onClick={() =>
                       run(() =>
                         act('giveaway.prize', {
                           seasonId: s.id,
                           action: 'declined',
                           note: prizeNote,
+                          reason,
                         }),
                       )
                     }

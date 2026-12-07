@@ -38,13 +38,24 @@
 
 ## 3. Claim chain (implemented)
 
-- **Migration 0009** adds `candidates_json` and `current_rank` to `prize_claims`.
+- **Migration 0009** adds `candidates_json` and `current_rank` to `prize_claims`, plus an append-only `prize_contacts` table.
 - **At the reveal:** the chain `[{rank, userId, name}]` (winner + QR-ALT-V1 reserves) is fixed and immutable (trigger). The deadline is reveal + `claimDays`, a single total for the whole chain.
-- **Owner actions:** `contacted`, `delivered` and `declined` (reason required).
-  - `declined` passes the turn to the next rank, which only ever moves +1 (trigger).
-  - After the last rank, the claim becomes `forfeited` = **a new draw is due**. The season stays `PRIZE_PENDING`; nothing is redrawn automatically.
-- `delivered` completes the season and records who received it (rank).
-- **Audit:** `prize.contacted`, `prize.passed_on`, `prize.unclaimed`, `prize.delivered`. Private notes stay out of the audit.
+- **Owner actions** (native confirmation names the person whose turn it is):
+  - `contacted`: requires a medium (`twitch_whisper`, `discord`, `email` or `other`). Each contact is appended to `prize_contacts` with its rank and date/time. This follows the owner policy recorded by ChatGPT in ADR-0015.
+  - `declined`: requires a public reason category: `refused`, `ineligible`, `no_response`, or `expired`. `expired` is allowed **only after** the published deadline (review R1).
+    - The turn passes to the next rank, and only ever +1 (trigger).
+    - After the last rank, the claim becomes `forfeited` = **a new draw is due**. The season stays `PRIZE_PENDING`.
+    - Nothing happens automatically.
+  - `delivered`: completes the season and records who received it (rank).
+- **Audit:** `prize.contacted`, `prize.passed_on`, `prize.unclaimed`, `prize.delivered`. They record categories only; private notes never go into the audit.
+- **Consistency with ADR-0015.** ADR-0015 says the stored winner is never reassigned and nothing is redrawn automatically. The official result (envelope, winner) never changes here. A reserve receives the prize only through the owner's audited decision under the rule published before the draw, which is the owner's chosen disposition.
+- **Database guards (review R3):**
+  - A claim can never be replaced (also `INSERT OR REPLACE`).
+  - On insert it must match the finalized draw of its season, the season must be `WINNER_REVEALED`, and the chain must start with the stored winner.
+  - `closed_at` is set exactly when the claim closes, and `contacted` needs `contacted_at`.
+  - Contacts are append-only and only for the current turn of an open claim.
+- **Review R2:** every unfinished committed draw is listed on the Giveaway page and can be opened. An older pending prize no longer disappears when the next season opens.
+- **Review R4:** if the race reveal cannot be recorded, the page shows it and asks the owner to confirm the reveal by hand. It is never silent.
 
 ## 4. Redraw (design — to implement after review)
 

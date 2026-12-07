@@ -42,6 +42,20 @@
   - the database refuses rolling back the turn or changing the chain.
 - `draw-publication.test.ts`: rules v2.
 
+## Also in this branch (ChatGPT QR-007/009 review and owner policy in ADR-0015)
+
+- **Contacts:** the medium and date/time of each contact are recorded (`prize_contacts`, append-only).
+- **R1:** decline reasons; `expired` only after the deadline.
+- **R2:** list of unfinished draws, and `giveaway.status` takes a `seasonId`.
+- **R3:** guards on the claim table: no replacement, must match the draw and winner, coherent times; the season state is checked in `updatePrizeClaim`.
+- **R4:** visible reveal failure.
+- **Packaging review:**
+  - the bundle scan is now recursive;
+  - new `scripts/smoke-start.mjs` launches the built app with an empty data folder under Xvfb and checks it stays up, logs no load error and creates its database. It runs in CI.
+  - Checked locally that it **fails** on the old broken dependency layout and passes on the fixed one.
+- **Tests:** 436 passed, 1 skipped. New delivery tests: R1, R2, R3, contacts.
+- **Not addressed yet:** QR-007 D1–D4 (publication attestations, a stricter rules schema, a richer cancellation export, chronology). They are next.
+
 ## Not done
 
 - The redraw: designed in ADR-0016 §4, waiting for review.

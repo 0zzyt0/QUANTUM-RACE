@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "42142519-f6b0-408f-ba22-af5601484434",
+  "id": "5d44796f-dddb-47c7-b650-07aeabb78c28",
   "prevId": "b7530954-fa4b-4d1c-8827-addd5c992cac",
   "tables": {
     "application_settings": {
@@ -1069,6 +1069,72 @@
           "tableTo": "users",
           "columnsFrom": [
             "winner_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "prize_contacts": {
+      "name": "prize_contacts",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "claim_id": {
+          "name": "claim_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "rank": {
+          "name": "rank",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "medium": {
+          "name": "medium",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "contacted_at": {
+          "name": "contacted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "prize_contacts_claim_id_prize_claims_id_fk": {
+          "name": "prize_contacts_claim_id_prize_claims_id_fk",
+          "tableFrom": "prize_contacts",
+          "tableTo": "prize_claims",
+          "columnsFrom": [
+            "claim_id"
           ],
           "columnsTo": [
             "id"

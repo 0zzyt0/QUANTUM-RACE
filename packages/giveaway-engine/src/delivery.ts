@@ -22,6 +22,7 @@ import {
   giveawaySeasons,
   giveawaySnapshotEntries,
   prizeClaims,
+  prizeContacts,
   writeAudit,
 } from '@quantum-race/database';
 import { getSeason } from '@quantum-race/ticket-engine';
@@ -176,23 +177,41 @@ export function revealWinner(
 }
 
 export type PrizeAction = 'contacted' | 'delivered' | 'declined';
+export type ContactMedium = 'twitch_whisper' | 'discord' | 'email' | 'other';
+/** Public category of why the prize passed on (the private note stays private). */
+export type DeclineReason = 'refused' | 'ineligible' | 'no_response' | 'expired';
+
+const MEDIA: readonly string[] = ['twitch_whisper', 'discord', 'email', 'other'];
+const REASONS: readonly string[] = ['refused', 'ineligible', 'no_response', 'expired'];
 
 /**
  * Owner records the delivery for the CURRENT candidate of the chain.
- * - `contacted`: the current candidate was contacted.
+ * - `contacted` (medium required): appended to `prize_contacts` with date/time.
  * - `delivered`: the current candidate received the prize → COMPLETED.
- * - `declined`: the current candidate did not claim (or the time ran out);
- *   the prize passes to the next reserve, or — after the last one — the claim
- *   is `forfeited` and a new draw is due (ADR-0016). A reason is required.
+ * - `declined` (reason required): refused, ineligible, no answer, or `expired`
+ *   — the last one only after the published deadline (review R1). The prize
+ *   passes to the next candidate, or after the last one the claim is
+ *   `forfeited` (a new draw is due, ADR-0016). Nothing happens automatically.
  * The note is private; never put redemption codes in it.
  */
 export function updatePrizeClaim(
   db: Db,
-  input: { seasonId: number; action: PrizeAction; note: string; actor: string; at: number },
+  input: {
+    seasonId: number;
+    action: PrizeAction;
+    note: string;
+    medium?: ContactMedium;
+    reason?: DeclineReason;
+    actor: string;
+    at: number;
+  },
 ) {
   const note = input.note.trim();
   if (note.length > 500) throw new DomainError('INVALID_ARGUMENT', 'note too long');
-  if (input.action === 'declined' && note.length < 3) {
+  if (input.action === 'contacted' && !MEDIA.includes(input.medium ?? '')) {
+    throw new DomainError('INVALID_ARGUMENT', 'say how the candidate was contacted');
+  }
+  if (input.action === 'declined' && !REASONS.includes(input.reason ?? '')) {
     throw new DomainError('AUDIT_REASON_REQUIRED', 'a reason is required to pass the prize on');
   }
   return db.transaction((tx) => {
@@ -203,11 +222,32 @@ export function updatePrizeClaim(
       if (claim.status === input.action) return claim; // idempotent retry
       throw new DomainError('INVALID_STATE_TRANSITION', `prize already ${claim.status}`);
     }
-    if (input.action === 'contacted' && claim.status !== 'pending') {
-      throw new DomainError('INVALID_STATE_TRANSITION', 'already contacted');
+    if (getSeason(t, input.seasonId).state !== 'PRIZE_PENDING') {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'the season is not waiting for a prize');
+    }
+    if (
+      input.action === 'declined' &&
+      input.reason === 'expired' &&
+      input.at <= claim.claimDeadlineAt
+    ) {
+      throw new DomainError(
+        'INVALID_STATE_TRANSITION',
+        'the claim period has not ended yet: use another reason or wait for the deadline',
+      );
     }
     const current = claim.candidates[claim.currentRank - 1]!;
     const last = claim.currentRank >= claim.candidates.length;
+    if (input.action === 'contacted') {
+      t.insert(prizeContacts)
+        .values({
+          claimId: claim.id,
+          rank: claim.currentRank,
+          medium: input.medium!,
+          contactedAt: input.at,
+          createdAt: input.at,
+        })
+        .run();
+    }
     const set =
       input.action === 'contacted'
         ? { status: 'contacted', contactedAt: input.at }
@@ -230,11 +270,13 @@ export function updatePrizeClaim(
       actor: input.actor,
       targetType: 'season',
       targetId: String(input.seasonId),
-      // The private note stays out of the audit payload.
+      // Public categories only: the private note stays out of the audit payload.
       payload: {
         drawId: claim.drawId,
         rank: current.rank,
         name: current.name,
+        ...(input.action === 'contacted' ? { medium: input.medium } : {}),
+        ...(input.action === 'declined' ? { reason: input.reason } : {}),
         ...(input.action === 'declined' && !last ? { nextRank: claim.currentRank + 1 } : {}),
       },
       at: input.at,
@@ -248,6 +290,16 @@ export function updatePrizeClaim(
     }
     return getPrizeClaim(t, input.seasonId)!;
   });
+}
+
+/** Every recorded contact of a claim, oldest first (private). */
+export function getPrizeContacts(db: Db, claimId: number) {
+  return db
+    .select()
+    .from(prizeContacts)
+    .where(eq(prizeContacts.claimId, claimId))
+    .orderBy(prizeContacts.id)
+    .all();
 }
 
 export function getPrizeClaim(db: Db, seasonId: number) {

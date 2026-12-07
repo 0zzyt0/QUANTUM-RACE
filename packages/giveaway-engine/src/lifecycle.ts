@@ -66,9 +66,11 @@ export const EARNING_SWITCH_POLICY_V1 =
 export const DRAW_ALTERNATES = 2;
 export const PRIZE_CLAIM_DAYS_TOTAL = 7;
 export const UNCLAIMED_POLICY_V1 =
-  'The prize must be claimed within claimDays of the winner reveal, in total. If the winner does not claim, ' +
-  'it passes to reserve 2, then to reserve 3 (QR-ALT-V1, same draw). If none of them claims in that order, ' +
-  'a new draw is held on a later day among the same complete list, with the same rules.';
+  'The prize must be claimed within claimDays of the winner reveal, in total for the whole chain. ' +
+  'The organizer contacts the current candidate and records date, time and medium. If that person refuses, ' +
+  'is not eligible, does not answer, or the period ends, the prize passes to reserve 2, then to reserve 3 ' +
+  '(QR-ALT-V1, same draw). If none of them claims it in that order, a new draw is held on a later day ' +
+  'among the same complete list, with the same rules.';
 
 export interface ManifestRules {
   version: '1' | '2';

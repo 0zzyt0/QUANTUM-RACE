@@ -42,9 +42,12 @@ import {
   BEACON_RETRY_WINDOW_MS,
   cancelDraw,
   getPrizeClaim,
+  getPrizeContacts,
   markRacing,
   revealWinner,
   updatePrizeClaim,
+  type ContactMedium,
+  type DeclineReason,
   type PrizeAction,
   cinematicSeedForEnvelope,
   committedRules,
@@ -568,8 +571,22 @@ export function demoTicks(db: Db, count: number, now: number) {
 // Monthly giveaway (ADR-0005 v1, QR-005)
 // ---------------------------------------------------------------------------
 
-export function giveawayStatus(db: Db, now: number): GiveawayStatusDto {
-  const season = resolveSeason(db);
+/** Seasons whose official draw is finalized but not completed (review R2). */
+function unfinishedDraws(db: Db): GiveawayStatusDto['unfinished'] {
+  return db.$client
+    .prepare(
+      `SELECT s.id AS seasonId, s.name AS name, s.state AS state
+           FROM giveaway_seasons s
+          WHERE s.state IN ('DRAW_FINALIZED','RACING','WINNER_REVEALED','PRIZE_PENDING')
+             OR (s.state IN ('ENTRIES_LOCKED','DRAW_COMMITTED')
+                 AND EXISTS (SELECT 1 FROM giveaway_commitments c WHERE c.season_id = s.id))
+          ORDER BY s.opens_at, s.id`,
+    )
+    .all() as GiveawayStatusDto['unfinished'];
+}
+
+export function giveawayStatus(db: Db, now: number, seasonId?: number): GiveawayStatusDto {
+  const season = seasonId !== undefined ? getSeason(db, seasonId) : resolveSeason(db);
   const c = season ? getCommitment(db, season.id) : null;
   const snap = season ? getSnapshot(db, season.id) : null;
   const result = season ? getOfficialResult(db, season.id) : null;
@@ -650,9 +667,16 @@ export function giveawayStatus(db: Db, now: number): GiveawayStatusDto {
       : null,
     failure,
     lastCancellation: cancelled,
+    unfinished: unfinishedDraws(db),
+    revealError: null, // filled in by the main process (it owns the race session)
     prize: claim
       ? {
           status: claim.status as 'pending' | 'contacted' | 'delivered' | 'forfeited',
+          contacts: getPrizeContacts(db, claim.id).map((x) => ({
+            rank: x.rank,
+            medium: x.medium as 'twitch_whisper' | 'discord' | 'email' | 'other',
+            at: x.contactedAt,
+          })),
           candidates: claim.candidates.map((x) => ({ rank: x.rank, name: x.name })),
           currentRank: claim.currentRank,
           prize: claim.prize,
@@ -691,11 +715,21 @@ export const giveawayOps = {
     const result = getOfficialResult(db, seasonId);
     if (!result) throw new DomainError('RACE_NOT_READY', 'no finalized draw');
     revealWinner(db, { drawId: result.drawId, actor: ADMIN, at: now });
-    return giveawayStatus(db, now);
+    return giveawayStatus(db, now, seasonId);
   },
-  prize: (db: Db, seasonId: number, action: PrizeAction, note: string, now: number) => {
-    updatePrizeClaim(db, { seasonId, action, note, actor: ADMIN, at: now });
-    return giveawayStatus(db, now);
+  prize: (
+    db: Db,
+    p: {
+      seasonId: number;
+      action: PrizeAction;
+      note: string;
+      medium?: ContactMedium;
+      reason?: DeclineReason;
+    },
+    now: number,
+  ) => {
+    updatePrizeClaim(db, { ...p, actor: ADMIN, at: now });
+    return giveawayStatus(db, now, p.seasonId);
   },
   /** Public cancellation under the failure policy (reason decided from the state). */
   cancelForFailure: (db: Db, vault: SeedVault, seasonId: number, note: string, now: number) => {
