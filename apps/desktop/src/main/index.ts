@@ -88,7 +88,10 @@ const contextKey = (role: 'broadcaster' | 'bot') => {
   const c = twitch.eventsContext(role);
   // The authorization generation (QR-042 review O3, coordinates T2): signing in
   // again, even with the same account, is a new scope.
-  return c ? `${c.clientId}:${c.channelId}:${c.userId}#${twitch.generation(role)}` : null;
+  // The bot also depends on the broadcaster sign-in (channel): both generations (T2).
+  return c
+    ? `${c.clientId}:${c.channelId}:${c.userId}#${twitch.generation(role)}#${twitch.generation('broadcaster')}`
+    : null;
 };
 
 /**
@@ -642,9 +645,11 @@ const handlers: { [M in IpcMethod]: Handler } = {
       if (p.hideBanner) simple.updateBanner(d, p.seasonId, { visible: false }, Date.now());
       pushBanner();
       // The existing official race (Race Director, OBS, NOVA) from the stored result.
+      // The race of THIS giveaway's stored result (review S5), never "the current season".
       await (handlers['race.load'] as (r: svc.RaceLoadRequest) => unknown)({
         kind: 'official',
         durationMs: 100_000,
+        seasonId: p.seasonId,
       });
       await (handlers['race.control'] as (r: { action: 'play' }) => Promise<unknown>)({
         action: 'play',
@@ -815,7 +820,14 @@ async function runAutopilot(): Promise<void> {
   try {
     const r = await simple.autopilotStep({
       run: (work) => queue.run(() => (current === dbAt ? work(dbAt.db) : null)),
-      publish: (text) => chatBot.publish(text),
+      // Review S3: the post is bound to the database and the bot authorization
+      // seen now; a mode, account or sign-in change in between drops it.
+      publish: async (text) => {
+        const scope = chatBot.currentScope();
+        if (current !== dbAt || !scope) return { ok: false, reason: 'no_bot' as const };
+        const r = await chatBot.publish(text, scope);
+        return current === dbAt ? r : { ok: false, reason: 'error' as const };
+      },
       vault,
       now: Date.now,
     });
@@ -1036,7 +1048,21 @@ async function exportBannerPng(variant: 'overlay' | 'poster'): Promise<{ saved: 
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.webContents.on('will-navigate', (e) => e.preventDefault());
     await win.loadURL(url);
-    await new Promise((r) => setTimeout(r, 1500)); // image + fonts
+    // Review S7: capture only once the page says the card, images and fonts are drawn.
+    let ready = '0';
+    for (let waited = 0; waited < 8000 && ready === '0'; waited += 150) {
+      await new Promise((r) => setTimeout(r, 150));
+      ready = String(
+        await win.webContents.executeJavaScript('document.body.dataset.bannerReady ?? "0"', true),
+      );
+    }
+    if (ready !== '1') {
+      throw new DomainError(
+        'EXPORT_NOT_READY',
+        `banner not ready (${ready === '0' ? 'timeout' : ready})`,
+      );
+    }
+    await new Promise((r) => setTimeout(r, 250)); // one more frame for the entrance state
     const png = (await win.webContents.capturePage()).toPNG();
     const opts: Electron.SaveDialogOptions = {
       title: tr('giveawaySimple.exportBanner'),

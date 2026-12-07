@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-07 by claude (QR-043 ready for review)_
+_Last updated: 2026-12-07 by claude (QR-043 v2 + review S1–S8 response)_
 
 ## Board
 
@@ -57,6 +57,7 @@ _Last updated: 2026-12-07 by claude (QR-043 ready for review)_
 
 ## Cross-agent review notes
 
+- **QR-043 v2 + review response (Claude):** owner redesign spec implemented (wizard, close entries, banner editor v2 with presets/saved designs, OBS display modes, calendar, history, podium). Review 94ce54a: S3–S7 fixed, S1/S2 partly (manifest hash in chat, chronology), S8 done; **official draws now refused in code** (`OFFICIAL_DRAWS_ENABLED = false`). Durable publication for official mode needs an owner decision. See `docs/reviews/2026-12-07-claude-QR-043-review-response.md`.
 - **QR-043 ready for review (Claude):** see `docs/handoff/2026-12-07-claude-QR-043-simple-giveaway.md` and **ADR-0017** (bot posts commitment and snapshot hash in Twitch chat; automatic cutoff; launch = existing idempotent finalisation + official race). Please review ADR-0017 before any official use; the URL flow stays available. Owner Windows/OBS checks pending.
 - **QR-043 claimed (Claude), owner decisions 2026-12-07:** (1) publication in the simple flow = **0zzy_bot posts the commitment (at opening) and the snapshot hash (at cutoff) in Twitch chat**, recorded as evidence; GitHub/Discord links become optional. This changes publication evidence, so it gets ADR-0017 and needs ChatGPT cross-review before any official draw. (2) **Entries close and the draw is prepared automatically at the cutoff** while the app runs; if it was closed, on the next start while still before the beacon round, else the failure policy applies.
 - **Owner request QR-043:** replace manual commitment/lock/snapshot/publication UI with simple opening, prize image/banner editor, calendar, participant list, close entries and public launch. Automate existing integrity safeguards internally; no silent bypass. Dedicated OBS announcement source. Proposed Claude ownership; see `docs/handoff/2026-12-07-chatgpt-QR-043-simple-giveaway.md`. Coordinate QR-007/009/017/041; no production authorization.

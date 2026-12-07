@@ -694,6 +694,22 @@ export function revealFromRace(db: Db, drawId: string, now: number): boolean {
   return revealWinner(db, { drawId, actor: 'system', at: now }).changed;
 }
 
+/**
+ * Official (production) draws stay disabled in code until the cross-reviews of
+ * QR-007, QR-009, ADR-0016 and ADR-0017 and the owner approve them. Changing
+ * this needs a reviewed commit; nothing at runtime can switch it on.
+ */
+export const OFFICIAL_DRAWS_ENABLED = false;
+
+export function assertOfficialDrawAllowed(db: Db): void {
+  if (getEnvironment(db) === 'production' && !OFFICIAL_DRAWS_ENABLED) {
+    throw new DomainError(
+      'OFFICIAL_NOT_APPROVED',
+      'official draws are not approved yet: rehearse in DEMO',
+    );
+  }
+}
+
 export const giveawayOps = {
   precommit: (db: Db, vault: SeedVault, seasonId: number, now: number) => {
     precommitDraw(db, vault, { seasonId, actor: ADMIN, at: now });
@@ -747,6 +763,9 @@ export const giveawayOps = {
     now: () => number,
     fetchImpl?: FetchLike,
   ) => {
+    // QR-043 review S5: an enforceable gate, not only a policy. A REAL draw is
+    // refused until the reviewed publication evidence exists (ADR-0017 / QR-007).
+    assertOfficialDrawAllowed(db);
     const c = getCommitment(db, seasonId);
     if (!c) throw new DomainError('INVALID_STATE_TRANSITION', 'no commitment');
     const existing = getOfficialResult(db, seasonId);
@@ -797,8 +816,8 @@ export function demoQuickSeason(db: Db, now: number) {
  * official result; the animation seed is derived from published draw data
  * (ADR-0008). Nothing here can select or alter a winner.
  */
-export function officialRaceInput(db: Db): RaceStartDto {
-  const season = resolveSeason(db);
+export function officialRaceInput(db: Db, seasonId?: number): RaceStartDto {
+  const season = seasonId !== undefined ? getSeason(db, seasonId) : resolveSeason(db);
   const result = season ? getOfficialResult(db, season.id) : null;
   if (!season || !result) {
     throw new DomainError('RACE_NOT_READY', 'no finalized draw for the current season');
@@ -888,7 +907,7 @@ export function demoRaceInput(
 // ---------------------------------------------------------------------------
 
 export type RaceLoadRequest =
-  | { kind: 'official'; durationMs: number }
+  | { kind: 'official'; durationMs: number; seasonId?: number }
   | {
       kind: 'demo';
       durationMs: number;
@@ -961,7 +980,8 @@ export function buildRaceSession(
     replay: boolean;
   };
 } {
-  const dto = req.kind === 'official' ? officialRaceInput(db) : demoRaceInput(db, req);
+  const dto =
+    req.kind === 'official' ? officialRaceInput(db, req.seasonId) : demoRaceInput(db, req);
   return {
     input: { ...dto.input, durationMs: req.durationMs },
     meta: {

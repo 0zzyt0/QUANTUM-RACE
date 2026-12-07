@@ -39,8 +39,13 @@ export function commitmentChatText(c: {
   drawId: string;
   commitment: string;
   targetRound: string;
+  manifestHash: string;
+  cutoffUnixMs: number;
 }): string {
-  return `QUANTUM RACE · draw ${c.drawId} · commitment SHA-256 ${c.commitment} · drand quicknet round ${c.targetRound}`;
+  // Review S1: the seed commitment AND the hash of the full canonical manifest
+  // (prize, dates, rules, policies), plus the cutoff in UTC.
+  const cutoff = new Date(c.cutoffUnixMs).toISOString().replace('.000Z', 'Z');
+  return `QUANTUM RACE · draw ${c.drawId} · commitment SHA-256 ${c.commitment} · manifest SHA-256 ${c.manifestHash} · entries close ${cutoff} · drand quicknet round ${c.targetRound}`;
 }
 
 /** The exact chat text for the frozen entry list (published before the beacon round). */
@@ -131,6 +136,16 @@ export function recordChatPublication(
     if (input.kind === 'chat_commitment' && input.at >= c.cutoffUnixMs) {
       throw new DomainError('SEASON_LOCKED', 'the commitment must be published before the cutoff');
     }
+    // Review S2: a publication cannot predate what it publishes.
+    const snap = getSnapshot(t, input.seasonId);
+    const madeAt = input.kind === 'chat_commitment' ? c.createdAt : (snap?.createdAt ?? Infinity);
+    if (!(input.at >= madeAt)) {
+      throw new DomainError('INTEGRITY_ERROR', 'publication time before the published record');
+    }
+    const other = getChatPublications(t, input.seasonId).find((p) => p.kind !== input.kind);
+    if (other && other.ref === input.ref && input.ref !== DEMO_REF) {
+      throw new DomainError('INTEGRITY_ERROR', 'each publication needs its own message');
+    }
     const release = Number(roundReleaseUnixMs(BigInt(c.targetRound)));
     if (input.at >= release) {
       throw new DomainError('INVALID_ARGUMENT', 'too late: the beacon round is already public');
@@ -173,8 +188,19 @@ export function commitWithChatEvidence(
     if (!commitment || !snapshot) {
       throw new DomainError('INVALID_STATE_TRANSITION', 'both chat publications are required');
     }
-    if (commitment.at >= c.cutoffUnixMs) {
-      throw new DomainError('INTEGRITY_ERROR', 'commitment published after the cutoff');
+    // Review S2: the whole chronology is re-checked at the commit boundary:
+    // commitment made ≤ posted < cutoff ≤ snapshot made ≤ posted < beacon round.
+    const snapRow = getSnapshot(t, input.seasonId)!;
+    if (!(
+      c.createdAt <= commitment.at &&
+      commitment.at < c.cutoffUnixMs &&
+      c.cutoffUnixMs <= snapRow.createdAt &&
+      snapRow.createdAt <= snapshot.at
+    )) {
+      throw new DomainError('INTEGRITY_ERROR', 'publication chronology is not valid');
+    }
+    if (commitment.ref === snapshot.ref && commitment.ref !== DEMO_REF) {
+      throw new DomainError('INTEGRITY_ERROR', 'each publication needs its own message');
     }
     const release = Number(roundReleaseUnixMs(BigInt(c.targetRound)));
     if (input.at >= release || snapshot.at >= release) {

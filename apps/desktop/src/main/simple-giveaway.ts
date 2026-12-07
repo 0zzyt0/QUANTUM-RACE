@@ -40,6 +40,7 @@ import {
   MIN_CUTOFF_TO_BEACON_MS,
   type SeedVault,
   commitWithChatEvidence,
+  committedRules,
   getChatPublications,
   getCommitment,
   getPrizeClaim,
@@ -200,56 +201,63 @@ export function openSimpleGiveaway(db: Db, vault: SeedVault, input: OpenSimpleIn
   validateDates(now, opensAt, input.cutoffAt, input.drawAt);
   const template = bannerTemplateSchema.parse(input.template);
   const display = bannerDisplaySchema.parse(input.display ?? {});
-  if (busyGiveaway(db)) throw new DomainError('GIVEAWAY_RUNNING', 'a giveaway is already running');
+  // Review S4: one atomic unit. Season, metadata, audit, opening (with its
+  // carry-over) and commitment all happen, or nothing does (nested savepoints).
+  return db.$client.transaction(() => {
+    if (busyGiveaway(db))
+      throw new DomainError('GIVEAWAY_RUNNING', 'a giveaway is already running');
 
-  const config = getActiveConfig(db, now);
-  const season = createSeason(db, {
-    name,
-    opensAt,
-    closesAt: input.cutoffAt,
-    drawAt: input.drawAt,
-    timezone: config.timezone,
-    prizeSummary: prizeSummary(prize),
-    actor: OWNER,
-    at: now,
-  });
-  const record: SimpleRecord = {
-    v: 1,
-    template,
-    image: input.image,
-    logo: input.logo ?? null,
-    prize,
-    bannerVisible: true,
-    shownAt: now,
-    display,
-    openedAt: now,
-  };
-  setSetting(db, key(season.id), record, now);
-  writeAudit(db, {
-    action: 'giveaway.simple_opened',
-    actor: OWNER,
-    targetType: 'season',
-    targetId: String(season.id),
-    payload: {
+    const config = getActiveConfig(db, now);
+    const season = createSeason(db, {
       name,
-      prize: prizeSummary(prize),
       opensAt,
-      cutoffAt: input.cutoffAt,
+      closesAt: input.cutoffAt,
       drawAt: input.drawAt,
-      scheduled: !opensNow,
-      imageId: input.image?.id ?? null,
-    },
-    at: now,
-  });
-  if (opensNow) openNow(db, vault, season.id, OWNER, now);
-  return getSeason(db, season.id);
+      timezone: config.timezone,
+      prizeSummary: prizeSummary(prize),
+      actor: OWNER,
+      at: now,
+    });
+    const record: SimpleRecord = {
+      v: 1,
+      template,
+      image: input.image,
+      logo: input.logo ?? null,
+      prize,
+      bannerVisible: true,
+      shownAt: now,
+      display,
+      openedAt: now,
+    };
+    setSetting(db, key(season.id), record, now);
+    writeAudit(db, {
+      action: 'giveaway.simple_opened',
+      actor: OWNER,
+      targetType: 'season',
+      targetId: String(season.id),
+      payload: {
+        name,
+        prize: prizeSummary(prize),
+        opensAt,
+        cutoffAt: input.cutoffAt,
+        drawAt: input.drawAt,
+        scheduled: !opensNow,
+        imageId: input.image?.id ?? null,
+      },
+      at: now,
+    });
+    if (opensNow) openNow(db, vault, season.id, OWNER, now);
+    return getSeason(db, season.id);
+  })();
 }
 
 /** DRAFT → OPEN + commitment (owner at opening, or the autopilot at the opening time). */
 function openNow(db: Db, vault: SeedVault, seasonId: number, actor: string, at: number) {
-  openSeasonWithCarryOver(db, seasonId, actor, at);
-  // If the commitment failed here, the autopilot retries it while the cutoff is ahead.
-  precommitDraw(db, vault, { seasonId, actor, at });
+  // Atomic: never an OPEN season whose commitment failed (review S4).
+  db.$client.transaction(() => {
+    openSeasonWithCarryOver(db, seasonId, actor, at);
+    precommitDraw(db, vault, { seasonId, actor, at });
+  })();
 }
 
 /** Cosmetic banner changes (template, logo, display, visibility). Never prize, dates or rules. */
@@ -408,31 +416,49 @@ export interface Roster {
   rows: RosterRow[];
 }
 
+/** The draw cap fixed in the commitment, or the rules in force if there is none yet. */
+function capFor(db: Db, seasonId: number, now: number): number | null {
+  const c = getCommitment(db, seasonId);
+  const rules = c ? committedRules(c.manifestJson) : null;
+  if (rules) return rules.drawCap === null ? null : Number(rules.drawCap);
+  return getActiveConfig(db, now).tickets.maxTicketsPerSeason;
+}
+
 export function roster(db: Db, seasonId: number, now: number): Roster {
   const snap = getSnapshot(db, seasonId);
   if (snap) {
+    // Frozen: the immutable weights of the snapshot (what enters the draw), next to the
+    // season balance (unchanged after the lock), under the frozen Twitch login.
     const rows = db.$client
       .prepare(
-        `SELECT e.name AS login, COALESCE(u.display_name, e.name) AS displayName, e.weight AS w
-           FROM giveaway_snapshot_entries e LEFT JOIN users u ON u.id = e.user_id
+        `SELECT e.name AS login, COALESCE(u.display_name, e.name) AS displayName, e.weight AS w,
+                COALESCE(b.tickets, e.weight) AS tickets
+           FROM giveaway_snapshot_entries e
+           LEFT JOIN users u ON u.id = e.user_id
+           LEFT JOIN ticket_balances b ON b.user_id = e.user_id AND b.season_id = ?
           WHERE e.draw_id = ? ORDER BY e.weight DESC, e.name ASC`,
       )
-      .all(snap.drawId) as Array<{ login: string; displayName: string; w: number }>;
+      .all(seasonId, snap.drawId) as Array<{
+      login: string;
+      displayName: string;
+      w: number;
+      tickets: number;
+    }>;
     return {
       seasonId,
       frozen: true,
-      cap: null,
+      cap: capFor(db, seasonId, now),
       participants: snap.participantCount,
       totalDrawTickets: snap.totalTickets,
       rows: rows.map((r) => ({
         login: r.login,
         displayName: r.displayName,
-        tickets: r.w,
+        tickets: r.tickets,
         drawTickets: r.w,
       })),
     };
   }
-  const cap = getActiveConfig(db, now).tickets.maxTicketsPerSeason;
+  const cap = capFor(db, seasonId, now);
   const rows = db.$client
     .prepare(
       `SELECT u.login AS login, u.display_name AS displayName, b.tickets AS tickets
@@ -488,7 +514,7 @@ export function rosterCsv(r: Roster): string {
     const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
     return `"${safe.replaceAll('"', '""')}"`;
   };
-  const lines = ['login,name,tickets,draw_tickets'];
+  const lines = ['login,name,season_tickets,draw_tickets'];
   for (const x of r.rows) {
     lines.push(
       [cell(x.login), cell(x.displayName), String(x.tickets), String(x.drawTickets)].join(','),

@@ -124,6 +124,7 @@ const child = spawn(electron, [work, '--no-sandbox', `--remote-debugging-port=${
       base,
       `${base}&motion=reduced`,
       `http://127.0.0.1:${port}/overlay/banner?lang=es&token=${encodeURIComponent(tokens.banner)}`,
+      `http://127.0.0.1:${port}/overlay/banner?lang=es&export=1&variant=poster&token=${encodeURIComponent(tokens.banner)}`,
     ]),
   },
   shell: process.platform === 'win32',
@@ -135,7 +136,12 @@ child.stderr.on('data', (d) => (log += d));
 interface Page {
   eval<T>(expr: string): Promise<T>;
 }
-async function pages(): Promise<{ full: Page; reduced: Page; bannerView: Page }> {
+async function pages(): Promise<{
+  full: Page;
+  reduced: Page;
+  bannerView: Page;
+  exportView: Page;
+}> {
   for (let i = 0; i < 40; i++) {
     try {
       const list = (await (await fetch(`http://127.0.0.1:${debugPort}/json`)).json()) as Array<{
@@ -144,8 +150,12 @@ async function pages(): Promise<{ full: Page; reduced: Page; bannerView: Page }>
         webSocketDebuggerUrl: string;
       }>;
       const p = list.filter((x) => x.type === 'page' && x.url.includes('/overlay/coin'));
-      const bannerPage = list.find((x) => x.type === 'page' && x.url.includes('/overlay/banner'));
-      if (p.length === 2 && bannerPage) {
+      const bannerPage = list.find(
+        (x) =>
+          x.type === 'page' && x.url.includes('/overlay/banner') && !x.url.includes('export=1'),
+      );
+      const exportPage = list.find((x) => x.type === 'page' && x.url.includes('export=1'));
+      if (p.length === 2 && bannerPage && exportPage) {
         const open = async (u: string): Promise<Page> => {
           const ws = new WebSocket(u);
           await new Promise((r) => ws.once('open', r));
@@ -182,6 +192,7 @@ async function pages(): Promise<{ full: Page; reduced: Page; bannerView: Page }>
           full: await open(full.webSocketDebuggerUrl),
           reduced: await open(reduced.webSocketDebuggerUrl),
           bannerView: await open(bannerPage.webSocketDebuggerUrl),
+          exportView: await open(exportPage.webSocketDebuggerUrl),
         };
       }
     } catch {
@@ -199,7 +210,7 @@ const transform = (p: Page) =>
 const bodyBg = (p: Page) => p.eval<string>(`getComputedStyle(document.body).backgroundColor`);
 
 try {
-  const { full, reduced, bannerView } = await pages();
+  const { full, reduced, bannerView, exportView } = await pages();
   await sleep(2000);
   // Idle: nothing painted, transparent page.
   check(!(await stage(full)), 'idle should render nothing');
@@ -280,9 +291,18 @@ try {
     ),
     'the banner image must load from the overlay server',
   );
+  // PNG export page (review S7): renders even when hidden and reports readiness.
+  check(
+    (await exportView.eval<string>(`document.body.dataset.bannerReady ?? ''`)) === '1',
+    'the export page must report that the banner is fully drawn',
+  );
   banner.update({ ...bannerState, visible: false });
-  await sleep(800);
-  check(!(await bannerShown()), 'a hidden banner must disappear');
+  await sleep(2500); // exit animation; timers run at ≤ 1 Hz in a hidden test window
+  check(!(await bannerShown()), 'a hidden banner must disappear (after its exit animation)');
+  check(
+    await exportView.eval<boolean>(`!!document.querySelector('[data-testid="giveaway-banner"]')`),
+    'the export page renders a hidden banner',
+  );
   banner.update(bannerState);
   await sleep(800);
 

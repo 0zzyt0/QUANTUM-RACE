@@ -314,3 +314,84 @@ describe('QR-043 v2 — lists, history and calendar', () => {
     expect(calendar(db, DRAW + 10, DRAW + 20)).toEqual([]);
   });
 });
+
+describe('QR-043 review fixes (S2, S4, S5, S6)', () => {
+  it('S4: opening is atomic — a failed commitment leaves no season, metadata or carry-over', async () => {
+    const { db } = await memoryDb('demo');
+    const broken: SeedVault = {
+      seal: () => {
+        throw new Error('vault down');
+      },
+      unseal: () => Buffer.alloc(0),
+    };
+    expect(() =>
+      openSimpleGiveaway(
+        db,
+        broken,
+        {
+          name: 'X',
+          prize: PRIZE,
+          opensAt: NOW,
+          cutoffAt: CUTOFF,
+          drawAt: DRAW,
+          template: {},
+          image: null,
+        },
+        NOW,
+      ),
+    ).toThrow(/vault down/);
+    const n = (
+      db.$client.prepare('SELECT COUNT(*) AS n FROM giveaway_seasons').get() as { n: number }
+    ).n;
+    expect(n).toBe(0);
+    expect(busyGiveaway(db)).toBeNull();
+    expect(open(db).state).toBe('OPEN'); // and a clean retry works
+  });
+
+  it('S5: real draws are refused in code until approved; DEMO rehearsals are allowed', async () => {
+    const { assertOfficialDrawAllowed, OFFICIAL_DRAWS_ENABLED } =
+      await import('../../apps/desktop/src/main/services');
+    expect(OFFICIAL_DRAWS_ENABLED).toBe(false);
+    const prod = await memoryDb('production');
+    expect(() => assertOfficialDrawAllowed(prod.db)).toThrow(/not approved/);
+    const demo = await memoryDb('demo');
+    expect(() => assertOfficialDrawAllowed(demo.db)).not.toThrow();
+  });
+
+  it('S6: the frozen list keeps season tickets and the committed cap next to the draw weights', async () => {
+    const { db } = await memoryDb('demo');
+    const s = open(db);
+    entries(db, s.id, [7, 2], NOW + 1000);
+    await autopilotStep(deps(db, { t: NOW + 2000 }));
+    closeEntries(db, s.id, CUTOFF);
+    const r = roster(db, s.id, CUTOFF + 1);
+    expect(r).toMatchObject({ frozen: true, cap: null, totalDrawTickets: '9' });
+    expect(r.rows.map((x) => [x.login, x.tickets, x.drawTickets])).toEqual([
+      ['pilot0', 7, 7],
+      ['pilot1', 2, 2],
+    ]);
+  });
+
+  it('S2: a production publication cannot predate its record nor reuse the other message', async () => {
+    const {
+      recordChatPublication,
+      commitmentChatText,
+      getCommitment: gc,
+    } = await import('@quantum-race/giveaway-engine');
+    const { db } = await memoryDb('production');
+    const s = open(db);
+    const c = gc(db, s.id)!;
+    const text = commitmentChatText(c);
+    expect(text).toContain(c.manifestHash);
+    expect(() =>
+      recordChatPublication(db, {
+        seasonId: s.id,
+        kind: 'chat_commitment',
+        ref: 'twitch-chat:42:abcdef12',
+        text,
+        actor: 'system',
+        at: c.createdAt - 1,
+      }),
+    ).toThrow(/before the published record/);
+  });
+});
