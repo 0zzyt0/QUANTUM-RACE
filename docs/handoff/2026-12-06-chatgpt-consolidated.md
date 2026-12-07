@@ -20,15 +20,15 @@ not a new smoke test of later builds. Preserve these features and user data.
 
 ## 2. Verified PR and CI inventory
 
-| PR | Task / head | CI run | Result |
-| --- | --- | --- | --- |
-| #38 | QR-006 / eeab1a6 | 46854452858 | Success |
-| #39 | QR-008 / 5c2fcd4 | 46854549491 | Success |
-| #40 | QR-014 / a46974f | 46858054510 | Success |
-| #41 | QR-010 core / c99d34e | 47354430820 | Success |
-| #42 | QR-010 cinematic preview / 795f242 | 47369538009 | Success |
-| #43 | QR-011 / 311988f | 47370600981 | Format failure |
-| #46 | QR-033/034 / 8bc47c4 | 47644057671 | Format failure |
+| PR  | Task / head                        | CI run      | Result         |
+| --- | ---------------------------------- | ----------- | -------------- |
+| #38 | QR-006 / eeab1a6                   | 46854452858 | Success        |
+| #39 | QR-008 / 5c2fcd4                   | 46854549491 | Success        |
+| #40 | QR-014 / a46974f                   | 46858054510 | Success        |
+| #41 | QR-010 core / c99d34e              | 47354430820 | Success        |
+| #42 | QR-010 cinematic preview / 795f242 | 47369538009 | Success        |
+| #43 | QR-011 / 311988f                   | 47370600981 | Format failure |
+| #46 | QR-033/034 / 8bc47c4               | 47644057671 | Format failure |
 
 Use https://github.com/0zzyt0/QUANTUM-RACE/pull/<number> and
 https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/<run>.
