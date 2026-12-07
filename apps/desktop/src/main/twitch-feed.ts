@@ -128,7 +128,7 @@ export class TwitchEventFeed {
       });
   }
 
-  info(): Omit<TwitchEventsDto, 'chat'> {
+  info(): Omit<TwitchEventsDto, 'chat' | 'presence'> {
     const v = this.conn?.view();
     const state: TwitchEventsDto['state'] = !v
       ? 'off'

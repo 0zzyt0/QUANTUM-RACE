@@ -168,7 +168,15 @@ export class TwitchRuntime {
   }
 
   private eventsInfo(): TwitchInfoDto['events'] {
-    return this.eventsSource?.() ?? { state: 'off', stream: 'unknown', error: null, chat: 'off' };
+    return (
+      this.eventsSource?.() ?? {
+        state: 'off',
+        stream: 'unknown',
+        error: null,
+        chat: 'off',
+        presence: { state: 'off', viewers: null, lastRewarded: null },
+      }
+    );
   }
 
   /**

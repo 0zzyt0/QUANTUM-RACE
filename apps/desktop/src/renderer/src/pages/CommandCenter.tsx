@@ -169,6 +169,19 @@ export function CommandCenter() {
             text={t(`status.twitch.events.${twitchInfo?.events.state ?? 'off'}`)}
           />
           <HealthRow
+            label={t('dashboard.healthPresence')}
+            state={
+              twitchInfo?.events.presence.state === 'counting'
+                ? 'ok'
+                : twitchInfo?.events.presence.state === 'error'
+                  ? 'bad'
+                  : 'idle'
+            }
+            text={t(`dashboard.presence.${twitchInfo?.events.presence.state ?? 'off'}`, {
+              n: twitchInfo?.events.presence.viewers ?? 0,
+            })}
+          />
+          <HealthRow
             label={t('dashboard.healthOverlay')}
             state={overlayInfo?.running ? 'ok' : overlayInfo?.error ? 'bad' : 'idle'}
             text={

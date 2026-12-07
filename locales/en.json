@@ -115,7 +115,15 @@
     "notConnected": "Not connected (Phase 4)",
     "days": "{{d}} d {{h}} h",
     "hours": "{{h}} h {{m}} min",
-    "probability": "{{p}} %"
+    "probability": "{{p}} %",
+    "healthPresence": "Presence (estimated)",
+    "presence": {
+      "off": "Off",
+      "waiting": "Live: first count done",
+      "counting": "{{n}} in chat",
+      "offline": "Not live",
+      "error": "Twitch not responding: interval not rewarded"
+    }
   },
   "demo": {
     "title": "Demo simulator",
@@ -666,7 +674,7 @@
     "cancel": "Cancel",
     "connect": "Connect",
     "disconnect": "Disconnect",
-    "previewWarning": "Preview. With the streamer account connected and the real database open, the app receives live: stream start and end, subscriptions, subscription end and gifted subscriptions (loyalty QP, if the QP switch is on). Each event is stored once and never paid twice. Chat, commands and presence are not active yet. Do not use for official giveaways. If remote revocation fails, remove the application from your Twitch connection settings.",
+    "previewWarning": "Preview. With the accounts connected and the real database open: live events (stream start/end, subs and gifts), chat bot with commands (!qp, !tickets, !redeem, !chance, !ranking, !prize, !rules, !help, !heads/!tails) and estimated presence (chat count every interval while live; not watch time). Each event is stored once and never paid twice. Do not use for official giveaways. If remote revocation fails, remove the application from your Twitch connection settings.",
     "confirmConfig": "Save Client ID {{clientId}} and bot {{bot}}? Only channel 0zzyt0 and this separate account will be accepted.",
     "confirm": {
       "start": "Start Twitch authorization for {{role}}?",

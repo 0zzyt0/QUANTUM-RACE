@@ -47,6 +47,7 @@ import { TwitchEventFeed } from './twitch-feed.js';
 import { processTwitchNotice } from './twitch-events.js';
 import { ChatBot } from './chatbot.js';
 import { handleChatCommand } from './chat.js';
+import { PresenceTracker, awardPresenceBucket } from './presence.js';
 import type { CoinDto } from '../shared/ipc.js';
 import { coinInfo, openCoin, demoCoinVotes, cancelCoin, tickCoin } from './coin.js';
 import type { Role } from '@quantum-race/twitch-sdk';
@@ -86,7 +87,25 @@ const botFeed = new TwitchEventFeed({
   production: () => current?.environment === 'production',
   apply: (notice) => chatBot.onNotice(notice),
 });
-twitch.attachEvents(() => ({ ...twitchFeed.info(), chat: botFeed.info().state }));
+// Estimated presence (QR-013): chat snapshots at interval boundaries while live.
+const presence = new PresenceTracker({
+  context: () => twitch.eventsContext('broadcaster'),
+  botUserId: () => twitch.eventsContext('bot')?.userId ?? null,
+  production: () => current?.environment === 'production',
+  intervalMinutes: () =>
+    current ? getActiveConfig(current.db, Date.now()).presence.intervalMinutes : 5,
+  award: (input) =>
+    queue.run(() =>
+      current?.environment === 'production'
+        ? awardPresenceBucket(db(), input)
+        : { rewarded: 0, duplicates: 0 },
+    ),
+});
+twitch.attachEvents(() => ({
+  ...twitchFeed.info(),
+  chat: botFeed.info().state,
+  presence: presence.info(),
+}));
 
 /** Chat text for a Heads or Tails round (QR-034), in the app language. */
 function coinAnnouncement(round: CoinDto, phase: 'open' | 'end'): string {
@@ -630,6 +649,7 @@ app.whenReady().then(async () => {
     twitchFeed.start();
     botFeed.start();
     chatBot.start();
+    presence.start();
   });
   coinTimer = setInterval(() => {
     if (coinTickPending || !current) return;
@@ -657,6 +677,7 @@ app.on('before-quit', () => {
   twitchFeed.stop();
   botFeed.stop();
   chatBot.stop();
+  presence.stop();
   twitch.stop();
   if (coinTimer) clearInterval(coinTimer);
 });
