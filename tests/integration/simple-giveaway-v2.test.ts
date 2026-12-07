@@ -1,0 +1,316 @@
+/**
+ * QR-043 (owner spec v2): scheduled opening, manual close, OBS display modes,
+ * saved designs, presets, history, calendar and the public JSON list.
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  DEMO_REF,
+  getChatPublications,
+  getCommitment,
+  roundReleaseUnixMs,
+  type SeedVault,
+} from '@quantum-race/giveaway-engine';
+import { getSeason, redeemTickets } from '@quantum-race/ticket-engine';
+import { recordQp, upsertViewer } from '@quantum-race/quantum-economy';
+import { getActiveConfig, setSetting, type Db } from '@quantum-race/database';
+import {
+  BANNER_PRESETS,
+  DEFAULT_BANNER_TEMPLATE,
+  applyBannerPreset,
+  bannerTemplateSchema,
+} from '@quantum-race/shared';
+import {
+  autopilotStep,
+  bannerInput,
+  bannerSchedule,
+  busyGiveaway,
+  calendar,
+  chancePct,
+  closeEntries,
+  deleteTemplate,
+  getSimple,
+  history,
+  listTemplates,
+  openSimpleGiveaway,
+  prizeSummary,
+  roster,
+  rosterJson,
+  saveTemplate,
+  updateBanner,
+  type AutopilotDeps,
+} from '../../apps/desktop/src/main/simple-giveaway';
+import { memoryDb } from '../helpers/db.js';
+
+const ROUND = 5_000_000n;
+const RELEASE = Number(roundReleaseUnixMs(ROUND));
+const DRAW = RELEASE - 1;
+const CUTOFF = DRAW - 3_600_000;
+const NOW = CUTOFF - 10 * 86_400_000;
+const LATER = NOW + 2 * 86_400_000;
+
+const vault: SeedVault = {
+  seal: (s) => `test:${s.toString('hex')}`,
+  unseal: (x) => Buffer.from(x.slice(5), 'hex'),
+};
+const PRIZE = { name: 'Aurora MR', description: 'Starter', value: '45 USD', instructions: '' };
+
+function open(db: Db, opensAt = NOW) {
+  return openSimpleGiveaway(
+    db,
+    vault,
+    {
+      name: 'Sorteo',
+      prize: PRIZE,
+      opensAt,
+      cutoffAt: CUTOFF,
+      drawAt: DRAW,
+      template: {},
+      image: null,
+    },
+    NOW,
+  );
+}
+
+function entries(db: Db, seasonId: number, tickets: number[], at: number) {
+  const config = getActiveConfig(db, at);
+  tickets.forEach((n, i) => {
+    const v = upsertViewer(
+      db,
+      {
+        twitchUserId: String(500 + i),
+        login: `pilot${i}`,
+        displayName: `Pilot${i}`,
+        isFollower: false,
+      },
+      at,
+    );
+    recordQp(db, {
+      eventId: `q${i}`,
+      userId: v.id,
+      kind: 'giveaway',
+      amount: n * 1000,
+      source: 'demo',
+      ruleVersion: 1,
+      actor: 't',
+      at,
+    });
+    redeemTickets(db, config, {
+      eventId: `r${i}`,
+      userId: v.id,
+      seasonId,
+      count: n,
+      actor: 'chat',
+      at,
+    });
+  });
+}
+
+const deps = (db: Db, clock: { t: number }): AutopilotDeps => ({
+  run: async (work) => work(db),
+  publish: async () => ({ ok: false, reason: 'no_bot' }),
+  vault,
+  now: () => clock.t,
+});
+
+describe('QR-043 v2 — scheduled opening and closing entries', () => {
+  it('a scheduled giveaway waits as DRAFT, blocks another, and opens itself at its time', async () => {
+    const { db } = await memoryDb('demo');
+    const s = open(db, LATER);
+    expect(getSeason(db, s.id).state).toBe('DRAFT');
+    expect(getCommitment(db, s.id)).toBeNull();
+    expect(busyGiveaway(db)?.id).toBe(s.id);
+    expect(() => open(db)).toThrow(/already running/);
+    expect(bannerInput(db, NOW)).toMatchObject({ phase: 'scheduled', opensAt: LATER });
+    const clock = { t: LATER - 1 };
+    await autopilotStep(deps(db, clock));
+    expect(getSeason(db, s.id).state).toBe('DRAFT');
+    clock.t = LATER + 10;
+    await autopilotStep(deps(db, clock));
+    expect(getSeason(db, s.id).state).toBe('OPEN');
+    expect(getCommitment(db, s.id)).not.toBeNull();
+    expect(getChatPublications(db, s.id)[0]).toMatchObject({ ref: DEMO_REF });
+  });
+
+  it('a scheduled opening missed entirely is reported, never opened after the cutoff', async () => {
+    const { db } = await memoryDb('demo');
+    const s = open(db, LATER);
+    const r = await autopilotStep(deps(db, { t: CUTOFF + 1 }));
+    expect(r.note).toBe('opening_missed');
+    expect(getSeason(db, s.id).state).toBe('DRAFT');
+  });
+
+  it('«Cerrar participaciones» is refused before the published time, then freezes the list', async () => {
+    const { db } = await memoryDb('demo');
+    const s = open(db);
+    entries(db, s.id, [3, 1], NOW + 1000);
+    await autopilotStep(deps(db, { t: NOW + 2000 })); // demo publication of the commitment
+    expect(() => closeEntries(db, s.id, CUTOFF - 1)).toThrow(/closing time has not arrived/);
+    closeEntries(db, s.id, CUTOFF);
+    expect(getSeason(db, s.id).state).toBe('ENTRIES_LOCKED');
+    expect(roster(db, s.id, CUTOFF)).toMatchObject({
+      frozen: true,
+      participants: 2,
+      totalDrawTickets: '4',
+    });
+    expect(() => closeEntries(db, s.id, CUTOFF + 1)).toThrow(/ENTRIES_LOCKED/);
+  });
+
+  it('production: closing by hand needs the commitment registered in chat', async () => {
+    const { db } = await memoryDb('production');
+    const s = open(db);
+    entries(db, s.id, [2], NOW + 1000);
+    expect(() => closeEntries(db, s.id, CUTOFF)).toThrow(/not published/);
+    expect(getSeason(db, s.id).state).toBe('OPEN');
+  });
+
+  it('the prize text frozen in the season combines name, description and value', async () => {
+    expect(prizeSummary(PRIZE)).toBe('Aurora MR — Starter (45 USD)');
+    const { db } = await memoryDb('demo');
+    const s = open(db);
+    expect(getSeason(db, s.id).prizeSummary).toBe('Aurora MR — Starter (45 USD)');
+    expect(bannerInput(db, NOW)).toMatchObject({
+      prize: 'Aurora MR',
+      description: 'Starter',
+      value: '45 USD',
+    });
+  });
+});
+
+describe('QR-043 v2 — OBS display modes (presentation only)', () => {
+  const base = { bannerVisible: true, shownAt: 1_000_000 };
+  it('permanent, temporary and periodic', () => {
+    const perm = {
+      ...base,
+      display: { mode: 'permanent' as const, seconds: 20, everyMinutes: 15 },
+    };
+    expect(bannerSchedule(perm, 9e9).showing).toBe(true);
+    const temp = {
+      ...base,
+      display: { mode: 'temporary' as const, seconds: 20, everyMinutes: 15 },
+    };
+    expect(bannerSchedule(temp, 1_000_000 + 19_999)).toEqual({
+      showing: true,
+      nextChangeAt: 1_020_000,
+    });
+    expect(bannerSchedule(temp, 1_020_000).showing).toBe(false);
+    const per = { ...base, display: { mode: 'periodic' as const, seconds: 20, everyMinutes: 15 } };
+    expect(bannerSchedule(per, 1_000_000 + 10_000).showing).toBe(true);
+    expect(bannerSchedule(per, 1_000_000 + 60_000)).toEqual({
+      showing: false,
+      nextChangeAt: 1_900_000,
+    });
+    expect(bannerSchedule(per, 1_900_000 + 5_000).showing).toBe(true);
+    expect(bannerSchedule({ ...per, bannerVisible: false }, 1_000_000).showing).toBe(false);
+  });
+
+  it('display changes are stored, audited and drive the OBS visibility', async () => {
+    const { db } = await memoryDb('demo');
+    const s = open(db);
+    updateBanner(db, s.id, { display: { mode: 'temporary', seconds: 30 } }, NOW + 5);
+    expect(getSimple(db, s.id)?.display).toEqual({
+      mode: 'temporary',
+      seconds: 30,
+      everyMinutes: 15,
+    });
+    expect(bannerInput(db, NOW + 10)?.visible).toBe(true);
+    expect(bannerInput(db, NOW + 31_000)?.visible).toBe(false);
+    updateBanner(db, s.id, { visible: true }, NOW + 60_000); // «Mostrar» again
+    expect(bannerInput(db, NOW + 61_000)?.visible).toBe(true);
+  });
+});
+
+describe('QR-043 v2 — designs', () => {
+  it('v1 templates still parse; every preset is valid; presets keep the headline', () => {
+    const v1 = { ...DEFAULT_BANNER_TEMPLATE, showTotals: true, headline: 'Mi sorteo' };
+    expect(bannerTemplateSchema.parse({ layout: 'clean', headline: 'x' })).toMatchObject({
+      layout: 'clean',
+      font: 'orbitron',
+      showLogo: true,
+    });
+    for (const p of BANNER_PRESETS) {
+      const t = applyBannerPreset(v1, p);
+      expect(bannerTemplateSchema.parse(t)).toEqual(t);
+      expect(t.headline).toBe('Mi sorteo');
+    }
+    expect(() => bannerTemplateSchema.parse({ customFont: 'x";background:url(evil)' })).toThrow();
+    expect(() => bannerTemplateSchema.parse({ textColor: 'red' })).toThrow();
+    expect(() => bannerTemplateSchema.parse({ unknown: 1 })).toThrow();
+  });
+
+  it('saved designs: save, overwrite, duplicate, delete; bad entries are skipped', async () => {
+    const { db } = await memoryDb('demo');
+    let list = saveTemplate(
+      db,
+      { name: 'Oro', template: applyBannerPreset(DEFAULT_BANNER_TEMPLATE, 'gold') },
+      NOW,
+    );
+    expect(list).toHaveLength(1);
+    const id = list[0]!.id;
+    list = saveTemplate(
+      db,
+      { id, name: 'Oro', template: { ...list[0]!.template, titleSize: 90 } },
+      NOW + 1,
+    );
+    expect(list).toHaveLength(1);
+    expect(list[0]!.template.titleSize).toBe(90);
+    list = saveTemplate(db, { name: 'Oro (2)', template: list[0]!.template }, NOW + 2);
+    expect(list.map((x) => x.name)).toEqual(['Oro', 'Oro (2)']);
+    expect(() =>
+      saveTemplate(
+        db,
+        { id: '00000000-0000-4000-8000-000000000000', name: 'x', template: {} },
+        NOW,
+      ),
+    ).toThrow(/not found/);
+    list = deleteTemplate(db, id, NOW + 3);
+    expect(list.map((x) => x.name)).toEqual(['Oro (2)']);
+    setSetting(
+      db,
+      'giveaway.templates',
+      [...list, { id: 'bad', name: 'bad', template: { textColor: 'red' }, savedAt: 0 }],
+      NOW,
+    );
+    expect(listTemplates(db)).toHaveLength(1);
+  });
+});
+
+describe('QR-043 v2 — lists, history and calendar', () => {
+  it('public JSON list: integer-exact chances that sum to ~100 %, one-ticket holders included', async () => {
+    const { db } = await memoryDb('demo');
+    const s = open(db);
+    entries(db, s.id, [32, 26, 18, 12, 8, 3, 1], NOW + 1000);
+    const r = roster(db, s.id, NOW + 2000);
+    const j = rosterJson(db, r);
+    expect(j.totalDrawTickets).toBe('100');
+    expect(j.rows.map((x) => x.chance)).toEqual([
+      '32.00',
+      '26.00',
+      '18.00',
+      '12.00',
+      '8.00',
+      '3.00',
+      '1.00',
+    ]);
+    expect(JSON.stringify(j)).not.toMatch(/userId|twitchUserId|"5\d\d"|qp/i);
+    expect(chancePct(1, '3')).toBe('33.33');
+    expect(chancePct(0, '0')).toBe('0.00');
+  });
+
+  it('history and calendar list giveaways with their dates; nothing is copied into a new one', async () => {
+    const { db } = await memoryDb('demo');
+    const s = open(db);
+    entries(db, s.id, [5], NOW + 1000);
+    const h = history(db, NOW + 2000);
+    expect(h[0]).toMatchObject({
+      seasonId: s.id,
+      prize: 'Aurora MR',
+      phase: 'open',
+      participants: 1,
+      totalTickets: '5',
+      winner: null,
+    });
+    const ev = calendar(db, NOW - 1, DRAW + 1);
+    expect(ev.map((e) => e.kind)).toEqual(['opening', 'cutoff', 'draw']);
+    expect(calendar(db, DRAW + 10, DRAW + 20)).toEqual([]);
+  });
+});

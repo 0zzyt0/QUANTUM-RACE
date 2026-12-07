@@ -84,7 +84,8 @@ function open(db: Db, at = OPENS) {
     vault,
     {
       name: 'Sorteo de febrero',
-      prize: 'Aurora MR',
+      prize: { name: 'Aurora MR', description: 'Starter ship', value: '', instructions: '' },
+      opensAt: at,
       cutoffAt: CUTOFF,
       drawAt: DRAW,
       template: DEFAULT_BANNER_TEMPLATE,
@@ -168,15 +169,15 @@ describe('QR-043 calendar values (Europe/Madrid)', () => {
 
   it('dates: cutoff ≥ 15 min ahead, draw ≥ 2 min after cutoff, bounded', () => {
     const now = Date.UTC(2026, 11, 7, 12);
-    expect(() => validateDates(now, now + 10 * 60_000, now + 3_600_000)).toThrow(/too_soon/);
-    expect(() => validateDates(now, now + 3_600_000, now + 3_600_000 + 60_000)).toThrow(
+    expect(() => validateDates(now, now, now + 10 * 60_000, now + 3_600_000)).toThrow(/too_soon/);
+    expect(() => validateDates(now, now, now + 3_600_000, now + 3_600_000 + 60_000)).toThrow(
       /before_cutoff/,
     );
-    expect(() => validateDates(now, now + 200 * 86_400_000, now + 201 * 86_400_000)).toThrow(
+    expect(() => validateDates(now, now, now + 200 * 86_400_000, now + 201 * 86_400_000)).toThrow(
       /too_far/,
     );
-    expect(() => validateDates(now, now + 3_600_000, now + 9 * 86_400_000)).toThrow(/too_far/);
-    expect(() => validateDates(now, now + 3_600_000, now + 3_720_000)).not.toThrow();
+    expect(() => validateDates(now, now, now + 3_600_000, now + 9 * 86_400_000)).toThrow(/too_far/);
+    expect(() => validateDates(now, now, now + 3_600_000, now + 3_720_000)).not.toThrow();
   });
 });
 
@@ -558,12 +559,17 @@ function bannerBase() {
     phase: 'open' as const,
     name: 'Sorteo',
     prize: 'Aurora',
+    description: '',
+    value: '',
+    instructions: '',
     timezone: 'Europe/Madrid',
+    opensAt: OPENS,
     cutoffAt: CUTOFF,
     drawAt: DRAW,
     participants: 2,
     totalTickets: '7',
     imageId: null,
+    logoId: null,
     template: DEFAULT_BANNER_TEMPLATE,
   };
 }

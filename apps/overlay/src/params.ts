@@ -29,6 +29,8 @@ export interface OverlayParams {
   motion: 'auto' | 'reduced' | 'full';
   /** Banner source (QR-043): render even when hidden, no countdown (PNG export). */
   exportMode: boolean;
+  /** Banner: overlay card (default) or full-frame poster (PNG export). */
+  variant: 'overlay' | 'poster';
 }
 
 const num = (v: string | null, def: number, min: number, max: number) => {
@@ -66,5 +68,6 @@ export function readParams(loc: Location): OverlayParams {
     motion:
       q.get('motion') === 'reduced' ? 'reduced' : q.get('motion') === 'full' ? 'full' : 'auto',
     exportMode: q.get('export') === '1',
+    variant: q.get('variant') === 'poster' ? 'poster' : 'overlay',
   };
 }

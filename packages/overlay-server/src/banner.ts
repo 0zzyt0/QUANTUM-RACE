@@ -16,8 +16,8 @@ import {
 
 export type BannerInput = Omit<
   BannerPublicState,
-  'type' | 'scope' | 'v' | 'serverNow' | 'epoch' | 'seq' | 'imagePath'
-> & { imageId: string | null };
+  'type' | 'scope' | 'v' | 'serverNow' | 'epoch' | 'seq' | 'imagePath' | 'logoPath'
+> & { imageId: string | null; logoId: string | null };
 
 type Listener = (state: BannerPublicState) => void;
 
@@ -27,12 +27,17 @@ const HIDDEN: BannerInput = {
   phase: null,
   name: '',
   prize: '',
+  description: '',
+  value: '',
+  instructions: '',
   timezone: 'Europe/Madrid',
+  opensAt: null,
   cutoffAt: null,
   drawAt: null,
   participants: null,
   totalTickets: null,
   imageId: null,
+  logoId: null,
   template: DEFAULT_BANNER_TEMPLATE,
 };
 
@@ -59,8 +64,8 @@ export class BannerHub {
   /** Publish the banner (null hides it, e.g. no giveaway or the database closed). */
   update(input: BannerInput | null): void {
     const next = input ?? HIDDEN;
-    if (next.imageId !== null && !BANNER_IMAGE_ID_RE.test(next.imageId)) {
-      throw new Error('invalid banner image id');
+    for (const id of [next.imageId, next.logoId]) {
+      if (id !== null && !BANNER_IMAGE_ID_RE.test(id)) throw new Error('invalid banner image id');
     }
     const key = JSON.stringify(next);
     if (key === this.last) return;
@@ -78,7 +83,7 @@ export class BannerHub {
   }
 
   current(): BannerPublicState {
-    const { imageId, ...rest } = this.input;
+    const { imageId, logoId, ...rest } = this.input;
     return {
       type: 'banner',
       scope: 'banner',
@@ -88,12 +93,14 @@ export class BannerHub {
       seq: this.seq,
       ...rest,
       imagePath: imageId ? `/overlay-asset/${imageId}` : null,
+      logoPath: logoId ? `/overlay-asset/${logoId}` : null,
     };
   }
 
-  /** Path of `name` if it is the image of the current banner; else null. */
+  /** Path of `name` if it is the image or logo of the current banner; else null. */
   imageFile(name: string): string | null {
-    if (!BANNER_IMAGE_ID_RE.test(name) || name !== this.input.imageId) return null;
+    if (!BANNER_IMAGE_ID_RE.test(name)) return null;
+    if (name !== this.input.imageId && name !== this.input.logoId) return null;
     return this.resolveImage(name);
   }
 

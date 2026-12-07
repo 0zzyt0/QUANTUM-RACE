@@ -27,7 +27,9 @@ export type DomainErrorCode =
   | 'COIN_PRESENTING'
   | 'IMAGE_REJECTED'
   | 'INVALID_DATE'
-  | 'GIVEAWAY_RUNNING';
+  | 'GIVEAWAY_RUNNING'
+  | 'ENTRIES_STILL_OPEN'
+  | 'PUBLICATION_MISSING';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;

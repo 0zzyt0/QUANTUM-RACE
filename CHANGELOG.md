@@ -6,6 +6,14 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Added — 2026-12-07 (QR-043)
 
+- **Redesign (owner specification):**
+  - **Wizard:** a 4-step wizard (prize, dates, announcement, review). The giveaway can open now or at a scheduled date.
+  - **Entries:** a «Cerrar participaciones» button, usable from the published closing time.
+  - **Giveaway page:** a dashboard with a podium after the race, plus a calendar and a history tab.
+  - **Announcement editor:** text, image, frame and effects, logo, and 7 ready-made styles; designs can be saved and reused.
+  - **Showing the announcement in OBS:** always, for a few seconds, or every few minutes, with entrance and exit animations.
+  - **Participant list:** pages, sorting by chance, and CSV or JSON export.
+
 - **Simpler monthly giveaway.** Open it with a name, a prize, an optional image of the prize and two dates on a calendar.
 - **The technical steps run on their own:**
   - the draw commitment is created when the giveaway opens;

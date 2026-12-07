@@ -100,3 +100,64 @@ automatic cutoff). The earning switches, the cap and the official-draw gates are
   finalisation.
 - **Previous re-review residuals** (T2 both generations in the bot scope, coin clock consistency,
   fail-closed restart blank) are not part of this change.
+
+## v2 — owner redesign spec (2026-12-07, 19:11)
+
+The owner then sent a fuller specification. It is implemented on the same branch.
+
+- **Three actions:**
+  - «Abrir sorteo» opens a 4-step wizard: prize, dates, announcement, review.
+  - «Cerrar participaciones» has a native confirmation showing participants and tickets. It is
+    enabled only from the **published** closing time; closing earlier would change the published
+    rules, so it is refused (`ENTRIES_STILL_OPEN`). Scheduled closing stays automatic.
+  - «LANZAR SORTEO» works as before.
+- **Prize fields:** name, description, optional value and instructions. The frozen
+  `season.prizeSummary` is «name — description (value)».
+- **Opening date:**
+  - «now», or scheduled: the season waits as `DRAFT`, and the autopilot opens it and makes the
+    commitment at its time.
+  - If the app is closed through the whole window, the giveaway is never opened late; the note is
+    `opening_missed`.
+- **Dashboard** shows: image, name, prize, description, value, a user-facing status badge, opening,
+  closing and draw dates, countdown, participants, tickets, OBS status, the main buttons and a
+  friendly checklist. It shows no hashes, rounds or identifiers.
+- **Podium (winner, 2nd, 3rd)** appears only once the race revealed the winner (the claim chain
+  exists). Before that: «carrera en curso».
+- **Banner template v2:**
+  - Text: font, installed font, size, weight, colour, alignment, position, letter spacing,
+    outline, shadow, glow.
+  - Image: side or full background, fit, zoom and framing (crop), brightness, contrast, gradient.
+  - Visual: primary, secondary and background colours, opacity, frame (corners, HUD, simple, none),
+    border, radius, hologram, light effects, channel logo, QUANTUM RACE mark.
+  - Each element can be shown or hidden.
+  - Every field has a default, so v1 templates still parse.
+- **7 presets** (Star Citizen Cinematic, Holographic, mobiGlas, Industrial, Gold, Cyberpunk Neon,
+  Minimal) plus custom. **Saved designs** can be saved, overwritten, duplicated, deleted and used;
+  the history can reuse a previous giveaway's design. No results or balances are copied.
+- **Preview modes:** transparent OBS, 16:9 poster, compact. PNG export as a transparent overlay or
+  as a poster.
+- **OBS display modes:** permanent, temporary (N s after «Mostrar»), periodic (N s every M min).
+  Entrance and exit animations: hologram, fade, slide or none.
+  - Disconnect and stale still blank at once.
+  - This is presentation only (`bannerSchedule`, pure and tested).
+- **Participants:** sort by chance, tickets or name; pages of 50; integer-exact chance bars.
+- **Public exports:** CSV and JSON with login, name, tickets and chance only.
+- **Calendar tab:** month grid of openings, closings, draws and prize-claim deadlines, coloured by
+  status. **History tab:** image, prize, dates, totals, winner, reserves, prize status, private
+  contacts on demand, «usar este diseño».
+- **«Transparencia y verificación»:** the former technical page, collapsed; it opens automatically
+  for prize delivery.
+
+**Not done:**
+
+- **Twitch profile images:** not stored (they would need a Helix users call); the list shows
+  initials.
+- **Custom font file import:** left out for safety; installed fonts can be used by name.
+- **Later redraw (ADR-0016 §4):** still pending; the history shows 0 redraws.
+
+**Tests:** `tests/integration/simple-giveaway-v2.test.ts` (11) covers scheduled opening and missed
+opening, closing by hand before and after the time and production publication, prize text, display
+modes, template v1 compatibility, presets, schema refusals, saved designs, exact JSON chances
+(including 1 ticket) without ids, history and calendar. The full suite is 38 files, 487 passed,
+1 skipped. The banner browser smoke passes against the built bundle. A visual check (Linux, demo)
+covered the dashboard, calendar and wizard with the Gold preset.
