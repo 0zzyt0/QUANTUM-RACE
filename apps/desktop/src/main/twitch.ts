@@ -138,7 +138,13 @@ export class TwitchRuntime {
       channel: OWNER_CHANNEL,
       broadcaster: describe('broadcaster'),
       bot: describe('bot'),
+      events: this.eventsInfo(),
     };
+  }
+
+  /** Overridden by the EventSub runtime (QR-036); OAuth alone never reports live events. */
+  protected eventsInfo(): TwitchInfoDto['events'] {
+    return { state: 'off', stream: 'unknown', error: null };
   }
 
   configure(config: TwitchConfigDto): Promise<TwitchInfoDto> {
