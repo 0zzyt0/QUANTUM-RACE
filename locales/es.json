@@ -319,7 +319,8 @@
       "oddsNoSeason": "Estos cambios afectarán a las probabilidades de la próxima temporada.",
       "paid": "Vas a ACTIVAR una ventaja ligada a pagos: pagar aumentará la probabilidad de ganar un premio real. Confirma solo si has revisado las normas de Twitch y la legislación aplicable."
     },
-    "overlayRotate": "¿Crear una clave nueva para los overlays de OBS? Las URL actuales dejarán de funcionar y tendrás que volver a copiarlas en cada fuente de OBS."
+    "overlayRotate": "¿Crear una clave nueva para los overlays de OBS? Las URL actuales dejarán de funcionar y tendrás que volver a copiarlas en cada fuente de OBS.",
+    "raceSeekReveal": "Estás en la PRIMERA emisión de la carrera OFICIAL. Saltar al final revela al ganador en directo sin ver la carrera. Quedará en la auditoría. ¿Continuar?"
   },
   "giveaway": {
     "title": "Sorteo mensual",

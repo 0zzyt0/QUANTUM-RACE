@@ -186,7 +186,28 @@ export function RaceDirector() {
   const play = () => control('play');
   const pause = () => control('pause');
   const restart = () => control('restart');
-  const seek = (ms: number) => control('seek', ms);
+  // One seek in flight at a time; while it runs only the latest position is
+  // kept. A drag past the finish of a first official run (QR-039) therefore
+  // asks for confirmation once, not once per slider step.
+  const seekState = useRef<{ busy: boolean; next: number | null }>({ busy: false, next: null });
+  const seek = async (ms: number) => {
+    const st = seekState.current;
+    st.next = ms;
+    if (st.busy) return;
+    st.busy = true;
+    try {
+      while (st.next !== null) {
+        const at = st.next;
+        st.next = null;
+        const ok = await run(() =>
+          api<RaceSessionDto>('race.control', { action: 'seek', t: Math.round(at) }),
+        );
+        if (!ok) st.next = null; // cancelled or failed: drop the rest of the drag
+      }
+    } finally {
+      st.busy = false;
+    }
+  };
 
   const pickCamera = (c: CameraMode) => {
     setCamera(c);
@@ -273,7 +294,7 @@ export function RaceDirector() {
                 step={100}
                 value={Math.round(now)}
                 aria-label="timeline"
-                onChange={(e) => seek(Number(e.target.value))}
+                onChange={(e) => void seek(Number(e.target.value))}
               />
             )}
             {plan && fps > 0 && (
