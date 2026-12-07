@@ -86,3 +86,70 @@ export function draw(inputs: DrawInputs, rows: readonly SnapshotRow[], total: bi
   const { index, counter } = uniformIndex(total, (c) => deriveBlock(inputs, c));
   return { index, counter, winner: rowForIndex(rows, index), block: deriveBlock(inputs, counter) };
 }
+
+/** Reserve selection (QR-ALT-V1, ADR-0016) — published label, part of the rules. */
+export const ALTERNATES_ALGORITHM = 'QR-ALT-V1';
+
+export interface AlternatePick {
+  /** 2 = first reserve, 3 = second reserve. */
+  rank: number;
+  name: string;
+  weight: bigint;
+  /** Counter of the accepted block and index inside the REMAINING total. */
+  counter: bigint;
+  index: bigint;
+  remainingTotal: bigint;
+}
+
+/**
+ * QR-ALT-V1 (ADR-0016): reserves in order, from the SAME draw inputs.
+ * The winner is untouched. Then, for each reserve, the already-selected
+ * participants are removed (canonical order kept), T = remaining total, and
+ * blocks are taken with the counter continuing after the last accepted one
+ * (winner's counter + 1, …), with the same rejection rule as the winner
+ * (x < 2^256 − (2^256 mod T)) and the same half-open cumulative intervals.
+ * Fewer reserves are returned if not enough participants remain.
+ */
+export function drawAlternates(
+  inputs: DrawInputs,
+  rows: readonly SnapshotRow[],
+  winner: { name: string; counter: bigint },
+  count: number,
+): AlternatePick[] {
+  if (!Number.isSafeInteger(count) || count < 0 || count > 10) {
+    throw new DomainError('INVALID_ARGUMENT', 'invalid number of reserves');
+  }
+  if (!rows.some((r) => r.name === winner.name)) {
+    throw new DomainError('INVALID_ARGUMENT', 'winner not in the snapshot');
+  }
+  const taken = new Set<string>([winner.name]);
+  const picks: AlternatePick[] = [];
+  let c = winner.counter + 1n;
+  for (let k = 0; k < count; k++) {
+    const remaining = rows.filter((r) => !taken.has(r.name));
+    if (remaining.length === 0) break;
+    const total = remaining.reduce((a, r) => a + r.weight, 0n);
+    const L = M - (M % total);
+    for (;;) {
+      if (c > U64_MAX) throw new DomainError('OUT_OF_RANGE', 'counter overflow');
+      const x = BigInt(`0x${deriveBlock(inputs, c).toString('hex')}`);
+      if (x < L) {
+        const index = x % total;
+        const row = rowForIndex(remaining, index);
+        picks.push({
+          rank: k + 2,
+          name: row.name,
+          weight: row.weight,
+          counter: c,
+          index,
+          remainingTotal: total,
+        });
+        taken.add(row.name);
+        c++;
+        break;
+      }
+      c++;
+    }
+  }
+  return picks;
+}

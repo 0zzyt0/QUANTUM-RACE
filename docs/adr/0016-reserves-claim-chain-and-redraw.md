@@ -1,0 +1,68 @@
+# ADR-0016 — Two reserves (QR-ALT-V1), 7-day claim chain, redraw when nobody claims
+
+- Status: Proposed. Reserves and claim chain are implemented; the redraw is **designed here and not yet implemented**. Needs ChatGPT cross-review (draw-critical; the verifier owner should add QR-ALT-V1).
+- Date: 2026-12-07
+- Author: claude
+- Owner decisions (2026-12-07):
+  1. The claim period is **7 days in total**.
+  2. If the winner does not claim, the prize goes to the **2nd**, then the **3rd**.
+  3. If none of the three claims in that order, there is **a new draw on a later day** with the **same complete list**, again with 2 reserves.
+- Extends: ADR-0005 v1, ADR-0014 and ADR-0015. The winner's selection and the verification envelope are **unchanged**.
+
+## 1. Reserves: QR-ALT-V1
+
+- **Inputs:** the same inputs as the winner (S, CHash, r, H, R) and the same `deriveBlock`.
+- **Procedure:**
+  1. `c ← winnerCounter + 1`. `taken ← {winner}`.
+  2. For reserve k = 2, 3:
+     - `rows' = snapshot rows (canonical order) without taken`; stop if empty.
+     - `T = Σ weight(rows')`, `L = 2^256 − (2^256 mod T)`.
+     - Repeat: `x = uint256(deriveBlock(c))`, `c ← c + 1`, until `x < L`. The accepted counter is the one used for that `x`.
+     - `index = x mod T`. The reserve is the first row of `rows'` whose cumulative upper bound is greater than `index` (half-open intervals, as for the winner). Add it to `taken`.
+- **Probability:** each reserve is chosen in proportion to tickets among the people not yet chosen. A one-ticket viewer can be a reserve.
+- **Recomputable by anyone** from the published verification file (`alternatesFromEnvelope`); nothing new is published.
+- **Vector** (fixture `tests/fixtures/draw-v1-real-demo-envelope.json`, winner `voidcutlass27`, counter 0):
+  - reserve 2 = `vanguardhornet10` (counter 1, index 249);
+  - reserve 3 = `pulsarastro5` (counter 2, index 192).
+- **Statistical check:** weights 3:1:1 over 20 000 deterministic seeds; P(pilot1 is reserve 2) ≈ 0.30 within 5σ.
+
+## 2. Published before the draw (manifest `rules` v2)
+
+```json
+"alternates": "2", "alternatesAlgorithm": "QR-ALT-V1", "claimDays": "7",
+"unclaimedPolicy": "<text: winner → reserve 2 → reserve 3 within claimDays in total; then a new draw among the same complete list>"
+```
+
+- `committedRules` accepts v1 (the earlier ADR-0014 shape, without these fields) and v2, and rejects mixtures.
+- With a v1 or older manifest, the chain is the winner only.
+
+## 3. Claim chain (implemented)
+
+- **Migration 0009** adds `candidates_json` and `current_rank` to `prize_claims`.
+- **At the reveal:** the chain `[{rank, userId, name}]` (winner + QR-ALT-V1 reserves) is fixed and immutable (trigger). The deadline is reveal + `claimDays`, a single total for the whole chain.
+- **Owner actions:** `contacted`, `delivered` and `declined` (reason required).
+  - `declined` passes the turn to the next rank, which only ever moves +1 (trigger).
+  - After the last rank, the claim becomes `forfeited` = **a new draw is due**. The season stays `PRIZE_PENDING`; nothing is redrawn automatically.
+- `delivered` completes the season and records who received it (rank).
+- **Audit:** `prize.contacted`, `prize.passed_on`, `prize.unclaimed`, `prize.delivered`. Private notes stay out of the audit.
+
+## 4. Redraw (design — to implement after review)
+
+- **Trigger:** a claim is `forfeited`. The owner schedules the new draw on a later day.
+- **Participants:** the same complete list, with exactly the original snapshot's names and weights, the three non-claimers included (owner's choice). Ticket balances are not touched.
+- **Identity:** attempt n ≥ 1 has `drawId = <original>-r<n>`. The snapshot is rebuilt with the new drawId header, so it gets a new snapshot hash, and is published. The manifest references the original drawId and snapshot hash.
+- **Protocol:** exactly ADR-0005 v1 and ADR-0014:
+  - a new 32-byte seed and commitment;
+  - target round = first round strictly after max(publication time + 120 s, scheduled time);
+  - publications confirmed before the release;
+  - finalized with the verified beacon;
+  - the same failure policy, 24 h window and public cancellation record;
+  - QR-ALT-V1 reserves and a new 7-day claim chain.
+- **Unchanged:** the verifier works as is, because an attempt is an ordinary QR-DRAW-V1 envelope.
+- **Schema change needed:** commitments, snapshots, draws and publications are unique per season today. Proposal: an `attempt` column (0 = original), uniqueness on `(season_id, attempt)`, and triggers allowing attempt n+1 only when attempt n's claim is `forfeited`. The season stays `PRIZE_PENDING` until a delivery.
+- **No result is ever replaced:** every attempt's envelope and claim remain on record.
+
+## Consequences
+
+- Owners and viewers can check the whole delivery order from public data.
+- Until the redraw is implemented, a forfeited claim shows "a new draw is due" and the season waits in `PRIZE_PENDING`.

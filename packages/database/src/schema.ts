@@ -297,8 +297,18 @@ export const prizeClaims = sqliteTable('prize_claims', {
     .references(() => users.id),
   /** Prize as announced (season prize summary at reveal). */
   prize: text('prize'),
-  /** pending | contacted | delivered | forfeited */
+  /**
+   * pending | contacted | delivered | forfeited. «forfeited» = nobody in the
+   * chain claimed it (a new draw is due, ADR-0016).
+   */
   status: text('status').notNull(),
+  /**
+   * QR-ALT-V1 chain fixed at the reveal: JSON array of
+   * {rank, userId, name} (1 = winner, 2–3 = reserves). Immutable.
+   */
+  candidatesJson: text('candidates_json').notNull().default('[]'),
+  /** Whose turn it is (1 = winner). Only moves forward by one. */
+  currentRank: integer('current_rank').notNull().default(1),
   claimDeadlineAt: integer('claim_deadline_at').notNull(),
   contactedAt: integer('contacted_at'),
   closedAt: integer('closed_at'),

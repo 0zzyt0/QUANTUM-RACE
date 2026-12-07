@@ -344,9 +344,9 @@
     "giveawayCancelFailure": "¿Cancelar públicamente el sorteo según la política de fallo? Motivo: «{{note}}». Se revelará la semilla en un registro de cancelación que debes publicar en el chat, Discord y GitHub. No habrá otro sorteo con otra ronda ni otra semilla; todos los tickets pasan a la siguiente temporada.",
     "giveawayRevealWinner": "¿Marcar al ganador como ya anunciado en directo? Úsalo solo si el ganador ya se mostró (por ejemplo, la app se cerró durante la carrera). Se abrirá la entrega del premio.",
     "giveawayPrize": {
-      "contacted": "¿Marcar que ya has contactado con el ganador?",
-      "delivered": "¿Marcar el premio como ENTREGADO? La temporada quedará completada y no se podrá cambiar.",
-      "forfeited": "¿Marcar el premio como NO RECLAMADO? No se sortea de nuevo: la temporada quedará completada y no se podrá cambiar."
+      "contacted": "¿Marcar que ya has contactado con {{name}}?",
+      "delivered": "¿Marcar el premio como ENTREGADO a {{name}}? La temporada quedará completada y no se podrá cambiar.",
+      "declined": "¿{{name}} no reclama el premio? Pasará al siguiente reserva; si era el último, quedará pendiente de un nuevo sorteo. No se puede deshacer."
     }
   },
   "giveaway": {
@@ -414,23 +414,31 @@
       "operator": "cancelado por el organizador"
     },
     "step5": "5 · Entrega del premio",
-    "step5Help": "Cuando la carrera muestra al ganador, se abre la entrega. Contacta con el ganador por privado y marca el resultado. Nada de esto cambia el resultado del sorteo.",
+    "step5Help": "Cuando la carrera muestra al ganador, se abre la entrega. Si el ganador no reclama, pasa al 2.º y luego al 3.º, salidos del mismo sorteo. Hay 7 días en total. Nada de esto cambia el resultado del sorteo.",
     "prizeWaitReveal": "Se abrirá sola cuando la carrera oficial muestre al ganador. Si la app se cerró durante la carrera o lo anunciaste sin carrera, confírmalo a mano.",
     "revealWinner": "El ganador ya se anunció",
     "prizeStatus": "Estado",
     "prizeStates": {
       "pending": "pendiente de contactar",
-      "contacted": "ganador contactado",
+      "contacted": "contactado",
       "delivered": "entregado",
-      "forfeited": "no reclamado"
+      "forfeited": "nadie lo reclamó: toca nuevo sorteo"
     },
-    "prizeDeadline": "Plazo para reclamar: {{at}}",
-    "prizeNote": "Nota privada (opcional; obligatoria si no se reclama)",
+    "prizeDeadline": "Plazo total para reclamar (ganador y reservas): {{at}}",
+    "prizeNote": "Nota privada (opcional; obligatoria si no reclama)",
     "prizeNoteShown": "Nota: {{note}}",
     "prizeNoCodes": "No escribas aquí códigos de canje ni datos personales: envíalos al ganador por privado.",
-    "prizeContacted": "Ganador contactado",
+    "prizeContacted": "Contactado",
     "prizeDelivered": "Premio entregado",
-    "prizeForfeited": "No reclamado"
+    "prizeDeclined": "No reclama → siguiente",
+    "prizeChain": "Orden de entrega (mismo sorteo, verificable)",
+    "prizeRank": {
+      "1": "Ganador",
+      "2": "2.º (reserva)",
+      "3": "3.º (reserva)"
+    },
+    "prizeTurn": "turno actual",
+    "redrawDue": "Ninguno de los tres reclamó el premio. Según las reglas publicadas, hay que hacer un nuevo sorteo otro día con la misma lista completa. (El nuevo sorteo está pendiente de programar: ADR-0016.)"
   },
   "race": {
     "title": "Director de Carrera",

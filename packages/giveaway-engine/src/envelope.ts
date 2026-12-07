@@ -7,7 +7,7 @@
 import { DomainError } from '@quantum-race/shared';
 import { ALGORITHM, QUICKNET, SCHEMA_VERSION } from './constants.js';
 import { buildSnapshot, parseDecimal, parseHex, sha256 } from './canonical.js';
-import { draw } from './select.js';
+import { draw, drawAlternates, type AlternatePick } from './select.js';
 
 export interface EnvelopeV1 {
   schemaVersion: '2';
@@ -101,4 +101,29 @@ export function selfCheckEnvelope(e: EnvelopeV1): void {
   ) {
     throw new DomainError('INTEGRITY_ERROR', 'counter/index/winner mismatch');
   }
+}
+
+/**
+ * Reserves of a finalized draw (QR-ALT-V1, ADR-0016), recomputed from the
+ * published verification file alone — anyone can do the same. The envelope is
+ * fully self-checked first (the winner must reproduce).
+ */
+export function alternatesFromEnvelope(e: EnvelopeV1, count: number): AlternatePick[] {
+  selfCheckEnvelope(e);
+  const snap = buildSnapshot(
+    e.drawId,
+    e.participants.map((p) => ({ name: p.name, weight: parseDecimal(p.weight, 'weight') })),
+  );
+  return drawAlternates(
+    {
+      seed: parseHex(e.seed, 32, 'seed'),
+      chainHash: Buffer.from(QUICKNET.chainHash, 'hex'),
+      round: parseDecimal(e.beacon.round, 'round'),
+      snapshotHash: snap.hash,
+      randomness: parseHex(e.beacon.randomness, 32, 'randomness'),
+    },
+    snap.rows,
+    { name: e.winnerName, counter: parseDecimal(e.counter, 'counter', true) },
+    count,
+  );
 }

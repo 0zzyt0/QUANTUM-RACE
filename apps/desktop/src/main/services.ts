@@ -653,6 +653,8 @@ export function giveawayStatus(db: Db, now: number): GiveawayStatusDto {
     prize: claim
       ? {
           status: claim.status as 'pending' | 'contacted' | 'delivered' | 'forfeited',
+          candidates: claim.candidates.map((x) => ({ rank: x.rank, name: x.name })),
+          currentRank: claim.currentRank,
           prize: claim.prize,
           deadlineAt: claim.claimDeadlineAt,
           contactedAt: claim.contactedAt,

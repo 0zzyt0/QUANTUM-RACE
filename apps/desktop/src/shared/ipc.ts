@@ -233,7 +233,7 @@ export const ipcRequests = {
   'giveaway.revealWinner': z.object({ seasonId: z.number().int().positive() }),
   'giveaway.prize': z.object({
     seasonId: z.number().int().positive(),
-    action: z.enum(['contacted', 'delivered', 'forfeited']),
+    action: z.enum(['contacted', 'delivered', 'declined']),
     note: z.string().max(500),
   }),
   'giveaway.cancelForFailure': z.object({
@@ -368,7 +368,11 @@ export interface GiveawayStatusDto {
   failure: 'publication_missed' | 'beacon_unavailable' | null;
   /** QR-009 prize delivery (private; owner only). */
   prize: {
+    /** forfeited = nobody in the chain claimed it: a new draw is due (ADR-0016). */
     status: 'pending' | 'contacted' | 'delivered' | 'forfeited';
+    /** Winner (rank 1) and reserves (QR-ALT-V1), Twitch logins as published. */
+    candidates: Array<{ rank: number; name: string }>;
+    currentRank: number;
     prize: string | null;
     deadlineAt: number;
     contactedAt: number | null;

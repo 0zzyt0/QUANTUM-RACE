@@ -127,7 +127,10 @@ describe('QR-007 rules in the public manifest', () => {
     const { db, seasonId } = await season({ cap: 10, rulesText });
     const c = precommitDraw(db, vault, { seasonId, actor: 'owner', at: DURING });
     expect(c.manifest.rules).toMatchObject({
-      version: '1',
+      version: '2',
+      alternates: '2',
+      alternatesAlgorithm: 'QR-ALT-V1',
+      claimDays: '7',
       rulesHash: createHash('sha256').update(rulesText, 'utf8').digest('hex'),
       giveawayQpPerTicket: '1000',
       drawCap: '10',
@@ -135,6 +138,7 @@ describe('QR-007 rules in the public manifest', () => {
       earningSwitches: { atCommit: { qp: true, tickets: true } },
     });
     expect(c.manifest.rules!.carryOver).toMatch(/ALL its tickets/);
+    expect(c.manifest.rules!.unclaimedPolicy).toMatch(/reserve 2, then to reserve 3/);
     expect(c.manifestJson).toContain('"rules":{');
     expect(committedRules(c.manifestJson)).toEqual(c.manifest.rules);
     // The snapshot then caps the 30-ticket holder at 10.
@@ -168,7 +172,9 @@ describe('QR-007 rules in the public manifest', () => {
       { ...base, drawCap: '10', weight: 'tickets' },
       { ...base, drawCap: null, weight: 'min(tickets,drawCap)' },
       { ...base, drawCap: '-1', weight: 'min(tickets,drawCap)' },
-      { ...base, version: '2', drawCap: null, weight: 'tickets' },
+      { ...base, version: '2', drawCap: null, weight: 'tickets' }, // v2 without reserves/claim days
+      { ...base, version: '1', drawCap: null, weight: 'tickets', claimDays: '7' }, // v1 with v2 fields
+      { ...base, version: '3', drawCap: null, weight: 'tickets' },
     ];
     for (const rules of bad) {
       expect(() => committedRules(JSON.stringify({ rules }))).toThrow(/invalid rules/);

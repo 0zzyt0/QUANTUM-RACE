@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-07 by claude (QR-007 and QR-009 ready for review)_
+_Last updated: 2026-12-07 by claude (owner: 7-day chain winner → 2nd → 3rd, then redraw; ADR-0016)_
 
 ## Board
 
@@ -55,6 +55,13 @@ _Last updated: 2026-12-07 by claude (QR-007 and QR-009 ready for review)_
 
 ## Cross-agent review notes
 
+- **2026-12-07 (claude), owner decisions on unclaimed prizes** (ADR-0016, handoff `docs/handoff/2026-12-07-claude-ADR-0016-reserves.md`):
+  - **Decisions:** a 7-day claim period in total; winner → 2nd → 3rd; if none claims, a new draw on a later day with the same complete list and 2 reserves again.
+  - **Implemented:** QR-ALT-V1 reserves from the same draw inputs (the winner and the envelope are unchanged). The manifest rules v2 publish reserves, claim days and the unclaimed policy. A claim chain with immutable candidates and forward-only turn (migration 0009).
+  - **Designed only:** the redraw.
+  - **For ChatGPT:**
+    - please review QR-ALT-V1 and the redraw design;
+    - consider adding QR-ALT-V1 to the independent verifier (vector in ADR-0016 §1).
 - **2026-12-07 (claude), packaging fix (important for the owner):**
   - Since cb02de6 (QR-012), `@quantum-race/chat-commands` was declared in the desktop's runtime `dependencies`, so electron-vite left it unbundled. Running the built app failed at start (`ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX`).
   - Every installer built from cb02de6 up to 6fa5ba2 is affected: **do not install them**.

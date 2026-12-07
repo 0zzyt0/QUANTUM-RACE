@@ -477,6 +477,41 @@ export function Giveaway() {
                 </span>
               )}
             </div>
+            <div>
+              <div className="mb-1 text-[11.5px] uppercase tracking-[0.12em] text-ink-dim">
+                {t('giveaway.prizeChain')}
+              </div>
+              <ol className="grid gap-1">
+                {st.prize.candidates.map((cand) => {
+                  const turn = cand.rank === st.prize!.currentRank && st.prize!.closedAt === null;
+                  const passed =
+                    cand.rank < st.prize!.currentRank || st.prize!.status === 'forfeited';
+                  return (
+                    <li
+                      key={cand.rank}
+                      className={`flex items-center gap-3 rounded border px-3 py-1.5 ${
+                        turn ? 'border-cyan/50 bg-cyan/8' : 'border-white/5'
+                      } ${passed ? 'opacity-50 line-through' : ''}`}
+                    >
+                      <span className="w-24 text-[12px] text-ink-dim">
+                        {t(`giveaway.prizeRank.${cand.rank}`)}
+                      </span>
+                      <span className="qr-num">@{cand.name}</span>
+                      {turn && (
+                        <span className="ml-auto text-[11px] text-cyan">
+                          {t('giveaway.prizeTurn')}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+            {st.prize.status === 'forfeited' && (
+              <p className="rounded border border-crit/50 bg-crit/10 px-3 py-2 text-[12.5px] text-crit">
+                {t('giveaway.redrawDue')}
+              </p>
+            )}
             {st.prize.note && (
               <p className="text-[12px] text-ink-faint">
                 {t('giveaway.prizeNoteShown', { note: st.prize.note })}
@@ -535,13 +570,13 @@ export function Giveaway() {
                       run(() =>
                         act('giveaway.prize', {
                           seasonId: s.id,
-                          action: 'forfeited',
+                          action: 'declined',
                           note: prizeNote,
                         }),
                       )
                     }
                   >
-                    <OctagonX size={16} /> {t('giveaway.prizeForfeited')}
+                    <OctagonX size={16} /> {t('giveaway.prizeDeclined')}
                   </button>
                 </div>
               </>

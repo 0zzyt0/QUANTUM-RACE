@@ -16,6 +16,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
   - presence is not watch time.
 - **Health rows** in the Command Center for the chat bot and presence.
 
+### Changed — 2026-12-07 (owner decisions, ADR-0016)
+
+- **Two reserves.** The draw also picks a 2nd and a 3rd from the same seed and beacon, with the same ticket odds. Anyone can check them from the verification file.
+- **7 days in total to claim.** If the winner does not claim, the prize passes to the 2nd, then the 3rd. If nobody claims, the app says that a new draw is due.
+- **Published in advance.** These rules go into the draw manifest before the entry cutoff.
+
 ### Fixed — 2026-12-07 (packaging)
 
 - **The desktop app no longer fails to start after QR-012.**

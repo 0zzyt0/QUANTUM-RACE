@@ -335,8 +335,12 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
       return tr('confirm.giveawayFinalize');
     case 'giveaway.revealWinner':
       return tr('confirm.giveawayRevealWinner');
-    case 'giveaway.prize':
-      return tr(`confirm.giveawayPrize.${String(p.action)}`);
+    case 'giveaway.prize': {
+      // Name the person whose turn it is, so the owner confirms the right one.
+      const claim = current ? svc.giveawayStatus(db(), Date.now()).prize : null;
+      const who = claim?.candidates[claim.currentRank - 1]?.name ?? '?';
+      return tr(`confirm.giveawayPrize.${String(p.action)}`, { name: who });
+    }
     case 'giveaway.cancelForFailure':
       return tr('confirm.giveawayCancelFailure', { note: String(p.note) });
     default:
@@ -459,7 +463,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
     svc.giveawayOps.revealWinner(db(), p.seasonId, Date.now()),
   'giveaway.prize': (p: {
     seasonId: number;
-    action: 'contacted' | 'delivered' | 'forfeited';
+    action: 'contacted' | 'delivered' | 'declined';
     note: string;
   }) => svc.giveawayOps.prize(db(), p.seasonId, p.action, p.note, Date.now()),
   'giveaway.cancelForFailure': (p: { seasonId: number; note: string }) =>
