@@ -437,6 +437,8 @@ export const giveawayPublications = sqliteTable(
     url: text('url').notNull(),
     recordedAt: integer('recorded_at').notNull(),
     actor: text('actor').notNull(),
+    /** QR-045: public-repository evidence (commit, SHA-256, provider times), JSON. */
+    evidenceJson: text('evidence_json'),
   },
   (t) => [uniqueIndex('giveaway_publications_kind_uq').on(t.drawId, t.kind)],
 );

@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added — 2026-12-07 (QR-045)
+
+- **Public verification records:** the app publishes each draw automatically to the public repository `QUANTUM-RACE-PUBLIC-DRAWS`: the rules before closing, the frozen list after closing, and the verification and result after the reveal (or the cancellation). Files are never overwritten and every upload is read back publicly and compared.
+- **Safer closing:** entries close and the draw is prepared only once those files are public in time.
+- **0zzy_bot** announces the opening, the closing and the result with the public link.
+- The GitHub token is stored sealed by the system and never shown; DEMO never publishes.
+
 ### Added — 2026-12-07 (QR-043)
 
 - **Safety (review):**

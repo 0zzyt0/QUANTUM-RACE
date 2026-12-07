@@ -15,8 +15,9 @@ import {
   commitWithChatEvidence,
   commitmentChatText,
   finalizeDraw,
-  getChatPublications,
   getCommitment,
+  getRepoPublications,
+  getSnapshot,
   lockWithSnapshot,
   recordChatPublication,
   roundReleaseUnixMs,
@@ -47,6 +48,7 @@ import {
 } from '../../apps/desktop/src/main/simple-giveaway';
 import { ImageRejected, inspectImage } from '../../apps/desktop/src/main/banner-image';
 import { memoryDb } from '../helpers/db.js';
+import { fakeRepo } from '../helpers/repo.js';
 
 const ROUND = 5_000_000n;
 const RELEASE = Number(roundReleaseUnixMs(ROUND));
@@ -129,9 +131,17 @@ function entries(db: Db, seasonId: number, tickets: number[]) {
   });
 }
 
-function deps(db: Db, clock: { t: number }, publish?: AutopilotDeps['publish']): AutopilotDeps {
+function deps(
+  db: Db,
+  clock: { t: number },
+  publish?: AutopilotDeps['publish'],
+  repo: AutopilotDeps['publishRepo'] = fakeRepo(clock).publishRepo,
+): AutopilotDeps {
   return {
     run: async (work) => work(db),
+    publishRepo: repo,
+    text: (kind, v) => `${kind} ${v.url} ${v.winner}`,
+    folderLink: (url) => url.replace('/blob/', '/tree/'),
     publish:
       publish ??
       (async () => ({
@@ -276,8 +286,8 @@ describe('QR-043 simple giveaway flow', () => {
       throw new Error('demo must never post in chat');
     };
     await autopilotStep(deps(db, clock, publish));
-    expect(getChatPublications(db, s.id)).toEqual([
-      { kind: 'chat_commitment', ref: DEMO_REF, at: OPENS + 1000 },
+    expect(getRepoPublications(db, s.id)).toEqual([
+      { kind: 'repo_manifest', url: DEMO_REF, at: OPENS + 1000, evidence: null },
     ]);
     // Before the cutoff nothing else happens.
     clock.t = CUTOFF - 1;
@@ -307,35 +317,64 @@ describe('QR-043 simple giveaway flow', () => {
     selfCheckEnvelope(a.envelope);
   });
 
-  it('PRODUCTION: the bot posts the exact texts in time; waiting for the bot is reported', async () => {
+  it('PRODUCTION: manifest and list are published in the public repository in time; chat only announces', async () => {
     const { db } = await memoryDb('production');
     const s = open(db);
     entries(db, s.id, [3, 1]);
     const clock = { t: OPENS + 5000 };
+    const repo = fakeRepo(clock);
     const posted: string[] = [];
-    // Bot not connected yet: nothing recorded, the owner sees why.
+    // Not set up: nothing happens and the owner is told.
+    const none = await autopilotStep(deps(db, clock, undefined, null));
+    expect(none.note).toBe('repo_not_configured');
+    // Bot offline: the public record is still made; the announcement waits (not blocking).
     const down = await autopilotStep(
-      deps(db, clock, async () => ({ ok: false, reason: 'no_bot' })),
+      deps(db, clock, async () => ({ ok: false, reason: 'no_bot' }), repo.publishRepo),
     );
     expect(down.note).toBe('waiting_bot');
-    expect(getChatPublications(db, s.id)).toEqual([]);
-    const up = deps(db, clock, async (text) => {
-      posted.push(text);
-      return { ok: true, ref: `twitch-chat:42:abcdef12-${posted.length}`, at: clock.t };
-    });
-    await autopilotStep(up);
     const c = getCommitment(db, s.id)!;
-    expect(posted).toEqual([commitmentChatText(c)]);
-    expect(posted[0]).toContain(c.commitment);
-    expect(posted[0]).toContain(c.targetRound);
-    // Repeated passes do not post again.
+    const manifest = [...repo.files.entries()].find(([p]) => p.endsWith('/manifest.json'))!;
+    expect(manifest[0]).toMatch(/^draws\/2024\/02\/.+\/manifest\.json$/);
+    expect(manifest[1].toString('utf8')).toBe(c.manifestJson);
+    const up = deps(
+      db,
+      clock,
+      async (text) => {
+        posted.push(text);
+        return { ok: true, ref: `twitch-chat:42:abcdef12-${posted.length}`, at: clock.t };
+      },
+      repo.publishRepo,
+    );
     await autopilotStep(up);
+    expect(posted).toHaveLength(1);
+    expect(posted[0]).toMatch(/^chat_open https:\/\/github\.com\/.+\/tree\//);
+    await autopilotStep(up); // idempotent
     expect(posted).toHaveLength(1);
     clock.t = CUTOFF + 1;
     await autopilotStep(up);
-    expect(posted).toHaveLength(2);
-    expect(posted[1]).toContain('entries closed');
     expect(getSeason(db, s.id).state).toBe('DRAW_COMMITTED');
+    const snapshot = [...repo.files.entries()].find(([p]) => p.endsWith('/snapshot.txt'))!;
+    expect(snapshot[1].toString('utf8')).toBe(getSnapshot(db, s.id)!.snapshotText);
+    expect(posted[1]).toMatch(/^chat_closed /);
+    // Nothing private and no seed before the reveal.
+    for (const [, b] of repo.files) {
+      expect(b.toString('utf8')).not.toMatch(/userId|twitchUserId|"seed"/);
+    }
+  });
+
+  it('PRODUCTION: a failing repository is retried and reported; no lock without the public manifest', async () => {
+    const { db } = await memoryDb('production');
+    const s = open(db);
+    entries(db, s.id, [2]);
+    const clock = { t: OPENS + 10 };
+    const repo = fakeRepo(clock);
+    repo.failWith('network');
+    const r = await autopilotStep(deps(db, clock, undefined, repo.publishRepo));
+    expect(r).toMatchObject({ note: 'publish_failed', detail: 'network' });
+    expect(getRepoPublications(db, s.id)).toEqual([]);
+    repo.failWith(null);
+    await autopilotStep(deps(db, clock, undefined, repo.publishRepo));
+    expect(getRepoPublications(db, s.id).map((p) => p.kind)).toEqual(['repo_manifest']);
   });
 
   it('PRODUCTION: no published commitment by the cutoff → no automatic lock, clear status', async () => {
@@ -343,7 +382,7 @@ describe('QR-043 simple giveaway flow', () => {
     const s = open(db);
     entries(db, s.id, [2]);
     const clock = { t: CUTOFF + 1 };
-    const r = await autopilotStep(deps(db, clock, async () => ({ ok: false, reason: 'no_bot' })));
+    const r = await autopilotStep(deps(db, clock, undefined, null));
     expect(r.note).toBe('commitment_late');
     expect(getSeason(db, s.id).state).toBe('OPEN');
   });

@@ -71,6 +71,13 @@
       "when": 1796652567725,
       "tag": "0009_prize_claim_chain",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796672023311,
+      "tag": "0010_public_draw_evidence",
+      "breakpoints": true
     }
   ]
 }
