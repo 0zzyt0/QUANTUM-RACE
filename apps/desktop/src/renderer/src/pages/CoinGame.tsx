@@ -99,7 +99,8 @@ function DemoCoin() {
             UEE · {t('coin.heads')} · {round?.heads ?? 0} ({total ? percent.toFixed(1) : '0'}%)
           </span>
           <span>
-            Vanduul · {t('coin.tails')} · {round?.tails ?? 0} ({total ? (100 - percent).toFixed(1) : '0'}%)
+            Vanduul · {t('coin.tails')} · {round?.tails ?? 0} (
+            {total ? (100 - percent).toFixed(1) : '0'}%)
           </span>
         </div>
         <div className="mt-2 flex h-3 overflow-hidden rounded-full bg-violet/70">

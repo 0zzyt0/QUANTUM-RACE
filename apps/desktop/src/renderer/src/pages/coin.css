@@ -22,7 +22,9 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  box-shadow: 0 0 32px #d8a73555, 0 0 2px 1px #e6bb58;
+  box-shadow:
+    0 0 32px #d8a73555,
+    0 0 2px 1px #e6bb58;
   background-color: #ac7423;
   background-image: url('../assets/coins/coin-faces.jpg');
   background-repeat: no-repeat;
