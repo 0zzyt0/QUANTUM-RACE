@@ -66,7 +66,15 @@
         "online": "LIVE",
         "offline": "Offline"
       },
-      "eventsShort": "Events"
+      "eventsShort": "Events",
+      "chat": {
+        "off": "Chat: off",
+        "connecting": "Chat: connecting…",
+        "connected": "Chat: connected",
+        "reconnecting": "Chat: reconnecting…",
+        "error": "Chat: error"
+      },
+      "chatShort": "Chat"
     }
   },
   "dashboard": {
@@ -699,6 +707,34 @@
     "demoOnly": "Available in DEMO mode",
     "livePending": "Live chat voting awaits EventSub and the bot. Switch to DEMO to test the animation and rewards.",
     "confirm": "Open voting with a reward of {{amount}} {{kind}} for each majority voter?",
-    "cancelConfirm": "Cancel this round without awarding rewards?"
+    "cancelConfirm": "Cancel this round without awarding rewards?",
+    "liveHelp": "Real round: viewers vote in chat with !heads or !tails. The bot announces the vote and the result.",
+    "liveVoting": "Chat vote",
+    "liveVotingHelp": "Only Twitch chat votes count (one per viewer, the first). Needs the bot connected."
+  },
+  "chat": {
+    "qp": "{{who}} you have {{giveaway}} giveaway QP and {{loyalty}} loyalty QP. {{rate}} giveaway QP = 1 ticket (!redeem).",
+    "tickets": "{{who}} you have {{tickets}} tickets this season.",
+    "ticketsCapped": "{{who}} you have {{tickets}} tickets; {{counted}} count in this month's draw and the rest moves to next month.",
+    "noSeason": "{{who}} there is no open season right now.",
+    "redeemed": "{{who}} you redeemed {{count}} ticket(s). You now have {{balance}}.",
+    "redeemNoQp": "{{who}} not enough giveaway QP for {{count}} ticket(s) ({{rate}} QP each).",
+    "redeemPaused": "{{who}} ticket redemptions are paused right now.",
+    "redeemLimit": "{{who}} you reached this season's extra-ticket limit.",
+    "redeemError": "{{who}} the redemption failed. Please try again later.",
+    "chance": "{{who}} you have {{tickets}} of {{total}} tickets: {{p}} % chance (provisional until entries close).",
+    "chanceNone": "{{who}} you have no tickets this season yet.",
+    "ranking": "Top pilots: {{top}}. Total: {{total}} tickets.",
+    "rankingEmpty": "Nobody has tickets this season yet.",
+    "prize": "{{season}}: {{prize}}. Draw: {{when}} (Madrid time).",
+    "prizeNone": "prize to be announced",
+    "rules": "Free, verifiable giveaway: every {{rate}} giveaway QP = 1 ticket; every ticket is a real chance. QP cannot be sold or transferred. Full rules in the channel panel.",
+    "help": "Commands: !qp · !tickets · !redeem [n] · !chance · !ranking · !prize · !rules · !heads / !tails (during a vote).",
+    "coinOpen": "HEADS OR TAILS! Vote !heads (UEE) or !tails (Vanduul). Every voter on the side with most votes wins {{amount}} {{kind}}. You have {{seconds}} s.",
+    "coinWin": "{{side}} wins! ({{heads}} heads · {{tails}} tails). {{count}} voters receive {{amount}} {{kind}}.",
+    "coinTie": "Tie ({{heads}} – {{tails}}) or no votes: no prize this time.",
+    "coinCancelled": "The Heads or Tails vote was cancelled. No prize.",
+    "coinHeads": "HEADS (UEE)",
+    "coinTails": "TAILS (Vanduul)"
   }
 }

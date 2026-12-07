@@ -11,6 +11,9 @@ importers:
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.16.0(jiti@2.7.0))
+      '@quantum-race/chat-commands':
+        specifier: workspace:*
+        version: link:packages/chat-commands
       '@quantum-race/database':
         specifier: workspace:*
         version: link:packages/database
@@ -92,6 +95,9 @@ importers:
       '@fastify/websocket':
         specifier: ^11.3.0
         version: 11.3.8
+      '@quantum-race/chat-commands':
+        specifier: workspace:*
+        version: link:../../packages/chat-commands
       better-sqlite3:
         specifier: ^13.2.0
         version: 13.2.0
@@ -241,6 +247,8 @@ importers:
       vite:
         specifier: ^8.4.0
         version: 8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)
+
+  packages/chat-commands: {}
 
   packages/database:
     dependencies:

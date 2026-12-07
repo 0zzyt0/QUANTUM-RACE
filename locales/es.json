@@ -66,7 +66,15 @@
         "online": "EN DIRECTO",
         "offline": "Offline"
       },
-      "eventsShort": "Eventos"
+      "eventsShort": "Eventos",
+      "chat": {
+        "off": "Chat: apagado",
+        "connecting": "Chat: conectando…",
+        "connected": "Chat: conectado",
+        "reconnecting": "Chat: reconectando…",
+        "error": "Chat: error"
+      },
+      "chatShort": "Chat"
     }
   },
   "dashboard": {
@@ -699,6 +707,34 @@
     "demoOnly": "Disponible en modo DEMO",
     "livePending": "La votación real por chat está pendiente de EventSub y del bot. Cambia a modo DEMO para probar la animación y el reparto.",
     "confirm": "¿Abrir una votación con un premio de {{amount}} {{kind}} para cada votante de la mayoría?",
-    "cancelConfirm": "¿Cancelar la ronda sin repartir premios?"
+    "cancelConfirm": "¿Cancelar la ronda sin repartir premios?",
+    "liveHelp": "Ronda real: votan los espectadores en el chat con !cara o !cruz. El bot anuncia la votación y el resultado.",
+    "liveVoting": "Votación en el chat",
+    "liveVotingHelp": "Solo cuentan votos del chat de Twitch (un voto por espectador, el primero). Necesita el bot conectado."
+  },
+  "chat": {
+    "qp": "{{who}} tienes {{giveaway}} QP de sorteo y {{loyalty}} QP de lealtad. {{rate}} QP de sorteo = 1 ticket (!reclamar).",
+    "tickets": "{{who}} tienes {{tickets}} tickets en esta temporada.",
+    "ticketsCapped": "{{who}} tienes {{tickets}} tickets; en el sorteo de este mes cuentan {{counted}} y el resto pasa al mes siguiente.",
+    "noSeason": "{{who}} ahora no hay ninguna temporada abierta.",
+    "redeemed": "{{who}} has canjeado {{count}} ticket(s). Ahora tienes {{balance}}.",
+    "redeemNoQp": "{{who}} no tienes QP de sorteo suficiente para {{count}} ticket(s) ({{rate}} QP cada uno).",
+    "redeemPaused": "{{who}} los canjes de tickets están pausados ahora mismo.",
+    "redeemLimit": "{{who}} has llegado al límite de tickets extra de esta temporada.",
+    "redeemError": "{{who}} no se ha podido hacer el canje. Inténtalo más tarde.",
+    "chance": "{{who}} tienes {{tickets}} de {{total}} tickets: {{p}} % de probabilidad (provisional hasta el cierre).",
+    "chanceNone": "{{who}} aún no tienes tickets en esta temporada.",
+    "ranking": "Top pilotos: {{top}}. Total: {{total}} tickets.",
+    "rankingEmpty": "Todavía nadie tiene tickets esta temporada.",
+    "prize": "{{season}}: {{prize}}. Sorteo: {{when}} (hora de Madrid).",
+    "prizeNone": "premio por anunciar",
+    "rules": "Sorteo gratuito y verificable: cada {{rate}} QP de sorteo = 1 ticket; cada ticket es una oportunidad real. Los QP no se venden ni se transfieren. Reglas completas en el panel del canal.",
+    "help": "Comandos: !qp · !tickets · !reclamar [n] · !chance · !ranking · !sorteo · !reglas · !cara / !cruz (cuando hay votación).",
+    "coinOpen": "¡CARA O CRUZ! Vota con !cara (UEE) o !cruz (Vanduul). Cada votante del lado con más votos gana {{amount}} {{kind}}. Tienes {{seconds}} s.",
+    "coinWin": "¡Gana {{side}}! ({{heads}} cara · {{tails}} cruz). {{count}} votantes reciben {{amount}} {{kind}}.",
+    "coinTie": "Empate ({{heads}} – {{tails}}) o sin votos: esta vez no hay premio.",
+    "coinCancelled": "La votación de Cara o Cruz se ha cancelado. No hay premio.",
+    "coinHeads": "CARA (UEE)",
+    "coinTails": "CRUZ (Vanduul)"
   }
 }

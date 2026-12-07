@@ -168,7 +168,7 @@ export class TwitchRuntime {
   }
 
   private eventsInfo(): TwitchInfoDto['events'] {
-    return this.eventsSource?.() ?? { state: 'off', stream: 'unknown', error: null };
+    return this.eventsSource?.() ?? { state: 'off', stream: 'unknown', error: null, chat: 'off' };
   }
 
   /**
@@ -176,12 +176,19 @@ export class TwitchRuntime {
    * null if that role is not connected. The token getter throws once the
    * session is no longer usable; it is never put in a DTO or a log.
    */
-  eventsContext(role: Role): { clientId: string; userId: string; token: () => string } | null {
+  eventsContext(
+    role: Role,
+  ): { clientId: string; channelId: string; userId: string; token: () => string } | null {
     const session = this.sessions?.[role];
     const view = session?.view();
-    if (!this.config || !session || view?.state !== 'connected') return null;
+    // The channel is always the connected broadcaster's id (QR-040 binding).
+    const owner = this.sessions?.broadcaster.view();
+    if (!this.config || !session || view?.state !== 'connected' || owner?.state !== 'connected') {
+      return null;
+    }
     return {
       clientId: this.config.clientId,
+      channelId: owner.userId,
       userId: view.userId,
       token: () => session.accessToken(),
     };

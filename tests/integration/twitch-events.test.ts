@@ -212,7 +212,9 @@ describe('QR-036 TwitchEventFeed', () => {
     const applied: string[] = [];
     const feed = new TwitchEventFeed({
       context: () =>
-        connected ? { clientId: 'abcdefghij1234567890', userId: '42', token: () => 't' } : null,
+        connected
+          ? { clientId: 'abcdefghij1234567890', channelId: '42', userId: '42', token: () => 't' }
+          : null,
       production: () => production,
       apply: async (n) => (applied.push(n.messageId), 'applied'),
       openSocket: tw.openSocket,

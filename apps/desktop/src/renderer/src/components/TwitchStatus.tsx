@@ -102,6 +102,19 @@ export function TwitchStatus() {
             : undefined
         }
       />
+      <Chip
+        tone={
+          ev.chat === 'connected'
+            ? 'ok'
+            : ev.chat === 'error'
+              ? 'crit'
+              : ev.chat === 'off'
+                ? 'off'
+                : 'warn'
+        }
+        short={t('status.twitch.chatShort')}
+        text={t(`status.twitch.chat.${ev.chat}`)}
+      />
       {ev.state === 'connected' && (
         <Chip
           tone={live}

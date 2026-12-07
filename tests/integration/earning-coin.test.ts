@@ -141,8 +141,10 @@ describe('majority coin demo', () => {
     setEarningControl(db, 'qp', false, 'owner', T0 + 2);
     expect(settleCoin(db, round.id, T0 + 10000)).toMatchObject({ state: 'cancelled', awarded: 0 });
     expect(getQpBalance(db, u.id).giveawayQp).toBe(0);
+    // QR-012: real rounds exist, but simulated votes never reach the real database.
     const prod = await memoryDb();
-    expect(() => openCoin(prod.db, 'qp', 100, 10, T0)).toThrow();
+    const real = openCoin(prod.db, 'qp', 100, 10, T0);
+    expect(() => demoCoinVotes(prod.db, real.id, 1, 0, T0 + 1)).toThrow();
   });
 });
 

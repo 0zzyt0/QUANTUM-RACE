@@ -78,6 +78,8 @@ export interface TwitchEventsDto {
   stream: 'unknown' | 'online' | 'offline';
   /** Fixed error category (never a raw message). */
   error: string | null;
+  /** Bot chat connection (QR-012): commands and votes. */
+  chat: 'off' | 'connecting' | 'connected' | 'reconnecting' | 'error';
 }
 
 export interface TwitchInfoDto {

@@ -12,18 +12,22 @@ import type { NoticeOutcome, TwitchNotice } from './twitch-events.js';
 
 export interface FeedContext {
   clientId: string;
-  /** Broadcaster Twitch user id (= channel id). */
+  /** Channel (= broadcaster) Twitch user id. */
+  channelId: string;
+  /** The account whose token opens this connection (broadcaster or bot). */
   userId: string;
   token: () => string;
 }
 
 export interface FeedDeps {
-  /** Broadcaster context, or null when that account is not connected. */
+  /** broadcaster: stream/sub/gift events; bot: chat messages (QR-012). */
+  role?: 'broadcaster' | 'bot';
+  /** Context for that role, or null when the account is not connected. */
   context: () => FeedContext | null;
   /** True only while the REAL (production) database is open. */
   production: () => boolean;
   /** Apply one notice (through the main serial queue). */
-  apply: (notice: TwitchNotice) => Promise<NoticeOutcome>;
+  apply: (notice: TwitchNotice) => Promise<NoticeOutcome | unknown>;
   openSocket?: SocketFactory;
   subscribe?: (
     ctx: FeedContext,
@@ -78,7 +82,7 @@ export class TwitchEventFeed {
   /** Called every second: follows account/mode changes and drives timeouts. */
   tick(): void {
     const ctx = this.deps.production() ? this.deps.context() : null;
-    const want = ctx ? `${ctx.clientId}:${ctx.userId}` : null;
+    const want = ctx ? `${ctx.clientId}:${ctx.channelId}:${ctx.userId}` : null;
     if (want !== this.key) {
       this.teardown(want);
       this.error = null;
@@ -94,7 +98,7 @@ export class TwitchEventFeed {
 
   private build(ctx: FeedContext): void {
     const inbox = new EventSubInbox();
-    const plans = subscriptionPlan('broadcaster', ctx.userId, ctx.userId);
+    const plans = subscriptionPlan(this.deps.role ?? 'broadcaster', ctx.channelId, ctx.userId);
     const subscribe =
       this.deps.subscribe ??
       ((c: FeedContext, sessionId: string, plan: SubscriptionPlan, signal: AbortSignal) =>
@@ -124,7 +128,7 @@ export class TwitchEventFeed {
       });
   }
 
-  info(): TwitchEventsDto {
+  info(): Omit<TwitchEventsDto, 'chat'> {
     const v = this.conn?.view();
     const state: TwitchEventsDto['state'] = !v
       ? 'off'

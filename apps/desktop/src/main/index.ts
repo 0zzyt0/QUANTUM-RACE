@@ -45,6 +45,9 @@ import { NovaRuntime } from './nova.js';
 import { TwitchRuntime } from './twitch.js';
 import { TwitchEventFeed } from './twitch-feed.js';
 import { processTwitchNotice } from './twitch-events.js';
+import { ChatBot } from './chatbot.js';
+import { handleChatCommand } from './chat.js';
+import type { CoinDto } from '../shared/ipc.js';
 import { coinInfo, openCoin, demoCoinVotes, cancelCoin, tickCoin } from './coin.js';
 import type { Role } from '@quantum-race/twitch-sdk';
 import type { TwitchConfigDto } from '../shared/ipc.js';
@@ -68,7 +71,44 @@ const twitchFeed = new TwitchEventFeed({
         : ('not_production' as const),
     ),
 });
-twitch.attachEvents(() => twitchFeed.info());
+// Chat bot (QR-012): its own EventSub connection with the bot account.
+const chatBot = new ChatBot({
+  context: () => twitch.eventsContext('bot'),
+  production: () => current?.environment === 'production',
+  handle: (input) =>
+    queue.run(() =>
+      current?.environment === 'production' ? handleChatCommand(db(), input, tr) : null,
+    ),
+});
+const botFeed = new TwitchEventFeed({
+  role: 'bot',
+  context: () => twitch.eventsContext('bot'),
+  production: () => current?.environment === 'production',
+  apply: (notice) => chatBot.onNotice(notice),
+});
+twitch.attachEvents(() => ({ ...twitchFeed.info(), chat: botFeed.info().state }));
+
+/** Chat text for a Heads or Tails round (QR-034), in the app language. */
+function coinAnnouncement(round: CoinDto, phase: 'open' | 'end'): string {
+  const kind = tr(`earning.${round.kind}`);
+  if (phase === 'open') {
+    return tr('chat.coinOpen', {
+      amount: round.amount,
+      kind,
+      seconds: Math.max(0, Math.round((round.closesAt - Date.now()) / 1000)),
+    });
+  }
+  if (round.state === 'cancelled') return tr('chat.coinCancelled');
+  if (!round.winner) return tr('chat.coinTie', { heads: round.heads, tails: round.tails });
+  return tr('chat.coinWin', {
+    side: tr(round.winner === 'heads' ? 'chat.coinHeads' : 'chat.coinTails'),
+    heads: round.heads,
+    tails: round.tails,
+    count: round.awarded,
+    amount: round.amount,
+    kind,
+  });
+}
 const dbFile = (mode: DataEnvironment) =>
   join(dataDir, mode === 'demo' ? 'quantum-race.demo.sqlite' : 'quantum-race.sqlite');
 
@@ -309,11 +349,18 @@ const handlers: { [M in IpcMethod]: Handler } = {
       return next;
     }),
   'coin.info': () => coinInfo(db()),
-  'coin.open': (p: { kind: 'qp' | 'tickets'; amount: number; seconds: number }) =>
-    openCoin(db(), p.kind, p.amount, p.seconds, Date.now()),
+  'coin.open': (p: { kind: 'qp' | 'tickets'; amount: number; seconds: number }) => {
+    const round = openCoin(db(), p.kind, p.amount, p.seconds, Date.now());
+    chatBot.announce(coinAnnouncement(round, 'open'));
+    return round;
+  },
   'coin.demoVotes': (p: { id: string; heads: number; tails: number }) =>
     demoCoinVotes(db(), p.id, p.heads, p.tails, Date.now()),
-  'coin.cancel': (p: { id: string }) => cancelCoin(db(), p.id, Date.now()),
+  'coin.cancel': (p: { id: string }) => {
+    const round = cancelCoin(db(), p.id, Date.now());
+    chatBot.announce(coinAnnouncement(round, 'end'));
+    return round;
+  },
   'twitch.info': () => twitch.info(),
   'twitch.configure': (p: TwitchConfigDto) => twitch.configure(p),
   'twitch.start': (p: { role: Role }) => twitch.start(p.role),
@@ -579,13 +626,22 @@ app.whenReady().then(async () => {
   novaRuntime.start();
   registerIpc();
   createWindow();
-  void twitch.initialize().then(() => twitchFeed.start());
+  void twitch.initialize().then(() => {
+    twitchFeed.start();
+    botFeed.start();
+    chatBot.start();
+  });
   coinTimer = setInterval(() => {
-    if (coinTickPending || current?.environment !== 'demo') return;
+    if (coinTickPending || !current) return;
     coinTickPending = true;
     void queue
       .run(() => {
-        if (current?.environment === 'demo') tickCoin(db(), Date.now());
+        if (!current) return;
+        const ended = tickCoin(db(), Date.now());
+        // Real rounds: tell chat who won (QR-034). Demo stays local.
+        if (ended && current.environment === 'production') {
+          chatBot.announce(coinAnnouncement(ended, 'end'));
+        }
       })
       .catch(() => console.error('[coin] settlement failed'))
       .finally(() => {
@@ -599,6 +655,8 @@ app.whenReady().then(async () => {
 
 app.on('before-quit', () => {
   twitchFeed.stop();
+  botFeed.stop();
+  chatBot.stop();
   twitch.stop();
   if (coinTimer) clearInterval(coinTimer);
 });

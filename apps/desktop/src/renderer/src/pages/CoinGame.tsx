@@ -6,7 +6,8 @@ import { useAction, useApi } from '../lib/useApi';
 import { useUi } from '../lib/store';
 import './coin.css';
 
-function DemoCoin() {
+/** One Heads or Tails round. `live`: real database, votes come only from Twitch chat. */
+function CoinRound({ live }: { live: boolean }) {
   const { t } = useTranslation();
   const act = useAction();
   const { data: round, error, reload } = useApi<CoinDto | null>('coin.info', {}, { pollMs: 1000 });
@@ -34,7 +35,7 @@ function DemoCoin() {
   const remaining = open ? Math.max(0, Math.ceil((round.closesAt - Date.now()) / 1000)) : 0;
   return (
     <div className="grid gap-5">
-      <Panel title={t('coin.config')} subtitle={t('coin.demoHelp')}>
+      <Panel title={t('coin.config')} subtitle={t(live ? 'coin.liveHelp' : 'coin.demoHelp')}>
         <div className="grid gap-3 md:grid-cols-3">
           <label>
             {t('coin.reward')}
@@ -138,7 +139,18 @@ function DemoCoin() {
           </p>
         )}
       </Panel>
-      {open && (
+      {open && live && (
+        <Panel title={t('coin.liveVoting')} subtitle={t('coin.liveVotingHelp')}>
+          <button
+            className="qr-btn"
+            disabled={busy}
+            onClick={() => void run(() => act('coin.cancel', { id: round.id }))}
+          >
+            {t('coin.cancel')}
+          </button>
+        </Panel>
+      )}
+      {open && !live && (
         <Panel title={t('coin.simulate')} subtitle={t('coin.simulateHelp')}>
           <div className="grid gap-3 md:grid-cols-2">
             <label>
@@ -195,13 +207,7 @@ export function CoinGame() {
         <h1 className="qr-title text-[18px] text-cyan">{t('coin.title')}</h1>
         <p className="mt-1 text-[13px] text-ink-dim">{t('coin.subtitle')}</p>
       </header>
-      {mode === 'demo' ? (
-        <DemoCoin />
-      ) : (
-        <Panel title={t('coin.demoOnly')}>
-          <p>{t('coin.livePending')}</p>
-        </Panel>
-      )}
+      <CoinRound live={mode !== 'demo'} />
     </div>
   );
 }
