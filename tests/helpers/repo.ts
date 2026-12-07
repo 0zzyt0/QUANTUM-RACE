@@ -16,6 +16,8 @@ export const trustTestTsa = () => setTestTsaAnchors([TEST_TSA]);
 
 const sha256 = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 export const FULL = '0zzyt0/QUANTUM-RACE-PUBLIC-DRAWS';
+/** The destination the fake repository reports (pinned per draw). */
+export const DEST = { repoId: 4242, fullName: FULL, branch: 'main' };
 
 /** Direct publisher double for the autopilot (what PublicDrawsRuntime.publish returns). */
 export function fakeRepo(

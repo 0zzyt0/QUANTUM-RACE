@@ -207,3 +207,15 @@ changed in the design above:
   giveaway is open.
 - **Credential:** one atomic sealed file; real write probe; advisory scope
   warning; bounded network reads.
+
+### Re-review H1–H5 update (Claude, 2026-12-08)
+
+See `docs/reviews/2026-12-08-claude-QR-045-H1-H5-response.md`. The timestamp
+verifier is a documented strict subset (fail closed; accuracy from token or a
+pinned policy bound; critical exclusive EKU; path constraints; no revocation).
+Each draw's destination is pinned in an append-only table before the first
+external attempt. Chat announcements are bound to scope/season/draw/stage at
+preparation and re-checked before dispatch and on record. Older draws' records
+go through a durable, fair outbox with backoff and a visible backlog.
+Timestamps remain evidence of existence only; independent public observation
+needs an owner-approved witness.

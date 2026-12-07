@@ -48,7 +48,7 @@ import {
 } from '../../apps/desktop/src/main/simple-giveaway';
 import { ImageRejected, inspectImage } from '../../apps/desktop/src/main/banner-image';
 import { memoryDb } from '../helpers/db.js';
-import { fakeRepo, trustTestTsa } from '../helpers/repo.js';
+import { DEST, fakeRepo, trustTestTsa } from '../helpers/repo.js';
 
 beforeAll(trustTestTsa);
 
@@ -142,6 +142,8 @@ function deps(
   return {
     run: async (work) => work(db),
     publishRepo: repo,
+    repoDestination: () => (repo ? DEST : null),
+    chatScope: () => 'bot-scope',
     text: (kind, v) => `${kind} ${v.url} ${v.winner}`,
     folderLink: (url) => url.replace('/blob/', '/tree/'),
     publish:

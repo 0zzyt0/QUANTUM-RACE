@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 (QR-045 re-review H1–H5)
+
+- **Stricter time stamps:** a time stamp is only accepted if it follows the expected format exactly; anything unusual is rejected.
+- **One repository per draw, decided before the first upload:** even after a failed upload, a restart or a new setup, a draw never moves to another repository.
+- **Chat:** a message is only sent if, at the moment of sending, it still belongs to the same draw and stage.
+- **Earlier draws:** their pending public files are retried in turn without blocking each other, and the page shows how many are pending.
+
 ### Added — 2026-12-07 (QR-045 review G1–G7)
 
 - **Independent time proof:** the rules and the frozen list now carry a time stamp from public timestamp services (DigiCert, Sectigo, GlobalSign), checked by the app, proving they existed before closing and before the draw. The public record includes a `receipts.json` file so anyone can check it.

@@ -976,7 +976,9 @@
       "too_late": "The app was closed too long and the giveaway can no longer be prepared in time. Cancel it in «Transparency and verification»; tickets move to next month.",
       "opening_missed": "The app was closed through the opening and closing time. Cancel this scheduled giveaway in «Transparency and verification» and open a new one.",
       "error": "Error while preparing the giveaway ({{detail}}). Retried automatically; if it persists, see «Transparency and verification».",
-      "repo_not_configured": "The public draw record (QUANTUM-RACE-PUBLIC-DRAWS) is not set up. Without it the giveaway cannot be prepared in time."
+      "repo_not_configured": "The public draw record (QUANTUM-RACE-PUBLIC-DRAWS) is not set up. Without it the giveaway cannot be prepared in time.",
+      "backlog_one": "{{count}} earlier draw still has public records to publish; retrying automatically. {{detail}}",
+      "backlog_other": "{{count}} earlier draws still have public records to publish; retrying automatically. {{detail}}"
     },
     "podium": {
       "title": "Podium",
@@ -1331,11 +1333,13 @@
         "deadline": "No time left before the deadline: nothing is uploaded late.",
         "fenced": "The database, the draw or the setup changed during the upload: it is repeated if needed.",
         "too_large": "The response or the file is too large.",
-        "secure_storage": "The OS secure storage is not available: the token is not used."
+        "secure_storage": "The OS secure storage is not available: the token is not used.",
+        "stale": "The draw stage changed before sending: not sent."
       },
-      "probeSkipped": "No README: write access not checked yet (checked when publishing).",
+      "probeSkipped": "No README: write access NOT checked; the first publication will show it.",
       "broadToken_one": "Warning: this token can also write to {{count}} other repository. Prefer one limited to this repository.",
-      "broadToken_other": "Warning: this token can also write to {{count}} other repositories. Prefer one limited to this repository."
+      "broadToken_other": "Warning: this token can also write to {{count}} other repositories. Prefer one limited to this repository.",
+      "probeOk": "Write access checked as an advisory probe; the first real publication confirms it."
     }
   }
 }

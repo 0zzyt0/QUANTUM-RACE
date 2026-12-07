@@ -442,6 +442,8 @@ export interface SimpleGiveawayDto {
     ready: boolean;
     drawn: boolean;
   };
+  /** Older draws whose public records are still being published (review H3). */
+  publicBacklog: { count: number; failure: string | null } | null;
   autopilot: {
     note:
       | 'ok'

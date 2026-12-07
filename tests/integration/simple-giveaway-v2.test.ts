@@ -108,6 +108,8 @@ function entries(db: Db, seasonId: number, tickets: number[], at: number) {
 const deps = (db: Db, clock: { t: number }): AutopilotDeps => ({
   run: async (work) => work(db),
   publishRepo: null,
+  repoDestination: () => null,
+  chatScope: () => 'bot-scope',
   text: (kind) => kind,
   folderLink: (url) => url,
   publish: async () => ({ ok: false, reason: 'no_bot' }),

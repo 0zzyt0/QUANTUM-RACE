@@ -10,7 +10,7 @@ import {
   tokenFromResponse,
   verifyTimestampToken,
 } from '@quantum-race/giveaway-engine';
-import { TEST_TSA, testResponse, testTimestamp } from '../helpers/tsa.js';
+import { TEST_TSA, testResponse, testTimestamp, type SignOptions } from '../helpers/tsa.js';
 
 const HELLO = createHash('sha256').update('hello').digest();
 const fixture = (n: string) =>
@@ -92,5 +92,76 @@ describe('RFC 3161 timestamps', () => {
     expect(q.children).toHaveLength(4);
     expect(q.children[1]!.children[1]!.value.equals(HELLO)).toBe(true);
     expect(() => timestampRequest(Buffer.alloc(20), 1n)).toThrow();
+  });
+
+  describe('strict subset (review H1): every deviation fails closed', () => {
+    const T = Date.UTC(2024, 1, 1);
+    const ok = (o: Partial<SignOptions> = {}) =>
+      verifyTimestampToken(testTimestamp(HELLO, { genTimeMs: T, ...o }), HELLO, [TEST_TSA]);
+    const der = (tag: number, ...b: number[]) => Buffer.from([tag, b.length, ...b]);
+    const seq = (...parts: Buffer[]) => {
+      const v = Buffer.concat(parts);
+      return Buffer.concat([Buffer.from([0x30, v.length]), v]);
+    };
+
+    it('accepts the valid profiles (direct and through a pathLen:0 intermediate)', () => {
+      expect(ok().latestMs).toBe(T + 1999);
+      expect(ok({ chain: 'viaIntermediate' }).anchor).toBe(TEST_TSA.name);
+    });
+
+    it('accuracy: missing only with a pinned policy bound; strict fields', () => {
+      expect(() => ok({ accuracyS: null })).toThrow(/accuracy unknown/);
+      expect(ok({ accuracyS: null, policy: '2.16.840.1.114412.7.1' }).latestMs).toBe(T + 60_999);
+      expect(() => ok({ accuracyRaw: seq(der(0x02, 0xff)) })).toThrow(/negative accuracy/);
+      expect(() => ok({ accuracyRaw: seq(der(0x02, 1), der(0x02, 2)) })).toThrow(
+        /out of order or duplicated/,
+      );
+      expect(() => ok({ accuracyRaw: seq(der(0x80, 0x03, 0xe8)) })).toThrow(/out of range/); // 1000 ms
+      expect(() => ok({ accuracyRaw: seq(der(0x80, 0)) })).toThrow(/out of range/);
+      expect(() => ok({ accuracyS: 61 })).toThrow(/too coarse/);
+      expect(ok({ accuracyRaw: seq(der(0x02, 1), der(0x80, 0x01, 0xf4)) }).latestMs).toBe(
+        T + 1500 + 999,
+      );
+    });
+
+    it('genTime: real calendar dates and DER fractions only', () => {
+      for (const raw of [
+        '20230230120000Z',
+        '20240101246000Z',
+        '20241301000000Z',
+        '20240101000000.50Z',
+        '20240101000000.Z',
+        '2024010100000Z',
+      ]) {
+        expect(() => ok({ genTimeRaw: raw })).toThrow(/genTime/);
+      }
+      expect(
+        ok({ genTimeRaw: '20240229000000.5Z', genTimeMs: Date.UTC(2024, 1, 29) }).latestMs,
+      ).toBe(Date.UTC(2024, 1, 29) + 500 + 1000 + 99);
+    });
+
+    it('signed attributes: ESS required, no duplicates; TSTInfo v1', () => {
+      expect(() => ok({ omitEss: true })).toThrow(/ESS/);
+      expect(() => ok({ duplicateDigest: true })).toThrow(/duplicate signed attribute/);
+      expect(() => ok({ tstVersion: 2n })).toThrow(/TSTInfo version/);
+    });
+
+    it('certificate profile and path constraints', () => {
+      expect(() => ok({ chain: 'ekuNonCritical' })).toThrow(/critical and exactly timeStamping/);
+      expect(() => ok({ chain: 'ekuExtra' })).toThrow(/critical and exactly timeStamping/);
+      expect(() => ok({ chain: 'leafCa' })).toThrow(/signer is a CA/);
+      expect(() => ok({ chain: 'unknownCritical' })).toThrow(/unknown critical extension/);
+      expect(() => ok({ chain: 'pathLen' })).toThrow(/path length/);
+    });
+
+    it('malformed DER: non-minimal lengths and integers, trailing bytes', () => {
+      expect(() => parseDer(Buffer.from([0x04, 0x81, 0x01, 0x00]))).toThrow(/non-minimal length/);
+      expect(() => parseDer(Buffer.from([0x30, 0x00, 0x00]))).toThrow(/trailing/);
+      const t = testTimestamp(HELLO, { genTimeMs: T });
+      expect(() =>
+        verifyTimestampToken(Buffer.concat([t, Buffer.from([0])]), HELLO, [TEST_TSA]),
+      ).toThrow(/trailing/);
+      expect(() => verifyTimestampToken(t.subarray(0, t.length - 5), HELLO, [TEST_TSA])).toThrow();
+    });
   });
 });

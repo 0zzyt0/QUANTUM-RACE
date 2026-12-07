@@ -266,6 +266,14 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
               {t(`gw.note.${note}`, { detail: dto.autopilot?.detail ?? '' })}
             </p>
           )}
+          {dto.publicBacklog && (
+            <p className="mt-3 rounded border border-warn/50 bg-warn/10 px-3 py-2 text-[12.5px] text-warn">
+              {t('gw.note.backlog', {
+                count: dto.publicBacklog.count,
+                detail: dto.publicBacklog.failure ?? '',
+              })}
+            </p>
+          )}
         </Panel>
       )}
 

@@ -443,6 +443,19 @@ export const giveawayPublications = sqliteTable(
   (t) => [uniqueIndex('giveaway_publications_kind_uq').on(t.drawId, t.kind)],
 );
 
+/**
+ * QR-045 review H2: the one public-repository destination of a draw, pinned
+ * BEFORE the first external publication attempt. Append-only (triggers).
+ */
+export const giveawayPublicationDestinations = sqliteTable('giveaway_publication_destinations', {
+  drawId: text('draw_id').primaryKey(),
+  repoId: integer('repo_id').notNull(),
+  fullName: text('full_name').notNull(),
+  branch: text('branch').notNull(),
+  pinnedAt: integer('pinned_at').notNull(),
+  actor: text('actor').notNull(),
+});
+
 /** The single official outcome of a draw. Written once, before any graphics run. */
 export const giveawayDraws = sqliteTable(
   'giveaway_draws',
