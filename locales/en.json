@@ -341,7 +341,13 @@
     },
     "overlayRotate": "Create a new key for the OBS overlays? The current URLs stop working and you must paste the new ones into every OBS source.",
     "raceSeekReveal": "This is the FIRST broadcast of the OFFICIAL race. Jumping to the end reveals the winner on air without the race. It will be recorded in the audit log. Continue?",
-    "giveawayCancelFailure": "Publicly cancel the draw under the failure policy? Reason: “{{note}}”. The seed will be revealed in a cancellation record that you must publish in chat, Discord and GitHub. There is no redraw with another round or seed; all tickets move to the next season."
+    "giveawayCancelFailure": "Publicly cancel the draw under the failure policy? Reason: “{{note}}”. The seed will be revealed in a cancellation record that you must publish in chat, Discord and GitHub. There is no redraw with another round or seed; all tickets move to the next season.",
+    "giveawayRevealWinner": "Mark the winner as already announced on stream? Use it only if the winner was already shown (e.g. the app closed during the race). Prize delivery will open.",
+    "giveawayPrize": {
+      "contacted": "Mark that you have contacted the winner?",
+      "delivered": "Mark the prize as DELIVERED? The season will be completed and this cannot be changed.",
+      "forfeited": "Mark the prize as NOT CLAIMED? There is no redraw: the season will be completed and this cannot be changed."
+    }
   },
   "giveaway": {
     "title": "Monthly giveaway",
@@ -406,7 +412,25 @@
       "beacon_unavailable": "beacon unavailable for 24 h",
       "publication_missed": "publication not confirmed in time",
       "operator": "cancelled by the organizer"
-    }
+    },
+    "step5": "5 · Prize delivery",
+    "step5Help": "When the race shows the winner, delivery opens. Contact the winner privately and record the outcome. None of this changes the draw result.",
+    "prizeWaitReveal": "It opens on its own when the official race shows the winner. If the app closed during the race or you announced it without a race, confirm it by hand.",
+    "revealWinner": "The winner was already announced",
+    "prizeStatus": "Status",
+    "prizeStates": {
+      "pending": "waiting for contact",
+      "contacted": "winner contacted",
+      "delivered": "delivered",
+      "forfeited": "not claimed"
+    },
+    "prizeDeadline": "Claim deadline: {{at}}",
+    "prizeNote": "Private note (optional; required if not claimed)",
+    "prizeNoteShown": "Note: {{note}}",
+    "prizeNoCodes": "Do not write redemption codes or personal data here: send them to the winner privately.",
+    "prizeContacted": "Winner contacted",
+    "prizeDelivered": "Prize delivered",
+    "prizeForfeited": "Not claimed"
   },
   "race": {
     "title": "Race Director",

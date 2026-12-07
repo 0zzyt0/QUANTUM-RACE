@@ -230,6 +230,12 @@ export const ipcRequests = {
   }),
   'giveaway.finalize': z.object({ seasonId: z.number().int().positive() }),
   // QR-007: public cancellation under the published failure policy.
+  'giveaway.revealWinner': z.object({ seasonId: z.number().int().positive() }),
+  'giveaway.prize': z.object({
+    seasonId: z.number().int().positive(),
+    action: z.enum(['contacted', 'delivered', 'forfeited']),
+    note: z.string().max(500),
+  }),
   'giveaway.cancelForFailure': z.object({
     seasonId: z.number().int().positive(),
     note: z.string().trim().min(3).max(500),
@@ -360,6 +366,15 @@ export interface GiveawayStatusDto {
   } | null;
   /** Which failure-policy cancellation applies right now, if any (QR-007). */
   failure: 'publication_missed' | 'beacon_unavailable' | null;
+  /** QR-009 prize delivery (private; owner only). */
+  prize: {
+    status: 'pending' | 'contacted' | 'delivered' | 'forfeited';
+    prize: string | null;
+    deadlineAt: number;
+    contactedAt: number | null;
+    closedAt: number | null;
+    note: string | null;
+  } | null;
   /** Latest public cancellation record (seed revealed), to publish or re-publish. */
   lastCancellation: {
     seasonId: number;
