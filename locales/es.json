@@ -65,7 +65,8 @@
         "unknown": "Directo: ?",
         "online": "EN DIRECTO",
         "offline": "Offline"
-      }
+      },
+      "eventsShort": "Eventos"
     }
   },
   "dashboard": {

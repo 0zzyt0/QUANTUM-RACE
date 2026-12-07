@@ -19,11 +19,23 @@ function roleTone(r: TwitchRoleDto): Tone {
   return 'off';
 }
 
-function Chip({ tone, text, title }: { tone: Tone; text: string; title?: string }) {
+/** Compact below 2xl (1536 px): dot + short label, full text in the tooltip. */
+function Chip({
+  tone,
+  short,
+  text,
+  title,
+}: {
+  tone: Tone;
+  short: string;
+  text: string;
+  title?: string;
+}) {
   return (
-    <span className="flex items-center gap-1.5" title={title}>
-      <span className={`h-2 w-2 rounded-full ${DOT[tone]}`} />
-      {text}
+    <span className="flex items-center gap-1.5 whitespace-nowrap" title={title ?? text}>
+      <span className={`h-2 w-2 shrink-0 rounded-full ${DOT[tone]}`} />
+      <span className="2xl:hidden">{short}</span>
+      <span className="hidden 2xl:inline">{text}</span>
     </span>
   );
 }
@@ -56,10 +68,12 @@ export function TwitchStatus() {
 
   const role = (r: TwitchRoleDto, name: string) => {
     const state = t(`status.twitch.role.${r.state}`);
+    const text = `${name} ${state}`;
     return {
       tone: data.configError ? ('crit' as Tone) : roleTone(r),
-      text: `${name} ${state}`,
-      title: r.error ? t('status.twitch.errorHint', { code: r.error }) : undefined,
+      short: name,
+      text,
+      title: r.error ? `${text} · ${t('status.twitch.errorHint', { code: r.error })}` : text,
     };
   };
   const ev = data.events;
@@ -74,17 +88,26 @@ export function TwitchStatus() {
   const live: Tone = ev.stream === 'online' ? 'ok' : 'off';
 
   return (
-    <span className="flex items-center gap-4" aria-label={t('status.twitch.label')}>
+    <span className="flex items-center gap-3 2xl:gap-4" aria-label={t('status.twitch.label')}>
       <Radio size={15} className="text-ink-faint" />
       <Chip {...role(data.broadcaster, data.broadcaster.login ?? data.channel)} />
       <Chip {...role(data.bot, t('status.twitch.bot'))} />
       <Chip
         tone={evTone}
+        short={t('status.twitch.eventsShort')}
         text={t(`status.twitch.events.${ev.state}`)}
-        title={ev.error ? t('status.twitch.errorHint', { code: ev.error }) : undefined}
+        title={
+          ev.error
+            ? `${t(`status.twitch.events.${ev.state}`)} · ${t('status.twitch.errorHint', { code: ev.error })}`
+            : undefined
+        }
       />
       {ev.state === 'connected' && (
-        <Chip tone={live} text={t(`status.twitch.stream.${ev.stream}`)} />
+        <Chip
+          tone={live}
+          short={t(`status.twitch.stream.${ev.stream}`)}
+          text={t(`status.twitch.stream.${ev.stream}`)}
+        />
       )}
     </span>
   );

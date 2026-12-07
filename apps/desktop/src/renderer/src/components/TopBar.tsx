@@ -12,8 +12,10 @@ export function TopBar() {
 
   return (
     <header className="relative z-10 flex h-[72px] shrink-0 items-center gap-6 border-b border-cyan/10 px-8">
-      <h1 className="qr-title text-[18px] font-bold text-ink">{t(`nav.${route}`)}</h1>
-      <div className="ml-auto flex items-center gap-5 text-[12.5px] text-ink-dim">
+      <h1 className="qr-title min-w-0 truncate text-[18px] font-bold text-ink">
+        {t(`nav.${route}`)}
+      </h1>
+      <div className="ml-auto flex shrink-0 items-center gap-5 whitespace-nowrap text-[12.5px] text-ink-dim">
         <TwitchStatus />
         <span className="flex items-center gap-2">
           <span

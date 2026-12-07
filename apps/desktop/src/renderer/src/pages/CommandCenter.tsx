@@ -7,7 +7,7 @@ import { DemoPanel } from '../components/DemoPanel';
 import { EarningControls } from '../components/EarningControls';
 import { useApi } from '../lib/useApi';
 import { countdown, dateTime, num, pct, TIMEZONE } from '../lib/format';
-import type { DashboardDto } from '../../../shared/ipc';
+import type { DashboardDto, OverlayInfoDto, TwitchInfoDto } from '../../../shared/ipc';
 
 function useNow(intervalMs = 30_000) {
   const [now, setNow] = useState(() => Date.now());
@@ -35,6 +35,8 @@ function HealthRow({ label, state, text }: { label: string; state: HealthState; 
 export function CommandCenter() {
   const { t } = useTranslation();
   // Live dashboard: refresh every 10 s.
+  const { data: twitchInfo } = useApi<TwitchInfoDto>('twitch.info', {}, { pollMs: 5000 });
+  const { data: overlayInfo } = useApi<OverlayInfoDto>('overlay.info', {}, { pollMs: 10_000 });
   const { data } = useApi<DashboardDto>('dashboard.get', {}, { pollMs: 10_000 });
   const now = useNow();
 
@@ -157,13 +159,23 @@ export function CommandCenter() {
           />
           <HealthRow
             label={t('dashboard.healthTwitch')}
-            state="idle"
-            text={t('dashboard.notConnected')}
+            state={
+              twitchInfo?.events.state === 'connected'
+                ? 'ok'
+                : twitchInfo?.events.state === 'error'
+                  ? 'bad'
+                  : 'idle'
+            }
+            text={t(`status.twitch.events.${twitchInfo?.events.state ?? 'off'}`)}
           />
           <HealthRow
             label={t('dashboard.healthOverlay')}
-            state="idle"
-            text={t('dashboard.notConfigured')}
+            state={overlayInfo?.running ? 'ok' : overlayInfo?.error ? 'bad' : 'idle'}
+            text={
+              overlayInfo?.running
+                ? t('overlays.running', { url: overlayInfo.baseUrl })
+                : t('overlays.stopped')
+            }
           />
         </ul>
       </Panel>

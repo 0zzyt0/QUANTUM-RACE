@@ -65,7 +65,8 @@
         "unknown": "Live: ?",
         "online": "LIVE",
         "offline": "Offline"
-      }
+      },
+      "eventsShort": "Events"
     }
   },
   "dashboard": {
