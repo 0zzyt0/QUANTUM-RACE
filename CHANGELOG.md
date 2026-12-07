@@ -4,6 +4,21 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added — 2026-12-07 (QR-043)
+
+- **Simpler monthly giveaway.** Open it with a name, a prize, an optional image of the prize and two dates on a calendar.
+- **The technical steps run on their own:**
+  - the draw commitment is created when the giveaway opens;
+  - 0zzy_bot posts it in Twitch chat;
+  - entries close at the chosen time and the bot posts the frozen list's fingerprint;
+  - the owner then presses «Lanzar sorteo».
+- **Clear warnings.** If a step cannot happen in time, the page says so and the draw has to be cancelled publicly. There is never a hidden second draw.
+- **Participant list.** It can be searched and exported, and shows only Twitch names and tickets.
+- **OBS source «Anuncio del sorteo».** It shows a card with the prize image, the dates, a countdown and the totals.
+  - Its design (layout, colors, fonts, sizes) is customisable.
+  - It can be shown or hidden from the app and saved as a PNG.
+- **Older steps still available.** The previous technical page stays under «Detalles técnicos». See ADR-0017; it needs review before an official draw.
+
 ### Added — 2026-12-07 (QR-042)
 
 - **OBS source "Cara o Cruz".** The Heads or Tails source shows:

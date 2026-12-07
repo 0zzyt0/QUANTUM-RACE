@@ -93,3 +93,62 @@ export function localMonthBounds(
   const end = zonedTimeToUtc(ny, nm, 1, 0, 0, timeZone);
   return { start, end, year: p.year, month: p.month };
 }
+
+/**
+ * QR-043: strict "YYYY-MM-DDTHH:mm" wall-clock time in `timeZone` → UTC ms.
+ * Refuses malformed input, times that do not exist (spring-forward gap) and
+ * times that happen twice (fall-back overlap), so a calendar choice always
+ * names exactly one instant.
+ */
+export type ZonedParse =
+  { ok: true; utc: number } | { ok: false; reason: 'format' | 'nonexistent' | 'ambiguous' };
+
+export function parseZonedLocal(value: string, timeZone: string): ZonedParse {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
+  if (!m) return { ok: false, reason: 'format' };
+  const [year, month, day, hour, minute] = m.slice(1).map(Number) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59) {
+    return { ok: false, reason: 'format' };
+  }
+  const real = new Date(Date.UTC(year, month - 1, day));
+  if (real.getUTCMonth() !== month - 1 || real.getUTCDate() !== day) {
+    return { ok: false, reason: 'format' };
+  }
+  const utc = zonedTimeToUtc(year, month, day, hour, minute, timeZone);
+  const back = localParts(utc, timeZone);
+  if (
+    back.year !== year ||
+    back.month !== month ||
+    back.day !== day ||
+    back.hour !== hour ||
+    back.minute !== minute
+  ) {
+    return { ok: false, reason: 'nonexistent' };
+  }
+  for (const shift of [-3_600_000, 3_600_000]) {
+    const p = localParts(utc + shift, timeZone);
+    if (
+      p.year === year &&
+      p.month === month &&
+      p.day === day &&
+      p.hour === hour &&
+      p.minute === minute
+    ) {
+      return { ok: false, reason: 'ambiguous' };
+    }
+  }
+  return { ok: true, utc };
+}
+
+/** "YYYY-MM-DDTHH:mm" of an instant in `timeZone` (for calendar inputs). */
+export function formatZonedLocal(utcMs: number, timeZone: string): string {
+  const p = localParts(utcMs, timeZone);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${p.year}-${two(p.month)}-${two(p.day)}T${two(p.hour)}:${two(p.minute)}`;
+}

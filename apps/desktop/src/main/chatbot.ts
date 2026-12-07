@@ -5,7 +5,12 @@ import {
   parseCommand,
   type ParsedCommand,
 } from '@quantum-race/chat-commands';
-import { sendChatMessage, type ChatSendOutcome } from '@quantum-race/twitch-sdk';
+import {
+  sendChatMessage,
+  sendChatMessageDetailed,
+  type ChatSendOutcome,
+  type ChatSendResult,
+} from '@quantum-race/twitch-sdk';
 import type { TwitchNotice } from './twitch-events.js';
 import type { FeedContext } from './twitch-feed.js';
 import type { ChatInput, ChatReply } from './chat.js';
@@ -31,8 +36,16 @@ export interface ChatBotDeps {
     message: string,
     replyTo: string | undefined,
   ) => Promise<ChatSendOutcome>;
+  /** Send returning Twitch's message id (QR-043 publications). */
+  sendDetailed?: (ctx: FeedContext, message: string) => Promise<ChatSendResult>;
   now?: () => number;
+  /** Wall clock for publication times. */
+  wall?: () => number;
 }
+
+export type PublishResult =
+  | { ok: true; ref: string; at: number }
+  | { ok: false; reason: ChatSendOutcome | 'no_bot' | 'busy' };
 
 export interface ChatBotStats {
   commands: number;
@@ -115,6 +128,44 @@ export class ChatBot {
     if (expected !== undefined && scope !== expected) return;
     if (this.deps.production() && this.deps.context() && scope) {
       this.outbox.push({ text, priority: 'announce', scope }, 60_000);
+    }
+  }
+
+  /**
+   * QR-043: post a giveaway publication NOW and return its evidence reference
+   * (`twitch-chat:<channel>:<message id>`) with the time Twitch acknowledged it.
+   * Only in production with the bot connected, and only if the scope did not
+   * change while sending.
+   */
+  async publish(text: string): Promise<PublishResult> {
+    const ctx = this.deps.context();
+    const scope = this.deps.scope();
+    if (!ctx || !scope || !this.deps.production()) return { ok: false, reason: 'no_bot' };
+    if (this.sending) return { ok: false, reason: 'busy' };
+    this.sending = true;
+    try {
+      const send =
+        this.deps.sendDetailed ??
+        ((c: FeedContext, message: string) =>
+          sendChatMessageDetailed(c.clientId, c.token(), {
+            broadcasterId: c.channelId,
+            senderId: c.userId,
+            message,
+          }));
+      let res: ChatSendResult;
+      try {
+        res = await send(ctx, text);
+      } catch {
+        res = { outcome: 'error' };
+      }
+      const at = (this.deps.wall ?? Date.now)();
+      this.stat.lastSend = res.outcome;
+      if (res.outcome !== 'sent') return { ok: false, reason: res.outcome };
+      if (!res.messageId || this.deps.scope() !== scope) return { ok: false, reason: 'error' };
+      this.stat.replies++;
+      return { ok: true, ref: `twitch-chat:${ctx.channelId}:${res.messageId}`, at };
+    } finally {
+      this.sending = false;
     }
   }
 

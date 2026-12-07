@@ -6,6 +6,7 @@ import { readParams } from './params';
 import { RaceOverlay } from './RaceOverlay';
 import { HudOverlay } from './HudOverlay';
 import { CoinOverlay } from './CoinOverlay';
+import { BannerOverlay } from './BannerOverlay';
 
 const params = readParams(window.location);
 initI18n(params.lang);
@@ -13,6 +14,7 @@ initI18n(params.lang);
 function App() {
   if (!params.view || !params.token) return null;
   if (params.view === 'coin') return <CoinOverlay params={params} />;
+  if (params.view === 'banner') return <BannerOverlay params={params} />;
   return params.view === 'race' ? (
     <RaceOverlay params={params} />
   ) : (

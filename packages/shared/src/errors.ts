@@ -24,7 +24,10 @@ export type DomainErrorCode =
   | 'EARNING_PAUSED'
   | 'RACE_NOT_READY'
   | 'DRAW_WINDOW_EXPIRED'
-  | 'COIN_PRESENTING';
+  | 'COIN_PRESENTING'
+  | 'IMAGE_REJECTED'
+  | 'INVALID_DATE'
+  | 'GIVEAWAY_RUNNING';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;

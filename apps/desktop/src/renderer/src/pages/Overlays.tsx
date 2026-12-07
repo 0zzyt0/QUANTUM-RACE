@@ -5,9 +5,18 @@ import { ALL_HUD_PARTS, type HudPart } from '@quantum-race/ui';
 import { Panel } from '../components/Panel';
 import { api, ApiError } from '../lib/api';
 import { useUi } from '../lib/store';
-import type { OverlayInfoDto } from '../../../shared/ipc';
+import type { OverlayInfoDto, SimpleGiveawayDto } from '../../../shared/ipc';
 
-const VIEWS = ['race', 'standings', 'countdown', 'winner', 'alerts', 'prize', 'coin'] as const;
+const VIEWS = [
+  'race',
+  'standings',
+  'countdown',
+  'winner',
+  'alerts',
+  'prize',
+  'coin',
+  'banner',
+] as const;
 type View = (typeof VIEWS)[number];
 
 interface Options {
@@ -43,11 +52,18 @@ const PRESETS: Record<string, { size: string; options: Partial<Options> }> = {
 function buildUrl(info: OverlayInfoDto, view: View, o: Options): string {
   // Each kind of source gets only its own key: a HUD key cannot open the race scope.
   const q = new URLSearchParams({
-    token: view === 'race' ? info.raceToken : view === 'coin' ? info.coinToken : info.hudToken,
+    token:
+      view === 'race'
+        ? info.raceToken
+        : view === 'coin'
+          ? info.coinToken
+          : view === 'banner'
+            ? info.bannerToken
+            : info.hudToken,
     lang: o.lang,
   });
-  // QR-042: the coin source has its own fixed 1920×1080 composition.
-  if (view === 'coin') return `${info.baseUrl}/overlay/coin?${q}`;
+  // QR-042/043: the coin and banner sources have their own fixed 1920×1080 composition.
+  if (view === 'coin' || view === 'banner') return `${info.baseUrl}/overlay/${view}?${q}`;
   if (o.layout !== 'auto') q.set('layout', o.layout);
   if (view === 'race') {
     if (o.transparent) q.set('transparent', '1');
@@ -64,6 +80,7 @@ export function Overlays() {
   const { t, i18n } = useTranslation();
   const toast = useUi((s) => s.toast);
   const [info, setInfo] = useState<OverlayInfoDto | null>(null);
+  const [giveaway, setGiveaway] = useState<SimpleGiveawayDto | null>(null);
   const [reveal, setReveal] = useState(false);
   const [preset, setPreset] = useState('p1080');
   const [o, setO] = useState<Options>({
@@ -77,7 +94,12 @@ export function Overlays() {
   });
 
   useEffect(() => {
-    const load = () => void api<OverlayInfoDto>('overlay.info', {}).then(setInfo);
+    const load = () => {
+      void api<OverlayInfoDto>('overlay.info', {}).then(setInfo);
+      void api<SimpleGiveawayDto>('giveaway.simple', {})
+        .then(setGiveaway)
+        .catch(() => setGiveaway(null));
+    };
     load();
     // Refresh the connected-source status (QR-042) while the page is open.
     const id = setInterval(load, 3000);
@@ -113,11 +135,27 @@ export function Overlays() {
       : url
           .replace(info.raceToken, '•'.repeat(10))
           .replace(info.hudToken, '•'.repeat(10))
-          .replace(info.coinToken, '•'.repeat(10));
+          .replace(info.coinToken, '•'.repeat(10))
+          .replace(info.bannerToken, '•'.repeat(10));
 
-  const preview = async () => {
+  const toggleBanner = async () => {
+    if (!giveaway?.seasonId) return;
     try {
-      await api('overlay.preview', { view: 'coin', lang: o.lang });
+      setGiveaway(
+        await api<SimpleGiveawayDto>('giveaway.banner', {
+          seasonId: giveaway.seasonId,
+          visible: !giveaway.bannerVisible,
+        }),
+      );
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : 'INTERNAL';
+      toast('error', t(`errors.${code}`, { defaultValue: code }));
+    }
+  };
+
+  const preview = async (view: 'coin' | 'banner') => {
+    try {
+      await api('overlay.preview', { view, lang: o.lang });
     } catch (e) {
       const code = e instanceof ApiError ? e.code : 'INTERNAL';
       toast('error', t(`errors.${code}`, { defaultValue: code }));
@@ -177,14 +215,35 @@ export function Overlays() {
                         {t('overlays.coinClients', { count: info.coinClients })}
                       </div>
                     )}
+                    {view === 'banner' && info && (
+                      <div className="mt-0.5 text-[11.5px] text-ink-faint">
+                        <span className={info.bannerClients > 0 ? 'text-ok' : ''}>
+                          {t('overlays.coinClients', { count: info.bannerClients })}
+                        </span>
+                        {' · '}
+                        {giveaway?.seasonId
+                          ? t(
+                              giveaway.bannerVisible
+                                ? 'overlays.bannerShown'
+                                : 'overlays.bannerHidden',
+                            )
+                          : t('overlays.bannerNone')}
+                      </div>
+                    )}
                   </div>
                   <div className="flex gap-1.5">
-                    {view === 'coin' && (
+                    {view === 'banner' && giveaway?.seasonId && (
+                      <button type="button" className="qr-btn" onClick={() => void toggleBanner()}>
+                        {giveaway.bannerVisible ? <EyeOff size={14} /> : <Eye size={14} />}{' '}
+                        {t(giveaway.bannerVisible ? 'overlays.bannerHide' : 'overlays.bannerShow')}
+                      </button>
+                    )}
+                    {(view === 'coin' || view === 'banner') && (
                       <button
                         type="button"
                         className="qr-btn"
                         disabled={!info?.running}
-                        onClick={() => void preview()}
+                        onClick={() => void preview(view)}
                       >
                         <MonitorPlay size={14} /> {t('overlays.preview')}
                       </button>

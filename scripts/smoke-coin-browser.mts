@@ -7,11 +7,15 @@
 // Needs a display (xvfb-run -a on Linux CI). Run after `pnpm build`.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { deflateSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
+import { DEFAULT_BANNER_TEMPLATE } from '@quantum-race/shared';
 import {
+  BannerHub,
   COIN_SPIN_MS,
   CoinHub,
   SessionHub,
@@ -35,11 +39,49 @@ const tokens = {
   race: 'r'.repeat(24) + '-race-token-for-smoke-0001',
   hud: 'h'.repeat(24) + '-hud-token-for-smoke-00001',
   coin: 'c'.repeat(24) + '-coin-token-for-smoke-0001',
+  banner: 'b'.repeat(24) + '-banner-token-for-smoke-01',
 };
 const coin = new CoinHub();
+// QR-043: the giveaway banner with a real (tiny) managed PNG.
+const work0 = mkdtempSync(join(tmpdir(), 'qr-banner-img-'));
+const png16 = (() => {
+  const raw = Buffer.alloc((16 * 3 + 1) * 16, 0x80);
+  for (let y = 0; y < 16; y++) raw[y * 49] = 0;
+  const crc = (b: Buffer) => {
+    let c = ~0;
+    for (const v of b) {
+      c ^= v;
+      for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+    }
+    return ~c >>> 0;
+  };
+  const chunk = (t: string, d: Buffer) => {
+    const l = Buffer.alloc(4);
+    l.writeUInt32BE(d.length);
+    const td = Buffer.concat([Buffer.from(t, 'latin1'), d]);
+    const c = Buffer.alloc(4);
+    c.writeUInt32BE(crc(td));
+    return Buffer.concat([l, td, c]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(16, 0);
+  ihdr.writeUInt32BE(16, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+})();
+const imageId = createHash('sha256').update(png16).digest('hex') + '.png';
+writeFileSync(join(work0, imageId), png16);
+const banner = new BannerHub((id) => (id === imageId ? join(work0, id) : null));
 let server = await startOverlayServer({
   hub: new SessionHub(),
   coin,
+  banner,
   tokens,
   staticDir: dist,
   port: 0,
@@ -76,7 +118,14 @@ const electron = join(
   process.platform === 'win32' ? 'electron.cmd' : 'electron',
 );
 const child = spawn(electron, [work, '--no-sandbox', `--remote-debugging-port=${debugPort}`], {
-  env: { ...process.env, QR_URLS: JSON.stringify([base, `${base}&motion=reduced`]) },
+  env: {
+    ...process.env,
+    QR_URLS: JSON.stringify([
+      base,
+      `${base}&motion=reduced`,
+      `http://127.0.0.1:${port}/overlay/banner?lang=es&token=${encodeURIComponent(tokens.banner)}`,
+    ]),
+  },
   shell: process.platform === 'win32',
 });
 let log = '';
@@ -86,7 +135,7 @@ child.stderr.on('data', (d) => (log += d));
 interface Page {
   eval<T>(expr: string): Promise<T>;
 }
-async function pages(): Promise<{ full: Page; reduced: Page }> {
+async function pages(): Promise<{ full: Page; reduced: Page; bannerView: Page }> {
   for (let i = 0; i < 40; i++) {
     try {
       const list = (await (await fetch(`http://127.0.0.1:${debugPort}/json`)).json()) as Array<{
@@ -95,7 +144,8 @@ async function pages(): Promise<{ full: Page; reduced: Page }> {
         webSocketDebuggerUrl: string;
       }>;
       const p = list.filter((x) => x.type === 'page' && x.url.includes('/overlay/coin'));
-      if (p.length === 2) {
+      const bannerPage = list.find((x) => x.type === 'page' && x.url.includes('/overlay/banner'));
+      if (p.length === 2 && bannerPage) {
         const open = async (u: string): Promise<Page> => {
           const ws = new WebSocket(u);
           await new Promise((r) => ws.once('open', r));
@@ -131,6 +181,7 @@ async function pages(): Promise<{ full: Page; reduced: Page }> {
         return {
           full: await open(full.webSocketDebuggerUrl),
           reduced: await open(reduced.webSocketDebuggerUrl),
+          bannerView: await open(bannerPage.webSocketDebuggerUrl),
         };
       }
     } catch {
@@ -148,7 +199,7 @@ const transform = (p: Page) =>
 const bodyBg = (p: Page) => p.eval<string>(`getComputedStyle(document.body).backgroundColor`);
 
 try {
-  const { full, reduced } = await pages();
+  const { full, reduced, bannerView } = await pages();
   await sleep(2000);
   // Idle: nothing painted, transparent page.
   check(!(await stage(full)), 'idle should render nothing');
@@ -195,16 +246,57 @@ try {
   check(t2.includes('23 espectadores'), 'result should show the credited viewers');
   check(/rotateY\((5040|0)deg\)/.test(await transform(full)), 'the coin should land on heads');
 
+  // QR-043 banner: hidden → nothing; shown → card with prize and the served image.
+  const bannerShown = () =>
+    bannerView.eval<boolean>(`!!document.querySelector('[data-testid="giveaway-banner"]')`);
+  check(!(await bannerShown()), 'no giveaway: the banner source must be empty');
+  const bannerState = {
+    visible: true,
+    mode: 'demo' as const,
+    phase: 'open' as const,
+    name: 'Sorteo de prueba',
+    prize: 'Aurora MR',
+    timezone: 'Europe/Madrid',
+    cutoffAt: Date.now() + 3_600_000,
+    drawAt: Date.now() + 4_000_000,
+    participants: 3,
+    totalTickets: '76',
+    imageId,
+    template: DEFAULT_BANNER_TEMPLATE,
+  };
+  banner.update(bannerState);
+  await sleep(1500);
+  const bt = await bannerView.eval<string>(`document.body.innerText`);
+  check(await bannerShown(), 'a visible banner must render');
+  check(bt.includes('Aurora MR') && bt.includes('Sorteo de prueba'), 'banner text missing');
+  check(
+    await bannerView.eval<boolean>(
+      `[...document.images].some((i) => i.complete && i.naturalWidth === 16)`,
+    ),
+    'the banner image must load from the overlay server',
+  );
+  banner.update({ ...bannerState, visible: false });
+  await sleep(800);
+  check(!(await bannerShown()), 'a hidden banner must disappear');
+  banner.update(bannerState);
+  await sleep(800);
+
   // O1: the app closes during the result: the source goes blank within a few seconds.
   clearInterval(tick);
   await server.close();
   await sleep(4500);
   check(!(await stage(full)), 'a closed app must blank the source (review O1)');
+  check(!(await bannerShown()), 'a closed app must blank the banner source');
   // A new app instance with another key: the old URL never shows anything again.
   server = await startOverlayServer({
     hub: new SessionHub(),
     coin,
-    tokens: { ...tokens, coin: 'k'.repeat(24) + '-rotated-coin-token-000001' },
+    banner,
+    tokens: {
+      ...tokens,
+      coin: 'k'.repeat(24) + '-rotated-coin-token-000001',
+      banner: 'z'.repeat(24) + '-rotated-banner-token-0001',
+    },
     staticDir: dist,
     port,
   });
@@ -219,11 +311,12 @@ try {
   await server.close().catch(() => undefined);
   await sleep(500);
   rmSync(work, { recursive: true, force: true });
+  rmSync(work0, { recursive: true, force: true });
 }
 if (failures.length > 0) {
   console.error(`Coin browser smoke test FAILED:\n- ${failures.join('\n- ')}`);
   process.exit(1);
 }
 console.log(
-  'Coin browser smoke test passed (built bundle: idle, voting, spin, reduced motion, result, disconnect, key rotation)',
+  'Coin + banner browser smoke test passed (built bundle: idle, voting, spin, reduced motion, result, banner show/hide/image, disconnect, key rotation)',
 );

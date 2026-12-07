@@ -4,17 +4,27 @@ import {
   BrowserWindow,
   dialog,
   ipcMain,
+  nativeImage,
   safeStorage,
   session,
   shell,
   type IpcMainInvokeEvent,
 } from 'electron';
-import type { SeedVault } from '@quantum-race/giveaway-engine';
+import { getChatPublications, type SeedVault } from '@quantum-race/giveaway-engine';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { ZodError } from 'zod';
-import { DomainError, isDomainError, type DataEnvironment } from '@quantum-race/shared';
+import {
+  BANNER_IMAGE_ID_RE,
+  DomainError,
+  formatZonedLocal,
+  isDomainError,
+  parseZonedLocal,
+  zonedTimeToUtc,
+  type DataEnvironment,
+} from '@quantum-race/shared';
 import {
   openDatabase,
   getActiveConfig,
@@ -32,7 +42,10 @@ import {
   type IpcMethod,
   type IpcResult,
   type NovaSettingsDto,
+  type SimpleGiveawayDto,
 } from '../shared/ipc.js';
+import * as simple from './simple-giveaway.js';
+import { ImageRejected, MAX_IMAGE_BYTES, STORED_MAX_WIDTH, inspectImage } from './banner-image.js';
 import {
   PLANNED_CONFIRMATION,
   SENSITIVE_METHODS,
@@ -220,6 +233,8 @@ async function openMode(mode: DataEnvironment): Promise<void> {
   presence.reset();
   coinChatPending = null;
   overlayRuntime?.coin.update(null);
+  overlayRuntime?.banner.update(null);
+  autopilotReport = null;
   current?.close();
   current = null;
   mkdirSync(dataDir, { recursive: true });
@@ -357,6 +372,21 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
     }
     case 'giveaway.cancelForFailure':
       return tr('confirm.giveawayCancelFailure', { note: String(p.note) });
+    case 'giveaway.openSimple': {
+      const tz = getActiveConfig(db(), Date.now()).timezone;
+      const cutoff = parseLocal(String(p.cutoffLocal), 'cutoff', tz);
+      const draw = parseLocal(String(p.drawLocal), 'draw', tz);
+      simple.validateDates(Date.now(), cutoff, draw);
+      return tr('confirm.giveawayOpenSimple', {
+        name: String(p.name),
+        prize: String(p.prize),
+        cutoff: formatWhen(cutoff, tz),
+        draw: formatWhen(draw, tz),
+        mode: tr(`status.mode.${current?.environment === 'demo' ? 'demo' : 'production'}`),
+      });
+    }
+    case 'giveaway.launch':
+      return tr('confirm.giveawayLaunch');
     default:
       return tr('confirm.title');
   }
@@ -484,6 +514,103 @@ const handlers: { [M in IpcMethod]: Handler } = {
     svc.giveawayOps.prize(db(), p, Date.now()),
   'giveaway.cancelForFailure': (p: { seasonId: number; note: string }) =>
     svc.giveawayOps.cancelForFailure(db(), vault, p.seasonId, p.note, Date.now()),
+  // ---- QR-043 simplified giveaway
+  'giveaway.simple': () => simpleView(),
+  'giveaway.pickImage': () => importPrizeImage(),
+  'giveaway.image': (p: { id: string }) => ({ dataUrl: imageDataUrl(p.id) }),
+  'giveaway.openSimple': (p: {
+    name: string;
+    prize: string;
+    cutoffLocal: string;
+    drawLocal: string;
+    template: simple.SimpleRecord['template'];
+    imageId: string | null;
+  }) => {
+    const d = db();
+    const now = Date.now();
+    const tz = getActiveConfig(d, now).timezone;
+    let image: simple.SimpleImage | null = null;
+    if (p.imageId) {
+      const file = assetPath(p.imageId);
+      if (!file) throw imageError('missing');
+      const size = nativeImage.createFromPath(file).getSize();
+      image = { id: p.imageId, width: size.width, height: size.height };
+    }
+    simple.openSimpleGiveaway(
+      d,
+      vault,
+      {
+        name: p.name,
+        prize: p.prize,
+        cutoffAt: parseLocal(p.cutoffLocal, 'cutoff', tz),
+        drawAt: parseLocal(p.drawLocal, 'draw', tz),
+        template: p.template,
+        image,
+      },
+      now,
+    );
+    pushBanner();
+    void runAutopilot(); // publish the commitment right away
+    return simpleView();
+  },
+  'giveaway.banner': (p: {
+    seasonId: number;
+    template?: simple.SimpleRecord['template'];
+    visible?: boolean;
+  }) => {
+    simple.updateBanner(
+      db(),
+      p.seasonId,
+      {
+        ...(p.template ? { template: p.template } : {}),
+        ...(p.visible !== undefined ? { visible: p.visible } : {}),
+      },
+      Date.now(),
+    );
+    pushBanner();
+    return simpleView();
+  },
+  'giveaway.roster': (p: { seasonId: number }) => simple.roster(db(), p.seasonId, Date.now()),
+  'giveaway.exportRoster': async (p: { seasonId: number }) => {
+    const csv = simple.rosterCsv(simple.roster(db(), p.seasonId, Date.now()));
+    const opts: Electron.SaveDialogOptions = {
+      title: tr('giveawaySimple.exportRoster'),
+      defaultPath: `participantes-${p.seasonId}.csv`,
+      filters: [{ name: 'CSV', extensions: ['csv'] }],
+    };
+    const r = mainWindow
+      ? await dialog.showSaveDialog(mainWindow, opts)
+      : await dialog.showSaveDialog(opts);
+    if (r.canceled || !r.filePath) return { saved: false };
+    writeFileSync(r.filePath, '\ufeff' + csv, 'utf8');
+    return { saved: true };
+  },
+  'giveaway.exportBanner': () => exportBannerPng(),
+  'giveaway.launch': async (p: { seasonId: number; hideBanner: boolean }) => {
+    if (launching) throw new DomainError('CONFLICT', 'launch already in progress');
+    const d = db();
+    if (simple.latestSimpleSeasonId(d) !== p.seasonId) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'not the current giveaway');
+    }
+    launching = true;
+    try {
+      // Same verified, idempotent finalisation as before: never a second draw.
+      await svc.giveawayOps.finalize(d, vault, p.seasonId, Date.now);
+      if (p.hideBanner) simple.updateBanner(d, p.seasonId, { visible: false }, Date.now());
+      pushBanner();
+      // The existing official race (Race Director, OBS, NOVA) from the stored result.
+      await (handlers['race.load'] as (r: svc.RaceLoadRequest) => unknown)({
+        kind: 'official',
+        durationMs: 100_000,
+      });
+      await (handlers['race.control'] as (r: { action: 'play' }) => Promise<unknown>)({
+        action: 'play',
+      });
+      return simpleView();
+    } finally {
+      launching = false;
+    }
+  },
   'tickets.standings': (p: { seasonId?: number }) => svc.getStandings(db(), p.seasonId),
   'tickets.adjust': (p: { userId: number; amount: number; reason: string }) =>
     svc.manualTicketAdjust(db(), p, Date.now()),
@@ -542,7 +669,8 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'race.session': () => overlay().hub.trustedSnapshot(),
   'overlay.info': () => overlay().info(),
   'overlay.rotateToken': () => overlay().rotateToken(),
-  'overlay.preview': (p: { view: 'coin'; lang: 'es' | 'en' }) => openOverlayPreview(p.lang),
+  'overlay.preview': (p: { view: 'coin' | 'banner'; lang: 'es' | 'en' }) =>
+    openOverlayPreview(p.view, p.lang),
   'nova.get': () => nova().info(),
   'nova.save': async (p: { settings: NovaSettingsDto }) => {
     // Changing where the pairing key is sent needs a trusted confirmation (QR-038).
@@ -608,6 +736,241 @@ function pushCoinOverlay(): void {
   }
 }
 let coinTickPending = false;
+
+// ---------------------------------------------------------------------------
+// QR-043: simplified giveaway (autopilot, prize image, OBS banner)
+// ---------------------------------------------------------------------------
+
+let autopilotReport: (simple.AutopilotReport & { at: number }) | null = null;
+let autopilotBusy = false;
+let autopilotTimer: ReturnType<typeof setInterval> | null = null;
+let launching = false;
+
+/** Managed images of the OPEN database (demo and production are kept apart). */
+function assetsDir(): string {
+  return join(dataDir, 'giveaway-assets', current?.environment ?? 'production');
+}
+function assetPath(id: string): string | null {
+  if (!BANNER_IMAGE_ID_RE.test(id)) return null;
+  const p = join(assetsDir(), id);
+  return existsSync(p) ? p : null;
+}
+
+function pushBanner(): void {
+  try {
+    overlayRuntime?.banner.update(current ? simple.bannerInput(current.db, Date.now()) : null);
+  } catch {
+    overlayRuntime?.banner.update(null);
+  }
+}
+
+/** One autopilot pass, fenced on the database instance it started with. */
+async function runAutopilot(): Promise<void> {
+  if (autopilotBusy || !current) return;
+  autopilotBusy = true;
+  const dbAt = current;
+  try {
+    const r = await simple.autopilotStep({
+      run: (work) => queue.run(() => (current === dbAt ? work(dbAt.db) : null)),
+      publish: (text) => chatBot.publish(text),
+      vault,
+      now: Date.now,
+    });
+    if (current === dbAt) autopilotReport = { ...r, at: Date.now() };
+  } catch (e) {
+    if (current === dbAt) {
+      autopilotReport = {
+        seasonId: null,
+        note: 'error',
+        detail: isDomainError(e) ? e.code : 'INTERNAL',
+        at: Date.now(),
+      };
+    }
+  } finally {
+    autopilotBusy = false;
+    pushBanner();
+  }
+}
+
+function imageError(reason: string): DomainError {
+  return new DomainError('IMAGE_REJECTED', `image: ${reason}`, { reason });
+}
+
+/** Native picker → checked, decoded and re-encoded copy in the asset store. */
+async function importPrizeImage() {
+  const opts: Electron.OpenDialogOptions = {
+    title: tr('giveawaySimple.pickImage'),
+    properties: ['openFile'],
+    filters: [{ name: 'PNG, JPEG, WebP', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+  };
+  const r = mainWindow
+    ? await dialog.showOpenDialog(mainWindow, opts)
+    : await dialog.showOpenDialog(opts);
+  const file = r.filePaths[0];
+  if (r.canceled || !file) return null;
+  const st = statSync(file);
+  if (!st.isFile() || st.size === 0 || st.size > MAX_IMAGE_BYTES) throw imageError('size');
+  const bytes = readFileSync(file);
+  let head;
+  try {
+    head = inspectImage(bytes);
+  } catch (e) {
+    throw imageError(e instanceof ImageRejected ? e.reason : 'format');
+  }
+  let img = nativeImage.createFromBuffer(bytes);
+  if (img.isEmpty()) throw imageError('format');
+  const size = img.getSize();
+  if (size.width < 16 || size.height < 16) throw imageError('dimensions');
+  if (size.width > STORED_MAX_WIDTH) img = img.resize({ width: STORED_MAX_WIDTH, quality: 'best' });
+  // Re-encode: the stored file is ours (no metadata, no trailing data).
+  const out = head.kind === 'jpg' ? img.toJPEG(90) : img.toPNG();
+  const ext = head.kind === 'jpg' ? 'jpg' : 'png';
+  const id = `${createHash('sha256').update(out).digest('hex')}.${ext}`;
+  mkdirSync(assetsDir(), { recursive: true });
+  writeFileSync(join(assetsDir(), id), out);
+  const final = img.getSize();
+  return {
+    image: { id, width: final.width, height: final.height },
+    dataUrl: imageDataUrl(id),
+  };
+}
+
+function imageDataUrl(id: string): string | null {
+  const p = assetPath(id);
+  if (!p) return null;
+  const type = id.endsWith('.png')
+    ? 'image/png'
+    : id.endsWith('.webp')
+      ? 'image/webp'
+      : 'image/jpeg';
+  return `data:${type};base64,${readFileSync(p).toString('base64')}`;
+}
+
+/** Default calendar values: last day of the month, entries close 20:30, draw 21:00. */
+function suggestDates(now: number, tz: string) {
+  const local = formatZonedLocal(now, tz);
+  let y = Number(local.slice(0, 4));
+  let m = Number(local.slice(5, 7));
+  const make = () => {
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return {
+      cutoff: zonedTimeToUtc(y, m, last, 20, 30, tz),
+      draw: zonedTimeToUtc(y, m, last, 21, 0, tz),
+    };
+  };
+  let d = make();
+  if (d.cutoff - now < 24 * 3_600_000) {
+    m += 1;
+    if (m === 13) {
+      m = 1;
+      y += 1;
+    }
+    d = make();
+  }
+  return { cutoffLocal: formatZonedLocal(d.cutoff, tz), drawLocal: formatZonedLocal(d.draw, tz) };
+}
+
+function simpleView(): SimpleGiveawayDto {
+  const d = db();
+  const now = Date.now();
+  const tz = getActiveConfig(d, now).timezone;
+  const id = simple.latestSimpleSeasonId(d);
+  const rec = id !== null ? simple.getSimple(d, id) : null;
+  const season = id !== null ? svc.giveawayStatus(d, now, id) : null;
+  const other = d.$client
+    .prepare(
+      "SELECT id, name, state FROM giveaway_seasons WHERE state IN ('OPEN','ENTRIES_LOCKED','DRAW_COMMITTED') ORDER BY id DESC LIMIT 1",
+    )
+    .get() as { id: number; name: string; state: string } | undefined;
+  const totals = id !== null ? simple.roster(d, id, now) : null;
+  return {
+    now,
+    mode: current!.environment,
+    timezone: tz,
+    suggest: suggestDates(now, tz),
+    seasonId: id,
+    state: season?.season?.state ?? null,
+    name: season?.season?.name ?? null,
+    prize: season?.season?.prizeSummary ?? null,
+    cutoffAt: season?.season?.closesAt ?? null,
+    drawAt: season?.season?.drawAt ?? null,
+    launchAt: season?.commitment?.roundReleaseUnixMs ?? null,
+    template: rec?.template ?? null,
+    image: rec?.image ?? null,
+    bannerVisible: rec?.bannerVisible ?? false,
+    chat: id !== null ? getChatPublications(d, id) : [],
+    autopilot:
+      autopilotReport && (autopilotReport.seasonId === null || autopilotReport.seasonId === id)
+        ? {
+            note: autopilotReport.note,
+            ...(autopilotReport.detail ? { detail: autopilotReport.detail } : {}),
+            at: autopilotReport.at,
+          }
+        : null,
+    participants: totals?.participants ?? 0,
+    totalDrawTickets: totals?.totalDrawTickets ?? '0',
+    launching,
+    otherActive: other && other.id !== id ? other : null,
+  };
+}
+
+function parseLocal(value: string, field: 'cutoff' | 'draw', tz: string): number {
+  const r = parseZonedLocal(value, tz);
+  if (!r.ok) throw new DomainError('INVALID_DATE', `${field}: ${r.reason}`, { field });
+  return r.utc;
+}
+
+function formatWhen(utc: number, tz: string): string {
+  return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'es-ES', {
+    timeZone: tz,
+    dateStyle: 'full',
+    timeStyle: 'short',
+  }).format(new Date(utc));
+}
+
+async function exportBannerPng(): Promise<{ saved: boolean }> {
+  const info = overlay().info();
+  if (!info.running) throw new DomainError('INVALID_ARGUMENT', 'the overlay server is not running');
+  const url = `${info.baseUrl}/overlay/banner?${new URLSearchParams({
+    token: info.bannerToken,
+    lang,
+    export: '1',
+  })}`;
+  const win = new BrowserWindow({
+    width: 1920,
+    height: 1080,
+    show: false,
+    transparent: true,
+    frame: false,
+    useContentSize: true,
+    webPreferences: {
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      offscreen: true,
+    },
+  });
+  try {
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    win.webContents.on('will-navigate', (e) => e.preventDefault());
+    await win.loadURL(url);
+    await new Promise((r) => setTimeout(r, 1500)); // image + fonts
+    const png = (await win.webContents.capturePage()).toPNG();
+    const opts: Electron.SaveDialogOptions = {
+      title: tr('giveawaySimple.exportBanner'),
+      defaultPath: 'anuncio-sorteo.png',
+      filters: [{ name: 'PNG', extensions: ['png'] }],
+    };
+    const r = mainWindow
+      ? await dialog.showSaveDialog(mainWindow, opts)
+      : await dialog.showSaveDialog(opts);
+    if (r.canceled || !r.filePath) return { saved: false };
+    writeFileSync(r.filePath, png);
+    return { saved: true };
+  } finally {
+    win.destroy();
+  }
+}
 
 async function dispatch(m: IpcMethod, payload: unknown): Promise<unknown> {
   const input = ipcRequests[m].parse(payload ?? {}) as Record<string, unknown>;
@@ -723,11 +1086,11 @@ function createWindow() {
  * Node, no navigation away from the local overlay server.
  */
 let previewWindow: BrowserWindow | null = null;
-function openOverlayPreview(previewLang: 'es' | 'en'): boolean {
+function openOverlayPreview(view: 'coin' | 'banner', previewLang: 'es' | 'en'): boolean {
   const info = overlay().info();
   if (!info.running) throw new DomainError('INVALID_ARGUMENT', 'the overlay server is not running');
-  const url = `${info.baseUrl}/overlay/coin?${new URLSearchParams({
-    token: info.coinToken,
+  const url = `${info.baseUrl}/overlay/${view}?${new URLSearchParams({
+    token: view === 'coin' ? info.coinToken : info.bannerToken,
     lang: previewLang,
   })}`;
   if (previewWindow && !previewWindow.isDestroyed()) previewWindow.close();
@@ -735,7 +1098,7 @@ function openOverlayPreview(previewLang: 'es' | 'en'): boolean {
     width: 960,
     height: 540,
     useContentSize: true,
-    title: tr('overlays.view.coin'),
+    title: tr(`overlays.view.${view}`),
     backgroundColor: '#20262f',
     autoHideMenuBar: true,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
@@ -782,6 +1145,8 @@ app.whenReady().then(async () => {
         revealError = { drawId, at: Date.now() };
       });
   });
+  // QR-043: the banner source may only read managed images of the open database.
+  overlayRuntime.banner.setResolver((id) => assetPath(id));
   await overlayRuntime.start();
   // NOVA listens with the HUD scope only: released, public events (QR-018).
   novaRuntime = new NovaRuntime(
@@ -841,12 +1206,15 @@ app.whenReady().then(async () => {
           }
         }
         pushCoinOverlay();
+        pushBanner();
       })
       .catch(() => console.error('[coin] settlement failed'))
       .finally(() => {
         coinTickPending = false;
       });
   }, 1000);
+  // QR-043: internal giveaway steps (publish, close entries at the cutoff, commit).
+  autopilotTimer = setInterval(() => void runAutopilot(), 3000);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
@@ -859,6 +1227,7 @@ app.on('before-quit', () => {
   presence.stop();
   twitch.stop();
   if (coinTimer) clearInterval(coinTimer);
+  if (autopilotTimer) clearInterval(autopilotTimer);
 });
 
 app.on('window-all-closed', () => {

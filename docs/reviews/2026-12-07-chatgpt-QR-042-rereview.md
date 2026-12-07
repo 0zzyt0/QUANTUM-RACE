@@ -12,6 +12,7 @@ O4 accepted: corrected URL and built browser smoke coverage.
 No gameplay or visual redesign requested.
 
 Residual edge cases to track, not a reason to repeat the owner's basic test:
+
 - T2: contextKey(bot) includes only bot generation, not broadcaster generation.
   A broadcaster disconnect/reconnect of the same identity between bot context
   observations can restore the same bot scope. Include both authorization

@@ -9,6 +9,7 @@ export const VIEWS = [
   'alerts',
   'prize',
   'coin',
+  'banner',
 ] as const;
 export type View = (typeof VIEWS)[number];
 
@@ -26,6 +27,8 @@ export interface OverlayParams {
   labels: boolean;
   /** Coin source (QR-042): `reduced` keeps the timing without rotation. */
   motion: 'auto' | 'reduced' | 'full';
+  /** Banner source (QR-043): render even when hidden, no countdown (PNG export). */
+  exportMode: boolean;
 }
 
 const num = (v: string | null, def: number, min: number, max: number) => {
@@ -62,5 +65,6 @@ export function readParams(loc: Location): OverlayParams {
     labels: q.get('labels') !== '0',
     motion:
       q.get('motion') === 'reduced' ? 'reduced' : q.get('motion') === 'full' ? 'full' : 'auto',
+    exportMode: q.get('export') === '1',
   };
 }

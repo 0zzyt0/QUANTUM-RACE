@@ -42,6 +42,23 @@ export async function sendChatMessage(
   transport: typeof fetch = fetch,
   signal: AbortSignal = AbortSignal.timeout(8000),
 ): Promise<ChatSendOutcome> {
+  return (await sendChatMessageDetailed(clientId, access, input, transport, signal)).outcome;
+}
+
+/** Same as sendChatMessage, plus Twitch's message id when it was sent (QR-043). */
+export interface ChatSendResult {
+  outcome: ChatSendOutcome;
+  messageId?: string;
+}
+
+export async function sendChatMessageDetailed(
+  clientId: string,
+  access: string,
+  input: ChatSendInput,
+  transport: typeof fetch = fetch,
+  signal: AbortSignal = AbortSignal.timeout(8000),
+): Promise<ChatSendResult> {
+  const r = (outcome: ChatSendOutcome): ChatSendResult => ({ outcome });
   const message = chatText(input.message);
   if (
     !/^[a-zA-Z0-9]{10,100}$/.test(clientId) ||
@@ -51,7 +68,7 @@ export async function sendChatMessage(
     (input.replyTo !== undefined && !OPAQUE.test(input.replyTo)) ||
     message.length === 0
   ) {
-    return 'error';
+    return r('error');
   }
   try {
     const response = await transport(URL, {
@@ -70,18 +87,22 @@ export async function sendChatMessage(
         ...(input.replyTo ? { reply_parent_message_id: input.replyTo } : {}),
       }),
     });
-    if (response.status === 429) return drain(response, 'rate_limited');
+    if (response.status === 429) return r(await drain(response, 'rate_limited'));
     if (response.status === 401 || response.status === 403) {
-      return drain(response, 'unauthorized');
+      return r(await drain(response, 'unauthorized'));
     }
-    if (response.status !== 200) return drain(response, 'error');
+    if (response.status !== 200) return r(await drain(response, 'error'));
     const text = await response.text();
-    if (text.length > MAX_BYTES) return 'error';
-    const body = JSON.parse(text) as { data?: Array<{ is_sent?: unknown }> };
+    if (text.length > MAX_BYTES) return r('error');
+    const body = JSON.parse(text) as { data?: Array<{ is_sent?: unknown; message_id?: unknown }> };
     const first = Array.isArray(body.data) ? body.data[0] : undefined;
-    return first?.is_sent === true ? 'sent' : 'dropped';
+    if (first?.is_sent !== true) return r('dropped');
+    const id = first.message_id;
+    return typeof id === 'string' && OPAQUE.test(id)
+      ? { outcome: 'sent', messageId: id }
+      : { outcome: 'sent' };
   } catch {
-    return 'error';
+    return r('error');
   }
 }
 
