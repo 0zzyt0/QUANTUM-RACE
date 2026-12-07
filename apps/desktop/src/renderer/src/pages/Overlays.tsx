@@ -7,7 +7,7 @@ import { api, ApiError } from '../lib/api';
 import { useUi } from '../lib/store';
 import type { OverlayInfoDto } from '../../../shared/ipc';
 
-const VIEWS = ['race', 'standings', 'countdown', 'winner', 'alerts', 'prize'] as const;
+const VIEWS = ['race', 'standings', 'countdown', 'winner', 'alerts', 'prize', 'coin'] as const;
 type View = (typeof VIEWS)[number];
 
 interface Options {
@@ -43,9 +43,11 @@ const PRESETS: Record<string, { size: string; options: Partial<Options> }> = {
 function buildUrl(info: OverlayInfoDto, view: View, o: Options): string {
   // Each kind of source gets only its own key: a HUD key cannot open the race scope.
   const q = new URLSearchParams({
-    token: view === 'race' ? info.raceToken : info.hudToken,
+    token: view === 'race' ? info.raceToken : view === 'coin' ? info.coinToken : info.hudToken,
     lang: o.lang,
   });
+  // QR-042: the coin source has its own fixed 1920×1080 composition.
+  if (view === 'coin') return `${info.baseUrl}/overlay/coin?${q}`;
   if (o.layout !== 'auto') q.set('layout', o.layout);
   if (view === 'race') {
     if (o.transparent) q.set('transparent', '1');
@@ -75,7 +77,11 @@ export function Overlays() {
   });
 
   useEffect(() => {
-    void api<OverlayInfoDto>('overlay.info', {}).then(setInfo);
+    const load = () => void api<OverlayInfoDto>('overlay.info', {}).then(setInfo);
+    load();
+    // Refresh the connected-source status (QR-042) while the page is open.
+    const id = setInterval(load, 3000);
+    return () => clearInterval(id);
   }, []);
 
   const urls = useMemo(
@@ -104,7 +110,19 @@ export function Overlays() {
   const mask = (url: string) =>
     reveal || !info
       ? url
-      : url.replace(info.raceToken, '•'.repeat(10)).replace(info.hudToken, '•'.repeat(10));
+      : url
+          .replace(info.raceToken, '•'.repeat(10))
+          .replace(info.hudToken, '•'.repeat(10))
+          .replace(info.coinToken, '•'.repeat(10));
+
+  const preview = async () => {
+    try {
+      await api('overlay.preview', { view: 'coin', lang: o.lang });
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : 'INTERNAL';
+      toast('error', t(`errors.${code}`, { defaultValue: code }));
+    }
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -152,10 +170,29 @@ export function Overlays() {
                     <div className="text-[11.5px] text-ink-faint">
                       {t(`overlays.viewHelp.${view}`)}
                     </div>
+                    {view === 'coin' && info && (
+                      <div
+                        className={`mt-0.5 text-[11.5px] ${info.coinClients > 0 ? 'text-ok' : 'text-ink-faint'}`}
+                      >
+                        {t('overlays.coinClients', { count: info.coinClients })}
+                      </div>
+                    )}
                   </div>
-                  <button type="button" className="qr-btn" onClick={() => void copy(url)}>
-                    <Copy size={14} /> {t('overlays.copy')}
-                  </button>
+                  <div className="flex gap-1.5">
+                    {view === 'coin' && (
+                      <button
+                        type="button"
+                        className="qr-btn"
+                        disabled={!info?.running}
+                        onClick={() => void preview()}
+                      >
+                        <MonitorPlay size={14} /> {t('overlays.preview')}
+                      </button>
+                    )}
+                    <button type="button" className="qr-btn" onClick={() => void copy(url)}>
+                      <Copy size={14} /> {t('overlays.copy')}
+                    </button>
+                  </div>
                 </div>
                 <div className="qr-num mt-1.5 break-all text-[11px] text-ink-dim">{mask(url)}</div>
               </div>

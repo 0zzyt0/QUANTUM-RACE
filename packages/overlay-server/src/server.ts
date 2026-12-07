@@ -5,6 +5,7 @@ import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
 import type { Scope, SessionHub } from './session.js';
+import type { CoinHub } from './coin.js';
 
 /** Overlay pages served at /overlay/<view>. All are read-only. */
 export const OVERLAY_VIEWS = [
@@ -14,6 +15,8 @@ export const OVERLAY_VIEWS = [
   'winner',
   'alerts',
   'prize',
+  // QR-042: Heads or Tails — sanitized coin aggregates only (own key).
+  'coin',
 ] as const;
 export type OverlayView = (typeof OVERLAY_VIEWS)[number];
 
@@ -27,11 +30,13 @@ const HUD_SKIP_BYTES = 128_000;
 
 export interface OverlayServerOptions {
   hub: SessionHub;
+  /** QR-042: coin overlay feed. Without it the coin scope is unavailable. */
+  coin?: CoinHub;
   /**
    * One access key per scope (each ≥ 32 random chars). The key alone decides
    * the scope: a HUD key can never open the trusted race scope.
    */
-  tokens: { race: string; hud: string };
+  tokens: { race: string; hud: string; coin?: string };
   /** Directory holding the built overlay app (index.html + assets/). */
   staticDir: string;
   port?: number;
@@ -90,6 +95,13 @@ export async function startOverlayServer(opts: OverlayServerOptions): Promise<Ov
     throw new Error('overlay token too short');
   if (tokenMatches(opts.tokens.race, opts.tokens.hud))
     throw new Error('race and HUD tokens must differ');
+  const coinToken = opts.coin ? opts.tokens.coin : undefined;
+  if (opts.coin && (!coinToken || coinToken.length < 32)) throw new Error('coin token too short');
+  if (
+    coinToken &&
+    (tokenMatches(coinToken, opts.tokens.race) || tokenMatches(coinToken, opts.tokens.hud))
+  )
+    throw new Error('the coin token must differ from the race and HUD tokens');
   const port = opts.port ?? DEFAULT_OVERLAY_PORT;
   const indexFile = join(opts.staticDir, 'index.html');
   if (!existsSync(indexFile)) throw new Error(`overlay build not found in ${opts.staticDir}`);
@@ -144,15 +156,17 @@ export async function startOverlayServer(opts: OverlayServerOptions): Promise<Ov
 
   app.get('/health', async () => ({ ok: true }));
 
-  const authorize = (req: FastifyRequest): { scope: Scope } | { error: number } => {
+  const authorize = (req: FastifyRequest): { scope: Scope | 'coin' } | { error: number } => {
     const q = req.query as Record<string, unknown>;
     if (!allowedOrigins().has(String(req.headers.origin ?? ''))) return { error: 403 };
     // The key decides the scope; a requested scope must match it.
-    const scope: Scope | null = tokenMatches(opts.tokens.race, q.token)
+    const scope: Scope | 'coin' | null = tokenMatches(opts.tokens.race, q.token)
       ? 'race'
       : tokenMatches(opts.tokens.hud, q.token)
         ? 'hud'
-        : null;
+        : coinToken && tokenMatches(coinToken, q.token)
+          ? 'coin'
+          : null;
     if (!scope) return { error: 401 };
     if (q.scope !== undefined && q.scope !== scope) return { error: 403 };
     if (clients >= MAX_CLIENTS) return { error: 429 };
@@ -187,7 +201,9 @@ export async function startOverlayServer(opts: OverlayServerOptions): Promise<Ov
           return;
         socket.send(JSON.stringify(msg));
       };
-      const unsubscribe = opts.hub.subscribe(auth.scope, send);
+      // The coin scope only ever sees sanitized coin aggregates (QR-042).
+      const unsubscribe =
+        auth.scope === 'coin' ? opts.coin!.subscribe(send) : opts.hub.subscribe(auth.scope, send);
       socket.on('message', (raw: Buffer) => {
         // Read-only channel: the only accepted message is a ping.
         let msg: unknown;

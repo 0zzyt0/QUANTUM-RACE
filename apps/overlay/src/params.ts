@@ -1,7 +1,15 @@
 import { ALL_HUD_PARTS, type HudLayout, type HudPart } from '@quantum-race/ui';
 import type { Quality } from '@quantum-race/race-renderer';
 
-export const VIEWS = ['race', 'standings', 'countdown', 'winner', 'alerts', 'prize'] as const;
+export const VIEWS = [
+  'race',
+  'standings',
+  'countdown',
+  'winner',
+  'alerts',
+  'prize',
+  'coin',
+] as const;
 export type View = (typeof VIEWS)[number];
 
 export interface OverlayParams {
@@ -16,6 +24,8 @@ export interface OverlayParams {
   hudScale: number;
   hud: readonly HudPart[];
   labels: boolean;
+  /** Coin source (QR-042): `reduced` keeps the timing without rotation. */
+  motion: 'auto' | 'reduced' | 'full';
 }
 
 const num = (v: string | null, def: number, min: number, max: number) => {
@@ -50,5 +60,7 @@ export function readParams(loc: Location): OverlayParams {
     hudScale: num(q.get('hudScale'), 1, 0.5, 3),
     hud,
     labels: q.get('labels') !== '0',
+    motion:
+      q.get('motion') === 'reduced' ? 'reduced' : q.get('motion') === 'full' ? 'full' : 'auto',
   };
 }

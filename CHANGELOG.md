@@ -4,6 +4,17 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added — 2026-12-07 (QR-042)
+
+- **OBS source "Cara o Cruz".** The Heads or Tails source shows:
+  - the live percentages and unique vote counts for UEE and Vanduul;
+  - the countdown, the reward, and how to vote.
+- **Coin spin.** When voting closes, the gold coin spins for 10 seconds and lands on the side that won the vote.
+  - The number of viewers paid shows only once the payout is done.
+  - A tie, no votes, a cancellation or a failed payout shows its real status.
+  - Refreshing the source never restarts the spin.
+- **Separate key.** The source has its own read-only key and a preview button. The chat win message waits until the spin ends.
+
 ### Added — 2026-12-07 (QR-012, QR-013, QR-034)
 
 - **Chat bot (bot account)** answers `!qp`, `!tickets`, `!reclamar`, `!chance`, `!ranking`, `!premio`, `!reglas` and `!ayuda`.

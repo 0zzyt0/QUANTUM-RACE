@@ -18,3 +18,191 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
+
+/* ── QR-042 Heads or Tails source (1920×1080 composition, transparent) ── */
+.coin-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: top left;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  font-family: var(--font-display, var(--font-sans));
+  color: #eaf4ff;
+  text-shadow: 0 2px 10px rgb(0 0 0 / 0.75);
+}
+.coin-header {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.coin-title {
+  font-size: 64px;
+  letter-spacing: 0.18em;
+  font-weight: 700;
+  background: linear-gradient(180deg, #fff6d6, #e8b84a 60%, #a8781f);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.coin-badge {
+  font-size: 22px;
+  letter-spacing: 0.2em;
+  padding: 4px 12px;
+  border: 2px solid #ffaa00;
+  color: #ffaa00;
+  border-radius: 6px;
+}
+.coin-status {
+  font-size: 34px;
+  letter-spacing: 0.06em;
+  min-height: 44px;
+}
+.coin-row {
+  display: grid;
+  grid-template-columns: 520px 380px 520px;
+  align-items: center;
+  gap: 48px;
+}
+.coin-panel {
+  position: relative;
+  border-radius: 18px;
+  padding: 26px 32px;
+  backdrop-filter: blur(6px);
+  transition:
+    transform 400ms ease,
+    opacity 400ms ease,
+    box-shadow 400ms ease;
+}
+.coin-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  padding: 2px;
+  background: linear-gradient(135deg, #f7d77a, #a8781f 45%, #f7d77a);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.coin-panel-heads {
+  background: linear-gradient(160deg, rgb(10 60 140 / 0.82), rgb(4 22 60 / 0.88));
+  box-shadow: 0 0 40px rgb(0 160 255 / 0.35);
+}
+.coin-panel-tails {
+  background: linear-gradient(160deg, rgb(140 16 24 / 0.82), rgb(50 4 8 / 0.88));
+  box-shadow: 0 0 40px rgb(255 40 60 / 0.35);
+}
+.coin-panel-win {
+  transform: scale(1.06);
+  box-shadow: 0 0 70px rgb(247 215 122 / 0.75);
+}
+.coin-panel-lose {
+  opacity: 0.45;
+}
+.coin-panel-label {
+  font-size: 30px;
+  letter-spacing: 0.12em;
+  color: #f7d77a;
+}
+.coin-panel-pct {
+  font-size: 104px;
+  font-weight: 700;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.coin-bar {
+  height: 14px;
+  border-radius: 7px;
+  background: rgb(255 255 255 / 0.15);
+  overflow: hidden;
+}
+.coin-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #a8781f, #f7d77a);
+  transition: width 500ms ease;
+}
+.coin-panel-count {
+  margin-top: 10px;
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.coin-panel-cmd {
+  margin-top: 6px;
+  font-size: 30px;
+  color: #f7d77a;
+  font-family: var(--font-mono, monospace);
+}
+.coin-wrap {
+  width: 380px;
+  height: 380px;
+  perspective: 1400px;
+  filter: drop-shadow(0 0 30px rgb(247 215 122 / 0.55));
+}
+.coin-wobble {
+  animation: coin-wobble 1.2s ease-in-out infinite;
+}
+@keyframes coin-wobble {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+.coin {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+.coin-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  backface-visibility: hidden;
+}
+.coin-back {
+  transform: rotateY(180deg);
+}
+.coin-footer {
+  display: flex;
+  gap: 14px;
+  font-size: 28px;
+  padding: 10px 26px;
+  border-radius: 12px;
+  background: rgb(5 11 20 / 0.7);
+}
+.coin-sep {
+  color: #f7d77a;
+}
+.coin-how {
+  color: #00d9ff;
+}
+.coin-result {
+  font-size: 40px;
+  padding: 14px 34px;
+  border-radius: 14px;
+  color: #1a1200;
+  text-shadow: none;
+  background: linear-gradient(180deg, #fff1c2, #e8b84a);
+  box-shadow: 0 0 50px rgb(247 215 122 / 0.6);
+}
+@media (prefers-reduced-motion: reduce) {
+  .coin-wobble {
+    animation: none;
+  }
+  .coin-panel,
+  .coin-bar-fill {
+    transition: none;
+  }
+}
