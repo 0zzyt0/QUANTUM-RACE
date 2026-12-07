@@ -42,3 +42,9 @@ test-results/
 playwright-report/
 screenshots/
 .rehearsal/
+
+# Real quiz banks contain the answers — never commit them (public repo)
+private/
+*.quizbank.json
+star_citizen_quiz*.json
+star_citizen_quiz*.txt
