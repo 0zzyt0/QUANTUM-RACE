@@ -35,3 +35,15 @@ Only the latest release and `develop` receive fixes during alpha/beta.
   - Viewers are keyed by Twitch user id, and anonymous gifts are never attributed.
   - Gaps are not replayed.
   - Tokens stay in the main process; the header gets only fixed state categories.
+  - **Event time and fencing (review E1–E3).**
+    - Effects are judged at the event's send time against the audited switch history.
+    - Stale work is dropped. Stale means work queued for a previous database, account/channel or feed generation, re-checked inside the write queue.
+- **Chat bot and presence (QR-012/013, ADR-0013):**
+  - Chat text is untrusted. Commands are parsed against a fixed list.
+  - Replies never include private data and are sent by the bot account only.
+  - Economic commands and presence credits work only on the real database, behind the earning switches. Those switches are OFF by default.
+  - Presence uses only Twitch's chatter list. There is no fingerprinting or scraping.
+- **NOVA key storage (review N3):**
+  - A sealed key is opened only while the OS secure storage is available.
+  - A sealed record found without it is deleted; there is no weak fallback.
+  - Keys that were ever stored in plain text are flagged for rotation.

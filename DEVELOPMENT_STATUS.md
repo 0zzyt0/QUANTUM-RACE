@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-07 by claude (QR-036…QR-041 on the QR-035 integration preview)_
+_Last updated: 2026-12-07 by claude (QR-012/013, review fixes for QR-036/038/041 on the QR-035 integration preview)_
 
 ## Current phase
 
@@ -44,6 +44,30 @@ _Last updated: 2026-12-07 by claude (QR-036…QR-041 on the QR-035 integration p
 
 ## In progress / next
 
+- **2026-12-07 (claude), second batch on `integration/QR-035-preview-2026-12`:**
+  - **QR-012 chat bot:**
+    - commands through the bot account;
+    - cooldowns and an outbound queue that survives 429s;
+    - `!reclamar` idempotent per chat message;
+    - silent Heads or Tails votes, recorded server-side (QR-034 real vote).
+  - **QR-013 estimated presence:**
+    - Get Chatters snapshots in clock-aligned intervals;
+    - the bot and the broadcaster are excluded;
+    - gaps are never caught up.
+  - **ChatGPT review fixes:**
+    - QR-036 E1–E5 (event time, ordering, fencing);
+    - QR-041 C1–C4 (cap frozen at precommit, snapshotted standings, carry-over from the immediate predecessor that fails closed);
+    - QR-038 N1–N4 (reply fencing, current-run events, safe key storage, exact bridge replies).
+  - **ADRs:** ADR-0013 is new; ADR-0010/0011/0012 have addenda.
+  - **Local results:**
+    - frozen install OK; typecheck/lint/format 0;
+    - **401 tests pass** (1 skipped: private bank);
+    - full build 0 (desktop, overlay, verifier);
+    - the verifier CLI reproduces the demo envelope.
+  - **Not yet tested against real Twitch or the real NOVA voice.**
+  - The real earning switches stay **OFF** until review and the owner test.
+  - See `docs/handoff/2026-12-07-claude-QR-012-013-review-fixes.md`.
+
 - **2026-12-07 (claude), on `integration/QR-035-preview-2026-12`:**
   - QR-036 live EventSub feed with durable receipts (migration 0007, ADR-0012);
   - QR-037 real Twitch header and health rows;
@@ -76,7 +100,8 @@ _Last updated: 2026-12-07 by claude (QR-036…QR-041 on the QR-035 integration p
 
 ## Known issues / limitations
 
-- Twitch status in the UI is static ("not connected") until Phase 4.
+- **Draw cap.** It is frozen at precommit, but it is not yet part of the public manifest (QR-007). Keep it `null` until then.
+- **Cancelled seasons.** A cancelled season's ticket surplus does not carry over. This waits for an owner decision.
 - Light theme and dashboard widget rearranging not implemented (QR-019).
 - QP/ticket manual adjustments are available through IPC/services but have no dialog in the UI yet (QR-019).
 - Demo "Simulate" puts all simulated activity on recent intervals, so the 14-day chart fills from today backwards only.
