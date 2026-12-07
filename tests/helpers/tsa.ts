@@ -1,26 +1,19 @@
 /**
  * TEST-ONLY RFC 3161 timestamp authority (QR-045 review G1). Signs tokens with
- * the throwaway CA in tests/fixtures/tsa-test. Its own DER encoder on purpose,
+ * the throwaway CA in tests/helpers/tsa.ts (in-memory TEST-ONLY CA). Its own DER encoder on purpose,
  * so the verifier is not tested against itself.
  */
-import { X509Certificate, createHash, sign } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+  X509Certificate,
+  createHash,
+  generateKeyPairSync,
+  sign,
+  type KeyObject,
+} from 'node:crypto';
 import { spkiSha256, type TsaAnchor } from '@quantum-race/giveaway-engine';
 
-const dir = join(__dirname, '..', 'fixtures', 'tsa-test');
-const rootPem = readFileSync(join(dir, 'root.pem'), 'utf8');
-const tsaPem = readFileSync(join(dir, 'tsa.pem'), 'utf8');
-const tsaKey = readFileSync(join(dir, 'tsa.key'), 'utf8');
-const root = new X509Certificate(rootPem);
-const tsa = new X509Certificate(tsaPem);
-
-/** Anchor for the TEST-ONLY root (only honoured under Vitest). */
-export const TEST_TSA: TsaAnchor & { pem: string } = {
-  name: 'QUANTUM RACE TEST-ONLY TSA Root',
-  spkiSha256: spkiSha256(root),
-  pem: rootPem,
-};
+// The TEST-ONLY CA is generated in memory for every test run: no private key
+// is ever written to disk or committed (the repository is public).
 
 function tlv(tag: number, value: Buffer): Buffer {
   const n = value.length;
@@ -60,6 +53,70 @@ function TIME(ms: number) {
   return tlv(0x18, Buffer.from(d.slice(0, 19).replace(/[-:T]/g, '') + 'Z'));
 }
 const SHA256 = SEQ(OID('2.16.840.1.101.3.4.2.1'), NULL);
+const RSA_SHA256 = SEQ(OID('1.2.840.113549.1.1.11'), NULL);
+const NAME = (cn: string) => SEQ(SET(SEQ(OID('2.5.4.3'), tlv(0x0c, Buffer.from(cn)))));
+const EXT = (oid: string, critical: boolean, value: Buffer) =>
+  SEQ(OID(oid), ...(critical ? [Buffer.from([1, 1, 0xff])] : []), OCT(value));
+
+/** A minimal X.509 v3 certificate signed by `issuerKey`. */
+function makeCert(o: {
+  serial: bigint;
+  issuer: string;
+  subject: string;
+  publicKey: KeyObject;
+  issuerKey: KeyObject;
+  ca: boolean;
+}): X509Certificate {
+  const exts = o.ca
+    ? [
+        EXT('2.5.29.19', true, SEQ(Buffer.from([1, 1, 0xff]))), // CA:TRUE
+        EXT('2.5.29.15', true, tlv(3, Buffer.from([1, 0x06]))), // keyCertSign, cRLSign
+      ]
+    : [
+        EXT('2.5.29.19', true, SEQ()),
+        EXT('2.5.29.15', true, tlv(3, Buffer.from([7, 0x80]))), // digitalSignature
+        EXT('2.5.29.37', true, SEQ(OID('1.3.6.1.5.5.7.3.8'))), // timeStamping
+      ];
+  const tbs = SEQ(
+    tlv(0xa0, INT(2n)),
+    INT(o.serial),
+    RSA_SHA256,
+    NAME(o.issuer),
+    SEQ(TIME(Date.UTC(2020, 0, 1)), TIME(Date.UTC(2045, 11, 31))),
+    NAME(o.subject),
+    o.publicKey.export({ type: 'spki', format: 'der' }),
+    tlv(0xa3, SEQ(...exts)),
+  );
+  const sig = sign('sha256', tbs, o.issuerKey);
+  return new X509Certificate(SEQ(tbs, RSA_SHA256, tlv(3, Buffer.concat([Buffer.from([0]), sig]))));
+}
+
+const rootKeys = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const tsaKeys = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const ROOT_CN = 'QUANTUM RACE TEST-ONLY TSA Root';
+const root = makeCert({
+  serial: 1n,
+  issuer: ROOT_CN,
+  subject: ROOT_CN,
+  publicKey: rootKeys.publicKey,
+  issuerKey: rootKeys.privateKey,
+  ca: true,
+});
+const tsa = makeCert({
+  serial: 2n,
+  issuer: ROOT_CN,
+  subject: 'QUANTUM RACE TEST-ONLY TSA',
+  publicKey: tsaKeys.publicKey,
+  issuerKey: rootKeys.privateKey,
+  ca: false,
+});
+const tsaKey = tsaKeys.privateKey;
+
+/** Anchor for the TEST-ONLY root (only honoured under Vitest). */
+export const TEST_TSA: TsaAnchor = {
+  name: ROOT_CN,
+  spkiSha256: spkiSha256(root),
+};
 
 /** The TBSCertificate issuer Name of a certificate, DER. */
 function issuerOf(cert: X509Certificate): Buffer {

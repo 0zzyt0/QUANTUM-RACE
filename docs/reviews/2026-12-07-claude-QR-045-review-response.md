@@ -147,8 +147,8 @@ secure storage/atomic file/probe/broad token/migration, TSA binding and TSA
 down, config change and caller fence mid-flight, destination pin, evidence
 refusals incl. foreign and late timestamps, stored-hash tamper, commitment
 re-verification, full lifecycle with receipts verified offline, cancellation,
-outbox, announcements, DEMO isolation). Test tokens come from a TEST-ONLY CA in
-`tests/fixtures/tsa-test/` (root key discarded), trusted only through
+outbox, announcements, DEMO isolation). Test tokens come from
+an in-memory TEST-ONLY CA generated per run (no key is ever written or committed), trusted only through
 `setTestTsaAnchors`, which refuses to run outside Vitest.
 
 ## Still open
