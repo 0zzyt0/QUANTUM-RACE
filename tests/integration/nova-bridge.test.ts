@@ -213,8 +213,8 @@ describe('QR-018 end to end: shared session → commentator → NOVA', () => {
     expect(new Set(b.heard.map((h) => h.id)).size).toBe(b.heard.length);
   });
 
-  it('pause silences NOVA and says nothing more until playback resumes; a seek to the end only announces the winner', async () => {
-    const { b, hub, step } = await race();
+  it('pause silences NOVA (opt-in) and says nothing more until playback resumes; a seek to the end only announces the winner', async () => {
+    const { b, hub, step } = await race({ interruptForWinner: true });
     hub.load(input(), {
       kind: 'official',
       drawId: 'qr-x',
@@ -272,5 +272,56 @@ describe('QR-018 end to end: shared session → commentator → NOVA', () => {
     hub.play();
     await step(30_000);
     expect(b.heard).toHaveLength(0);
+  });
+});
+
+describe('QR-038 bridge client limits', () => {
+  async function server(handler: Parameters<typeof createServer>[1]) {
+    const srv = createServer(handler);
+    await new Promise<void>((r) => srv.listen(0, '127.0.0.1', () => r()));
+    const a = srv.address();
+    return { srv, port: typeof a === 'object' && a ? a.port : 0 };
+  }
+
+  it('gives up at a hard deadline even if the server keeps trickling bytes', async () => {
+    const timers: NodeJS.Timeout[] = [];
+    const { srv, port } = await server((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      timers.push(setInterval(() => res.write(' '), 50)); // never idle, never ends
+    });
+    try {
+      const started = Date.now();
+      const s = await new NovaBridgeClient(port, KEY, 400).status();
+      expect(s).toMatchObject({ ok: false, outcome: 'offline' });
+      expect(Date.now() - started).toBeLessThan(2_000);
+    } finally {
+      timers.forEach(clearInterval);
+      srv.closeAllConnections();
+      await new Promise((r) => srv.close(r));
+    }
+  });
+
+  it('refuses oversized answers and odd version strings', async () => {
+    const big = await server((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, protocolo: 1, pad: 'x'.repeat(100_000) }));
+    });
+    const odd = await server((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify({ ok: true, protocolo: 1, version: '1.0\n<b>evil</b>' + 'v'.repeat(50) }),
+      );
+    });
+    try {
+      expect((await new NovaBridgeClient(big.port, KEY).status()).ok).toBe(false);
+      const s = await new NovaBridgeClient(odd.port, KEY).status();
+      expect(s.ok).toBe(true);
+      expect(s.version).toBeUndefined();
+    } finally {
+      for (const x of [big, odd]) {
+        x.srv.closeAllConnections();
+        await new Promise((r) => x.srv.close(r));
+      }
+    }
   });
 });

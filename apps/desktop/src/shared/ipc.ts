@@ -392,8 +392,10 @@ export interface NovaInfoDto {
   settings: NovaSettingsDto;
   /** A pairing key is stored (its value is never sent to the renderer). */
   keySet: boolean;
-  /** The key is sealed with the OS credential store (false = plain file, owner-only). */
+  /** The key is sealed with the OS credential store. */
   keyProtected: boolean;
+  /** No secure storage: the key is kept in memory only until the app closes. */
+  keySessionOnly: boolean;
   status: {
     connection: 'disabled' | 'online' | 'offline' | 'unauthorized' | 'error';
     novaVersion: string | null;

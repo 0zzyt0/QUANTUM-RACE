@@ -46,7 +46,12 @@ export interface KeySealer {
 
 interface NovaFile {
   settings: NovaSettings;
-  /** `ss1:<base64>` (OS-sealed) or `plain:<key>` (owner-only file, flagged in the UI). */
+  /**
+   * `ss1:<base64>`: sealed by the OS credential store. Never stored in plain
+   * text (QR-038): without secure storage the key lives only in memory for the
+   * current session. A `plain:` value left by an older build is migrated or
+   * removed on load.
+   */
   key: string | null;
 }
 
@@ -63,6 +68,8 @@ const POLL_MS = 10_000;
  */
 export class NovaRuntime {
   private file: NovaFile;
+  /** Session-only key when the OS offers no secure storage (never written to disk). */
+  private sessionKey: string | null = null;
   private readonly commentator: RaceCommentator;
   private unsubscribe: (() => void) | null = null;
   private tickTimer: NodeJS.Timeout | null = null;
@@ -75,6 +82,7 @@ export class NovaRuntime {
     defaultLang: 'es' | 'en',
   ) {
     this.file = this.load(defaultLang);
+    this.migratePlainKey();
     this.commentator = new RaceCommentator(this.makeClient(), this.file.settings, () =>
       performance.now(),
     );
@@ -102,6 +110,20 @@ export class NovaRuntime {
     }
   }
 
+  /** Older builds could store `plain:<key>`: seal it now, or keep it in memory only. */
+  private migratePlainKey(): void {
+    const k = this.file.key;
+    if (!k?.startsWith('plain:')) return;
+    const plain = k.slice(6);
+    if (this.sealer.available()) {
+      this.file = { ...this.file, key: `ss1:${this.sealer.seal(plain)}` };
+    } else {
+      this.sessionKey = plain;
+      this.file = { ...this.file, key: null };
+    }
+    this.persist();
+  }
+
   private persist(): void {
     writeFileSync(this.path, JSON.stringify(this.file), { mode: 0o600 });
     try {
@@ -112,11 +134,11 @@ export class NovaRuntime {
   }
 
   private plainKey(): string | null {
+    if (this.sessionKey) return this.sessionKey;
     const k = this.file.key;
     if (!k) return null;
     try {
       if (k.startsWith('ss1:')) return this.sealer.unseal(k.slice(4));
-      if (k.startsWith('plain:')) return k.slice(6);
     } catch {
       /* sealed on another machine/user: the owner must paste it again */
     }
@@ -151,8 +173,9 @@ export class NovaRuntime {
   info(): NovaInfoDto {
     return {
       settings: structuredClone(this.file.settings),
-      keySet: this.file.key !== null,
+      keySet: this.file.key !== null || this.sessionKey !== null,
       keyProtected: this.file.key?.startsWith('ss1:') ?? false,
+      keySessionOnly: this.sessionKey !== null,
       status: this.commentator.status,
     };
   }
@@ -168,10 +191,14 @@ export class NovaRuntime {
   }
 
   async setKey(key: string): Promise<NovaInfoDto> {
-    this.file = {
-      ...this.file,
-      key: this.sealer.available() ? `ss1:${this.sealer.seal(key)}` : `plain:${key}`,
-    };
+    if (this.sealer.available()) {
+      this.sessionKey = null;
+      this.file = { ...this.file, key: `ss1:${this.sealer.seal(key)}` };
+    } else {
+      // No secure storage: pair for this session only, never write the key.
+      this.sessionKey = key;
+      this.file = { ...this.file, key: null };
+    }
     this.persist();
     this.commentator.setClient(this.makeClient());
     await this.commentator.poll();
@@ -179,6 +206,7 @@ export class NovaRuntime {
   }
 
   async clearKey(): Promise<NovaInfoDto> {
+    this.sessionKey = null;
     this.file = { ...this.file, key: null };
     this.persist();
     this.commentator.setClient(null);

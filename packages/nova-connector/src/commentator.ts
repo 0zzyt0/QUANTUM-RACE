@@ -24,7 +24,12 @@ export interface NovaSettings {
   commentDemo: boolean;
   /** Comment REPLAYS (a race already shown, or restarted). */
   commentReplay: boolean;
-  /** Cut what NOVA is saying when the winner is revealed. */
+  /**
+   * Opt-in (QR-038): allow QUANTUM RACE to cut NOVA with the bridge's global
+   * «callar» — just before the winner line (at its delayed time) and when the
+   * race is paused. Off by default because «callar» also stops NOVA's own
+   * speech, which may have nothing to do with the race.
+   */
   interruptForWinner: boolean;
 }
 
@@ -39,7 +44,7 @@ export const DEFAULT_NOVA_SETTINGS: NovaSettings = {
   muted: false,
   commentDemo: true,
   commentReplay: false,
-  interruptForWinner: true,
+  interruptForWinner: false,
 };
 
 /** The part of a session message the commentator reads (HUD scope: already public). */
@@ -78,6 +83,10 @@ interface Item {
   dueAt: number;
   expiresAt: number;
   sessionId: string;
+  /** Queue generation it was accepted in (QR-038 fencing). */
+  generation: number;
+  /** Send «callar» right before this line (winner, opt-in). */
+  interrupt: boolean;
 }
 
 /** Priority (higher first) and how long a line stays worth saying after it is due. */
@@ -152,6 +161,12 @@ export class RaceCommentator {
   private lastSentAt = -Infinity;
   private lastSilenceAt = -Infinity;
   private sending = false;
+  /**
+   * Bumped on every event that makes queued speech obsolete (new session/run,
+   * seek, pause, unload, settings, client change, mute, owner «Callar»). Replies
+   * to requests sent in an older generation can no longer re-queue anything.
+   */
+  private generation = 0;
   private session: {
     id: string | null;
     version: number;
@@ -182,16 +197,22 @@ export class RaceCommentator {
     if (settings.enabled) this.stat.connection = 'offline';
   }
 
+  private reset(): void {
+    this.generation++;
+    this.queue = [];
+  }
+
   setClient(client: NovaClient | null): void {
     this.client = client;
-    this.queue = [];
+    this.reset();
     this.stat.connection = client && this.settings.enabled ? 'offline' : 'disabled';
   }
 
   updateSettings(s: NovaSettings): void {
     this.settings = { ...s };
+    // Any settings change makes queued lines obsolete (language, personality, mute…).
+    this.reset();
     if (!s.enabled) {
-      this.queue = [];
       this.stat.connection = 'disabled';
     } else if (this.stat.connection === 'disabled') {
       this.stat.connection = 'offline';
@@ -217,12 +238,19 @@ export class RaceCommentator {
     if (changed || jumped || (m.status !== 'playing' && m.status !== 'ended')) {
       // New race, restart, seek, pause or unload: queued lines are obsolete.
       const hadQueue = this.queue.some((i) => i.priority < REVEAL);
-      this.queue = this.queue.filter(
+      const keep = this.queue.filter(
         (i) => i.priority >= REVEAL && i.sessionId === m.sessionId && !changed,
       );
+      this.reset();
+      this.queue = keep.map((i) => ({ ...i, generation: this.generation }));
       const paused = prev.status === 'playing' && (m.status === 'paused' || m.sessionId === null);
-      // Only cut NOVA if one of our lines may still be playing (not her own chat).
-      if (paused && this.now() - this.lastSentAt < SPEECH_WINDOW_MS) void this.callSilence();
+      // Opt-in, and only if one of our lines may still be playing (not her own chat).
+      if (
+        paused &&
+        this.settings.interruptForWinner &&
+        this.now() - this.lastSentAt < SPEECH_WINDOW_MS
+      )
+        void this.interrupt();
       if (hadQueue) this.stat.dropped++;
     }
   }
@@ -269,6 +297,8 @@ export class RaceCommentator {
       dueAt,
       expiresAt: dueAt + rule.ttlMs,
       sessionId: m.sessionId,
+      generation: this.generation,
+      interrupt: false,
     };
 
     if (rule.priority >= REVEAL) {
@@ -276,13 +306,9 @@ export class RaceCommentator {
       const before = this.queue.length;
       this.queue = this.queue.filter((i) => i.priority >= REVEAL);
       this.stat.dropped += before - this.queue.length;
-      const justSilenced = now - this.lastSilenceAt < 2_000;
-      if (
-        this.settings.interruptForWinner &&
-        !justSilenced &&
-        now - this.lastSentAt < SPEECH_WINDOW_MS
-      )
-        void this.callSilence();
+      // The «callar» itself is sent in tick(), right before this line and at
+      // its DELAYED time, so a delayed broadcast is not cut early.
+      item.interrupt = this.settings.interruptForWinner && !this.queue.some((i) => i.interrupt);
     }
     this.queue.push(item);
     // Spoken in race order; priority decides what gets dropped when it is crowded.
@@ -322,8 +348,19 @@ export class RaceCommentator {
     if (this.tokens < 1) return;
     this.sending = true;
     this.queue = this.queue.filter((i) => i !== next);
+    const client = this.client;
     try {
-      const outcome = await this.client.say({ id: next.id, kind: next.event, text: next.text });
+      // Serialized: «callar» completes before the winner line is sent.
+      if (
+        next.interrupt &&
+        this.now() - this.lastSentAt < SPEECH_WINDOW_MS &&
+        this.now() - this.lastSilenceAt > 2_000
+      ) {
+        this.lastSilenceAt = this.now();
+        await client.silence();
+        if (next.generation !== this.generation) return; // queue reset meanwhile
+      }
+      const outcome = await client.say({ id: next.id, kind: next.event, text: next.text });
       this.after(outcome, next);
     } finally {
       this.sending = false;
@@ -332,6 +369,8 @@ export class RaceCommentator {
 
   private after(outcome: SayOutcome, item: Item): void {
     const now = this.now();
+    // A reply from an older generation must not resurrect an ended queue.
+    const current = item.generation === this.generation;
     if (outcome === 'queued' || outcome === 'duplicate') {
       this.tokens -= 1;
       this.lastSentAt = now;
@@ -345,13 +384,14 @@ export class RaceCommentator {
       };
     } else if (outcome === 'rate_limited') {
       this.tokens = 0;
-      if (item.expiresAt > now) this.queue.unshift(item); // NOVA allows a retry with the same id
+      // NOVA allows a retry with the same id, unless the queue was reset meanwhile.
+      if (current && item.expiresAt > now) this.queue.unshift(item);
       this.stat.connection = 'online';
     } else {
       this.stat.dropped++;
       this.stat.connection =
         outcome === 'unauthorized' ? 'unauthorized' : outcome === 'offline' ? 'offline' : 'error';
-      if (outcome === 'offline' || outcome === 'unauthorized')
+      if (current && (outcome === 'offline' || outcome === 'unauthorized'))
         this.queue = this.queue.filter((i) => i.priority >= REVEAL);
     }
   }
@@ -386,9 +426,16 @@ export class RaceCommentator {
     return outcome;
   }
 
+  /** Internal, opt-in interruption: keeps a pending winner line. */
+  private async interrupt(): Promise<SayOutcome> {
+    this.lastSilenceAt = this.now();
+    return this.client ? this.client.silence() : 'offline';
+  }
+
+  /** Owner «Callar»: stop NOVA and drop EVERYTHING pending, winner line included. */
   async callSilence(): Promise<SayOutcome> {
     this.lastSilenceAt = this.now();
-    this.queue = this.queue.filter((i) => i.priority >= REVEAL);
+    this.reset();
     return this.client ? this.client.silence() : 'offline';
   }
 
