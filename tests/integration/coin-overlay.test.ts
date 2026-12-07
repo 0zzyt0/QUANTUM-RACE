@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import WebSocket from 'ws';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  COIN_RESULT_MS,
   COIN_SPIN_MS,
   CoinHub,
   SessionHub,
@@ -42,7 +43,10 @@ afterEach(async () => {
 
 async function server() {
   let now = T0;
-  const coin = new CoinHub(() => now);
+  const coin = new CoinHub(
+    () => now,
+    () => now,
+  );
   const dir = mkdtempSync(join(tmpdir(), 'qr042-'));
   mkdirSync(join(dir, 'assets'));
   writeFileSync(join(dir, 'index.html'), '<!doctype html><title>overlay</title>');
@@ -137,6 +141,18 @@ describe('QR-042 coin scope on the overlay server', () => {
     expect(await c.closed).toBe(1008);
   });
 
+  it('the coin pong carries the hub monotonic clock, not the PC clock (review O2)', async () => {
+    const { srv, coin, setNow } = await server();
+    const c = await connect(srv, TOKENS.coin);
+    await until(() => c.messages.length > 0);
+    setNow(T0 + 5000);
+    c.ws.send(JSON.stringify({ type: 'ping' }));
+    await until(() => c.messages.some((m) => m.type === 'pong'));
+    const pong = c.messages.find((m) => m.type === 'pong')!;
+    expect(pong.serverNow).toBe(coin.clock());
+    expect(c.messages[0]).toMatchObject({ epoch: expect.any(String), seq: expect.any(Number) });
+  });
+
   it('refuses a coin key equal to another key', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'qr042b-'));
     mkdirSync(join(dir, 'assets'));
@@ -198,11 +214,25 @@ describe('QR-042 stored round facts', () => {
     const a = openCoin(db, 'qp', 10, 10, T0);
     cancelCoin(db, a.id, T0 + 1);
     expect(coinOverlayInput(db)).toMatchObject({ endReason: 'owner', endedAt: T0 + 1 });
-    const b = openCoin(db, 'qp', 10, 10, T0 + 2);
-    demoCoinVotes(db, b.id, 1, 0, T0 + 3);
-    setEarningControl(db, 'qp', false, 'owner', T0 + 4);
-    tickCoin(db, T0 + 10_002);
+    // Review O3: no new round while the cancelled card is still on screen.
+    expect(() => openCoin(db, 'qp', 10, 10, T0 + 2)).toThrow(/still on screen/);
+    const b = openCoin(db, 'qp', 10, 10, T0 + 1 + COIN_RESULT_MS);
+    demoCoinVotes(db, b.id, 1, 0, T0 + 1 + COIN_RESULT_MS + 1);
+    setEarningControl(db, 'qp', false, 'owner', T0 + 1 + COIN_RESULT_MS + 2);
+    tickCoin(db, T0 + 1 + COIN_RESULT_MS + 10_000);
     expect(coinOverlayInput(db)).toMatchObject({ endReason: 'paused', awarded: 0 });
+  });
+
+  it('a won round blocks the next one for the whole spin and result (review O3)', async () => {
+    const { db } = await memoryDb('demo');
+    viewer(db, 1);
+    const r = openCoin(db, 'qp', 10, 10, T0);
+    demoCoinVotes(db, r.id, 1, 0, T0 + 1);
+    tickCoin(db, T0 + 10_000);
+    const end = T0 + 10_000;
+    expect(() => openCoin(db, 'qp', 10, 10, end + COIN_SPIN_MS)).toThrow(/still on screen/);
+    expect(() => openCoin(db, 'qp', 10, 10, end + COIN_SPIN_MS + COIN_RESULT_MS - 1)).toThrow();
+    expect(openCoin(db, 'qp', 10, 10, end + COIN_SPIN_MS + COIN_RESULT_MS).state).toBe('open');
   });
 
   it('percentages use accepted unique votes: repeats and changes do not count', async () => {

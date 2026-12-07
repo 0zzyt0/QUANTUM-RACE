@@ -266,6 +266,22 @@ describe('QR-012 ChatBot runtime', () => {
     expect(r.sent).toEqual([{ text: 'reply:qp', replyTo: 'c5' }]);
   });
 
+  it('a delayed announcement only goes out in the scope it was made for (QR-042 O3)', async () => {
+    const r = rig();
+    const scope = r.bot.currentScope()!;
+    expect(scope).not.toBeNull();
+    // Signed in again (new authorization generation) before the spin ended: dropped.
+    r.setScope(`${scope}#2`);
+    r.bot.announce('UEE wins', scope);
+    await r.bot.flush();
+    expect(r.sent).toEqual([]);
+    // Same scope: sent.
+    r.setScope(scope);
+    r.bot.announce('UEE wins', scope);
+    await r.bot.flush();
+    expect(r.sent.map((m) => m.text)).toEqual(['UEE wins']);
+  });
+
   it('does nothing while the demo database is open', async () => {
     const r = rig(false);
     await r.bot.onNotice(msg('1', '!qp', 'c1'));

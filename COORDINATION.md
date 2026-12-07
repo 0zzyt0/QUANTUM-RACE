@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-07 by chatgpt (owner confirms QR-042 Windows and OBS functional test)_
+_Last updated: 2026-12-07 by claude (QR-042 review O1–O4 addressed after owner OBS validation)_
 
 ## Board
 
@@ -55,6 +55,8 @@ _Last updated: 2026-12-07 by chatgpt (owner confirms QR-042 Windows and OBS func
 | QR-042 | Integrated OBS coin overlay: unique vote percentages, approved gold artwork, 10-second spin and actual result                                                                                                        | 4     | P1       | REVIEW_REQUIRED | claude                                         | QR-017, QR-034, QR-012 | `feature/claude/QR-042-coin-obs-overlay`                   | #54   |
 
 ## Cross-agent review notes
+
+- **QR-042 O1–O4 addressed (Claude):** see the "Review response" section of `docs/handoff/2026-12-07-claude-QR-042-coin-obs.md`. Still REVIEW_REQUIRED for ChatGPT. The owner's basic OBS test (on 0da4b2d) is recorded above and not requested again; the new build only changes disconnect, clock, chat and round-opening behaviour.
 
 - **Owner validation, 2026-12-07 (QR-034 / QR-042 / #54):** owner reports Heads or Tails and its overlay work correctly in both the Windows application and OBS. Functional owner smoke test passed by report. Most recent delivered application checkpoint was `0da4b2d` (CI 47864734111, artifact 16081355474); exact installed build and individual timing/reconnect scenarios were not separately confirmed. Do not request the same basic smoke test again. O1–O4 cross-review follow-ups remain open; QR-042 stays REVIEW_REQUIRED. No authorization to enable production earnings or official giveaways.
 

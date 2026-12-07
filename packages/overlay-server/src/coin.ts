@@ -9,6 +9,8 @@
  * the same moment again, and a finished round fades to idle for good.
  */
 
+import { randomUUID } from 'node:crypto';
+
 /** The spin lasts exactly this long (owner request). */
 export const COIN_SPIN_MS = 10_000;
 /** The result (or the true final status) stays on screen this long. */
@@ -51,8 +53,16 @@ export interface CoinOverlayState {
   type: 'coin';
   scope: 'coin';
   v: 1;
-  /** Wall-clock time of the desktop when this message was made. */
+  /**
+   * Hub clock when this message was made. It is monotonic while the app runs
+   * (wall clock at start + elapsed monotonic time), so changing the PC clock
+   * never rewinds or skips a presentation (review O2).
+   */
   serverNow: number;
+  /** Changes on every app start: a client resets its clock only on a new epoch. */
+  epoch: string;
+  /** Increases with every message of this epoch: older messages are ignored. */
+  seq: number;
   phase: CoinPhase;
   roundId: string | null;
   mode: 'production' | 'demo' | null;
@@ -91,6 +101,8 @@ const IDLE = (now: number): CoinOverlayState => ({
   scope: 'coin',
   v: 1,
   serverNow: now,
+  epoch: '',
+  seq: 0,
   phase: 'idle',
   roundId: null,
   mode: null,
@@ -170,26 +182,59 @@ export function coinPresentation(round: CoinRoundInput | null, now: number): Coi
 type CoinListener = (state: CoinOverlayState) => void;
 
 /** Identity of a state without its clock: only real changes go out at once. */
-const keyOf = (state: CoinOverlayState) => JSON.stringify({ ...state, serverNow: 0 });
+const keyOf = (state: CoinOverlayState) => JSON.stringify({ ...state, serverNow: 0, seq: 0 });
+
+/** Anchors of the current round on the hub's monotonic clock. */
+interface RoundAnchors {
+  id: string;
+  /** hubClock − wallClock when the round was first seen (applied to closesAt). */
+  openDelta: number;
+  /** The stored end, moved onto the hub clock once, when it is first seen. */
+  endedAt?: number;
+}
+
+const newEpoch = () => randomUUID();
 
 /**
  * Read-only broadcaster for `coin`-scope OBS clients. The desktop calls
  * `update()` with the stored round (every second, and on any change); clients
  * get the state on connect and whenever the phase or the numbers change, plus a
  * light refresh once per second while something is on screen.
+ *
+ * Clock (review O2): the hub runs on its own monotonic clock. The stored wall
+ * times of a round are moved onto it ONCE, when first seen, so a later change of
+ * the PC clock cannot rewind, skip or bring back a presentation. After an app
+ * restart the stored end is re-anchored from the wall clock, clamped so the spin
+ * never waits for a future end; a round finished long ago stays idle.
  */
 export class CoinHub {
   private round: CoinRoundInput | null = null;
+  private anchors: RoundAnchors | null = null;
   private last: string | null = null;
   private lastSentAt = 0;
+  private seq = 0;
+  private readonly epoch = newEpoch();
+  private readonly baseWall: number;
+  private readonly baseMono: number;
   private readonly listeners = new Set<CoinListener>();
 
-  constructor(private readonly now: () => number = Date.now) {
+  constructor(
+    private readonly wall: () => number = Date.now,
+    private readonly mono: () => number = () => performance.now(),
+  ) {
+    this.baseWall = wall();
+    this.baseMono = mono();
     this.last = keyOf(this.current());
+  }
+
+  /** The hub's monotonic clock (ms, on the wall-clock scale at start). */
+  clock(): number {
+    return this.baseWall + (this.mono() - this.baseMono);
   }
 
   update(round: CoinRoundInput | null): void {
     this.round = round ? { ...round } : null;
+    this.anchor();
     this.publish(false);
   }
 
@@ -199,7 +244,16 @@ export class CoinHub {
   }
 
   current(): CoinOverlayState {
-    return coinPresentation(this.round, this.now());
+    const now = this.clock();
+    const r = this.round;
+    const a = this.anchors;
+    const moved =
+      r && a && a.id === r.id
+        ? { ...r, closesAt: r.closesAt + a.openDelta, endedAt: a.endedAt }
+        : r && r.endedAt === undefined
+          ? r
+          : null;
+    return { ...coinPresentation(moved, now), epoch: this.epoch, seq: this.seq };
   }
 
   subscribe(listener: CoinListener): () => void {
@@ -216,14 +270,31 @@ export class CoinHub {
     return this.listeners.size;
   }
 
+  private anchor(): void {
+    const r = this.round;
+    if (!r) {
+      this.anchors = null;
+      return;
+    }
+    const hubNow = this.clock();
+    const delta = hubNow - this.wall();
+    if (!this.anchors || this.anchors.id !== r.id) this.anchors = { id: r.id, openDelta: delta };
+    if (r.endedAt !== undefined && this.anchors.endedAt === undefined) {
+      // Never in the future of the hub clock: a backward PC clock cannot delay the spin.
+      this.anchors.endedAt = Math.min(r.endedAt + delta, hubNow);
+    }
+  }
+
   private publish(force: boolean): void {
-    const state = this.current();
+    let state = this.current();
     const key = keyOf(state);
-    const now = this.now();
+    const now = state.serverNow;
     const refresh = state.phase !== 'idle' && now - this.lastSentAt >= 1000;
     if (!force && key === this.last && !refresh) return;
     this.last = key;
     this.lastSentAt = now;
+    this.seq += 1;
+    state = { ...state, seq: this.seq };
     for (const l of [...this.listeners]) {
       try {
         l(state);

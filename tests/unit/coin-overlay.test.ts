@@ -125,6 +125,8 @@ describe('QR-042 coin presentation timeline', () => {
         'scope',
         'v',
         'serverNow',
+        'epoch',
+        'seq',
         'phase',
         'roundId',
         'mode',
@@ -149,7 +151,10 @@ describe('QR-042 coin presentation timeline', () => {
 describe('QR-042 CoinHub', () => {
   it('sends the current state on connect and on phase changes; demo is labelled', () => {
     let now = END - 10;
-    const hub = new CoinHub(() => now);
+    const hub = new CoinHub(
+      () => now,
+      () => now,
+    );
     const got: CoinOverlayState[] = [];
     hub.subscribe((s) => got.push(s));
     expect(got.at(-1)!.phase).toBe('idle');
@@ -170,7 +175,10 @@ describe('QR-042 CoinHub', () => {
 
   it('does not flood clients: unchanged idle state is not resent', () => {
     let now = 0;
-    const hub = new CoinHub(() => now);
+    const hub = new CoinHub(
+      () => now,
+      () => now,
+    );
     const got: CoinOverlayState[] = [];
     hub.subscribe((s) => got.push(s));
     for (let i = 0; i < 20; i++) {
@@ -178,6 +186,77 @@ describe('QR-042 CoinHub', () => {
       hub.tick();
     }
     expect(got).toHaveLength(1);
+  });
+});
+
+describe('QR-042 review O2: the hub clock never rewinds', () => {
+  it('a PC clock jump after the round is seen does not move the spin', () => {
+    let wall = END;
+    let mono = 0;
+    const hub = new CoinHub(
+      () => wall,
+      () => mono,
+    );
+    hub.update(round({}));
+    mono = 4000;
+    wall = END + 4000;
+    expect(hub.current().phase).toBe('spinning');
+    // The PC clock goes back one hour, then forward one day: nothing changes.
+    wall = END - 3_600_000;
+    hub.update(round({}));
+    expect(hub.current()).toMatchObject({ phase: 'spinning', spinStartsAt: END });
+    wall = END + 86_400_000;
+    hub.update(round({}));
+    expect(hub.current().phase).toBe('spinning');
+    mono = COIN_SPIN_MS;
+    expect(hub.current()).toMatchObject({ phase: 'result', credited: 7 });
+    mono = COIN_SPIN_MS + COIN_RESULT_MS;
+    expect(hub.current().phase).toBe('idle');
+    // A later wall clock going back can never bring the finished round back.
+    wall = END;
+    hub.update(round({}));
+    expect(hub.current().phase).toBe('idle');
+  });
+
+  it('after a restart with the clock behind the stored end, the spin starts now, not later', () => {
+    const hub = new CoinHub(
+      () => END - 60_000,
+      () => 0,
+    );
+    hub.update(round({}));
+    const s = hub.current();
+    expect(s.phase).toBe('spinning');
+    expect(s.spinStartsAt).toBe(END - 60_000);
+    expect(s.spinEndsAt! - s.spinStartsAt!).toBe(COIN_SPIN_MS);
+  });
+
+  it('a round that ended long ago stays idle after a restart', () => {
+    const hub = new CoinHub(
+      () => END + 60_000,
+      () => 0,
+    );
+    hub.update(round({}));
+    expect(hub.current().phase).toBe('idle');
+  });
+
+  it('every message carries a fixed epoch and an increasing sequence', () => {
+    let t = END;
+    const hub = new CoinHub(
+      () => t,
+      () => t,
+    );
+    const got: CoinOverlayState[] = [];
+    hub.subscribe((s) => got.push(s));
+    hub.update(round({}));
+    t += 1500;
+    hub.tick();
+    t += 1500;
+    hub.tick();
+    const seqs = got.slice(1).map((s) => s.seq);
+    expect(seqs.length).toBeGreaterThanOrEqual(2);
+    for (let i = 1; i < seqs.length; i++) expect(seqs[i]).toBeGreaterThan(seqs[i - 1]!);
+    expect(new Set(got.map((s) => s.epoch)).size).toBe(1);
+    expect(got[0]!.epoch).not.toBe('');
   });
 });
 

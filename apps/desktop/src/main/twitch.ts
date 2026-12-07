@@ -27,6 +27,14 @@ export class TwitchRuntime {
   private tail: Promise<unknown> = Promise.resolve();
   private busy = 0;
   private lastMaintain = -Infinity;
+  /**
+   * Authorization generation per role (QR-042 review O3, coordinates T2). It
+   * changes on every configure, sign-in start, disconnect and reset, and when a
+   * session is seen losing its connection, so work fenced on an older sign-in
+   * (even of the same account) is never sent in the new one.
+   */
+  private readonly gen: Record<Role, number> = { broadcaster: 0, bot: 0 };
+  private readonly seenConnected: Record<Role, boolean> = { broadcaster: false, bot: false };
 
   constructor(private readonly dir: string) {}
 
@@ -63,6 +71,7 @@ export class TwitchRuntime {
       (record) => this.bindingVault().save(record),
     );
     this.config = config;
+    for (const role of ROLES) this.bump(role);
     this.sessions = {
       broadcaster: new AuthSession(oauth, 'broadcaster', this.vault('broadcaster'), (identity) =>
         bindings.accept('broadcaster', identity),
@@ -184,6 +193,17 @@ export class TwitchRuntime {
    * null if that role is not connected. The token getter throws once the
    * session is no longer usable; it is never put in a DTO or a log.
    */
+  /** Current authorization generation of a role (see `gen`). */
+  generation(role: Role): number {
+    this.eventsContext(role); // observes a lost connection
+    return this.gen[role];
+  }
+
+  private bump(role: Role): void {
+    this.gen[role]++;
+    this.seenConnected[role] = false;
+  }
+
   eventsContext(
     role: Role,
   ): { clientId: string; channelId: string; userId: string; token: () => string } | null {
@@ -192,8 +212,11 @@ export class TwitchRuntime {
     // The channel is always the connected broadcaster's id (QR-040 binding).
     const owner = this.sessions?.broadcaster.view();
     if (!this.config || !session || view?.state !== 'connected' || owner?.state !== 'connected') {
+      // A connection seen lost: whatever comes next is a new authorization.
+      if (this.seenConnected[role]) this.bump(role);
       return null;
     }
+    this.seenConnected[role] = true;
     return {
       clientId: this.config.clientId,
       channelId: owner.userId,
@@ -228,6 +251,7 @@ export class TwitchRuntime {
   start(role: Role): Promise<TwitchInfoDto> {
     return this.serial(async () => {
       if (!this.sessions) throw new Error('Twitch configuration required');
+      this.bump(role);
       const started = await this.attempt(role, () => this.sessions![role].start());
       const view = this.sessions[role].view();
       if (started && view.state === 'pending') {
@@ -256,6 +280,7 @@ export class TwitchRuntime {
 
   disconnect(role: Role): Promise<TwitchInfoDto> {
     return this.serial(async () => {
+      this.bump(role);
       if (this.sessions) {
         await this.attempt(role, () => this.sessions![role].disconnect());
       } else {
@@ -270,6 +295,7 @@ export class TwitchRuntime {
       // Local logout succeeds even if Twitch is unreachable; the UI warns
       // the owner to revoke access at Twitch if remote revocation failed.
       for (const role of ROLES) {
+        this.bump(role);
         if (this.sessions) await this.attempt(role, () => this.sessions![role].disconnect());
         await this.vault(role).clear();
       }

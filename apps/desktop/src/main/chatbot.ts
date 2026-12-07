@@ -100,9 +100,19 @@ export class ChatBot {
     }
   }
 
-  /** Announcement for everyone (e.g. a Heads or Tails round). */
-  announce(text: string): void {
+  /** Current bot + database + authorization scope (null when not usable). */
+  currentScope(): string | null {
+    return this.deps.production() && this.deps.context() ? this.deps.scope() : null;
+  }
+
+  /**
+   * Announcement for everyone (e.g. a Heads or Tails round). With `expected`,
+   * it is only queued if the scope is still the one it was made for (review
+   * QR-042 O3); the send itself is fenced again by scope in flush().
+   */
+  announce(text: string, expected?: string): void {
     const scope = this.deps.scope();
+    if (expected !== undefined && scope !== expected) return;
     if (this.deps.production() && this.deps.context() && scope) {
       this.outbox.push({ text, priority: 'announce', scope }, 60_000);
     }
