@@ -11,9 +11,10 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@quantum-race/race-engine": "workspace:*",
     "@fastify/static": "^11.0.0",
     "@fastify/websocket": "^11.3.0",
+    "@quantum-race/race-engine": "workspace:*",
+    "@quantum-race/shared": "workspace:*",
     "fastify": "^5.12.0"
   }
 }

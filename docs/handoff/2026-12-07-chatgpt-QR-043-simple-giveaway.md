@@ -77,7 +77,7 @@ If current architecture cannot satisfy automatic publication, implement UI and
 clearly gated demo first; do not claim official readiness. Preserve old DB records,
 migrate safely and avoid modifying finalized draws. Maintain actual source scopes.
 No official giveaway authorization, real earning switches remain OFF by default,
-no merges to develop/main. 
+no merges to develop/main.
 
 ## Acceptance tests
 

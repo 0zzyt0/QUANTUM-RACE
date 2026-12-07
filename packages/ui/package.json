@@ -12,10 +12,11 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@quantum-race/race-engine": "workspace:*",
     "@fontsource/exo-2": "^5.2.0",
     "@fontsource/jetbrains-mono": "^5.2.0",
     "@fontsource/orbitron": "^5.2.0",
+    "@quantum-race/race-engine": "workspace:*",
+    "@quantum-race/shared": "workspace:*",
     "lucide-react": "^1.85.0"
   },
   "peerDependencies": {

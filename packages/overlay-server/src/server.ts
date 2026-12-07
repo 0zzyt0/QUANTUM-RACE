@@ -6,6 +6,7 @@ import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
 import type { Scope, SessionHub } from './session.js';
 import type { CoinHub } from './coin.js';
+import type { BannerHub } from './banner.js';
 
 /** Overlay pages served at /overlay/<view>. All are read-only. */
 export const OVERLAY_VIEWS = [
@@ -17,6 +18,8 @@ export const OVERLAY_VIEWS = [
   'prize',
   // QR-042: Heads or Tails — sanitized coin aggregates only (own key).
   'coin',
+  // QR-043: giveaway announcement banner — sanitized public giveaway info (own key).
+  'banner',
 ] as const;
 export type OverlayView = (typeof OVERLAY_VIEWS)[number];
 
@@ -32,11 +35,13 @@ export interface OverlayServerOptions {
   hub: SessionHub;
   /** QR-042: coin overlay feed. Without it the coin scope is unavailable. */
   coin?: CoinHub;
+  /** QR-043: giveaway banner feed. Without it the banner scope is unavailable. */
+  banner?: BannerHub;
   /**
    * One access key per scope (each ≥ 32 random chars). The key alone decides
    * the scope: a HUD key can never open the trusted race scope.
    */
-  tokens: { race: string; hud: string; coin?: string };
+  tokens: { race: string; hud: string; coin?: string; banner?: string };
   /** Directory holding the built overlay app (index.html + assets/). */
   staticDir: string;
   port?: number;
@@ -102,6 +107,14 @@ export async function startOverlayServer(opts: OverlayServerOptions): Promise<Ov
     (tokenMatches(coinToken, opts.tokens.race) || tokenMatches(coinToken, opts.tokens.hud))
   )
     throw new Error('the coin token must differ from the race and HUD tokens');
+  const bannerToken = opts.banner ? opts.tokens.banner : undefined;
+  if (opts.banner && (!bannerToken || bannerToken.length < 32))
+    throw new Error('banner token too short');
+  if (
+    bannerToken &&
+    [opts.tokens.race, opts.tokens.hud, coinToken].some((k) => k && tokenMatches(k, bannerToken))
+  )
+    throw new Error('the banner token must differ from the other tokens');
   const port = opts.port ?? DEFAULT_OVERLAY_PORT;
   const indexFile = join(opts.staticDir, 'index.html');
   if (!existsSync(indexFile)) throw new Error(`overlay build not found in ${opts.staticDir}`);
@@ -156,17 +169,49 @@ export async function startOverlayServer(opts: OverlayServerOptions): Promise<Ov
 
   app.get('/health', async () => ({ ok: true }));
 
-  const authorize = (req: FastifyRequest): { scope: Scope | 'coin' } | { error: number } => {
+  // QR-043: the banner image. Only the managed image of the CURRENT banner,
+  // only with the banner key; never a path from the request.
+  app.get('/overlay-asset/:name', async (req, reply) => {
+    const { name } = req.params as { name: string };
+    const q = req.query as Record<string, unknown>;
+    if (!opts.banner || !bannerToken || !tokenMatches(bannerToken, q.token)) {
+      return reply.code(401).header('Cache-Control', 'no-store').send();
+    }
+    const file = opts.banner.imageFile(name);
+    if (!file) return reply.code(404).header('Cache-Control', 'no-store').send();
+    let bytes: Buffer;
+    try {
+      bytes = readFileSync(file);
+    } catch {
+      return reply.code(404).header('Cache-Control', 'no-store').send();
+    }
+    const type = name.endsWith('.png')
+      ? 'image/png'
+      : name.endsWith('.webp')
+        ? 'image/webp'
+        : 'image/jpeg';
+    return reply
+      .header('Content-Type', type)
+      .header('Cache-Control', 'no-store')
+      .header('Content-Security-Policy', "default-src 'none'")
+      .send(bytes);
+  });
+
+  const authorize = (
+    req: FastifyRequest,
+  ): { scope: Scope | 'coin' | 'banner' } | { error: number } => {
     const q = req.query as Record<string, unknown>;
     if (!allowedOrigins().has(String(req.headers.origin ?? ''))) return { error: 403 };
     // The key decides the scope; a requested scope must match it.
-    const scope: Scope | 'coin' | null = tokenMatches(opts.tokens.race, q.token)
+    const scope: Scope | 'coin' | 'banner' | null = tokenMatches(opts.tokens.race, q.token)
       ? 'race'
       : tokenMatches(opts.tokens.hud, q.token)
         ? 'hud'
         : coinToken && tokenMatches(coinToken, q.token)
           ? 'coin'
-          : null;
+          : bannerToken && tokenMatches(bannerToken, q.token)
+            ? 'banner'
+            : null;
     if (!scope) return { error: 401 };
     if (q.scope !== undefined && q.scope !== scope) return { error: 403 };
     if (clients >= MAX_CLIENTS) return { error: 429 };
@@ -203,7 +248,11 @@ export async function startOverlayServer(opts: OverlayServerOptions): Promise<Ov
       };
       // The coin scope only ever sees sanitized coin aggregates (QR-042).
       const unsubscribe =
-        auth.scope === 'coin' ? opts.coin!.subscribe(send) : opts.hub.subscribe(auth.scope, send);
+        auth.scope === 'coin'
+          ? opts.coin!.subscribe(send)
+          : auth.scope === 'banner'
+            ? opts.banner!.subscribe(send)
+            : opts.hub.subscribe(auth.scope, send);
       socket.on('message', (raw: Buffer) => {
         // Read-only channel: the only accepted message is a ping.
         let msg: unknown;

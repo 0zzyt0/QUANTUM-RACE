@@ -306,7 +306,10 @@
     "RACE_NOT_READY": "Todavía no hay un sorteo finalizado para esta temporada",
     "EARNING_PAUSED": "Esas ganancias están apagadas. Actívalas en el Centro de Mando. Las correcciones manuales sí se pueden hacer.",
     "DRAW_WINDOW_EXPIRED": "Han pasado las 24 h de reintentos de la baliza: el sorteo debe cancelarse públicamente según la política de fallo.",
-    "COIN_PRESENTING": "La moneda anterior aún se está mostrando en OBS. Espera unos segundos a que termine para abrir otra ronda."
+    "COIN_PRESENTING": "La moneda anterior aún se está mostrando en OBS. Espera unos segundos a que termine para abrir otra ronda.",
+    "IMAGE_REJECTED": "Imagen no válida",
+    "INVALID_DATE": "Fecha no válida",
+    "GIVEAWAY_RUNNING": "Ya hay un sorteo en curso: termínalo o cancélalo antes de abrir otro."
   },
   "common": {
     "confirm": "Confirmar",
@@ -348,7 +351,9 @@
       "contacted": "¿Registrar el contacto con {{name}} ahora?",
       "delivered": "¿Marcar el premio como ENTREGADO a {{name}}? La temporada quedará completada y no se podrá cambiar.",
       "declined": "¿{{name}} no reclama el premio? Pasará al siguiente reserva; si era el último, quedará pendiente de un nuevo sorteo. No se puede deshacer."
-    }
+    },
+    "giveawayOpenSimple": "¿Abrir el sorteo «{{name}}» ({{mode}})?\n\nPremio: {{prize}}\nCierre de participaciones: {{cutoff}}\nSorteo: {{draw}}\n\nAl abrirlo se genera la huella y 0zzy_bot la publica en el chat. El premio y las fechas ya no se podrán cambiar.",
+    "giveawayLaunch": "¿Lanzar el sorteo ahora?\n\nLa app obtiene la ronda pública de drand, calcula el ganador una sola vez y empieza la carrera en OBS. No se puede repetir con otro resultado."
   },
   "giveaway": {
     "title": "Sorteo mensual",
@@ -582,7 +587,8 @@
       "winner": "Ganador",
       "alerts": "Avisos de carrera",
       "prize": "Premio",
-      "coin": "Cara o Cruz"
+      "coin": "Cara o Cruz",
+      "banner": "Anuncio del sorteo"
     },
     "viewHelp": {
       "race": "Escena 3D con HUD. Recibe la carrera completa: úsala solo en tu OBS.",
@@ -591,7 +597,8 @@
       "winner": "Tarjeta del ganador, solo después del salto final.",
       "alerts": "Comentarios de la carrera a medida que ocurren.",
       "prize": "Premio y temporada.",
-      "coin": "Votación de la moneda: porcentajes en vivo, giro de 10 s y resultado real. 1920 × 1080, fondo transparente."
+      "coin": "Votación de la moneda: porcentajes en vivo, giro de 10 s y resultado real. 1920 × 1080, fondo transparente.",
+      "banner": "Tarjeta del sorteo con imagen, premio, fecha y cuenta atrás. Transparente, 1920 × 1080."
     },
     "howto": {
       "1": "En OBS: Añadir fuente → Navegador → pega la URL.",
@@ -628,7 +635,12 @@
     "rotate": "Crear clave nueva",
     "rotated": "Clave nueva creada: actualiza las fuentes de OBS",
     "preview": "Vista previa",
-    "coinClients": "{{count}} fuente(s) de OBS conectada(s)"
+    "coinClients": "{{count}} fuente(s) de OBS conectada(s)",
+    "bannerShown": "Anuncio visible",
+    "bannerHidden": "Anuncio oculto",
+    "bannerNone": "Sin sorteo abierto",
+    "bannerHide": "Ocultar",
+    "bannerShow": "Mostrar"
   },
   "nova": {
     "title": "NOVA AI · Comentarista",
@@ -860,5 +872,165 @@
     "howTo": "Escribe !cara o !cruz en el chat",
     "credited_one": "{{count}} espectador recibe {{amount}} {{kind}}",
     "credited_other": "{{count}} espectadores reciben {{amount}} {{kind}}"
+  },
+  "banner": {
+    "kicker": "Sorteo de la comunidad",
+    "open": "Participaciones abiertas",
+    "closed": "Participaciones cerradas",
+    "ready": "Sorteo listo para empezar",
+    "drawn": "¡Sorteo realizado!",
+    "cancelled": "Sorteo cancelado",
+    "closesIn": "Cierre de participaciones en {{time}}",
+    "drawIn": "El sorteo empieza en {{time}}",
+    "prize": "Premio",
+    "drawDate": "Sorteo: {{when}}",
+    "totals_one": "{{count}} participante · {{tickets}} tickets",
+    "totals_other": "{{count}} participantes · {{tickets}} tickets",
+    "howTo": "Consigue tickets viendo el directo · !qp · !reclamar · !tickets · !reglas"
+  },
+  "giveawaySimple": {
+    "title": "Sorteo mensual",
+    "openTitle": "Abrir sorteo mensual",
+    "openIntro": "Elige el premio y las fechas. Todo lo técnico (huella, cierre y publicación) lo hace la app.",
+    "name": "Nombre del sorteo",
+    "namePh": "Sorteo de diciembre",
+    "prize": "Premio",
+    "prizePh": "Nave, paquete o regalo",
+    "cutoff": "Cierre de participaciones (hora de {{tz}})",
+    "draw": "Hora del sorteo (hora de {{tz}})",
+    "datesHelp": "Las participaciones se cierran solas a la hora de cierre. El sorteo podrá lanzarse desde la hora del sorteo (como mínimo 2 minutos después del cierre). Las fechas no se pueden cambiar una vez abierto.",
+    "pickImage": "Elegir imagen del premio",
+    "changeImage": "Cambiar imagen",
+    "imageHelp": "Captura o foto del premio (PNG, JPG o WebP, hasta 8 MB). Opcional.",
+    "bannerTitle": "Anuncio para OBS",
+    "bannerIntro": "Así se verá el anuncio en OBS (fondo a cuadros = transparente). Puedes cambiar el diseño también después.",
+    "bannerLiveIntro": "Lo que muestra ahora la fuente «Anuncio del sorteo» en OBS.",
+    "bannerWhere": "La URL para OBS está en «Overlays de OBS» → «Anuncio del sorteo».",
+    "openNote": "Al abrir se genera la huella del sorteo y 0zzy_bot la publica en el chat. El bot tiene que estar conectado antes de la hora de cierre.",
+    "openNoteDemo": "Modo DEMO: no se publica nada en el chat; la publicación se simula para poder ensayar.",
+    "open": "Abrir sorteo",
+    "opened": "Sorteo abierto",
+    "phase": {
+      "open": "Abierto",
+      "closed": "Cerrado · preparando",
+      "ready": "Listo para lanzar",
+      "drawn": "Sorteado",
+      "cancelled": "Cancelado"
+    },
+    "closesIn": "Cierre en",
+    "launchIn": "Se puede lanzar en",
+    "cutoffAt": "Cierre: {{at}}",
+    "drawAt": "Sorteo: {{at}}",
+    "participants": "Participantes",
+    "ticketsTotal": "{{n}} tickets en juego",
+    "step": {
+      "opened": "Sorteo abierto y huella generada",
+      "commit": "Huella publicada en el chat por 0zzy_bot",
+      "commitDemo": "Huella registrada (DEMO, sin chat)",
+      "closed": "Participaciones cerradas ({{at}})",
+      "snapshot": "Lista de participantes publicada en el chat",
+      "snapshotDemo": "Lista de participantes registrada (DEMO)",
+      "ready": "Todo listo para lanzar",
+      "drawn": "Sorteo realizado"
+    },
+    "note": {
+      "waiting_bot": "Esperando a 0zzy_bot: conéctalo en «Conexión con Twitch» para publicar en el chat. Se reintenta solo.",
+      "publish_failed": "Twitch no aceptó el mensaje del bot ({{detail}}). Se reintenta solo.",
+      "commitment_late": "La huella no se publicó antes del cierre: este sorteo no se puede hacer. Cancélalo públicamente en «Detalles técnicos»; los tickets pasan al mes siguiente.",
+      "too_late": "Ya salió la ronda de la baliza sin terminar la preparación: este sorteo no se puede hacer. Cancélalo públicamente en «Detalles técnicos».",
+      "error": "Error al preparar el sorteo ({{detail}}). Se reintenta solo; si sigue, mira «Detalles técnicos»."
+    },
+    "launch": "Lanzar sorteo",
+    "launched": "¡Sorteo lanzado! La carrera está en marcha.",
+    "hideOnLaunch": "Ocultar el anuncio al lanzar",
+    "launchWhen": "Disponible a las {{at}}",
+    "preparing": "Preparando el sorteo…",
+    "winner": "Ganador: {{name}}",
+    "winnerOdds": "Con {{tickets}} de {{total}} tickets.",
+    "reserves": "Reservas: {{names}}",
+    "prizeBelow": "La entrega del premio (7 días, 2.º y 3.º) está más abajo.",
+    "editBanner": "Cambiar el diseño del anuncio",
+    "saveBanner": "Guardar diseño",
+    "bannerSaved": "Diseño del anuncio guardado",
+    "cancelEdit": "Cancelar",
+    "bannerCosmetic": "Solo cambia el aspecto. El premio, las fechas y las reglas no se pueden cambiar.",
+    "exportBanner": "Guardar como PNG",
+    "exportRoster": "Exportar lista",
+    "rosterTitle": "Participantes",
+    "rosterLive": "Se actualiza sola. Se muestra la cuenta de Twitch y los tickets; nunca QP ni datos privados.",
+    "rosterFrozen": "Lista cerrada: es la que entra en el sorteo.",
+    "search": "Buscar por nombre",
+    "sortTickets": "Más tickets primero",
+    "sortName": "Por nombre",
+    "totals_one": "{{count}} participante · {{tickets}} tickets",
+    "totals_other": "{{count}} participantes · {{tickets}} tickets",
+    "colName": "Espectador",
+    "colTickets": "Tickets",
+    "colDrawTickets": "Cuentan",
+    "colChance": "Probabilidad",
+    "rosterEmpty": "Todavía no hay participantes.",
+    "chanceProvisional": "Probabilidades provisionales: cambian hasta el cierre.",
+    "demoBanner": "Modo DEMO: sorteo de prueba con datos simulados. No se publica nada en Twitch.",
+    "otherTitle": "Hay un sorteo en curso",
+    "otherHelp": "«{{name}}» se abrió con el modo técnico. Termínalo o cancélalo en «Detalles técnicos» antes de abrir uno nuevo.",
+    "newGiveaway": "Abrir un nuevo sorteo",
+    "advanced": "Detalles técnicos (huella, lista, verificación y cancelación)",
+    "prizeAndDetails": "Entrega del premio y detalles técnicos",
+    "tpl": {
+      "layout": "Diseño",
+      "layouts": {
+        "futuristic": "Futurista",
+        "clean": "Limpio",
+        "compact": "Barra compacta"
+      },
+      "font": "Letra",
+      "fonts": {
+        "orbitron": "Orbitron",
+        "exo2": "Exo 2",
+        "mono": "JetBrains Mono",
+        "system": "Sistema"
+      },
+      "customFont": "Letra instalada en este PC (opcional)",
+      "headline": "Título del anuncio",
+      "headlineHint": "Si lo dejas vacío, se usa el nombre del sorteo",
+      "size": "Tamaño del título: {{n}}",
+      "weight": "Grosor",
+      "align": "Alineación",
+      "center": "Centrado",
+      "left": "Izquierda",
+      "textColor": "Texto",
+      "accent": "Acento",
+      "background": "Fondo",
+      "opacity": "Opacidad del fondo: {{n}} %",
+      "imageFit": "Imagen",
+      "cover": "Rellenar",
+      "contain": "Completa",
+      "showCountdown": "Cuenta atrás",
+      "showTotals": "Participantes y tickets",
+      "showInstructions": "Cómo participar"
+    },
+    "err": {
+      "cutoff": {
+        "format": "Elige la fecha y hora de cierre.",
+        "invalid": "Fecha de cierre no válida.",
+        "nonexistent": "Esa hora de cierre no existe ese día (cambio de hora). Elige otra.",
+        "ambiguous": "Esa hora de cierre ocurre dos veces ese día (cambio de hora). Elige otra.",
+        "too_soon": "El cierre tiene que ser al menos 15 minutos después de ahora (el bot necesita publicar la huella antes).",
+        "too_far": "El cierre no puede estar a más de 120 días."
+      },
+      "draw": {
+        "format": "Elige la fecha y hora del sorteo.",
+        "nonexistent": "Esa hora del sorteo no existe ese día (cambio de hora). Elige otra.",
+        "ambiguous": "Esa hora del sorteo ocurre dos veces ese día (cambio de hora). Elige otra.",
+        "before_cutoff": "El sorteo tiene que ser al menos 2 minutos después del cierre.",
+        "too_far": "El sorteo no puede ser más de 7 días después del cierre."
+      },
+      "image": {
+        "size": "La imagen ocupa demasiado (máximo 8 MB).",
+        "format": "No es una imagen PNG, JPG o WebP válida.",
+        "dimensions": "La imagen es demasiado pequeña o demasiado grande.",
+        "missing": "La imagen ya no está disponible: vuelve a elegirla."
+      }
+    }
   }
 }

@@ -10,7 +10,7 @@ import { QuantumPoints } from './pages/QuantumPoints';
 import { Tickets } from './pages/Tickets';
 import { Audit } from './pages/Audit';
 import { Settings } from './pages/Settings';
-import { Giveaway } from './pages/Giveaway';
+import { SimpleGiveaway } from './pages/SimpleGiveaway';
 import { Overlays } from './pages/Overlays';
 import { Nova } from './pages/Nova';
 import { Twitch } from './pages/Twitch';
@@ -46,7 +46,7 @@ function Page({ route }: { route: Route }) {
     case 'settings':
       return <Settings />;
     case 'giveaway':
-      return <Giveaway />;
+      return <SimpleGiveaway />;
     case 'overlays':
       return <Overlays />;
     case 'nova':

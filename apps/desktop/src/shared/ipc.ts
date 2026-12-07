@@ -4,6 +4,11 @@
  * The renderer never gets direct database, filesystem or Node.js access.
  */
 import { z } from 'zod';
+import {
+  BANNER_IMAGE_ID_RE,
+  bannerTemplateSchema,
+  type BannerTemplate,
+} from '@quantum-race/shared';
 // Literal copies of the connector's lists: the renderer must not compile the
 // Node-only connector. main/nova.ts checks at compile time that they stay in sync.
 export const NOVA_EVENT_LIST = [
@@ -210,7 +215,7 @@ export const ipcRequests = {
   'overlay.info': z.object({}),
   'overlay.rotateToken': z.object({}),
   // QR-042: open a local preview window of the coin source (read-only page).
-  'overlay.preview': z.object({ view: z.literal('coin'), lang: z.enum(['es', 'en']) }),
+  'overlay.preview': z.object({ view: z.enum(['coin', 'banner']), lang: z.enum(['es', 'en']) }),
   // NOVA AI commentator (QR-018). The pairing key is write-only: it never comes back.
   'nova.get': z.object({}),
   'nova.save': z.object({ settings: novaSettingsSchema }),
@@ -244,6 +249,28 @@ export const ipcRequests = {
     seasonId: z.number().int().positive(),
     note: z.string().trim().min(3).max(500),
   }),
+  // ---- QR-043 simplified giveaway
+  'giveaway.simple': z.object({}),
+  'giveaway.pickImage': z.object({}),
+  'giveaway.image': z.object({ id: z.string().regex(BANNER_IMAGE_ID_RE) }),
+  'giveaway.openSimple': z.object({
+    name: z.string().trim().min(1).max(80),
+    prize: z.string().trim().min(1).max(500),
+    /** Calendar values "YYYY-MM-DDTHH:mm" in the configured timezone. */
+    cutoffLocal: z.string().max(16),
+    drawLocal: z.string().max(16),
+    template: bannerTemplateSchema,
+    imageId: z.string().regex(BANNER_IMAGE_ID_RE).nullable(),
+  }),
+  'giveaway.banner': z.object({
+    seasonId: z.number().int().positive(),
+    template: bannerTemplateSchema.optional(),
+    visible: z.boolean().optional(),
+  }),
+  'giveaway.roster': z.object({ seasonId: z.number().int().positive() }),
+  'giveaway.exportRoster': z.object({ seasonId: z.number().int().positive() }),
+  'giveaway.exportBanner': z.object({}),
+  'giveaway.launch': z.object({ seasonId: z.number().int().positive(), hideBanner: z.boolean() }),
 } as const;
 
 export type IpcMethod = keyof typeof ipcRequests;
@@ -336,6 +363,46 @@ export interface AuditRow {
   payloadJson: string;
   createdAt: number;
   hash: string;
+}
+
+/** QR-043: the simplified giveaway view. */
+export interface SimpleGiveawayDto {
+  now: number;
+  mode: 'production' | 'demo';
+  timezone: string;
+  /** Default calendar values for a new giveaway (configured timezone). */
+  suggest: { cutoffLocal: string; drawLocal: string };
+  seasonId: number | null;
+  state: string | null;
+  name: string | null;
+  prize: string | null;
+  cutoffAt: number | null;
+  drawAt: number | null;
+  /** When «Lanzar sorteo» becomes possible (the committed beacon round). */
+  launchAt: number | null;
+  template: BannerTemplate | null;
+  image: { id: string; width: number; height: number } | null;
+  bannerVisible: boolean;
+  chat: Array<{ kind: 'chat_commitment' | 'chat_snapshot'; ref: string; at: number }>;
+  autopilot: {
+    note: 'ok' | 'waiting_bot' | 'publish_failed' | 'commitment_late' | 'too_late' | 'error';
+    detail?: string;
+    at: number;
+  } | null;
+  participants: number;
+  totalDrawTickets: string;
+  launching: boolean;
+  /** Another season is running (opened with the technical flow). */
+  otherActive: { id: number; name: string; state: string } | null;
+}
+
+export interface RosterDto {
+  seasonId: number;
+  frozen: boolean;
+  cap: number | null;
+  participants: number;
+  totalDrawTickets: string;
+  rows: Array<{ login: string; displayName: string; tickets: number; drawTickets: number }>;
 }
 
 export interface GiveawayStatusDto {
@@ -449,6 +516,10 @@ export interface OverlayInfoDto {
   coinToken: string;
   /** OBS coin sources connected right now. */
   coinClients: number;
+  /** QR-043: key for the giveaway banner source (public giveaway info only). */
+  bannerToken: string;
+  /** OBS banner sources connected right now. */
+  bannerClients: number;
 }
 
 export interface NovaInfoDto {
