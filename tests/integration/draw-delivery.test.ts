@@ -1,0 +1,186 @@
+/**
+ * QR-009: states after the official result (RACING → WINNER_REVEALED →
+ * PRIZE_PENDING → COMPLETED), crash recovery and prize delivery basics.
+ */
+import { describe, expect, it } from 'vitest';
+import beacons from '../fixtures/quicknet-beacons.json';
+import * as svc from '../../apps/desktop/src/main/services';
+import {
+  PRIZE_CLAIM_DAYS,
+  QUICKNET,
+  confirmPublications,
+  finalizeDraw,
+  getOfficialResult,
+  getPrizeClaim,
+  lockWithSnapshot,
+  precommitDraw,
+  revealWinner,
+  roundReleaseUnixMs,
+  verifyBeacon,
+  type SeedVault,
+} from '@quantum-race/giveaway-engine';
+import { createSeason, getSeason, openSeason, redeemTickets } from '@quantum-race/ticket-engine';
+import { recordQp } from '@quantum-race/quantum-economy';
+import { getActiveConfig } from '@quantum-race/database';
+import { memoryDb, viewer } from '../helpers/db.js';
+
+const ROUND = 5_000_000n;
+const RELEASE = Number(roundReleaseUnixMs(ROUND));
+const SCHEDULED = RELEASE - 1;
+const CUTOFF = SCHEDULED - 3_600_000;
+const OPENS = CUTOFF - 10 * 86_400_000;
+const DURING = CUTOFF - 86_400_000;
+const AFTER = RELEASE + 60_000;
+
+const vault: SeedVault = {
+  seal: (s) => `test:${s.toString('hex')}`,
+  unseal: (x) => Buffer.from(x.slice(5), 'hex'),
+};
+const real = beacons.rounds.find((r) => BigInt(r.round) === ROUND)!;
+
+async function finalized() {
+  const { db } = await memoryDb();
+  const config = getActiveConfig(db, OPENS);
+  const s = createSeason(db, {
+    name: 'Feb 2024',
+    opensAt: OPENS,
+    closesAt: CUTOFF,
+    drawAt: SCHEDULED,
+    timezone: 'Europe/Madrid',
+    prizeSummary: 'Aurora MR',
+    actor: 't',
+    at: OPENS,
+  });
+  openSeason(db, s.id, 'owner', OPENS);
+  [3, 1].forEach((n, i) => {
+    const v = viewer(db, i + 1);
+    recordQp(db, {
+      eventId: `f${i}`,
+      userId: v.id,
+      kind: 'giveaway',
+      amount: n * 1000,
+      source: 'demo',
+      ruleVersion: config.version,
+      actor: 't',
+      at: DURING,
+    });
+    redeemTickets(db, config, {
+      eventId: `r${i}`,
+      userId: v.id,
+      seasonId: s.id,
+      count: n,
+      actor: 'chat',
+      at: DURING,
+    });
+  });
+  precommitDraw(db, vault, { seasonId: s.id, actor: 'owner', at: DURING });
+  lockWithSnapshot(db, { seasonId: s.id, actor: 'owner', at: CUTOFF });
+  confirmPublications(db, {
+    seasonId: s.id,
+    manifestUrl: 'https://github.com/0zzyt0/QUANTUM-RACE/blob/main/draws/m.json',
+    snapshotUrl: 'https://discord.com/channels/x/y',
+    actor: 'owner',
+    at: CUTOFF + 60_000,
+  });
+  const beacon = verifyBeacon(
+    {
+      chainHash: QUICKNET.chainHash,
+      round: String(real.round),
+      randomness: real.randomness,
+      signature: real.signature,
+    },
+    ROUND,
+  );
+  const result = finalizeDraw(db, vault, {
+    seasonId: s.id,
+    beacon,
+    actor: 'owner',
+    at: RELEASE + 5_000,
+  });
+  return { db, seasonId: s.id, result };
+}
+
+describe('QR-009 after the official result', () => {
+  it('first broadcast → RACING; the race reveal → PRIZE_PENDING with a claim for the stored winner', async () => {
+    const { db, seasonId, result } = await finalized();
+    expect(svc.markRaceStarted(db, result.drawId, 'official', AFTER)).toBe(true);
+    expect(getSeason(db, seasonId).state).toBe('RACING');
+    expect(svc.markRaceStarted(db, result.drawId, 'official', AFTER + 1)).toBe(false); // replay
+    expect(getSeason(db, seasonId).state).toBe('RACING');
+
+    expect(svc.revealFromRace(db, result.drawId, AFTER + 100_000)).toBe(true);
+    expect(getSeason(db, seasonId).state).toBe('PRIZE_PENDING');
+    const claim = getPrizeClaim(db, seasonId)!;
+    expect(claim).toMatchObject({
+      status: 'pending',
+      winnerUserId: result.winnerUserId,
+      prize: 'Aurora MR',
+      drawId: result.drawId,
+      claimDeadlineAt: AFTER + 100_000 + PRIZE_CLAIM_DAYS * 86_400_000,
+    });
+    // A replayed race reveals again: nothing changes.
+    expect(svc.revealFromRace(db, result.drawId, AFTER + 200_000)).toBe(false);
+    expect(getPrizeClaim(db, seasonId)!.createdAt).toBe(AFTER + 100_000);
+    // The official result is untouched.
+    expect(getOfficialResult(db, seasonId)!.winnerName).toBe(result.winnerName);
+  });
+
+  it('recovery: the owner confirms a reveal straight from DRAW_FINALIZED (crash, no race)', async () => {
+    const { db, seasonId } = await finalized();
+    const st = svc.giveawayOps.revealWinner(db, seasonId, AFTER);
+    expect(st.season!.state).toBe('PRIZE_PENDING');
+    expect(st.prize).toMatchObject({ status: 'pending', prize: 'Aurora MR' });
+    const states = (
+      db.$client
+        .prepare(
+          "SELECT action FROM audit_logs WHERE target_type = 'season' AND action IN ('season.racing','season.winner_revealed','season.prize_pending') ORDER BY id",
+        )
+        .all() as Array<{ action: string }>
+    ).map((r) => r.action);
+    expect(states).toEqual(['season.racing', 'season.winner_revealed', 'season.prize_pending']);
+  });
+
+  it('delivery: contacted → delivered completes the season; nothing changes afterwards', async () => {
+    const { db, seasonId, result } = await finalized();
+    revealWinner(db, { drawId: result.drawId, actor: 'system', at: AFTER });
+    svc.giveawayOps.prize(db, seasonId, 'contacted', 'DM sent', AFTER + 1);
+    expect(getPrizeClaim(db, seasonId)).toMatchObject({
+      status: 'contacted',
+      contactedAt: AFTER + 1,
+    });
+    const st = svc.giveawayOps.prize(db, seasonId, 'delivered', '', AFTER + 2);
+    expect(st.season!.state).toBe('COMPLETED');
+    expect(st.prize).toMatchObject({ status: 'delivered', closedAt: AFTER + 2, note: 'DM sent' });
+    // Idempotent retry; no other change.
+    expect(() => svc.giveawayOps.prize(db, seasonId, 'delivered', '', AFTER + 3)).not.toThrow();
+    expect(() => svc.giveawayOps.prize(db, seasonId, 'forfeited', 'oops', AFTER + 4)).toThrow(
+      /already delivered/,
+    );
+    // The database refuses changes behind the services.
+    expect(() => db.$client.prepare("UPDATE prize_claims SET status = 'pending'").run()).toThrow();
+    expect(() => db.$client.prepare('UPDATE prize_claims SET winner_user_id = 999').run()).toThrow(
+      /IMMUTABLE/,
+    );
+    expect(() => db.$client.prepare('DELETE FROM prize_claims').run()).toThrow(/APPEND_ONLY/);
+  });
+
+  it('a forfeited prize needs a reason, completes the season and is never redrawn', async () => {
+    const { db, seasonId, result } = await finalized();
+    revealWinner(db, { drawId: result.drawId, actor: 'system', at: AFTER });
+    expect(() => svc.giveawayOps.prize(db, seasonId, 'forfeited', '', AFTER + 1)).toThrow();
+    svc.giveawayOps.prize(db, seasonId, 'forfeited', 'no answer in 14 days', AFTER + 2);
+    expect(getSeason(db, seasonId).state).toBe('COMPLETED');
+    expect(getOfficialResult(db, seasonId)!.winnerName).toBe(result.winnerName);
+    expect(() => svc.giveawayOps.revealWinner(db, seasonId, AFTER + 3)).not.toThrow(); // no-op
+    expect(getSeason(db, seasonId).state).toBe('COMPLETED');
+  });
+
+  it('a reveal for a draw that is not in this database does nothing', async () => {
+    const { db, seasonId } = await finalized();
+    expect(svc.revealFromRace(db, 'qr-2024-02-s9-demo', AFTER)).toBe(false);
+    expect(getSeason(db, seasonId).state).toBe('DRAW_FINALIZED');
+    expect(() => svc.giveawayOps.prize(db, seasonId, 'contacted', '', AFTER)).toThrow(
+      /no prize claim/,
+    );
+  });
+});

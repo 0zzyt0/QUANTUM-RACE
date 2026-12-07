@@ -280,6 +280,33 @@ export const twitchEventReceipts = sqliteTable('twitch_event_receipts', {
   receivedAt: integer('received_at').notNull(),
 });
 
+/**
+ * QR-009: delivery of the prize of an official draw, one row per season,
+ * created when the winner is revealed. Private: never published. Never store
+ * redemption codes here (the note is free text for the owner's own tracking).
+ */
+export const prizeClaims = sqliteTable('prize_claims', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  seasonId: integer('season_id')
+    .notNull()
+    .unique()
+    .references(() => giveawaySeasons.id),
+  drawId: text('draw_id').notNull().unique(),
+  winnerUserId: integer('winner_user_id')
+    .notNull()
+    .references(() => users.id),
+  /** Prize as announced (season prize summary at reveal). */
+  prize: text('prize'),
+  /** pending | contacted | delivered | forfeited */
+  status: text('status').notNull(),
+  claimDeadlineAt: integer('claim_deadline_at').notNull(),
+  contactedAt: integer('contacted_at'),
+  closedAt: integer('closed_at'),
+  note: text('note'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
 /** Hash-chained audit log: tamper-EVIDENT, not tamper-proof (see SECURITY.md). */
 export const auditLogs = sqliteTable(
   'audit_logs',

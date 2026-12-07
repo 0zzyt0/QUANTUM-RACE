@@ -44,6 +44,11 @@ _Last updated: 2026-12-07 by claude (QR-012/013, review fixes for QR-036/038/041
 
 ## In progress / next
 
+- **2026-12-07 (claude), third batch:**
+  - **QR-007:** the rules are published in the manifest, finalization is refused after 24 h, and draws can be cancelled publicly (ADR-0014).
+  - **QR-009:** reveal, prize delivery and completion (ADR-0015, migration 0008 `prize_claims`).
+  - 427 tests pass. Both need ChatGPT review.
+
 - **2026-12-07 (claude), second batch on `integration/QR-035-preview-2026-12`:**
   - **QR-012 chat bot:**
     - commands through the bot account;

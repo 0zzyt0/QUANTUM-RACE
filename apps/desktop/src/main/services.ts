@@ -41,6 +41,11 @@ import { demoPilots, seedDemoFleet, simulateTick } from '@quantum-race/simulator
 import {
   BEACON_RETRY_WINDOW_MS,
   cancelDraw,
+  getPrizeClaim,
+  markRacing,
+  revealWinner,
+  updatePrizeClaim,
+  type PrizeAction,
   cinematicSeedForEnvelope,
   committedRules,
   confirmPublications,
@@ -584,6 +589,7 @@ export function giveawayStatus(db: Db, now: number): GiveawayStatusDto {
           ? 'beacon_unavailable'
           : null;
   const cancelled = lastCancellation(db);
+  const claim = season ? getPrizeClaim(db, season.id) : null;
   const winner = result
     ? (db
         .select({ n: users.displayName })
@@ -644,7 +650,22 @@ export function giveawayStatus(db: Db, now: number): GiveawayStatusDto {
       : null,
     failure,
     lastCancellation: cancelled,
+    prize: claim
+      ? {
+          status: claim.status as 'pending' | 'contacted' | 'delivered' | 'forfeited',
+          prize: claim.prize,
+          deadlineAt: claim.claimDeadlineAt,
+          contactedAt: claim.contactedAt,
+          closedAt: claim.closedAt,
+          note: claim.note,
+        }
+      : null,
   };
+}
+
+/** QR-009: the race revealed the winner of a draw (from the race session). */
+export function revealFromRace(db: Db, drawId: string, now: number): boolean {
+  return revealWinner(db, { drawId, actor: 'system', at: now }).changed;
 }
 
 export const giveawayOps = {
@@ -658,6 +679,20 @@ export const giveawayOps = {
     now: number,
   ) => {
     confirmPublications(db, { ...p, actor: ADMIN, at: now });
+    return giveawayStatus(db, now);
+  },
+  /**
+   * QR-009 recovery: the owner confirms the winner was shown (e.g. the app
+   * closed during the race, or it was announced without the race).
+   */
+  revealWinner: (db: Db, seasonId: number, now: number) => {
+    const result = getOfficialResult(db, seasonId);
+    if (!result) throw new DomainError('RACE_NOT_READY', 'no finalized draw');
+    revealWinner(db, { drawId: result.drawId, actor: ADMIN, at: now });
+    return giveawayStatus(db, now);
+  },
+  prize: (db: Db, seasonId: number, action: PrizeAction, note: string, now: number) => {
+    updatePrizeClaim(db, { seasonId, action, note, actor: ADMIN, at: now });
     return giveawayStatus(db, now);
   },
   /** Public cancellation under the failure policy (reason decided from the state). */
@@ -849,6 +884,8 @@ export function markRaceStarted(
 ): boolean {
   return db.transaction((tx) => {
     // Same SQLite connection: the outer handle sees this transaction's state.
+    // QR-009: the official result goes on air (idempotent; no-op after RACING).
+    markRacing(db, { drawId, actor: ADMIN, at: now });
     if (raceAlreadyShown(db, drawId)) return false;
     writeAudit(tx as unknown as Db, {
       action: 'race.started',

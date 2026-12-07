@@ -333,6 +333,10 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
       });
     case 'giveaway.finalize':
       return tr('confirm.giveawayFinalize');
+    case 'giveaway.revealWinner':
+      return tr('confirm.giveawayRevealWinner');
+    case 'giveaway.prize':
+      return tr(`confirm.giveawayPrize.${String(p.action)}`);
     case 'giveaway.cancelForFailure':
       return tr('confirm.giveawayCancelFailure', { note: String(p.note) });
     default:
@@ -451,6 +455,13 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'season.lock': (p: { seasonId: number }) => svc.seasonOps.lock(db(), p.seasonId, Date.now()),
   'season.cancel': (p: { seasonId: number; reason: string }) =>
     svc.seasonOps.cancel(db(), vault, p.seasonId, p.reason, Date.now()),
+  'giveaway.revealWinner': (p: { seasonId: number }) =>
+    svc.giveawayOps.revealWinner(db(), p.seasonId, Date.now()),
+  'giveaway.prize': (p: {
+    seasonId: number;
+    action: 'contacted' | 'delivered' | 'forfeited';
+    note: string;
+  }) => svc.giveawayOps.prize(db(), p.seasonId, p.action, p.note, Date.now()),
   'giveaway.cancelForFailure': (p: { seasonId: number; note: string }) =>
     svc.giveawayOps.cancelForFailure(db(), vault, p.seasonId, p.note, Date.now()),
   'tickets.standings': (p: { seasonId?: number }) => svc.getStandings(db(), p.seasonId),
@@ -676,7 +687,18 @@ app.whenReady().then(async () => {
     cb(perm === 'clipboard-sanitized-write'),
   );
   await openMode(readMode());
-  overlayRuntime = new OverlayRuntime(dataDir);
+  // QR-009: when an official or rehearsal race reveals its winner, the season
+  // moves to PRIZE_PENDING (idempotent; unknown draws in this database are ignored).
+  overlayRuntime = new OverlayRuntime(dataDir, (e) => {
+    if (e.event.type !== 'winner_revealed' || e.meta.kind === 'demo' || !e.meta.drawId) return;
+    const drawId = e.meta.drawId;
+    const dbAt = current;
+    void queue
+      .run(() =>
+        dbAt && current === dbAt ? svc.revealFromRace(dbAt.db, drawId, Date.now()) : false,
+      )
+      .catch(() => undefined); // the owner can still confirm it by hand
+  });
   await overlayRuntime.start();
   // NOVA listens with the HUD scope only: released, public events (QR-018).
   novaRuntime = new NovaRuntime(

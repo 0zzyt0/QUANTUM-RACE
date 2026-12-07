@@ -16,6 +16,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
   - presence is not watch time.
 - **Health rows** in the Command Center for the chat bot and presence.
 
+### Added — 2026-12-07 (QR-009)
+
+- **Prize delivery.**
+  - When the official race shows the winner, the giveaway moves to "prize pending" and a private delivery record opens, with a 14-day claim deadline.
+  - The owner marks it as contacted, then delivered or not claimed, which completes the season. There is never a redraw.
+  - If the app closed during the race, the owner can confirm the reveal by hand.
+
 ### Added — 2026-12-07 (QR-007)
 
 - **Rules in the public manifest.** The draw commitment now publishes the rules that change the odds: QP per ticket, the ticket cap, a fingerprint of the season rules text, the carry-over policy and the earning-switch policy. Cap and rate can't change afterwards.

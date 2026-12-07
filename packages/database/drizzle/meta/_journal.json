@@ -57,6 +57,13 @@
       "when": 1796624004446,
       "tag": "0007_twitch_event_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796649948709,
+      "tag": "0008_prize_claims",
+      "breakpoints": true
     }
   ]
 }

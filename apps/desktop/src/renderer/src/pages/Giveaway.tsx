@@ -7,7 +7,10 @@ import {
   FlaskConical,
   KeyRound,
   Lock,
+  Mail,
+  Megaphone,
   OctagonX,
+  PackageCheck,
   Radio,
   Send,
   ShieldCheck,
@@ -101,6 +104,7 @@ export function Giveaway() {
   const [snapshotUrl, setSnapshotUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [failureNote, setFailureNote] = useState('');
+  const [prizeNote, setPrizeNote] = useState('');
 
   if (!st) return <p className="text-ink-faint">{t('app.loading')}</p>;
   const s = st.season;
@@ -433,6 +437,116 @@ export function Giveaway() {
             </div>
             <CopyBox label={t('giveaway.envelope')} text={st.result!.envelopeJson} rows={8} />
           </>
+        )}
+      </Step>
+
+      <Step
+        n={5}
+        title={t('giveaway.step5')}
+        help={t('giveaway.step5Help')}
+        done={s.state === 'COMPLETED'}
+        active={finalized && s.state !== 'COMPLETED'}
+      >
+        {!finalized ? null : !st.prize ? (
+          <div className="grid gap-2">
+            <p className="text-[12.5px] text-ink-dim">{t('giveaway.prizeWaitReveal')}</p>
+            <div>
+              <button
+                type="button"
+                className="qr-btn"
+                disabled={busy}
+                onClick={() => run(() => act('giveaway.revealWinner', { seasonId: s.id }))}
+              >
+                <Megaphone size={16} /> {t('giveaway.revealWinner')}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="grid gap-2 text-[13px]">
+            <div className="flex flex-wrap gap-x-6 gap-y-1">
+              <span>
+                <span className="text-ink-dim">{t('giveaway.prizeStatus')}: </span>
+                <span className={st.prize.status === 'forfeited' ? 'text-crit' : 'text-cyan'}>
+                  {t(`giveaway.prizeStates.${st.prize.status}`)}
+                </span>
+              </span>
+              {st.prize.prize && <span className="text-warn">{st.prize.prize}</span>}
+              {st.prize.closedAt === null && (
+                <span className={now > st.prize.deadlineAt ? 'text-crit' : 'text-ink-dim'}>
+                  {t('giveaway.prizeDeadline', { at: dateTime(st.prize.deadlineAt) })}
+                </span>
+              )}
+            </div>
+            {st.prize.note && (
+              <p className="text-[12px] text-ink-faint">
+                {t('giveaway.prizeNoteShown', { note: st.prize.note })}
+              </p>
+            )}
+            {st.prize.closedAt === null && (
+              <>
+                <input
+                  className="qr-input"
+                  placeholder={t('giveaway.prizeNote')}
+                  value={prizeNote}
+                  maxLength={500}
+                  onChange={(e) => setPrizeNote(e.target.value)}
+                />
+                <p className="text-[11.5px] text-warn">{t('giveaway.prizeNoCodes')}</p>
+                <div className="flex flex-wrap gap-2">
+                  {st.prize.status === 'pending' && (
+                    <button
+                      type="button"
+                      className="qr-btn"
+                      disabled={busy}
+                      onClick={() =>
+                        run(() =>
+                          act('giveaway.prize', {
+                            seasonId: s.id,
+                            action: 'contacted',
+                            note: prizeNote,
+                          }),
+                        )
+                      }
+                    >
+                      <Mail size={16} /> {t('giveaway.prizeContacted')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="qr-btn"
+                    disabled={busy}
+                    onClick={() =>
+                      run(() =>
+                        act('giveaway.prize', {
+                          seasonId: s.id,
+                          action: 'delivered',
+                          note: prizeNote,
+                        }),
+                      )
+                    }
+                  >
+                    <PackageCheck size={16} /> {t('giveaway.prizeDelivered')}
+                  </button>
+                  <button
+                    type="button"
+                    className="qr-btn qr-btn-danger"
+                    disabled={busy || prizeNote.trim().length < 3}
+                    onClick={() =>
+                      run(() =>
+                        act('giveaway.prize', {
+                          seasonId: s.id,
+                          action: 'forfeited',
+                          note: prizeNote,
+                        }),
+                      )
+                    }
+                  >
+                    <OctagonX size={16} /> {t('giveaway.prizeForfeited')}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         )}
       </Step>
     </div>
