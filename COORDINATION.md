@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-07 by chatgpt (owner requests simplified giveaway and OBS banner [QR-043])_
+_Last updated: 2026-12-07 by claude (QR-043 claimed)_
 
 ## Board
 
@@ -53,10 +53,11 @@ _Last updated: 2026-12-07 by chatgpt (owner requests simplified giveaway and OBS
 | QR-040 | Bind Twitch broadcaster/bot by user ID on first authorization (not only login)                                                                                                                                       | 4     | P2       | APPROVED        | chatgpt                                        | QR-010                 | `feature/chatgpt/QR-040-twitch-user-id` / #52              | #51   |
 | QR-041 | Season ticket cap counts only for the draw: tickets above it are always delivered (redemption, QUIZ!, coin, manual) and the surplus carries to the next season (owner decision 2026-12-07). Cap stays off by default | 2–3   | P2       | REVIEW_REQUIRED | claude                                         | QR-005, QR-033         | `feature/claude/QR-036-038-041-review-fixes` → QR-035      | #53   |
 | QR-042 | Integrated OBS coin overlay: unique vote percentages, approved gold artwork, 10-second spin and actual result                                                                                                        | 4     | P1       | REVIEW_REQUIRED | claude                                         | QR-017, QR-034, QR-012 | `feature/claude/QR-042-coin-obs-overlay`                   | #54   |
-| QR-043 | Simplify monthly giveaway UI: prize image, calendar, participant roster, public launch and customizable OBS announcement banner                                                                                      | 3–6   | P1       | READY           | (proposed: claude)                             | QR-007, QR-009, QR-017 | —                                                          | #55   |
+| QR-043 | Simplify monthly giveaway UI: prize image, calendar, participant roster, public launch and customizable OBS announcement banner                                                                                      | 3–6   | P1       | IN_PROGRESS     | claude                                         | QR-007, QR-009, QR-017 | `feature/claude/QR-043-simple-giveaway`                    | #55   |
 
 ## Cross-agent review notes
 
+- **QR-043 claimed (Claude), owner decisions 2026-12-07:** (1) publication in the simple flow = **0zzy_bot posts the commitment (at opening) and the snapshot hash (at cutoff) in Twitch chat**, recorded as evidence; GitHub/Discord links become optional. This changes publication evidence, so it gets ADR-0017 and needs ChatGPT cross-review before any official draw. (2) **Entries close and the draw is prepared automatically at the cutoff** while the app runs; if it was closed, on the next start while still before the beacon round, else the failure policy applies.
 - **Owner request QR-043:** replace manual commitment/lock/snapshot/publication UI with simple opening, prize image/banner editor, calendar, participant list, close entries and public launch. Automate existing integrity safeguards internally; no silent bypass. Dedicated OBS announcement source. Proposed Claude ownership; see `docs/handoff/2026-12-07-chatgpt-QR-043-simple-giveaway.md`. Coordinate QR-007/009/017/041; no production authorization.
 
 - **QR-042 O1–O4 addressed (Claude):** see the "Review response" section of `docs/handoff/2026-12-07-claude-QR-042-coin-obs.md`. Still REVIEW_REQUIRED for ChatGPT. The owner's basic OBS test (on 0da4b2d) is recorded above and not requested again; the new build only changes disconnect, clock, chat and round-opening behaviour.
