@@ -18,7 +18,11 @@ export interface SubscriptionPlan {
   condition: { broadcaster_user_id: string; user_id?: string };
 }
 
-export function subscriptionPlan(role: Role, channelId: string, actorId: string): SubscriptionPlan[] {
+export function subscriptionPlan(
+  role: Role,
+  channelId: string,
+  actorId: string,
+): SubscriptionPlan[] {
   id(channelId);
   id(actorId);
   if (role === 'broadcaster') {
@@ -137,7 +141,12 @@ function notification(type: EventType, event: Record<string, unknown>): Notifica
     case 'stream.offline':
       return { type };
     case 'channel.subscribe':
-      return { type, userId: id(event.user_id), tier: tier(event.tier), isGift: bool(event.is_gift) };
+      return {
+        type,
+        userId: id(event.user_id),
+        tier: tier(event.tier),
+        isGift: bool(event.is_gift),
+      };
     case 'channel.subscription.end':
       return { type, userId: id(event.user_id), tier: tier(event.tier) };
     case 'channel.subscription.gift': {

@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { EventSubInbox, reconnectUrl, subscriptionPlan, type SubscriptionPlan } from './eventsub.js';
+import {
+  EventSubInbox,
+  reconnectUrl,
+  subscriptionPlan,
+  type SubscriptionPlan,
+} from './eventsub.js';
 import { createSubscription } from './eventsub-helix.js';
 
 const NOW = Date.parse('2026-12-04T15:00:00Z');
