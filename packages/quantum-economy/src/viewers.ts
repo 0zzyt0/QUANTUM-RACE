@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { DomainError, type SubTier, type ViewerCategory } from '@quantum-race/shared';
 import { type Db, users, subscriptionStatus } from '@quantum-race/database';
 
@@ -25,6 +25,8 @@ export function upsertViewer(db: Db, input: ViewerInput, at: number) {
 
   const existing = db.select().from(users).where(eq(users.twitchUserId, input.twitchUserId)).get();
   if (existing) {
+    // A late, older event never overwrites newer names (review E2).
+    if (existing.updatedAt > at) return existing;
     db.update(users)
       .set({
         login: input.login.toLowerCase(),
@@ -57,9 +59,15 @@ export function setSubscription(
   isGift: boolean,
   at: number,
 ): void {
+  // Event-time ordering (QR-036 review E2): an OLDER event delivered late
+  // (e.g. a subscription end after a newer subscribe) never overwrites newer state.
   db.insert(subscriptionStatus)
     .values({ userId, tier, isGift, updatedAt: at })
-    .onConflictDoUpdate({ target: subscriptionStatus.userId, set: { tier, isGift, updatedAt: at } })
+    .onConflictDoUpdate({
+      target: subscriptionStatus.userId,
+      set: { tier, isGift, updatedAt: at },
+      setWhere: sql`${subscriptionStatus.updatedAt} <= ${at}`,
+    })
     .run();
 }
 

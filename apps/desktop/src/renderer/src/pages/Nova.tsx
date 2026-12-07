@@ -294,6 +294,11 @@ export function Nova() {
               <span className="text-ink-faint">{t('nova.noKey')}</span>
             )}
           </div>
+          {info.keyIssue && (
+            <p role="alert" className="mt-2 text-[12px] text-warn">
+              {t(`nova.keyIssue.${info.keyIssue}`)}
+            </p>
+          )}
           <label className="mt-3 block text-[11.5px] text-ink-dim">
             {t('nova.key')}
             <input

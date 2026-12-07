@@ -66,7 +66,15 @@
         "online": "EN DIRECTO",
         "offline": "Offline"
       },
-      "eventsShort": "Eventos"
+      "eventsShort": "Eventos",
+      "chat": {
+        "off": "Chat: apagado",
+        "connecting": "Chat: conectando…",
+        "connected": "Chat: conectado",
+        "reconnecting": "Chat: reconectando…",
+        "error": "Chat: error"
+      },
+      "chatShort": "Chat"
     }
   },
   "dashboard": {
@@ -107,7 +115,15 @@
     "notConnected": "Sin conectar (Fase 4)",
     "days": "{{d}} d {{h}} h",
     "hours": "{{h}} h {{m}} min",
-    "probability": "{{p}} %"
+    "probability": "{{p}} %",
+    "healthPresence": "Presencia (estimada)",
+    "presence": {
+      "off": "Apagada",
+      "waiting": "En directo: primer recuento hecho",
+      "counting": "{{n}} en el chat",
+      "offline": "Fuera de directo",
+      "error": "Twitch no responde: intervalo sin recompensa"
+    }
   },
   "demo": {
     "title": "Simulador de demo",
@@ -262,7 +278,8 @@
     "save": "Guardar reglas",
     "saved": "Reglas guardadas (versión {{version}})",
     "paidFrozen": "Las ventajas de pago no se pueden cambiar: la temporada abierta ya tiene el sorteo comprometido.",
-    "paidMidSeason": "Las ventajas ligadas a pagos solo pueden activarse entre temporadas, no con una temporada abierta."
+    "paidMidSeason": "Las ventajas ligadas a pagos solo pueden activarse entre temporadas, no con una temporada abierta.",
+    "drawCapFrozen": "El tope de tickets del sorteo no se puede cambiar: la temporada abierta ya tiene un sorteo comprometido. Cámbialo antes del compromiso o para la próxima temporada."
   },
   "errors": {
     "INVALID_ARGUMENT": "Datos no válidos",
@@ -623,7 +640,13 @@
     },
     "confirmPort": "¿Enviar la clave de NOVA al puerto {{to}} de este PC (antes {{from}})? Comprueba que ese puerto es el puente de NOVA.",
     "keySession": "Este equipo no ofrece almacenamiento seguro: la clave solo se guarda en memoria hasta cerrar la app. Habrá que pegarla de nuevo.",
-    "interruptHelp": "«Callar» corta todo lo que NOVA esté diciendo, también lo que no tenga que ver con la carrera. Por eso viene apagado."
+    "interruptHelp": "«Callar» corta todo lo que NOVA esté diciendo, también lo que no tenga que ver con la carrera. Por eso viene apagado.",
+    "keyIssue": {
+      "unusable": "La clave guardada no se puede abrir en este equipo o usuario. Pega la clave de nuevo.",
+      "weak_removed": "Había una clave guardada sin almacenamiento seguro del sistema y se ha borrado. Crea una clave nueva en NOVA y pégala aquí.",
+      "rotate": "Una versión anterior guardó la clave sin cifrar. Ya está protegida, pero por seguridad crea una clave nueva en NOVA y pégala aquí.",
+      "plain_left_on_disk": "No se pudo borrar del disco la clave antigua sin cifrar: solo se usa durante esta sesión. Crea una clave nueva en NOVA y pégala aquí."
+    }
   },
   "twitch": {
     "title": "Centro de conexión Twitch",
@@ -658,7 +681,7 @@
     "cancel": "Cancelar",
     "connect": "Conectar",
     "disconnect": "Desconectar",
-    "previewWarning": "Vista previa. Con la cuenta del streamer conectada y la base de datos real abierta, la app recibe en directo: inicio y fin del directo, suscripciones, fin de suscripción y suscripciones regaladas (QP de lealtad, si el interruptor de QP está encendido). Cada evento se guarda una sola vez y nunca se paga dos veces. El chat, los comandos y la presencia todavía no están activos. No usar para sorteos oficiales. Si la revocación remota falla, elimina la aplicación desde los ajustes de conexiones de Twitch.",
+    "previewWarning": "Vista previa. Con las cuentas conectadas y la base de datos real abierta: eventos en directo (inicio/fin del directo, subs y regalos), bot de chat con comandos (!qp, !tickets, !reclamar, !chance, !ranking, !sorteo, !reglas, !ayuda, !cara/!cruz) y presencia estimada (recuento del chat cada intervalo mientras estás en directo; no es tiempo de visualización). Cada evento se guarda una sola vez y nunca se paga dos veces. No usar para sorteos oficiales. Si la revocación remota falla, elimina la aplicación desde los ajustes de conexiones de Twitch.",
     "confirmConfig": "¿Guardar Client ID {{clientId}} y bot {{bot}}? Solo se aceptará el canal 0zzyt0 y esta cuenta separada.",
     "confirm": {
       "start": "¿Iniciar autorización de Twitch para {{role}}?",
@@ -699,6 +722,34 @@
     "demoOnly": "Disponible en modo DEMO",
     "livePending": "La votación real por chat está pendiente de EventSub y del bot. Cambia a modo DEMO para probar la animación y el reparto.",
     "confirm": "¿Abrir una votación con un premio de {{amount}} {{kind}} para cada votante de la mayoría?",
-    "cancelConfirm": "¿Cancelar la ronda sin repartir premios?"
+    "cancelConfirm": "¿Cancelar la ronda sin repartir premios?",
+    "liveHelp": "Ronda real: votan los espectadores en el chat con !cara o !cruz. El bot anuncia la votación y el resultado.",
+    "liveVoting": "Votación en el chat",
+    "liveVotingHelp": "Solo cuentan votos del chat de Twitch (un voto por espectador, el primero). Necesita el bot conectado."
+  },
+  "chat": {
+    "qp": "{{who}} tienes {{giveaway}} QP de sorteo y {{loyalty}} QP de lealtad. {{rate}} QP de sorteo = 1 ticket (!reclamar).",
+    "tickets": "{{who}} tienes {{tickets}} tickets en esta temporada.",
+    "ticketsCapped": "{{who}} tienes {{tickets}} tickets; en el sorteo de este mes cuentan {{counted}} y el resto pasa al mes siguiente.",
+    "noSeason": "{{who}} ahora no hay ninguna temporada abierta.",
+    "redeemed": "{{who}} has canjeado {{count}} ticket(s). Ahora tienes {{balance}}.",
+    "redeemNoQp": "{{who}} no tienes QP de sorteo suficiente para {{count}} ticket(s) ({{rate}} QP cada uno).",
+    "redeemPaused": "{{who}} los canjes de tickets están pausados ahora mismo.",
+    "redeemLimit": "{{who}} has llegado al límite de tickets extra de esta temporada.",
+    "redeemError": "{{who}} no se ha podido hacer el canje. Inténtalo más tarde.",
+    "chance": "{{who}} tienes {{tickets}} de {{total}} tickets: {{p}} % de probabilidad (provisional hasta el cierre).",
+    "chanceNone": "{{who}} aún no tienes tickets en esta temporada.",
+    "ranking": "Top pilotos: {{top}}. Total: {{total}} tickets.",
+    "rankingEmpty": "Todavía nadie tiene tickets esta temporada.",
+    "prize": "{{season}}: {{prize}}. Sorteo: {{when}} (hora de Madrid).",
+    "prizeNone": "premio por anunciar",
+    "rules": "Sorteo gratuito y verificable: cada {{rate}} QP de sorteo = 1 ticket; cada ticket es una oportunidad real. Los QP no se venden ni se transfieren. Reglas completas en el panel del canal.",
+    "help": "Comandos: !qp · !tickets · !reclamar [n] · !chance · !ranking · !sorteo · !reglas · !cara / !cruz (cuando hay votación).",
+    "coinOpen": "¡CARA O CRUZ! Vota con !cara (UEE) o !cruz (Vanduul). Cada votante del lado con más votos gana {{amount}} {{kind}}. Tienes {{seconds}} s.",
+    "coinWin": "¡Gana {{side}}! ({{heads}} cara · {{tails}} cruz). {{count}} votantes reciben {{amount}} {{kind}}.",
+    "coinTie": "Empate ({{heads}} – {{tails}}) o sin votos: esta vez no hay premio.",
+    "coinCancelled": "La votación de Cara o Cruz se ha cancelado. No hay premio.",
+    "coinHeads": "CARA (UEE)",
+    "coinTails": "CRUZ (Vanduul)"
   }
 }

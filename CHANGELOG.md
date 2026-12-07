@@ -4,6 +4,35 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added — 2026-12-07 (QR-012, QR-013, QR-034)
+
+- **Chat bot (bot account)** answers `!qp`, `!tickets`, `!reclamar`, `!chance`, `!ranking`, `!premio`, `!reglas` and `!ayuda`.
+  - Replies are in Spanish or English.
+  - Cooldowns protect against spam, and replies are not lost when Twitch rate-limits.
+- **Heads or Tails:** chat votes with `!cara` / `!cruz`. The first vote of each viewer counts.
+- **Estimated eligible presence** from Twitch's chatter list:
+  - a viewer earns an interval only if Twitch lists them at both its start and its end while the stream is live;
+  - gaps are never paid later;
+  - presence is not watch time.
+- **Health rows** in the Command Center for the chat bot and presence.
+
+### Fixed — 2026-12-07 (ChatGPT review of QR-036, QR-038, QR-041)
+
+- **Twitch events:**
+  - judged at the time Twitch sent them, so an event from a paused period never pays later;
+  - an older event can no longer overwrite newer subscription data;
+  - work queued for a previous account or database is discarded.
+- **Draw cap:**
+  - it cannot change once the draw is committed;
+  - the lock refuses if it was altered;
+  - past seasons show the odds of their snapshot;
+  - the surplus carries over only from the previous season, and only when its data is consistent.
+- **NOVA:**
+  - late answers can no longer flip the status after muting, disabling or re-pairing;
+  - only events of the current race are commented;
+  - a stored key is opened only with the OS secure storage, and the page says when the key needs re-pairing or rotating;
+  - only exact NOVA bridge answers count as success.
+
 ### Added — 2026-12-07 (QR-036, QR-037, QR-041)
 
 - Live Twitch events (EventSub) with the broadcaster account: stream start/end, subscriptions, subscription end and gifted subscriptions. Each event is stored once and never paid twice, also after a restart. Events that arrive while earnings are off never pay later. Real events only reach the real database.

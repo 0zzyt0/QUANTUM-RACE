@@ -175,7 +175,14 @@ export function precommitDraw(
       actor: input.actor,
       targetType: 'season',
       targetId: String(season.id),
-      payload: { drawId, commitment, round: round.toString(), manifestHash },
+      payload: {
+        drawId,
+        commitment,
+        round: round.toString(),
+        manifestHash,
+        // QR-041 C2: the draw cap is fixed from here on (rule changes refused).
+        drawCap: getActiveConfig(t, input.at).tickets.maxTicketsPerSeason,
+      },
       at: input.at,
     });
     return { drawId, commitment, round, manifest, manifestJson, manifestHash };
@@ -185,6 +192,20 @@ export function precommitDraw(
 // ---------------------------------------------------------------------------
 // 2. Lock entries + capture the immutable snapshot (same transaction)
 // ---------------------------------------------------------------------------
+
+/** Draw cap recorded at precommit; undefined for commitments made before QR-041. */
+function precommittedDrawCap(db: Db, seasonId: number): number | null | undefined {
+  const row = db.$client
+    .prepare(
+      "SELECT payload_json AS p FROM audit_logs WHERE action = 'draw.precommitted' AND target_id = ? ORDER BY id DESC LIMIT 1",
+    )
+    .get(String(seasonId)) as { p: string } | undefined;
+  if (!row) return undefined;
+  const cap = (JSON.parse(row.p) as { drawCap?: unknown }).drawCap;
+  if (cap === undefined) return undefined;
+  if (cap === null || (typeof cap === 'number' && Number.isSafeInteger(cap) && cap > 0)) return cap;
+  throw new DomainError('INTEGRITY_ERROR', 'invalid committed draw cap');
+}
 
 export function lockWithSnapshot(db: Db, input: { seasonId: number; actor: string; at: number }) {
   return db.transaction((tx) => {
@@ -222,6 +243,12 @@ export function lockWithSnapshot(db: Db, input: { seasonId: number; actor: strin
     // per viewer count in this draw (rules in force at lock); the surplus is
     // carried to the next season when it opens. null = no cap.
     const capValue = getActiveConfig(t, input.at).tickets.maxTicketsPerSeason;
+    // The cap must be the one in force at precommit (QR-041 C2). Rule changes
+    // are refused after commitment; anything else is tampering: fail closed.
+    const committedCap = precommittedDrawCap(db, input.seasonId);
+    if (committedCap !== undefined && committedCap !== capValue) {
+      throw new DomainError('INTEGRITY_ERROR', 'draw cap changed after the commitment');
+    }
     const drawCap = capValue === null ? null : BigInt(capValue);
     for (const r of rows) if (drawCap !== null && r.weight > drawCap) r.weight = drawCap;
     if (rows.length === 0)

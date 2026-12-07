@@ -57,7 +57,9 @@ export function useAction() {
             ? t('settings.paidMidSeason')
             : e instanceof ApiError && e.message === 'PAID_ADVANTAGE_FROZEN'
               ? t('settings.paidFrozen')
-              : t(`errors.${code}`, { defaultValue: code });
+              : e instanceof ApiError && e.message === 'DRAW_CAP_FROZEN'
+                ? t('settings.drawCapFrozen')
+                : t(`errors.${code}`, { defaultValue: code });
         toast('error', msg);
         return null;
       }

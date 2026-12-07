@@ -5,3 +5,5 @@ export * from './eventsub-helix.js';
 export * from './eventsub-connection.js';
 export * from './eventsub-socket.js';
 export * from './identity-binding.js';
+export * from './chat-send.js';
+export * from './helix-read.js';

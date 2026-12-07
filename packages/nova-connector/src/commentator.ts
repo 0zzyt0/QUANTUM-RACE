@@ -167,6 +167,14 @@ export class RaceCommentator {
    * to requests sent in an older generation can no longer re-queue anything.
    */
   private generation = 0;
+  /**
+   * Bumped when the client or the settings change (QR-038 N1). A reply that
+   * belongs to an older epoch may still spend rate-limit tokens (conservative),
+   * but it can no longer change the connection status or the last line.
+   */
+  private epoch = 0;
+  /** Every bridge call goes through this chain: say, test, «callar» never overlap (N4). */
+  private chain: Promise<unknown> = Promise.resolve();
   private session: {
     id: string | null;
     version: number;
@@ -202,8 +210,16 @@ export class RaceCommentator {
     this.queue = [];
   }
 
+  /** Run one bridge call after the previous one has finished. */
+  private serial<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.chain.then(fn, fn);
+    this.chain = run.catch(() => undefined);
+    return run;
+  }
+
   setClient(client: NovaClient | null): void {
     this.client = client;
+    this.epoch++;
     this.reset();
     this.stat.connection = client && this.settings.enabled ? 'offline' : 'disabled';
   }
@@ -211,6 +227,7 @@ export class RaceCommentator {
   updateSettings(s: NovaSettings): void {
     this.settings = { ...s };
     // Any settings change makes queued lines obsolete (language, personality, mute…).
+    this.epoch++;
     this.reset();
     if (!s.enabled) {
       this.stat.connection = 'disabled';
@@ -264,6 +281,15 @@ export class RaceCommentator {
   private onEvent(m: EventMsg): void {
     if (!this.settings.enabled || this.settings.muted || !this.client) return;
     if (m.v !== 1 || typeof m.event?.id !== 'string') return;
+    // QR-038 N2: only events of the CURRENT session and run, checked before the
+    // id is marked as seen or the queue is touched (a late event from another
+    // run must not purge current lines nor be remembered as said).
+    if (
+      this.session.id === null ||
+      m.sessionId !== this.session.id ||
+      m.meta?.run !== this.session.run
+    )
+      return;
     if (this.seen.has(m.event.id)) return; // duplicate delivery
     this.seen.add(m.event.id);
     if (this.seen.size > SEEN_MAX) this.seen.delete(this.seen.values().next().value as string);
@@ -349,30 +375,54 @@ export class RaceCommentator {
     this.sending = true;
     this.queue = this.queue.filter((i) => i !== next);
     const client = this.client;
+    const epoch = this.epoch;
     try {
-      // Serialized: «callar» completes before the winner line is sent.
-      if (
-        next.interrupt &&
-        this.now() - this.lastSentAt < SPEECH_WINDOW_MS &&
-        this.now() - this.lastSilenceAt > 2_000
-      ) {
-        this.lastSilenceAt = this.now();
-        await client.silence();
-        if (next.generation !== this.generation) return; // queue reset meanwhile
-      }
-      const outcome = await client.say({ id: next.id, kind: next.event, text: next.text });
-      this.after(outcome, next);
+      await this.serial(async () => {
+        // A line accepted by the queue may be obsolete by the time its turn comes.
+        if (next.generation !== this.generation || epoch !== this.epoch) return;
+        // Serialized: «callar» completes before the winner line is sent.
+        if (
+          next.interrupt &&
+          this.now() - this.lastSentAt < SPEECH_WINDOW_MS &&
+          this.now() - this.lastSilenceAt > 2_000
+        ) {
+          this.lastSilenceAt = this.now();
+          await client.silence();
+          if (next.generation !== this.generation || epoch !== this.epoch) return;
+        }
+        const outcome = await client.say({ id: next.id, kind: next.event, text: next.text });
+        this.after(outcome, next, epoch);
+      });
     } finally {
       this.sending = false;
     }
   }
 
-  private after(outcome: SayOutcome, item: Item): void {
+  /** Rate-limit accounting for any reply, current or stale (conservative). */
+  private spend(outcome: SayOutcome): void {
+    if (outcome === 'queued' || outcome === 'duplicate') this.tokens -= 1;
+    else if (outcome === 'rate_limited') this.tokens = 0;
+  }
+
+  private connectionOf(outcome: SayOutcome): CommentatorStatus['connection'] {
+    return outcome === 'queued' || outcome === 'duplicate' || outcome === 'rate_limited'
+      ? 'online'
+      : outcome === 'unauthorized'
+        ? 'unauthorized'
+        : outcome === 'offline'
+          ? 'offline'
+          : 'error';
+  }
+
+  private after(outcome: SayOutcome, item: Item, epoch: number): void {
     const now = this.now();
+    this.spend(outcome);
+    // QR-038 N1: a reply for an older client/settings epoch changes nothing else.
+    if (epoch !== this.epoch) return;
     // A reply from an older generation must not resurrect an ended queue.
     const current = item.generation === this.generation;
     if (outcome === 'queued' || outcome === 'duplicate') {
-      this.tokens -= 1;
+      // «queued» = accepted by NOVA's speech queue, not proof it was heard.
       this.lastSentAt = now;
       if (item.priority < REVEAL) this.lastOrdinaryAt = now;
       this.stat = {
@@ -383,14 +433,12 @@ export class RaceCommentator {
         lastSentAt: now,
       };
     } else if (outcome === 'rate_limited') {
-      this.tokens = 0;
       // NOVA allows a retry with the same id, unless the queue was reset meanwhile.
       if (current && item.expiresAt > now) this.queue.unshift(item);
       this.stat.connection = 'online';
     } else {
       this.stat.dropped++;
-      this.stat.connection =
-        outcome === 'unauthorized' ? 'unauthorized' : outcome === 'offline' ? 'offline' : 'error';
+      this.stat.connection = this.connectionOf(outcome);
       if (current && (outcome === 'offline' || outcome === 'unauthorized'))
         this.queue = this.queue.filter((i) => i.priority >= REVEAL);
     }
@@ -398,45 +446,59 @@ export class RaceCommentator {
 
   /** Check the bridge (call every few seconds): drives reconnection and status. */
   async poll(): Promise<void> {
-    if (!this.client || !this.settings.enabled) {
+    const client = this.client;
+    if (!client || !this.settings.enabled) {
       this.stat.connection = 'disabled';
       return;
     }
-    const s = await this.client.status();
-    this.stat.connection = s.ok
-      ? 'online'
-      : s.outcome === 'unauthorized'
-        ? 'unauthorized'
-        : s.outcome === 'offline'
-          ? 'offline'
-          : 'error';
+    const epoch = this.epoch;
+    const s = await client.status();
+    // N1: the client or the settings changed while waiting (re-pair, disable…).
+    if (epoch !== this.epoch || client !== this.client || !this.settings.enabled) return;
+    this.stat.connection = s.ok ? 'online' : this.connectionOf(s.outcome);
     this.stat.novaVersion = s.version ?? this.stat.novaVersion;
   }
 
   /** «Probar voz»: one line through the same bridge. Owner-initiated only. */
   async testVoice(text: string): Promise<SayOutcome> {
-    if (!this.client) return 'offline';
-    const outcome = await this.client.say({
-      id: `qr:test:${Math.floor(this.now())}`,
-      kind: 'prueba',
-      text: text.slice(0, 200),
+    const client = this.client;
+    if (!client) return 'offline';
+    const epoch = this.epoch;
+    return this.serial(async () => {
+      if (epoch !== this.epoch) return 'offline';
+      this.refill(this.now());
+      const outcome = await client.say({
+        id: `qr:test:${Math.floor(this.now())}`,
+        kind: 'prueba',
+        text: text.slice(0, 200),
+      });
+      this.spend(outcome);
+      if (epoch === this.epoch && this.settings.enabled) {
+        if (outcome === 'queued' || outcome === 'duplicate') this.lastSentAt = this.now();
+        if (outcome !== 'rejected' && outcome !== 'error' && outcome !== 'rate_limited')
+          this.stat.connection = this.connectionOf(outcome);
+      }
+      return outcome;
     });
-    if (outcome === 'queued') this.stat.connection = 'online';
-    else if (outcome === 'unauthorized' || outcome === 'offline') this.stat.connection = outcome;
-    return outcome;
   }
 
   /** Internal, opt-in interruption: keeps a pending winner line. */
   private async interrupt(): Promise<SayOutcome> {
     this.lastSilenceAt = this.now();
-    return this.client ? this.client.silence() : 'offline';
+    const client = this.client;
+    return client ? this.serial(() => client.silence()) : 'offline';
   }
 
-  /** Owner «Callar»: stop NOVA and drop EVERYTHING pending, winner line included. */
+  /**
+   * Owner «Callar»: stop NOVA and drop EVERYTHING pending, winner line included.
+   * Lines NOVA has already accepted can only be cut by this global «callar»;
+   * it runs after any request in flight, so a line being sent is cut too.
+   */
   async callSilence(): Promise<SayOutcome> {
     this.lastSilenceAt = this.now();
     this.reset();
-    return this.client ? this.client.silence() : 'offline';
+    const client = this.client;
+    return client ? this.serial(() => client.silence()) : 'offline';
   }
 
   /** For tests and the UI: what is waiting. */

@@ -66,7 +66,15 @@
         "online": "LIVE",
         "offline": "Offline"
       },
-      "eventsShort": "Events"
+      "eventsShort": "Events",
+      "chat": {
+        "off": "Chat: off",
+        "connecting": "Chat: connecting…",
+        "connected": "Chat: connected",
+        "reconnecting": "Chat: reconnecting…",
+        "error": "Chat: error"
+      },
+      "chatShort": "Chat"
     }
   },
   "dashboard": {
@@ -107,7 +115,15 @@
     "notConnected": "Not connected (Phase 4)",
     "days": "{{d}} d {{h}} h",
     "hours": "{{h}} h {{m}} min",
-    "probability": "{{p}} %"
+    "probability": "{{p}} %",
+    "healthPresence": "Presence (estimated)",
+    "presence": {
+      "off": "Off",
+      "waiting": "Live: first count done",
+      "counting": "{{n}} in chat",
+      "offline": "Not live",
+      "error": "Twitch not responding: interval not rewarded"
+    }
   },
   "demo": {
     "title": "Demo simulator",
@@ -262,7 +278,8 @@
     "save": "Save rules",
     "saved": "Rules saved (version {{version}})",
     "paidFrozen": "Payment-linked advantages can not change: the open season already has a committed draw.",
-    "paidMidSeason": "Payment-linked advantages can only be enabled between seasons, not while a season is open."
+    "paidMidSeason": "Payment-linked advantages can only be enabled between seasons, not while a season is open.",
+    "drawCapFrozen": "The draw ticket cap cannot change: the open season already has a committed draw. Change it before the commitment or for the next season."
   },
   "errors": {
     "INVALID_ARGUMENT": "Invalid data",
@@ -623,7 +640,13 @@
     },
     "confirmPort": "Send the NOVA key to port {{to}} on this PC (was {{from}})? Make sure that port is the NOVA bridge.",
     "keySession": "This computer offers no secure storage: the key is kept in memory only until the app closes. You will need to paste it again.",
-    "interruptHelp": "«Callar» stops everything NOVA is saying, including things unrelated to the race. That is why it is off by default."
+    "interruptHelp": "«Callar» stops everything NOVA is saying, including things unrelated to the race. That is why it is off by default.",
+    "keyIssue": {
+      "unusable": "The stored key cannot be opened on this computer or user. Paste the key again.",
+      "weak_removed": "A key stored without the OS secure storage was found and removed. Create a new key in NOVA and paste it here.",
+      "rotate": "An older version stored the key unencrypted. It is protected now, but to be safe create a new key in NOVA and paste it here.",
+      "plain_left_on_disk": "The old unencrypted key could not be removed from disk: it is used for this session only. Create a new key in NOVA and paste it here."
+    }
   },
   "twitch": {
     "title": "Twitch Connection Center",
@@ -658,7 +681,7 @@
     "cancel": "Cancel",
     "connect": "Connect",
     "disconnect": "Disconnect",
-    "previewWarning": "Preview. With the streamer account connected and the real database open, the app receives live: stream start and end, subscriptions, subscription end and gifted subscriptions (loyalty QP, if the QP switch is on). Each event is stored once and never paid twice. Chat, commands and presence are not active yet. Do not use for official giveaways. If remote revocation fails, remove the application from your Twitch connection settings.",
+    "previewWarning": "Preview. With the accounts connected and the real database open: live events (stream start/end, subs and gifts), chat bot with commands (!qp, !tickets, !redeem, !chance, !ranking, !prize, !rules, !help, !heads/!tails) and estimated presence (chat count every interval while live; not watch time). Each event is stored once and never paid twice. Do not use for official giveaways. If remote revocation fails, remove the application from your Twitch connection settings.",
     "confirmConfig": "Save Client ID {{clientId}} and bot {{bot}}? Only channel 0zzyt0 and this separate account will be accepted.",
     "confirm": {
       "start": "Start Twitch authorization for {{role}}?",
@@ -699,6 +722,34 @@
     "demoOnly": "Available in DEMO mode",
     "livePending": "Live chat voting awaits EventSub and the bot. Switch to DEMO to test the animation and rewards.",
     "confirm": "Open voting with a reward of {{amount}} {{kind}} for each majority voter?",
-    "cancelConfirm": "Cancel this round without awarding rewards?"
+    "cancelConfirm": "Cancel this round without awarding rewards?",
+    "liveHelp": "Real round: viewers vote in chat with !heads or !tails. The bot announces the vote and the result.",
+    "liveVoting": "Chat vote",
+    "liveVotingHelp": "Only Twitch chat votes count (one per viewer, the first). Needs the bot connected."
+  },
+  "chat": {
+    "qp": "{{who}} you have {{giveaway}} giveaway QP and {{loyalty}} loyalty QP. {{rate}} giveaway QP = 1 ticket (!redeem).",
+    "tickets": "{{who}} you have {{tickets}} tickets this season.",
+    "ticketsCapped": "{{who}} you have {{tickets}} tickets; {{counted}} count in this month's draw and the rest moves to next month.",
+    "noSeason": "{{who}} there is no open season right now.",
+    "redeemed": "{{who}} you redeemed {{count}} ticket(s). You now have {{balance}}.",
+    "redeemNoQp": "{{who}} not enough giveaway QP for {{count}} ticket(s) ({{rate}} QP each).",
+    "redeemPaused": "{{who}} ticket redemptions are paused right now.",
+    "redeemLimit": "{{who}} you reached this season's extra-ticket limit.",
+    "redeemError": "{{who}} the redemption failed. Please try again later.",
+    "chance": "{{who}} you have {{tickets}} of {{total}} tickets: {{p}} % chance (provisional until entries close).",
+    "chanceNone": "{{who}} you have no tickets this season yet.",
+    "ranking": "Top pilots: {{top}}. Total: {{total}} tickets.",
+    "rankingEmpty": "Nobody has tickets this season yet.",
+    "prize": "{{season}}: {{prize}}. Draw: {{when}} (Madrid time).",
+    "prizeNone": "prize to be announced",
+    "rules": "Free, verifiable giveaway: every {{rate}} giveaway QP = 1 ticket; every ticket is a real chance. QP cannot be sold or transferred. Full rules in the channel panel.",
+    "help": "Commands: !qp · !tickets · !redeem [n] · !chance · !ranking · !prize · !rules · !heads / !tails (during a vote).",
+    "coinOpen": "HEADS OR TAILS! Vote !heads (UEE) or !tails (Vanduul). Every voter on the side with most votes wins {{amount}} {{kind}}. You have {{seconds}} s.",
+    "coinWin": "{{side}} wins! ({{heads}} heads · {{tails}} tails). {{count}} voters receive {{amount}} {{kind}}.",
+    "coinTie": "Tie ({{heads}} – {{tails}}) or no votes: no prize this time.",
+    "coinCancelled": "The Heads or Tails vote was cancelled. No prize.",
+    "coinHeads": "HEADS (UEE)",
+    "coinTails": "TAILS (Vanduul)"
   }
 }

@@ -49,9 +49,16 @@ export interface NovaClient {
   silence(): Promise<SayOutcome>;
 }
 
+/**
+ * Map a «decir» reply to an outcome, accepting ONLY the exact success shapes of
+ * the real bridge (QR-038 N4): 202 `{ok:true}` and 200 `{ok:true, repetida:true}`.
+ * Anything else that claims success is a malformed answer → 'error'.
+ * NOTE: 'queued' means NOVA ACCEPTED the line into its speech queue; it is not
+ * proof that it was heard (NOVA may still be silenced or closed afterwards).
+ */
 function outcomeOf(code: number, body: Record<string, unknown>): SayOutcome {
-  if (code === 202) return 'queued';
-  if (code === 200) return body.repetida === true ? 'duplicate' : 'queued';
+  if (code === 202) return body.ok === true && body.repetida === undefined ? 'queued' : 'error';
+  if (code === 200) return body.ok === true && body.repetida === true ? 'duplicate' : 'error';
   if (code === 429) return 'rate_limited';
   if (code === 401) return 'unauthorized';
   if ([400, 403, 413, 415].includes(code)) return 'rejected';
@@ -128,6 +135,9 @@ export class NovaBridgeClient implements NovaClient {
             }),
           );
           res.on('error', (e) => finish(() => reject(e)));
+          // Aborted or closed before the end: never treated as an answer.
+          res.on('aborted', () => finish(() => reject(new Error('aborted'))));
+          res.on('close', () => finish(() => reject(new Error('closed early'))));
         },
       );
       const deadline = setTimeout(() => {
@@ -144,7 +154,13 @@ export class NovaBridgeClient implements NovaClient {
   async status(): Promise<NovaStatus> {
     try {
       const { code, json } = await this.call('GET', '/quiz/v1/estado');
-      if (code === 200 && json.ok === true && json.protocolo === NOVA_PROTOCOL) {
+      if (
+        code === 200 &&
+        json.ok === true &&
+        json.protocolo === NOVA_PROTOCOL &&
+        json.app === 'NOVA AI' &&
+        typeof json.hablando === 'boolean'
+      ) {
         return {
           ok: true,
           outcome: 'queued',
@@ -181,7 +197,8 @@ export class NovaBridgeClient implements NovaClient {
   async silence(): Promise<SayOutcome> {
     try {
       const { code, json } = await this.call('POST', '/quiz/v1/callar', {});
-      return code === 200 ? 'queued' : outcomeOf(code, json);
+      if (code === 200) return json.ok === true ? 'queued' : 'error';
+      return outcomeOf(code, json);
     } catch {
       return 'offline';
     }

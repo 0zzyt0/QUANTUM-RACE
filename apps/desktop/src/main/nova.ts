@@ -55,6 +55,19 @@ interface NovaFile {
   key: string | null;
 }
 
+/**
+ * Why a stored pairing key cannot be used as-is (QR-038 N3), for the UI:
+ * - `unusable`: sealed key that this machine/user cannot open: pair again.
+ * - `weak_removed`: a sealed record found while the OS offers NO secure storage
+ *   (it may have been written with Linux basic_text): removed; pair again and
+ *   create a new key in NOVA.
+ * - `rotate`: an older build had stored the key in plain text; it is now sealed
+ *   or session-only, but it was readable on disk: create a new key in NOVA.
+ * - `plain_left_on_disk`: the old plain key could NOT be removed from disk
+ *   (write failed): it is used for this session only; create a new key in NOVA.
+ */
+export type NovaKeyIssue = 'unusable' | 'weak_removed' | 'rotate' | 'plain_left_on_disk';
+
 const TICK_MS = 200;
 const POLL_MS = 10_000;
 
@@ -70,6 +83,9 @@ export class NovaRuntime {
   private file: NovaFile;
   /** Session-only key when the OS offers no secure storage (never written to disk). */
   private sessionKey: string | null = null;
+  private keyIssue: NovaKeyIssue | null = null;
+  /** The sealed key on disk was opened with secure storage in this session. */
+  private keyUsable = false;
   private readonly commentator: RaceCommentator;
   private unsubscribe: (() => void) | null = null;
   private tickTimer: NodeJS.Timeout | null = null;
@@ -83,6 +99,7 @@ export class NovaRuntime {
   ) {
     this.file = this.load(defaultLang);
     this.migratePlainKey();
+    this.checkSealedKey();
     this.commentator = new RaceCommentator(this.makeClient(), this.file.settings, () =>
       performance.now(),
     );
@@ -110,22 +127,59 @@ export class NovaRuntime {
     }
   }
 
-  /** Older builds could store `plain:<key>`: seal it now, or keep it in memory only. */
+  /**
+   * Older builds could store `plain:<key>`: seal it now, or keep it in memory
+   * only. Never crashes; if the file cannot be rewritten the plain key is used
+   * for this session only and the UI says it is still on disk (N3).
+   */
   private migratePlainKey(): void {
     const k = this.file.key;
     if (!k?.startsWith('plain:')) return;
     const plain = k.slice(6);
-    if (this.sealer.available()) {
-      this.file = { ...this.file, key: `ss1:${this.sealer.seal(plain)}` };
-    } else {
+    try {
+      const sealed = this.sealer.available() ? `ss1:${this.sealer.seal(plain)}` : null;
+      this.persist({ ...this.file, key: sealed });
+      this.file = { ...this.file, key: sealed };
+      this.sessionKey = sealed ? null : plain;
+      this.keyIssue = 'rotate';
+    } catch {
       this.sessionKey = plain;
       this.file = { ...this.file, key: null };
+      this.keyIssue = 'plain_left_on_disk';
     }
-    this.persist();
   }
 
-  private persist(): void {
-    writeFileSync(this.path, JSON.stringify(this.file), { mode: 0o600 });
+  /**
+   * A sealed record is only opened through secure storage. Without it the record
+   * may be a weak (Linux basic_text) one from an older build: removed, no weak
+   * fallback; the owner pairs again (N3).
+   */
+  private checkSealedKey(): void {
+    const k = this.file.key;
+    this.keyUsable = false;
+    if (!k?.startsWith('ss1:')) return;
+    if (!this.sealer.available()) {
+      try {
+        this.persist({ ...this.file, key: null });
+      } catch {
+        /* cannot rewrite: still never used below */
+      }
+      this.file = { ...this.file, key: null };
+      this.keyIssue = 'weak_removed';
+      return;
+    }
+    try {
+      this.sealer.unseal(k.slice(4));
+      this.keyUsable = true;
+    } catch {
+      // Sealed on another machine/user: the owner must paste it again.
+      this.keyIssue = 'unusable';
+    }
+  }
+
+  /** Write `next` to disk; throws on failure (callers change memory only after). */
+  private persist(next: NovaFile): void {
+    writeFileSync(this.path, JSON.stringify(next), { mode: 0o600 });
     try {
       chmodSync(this.path, 0o600);
     } catch {
@@ -136,13 +190,12 @@ export class NovaRuntime {
   private plainKey(): string | null {
     if (this.sessionKey) return this.sessionKey;
     const k = this.file.key;
-    if (!k) return null;
+    if (!k?.startsWith('ss1:') || !this.keyUsable || !this.sealer.available()) return null;
     try {
-      if (k.startsWith('ss1:')) return this.sealer.unseal(k.slice(4));
+      return this.sealer.unseal(k.slice(4));
     } catch {
-      /* sealed on another machine/user: the owner must paste it again */
+      return null;
     }
-    return null;
   }
 
   private makeClient(): NovaBridgeClient | null {
@@ -174,16 +227,18 @@ export class NovaRuntime {
     return {
       settings: structuredClone(this.file.settings),
       keySet: this.file.key !== null || this.sessionKey !== null,
-      keyProtected: this.file.key?.startsWith('ss1:') ?? false,
+      keyProtected: this.sessionKey === null && this.keyUsable && this.sealer.available(),
       keySessionOnly: this.sessionKey !== null,
+      keyIssue: this.keyIssue,
       status: this.commentator.status,
     };
   }
 
   async save(settings: NovaSettings): Promise<NovaInfoDto> {
     const portChanged = settings.port !== this.file.settings.port;
-    this.file = { ...this.file, settings: structuredClone(settings) };
-    this.persist();
+    const next = { ...this.file, settings: structuredClone(settings) };
+    this.persist(next);
+    this.file = next;
     this.commentator.updateSettings(this.file.settings);
     if (portChanged) this.commentator.setClient(this.makeClient());
     await this.commentator.poll();
@@ -191,24 +246,26 @@ export class NovaRuntime {
   }
 
   async setKey(key: string): Promise<NovaInfoDto> {
-    if (this.sealer.available()) {
-      this.sessionKey = null;
-      this.file = { ...this.file, key: `ss1:${this.sealer.seal(key)}` };
-    } else {
-      // No secure storage: pair for this session only, never write the key.
-      this.sessionKey = key;
-      this.file = { ...this.file, key: null };
-    }
-    this.persist();
+    // No secure storage: pair for this session only, never write the key.
+    const sealed = this.sealer.available() ? `ss1:${this.sealer.seal(key)}` : null;
+    const next = { ...this.file, key: sealed };
+    this.persist(next); // throws before anything changes in memory
+    this.file = next;
+    this.sessionKey = sealed ? null : key;
+    this.keyUsable = sealed !== null;
+    this.keyIssue = null;
     this.commentator.setClient(this.makeClient());
     await this.commentator.poll();
     return this.info();
   }
 
   async clearKey(): Promise<NovaInfoDto> {
+    const next = { ...this.file, key: null };
+    this.persist(next);
+    this.file = next;
     this.sessionKey = null;
-    this.file = { ...this.file, key: null };
-    this.persist();
+    this.keyUsable = false;
+    this.keyIssue = null;
     this.commentator.setClient(null);
     await this.commentator.poll();
     return this.info();

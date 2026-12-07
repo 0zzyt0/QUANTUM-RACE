@@ -7,7 +7,20 @@ import { createServer, type Server } from 'node:http';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import type * as NodeFs from 'node:fs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const fsFail = vi.hoisted(() => ({ on: false }));
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof NodeFs>();
+  return {
+    ...fs,
+    writeFileSync: (...args: Parameters<typeof fs.writeFileSync>) => {
+      if (fsFail.on && String(args[0]).endsWith('nova.json')) throw new Error('EROFS');
+      return fs.writeFileSync(...args);
+    },
+  };
+});
 import { DEFAULT_NOVA_SETTINGS } from '@quantum-race/nova-connector';
 import { SessionHub, type Scope } from '@quantum-race/overlay-server';
 import { NovaRuntime, type KeySealer } from '../../apps/desktop/src/main/nova';
@@ -54,7 +67,15 @@ async function fakeNova() {
         .writeHead(ok ? (req.url === '/quiz/v1/decir' ? 202 : 200) : 401, {
           'Content-Type': 'application/json',
         })
-        .end(JSON.stringify(ok ? { ok: true, protocolo: 1, version: 'test' } : { ok: false }));
+        .end(
+          JSON.stringify(
+            !ok
+              ? { ok: false }
+              : req.url === '/quiz/v1/estado'
+                ? { ok: true, protocolo: 1, app: 'NOVA AI', version: 'test', hablando: false }
+                : { ok: true },
+          ),
+        );
     });
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
@@ -121,7 +142,74 @@ describe('QR-018 desktop NOVA runtime', () => {
         keySet: true,
         keyProtected: secure,
         keySessionOnly: !secure,
+        keyIssue: 'rotate', // it was readable on disk: create a new one in NOVA
       });
+    }
+  });
+
+  it('QR-038 N3: a sealed record is never opened without secure storage', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'qr-nova-weak-'));
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+    // A record sealed by an older build (possibly with Linux basic_text).
+    const sealed = `ss1:${Buffer.from(KEY).reverse().toString('base64')}`;
+    writeFileSync(
+      join(dir, 'nova.json'),
+      JSON.stringify({ settings: DEFAULT_NOVA_SETTINGS, key: sealed }),
+    );
+    let unsealCalls = 0;
+    const weak: KeySealer = {
+      ...sealer(false),
+      unseal: (x) => (unsealCalls++, sealer(false).unseal(x)),
+    };
+    const rt = new NovaRuntime(dir, new SessionHub({}), weak, 'es');
+    expect(unsealCalls).toBe(0);
+    expect(rt.info()).toMatchObject({
+      keySet: false,
+      keyProtected: false,
+      keyIssue: 'weak_removed',
+    });
+    expect(readFileSync(join(dir, 'nova.json'), 'utf8')).not.toContain('ss1:');
+    expect((await rt.test('x')).outcome).toBe('offline');
+  });
+
+  it('QR-038 N3: a key sealed elsewhere is reported unusable, not protected', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'qr-nova-foreign-'));
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+    writeFileSync(
+      join(dir, 'nova.json'),
+      JSON.stringify({ settings: DEFAULT_NOVA_SETTINGS, key: 'ss1:AAAA' }),
+    );
+    const foreign: KeySealer = {
+      ...sealer(true),
+      unseal: () => {
+        throw new Error('cannot decrypt');
+      },
+    };
+    const rt = new NovaRuntime(dir, new SessionHub({}), foreign, 'es');
+    expect(rt.info()).toMatchObject({ keyProtected: false, keyIssue: 'unusable' });
+  });
+
+  it('QR-038 N3: a failed migration write neither crashes nor reports protection', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'qr-nova-ro-'));
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+    writeFileSync(
+      join(dir, 'nova.json'),
+      JSON.stringify({ settings: DEFAULT_NOVA_SETTINGS, key: `plain:${KEY}` }),
+    );
+    fsFail.on = true; // every rewrite of nova.json fails (disk full, read-only…)
+    try {
+      const rt = new NovaRuntime(dir, new SessionHub({}), sealer(true), 'es');
+      expect(rt.info()).toMatchObject({
+        keySet: true,
+        keyProtected: false,
+        keySessionOnly: true,
+        keyIssue: 'plain_left_on_disk',
+      });
+      // A later save failure leaves memory unchanged and surfaces as an error.
+      await expect(rt.setKey(KEY)).rejects.toThrow(/EROFS/);
+      expect(rt.info()).toMatchObject({ keySessionOnly: true, keyIssue: 'plain_left_on_disk' });
+    } finally {
+      fsFail.on = false;
     }
   });
 

@@ -29,6 +29,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@quantum-race/chat-commands": "workspace:*",
     "@quantum-race/database": "workspace:*",
     "@quantum-race/giveaway-engine": "workspace:*",
     "@quantum-race/nova-connector": "workspace:*",

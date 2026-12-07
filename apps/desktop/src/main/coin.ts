@@ -55,7 +55,6 @@ function view(round: Round | null): CoinDto | null {
 }
 
 export function coinInfo(db: Db): CoinDto | null {
-  assertDemo(db);
   return view(read(db));
 }
 
@@ -66,7 +65,8 @@ export function openCoin(
   seconds: number,
   at: number,
 ): CoinDto {
-  assertDemo(db);
+  // Real rounds are allowed since QR-012: votes then come only from verified
+  // Twitch chatters (voteCoin), never from the renderer.
   if (!Number.isSafeInteger(seconds) || seconds < 10 || seconds > 180) {
     throw new DomainError('INVALID_ARGUMENT', 'invalid voting duration');
   }
@@ -134,7 +134,6 @@ export function demoCoinVotes(db: Db, roundId: string, heads: number, tails: num
 }
 
 export function cancelCoin(db: Db, id: string, at: number): CoinDto {
-  assertDemo(db);
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
     const round = read(t);
@@ -157,7 +156,6 @@ export function cancelCoin(db: Db, id: string, at: number): CoinDto {
 
 /** Majority is determined before the animation; all credits commit atomically. */
 export function settleCoin(db: Db, id: string, at: number): CoinDto {
-  assertDemo(db);
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
     const round = read(t);
@@ -225,14 +223,43 @@ export function settleCoin(db: Db, id: string, at: number): CoinDto {
   });
 }
 
-/** Main-process timer only, runs through the same serial queue as IPC. */
-export function tickCoin(db: Db, at: number): void {
+/**
+ * Main-process timer only, runs through the same serial queue as IPC.
+ * Returns the round when it was settled or cancelled by THIS call (for the
+ * chat announcement), otherwise null.
+ */
+export function tickCoin(db: Db, at: number): CoinDto | null {
   const round = read(db);
-  if (!round || round.state !== 'open' || at < round.closesAt) return;
+  if (!round || round.state !== 'open' || at < round.closesAt) return null;
   try {
-    settleCoin(db, round.id, at);
+    return settleCoin(db, round.id, at);
   } catch {
     // All writes were rolled back. Do not retry an impossible reward later.
-    cancelCoin(db, round.id, at);
+    return cancelCoin(db, round.id, at);
   }
+}
+
+export type VoteOutcome = 'counted' | 'already_voted' | 'no_round' | 'closed';
+
+/**
+ * QR-034: one equal vote per verified viewer (internal id resolved from the
+ * Twitch user id by the caller). The FIRST vote counts; changes and repeats are
+ * ignored, so a redelivered chat message can never count twice.
+ */
+export function voteCoin(db: Db, userId: number, side: 'heads' | 'tails', at: number): VoteOutcome {
+  if (!Number.isSafeInteger(userId) || userId < 1) {
+    throw new DomainError('INVALID_ARGUMENT', 'invalid voter');
+  }
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    const round = read(t);
+    if (!round || round.state !== 'open') return 'no_round';
+    if (at >= round.closesAt) return 'closed';
+    const key = String(userId);
+    if (Object.hasOwn(round.votes, key)) return 'already_voted';
+    if (Object.keys(round.votes).length >= 10_000) return 'closed';
+    round.votes[key] = side;
+    setSetting(t, KEY, round, at);
+    return 'counted';
+  });
 }

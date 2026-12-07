@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, lte } from 'drizzle-orm';
 import {
   DEFAULT_ECONOMY_CONFIG,
   DomainError,
@@ -7,6 +7,7 @@ import {
 } from '@quantum-race/shared';
 import { getEnvironment, type Db } from './connection.js';
 import {
+  auditLogs,
   applicationSettings,
   giveawayCommitments,
   giveawaySeasons,
@@ -123,8 +124,62 @@ export function getEarningControls(db: Db): EarningControls {
   return { qp: value.qp, tickets: value.tickets };
 }
 
-export function assertEarningEnabled(db: Db, kind: keyof EarningControls): void {
-  if (!getEarningControls(db)[kind]) {
+/**
+ * State of a switch at a past instant (QR-036 review E1), rebuilt from the
+ * audit history: the `before` value of the first change AFTER `at`, or the
+ * current value if it has not changed since. Lets delayed or queued events be
+ * judged by when they happened, not when they were processed.
+ */
+export function earningEnabledAt(db: Db, kind: keyof EarningControls, at: number): boolean {
+  const next = db
+    .select({ payload: auditLogs.payloadJson })
+    .from(auditLogs)
+    .where(
+      and(
+        eq(auditLogs.action, 'earning.control_changed'),
+        eq(auditLogs.targetId, kind),
+        gt(auditLogs.createdAt, at),
+      ),
+    )
+    .orderBy(asc(auditLogs.createdAt), asc(auditLogs.id))
+    .get();
+  if (!next) return getEarningControls(db)[kind];
+  const before = (JSON.parse(next.payload) as { before?: Partial<EarningControls> }).before;
+  if (typeof before?.[kind] !== 'boolean') {
+    throw new DomainError('INTEGRITY_ERROR', 'invalid earning history');
+  }
+  return before[kind];
+}
+
+/**
+ * True if the switch was ON for the WHOLE interval [from, to]: ON at `from`
+ * and never changed until `to` (presence intervals, QR-013 / review E1).
+ */
+export function earningEnabledThroughout(
+  db: Db,
+  kind: keyof EarningControls,
+  from: number,
+  to: number,
+): boolean {
+  if (!earningEnabledAt(db, kind, from)) return false;
+  const changed = db
+    .select({ id: auditLogs.id })
+    .from(auditLogs)
+    .where(
+      and(
+        eq(auditLogs.action, 'earning.control_changed'),
+        eq(auditLogs.targetId, kind),
+        gt(auditLogs.createdAt, from),
+        lte(auditLogs.createdAt, to),
+      ),
+    )
+    .get();
+  return !changed;
+}
+
+/** `at` = when the earning happened (event time); defaults to now. */
+export function assertEarningEnabled(db: Db, kind: keyof EarningControls, at?: number): void {
+  if (!(at === undefined ? getEarningControls(db)[kind] : earningEnabledAt(db, kind, at))) {
     throw new DomainError('EARNING_PAUSED', `${kind} earnings are paused`, { kind });
   }
 }
