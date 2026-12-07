@@ -1,0 +1,54 @@
+.qr-coin-stage {
+  display: grid;
+  place-items: center;
+  perspective: 700px;
+  min-height: 240px;
+}
+.qr-coin {
+  width: 168px;
+  height: 168px;
+  position: relative;
+  transform-style: preserve-3d;
+  --landing: 0deg;
+  transform: rotateY(var(--landing));
+}
+.qr-coin-tails.qr-coin {
+  --landing: 180deg;
+}
+.qr-coin-animate {
+  animation: qr-coin-flip 2.4s cubic-bezier(0.12, 0.62, 0.25, 1) both;
+}
+.qr-coin-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow:
+    0 0 32px #d8a73555,
+    0 0 2px 1px #e6bb58;
+  background-color: #ac7423;
+  background-image: url('../assets/coins/coin-faces.jpg');
+  background-repeat: no-repeat;
+  background-size: 200% 100%;
+  background-position: left center;
+  backface-visibility: hidden;
+}
+.qr-coin-face.qr-coin-tails {
+  transform: rotateY(180deg);
+  background-position: right center;
+}
+@keyframes qr-coin-flip {
+  from {
+    transform: translateY(0) rotateY(0deg);
+  }
+  40% {
+    transform: translateY(-42px) rotateY(900deg);
+  }
+  to {
+    transform: translateY(0) rotateY(calc(1800deg + var(--landing)));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qr-coin-animate {
+    animation: none;
+  }
+}
