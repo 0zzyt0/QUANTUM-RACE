@@ -10,6 +10,10 @@ import {
   BEACON_RETRY_WINDOW_MS,
   QUICKNET,
   cancelDraw,
+  CARRY_OVER_POLICY_V1,
+  EARNING_SWITCH_POLICY_V1,
+  UNCLAIMED_POLICY_V1,
+  assertOfficialRules,
   committedRules,
   confirmPublications,
   finalizeDraw,
@@ -29,7 +33,7 @@ import {
   redeemTickets,
 } from '@quantum-race/ticket-engine';
 import { recordQp } from '@quantum-race/quantum-economy';
-import { getActiveConfig, saveConfig, type Db } from '@quantum-race/database';
+import { canonicalJson, getActiveConfig, saveConfig, type Db } from '@quantum-race/database';
 import { memoryDb, viewer } from '../helpers/db.js';
 
 const ROUND = 5_000_000n;
@@ -166,8 +170,28 @@ describe('QR-007 rules in the public manifest', () => {
     );
   });
 
-  it('rejects a tampered rules block', () => {
-    const base = { version: '1', giveawayQpPerTicket: '1000', rulesHash: null };
+  it('rejects a tampered rules block (strict, review D2)', () => {
+    const es = { atCommit: { qp: false, tickets: false }, policy: EARNING_SWITCH_POLICY_V1 };
+    const base = {
+      version: '1',
+      giveawayQpPerTicket: '1000',
+      rulesHash: null,
+      carryOver: CARRY_OVER_POLICY_V1,
+      earningSwitches: es,
+    };
+    const v2 = {
+      ...base,
+      version: '2',
+      drawCap: null,
+      weight: 'tickets',
+      alternates: '2',
+      alternatesAlgorithm: 'QR-ALT-V1',
+      claimDays: '7',
+      unclaimedPolicy: UNCLAIMED_POLICY_V1,
+    };
+    const m = (rules: unknown) => canonicalJson({ rules });
+    expect(committedRules(m(v2))?.version).toBe('2');
+    expect(committedRules(m({ ...base, drawCap: null, weight: 'tickets' }))?.version).toBe('1');
     const bad = [
       { ...base, drawCap: '10', weight: 'tickets' },
       { ...base, drawCap: null, weight: 'min(tickets,drawCap)' },
@@ -175,11 +199,46 @@ describe('QR-007 rules in the public manifest', () => {
       { ...base, version: '2', drawCap: null, weight: 'tickets' }, // v2 without reserves/claim days
       { ...base, version: '1', drawCap: null, weight: 'tickets', claimDays: '7' }, // v1 with v2 fields
       { ...base, version: '3', drawCap: null, weight: 'tickets' },
+      { ...v2, giveawayQpPerTicket: '9999999999999999' }, // beyond the safe integer range
+      { ...v2, extra: true },
+      { ...v2, rulesHash: 'abc' },
+      { ...v2, carryOver: 'something else' },
+      { ...v2, unclaimedPolicy: 'x' },
+      { ...v2, alternates: '3' },
+      {
+        ...v2,
+        earningSwitches: {
+          atCommit: { qp: 'no', tickets: false },
+          policy: EARNING_SWITCH_POLICY_V1,
+        },
+      },
+      { ...v2, earningSwitches: { ...es, extra: 1 } },
+      { ...v2, earningSwitches: { ...es, policy: 'changed' } },
     ];
     for (const rules of bad) {
-      expect(() => committedRules(JSON.stringify({ rules }))).toThrow(/invalid rules/);
+      expect(() => committedRules(m(rules))).toThrow(/invalid rules/);
     }
-    expect(committedRules(JSON.stringify({}))).toBeNull(); // pre-QR-007 manifest
+    // Not canonical / not JSON.
+    expect(() => committedRules(JSON.stringify({ rules: v2, a: 1 }))).toThrow(/canonical/);
+    expect(() => committedRules('{')).toThrow(/not JSON/);
+    expect(committedRules(canonicalJson({}))).toBeNull(); // pre-QR-007 manifest
+    // Legacy rules never authorize an official draw.
+    expect(() => assertOfficialRules(canonicalJson({}))).toThrow(/legacy/);
+    expect(() => assertOfficialRules(m({ ...base, drawCap: null, weight: 'tickets' }))).toThrow(
+      /legacy/,
+    );
+    expect(assertOfficialRules(m(v2)).version).toBe('2');
+  });
+
+  it('the lock refuses a rules text changed after the commitment (D2)', async () => {
+    const { db, seasonId } = await season();
+    precommitDraw(db, vault, { seasonId, actor: 'owner', at: DURING });
+    db.$client
+      .prepare("UPDATE giveaway_seasons SET rules_text = 'changed' WHERE id = ?")
+      .run(seasonId);
+    expect(() => lockWithSnapshot(db, { seasonId, actor: 'owner', at: CUTOFF })).toThrow(
+      /rules text changed/,
+    );
   });
 });
 

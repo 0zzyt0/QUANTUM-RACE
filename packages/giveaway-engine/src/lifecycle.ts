@@ -153,30 +153,107 @@ export interface Manifest {
   rules?: ManifestRules;
 }
 
-/** Rules bound by a commitment's manifest, or null for older manifests. */
+const RULE_KEYS_V1 = [
+  'version',
+  'rulesHash',
+  'giveawayQpPerTicket',
+  'drawCap',
+  'weight',
+  'carryOver',
+  'earningSwitches',
+];
+const RULE_KEYS_V2 = [
+  ...RULE_KEYS_V1,
+  'alternates',
+  'alternatesAlgorithm',
+  'claimDays',
+  'unclaimedPolicy',
+];
+/** Positive integer as a decimal string, within the safe integer range. */
+const safeIntString = (v: unknown) =>
+  typeof v === 'string' && /^[1-9][0-9]{0,15}$/.test(v) && Number.isSafeInteger(Number(v));
+const sameKeys = (o: object, keys: string[]) =>
+  Object.keys(o).length === keys.length && keys.every((k) => Object.hasOwn(o, k));
+
+/**
+ * Rules bound by a commitment's manifest, or null for manifests committed
+ * before QR-007 (review D2: strict). The manifest must be canonical JSON; the
+ * rules object must have exactly the keys of its version; integers are safe
+ * decimal strings; v2 binds the exact published policy texts. Anything else
+ * is tampering: fail closed. Legacy (null / v1) rules never authorize an
+ * official draw ({@link assertOfficialRules}).
+ */
 export function committedRules(manifestJson: string): ManifestRules | null {
-  const m = JSON.parse(manifestJson) as Partial<Manifest>;
-  const r = m.rules;
+  let m: Partial<Manifest>;
+  try {
+    m = JSON.parse(manifestJson) as Partial<Manifest>;
+  } catch {
+    throw new DomainError('INTEGRITY_ERROR', 'the committed manifest is not JSON');
+  }
+  if (canonicalJson(m) !== manifestJson) {
+    throw new DomainError('INTEGRITY_ERROR', 'the committed manifest is not canonical');
+  }
+  const r = m.rules as ManifestRules | null | undefined;
   if (r === undefined) return null;
-  const okInt = (v: unknown) => typeof v === 'string' && /^[1-9][0-9]{0,15}$/.test(v);
-  const v2ok =
-    r !== null &&
-    (r.version === '1'
-      ? r.alternates === undefined && r.claimDays === undefined
-      : r.version === '2' &&
-        okInt(r.claimDays) &&
-        typeof r.alternates === 'string' &&
-        /^[0-9]$/.test(r.alternates) &&
-        r.alternatesAlgorithm === 'QR-ALT-V1' &&
-        typeof r.unclaimedPolicy === 'string');
-  if (
-    r === null ||
-    !v2ok ||
-    !okInt(r.giveawayQpPerTicket) ||
-    !(r.drawCap === null || okInt(r.drawCap)) ||
-    r.weight !== (r.drawCap === null ? 'tickets' : 'min(tickets,drawCap)')
-  ) {
+  const bad = () => {
     throw new DomainError('INTEGRITY_ERROR', 'invalid rules in the committed manifest');
+  };
+  if (r === null || typeof r !== 'object' || Array.isArray(r)) return bad();
+  const v2 = r.version === '2';
+  if (!v2 && r.version !== '1') return bad();
+  if (!sameKeys(r, v2 ? RULE_KEYS_V2 : RULE_KEYS_V1)) return bad();
+  if (!(
+    r.rulesHash === null ||
+    (typeof r.rulesHash === 'string' && /^[0-9a-f]{64}$/.test(r.rulesHash))
+  )) {
+    return bad();
+  }
+  if (!safeIntString(r.giveawayQpPerTicket)) return bad();
+  if (!(r.drawCap === null || safeIntString(r.drawCap))) return bad();
+  if (r.weight !== (r.drawCap === null ? 'tickets' : 'min(tickets,drawCap)')) return bad();
+  const es = r.earningSwitches as unknown as Record<string, unknown> | null;
+  const at = es && (es.atCommit as Record<string, unknown> | null);
+  if (
+    !es ||
+    typeof es !== 'object' ||
+    !sameKeys(es, ['atCommit', 'policy']) ||
+    !at ||
+    typeof at !== 'object' ||
+    !sameKeys(at, ['qp', 'tickets']) ||
+    typeof at.qp !== 'boolean' ||
+    typeof at.tickets !== 'boolean' ||
+    typeof es.policy !== 'string' ||
+    typeof r.carryOver !== 'string'
+  ) {
+    return bad();
+  }
+  if (v2) {
+    if (
+      r.carryOver !== CARRY_OVER_POLICY_V1 ||
+      es.policy !== EARNING_SWITCH_POLICY_V1 ||
+      r.alternates !== String(DRAW_ALTERNATES) ||
+      r.alternatesAlgorithm !== 'QR-ALT-V1' ||
+      !safeIntString(r.claimDays) ||
+      r.unclaimedPolicy !== UNCLAIMED_POLICY_V1
+    ) {
+      return bad();
+    }
+  }
+  return r;
+}
+
+/**
+ * Review D2: an official draw needs the complete v2 rules (rate, cap, rules
+ * text hash, carry-over, earning-switch policy, reserves, claim period and
+ * unclaimed policy) in its committed manifest. Legacy manifests are refused.
+ */
+export function assertOfficialRules(manifestJson: string): ManifestRules {
+  const r = committedRules(manifestJson);
+  if (!r || r.version !== '2') {
+    throw new DomainError(
+      'OFFICIAL_NOT_APPROVED',
+      'this draw was committed with legacy rules: it cannot be an official draw',
+    );
   }
   return r;
 }
@@ -353,6 +430,14 @@ export function lockWithSnapshot(db: Db, input: { seasonId: number; actor: strin
       : precommittedDrawCap(db, input.seasonId);
     if (committedCap !== undefined && committedCap !== capValue) {
       throw new DomainError('INTEGRITY_ERROR', 'draw cap changed after the commitment');
+    }
+    // Review D2: the season's rules text must still be the committed one.
+    if (published) {
+      const text = getSeason(t, input.seasonId).rulesText;
+      const hash = text === null ? null : sha256(text).toString('hex');
+      if (hash !== published.rulesHash) {
+        throw new DomainError('INTEGRITY_ERROR', 'the rules text changed after the commitment');
+      }
     }
     if (
       published &&

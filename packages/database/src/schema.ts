@@ -285,6 +285,20 @@ export const twitchEventReceipts = sqliteTable('twitch_event_receipts', {
  * created when the winner is revealed. Private: never published. Never store
  * redemption codes here (the note is free text for the owner's own tracking).
  */
+/**
+ * Review A1: one row per prize action, keyed by the operation id the owner's
+ * click produced. A retry with the same id returns the recorded outcome and
+ * changes nothing. Append-only (triggers).
+ */
+export const prizeOperations = sqliteTable('prize_operations', {
+  opId: text('op_id').primaryKey(),
+  claimId: integer('claim_id').notNull(),
+  action: text('action').notNull(),
+  rank: integer('rank').notNull(),
+  revisionAfter: integer('revision_after').notNull(),
+  at: integer('at').notNull(),
+});
+
 export const prizeClaims = sqliteTable('prize_claims', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   seasonId: integer('season_id')
@@ -309,6 +323,8 @@ export const prizeClaims = sqliteTable('prize_claims', {
   candidatesJson: text('candidates_json').notNull().default('[]'),
   /** Whose turn it is (1 = winner). Only moves forward by one. */
   currentRank: integer('current_rank').notNull().default(1),
+  /** Review A1: bumped by every change; actions must name the revision they saw. */
+  revision: integer('revision').notNull().default(0),
   claimDeadlineAt: integer('claim_deadline_at').notNull(),
   contactedAt: integer('contacted_at'),
   closedAt: integer('closed_at'),

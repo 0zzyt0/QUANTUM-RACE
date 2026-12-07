@@ -63,6 +63,7 @@ import {
   roundReleaseUnixMs,
   type FetchLike,
   type SeedVault,
+  assertOfficialRules,
   assertPublicRecord,
 } from '@quantum-race/giveaway-engine';
 import { giveawayPublications, assertDemo } from '@quantum-race/database';
@@ -680,6 +681,8 @@ export function giveawayStatus(db: Db, now: number, seasonId?: number): Giveaway
           })),
           candidates: claim.candidates.map((x) => ({ rank: x.rank, name: x.name })),
           currentRank: claim.currentRank,
+          drawId: claim.drawId,
+          revision: claim.revision,
           prize: claim.prize,
           deadlineAt: claim.claimDeadlineAt,
           contactedAt: claim.contactedAt,
@@ -715,6 +718,10 @@ export function assertOfficialDrawAllowed(db: Db, seasonId: number): void {
   // the deadlines). No manual URL or chat-only route can stand in for it
   // (QR-045 review G2).
   assertPublicRecord(db, seasonId);
+  // Review D2: complete v2 rules in the committed manifest (never legacy).
+  const c = getCommitment(db, seasonId);
+  if (!c) throw new DomainError('INVALID_STATE_TRANSITION', 'no commitment');
+  assertOfficialRules(c.manifestJson);
 }
 
 export const giveawayOps = {
@@ -756,6 +763,8 @@ export const giveawayOps = {
       note: string;
       medium?: ContactMedium;
       reason?: DeclineReason;
+      expect: { drawId: string; rank: number; revision: number };
+      opId: string;
     },
     now: number,
   ) => {

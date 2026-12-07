@@ -122,6 +122,15 @@ export function Giveaway() {
   const s = st.season;
   const c = st.commitment;
   const now = st.now;
+  /** Review A1: the prize state this screen showed + one id per owner action. */
+  const prizeIntent = () => ({
+    expect: {
+      drawId: st?.prize?.drawId ?? '',
+      rank: st?.prize?.currentRank ?? 1,
+      revision: st?.prize?.revision ?? 0,
+    },
+    opId: crypto.randomUUID(),
+  });
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     try {
@@ -611,6 +620,7 @@ export function Giveaway() {
                       onClick={() =>
                         run(() =>
                           act('giveaway.prize', {
+                            ...prizeIntent(),
                             seasonId: s.id,
                             action: 'contacted',
                             note: prizeNote,
@@ -629,6 +639,7 @@ export function Giveaway() {
                     onClick={() =>
                       run(() =>
                         act('giveaway.prize', {
+                          ...prizeIntent(),
                           seasonId: s.id,
                           action: 'delivered',
                           note: prizeNote,
@@ -663,6 +674,7 @@ export function Giveaway() {
                     onClick={() =>
                       run(() =>
                         act('giveaway.prize', {
+                          ...prizeIntent(),
                           seasonId: s.id,
                           action: 'declined',
                           note: prizeNote,
