@@ -131,7 +131,7 @@ function connect(
   });
 }
 
-const until = async (cond: () => boolean, ms = 2000) => {
+const until = async (cond: () => boolean, ms = 10_000) => {
   const end = Date.now() + ms;
   while (!cond()) {
     if (Date.now() > end) throw new Error('timeout');
@@ -249,6 +249,9 @@ describe('QR-017 session: no early winner, no redraw', () => {
     expect(released.every((e) => e.event.t <= plan.finishMs - 200)).toBe(true);
     expect(released.some((e) => e.event.type === 'winner_revealed')).toBe(false);
     // The trusted race source has what it needs to render (and is local + authenticated).
+    // Wait for the race client's own snapshot: on slow runners (Windows CI) it can
+    // arrive after the HUD messages the wait above is keyed on.
+    await until(() => race.messages.some((m) => m.input));
     const trusted = race.messages.find((m) => m.input) as { input: RaceSessionInput };
     expect(trusted.input.winnerName).toBe('pilot3');
 
@@ -266,8 +269,8 @@ describe('QR-017 session: no early winner, no redraw', () => {
     hub.load(input(), META);
     hub.play();
     const first = await connect(server, { token: TOKEN, scope: 'race' });
-    await until(() => first.messages.length > 0);
-    const a = first.messages.at(-1) as {
+    await until(() => first.messages.some((m) => m.input));
+    const a = first.messages.findLast((m) => m.input) as {
       sessionId: string;
       input: RaceSessionInput;
       clock: { anchorRaceMs: number };
@@ -276,8 +279,8 @@ describe('QR-017 session: no early winner, no redraw', () => {
     await first.closed;
     advance(5000);
     const again = await connect(server, { token: TOKEN, scope: 'race' });
-    await until(() => again.messages.length > 0);
-    const b = again.messages.at(-1) as typeof a & {
+    await until(() => again.messages.some((m) => m.input));
+    const b = again.messages.findLast((m) => m.input) as typeof a & {
       serverNow: number;
       clock: { anchorRealMs: number; status: string };
     };
