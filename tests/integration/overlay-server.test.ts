@@ -444,3 +444,21 @@ describe('QR-017 review fixes (Issue #18)', () => {
     expect(good.filter((t) => t === 'event').length).toBeGreaterThan(5);
   });
 });
+
+describe('QR-039 first official run: seeking to the finish', () => {
+  it('tells main when a seek would reveal the winner, and only then', async () => {
+    const { hub, advance } = await setup();
+    const plan = planRace(input());
+    expect(hub.seekWouldReveal(plan.finishMs)).toBe(false); // nothing loaded
+    hub.load(input(), META);
+    hub.play();
+    expect(hub.seekWouldReveal(plan.finishMs - 1)).toBe(false);
+    expect(hub.seekWouldReveal(plan.finishMs)).toBe(true);
+    expect(hub.seekWouldReveal(10_000_000)).toBe(true); // clamped to the end
+    advance(60_000_000); // the race reached the finish by itself
+    expect(hub.seekWouldReveal(plan.finishMs)).toBe(false);
+    hub.restart(); // a new run hides the winner again (and is a REPLAY)
+    expect(hub.seekWouldReveal(plan.finishMs)).toBe(true);
+    expect(hub.current?.meta.replay).toBe(true);
+  });
+});

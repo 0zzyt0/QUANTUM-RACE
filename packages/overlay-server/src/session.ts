@@ -254,6 +254,16 @@ export class SessionHub {
     this.changed(s);
   }
 
+  /**
+   * True if seeking to `ms` would reveal the winner now: the finish has not been
+   * revealed in this run and the target is at or past it (QR-039 guard).
+   */
+  seekWouldReveal(ms: number): boolean {
+    const s = this.session;
+    if (!s || s.revealed) return false;
+    return Math.min(Math.max(0, Math.round(ms)), s.plan.durationMs) >= s.plan.finishMs;
+  }
+
   markReplay(): void {
     const s = this.require();
     s.meta.replay = true;

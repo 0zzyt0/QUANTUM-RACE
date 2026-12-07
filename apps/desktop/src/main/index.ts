@@ -342,10 +342,23 @@ const handlers: { [M in IpcMethod]: Handler } = {
     overlay().hub.load(input, meta);
     return overlay().hub.trustedSnapshot();
   },
-  'race.control': (p: { action: 'play' | 'pause' | 'restart' | 'seek'; t?: number }) => {
+  'race.control': async (p: { action: 'play' | 'pause' | 'restart' | 'seek'; t?: number }) => {
     const hub = overlay().hub;
     const cur = hub.current;
     if (!cur) throw new DomainError('RACE_NOT_READY', 'no race loaded');
+    // QR-039: on the first run of an OFFICIAL race, jumping to the finish reveals
+    // the winner on air without the race. Ask first, and record it.
+    if (
+      p.action === 'seek' &&
+      cur.meta.kind === 'official' &&
+      !cur.meta.replay &&
+      hub.seekWouldReveal(p.t ?? 0)
+    ) {
+      await confirmMessage(tr('confirm.raceSeekReveal'));
+      const after = hub.current;
+      if (!after || after.id !== cur.id) throw new DomainError('CONFLICT', 'race changed');
+      if (cur.meta.drawId) svc.auditSeekReveal(db(), cur.meta.drawId, p.t ?? 0, Date.now());
+    }
     if (
       (p.action === 'play' || p.action === 'restart') &&
       cur.meta.drawId &&

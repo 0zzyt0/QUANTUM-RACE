@@ -796,6 +796,18 @@ export function markRaceStarted(
   });
 }
 
+/** QR-039: the owner jumped to the finish of an official race's first run. */
+export function auditSeekReveal(db: Db, drawId: string, toMs: number, now: number): void {
+  writeAudit(db, {
+    action: 'race.seek_reveal',
+    actor: ADMIN,
+    targetType: 'giveaway_draw',
+    targetId: drawId,
+    payload: { drawId, toMs },
+    at: now,
+  });
+}
+
 /** Build the input and labels for the shared session. Never chooses an official winner. */
 export function buildRaceSession(
   db: Db,

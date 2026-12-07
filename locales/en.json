@@ -295,7 +295,8 @@
       "oddsNoSeason": "These changes will affect the odds of the next season.",
       "paid": "You are about to ENABLE a payment-linked advantage: paying will raise the chance of winning a real prize. Confirm only if you have reviewed Twitch rules and applicable law."
     },
-    "overlayRotate": "Create a new key for the OBS overlays? The current URLs stop working and you must paste the new ones into every OBS source."
+    "overlayRotate": "Create a new key for the OBS overlays? The current URLs stop working and you must paste the new ones into every OBS source.",
+    "raceSeekReveal": "This is the FIRST broadcast of the OFFICIAL race. Jumping to the end reveals the winner on air without the race. It will be recorded in the audit log. Continue?"
   },
   "giveaway": {
     "title": "Monthly giveaway",
