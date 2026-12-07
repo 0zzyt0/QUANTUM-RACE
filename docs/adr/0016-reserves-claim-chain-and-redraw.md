@@ -77,3 +77,19 @@
 
 - Owners and viewers can check the whole delivery order from public data.
 - Until the redraw is implemented, a forfeited claim shows "a new draw is due" and the season waits in `PRIZE_PENDING`.
+
+## Owner decision — flexible advancement within seven days (2026-12-07)
+
+The owner explicitly approved: the streamer decides when to pass the prize to the next candidate within the seven-day total, according to the published giveaway rules. No fixed 3/2/2 or 4/2/1 day allocation applies.
+
+Implementation requirements for Claude (A2, coordinated with A1–A4 and QR-007):
+
+- Keep a single immutable deadline seven days from the official reveal. Advancement never resets or extends it.
+- Publish the discretionary advancement policy before commitment. The streamer may advance only in the established winner → first reserve → second reserve order, under those rules; no arbitrary candidate selection.
+- Record contact date/time and medium, the reason and time of advancement, and the candidate concerned. Require native confirmation bound to the current candidate and idempotent operation. No automatic advancement.
+- Distinguish a timely claim from subsequent physical delivery. A timely accepted claim prevents advancement merely because delivery takes longer. Implement an auditable claim acknowledgement.
+- Define the contact/response evidence required by the published rules; the owner has not prescribed a minimum per-candidate response duration. Do not silently introduce one. Do not mislabel early nonresponse as deadline expiry.
+- If nobody claims under the published policy, follow ADR-0016 §4: a later independently committed draw with the original complete roster and weights, with up to two reserves. Do not replace the original result. The redraw remains subject to implementation and cross-review.
+- Tests: manual advancement at different times, unchanged total deadline, ordered candidates, stale/repeated actions, timely claim with later delivery, expiry boundary, and publication consistency.
+
+Owner policy approved; implementation and cross-review pending. No authorization for official giveaways or merges to develop/main.
