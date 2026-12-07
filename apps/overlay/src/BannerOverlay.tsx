@@ -142,6 +142,28 @@ export function BannerOverlay({ params }: { params: OverlayParams }) {
     return () => window.clearTimeout(id);
   }, [visible, state]);
 
+  // PNG export (review S7): say when the card, its images and fonts are really drawn.
+  useEffect(() => {
+    if (!params.exportMode) return;
+    document.body.dataset.bannerReady = '0';
+    if (!shown) return;
+    let live = true;
+    const check = async () => {
+      await document.fonts.ready;
+      const imgs = [...document.images];
+      const loaded = imgs.every((i) => i.complete);
+      const broken = imgs.some((i) => i.complete && i.naturalWidth === 0);
+      if (!live) return;
+      if (broken) document.body.dataset.bannerReady = 'error';
+      else if (loaded) document.body.dataset.bannerReady = '1';
+      else window.setTimeout(() => void check(), 100);
+    };
+    void check();
+    return () => {
+      live = false;
+    };
+  }, [shown, params.exportMode]);
+
   if (!shown || !shown.phase) return null;
   const scale = Math.min(w / 1920, h / 1080);
   const src = (path: string | null) =>

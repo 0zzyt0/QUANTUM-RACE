@@ -137,10 +137,11 @@ export class ChatBot {
    * Only in production with the bot connected, and only if the scope did not
    * change while sending.
    */
-  async publish(text: string): Promise<PublishResult> {
+  async publish(text: string, expected?: string): Promise<PublishResult> {
     const ctx = this.deps.context();
     const scope = this.deps.scope();
     if (!ctx || !scope || !this.deps.production()) return { ok: false, reason: 'no_bot' };
+    if (expected !== undefined && scope !== expected) return { ok: false, reason: 'no_bot' };
     if (this.sending) return { ok: false, reason: 'busy' };
     this.sending = true;
     try {

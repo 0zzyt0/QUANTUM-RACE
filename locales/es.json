@@ -311,7 +311,9 @@
     "INVALID_DATE": "Fecha no válida",
     "GIVEAWAY_RUNNING": "Ya hay un sorteo en curso: termínalo o cancélalo antes de abrir otro.",
     "ENTRIES_STILL_OPEN": "Todavía no ha llegado la hora de cierre publicada.",
-    "PUBLICATION_MISSING": "El sorteo no se registró en el chat a tiempo: no se puede cerrar. Cancélalo en «Transparencia y verificación»."
+    "PUBLICATION_MISSING": "El sorteo no se registró en el chat a tiempo: no se puede cerrar. Cancélalo en «Transparencia y verificación».",
+    "OFFICIAL_NOT_APPROVED": "Los sorteos oficiales aún no están aprobados. Ensaya en modo DEMO; se activarán tras las revisiones y tu aprobación.",
+    "EXPORT_NOT_READY": "No se pudo preparar la imagen del anuncio (la imagen o la letra no cargaron). Inténtalo de nuevo."
   },
   "common": {
     "confirm": "Confirmar",

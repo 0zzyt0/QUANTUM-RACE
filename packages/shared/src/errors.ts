@@ -29,7 +29,9 @@ export type DomainErrorCode =
   | 'INVALID_DATE'
   | 'GIVEAWAY_RUNNING'
   | 'ENTRIES_STILL_OPEN'
-  | 'PUBLICATION_MISSING';
+  | 'PUBLICATION_MISSING'
+  | 'OFFICIAL_NOT_APPROVED'
+  | 'EXPORT_NOT_READY';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;

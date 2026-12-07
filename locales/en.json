@@ -311,7 +311,9 @@
     "INVALID_DATE": "Invalid date",
     "GIVEAWAY_RUNNING": "A giveaway is already running: finish or cancel it before opening another.",
     "ENTRIES_STILL_OPEN": "The published closing time has not arrived yet.",
-    "PUBLICATION_MISSING": "The giveaway was not registered in chat in time: it cannot be closed. Cancel it in «Transparency and verification»."
+    "PUBLICATION_MISSING": "The giveaway was not registered in chat in time: it cannot be closed. Cancel it in «Transparency and verification».",
+    "OFFICIAL_NOT_APPROVED": "Official draws are not approved yet. Rehearse in DEMO mode; they will be enabled after the reviews and your approval.",
+    "EXPORT_NOT_READY": "The announcement image could not be prepared (image or font did not load). Try again."
   },
   "common": {
     "confirm": "Confirm",

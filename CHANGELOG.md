@@ -6,6 +6,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Added — 2026-12-07 (QR-043)
 
+- **Safety (review):**
+  - Real draws are switched off in the code until they are approved.
+  - Opening a giveaway is all-or-nothing.
+  - The bot only publishes for the account and data it started with.
+  - The frozen list shows season tickets next to the tickets that count.
+  - The PNG is saved only once the announcement has fully loaded.
 - **Redesign (owner specification):**
   - **Wizard:** a 4-step wizard (prize, dates, announcement, review). The giveaway can open now or at a scheduled date.
   - **Entries:** a «Cerrar participaciones» button, usable from the published closing time.
