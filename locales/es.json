@@ -663,7 +663,7 @@
     "confirm": {
       "start": "¿Iniciar autorización de Twitch para {{role}}?",
       "disconnect": "¿Desconectar {{role}} y revocar su acceso?",
-      "reset": "¿Borrar la configuración y las credenciales locales de Twitch? Si la revocación falla, elimínalas también desde Twitch."
+      "reset": "¿Borrar la configuración, las credenciales y la vinculación permanente de ambas cuentas Twitch? Solo hazlo si deseas autorizar las cuentas desde cero. Si la revocación falla, elimina también el acceso en Twitch."
     }
   },
   "earning": {

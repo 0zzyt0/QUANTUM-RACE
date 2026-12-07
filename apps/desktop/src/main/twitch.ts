@@ -2,9 +2,17 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { shell } from 'electron';
-import { AuthSession, OAuthError, TwitchOAuth, type Role } from '@quantum-race/twitch-sdk';
+import {
+  AuthSession,
+  IdentityBindings,
+  OAuthError,
+  TwitchOAuth,
+  type IdentityBindingsRecord,
+  type Role,
+} from '@quantum-race/twitch-sdk';
 import { twitchConfigSchema, type TwitchConfigDto, type TwitchInfoDto } from '../shared/ipc.js';
 import { TwitchVault } from './twitch-vault.js';
+import { TwitchBindingVault } from './twitch-binding-vault.js';
 
 const ROLES = ['broadcaster', 'bot'] as const;
 const OWNER_CHANNEL = '0zzyt0';
@@ -42,21 +50,31 @@ export class TwitchRuntime {
     return new TwitchVault(join(this.dir, `twitch-${role}.sealed`));
   }
 
-  private install(config: TwitchConfigDto): void {
+  private bindingVault(): TwitchBindingVault {
+    return new TwitchBindingVault(join(this.dir, 'twitch-identities.sealed'));
+  }
+
+  private install(config: TwitchConfigDto, stored: IdentityBindingsRecord | null): void {
     const oauth = new TwitchOAuth(config.clientId);
+    const bindings = new IdentityBindings(
+      config.clientId,
+      { broadcaster: OWNER_CHANNEL, bot: config.botLogin },
+      stored,
+      (record) => this.bindingVault().save(record),
+    );
     this.config = config;
     this.sessions = {
       broadcaster: new AuthSession(
         oauth,
         'broadcaster',
         this.vault('broadcaster'),
-        (identity) => identity.login === OWNER_CHANNEL,
+        (identity) => bindings.accept('broadcaster', identity),
       ),
       bot: new AuthSession(
         oauth,
         'bot',
         this.vault('bot'),
-        (identity) => identity.login === config.botLogin && identity.login !== OWNER_CHANNEL,
+        (identity) => bindings.accept('bot', identity),
       ),
     };
   }
@@ -74,13 +92,15 @@ export class TwitchRuntime {
 
   async initialize(): Promise<void> {
     await this.serial(async () => {
+      let stored: IdentityBindingsRecord | null = null;
       try {
-        this.install(twitchConfigSchema.parse(JSON.parse(await readFile(this.file, 'utf8'))));
+        stored = await this.bindingVault().load();
+        this.install(twitchConfigSchema.parse(JSON.parse(await readFile(this.file, 'utf8'))), stored);
         for (const role of ROLES) {
           await this.attempt(role, () => this.sessions![role].restore());
         }
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') this.configError = true;
+        if (stored || (error as NodeJS.ErrnoException).code !== 'ENOENT') this.configError = true;
       }
     });
     this.timer = setInterval(() => {
@@ -132,11 +152,12 @@ export class TwitchRuntime {
       }
       return { state: view?.state ?? 'disconnected', error: this.errors[role] };
     };
+    const broadcaster = describe('broadcaster');
     return {
       config: this.config,
       configError: this.configError,
-      channel: OWNER_CHANNEL,
-      broadcaster: describe('broadcaster'),
+      channel: broadcaster.login ?? OWNER_CHANNEL,
+      broadcaster,
       bot: describe('bot'),
       events: this.eventsInfo(),
     };
@@ -172,6 +193,10 @@ export class TwitchRuntime {
   configure(config: TwitchConfigDto): Promise<TwitchInfoDto> {
     return this.serial(async () => {
       if (this.config || this.configError) throw new Error('Reset Twitch configuration first');
+      if (await this.bindingVault().load()) {
+        this.configError = true;
+        throw new Error('Reset Twitch identity bindings first');
+      }
       // Client ID and expected bot login are public configuration, not tokens.
       // Refuse to adopt orphaned credential files from another configuration.
       for (const role of ROLES) await this.vault(role).clear();
@@ -183,7 +208,7 @@ export class TwitchRuntime {
       } finally {
         await rm(tmp, { force: true });
       }
-      this.install(config);
+      this.install(config, null);
       return this.info();
     });
   }
@@ -239,6 +264,9 @@ export class TwitchRuntime {
       await rm(this.file, { force: true });
       this.sessions = null;
       this.config = null;
+      this.configError = true;
+      // Only this native-confirmed full reset may remove the durable bindings.
+      await this.bindingVault().clear();
       this.configError = false;
       return this.info();
     });

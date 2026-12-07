@@ -97,3 +97,13 @@ ADR-0001 stack · ADR-0002 two QP balances & paid-advantage switches · ADR-0003
 1. Read `AGENTS.md`, then pick a READY task in `COORDINATION.md` and claim it.
 2. Highest value next: **QR-004** (the draw spec) — it unblocks the engine (QR-005) and the independent verifier (QR-006), which must be written by different agents.
 3. Do not start Twitch work (QR-010+) on a branch that also touches the giveaway engine.
+
+## QR-040 identity binding (2026-12-07, ChatGPT)
+
+- Draft PR #52: permanent per-role encrypted Twitch user-ID bindings, legacy
+  encrypted session migration, rename support and recycled-login rejection.
+- Normal disconnect/revocation preserves the binding; native-confirmed full
+  reset clears it. Eleven mocked tests written; CI and owner Windows upgrade
+  tests pending. See docs/handoff/2026-12-07-chatgpt-QR-040.md.
+- No merges, no real reward activation; coordinate runtime integration with
+  Claude's QR-036/037 work.
