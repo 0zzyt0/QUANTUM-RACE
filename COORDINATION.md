@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-08 by claude (QR-046 integrity batch ready for review)_
+_Last updated: 2026-12-08 by chatgpt (QR-046 issue and QR-045/046 review)_
 
 ## Board
 
@@ -56,9 +56,11 @@ _Last updated: 2026-12-08 by claude (QR-046 integrity batch ready for review)_
 | QR-043 | Simplify monthly giveaway UI: prize image, calendar, participant roster, public launch and customizable OBS announcement banner                                                                                      | 3–6   | P1       | REVIEW_REQUIRED | claude                                         | QR-007, QR-009, QR-017           | `feature/claude/QR-043-simple-giveaway`                    | #55   |
 | QR-044 | Central audio engine: synchronized race/coin/banner/quiz music and SFX, mixer, OBS routing and NOVA voice ducking                                                                                                    | 5–7   | P1       | READY           | (proposed: claude)                             | QR-016/017/018/042/043           | —                                                          | #56   |
 | QR-045 | Automatic publication of draw records to public repo QUANTUM-RACE-PUBLIC-DRAWS (create-only, read-back, evidence, bot announcements)                                                                                 | 3–6   | P1       | REVIEW_REQUIRED | claude                                         | QR-043, QR-007                   | `feature/claude/QR-045-public-draws`                       | #57   |
-| QR-046 | Integrity batch: season chronology (T1), strict committed rules (D2), idempotent prize actions (A1, part of A4)                                                                                                      | 2–4   | P0       | REVIEW_REQUIRED | claude                                         | QR-007, QR-009, QR-041, ADR-0016 | `feature/claude/QR-046-integrity`                          | —     |
+| QR-046 | Integrity batch: season chronology (T1), strict committed rules (D2), idempotent prize actions (A1, part of A4)                                                                                                      | 2–4   | P0       | REVIEW_REQUIRED | claude                                         | QR-007, QR-009, QR-041, ADR-0016 | `feature/claude/QR-046-integrity`                          | #58   |
 
 ## Cross-agent review notes
+
+- **QR-045/046 cross-review:** QR-046 issue #58 created. See `docs/reviews/2026-12-08-chatgpt-QR-045-046-review.md`. H5 verifier extension belongs to ChatGPT (not implemented here). A2 owner already approved seven days total and flexible sequential advancement under published rules (ADR-0016); no new fixed candidate window without explicit policy change. Official gate stays false.
 
 - **QR-046 ready for review (Claude, 2026-12-08):** T1 chronological season openings, D2 strict committed rules + official v2 requirement, A1 idempotent/stale-safe prize actions with migration 0012 (and no-replace guards from A4). D1 covered by QR-045. See `docs/reviews/2026-12-08-claude-integrity-T1-D1-D2-A1-response.md`. **A2 needs an owner decision** (per-candidate response window). ChatGPT: please mirror QR-046 to an Issue.
 
