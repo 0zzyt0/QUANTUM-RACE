@@ -630,7 +630,7 @@
       "prize": "Premio y temporada.",
       "coin": "Votación de la moneda: porcentajes en vivo, giro de 10 s y resultado real. 1920 × 1080, fondo transparente.",
       "banner": "Tarjeta del sorteo con imagen, premio, fecha y cuenta atrás. Transparente, 1920 × 1080.",
-      "quiz": "Pregunta, opciones, cuenta atrás y la flota: las naves que fallan se estrellan contra asteroides. Transparente, 1920 × 1080."
+      "quiz": "Pregunta, opciones, cuenta atrás y la flota volando por el espacio (estrellas, nebulosas y planetas); a quien falla lo ataca una nave Vanduul. 1920 × 1080. Marca «Fondo transparente» para ponerla sobre tu propia escena."
     },
     "howto": {
       "1": "En OBS: Añadir fuente → Navegador → pega la URL.",
@@ -1418,6 +1418,7 @@
     "crashed": "¡Ataque Vanduul! {{count}} naves destruidas",
     "allSafe": "¡Toda la flota sigue en vuelo!",
     "podium": "PODIO",
-    "alive": "{{alive}} / {{total}} naves en vuelo"
+    "alive": "{{alive}} / {{total}} naves en vuelo",
+    "howTo": "Responde escribiendo A, B, C o D (también vale a, !a…)"
   }
 }

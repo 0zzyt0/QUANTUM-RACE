@@ -152,6 +152,11 @@
   margin-top: 10px;
   font-size: 32px;
 }
+.qz-howto {
+  margin-top: 8px;
+  font-size: 24px;
+  color: #8b9fb5;
+}
 .qz-podium {
   top: 150px;
   width: 900px;
@@ -658,4 +663,81 @@
 }
 .qz-reduced .qz-doomed {
   animation: qz-fade 0.6s forwards;
+}
+
+/* ---------------------------------------------------------------- space background */
+.qz-space {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 70% 30%, rgba(40, 30, 90, 0.55), transparent 60%),
+    radial-gradient(ellipse at 20% 80%, rgba(0, 70, 110, 0.4), transparent 55%),
+    linear-gradient(180deg, #02040a 0%, #050b18 55%, #071226 100%);
+}
+.qz-stars {
+  position: absolute;
+  inset: 0;
+}
+.qz-neb {
+  position: absolute;
+  width: 1500px;
+  height: 844px;
+  mix-blend-mode: screen;
+  animation: qz-pass linear infinite;
+}
+.qz-neb-1 {
+  top: -120px;
+  opacity: 0.75;
+  animation-duration: 260s;
+  animation-delay: -40s;
+}
+.qz-neb-2 {
+  top: 260px;
+  opacity: 0.6;
+  animation-duration: 320s;
+  animation-delay: -210s;
+}
+.qz-neb-3 {
+  top: 40px;
+  opacity: 0.55;
+  animation-duration: 380s;
+  animation-delay: -330s;
+}
+.qz-planet {
+  position: absolute;
+  animation: qz-pass linear infinite;
+}
+.qz-planet-1 {
+  top: 60px;
+  width: 520px;
+  animation-duration: 420s;
+  animation-delay: -120s;
+}
+.qz-planet-2 {
+  top: 380px;
+  width: 300px;
+  opacity: 0.9;
+  animation-duration: 300s;
+  animation-delay: -40s;
+}
+.qz-planet-3 {
+  top: 150px;
+  width: 160px;
+  opacity: 0.85;
+  animation-duration: 220s;
+  animation-delay: -170s;
+}
+/* Slow right → left pass across the whole frame (parallax by duration). */
+@keyframes qz-pass {
+  from {
+    transform: translateX(2000px);
+  }
+  to {
+    transform: translateX(-1600px);
+  }
+}
+.qz-still .qz-neb,
+.qz-still .qz-planet {
+  animation-play-state: paused;
 }

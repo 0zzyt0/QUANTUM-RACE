@@ -19,6 +19,12 @@ import rock4 from './assets/quiz/asteroid-4.png';
 import rock5 from './assets/quiz/asteroid-5.png';
 import rock6 from './assets/quiz/asteroid-6.png';
 import boom from './assets/quiz/explosion.png';
+import nebula1 from './assets/quiz/nebula-1.png';
+import nebula2 from './assets/quiz/nebula-2.png';
+import nebula3 from './assets/quiz/nebula-3.png';
+import planetRinged from './assets/quiz/planet-ringed.png';
+import planetRed from './assets/quiz/planet-red.png';
+import planetIce from './assets/quiz/planet-ice.png';
 import './quiz.css';
 
 const PING_MS = 5_000;
@@ -416,6 +422,83 @@ function Asteroids({ front }: { front: boolean }) {
   );
 }
 
+/**
+ * Starfield on a canvas: three depths of stars rushing past (the fleet flies
+ * to the right), with motion streaks on the near ones. Static when reduced.
+ */
+function Starfield({ moving }: { moving: boolean }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const W = 1920;
+    const H = 1080;
+    const stars = Array.from({ length: 460 }, (_, i) => ({
+      x: rnd(i * 3 + 1) * W,
+      y: rnd(i * 3 + 2) * H,
+      z: 0.15 + rnd(i * 3 + 3) ** 2 * 0.85,
+      tw: rnd(i + 7) * Math.PI * 2,
+      tint: rnd(i + 11),
+    }));
+    let raf = 0;
+    let last = performance.now();
+    const draw = (t: number) => {
+      const dt = Math.min(0.05, (t - last) / 1000);
+      last = t;
+      ctx.clearRect(0, 0, W, H);
+      for (const s of stars) {
+        const speed = 25 + 900 * s.z * s.z;
+        if (moving) {
+          s.x -= speed * dt;
+          if (s.x < -60) {
+            s.x = W + rnd(s.y + t) * 60;
+            s.y = rnd(s.x * 7 + t) * H;
+          }
+        }
+        const a = (0.35 + 0.65 * s.z) * (0.8 + 0.2 * Math.sin(t / 400 + s.tw));
+        const col =
+          s.tint > 0.85
+            ? `rgba(255,214,170,${a})`
+            : s.tint > 0.7
+              ? `rgba(170,210,255,${a})`
+              : `rgba(235,244,255,${a})`;
+        const len = moving ? speed * 0.035 : 0;
+        if (len > 3) {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 0.6 + s.z * 1.8;
+          ctx.beginPath();
+          ctx.moveTo(s.x, s.y);
+          ctx.lineTo(s.x + len, s.y);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = col;
+          ctx.fillRect(s.x, s.y, 0.6 + s.z * 2, 0.6 + s.z * 2);
+        }
+      }
+      if (moving) raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [moving]);
+  return <canvas ref={ref} width={1920} height={1080} className="qz-stars" />;
+}
+
+/** Deep space behind the fleet: nebulae, planets and stars, all drifting past. */
+function SpaceBackground({ moving }: { moving: boolean }) {
+  return (
+    <div className={`qz-space${moving ? '' : ' qz-still'}`}>
+      <img src={nebula1} alt="" className="qz-neb qz-neb-1" />
+      <img src={nebula2} alt="" className="qz-neb qz-neb-2" />
+      <img src={nebula3} alt="" className="qz-neb qz-neb-3" />
+      <img src={planetRinged} alt="" className="qz-planet qz-planet-1" />
+      <img src={planetIce} alt="" className="qz-planet qz-planet-2" />
+      <img src={planetRed} alt="" className="qz-planet qz-planet-3" />
+      <Starfield moving={moving} />
+    </div>
+  );
+}
+
 export function QuizOverlay({ params }: { params: OverlayParams }) {
   const { t } = useTranslation();
   const { state, offset, skip } = useQuizFeed(params.token);
@@ -451,6 +534,7 @@ export function QuizOverlay({ params }: { params: OverlayParams }) {
         transform: `scale(${scale})`,
       }}
     >
+      {!params.transparent && <SpaceBackground moving={!reduced} />}
       <div className="qz-brand">STAR CITIZEN QUIZ!</div>
       {state.mode === 'demo' && <div className="qz-demo">DEMO</div>}
 
@@ -460,6 +544,7 @@ export function QuizOverlay({ params }: { params: OverlayParams }) {
           <div className="qz-lobby-count">
             {t('quizOverlay.pilots', { count: state.pilots.length + state.hiddenPilots })}
           </div>
+          <div className="qz-howto">{t('quizOverlay.howTo')}</div>
         </div>
       )}
 

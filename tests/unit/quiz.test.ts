@@ -279,3 +279,47 @@ describe('quiz game', () => {
     expect(g.current!.question.id).toBe(bank.filter((q) => q.difficulty === 'FACIL')[5]!.id);
   });
 });
+
+describe('correct letter variety (owner request: Twitch blocks repeated messages)', () => {
+  /** Play `count` questions where everyone always answers correctly (nobody falls). */
+  function letters(seed: number, patch: Partial<QuizRules> = {}, count = 20) {
+    const bank = validateBank(makeBank(6)).bank!;
+    const g = new QuizGame(
+      bank.questions,
+      rules({ maxQuestions: count, endWhenAliveAtMost: 0, ...patch }),
+      seed,
+    );
+    for (let u = 1; u <= 3; u++) g.join({ userId: u, displayName: `P${u}`, isSubscriber: false });
+    const out: string[] = [];
+    let t = 0;
+    for (let i = 0; i < count && g.phase !== 'FINISHED'; i++) {
+      g.startQuestion(t);
+      out.push(correctLabel(g));
+      for (let u = 1; u <= 3; u++) g.submitAnswer(u, correctLabel(g), t + 1);
+      t += 30_000;
+      g.closeQuestion(t);
+    }
+    return out;
+  }
+
+  it('never repeats the previous two correct letters, over many seeds', () => {
+    const seen = { A: 0, B: 0, C: 0, D: 0 } as Record<string, number>;
+    for (let seed = 1; seed <= 200; seed++) {
+      const l = letters(seed);
+      expect(l.length).toBeGreaterThan(5);
+      for (let i = 1; i < l.length; i++) {
+        expect(l[i]).not.toBe(l[i - 1]);
+        if (i >= 2) expect(l[i]).not.toBe(l[i - 2]);
+      }
+      for (const x of l) seen[x]!++;
+    }
+    // Still varied: every letter is used a fair share of the time.
+    const total = Object.values(seen).reduce((a, b) => a + b, 0);
+    for (const v of Object.values(seen)) expect(v / total).toBeGreaterThan(0.2);
+  });
+
+  it('is deterministic per seed and off for sessions stored without the rule', () => {
+    expect(letters(42)).toEqual(letters(42));
+    expect(letters(42, { varyCorrectLetter: undefined })).not.toEqual(letters(42));
+  });
+});

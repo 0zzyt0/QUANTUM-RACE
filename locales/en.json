@@ -630,7 +630,7 @@
       "prize": "Prize and season.",
       "coin": "Coin vote: live percentages, 10-second spin and the actual result. 1920 × 1080, transparent background.",
       "banner": "Giveaway card with image, prize, date and countdown. Transparent, 1920 × 1080.",
-      "quiz": "Question, options, countdown and the fleet: ships that miss crash into asteroids. Transparent, 1920 × 1080."
+      "quiz": "Question, options, countdown and the fleet flying through space (stars, nebulae and planets); a Vanduul raider attacks whoever fails. 1920 × 1080. Tick “Transparent background” to put it over your own scene."
     },
     "howto": {
       "1": "In OBS: Add source → Browser → paste the URL.",
@@ -1418,6 +1418,7 @@
     "crashed": "Vanduul attack! {{count}} ships destroyed",
     "allSafe": "The whole fleet is still flying!",
     "podium": "PODIUM",
-    "alive": "{{alive}} / {{total}} ships flying"
+    "alive": "{{alive}} / {{total}} ships flying",
+    "howTo": "Answer by typing A, B, C or D (a, !a… also work)"
   }
 }
