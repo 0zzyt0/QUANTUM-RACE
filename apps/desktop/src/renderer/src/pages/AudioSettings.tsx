@@ -82,7 +82,10 @@ export function AudioSettings() {
               setEnabled(false);
             } else {
               audioPreview.stop();
-              void liveAudio.enable().then(() => setEnabled(liveAudio.active)).catch(() => setError(true));
+              void liveAudio
+                .enable()
+                .then(() => setEnabled(liveAudio.active))
+                .catch(() => setError(true));
             }
           }}
         >

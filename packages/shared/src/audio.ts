@@ -172,7 +172,9 @@ export class AudioFrameGate {
         isMusicLoop(event.cue) ||
         this.seen.has(event.id) ||
         this.seen.size >= 10000
-      ) continue;
+      ) {
+        continue;
+      }
       this.seen.set(event.id, event.at);
       accepted.push(event);
     }

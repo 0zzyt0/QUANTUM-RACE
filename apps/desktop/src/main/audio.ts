@@ -61,15 +61,19 @@ export class AudioFeed {
     const previousBanner = this.banner;
     this.coin = coin;
     this.banner = banner;
-    if (previousCoin && coin && coin.roundId && (
-      previousCoin.roundId !== coin.roundId || previousCoin.phase !== coin.phase
-    )) {
+    if (
+      previousCoin &&
+      coin &&
+      coin.roundId &&
+      (previousCoin.roundId !== coin.roundId || previousCoin.phase !== coin.phase)
+    ) {
       if (coin.phase === 'voting') this.emit('coin.open', now);
       if (coin.phase === 'spinning') this.emit('coin.spin', now);
       if (coin.phase === 'result' && coin.landOn) {
         this.emit(coin.landOn === 'heads' ? 'coin.heads' : 'coin.tails', now);
       }
-      if (coin.phase === 'tie' || coin.phase === 'no_votes') this.emit('coin.tie', now);
+      if (coin.phase === 'tie') this.emit('coin.tie', now);
+      if (coin.phase === 'no_votes') this.emit('coin.cancel', now);
       if (['cancelled', 'paused', 'failed'].includes(coin.phase)) this.emit('coin.cancel', now);
     }
     if (previousBanner && banner) {
