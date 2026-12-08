@@ -80,6 +80,10 @@ export const SENSITIVE_METHODS: ReadonlySet<IpcMethod> = new Set<IpcMethod>([
   'giveaway.openSimple',
   'giveaway.closeEntries',
   'giveaway.launch',
+  // QR-027 / QR-028: tickets for the podium, ending a quiz, imported results.
+  'quiz.reward',
+  'quiz.abandon',
+  'quiz.confirmResults',
 ]);
 
 /**

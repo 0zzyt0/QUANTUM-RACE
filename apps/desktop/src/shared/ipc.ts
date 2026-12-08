@@ -143,6 +143,26 @@ export const ipcRequests = {
     tails: z.number().int().min(0).max(10000),
   }),
   'coin.cancel': z.object({ id: z.string().uuid() }),
+  // QR-027 / QR-028: STAR CITIZEN QUIZ!
+  'quiz.state': z.object({}),
+  'quiz.importBank': z.object({}),
+  'quiz.create': z.object({}),
+  'quiz.next': z.object({ id: z.string().uuid() }),
+  'quiz.close': z.object({ id: z.string().uuid() }),
+  'quiz.void': z.object({ id: z.string().uuid(), reason: z.string().trim().min(3).max(200) }),
+  'quiz.abandon': z.object({ id: z.string().uuid(), reason: z.string().trim().min(3).max(200) }),
+  'quiz.reward': z.object({ id: z.string().uuid() }),
+  'quiz.demoPlayers': z.object({ id: z.string().uuid(), count: z.number().int().min(1).max(500) }),
+  'quiz.demoAnswers': z.object({
+    id: z.string().uuid(),
+    correctPercent: z.number().int().min(0).max(100),
+  }),
+  'quiz.importResults': z.object({
+    kind: z.enum(['json', 'csv']),
+    quizId: z.string().trim().max(80).optional(),
+    completedLocal: z.string().max(40).optional(),
+  }),
+  'quiz.confirmResults': z.object({}),
   'twitch.info': z.object({}),
   'twitch.configure': twitchConfigSchema,
   'twitch.start': z.object({ role: twitchRoleSchema }),
@@ -218,7 +238,10 @@ export const ipcRequests = {
   'overlay.info': z.object({}),
   'overlay.rotateToken': z.object({}),
   // QR-042: open a local preview window of the coin source (read-only page).
-  'overlay.preview': z.object({ view: z.enum(['coin', 'banner']), lang: z.enum(['es', 'en']) }),
+  'overlay.preview': z.object({
+    view: z.enum(['coin', 'banner', 'quiz']),
+    lang: z.enum(['es', 'en']),
+  }),
   // NOVA AI commentator (QR-018). The pairing key is write-only: it never comes back.
   'nova.get': z.object({}),
   'nova.save': z.object({ settings: novaSettingsSchema }),
@@ -637,6 +660,9 @@ export interface OverlayInfoDto {
   bannerToken: string;
   /** OBS banner sources connected right now. */
   bannerClients: number;
+  /** QR-027: STAR CITIZEN QUIZ! source key and connected sources. */
+  quizToken: string;
+  quizClients: number;
 }
 
 export interface NovaInfoDto {
@@ -666,4 +692,92 @@ export interface NovaTestDto {
 
 export interface QuantumApi {
   invoke<M extends IpcMethod>(method: M, payload?: IpcRequest<M>): Promise<IpcResult<unknown>>;
+}
+
+// ---- QR-027 / QR-028: STAR CITIZEN QUIZ! ----
+
+export type QuizLabel = 'A' | 'B' | 'C' | 'D';
+
+export interface QuizViewDto {
+  id: string;
+  mode: 'production' | 'demo';
+  status: 'lobby' | 'running' | 'finished' | 'rewarded' | 'abandoned';
+  phase: 'LOBBY' | 'QUESTION' | 'REVEAL' | 'FINISHED';
+  players: Array<{
+    userId: number;
+    name: string;
+    alive: boolean;
+    shields: number;
+    score: number;
+    eliminatedAt: number | null;
+  }>;
+  alive: number;
+  question: {
+    number: number;
+    level: string;
+    category: string;
+    text: string;
+    options: Array<{ label: QuizLabel; text: string }>;
+    openedAt: number;
+    closesAt: number;
+    answered: number;
+    /** Only once the question is closed. */
+    correctLabel: QuizLabel | null;
+    explanation: string | null;
+  } | null;
+  last: {
+    number: number;
+    correct: number[];
+    shieldSaved: number[];
+    eliminated: number[];
+    voidedBecauseAllFailed: boolean;
+    voidedByHost?: boolean;
+  } | null;
+  podium: Array<{ position: number; userId: number; name: string; score: number }>;
+  questionsPlayed: number;
+}
+
+export interface QuizStateDto {
+  now: number;
+  mode: 'production' | 'demo';
+  bank: {
+    active: number;
+    perLevel: Record<string, number>;
+    unused: number;
+    bank: { title: string; version: string; importedAt: number } | null;
+  };
+  quiz: QuizViewDto | null;
+  rules: { answerWindowMs: number; minPlayers: number } | null;
+  podiumTickets: { first: number; second: number; third: number };
+  obsClients: number;
+  openSeason: boolean;
+}
+
+export interface QuizBankImportDto {
+  cancelled: boolean;
+  result?: {
+    ok: boolean;
+    errors: Array<{ questionId?: string; code: string; message: string }>;
+    warnings: Array<{ questionId?: string; code: string; message: string }>;
+    added: number;
+    updated: number;
+    unchanged: number;
+    deactivated: number;
+    active: number;
+  };
+}
+
+export interface QuizResultsPreviewDto {
+  quizId: string;
+  completedAt: number;
+  ok: boolean;
+  rows: Array<{
+    twitchUserId: string;
+    username: string;
+    position: number;
+    score: number;
+    userId: number | null;
+    tickets: number;
+    problem: string | null;
+  }>;
 }

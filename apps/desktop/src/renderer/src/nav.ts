@@ -45,7 +45,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { route: 'coin', icon: Coins },
       { route: 'race', icon: Rocket },
-      { route: 'quiz', icon: HelpCircle, phase: 7 },
+      { route: 'quiz', icon: HelpCircle },
     ],
   },
   {

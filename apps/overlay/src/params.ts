@@ -10,6 +10,7 @@ export const VIEWS = [
   'prize',
   'coin',
   'banner',
+  'quiz',
 ] as const;
 export type View = (typeof VIEWS)[number];
 

@@ -15,6 +15,7 @@ export const COMMANDS = [
   'help',
   'heads',
   'tails',
+  'join',
 ] as const;
 export type Command = (typeof COMMANDS)[number];
 
@@ -30,12 +31,13 @@ export const DEFAULT_ALIASES: Readonly<Record<Command, readonly string[]>> = {
   help: ['ayuda', 'comandos', 'help'],
   heads: ['cara', 'heads'],
   tails: ['cruz', 'tails'],
+  join: ['unirse', 'join'],
 };
 
 /** Commands that only answer the sender (privately relevant data, short reply). */
 export const PERSONAL: ReadonlySet<Command> = new Set(['qp', 'tickets', 'redeem', 'chance']);
 /** Votes are silent: no reply, no cooldown (one vote per viewer is enforced by the round). */
-export const SILENT: ReadonlySet<Command> = new Set(['heads', 'tails']);
+export const SILENT: ReadonlySet<Command> = new Set(['heads', 'tails', 'join']);
 
 export interface ParsedCommand {
   command: Command;
@@ -203,4 +205,14 @@ export class OutboundQueue {
   get length(): number {
     return this.queue.length;
   }
+}
+
+/**
+ * QR-027: a STAR CITIZEN QUIZ! answer — exactly `A`–`D` or `!a`–`!d` (any case),
+ * nothing else on the line. Anything longer is ordinary chat.
+ */
+export function parseQuizAnswer(text: string): 'A' | 'B' | 'C' | 'D' | null {
+  if (typeof text !== 'string' || text.length > 8) return null;
+  const m = /^\s*!?([abcdABCD])\s*$/.exec(text);
+  return m ? (m[1]!.toUpperCase() as 'A' | 'B' | 'C' | 'D') : null;
 }

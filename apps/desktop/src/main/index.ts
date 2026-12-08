@@ -19,7 +19,7 @@ import {
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, statSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import { ZodError } from 'zod';
 import {
   BANNER_IMAGE_ID_RE,
@@ -38,8 +38,14 @@ import {
   setEarningControl,
   type Db,
   verifyAuditChain,
+  assertDemo,
   type OpenedDatabase,
 } from '@quantum-race/database';
+import { upsertViewer } from '@quantum-race/quantum-economy';
+import { getOpenSeason } from '@quantum-race/ticket-engine';
+
+/** Actor recorded for owner actions taken from the panel. */
+const ADMIN = 'owner';
 import es from '../../../../locales/es.json';
 import en from '../../../../locales/en.json';
 import {
@@ -66,8 +72,9 @@ import { TwitchRuntime } from './twitch.js';
 import { TwitchEventFeed } from './twitch-feed.js';
 import { processTwitchNotice } from './twitch-events.js';
 import { ChatBot } from './chatbot.js';
-import { handleChatCommand } from './chat.js';
+import { handleChatCommand, handleQuizAnswer } from './chat.js';
 import { PresenceTracker, awardPresenceBucket } from './presence.js';
+import * as quiz from './quiz.js';
 import type { CoinDto } from '../shared/ipc.js';
 import {
   coinInfo,
@@ -160,6 +167,15 @@ const chatBot = new ChatBot({
   handle: (input, stillCurrent) => {
     const ok = fence('bot', stillCurrent);
     return queue.run(() => (ok() ? handleChatCommand(db(), input, tr) : null));
+  },
+  quizAnswer: (input, stillCurrent) => {
+    const ok = fence('bot', stillCurrent);
+    return queue.run(() => {
+      if (!ok()) return null;
+      handleQuizAnswer(db(), input);
+      pushQuizOverlay();
+      return null;
+    });
   },
 });
 const botFeed = new TwitchEventFeed({
@@ -412,6 +428,31 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
     }
     case 'giveaway.launch':
       return tr('confirm.giveawayLaunch');
+    case 'quiz.reward': {
+      const q = quiz.currentQuiz(db(), Date.now());
+      const podium = q ? quiz.quizView(q).podium : [];
+      const t = getActiveConfig(db(), Date.now()).quiz.podiumTickets;
+      return tr('quiz.confirmReward', {
+        first: podium[0]?.name ?? '—',
+        second: podium[1]?.name ?? '—',
+        third: podium[2]?.name ?? '—',
+        a: t.first,
+        b: t.second,
+        c: t.third,
+      });
+    }
+    case 'quiz.abandon':
+      return tr('quiz.confirmAbandon', { reason: String(p.reason) });
+    case 'quiz.confirmResults': {
+      const prev = quizResultsPreview;
+      return tr('quiz.confirmImport', {
+        quizId: prev?.quizId ?? '—',
+        rows: (prev?.rows ?? [])
+          .filter((r) => r.position <= 3)
+          .map((r) => `${r.position}. ${r.username} (+${r.tickets})`)
+          .join(' · '),
+      });
+    }
     default:
       return tr('confirm.title');
   }
@@ -517,6 +558,154 @@ const handlers: { [M in IpcMethod]: Handler } = {
     chatBot.announce(coinAnnouncement(round, 'end'));
     pushCoinOverlay();
     return round;
+  },
+  // ---- QR-027 / QR-028: STAR CITIZEN QUIZ! ----
+  'quiz.state': () => quizState(),
+  'quiz.importBank': async () => {
+    const opts: Electron.OpenDialogOptions = {
+      title: tr('quiz.bankDialog'),
+      properties: ['openFile'],
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    };
+    const res = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, opts)
+      : await dialog.showOpenDialog(opts);
+    if (res.canceled || !res.filePaths[0]) return { cancelled: true as const };
+    const path = res.filePaths[0];
+    if (statSync(path).size > 5 * 1024 * 1024) {
+      throw new DomainError('INVALID_ARGUMENT', 'the bank file is too large');
+    }
+    let raw: unknown;
+    try {
+      raw = JSON.parse(readFileSync(path, 'utf8'));
+    } catch {
+      throw new DomainError('INVALID_ARGUMENT', 'the file is not valid JSON');
+    }
+    return { cancelled: false as const, result: quiz.importQuizBank(db(), raw, ADMIN, Date.now()) };
+  },
+  'quiz.create': () => {
+    const q = quiz.createQuiz(db(), ADMIN, Date.now());
+    chatBot.announce(tr('quiz.chatOpen'));
+    pushQuizOverlay();
+    return quiz.quizView(q);
+  },
+  'quiz.next': (p: { id: string }) => {
+    const q = quiz.nextQuestion(db(), p.id, ADMIN, Date.now());
+    pushQuizOverlay();
+    return quiz.quizView(q);
+  },
+  'quiz.close': (p: { id: string }) => {
+    quiz.closeQuizQuestion(db(), p.id, ADMIN, Date.now());
+    pushQuizOverlay();
+    return quizState();
+  },
+  'quiz.void': (p: { id: string; reason: string }) => {
+    quiz.voidQuizQuestion(db(), p.id, ADMIN, p.reason, Date.now());
+    pushQuizOverlay();
+    return quizState();
+  },
+  'quiz.abandon': (p: { id: string; reason: string }) => {
+    quiz.abandonQuiz(db(), p.id, ADMIN, p.reason, Date.now());
+    pushQuizOverlay();
+    return quizState();
+  },
+  'quiz.reward': (p: { id: string }) => {
+    const r = quiz.rewardQuiz(db(), p.id, ADMIN, Date.now());
+    const q = quiz.loadQuiz(db(), p.id);
+    const podium = quiz.quizView(q).podium;
+    if (r.status === 'applied' && podium.length > 0) {
+      chatBot.announce(
+        tr('quiz.chatPodium', {
+          podium: podium.map((x) => `${x.position}. ${x.name}`).join(' · '),
+        }),
+      );
+    }
+    pushQuizOverlay();
+    return { status: r.status, awarded: r.awarded };
+  },
+  // Demo only: fill the lobby and answer for simulated pilots (no Twitch needed).
+  'quiz.demoPlayers': (p: { id: string; count: number }) => {
+    assertDemo(db());
+    const now = Date.now();
+    const q = quiz.loadQuiz(db(), p.id);
+    const start = q.game.players.size;
+    for (let i = 0; i < p.count; i++) {
+      const n = start + i + 1;
+      const v = upsertViewer(
+        db(),
+        {
+          twitchUserId: String(990_000 + n),
+          login: `demo_pilot${n}`,
+          displayName: `DemoPilot${n}`,
+        },
+        now,
+      );
+      quiz.joinQuiz(
+        db(),
+        p.id,
+        { userId: v.id, displayName: v.displayName, isSubscriber: n % 4 === 0 },
+        now,
+      );
+    }
+    pushQuizOverlay();
+    return quizState();
+  },
+  'quiz.demoAnswers': (p: { id: string; correctPercent: number }) => {
+    assertDemo(db());
+    const now = Date.now();
+    const q = quiz.loadQuiz(db(), p.id);
+    const c = q.game.current;
+    if (q.game.phase !== 'QUESTION' || !c) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'no open question');
+    }
+    const wrong = (['A', 'B', 'C', 'D'] as const).filter((l) => l !== c.correctLabel);
+    let i = 0;
+    for (const pl of q.game.alivePlayers()) {
+      if (c.answers.has(pl.userId)) continue;
+      const right = randomInt(0, 100) < p.correctPercent;
+      quiz.answerQuiz(db(), p.id, pl.userId, right ? c.correctLabel : wrong[i++ % 3]!, now);
+    }
+    pushQuizOverlay();
+    return quizState();
+  },
+  'quiz.importResults': async (p: {
+    kind: 'json' | 'csv';
+    quizId?: string;
+    completedLocal?: string;
+  }) => {
+    const opts: Electron.OpenDialogOptions = {
+      title: tr('quiz.resultsDialog'),
+      properties: ['openFile'],
+      filters: [{ name: p.kind.toUpperCase(), extensions: [p.kind] }],
+    };
+    const res = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, opts)
+      : await dialog.showOpenDialog(opts);
+    if (res.canceled || !res.filePaths[0]) return null;
+    if (statSync(res.filePaths[0]).size > 1024 * 1024) {
+      throw new DomainError('INVALID_ARGUMENT', 'the results file is too large');
+    }
+    const text = readFileSync(res.filePaths[0], 'utf8');
+    const tz = getActiveConfig(db(), Date.now()).timezone;
+    const parsed = quiz.parseQuizResults(
+      text,
+      p.kind,
+      p.kind === 'csv'
+        ? {
+            quizId: String(p.quizId ?? ''),
+            completedAt: p.completedLocal ? parseLocal(p.completedLocal, 'completed', tz) : NaN,
+          }
+        : undefined,
+    );
+    quizResultsPreview = quiz.previewQuizResults(db(), parsed, Date.now());
+    return quizResultsPreview;
+  },
+  'quiz.confirmResults': () => {
+    if (!quizResultsPreview)
+      throw new DomainError('INVALID_ARGUMENT', 'import a results file first');
+    const r = quiz.confirmQuizResults(db(), quizResultsPreview, ADMIN, Date.now());
+    quizResultsPreview = null;
+    return { status: r.status, awarded: r.awarded };
   },
   'twitch.info': () => twitch.info(),
   'twitch.configure': (p: TwitchConfigDto) => twitch.configure(p),
@@ -753,7 +942,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'race.session': () => overlay().hub.trustedSnapshot(),
   'overlay.info': () => overlay().info(),
   'overlay.rotateToken': () => overlay().rotateToken(),
-  'overlay.preview': (p: { view: 'coin' | 'banner'; lang: 'es' | 'en' }) =>
+  'overlay.preview': (p: { view: 'coin' | 'banner' | 'quiz'; lang: 'es' | 'en' }) =>
     openOverlayPreview(p.view, p.lang),
   'nova.get': () => nova().info(),
   'nova.save': async (p: { settings: NovaSettingsDto }) => {
@@ -837,6 +1026,41 @@ function pushCoinOverlay(): void {
   }
 }
 let coinTickPending = false;
+
+/** QR-027: the OBS quiz source follows the open database's current quiz. */
+function pushQuizOverlay(): void {
+  try {
+    const q = current ? quiz.currentQuiz(current.db, Date.now()) : null;
+    overlayRuntime?.quiz.update(q ? quiz.quizPublicState(q) : null);
+  } catch {
+    overlayRuntime?.quiz.update(null); // never show a half-read quiz
+  }
+}
+
+/** QR-028 results import: the preview the owner is looking at (main process only). */
+let quizResultsPreview: quiz.ResultsPreview | null = null;
+
+/** QR-027 panel state: view, bank, OBS link status. Never the answer before the close. */
+function quizState() {
+  const now = Date.now();
+  const q = quiz.currentQuiz(db(), now);
+  return {
+    now,
+    mode: current?.environment === 'demo' ? ('demo' as const) : ('production' as const),
+    bank: quiz.quizBankStatus(db()),
+    quiz: q ? quiz.quizView(q) : null,
+    rules: q
+      ? { answerWindowMs: q.session.rules.answerWindowMs, minPlayers: q.session.rules.minPlayers }
+      : null,
+    podiumTickets: getActiveConfig(db(), now).quiz.podiumTickets,
+    obsClients: overlayRuntime?.quiz.clientCount() ?? 0,
+    openSeason: getOpenSeasonNow(),
+  };
+}
+
+function getOpenSeasonNow(): boolean {
+  return getOpenSeason(db()) !== null;
+}
 
 // ---------------------------------------------------------------------------
 // QR-043: simplified giveaway (autopilot, prize image, OBS banner)
@@ -1065,7 +1289,11 @@ function simpleView(): SimpleGiveawayDto {
   };
 }
 
-function parseLocal(value: string, field: 'opening' | 'cutoff' | 'draw', tz: string): number {
+function parseLocal(
+  value: string,
+  field: 'opening' | 'cutoff' | 'draw' | 'completed',
+  tz: string,
+): number {
   const r = parseZonedLocal(value, tz);
   if (!r.ok) throw new DomainError('INVALID_DATE', `${field}: ${r.reason}`, { field });
   return r.utc;
@@ -1252,11 +1480,11 @@ function createWindow() {
  * Node, no navigation away from the local overlay server.
  */
 let previewWindow: BrowserWindow | null = null;
-function openOverlayPreview(view: 'coin' | 'banner', previewLang: 'es' | 'en'): boolean {
+function openOverlayPreview(view: 'coin' | 'banner' | 'quiz', previewLang: 'es' | 'en'): boolean {
   const info = overlay().info();
   if (!info.running) throw new DomainError('INVALID_ARGUMENT', 'the overlay server is not running');
   const url = `${info.baseUrl}/overlay/${view}?${new URLSearchParams({
-    token: view === 'coin' ? info.coinToken : info.bannerToken,
+    token: view === 'coin' ? info.coinToken : view === 'quiz' ? info.quizToken : info.bannerToken,
     lang: previewLang,
   })}`;
   if (previewWindow && !previewWindow.isDestroyed()) previewWindow.close();
@@ -1374,6 +1602,10 @@ app.whenReady().then(async () => {
         }
         pushCoinOverlay();
         pushBanner();
+        // QR-027: close the open quiz question once its answer window has passed.
+        const due = quiz.quizDue(db(), Date.now());
+        if (due) quiz.closeQuizQuestion(db(), due, 'system', Date.now());
+        pushQuizOverlay();
       })
       .catch(() => console.error('[coin] settlement failed'))
       .finally(() => {
