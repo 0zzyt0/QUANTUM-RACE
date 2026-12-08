@@ -3,6 +3,7 @@ import {
   OutboundQueue,
   SILENT,
   parseCommand,
+  parseQuizAnswer,
   type ParsedCommand,
 } from '@quantum-race/chat-commands';
 import {
@@ -31,6 +32,11 @@ export interface ChatBotDeps {
    * `stillCurrent` must be re-checked inside the queue (review E3).
    */
   handle: (input: ChatInput, stillCurrent: () => boolean) => Promise<ChatReply>;
+  /** QR-027: a quiz answer (`A`–`D`); silent, at most once per message. */
+  quizAnswer?: (
+    input: Omit<ChatInput, 'command'> & { label: 'A' | 'B' | 'C' | 'D' },
+    stillCurrent: () => boolean,
+  ) => Promise<unknown>;
   send?: (
     ctx: FeedContext,
     message: string,
@@ -95,12 +101,34 @@ export class ChatBot {
     const scope = this.deps.scope();
     if (!ctx || !scope || e.userId === ctx.userId) return; // never react to itself
     const command: ParsedCommand | null = parseCommand(e.text);
-    if (!command || !this.cooldowns.allow(e.userId, command.command)) return;
+    if (!command) {
+      // QR-027: `A`–`D` / `!a`–`!d` answer the open quiz question (silent).
+      const label = parseQuizAnswer(e.text);
+      if (label && this.deps.quizAnswer) {
+        await this.deps.quizAnswer(
+          {
+            messageId: e.chatId,
+            chatter: { twitchUserId: e.userId, login: e.login, displayName: e.displayName },
+            label,
+            sentAt: n.sentAt,
+            at: Date.now(),
+          },
+          () => stillCurrent() && this.deps.scope() === scope,
+        );
+      }
+      return;
+    }
+    if (!this.cooldowns.allow(e.userId, command.command)) return;
     this.stat.commands++;
     const reply = await this.deps.handle(
       {
         messageId: e.chatId,
-        chatter: { twitchUserId: e.userId, login: e.login, displayName: e.displayName },
+        chatter: {
+          twitchUserId: e.userId,
+          login: e.login,
+          displayName: e.displayName,
+          subscriber: e.subscriber === true,
+        },
         command,
         sentAt: n.sentAt,
         at: Date.now(),

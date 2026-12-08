@@ -50,8 +50,7 @@ Tickets: 1st **6**, 2nd **4**, 3rd **2** **[owner]**, awarded by `awardQuizPodiu
 
 ## 7. Pending tasks
 
-- **QR-027** Quiz control panel (start/next/void, live answer counts), chat integration (needs QR-011/QR-012), overlay with ships crashing into asteroids (needs QR-017 + race-engine assets).
-- **QR-028** Import the bank into SQLite (`quiz_questions`, `quiz_question_usage`), session persistence for crash recovery, history of used questions, CSV/JSON results import with preview (spec §13).
+- QR-027 and QR-028 are implemented (sections 8 and 9). Still open: switch the quiz cue types to the shared `packages/shared/src/audio.ts` contract when QR-044 merges; real Windows/OBS validation with live chat.
 - Editorial: fix `SCQ-200`; the bank's own notes recommend editorial review before real-prize games.
 
 ## 8. Persistence and recovery (QR-028)
@@ -64,3 +63,10 @@ Tickets: 1st **6**, 2nd **4**, 3rd **2** **[owner]**, awarded by `awardQuizPodiu
 - **Presentation:** `quizView` never contains the correct answer or explanation before the question is closed.
 - **Audio (QR-044 contract):** the QUIZ! only emits cues — `quiz.welcome`, `quiz.question`, `quiz.countdown` (last 5 s), `quiz.correct` / `quiz.incorrect`, `quiz.elimination`, `quiz.podium`, `quiz.end` — with ids `<session>:<seq>:<cue>`, generation = session id, released only when their time has come. Playback, mixing and OBS routing are ChatGPT's engine.
 - **External results (spec §13):** JSON payload or CSV (`twitchUserId,username,position,score`) → preview (unknown viewers, duplicates, invalid rows; tickets from the server config, never from the file) → confirm once per external quiz id.
+
+## 9. Live play (QR-027)
+
+- **Panel (`Star Citizen QUIZ!`):** tabs _Game_, _Question bank_, _Import results_. Game: create a quiz (lobby), next question, countdown with live answer count, close (or automatic close when time runs out — the app timer calls `closeQuizQuestion` as `system`), reveal with who crashed, podium and a confirmed reward. Host control: void the question or abandon the game, both with a mandatory reason (audited). Fleet list with score, shields and crashed pilots.
+- **Chat:** `!unirse` / `!join` joins the open lobby (silent, once per message id). A message that is only `A`–`D` (optionally `!a`) is an answer: production only, an existing viewer only, the first accepted answer counts, with the message send time (never later than receipt). Demo mode ignores chat; demo pilots and answers come from panel buttons.
+- **OBS (`/overlay/quiz`, own token):** lobby, question, reveal and podium cards over an asteroid field with one ship per pilot; ships that fail crash into an asteroid. At most 200 pilots in the public state, 40 labels on screen. The hub refuses a state that carries the correct letter while the question is open, and the server refuses a quiz token equal to another scope's token.
+- **Public state (`QuizPublicState`):** names only (≤25 chars), no Twitch ids, no answers of individual pilots, correct letter and explanation only after close.

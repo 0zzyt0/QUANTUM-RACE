@@ -1,0 +1,314 @@
+/* QR-027 STAR CITIZEN QUIZ! OBS source — 1920×1080, transparent background. */
+.qz-root {
+  position: fixed;
+  width: 1920px;
+  height: 1080px;
+  transform-origin: top left;
+  color: #e8f4ff;
+  font-family: 'Rajdhani', 'Segoe UI', sans-serif;
+  pointer-events: none;
+}
+.qz-brand {
+  position: absolute;
+  top: 28px;
+  left: 48px;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #00d9ff;
+  text-shadow: 0 0 18px rgba(0, 217, 255, 0.6);
+}
+.qz-demo {
+  position: absolute;
+  top: 30px;
+  right: 48px;
+  padding: 4px 14px;
+  border: 2px solid #ffaa00;
+  color: #ffaa00;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  border-radius: 6px;
+}
+.qz-card {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(5, 11, 20, 0.82);
+  border: 1px solid rgba(0, 217, 255, 0.45);
+  border-radius: 18px;
+  box-shadow:
+    0 0 40px rgba(0, 217, 255, 0.18),
+    inset 0 0 60px rgba(139, 92, 246, 0.12);
+  backdrop-filter: blur(6px);
+  animation: qz-in 0.5s ease-out;
+}
+.qz-question {
+  top: 90px;
+  width: 1500px;
+  padding: 30px 40px 26px;
+}
+.qz-meta {
+  font-size: 22px;
+  color: #8b9fb5;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.qz-text {
+  margin-top: 10px;
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.qz-options {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.qz-option {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  font-size: 30px;
+  border: 1px solid rgba(0, 217, 255, 0.35);
+  border-radius: 12px;
+  background: rgba(11, 22, 38, 0.8);
+  transition: all 0.4s;
+}
+.qz-letter {
+  display: inline-flex;
+  width: 46px;
+  height: 46px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(0, 217, 255, 0.15);
+  color: #00d9ff;
+  font-weight: 700;
+}
+.qz-right {
+  border-color: #00e5a0;
+  background: rgba(0, 229, 160, 0.18);
+  box-shadow: 0 0 26px rgba(0, 229, 160, 0.45);
+}
+.qz-right .qz-letter {
+  background: #00e5a0;
+  color: #050b14;
+}
+.qz-dim {
+  opacity: 0.35;
+}
+.qz-timer {
+  position: relative;
+  margin-top: 22px;
+  height: 44px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+.qz-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, #ff334f, #ffaa00 30%, #00d9ff);
+  transition: width 0.2s linear;
+}
+.qz-secs {
+  position: absolute;
+  left: 18px;
+  top: 4px;
+  font-size: 32px;
+  font-weight: 700;
+}
+.qz-answered {
+  position: absolute;
+  right: 18px;
+  top: 8px;
+  font-size: 24px;
+}
+.qz-result {
+  margin-top: 20px;
+  font-size: 30px;
+  font-weight: 600;
+  color: #ffaa00;
+}
+.qz-explain {
+  margin-top: 6px;
+  font-size: 22px;
+  font-weight: 400;
+  color: #b8c7d8;
+}
+.qz-lobby {
+  top: 200px;
+  padding: 36px 70px;
+  text-align: center;
+}
+.qz-lobby-title {
+  font-size: 56px;
+  font-weight: 700;
+  color: #00d9ff;
+}
+.qz-lobby-count {
+  margin-top: 10px;
+  font-size: 32px;
+}
+.qz-podium {
+  top: 150px;
+  width: 900px;
+  padding: 34px 50px;
+  text-align: center;
+}
+.qz-place {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-top: 16px;
+  padding: 12px 24px;
+  border-radius: 12px;
+  font-size: 38px;
+  background: rgba(11, 22, 38, 0.85);
+  animation: qz-in 0.6s ease-out both;
+}
+.qz-place-1 {
+  border: 2px solid #ffd166;
+  font-size: 48px;
+  animation-delay: 1.2s;
+}
+.qz-place-2 {
+  border: 2px solid #c9d6e3;
+  animation-delay: 0.7s;
+}
+.qz-place-3 {
+  border: 2px solid #cd7f32;
+  animation-delay: 0.2s;
+}
+.qz-pos {
+  width: 60px;
+  font-weight: 700;
+  color: #00d9ff;
+}
+.qz-pname {
+  flex: 1;
+  text-align: left;
+  font-weight: 700;
+}
+.qz-score {
+  color: #8b9fb5;
+}
+.qz-field {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+}
+.qz-rock {
+  fill: #3a2f2a;
+  stroke: #6b5a4e;
+  stroke-width: 2;
+  opacity: 0.85;
+}
+.qz-ship {
+  transition: transform 1.2s ease-out;
+}
+.qz-ship-body {
+  animation: qz-bob 3.2s ease-in-out infinite;
+  animation-delay: var(--qz-delay);
+}
+.qz-flame {
+  fill: #00d9ff;
+  opacity: 0.8;
+  animation: qz-flame 0.25s ease-in-out infinite alternate;
+}
+.qz-name {
+  font-size: 13px;
+  fill: #e8f4ff;
+  paint-order: stroke;
+  stroke: #050b14;
+  stroke-width: 3px;
+}
+.qz-crash .qz-ship-body {
+  animation: qz-crash 1.4s ease-in forwards;
+}
+.qz-crash .qz-name {
+  animation: qz-fade 1.4s ease-in forwards;
+}
+.qz-boom {
+  fill: none;
+  stroke: #ffaa00;
+  stroke-width: 6;
+  opacity: 0;
+  animation: qz-boom 1.4s ease-out 0.9s forwards;
+}
+.qz-alive {
+  position: absolute;
+  right: 48px;
+  bottom: 24px;
+  font-size: 26px;
+  font-weight: 600;
+  color: #00d9ff;
+}
+@keyframes qz-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+.qz-place {
+  transform: none;
+}
+@keyframes qz-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes qz-flame {
+  from {
+    transform: scaleX(0.8);
+  }
+  to {
+    transform: scaleX(1.2);
+  }
+}
+@keyframes qz-crash {
+  0% {
+    transform: rotate(0) translate(0, 0);
+  }
+  70% {
+    transform: rotate(160deg) translate(30px, 60px);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(260deg) translate(40px, 80px) scale(0.2);
+    opacity: 0;
+  }
+}
+@keyframes qz-fade {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes qz-boom {
+  0% {
+    opacity: 1;
+    r: 4;
+  }
+  100% {
+    opacity: 0;
+    r: 60;
+  }
+}
+.qz-reduced .qz-ship-body,
+.qz-reduced .qz-flame {
+  animation: none;
+}
+.qz-reduced .qz-crash .qz-ship-body {
+  animation: qz-fade 0.6s forwards;
+}

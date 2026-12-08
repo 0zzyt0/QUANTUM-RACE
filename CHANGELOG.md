@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added — 2026-12-08 (QR-027, STAR CITIZEN QUIZ! live)
+
+- **Play the QUIZ! live:** open a lobby, viewers join with `!unirse` and answer by typing A, B, C or D in chat. The question closes by itself when time runs out; you can void a wrong question or abandon the game (a reason is required).
+- **New OBS source `quiz`:** question, countdown, reveal and podium over an asteroid field where every pilot is a ship — wrong answers crash. The right answer never reaches OBS before the question closes.
+- **Demo:** add test pilots and simulated answers from the panel.
+
 ### Added — 2026-12-08 (QR-028, STAR CITIZEN QUIZ! groundwork)
 
 - **Question bank in the app:** import your bank file; changes and removals are handled without losing which questions were already played. The answers stay only on your PC.

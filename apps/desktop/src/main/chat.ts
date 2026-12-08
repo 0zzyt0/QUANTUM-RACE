@@ -3,6 +3,7 @@ import {
   getActiveConfig,
   getEnvironment,
   twitchEventReceipts,
+  users,
   type Db,
 } from '@quantum-race/database';
 import { getQpBalance, upsertViewer } from '@quantum-race/quantum-economy';
@@ -17,11 +18,14 @@ import {
 import { isDomainError } from '@quantum-race/shared';
 import type { ParsedCommand } from '@quantum-race/chat-commands';
 import { voteCoin } from './coin.js';
+import { activeQuizId, answerQuiz, joinQuiz } from './quiz.js';
 
 export interface Chatter {
   twitchUserId: string;
   login: string;
   displayName: string;
+  /** QR-027: subscriber badge on the message (only used for the optional quiz shield). */
+  subscriber?: boolean;
 }
 
 export interface ChatInput {
@@ -234,5 +238,59 @@ export function handleChatCommand(
         reply: null,
       }));
     }
+    case 'join': {
+      // QR-027: join the STAR CITIZEN QUIZ! lobby. Silent: the OBS source shows the fleet.
+      return once(db, input, 'chat.quiz_join', at, (t) => {
+        const id = activeQuizId(t);
+        const r = id
+          ? joinQuiz(
+              t,
+              id,
+              {
+                userId: viewer.id,
+                displayName: chatter.displayName,
+                isSubscriber: chatter.subscriber === true,
+              },
+              at,
+            )
+          : 'closed';
+        return { outcome: r === 'joined' ? 'applied' : 'ignored', reply: null };
+      });
+    }
   }
+}
+
+/**
+ * QR-027: a chat answer (`A`–`D`, `!a`–`!d`) for the open quiz question. At most
+ * once per chat message; only the first answer of each pilot counts and only
+ * if SENT inside the answer window. Silent.
+ */
+export function handleQuizAnswer(
+  db: Db,
+  input: Omit<ChatInput, 'command'> & { label: 'A' | 'B' | 'C' | 'D' },
+): null {
+  if (getEnvironment(db) !== 'production') return null;
+  const id = activeQuizId(db);
+  if (!id) return null;
+  const at = Math.min(
+    Number.isFinite(input.sentAt) ? Math.trunc(input.sentAt) : Infinity,
+    Math.trunc(input.at),
+  );
+  const user = db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.twitchUserId, input.chatter.twitchUserId))
+    .get();
+  if (!user) return null; // only pilots who joined (and so exist) can answer
+  once(
+    db,
+    { ...input, command: { command: 'join', alias: 'answer', arg: 'none', count: null } },
+    'chat.quiz_answer',
+    at,
+    (t) => ({
+      outcome: answerQuiz(t, id, user.id, input.label, at) === 'accepted' ? 'applied' : 'ignored',
+      reply: null,
+    }),
+  );
+  return null;
 }

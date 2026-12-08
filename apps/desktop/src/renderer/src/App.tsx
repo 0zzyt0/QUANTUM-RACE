@@ -7,7 +7,7 @@ import { Toasts } from './components/Toasts';
 import { CommandCenter } from './pages/CommandCenter';
 import { SimpleGiveaway } from './pages/SimpleGiveaway';
 import { CoinGame } from './pages/CoinGame';
-import { Placeholder } from './pages/Placeholder';
+import { QuizGame } from './pages/QuizGame';
 import { Pilots } from './pages/sections/Pilots';
 import { SubRewards } from './pages/sections/SubRewards';
 import { SettingsHub } from './pages/sections/SettingsHub';
@@ -37,7 +37,7 @@ function Page({ route }: { route: Route }) {
         </Suspense>
       );
     case 'quiz':
-      return <Placeholder titleKey="nav.quiz" phase={7} />;
+      return <QuizGame />;
     case 'pilots':
       return <Pilots />;
     case 'subRewards':

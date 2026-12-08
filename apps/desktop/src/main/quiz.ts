@@ -37,7 +37,8 @@ import {
   validateBank,
 } from '@quantum-race/quiz-engine';
 import { awardQuizPodium, getOpenSeason } from '@quantum-race/ticket-engine';
-import { DomainError } from '@quantum-race/shared';
+import { DomainError, QUIZ_OVERLAY_MAX_PILOTS } from '@quantum-race/shared';
+import type { QuizInput } from '@quantum-race/overlay-server';
 
 /**
  * QUIZ! cues of the QR-044 shared audio contract (ChatGPT,
@@ -893,4 +894,86 @@ export function confirmQuizResults(db: Db, preview: ResultsPreview, actor: strin
     at,
   });
   return result;
+}
+
+// ---------------------------------------------------------------- OBS source
+
+/**
+ * QR-027: the sanitized public state for the OBS quiz source. Twitch display
+ * names, flags and the question on screen; the correct letter only once the
+ * question is closed; no ids, no individual answers, no bank.
+ */
+export function quizPublicState(quiz: LiveQuiz): QuizInput {
+  const v = quizView(quiz);
+  const order = [...quiz.game.players.values()].sort((a, b) => a.joinOrder - b.joinOrder);
+  const pilots = order.slice(0, QUIZ_OVERLAY_MAX_PILOTS).map((p) => ({
+    n: p.joinOrder,
+    name: p.displayName.slice(0, 25),
+    alive: p.alive,
+    shields: p.shields,
+    crashedAt: p.eliminatedAt,
+  }));
+  const last = v.last;
+  const lastNumber = v.question?.number ?? null;
+  const crashed =
+    last && last.number === lastNumber && v.phase !== 'QUESTION'
+      ? last.eliminated
+          .map((uid) => quiz.game.players.get(uid)?.joinOrder)
+          .filter((n): n is number => n !== undefined)
+      : [];
+  return {
+    session: v.id,
+    mode: v.mode,
+    phase: v.status === 'abandoned' ? 'ABANDONED' : v.phase,
+    pilots,
+    hiddenPilots: Math.max(0, order.length - pilots.length),
+    alive: v.alive,
+    question: v.question
+      ? {
+          number: v.question.number,
+          level: v.question.level,
+          category: v.question.category,
+          text: v.question.text,
+          options: v.question.options,
+          openedAt: v.question.openedAt,
+          closesAt: v.question.closesAt,
+          answered: v.question.answered,
+          correctLabel: v.phase === 'QUESTION' ? null : v.question.correctLabel,
+          explanation: v.phase === 'QUESTION' ? null : v.question.explanation,
+          voided: !!(last && last.number === v.question.number && last.voidedByHost),
+        }
+      : null,
+    crashed,
+    podium: v.podium.map((p) => ({
+      position: p.position,
+      name: p.name.slice(0, 25),
+      score: p.score,
+    })),
+  };
+}
+
+/**
+ * The quiz the OBS source and the panel follow: the live one, else the most
+ * recent one if it ended less than `keepMs` ago (so the podium stays on screen).
+ */
+export function currentQuiz(db: Db, now: number, keepMs = 10 * 60_000): LiveQuiz | null {
+  const id = activeQuizId(db) ?? latestQuizId(db);
+  if (!id) return null;
+  const quiz = loadQuiz(db, id);
+  if (LIVE.includes(quiz.session.status)) return quiz;
+  const row = db
+    .select({ updatedAt: quizLiveSessions.updatedAt })
+    .from(quizLiveSessions)
+    .where(eq(quizLiveSessions.id, id))
+    .get();
+  return row && now - row.updatedAt <= keepMs ? quiz : null;
+}
+
+/** Auto-close: the open question whose window has passed (null if nothing to do). */
+export function quizDue(db: Db, now: number): string | null {
+  const id = activeQuizId(db);
+  if (!id) return null;
+  const quiz = loadQuiz(db, id);
+  const c = quiz.game.current;
+  return quiz.game.phase === 'QUESTION' && c && now >= c.closesAt ? id : null;
 }

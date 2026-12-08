@@ -153,6 +153,8 @@ export type Notification =
       displayName: string;
       chatId: string;
       text: string;
+      /** QR-027: the chatter shows a subscriber (or founder) badge. Display only. */
+      subscriber?: boolean;
     };
 
 export type Frame =
@@ -216,6 +218,12 @@ function notification(type: EventType, event: Record<string, unknown>): Notifica
         displayName: displayName(event.chatter_user_name),
         chatId: opaque(event.message_id),
         text: str(object(event.message).text, 2000),
+        subscriber:
+          Array.isArray(event.badges) &&
+          event.badges.some((b: unknown) => {
+            const id = (b as { set_id?: unknown } | null)?.set_id;
+            return id === 'subscriber' || id === 'founder';
+          }),
       };
   }
 }
