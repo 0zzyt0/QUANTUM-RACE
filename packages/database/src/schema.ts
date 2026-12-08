@@ -382,6 +382,43 @@ export const twitchEventReceipts = sqliteTable('twitch_event_receipts', {
 });
 
 /**
+ * QR-053: history of subscription events for the "Recompensas de Sub" page —
+ * new subs, resubs, gift bundles (purchaser, or anonymous), subs received as a
+ * gift and ends. One row per Twitch message (or demo simulation), written in
+ * the same transaction as the reward. Loyalty QP only; never tickets.
+ * Append-only (triggers in migration 0020).
+ */
+export const subscriptionEvents = sqliteTable(
+  'subscription_events',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    eventId: text('event_id').notNull(),
+    /** null only for anonymous gifts (never identified). */
+    userId: integer('user_id').references(() => users.id),
+    kind: text('kind').notNull(),
+    tier: text('tier'),
+    /** Gift bundles: number of subs gifted. */
+    quantity: integer('quantity'),
+    /** Resubs: total months subscribed. */
+    months: integer('months'),
+    anonymous: integer('anonymous', { mode: 'boolean' }).notNull().default(false),
+    loyaltyQp: integer('loyalty_qp').notNull(),
+    /** applied | paused (QP switch off) | demo. */
+    outcome: text('outcome').notNull(),
+    at: integer('at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('subscription_events_event_uq').on(t.eventId),
+    index('subscription_events_at_idx').on(t.at),
+    check(
+      'subscription_events_kind',
+      sql`${t.kind} IN ('sub', 'resub', 'gift', 'gift_received', 'end')`,
+    ),
+    check('subscription_events_outcome', sql`${t.outcome} IN ('applied', 'paused', 'demo')`),
+  ],
+);
+
+/**
  * QR-009: delivery of the prize of an official draw, one row per season,
  * created when the winner is revealed. Private: never published. Never store
  * redemption codes here (the note is free text for the owner's own tracking).

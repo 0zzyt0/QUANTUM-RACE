@@ -8,6 +8,8 @@ export const EVENTSUB_TYPES = [
   'channel.subscribe',
   'channel.subscription.end',
   'channel.subscription.gift',
+  // QR-053: resubscriptions (channel.subscribe is only sent for NEW subs).
+  'channel.subscription.message',
   'channel.chat.message',
 ] as const;
 export type EventType = (typeof EVENTSUB_TYPES)[number];
@@ -147,6 +149,16 @@ export type Notification =
       anonymous: boolean;
     }
   | {
+      /** A resubscription shared in chat (never a received gift). */
+      type: 'channel.subscription.message';
+      userId: string;
+      login: string;
+      displayName: string;
+      tier: ReturnType<typeof tier>;
+      /** Total months subscribed (Twitch `cumulative_months`). */
+      months: number;
+    }
+  | {
       type: 'channel.chat.message';
       userId: string;
       login: string;
@@ -208,6 +220,20 @@ function notification(type: EventType, event: Record<string, unknown>): Notifica
         tier: tier(event.tier),
         quantity: n,
         anonymous,
+      };
+    }
+    case 'channel.subscription.message': {
+      const m = event.cumulative_months;
+      if (typeof m !== 'number' || !Number.isSafeInteger(m) || m < 1 || m > 1200) {
+        throw new Error('invalid months');
+      }
+      return {
+        type,
+        userId: id(event.user_id),
+        login: login(event.user_login),
+        displayName: displayName(event.user_name),
+        tier: tier(event.tier),
+        months: m,
       };
     }
     case 'channel.chat.message':

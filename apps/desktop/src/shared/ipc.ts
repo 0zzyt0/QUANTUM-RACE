@@ -144,6 +144,14 @@ export const ipcRequests = {
   }),
   'coin.cancel': z.object({ id: z.string().uuid() }),
   // QR-027 / QR-028: STAR CITIZEN QUIZ!
+  // QR-053: subscription rewards page.
+  'subs.overview': z.object({ limit: z.number().int().min(1).max(200) }),
+  'subs.simulate': z.object({
+    kind: z.enum(['sub', 'resub', 'gift']),
+    tier: z.enum(['tier1', 'tier2', 'tier3']),
+    quantity: z.number().int().min(1).max(100).optional(),
+    anonymous: z.boolean().optional(),
+  }),
   'quiz.state': z.object({}),
   'quiz.importBank': z.object({}),
   'quiz.create': z.object({}),
@@ -781,4 +789,30 @@ export interface QuizResultsPreviewDto {
     problem: string | null;
   }>;
   problems: string[];
+}
+
+/** QR-053: "Recompensas de Sub" page. */
+export interface SubOverviewDto {
+  active: { tier1: number; tier2: number; tier3: number; gifted: number };
+  month: {
+    subs: number;
+    resubs: number;
+    giftBundles: number;
+    giftedSubs: number;
+    anonymousGifts: number;
+    loyaltyQp: number;
+  };
+  qpEarningOn: boolean;
+  recent: Array<{
+    id: number;
+    kind: 'sub' | 'resub' | 'gift' | 'gift_received' | 'end';
+    name: string | null;
+    tier: string | null;
+    quantity: number | null;
+    months: number | null;
+    anonymous: boolean;
+    loyaltyQp: number;
+    outcome: string;
+    at: number;
+  }>;
 }

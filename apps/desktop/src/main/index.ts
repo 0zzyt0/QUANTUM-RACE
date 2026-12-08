@@ -75,6 +75,7 @@ import { ChatBot } from './chatbot.js';
 import { handleChatCommand, handleQuizAnswer } from './chat.js';
 import { PresenceTracker, awardPresenceBucket } from './presence.js';
 import { appNow } from './clock.js';
+import * as subs from './sub-rewards.js';
 import * as quiz from './quiz.js';
 import type { CoinDto } from '../shared/ipc.js';
 import {
@@ -729,6 +730,8 @@ const handlers: { [M in IpcMethod]: Handler } = {
     const r = quiz.confirmQuizResults(db(), intent, ADMIN, appNow());
     return { status: r.status, awarded: r.awarded };
   },
+  'subs.overview': (p: { limit: number }) => subs.subOverview(db(), appNow(), p.limit),
+  'subs.simulate': (p: subs.SimulateInput) => subs.simulateSubEvent(db(), p, appNow()),
   'twitch.info': () => twitch.info(),
   'twitch.configure': (p: TwitchConfigDto) => twitch.configure(p),
   'twitch.start': (p: { role: Role }) => twitch.start(p.role),

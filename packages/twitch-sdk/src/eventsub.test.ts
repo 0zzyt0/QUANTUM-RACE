@@ -50,7 +50,7 @@ function setup() {
 
 describe('EventSub protocol boundary', () => {
   it('splits broadcaster and chat bot subscription permissions', () => {
-    expect(subscriptionPlan('broadcaster', '123', '123')).toHaveLength(5);
+    expect(subscriptionPlan('broadcaster', '123', '123')).toHaveLength(6);
     expect(subscriptionPlan('bot', '123', '456')).toEqual([
       {
         type: 'channel.chat.message',
@@ -78,6 +78,30 @@ describe('EventSub protocol boundary', () => {
       },
     });
     expect(inbox.receive(frame(), 'session-1')).toEqual({ kind: 'duplicate' });
+  });
+
+  it('QR-053: normalizes resubscription messages and bounds the months', () => {
+    const resub = subscriptionPlan('broadcaster', '123', '123').find(
+      (p) => p.type === 'channel.subscription.message',
+    )!;
+    const inbox = new EventSubInbox(() => NOW);
+    inbox.register('sub-1', 'session-1', resub);
+    expect(
+      inbox.receive(frame(resub, { cumulative_months: 14, tier: '2000' }, 'r1'), 'session-1'),
+    ).toMatchObject({
+      event: {
+        type: 'channel.subscription.message',
+        userId: '456',
+        login: 'giver',
+        tier: '2000',
+        months: 14,
+      },
+    });
+    for (const m of [0, -3, 1.5, 'x', 5000]) {
+      expect(() =>
+        inbox.receive(frame(resub, { cumulative_months: m }, `bad-${m}`), 'session-1'),
+      ).toThrow();
+    }
   });
 
   it('never assigns anonymous gifts to a user', () => {

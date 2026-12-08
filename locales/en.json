@@ -1420,5 +1420,45 @@
     "podium": "PODIUM",
     "alive": "{{alive}} / {{total}} ships flying",
     "howTo": "Answer by typing A, B, C or D (a, !a… also work)"
+  },
+  "subs": {
+    "active": "Active subs",
+    "activeHint": "T1 {{t1}} · T2 {{t2}} · T3 {{t3}} · {{gifted}} gifted",
+    "monthSubs": "Subs and resubs this month",
+    "monthSubsHint": "{{subs}} new · {{resubs}} renewals",
+    "monthGifts": "Gifted subs this month",
+    "monthGiftsHint": "{{bundles}} gifts · {{anon}} anonymous",
+    "monthQp": "Loyalty QP this month",
+    "qpOn": "QP earning: on",
+    "qpOff": "QP earning: off (nothing is paid)",
+    "history": "History",
+    "historyHint": "Subs, renewals, gifts and sub ends (gift recipients count in “Active subs”)",
+    "empty": "No subscriptions recorded yet.",
+    "anonymous": "Anonymous",
+    "kind": {
+      "sub": "New sub",
+      "resub": "Renewal ({{months}} months)",
+      "gift": "Gifts {{count}} subs",
+      "gift_received": "Receives a gifted sub",
+      "end": "Sub ended"
+    },
+    "outcome": {
+      "paused": "QP off"
+    },
+    "rules": "Rewards (loyalty QP only)",
+    "rulesNote": "Subs and gifts only give loyalty QP: never tickets or giveaway QP, and they never change the giveaway odds. When you save, Windows shows every change “before → after”.",
+    "bonusTitle": "Bonus for subscribing or renewing",
+    "perMinuteTitle": "Loyalty QP per minute watching the stream",
+    "giftTitle": "Gifted subs (for the gifter)",
+    "giftBase": "Base QP per gifted sub",
+    "addPack": "Add package",
+    "removePack": "Remove package",
+    "packNote": "A gift of N subs uses the largest package not above N (e.g. 7 subs → x5 package). Anonymous gifts give QP to nobody, and receiving a gifted sub gives no bonus.",
+    "simTitle": "Simulator (DEMO)",
+    "simHint": "Try the rewards without Twitch, only in the DEMO database.",
+    "simSub": "New sub",
+    "simResub": "Renewal",
+    "simAnon": "x5 anonymous",
+    "simulated": "Simulated: +{{qp}} loyalty QP"
   }
 }

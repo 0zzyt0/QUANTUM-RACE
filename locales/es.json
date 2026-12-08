@@ -1420,5 +1420,45 @@
     "podium": "PODIO",
     "alive": "{{alive}} / {{total}} naves en vuelo",
     "howTo": "Responde escribiendo A, B, C o D (también vale a, !a…)"
+  },
+  "subs": {
+    "active": "Subs activos",
+    "activeHint": "T1 {{t1}} · T2 {{t2}} · T3 {{t3}} · {{gifted}} regaladas",
+    "monthSubs": "Subs y resubs del mes",
+    "monthSubsHint": "{{subs}} nuevas · {{resubs}} renovaciones",
+    "monthGifts": "Subs regaladas del mes",
+    "monthGiftsHint": "{{bundles}} regalos · {{anon}} anónimos",
+    "monthQp": "QP de lealtad del mes",
+    "qpOn": "Ganar QP: encendido",
+    "qpOff": "Ganar QP: apagado (no se paga nada)",
+    "history": "Historial",
+    "historyHint": "Subs, renovaciones, regalos y fines de sub (quien recibe una sub regalada cuenta en «Subs activos»)",
+    "empty": "Todavía no hay suscripciones registradas.",
+    "anonymous": "Anónimo",
+    "kind": {
+      "sub": "Nueva sub",
+      "resub": "Renovación ({{months}} meses)",
+      "gift": "Regala {{count}} subs",
+      "gift_received": "Recibe una sub regalada",
+      "end": "Fin de la sub"
+    },
+    "outcome": {
+      "paused": "QP apagado"
+    },
+    "rules": "Recompensas (solo QP de lealtad)",
+    "rulesNote": "Las subs y los regalos solo dan QP de lealtad: nunca dan tickets ni QP de sorteo, y no cambian las probabilidades del sorteo. Al guardar, Windows te enseña cada cambio «antes → después».",
+    "bonusTitle": "Bonus al suscribirse o renovar",
+    "perMinuteTitle": "QP de lealtad por minuto viendo el directo",
+    "giftTitle": "Subs regaladas (para quien las regala)",
+    "giftBase": "QP base por cada sub regalada",
+    "addPack": "Añadir paquete",
+    "removePack": "Quitar paquete",
+    "packNote": "Un regalo de N subs usa el paquete más grande que no pase de N (p. ej. 7 subs → paquete x5). Los regalos anónimos no dan QP a nadie, y quien recibe una sub regalada no recibe bonus.",
+    "simTitle": "Simulador (DEMO)",
+    "simHint": "Prueba las recompensas sin Twitch, solo en la base de datos DEMO.",
+    "simSub": "Nueva sub",
+    "simResub": "Renovación",
+    "simAnon": "x5 anónimo",
+    "simulated": "Simulado: +{{qp}} QP de lealtad"
   }
 }
