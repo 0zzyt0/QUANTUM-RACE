@@ -142,8 +142,9 @@
     "bannerGo": "Go to Monthly Giveaway",
     "stats": "Statistics",
     "statsSubtitle": "Last month",
-    "ticketsChart": "Tickets redeemed per day",
-    "ticketsUnit": "tickets"
+    "ticketsChart": "New tickets per day",
+    "ticketsUnit": "tickets",
+    "ticketsChartNote": "New tickets: redemption, QUIZ!, Heads or Tails and positive corrections. Tickets moved between seasons are not counted and negative corrections are not subtracted. Days in {{tz}} time."
   },
   "demo": {
     "title": "Demo simulator",
@@ -466,7 +467,7 @@
     "prizeContacted": "Contacted",
     "prizeDelivered": "Prize delivered",
     "prizeDeclined": "Does not claim → next",
-    "prizeChain": "Delivery order (same draw, verifiable)",
+    "prizeChain": "Delivery order (same draw)",
     "prizeRank": {
       "1": "Winner",
       "2": "2nd (reserve)",
@@ -497,7 +498,7 @@
   "race": {
     "title": "Quantum Race",
     "subtitle": "Escape the Solar Storm — animation of the already-decided weighted draw",
-    "disclaimer": "The race is an animation of the official result, computed before it starts by the weighted, verifiable draw. Ships do not really compete: restarting, pausing or replaying never changes the winner.",
+    "disclaimer": "The race is an animation of the official result, computed before it starts by the ticket-weighted draw. Ships do not really compete: restarting, pausing or replaying never changes the winner.",
     "kind": {
       "official": "OFFICIAL GIVEAWAY",
       "rehearsal": "REHEARSAL (DEMO)",
@@ -865,7 +866,7 @@
     "rankingEmpty": "Nobody has tickets this season yet.",
     "prize": "{{season}}: {{prize}}. Draw: {{when}} (Madrid time).",
     "prizeNone": "prize to be announced",
-    "rules": "Free, verifiable giveaway: every {{rate}} giveaway QP = 1 ticket; every ticket is a real chance. QP cannot be sold or transferred. Full rules in the channel panel.",
+    "rules": "Free giveaway: every {{rate}} giveaway QP = 1 ticket; every ticket is a real chance. The app picks the winner with a public beacon (drand); records are kept by the organizer and there is no independent verification tool. QP cannot be sold or transferred. Full rules in the channel panel.",
     "help": "Commands: !qp · !tickets · !redeem [n] · !chance · !ranking · !prize · !rules · !heads / !tails (during a vote).",
     "coinOpen": "HEADS OR TAILS! Vote !heads (UEE) or !tails (Vanduul). Every voter on the side with most votes wins {{amount}} {{kind}}. You have {{seconds}} s.",
     "coinWin": "{{side}} wins! ({{heads}} heads · {{tails}} tails). {{count}} voters receive {{amount}} {{kind}}.",

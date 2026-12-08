@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 (QR-050, review K1–K5)
+
+- **Safer prize chain:** the database now refuses impossible changes (going back in time, rewriting a claim, skipping people, ending the chain early), and every action checks the chain against the official draw.
+- **Official draw needs your channel connected**, checked again right before the result is stored.
+- **Command Center:** the announcement can only be shown for a giveaway that is still running; the ticket chart shows new tickets only.
+- **Honest wording:** chat `!reglas` and the race explain that records are kept by the organizer and there is no independent verification tool.
+
 ### Changed — 2026-12-08 (QR-049, owner decision ADR-0019)
 
 - **New name: QUANTUM PLAY.** Your data stays where it was: the installer only changes the visible name.

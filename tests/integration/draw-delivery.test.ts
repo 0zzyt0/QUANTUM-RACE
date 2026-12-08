@@ -573,4 +573,60 @@ describe('QR-009 after the official result', () => {
       prize(db, { seasonId, action: 'declined', note: '', reason: 'refused' }, AFTER + 1),
     ).toThrow(/clock is behind/);
   });
+  it('QR-050 (K2): database guards for claim time, next turn and early forfeiture', async () => {
+    const { db, seasonId, result } = await finalized();
+    revealWinner(db, { drawId: result.drawId, actor: 'system', at: AFTER });
+    const c = db.$client;
+    const bump = (set: string) =>
+      c.prepare(`UPDATE prize_claims SET ${set}, revision = revision + 1`).run();
+    // Time never goes back.
+    expect(() => bump(`updated_at = ${AFTER - 1}`)).toThrow(/cannot go back/);
+    // A claim time outside its turn, or after the change recording it, is refused.
+    expect(() =>
+      bump(`status = 'claimed', claimed_at = ${AFTER - 1}, updated_at = ${AFTER + 10}`),
+    ).toThrow(/inside its turn/);
+    expect(() =>
+      bump(`status = 'claimed', claimed_at = ${AFTER + 20}, updated_at = ${AFTER + 10}`),
+    ).toThrow(/inside its turn/);
+    prize(db, { seasonId, action: 'claimed', note: '' }, AFTER + DAY);
+    // Once recorded, the claim time of this turn never changes.
+    expect(() => bump(`claimed_at = ${AFTER + DAY + 5}, updated_at = ${AFTER + DAY + 5}`)).toThrow(
+      /recorded once/,
+    );
+    // The next turn starts now, fresh: no carried claim, no past start time.
+    expect(() =>
+      bump(
+        `status = 'pending', current_rank = 2, claimed_at = NULL, turn_started_at = ${AFTER}, updated_at = ${AFTER + DAY + 9}`,
+      ),
+    ).toThrow(/starts fresh/);
+    // Forfeiting while the chain still has people in it is refused.
+    expect(() =>
+      bump(`status = 'forfeited', closed_at = ${AFTER + DAY + 9}, updated_at = ${AFTER + DAY + 9}`),
+    ).toThrow(/still has people/);
+    // The app's own path still works.
+    const st = prize(
+      db,
+      { seasonId, action: 'declined', note: '', reason: 'refused' },
+      AFTER + 2 * DAY,
+    );
+    expect(st.prize).toMatchObject({ currentRank: 2, status: 'pending', claimedAt: null });
+  });
+
+  it('QR-050 (K2): a prize chain that differs from the official draw is refused', async () => {
+    const { db, seasonId, result } = await finalized();
+    revealWinner(db, { drawId: result.drawId, actor: 'system', at: AFTER });
+    const c = db.$client;
+    const claim = getPrizeClaim(db, seasonId)!;
+    expect(claim.candidates).toHaveLength(3);
+    // Simulate a tampered chain (the identity trigger normally forbids it).
+    const swapped = [claim.candidates[0], claim.candidates[2], claim.candidates[1]].map((x, i) => ({
+      ...x!,
+      rank: i + 1,
+    }));
+    c.exec('DROP TRIGGER prize_claims_identity_immutable');
+    c.prepare('UPDATE prize_claims SET candidates_json = ?').run(JSON.stringify(swapped));
+    expect(() =>
+      prize(db, { seasonId, action: 'contacted', note: '', medium: 'email' }, AFTER + 1),
+    ).toThrow(/does not match the official draw/);
+  });
 });

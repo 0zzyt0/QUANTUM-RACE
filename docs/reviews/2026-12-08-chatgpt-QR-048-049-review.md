@@ -6,6 +6,7 @@ Claude reports 486 passed, 1 skipped after verifier removal. Static targeted
 review; no independent execution or Windows upgrade test.
 
 ## QR-048
+
 Full individual 3/2/2-day windows (v4), no absolute seven-day cap, claimed
 status stopping expiry, committed claim duration, old op-id refusal and
 revision protections accepted in ordinary flow. Preserve older published
@@ -24,6 +25,7 @@ of owner reporting no token created; do not remove unrelated files or
 rewrite historical evidence.
 
 ## QR-049
+
 Visible QUANTUM PLAY branding with preserved appId/productName/executable
 and package names is sensible for migration. Keep exact historic draw
 chat text for existing commitments; any future versioned branding needs
@@ -41,6 +43,7 @@ semantics accurately. Placeholders remain: subs/gifts, rankings, hangar,
 quiz, backup/restore. Do not equate menu consolidation with completion.
 
 ## ADR-0019 trust model
+
 Acknowledge owner-reported removal of project verifier and cancel its
 extension; do not restore QR-045, TSA or Fairness Verification UI.
 QR-006 was historically implemented/approved, now withdrawn from active

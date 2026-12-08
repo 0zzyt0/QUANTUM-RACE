@@ -203,10 +203,13 @@ export function getDashboard(db: Db, now: number): DashboardDto {
     const k = localDayKey(r.at, config.timezone);
     if (byDay.has(k)) byDay.set(k, (byDay.get(k) ?? 0) + r.amount);
   }
-  // Tickets received per local day (redemption, QUIZ!, coin, adjustments).
+  // Review K4: NEW tickets per local day — positive credits from redemption,
+  // QUIZ!, coin/community events and positive corrections. Tickets moved between
+  // seasons (carry-over) are not new and are left out; negative corrections are
+  // not subtracted.
   const ticketCredits = c
     .prepare(
-      'SELECT amount, created_at AS at FROM ticket_transactions WHERE amount > 0 AND created_at >= ?',
+      "SELECT amount, created_at AS at FROM ticket_transactions WHERE amount > 0 AND source <> 'carry_over' AND created_at >= ?",
     )
     .all(since) as Array<{ amount: number; at: number }>;
   for (const r of ticketCredits) {
@@ -745,7 +748,12 @@ export const OFFICIAL_DRAWS_ENABLED = false;
 export function assertOfficialDrawAllowed(
   db: Db,
   seasonId: number,
-  opts: { channelId?: string | null; at?: number } = {},
+  /**
+   * Review K1 (QR-050): required on every call. `channelId` is the connected
+   * broadcaster's pinned channel, or null when Twitch is not connected (the
+   * gate then refuses in production); `at` is the caller's clock now.
+   */
+  opts: { channelId: string | null; at: number },
 ): void {
   if (getEnvironment(db) !== 'production') return;
   if (!OFFICIAL_DRAWS_ENABLED) {
@@ -839,21 +847,23 @@ export const giveawayOps = {
     vault: SeedVault,
     seasonId: number,
     now: () => number,
+    /** Review K1: the pinned broadcaster channel, read again at each check. */
+    channel: () => string | null,
     fetchImpl?: FetchLike,
-    channelId?: string | null,
   ) => {
     // QR-043 review S5: an enforceable gate, not only a policy. A REAL draw is
     // refused until the reviewed publication evidence exists (ADR-0017 / QR-007).
-    assertOfficialDrawAllowed(db, seasonId, {
-      at: now(),
-      ...(channelId !== undefined ? { channelId } : {}),
-    });
+    assertOfficialDrawAllowed(db, seasonId, { channelId: channel(), at: now() });
     const c = getCommitment(db, seasonId);
     if (!c) throw new DomainError('INVALID_STATE_TRANSITION', 'no commitment');
     const existing = getOfficialResult(db, seasonId);
     if (!existing) {
       const beacon = await fetchVerifiedBeacon(BigInt(c.targetRound), fetchImpl);
-      finalizeDraw(db, vault, { seasonId, beacon, actor: ADMIN, at: now() });
+      // Review K1: the fetch awaited the network; the connection, the clock and
+      // the evidence are checked again with fresh values before anything is stored.
+      const at = now();
+      assertOfficialDrawAllowed(db, seasonId, { channelId: channel(), at });
+      finalizeDraw(db, vault, { seasonId, beacon, actor: ADMIN, at });
     }
     return giveawayStatus(db, now());
   },

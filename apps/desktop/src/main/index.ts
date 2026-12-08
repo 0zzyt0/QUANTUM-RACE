@@ -84,6 +84,9 @@ const modeFile = join(dataDir, 'mode.json');
 const twitch = new TwitchRuntime(dataDir);
 // Review J4: leftovers of the withdrawn QR-045 publisher (no token was ever created).
 removeLegacyPublicDrawsFiles(dataDir);
+/** Review K1: the pinned broadcaster channel right now (null when not connected). */
+const broadcasterChannel = (): string | null =>
+  twitch.eventsContext('broadcaster')?.channelId ?? null;
 // Live Twitch events (QR-036): real database only, each event applied through
 // the same serial queue as IPC, with a durable receipt.
 /** Identity of a role's connection: account + channel (QR-036 review E3). */
@@ -644,14 +647,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
     launching = true;
     try {
       // Same verified, idempotent finalisation as before: never a second draw.
-      await svc.giveawayOps.finalize(
-        d,
-        vault,
-        p.seasonId,
-        Date.now,
-        undefined,
-        twitch.eventsContext('broadcaster')?.channelId ?? null,
-      );
+      await svc.giveawayOps.finalize(d, vault, p.seasonId, Date.now, broadcasterChannel);
       if (p.hideBanner) simple.updateBanner(d, p.seasonId, { visible: false }, Date.now());
       pushBanner();
       // The existing official race (Race Director, OBS, NOVA) from the stored result.
@@ -750,14 +746,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
     snapshotUrl: string;
   }) => svc.giveawayOps.confirmPublications(db(), p, Date.now()),
   'giveaway.finalize': (p: { seasonId: number }) =>
-    svc.giveawayOps.finalize(
-      db(),
-      vault,
-      p.seasonId,
-      Date.now,
-      undefined,
-      twitch.eventsContext('broadcaster')?.channelId ?? null,
-    ),
+    svc.giveawayOps.finalize(db(), vault, p.seasonId, Date.now, broadcasterChannel),
   'demo.reset': async () => {
     if (current?.environment !== 'demo') throw new DomainError('DEMO_ONLY', 'demo only');
     current.close();
