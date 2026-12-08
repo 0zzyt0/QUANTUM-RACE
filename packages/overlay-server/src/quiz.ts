@@ -30,9 +30,46 @@ const LABELS = ['A', 'B', 'C', 'D'];
 const int = (v: unknown) => Number.isSafeInteger(v);
 const text = (v: unknown, max: number) => typeof v === 'string' && v.length <= max;
 
-/** Re-review L3: only a well-formed public state is ever broadcast. */
+const keysAre = (o: unknown, keys: string[]) =>
+  !!o &&
+  typeof o === 'object' &&
+  Object.keys(o).length === keys.length &&
+  keys.every((k) => k in (o as object));
+
+const STATE_KEYS = [
+  'session',
+  'mode',
+  'phase',
+  'pilots',
+  'hiddenPilots',
+  'alive',
+  'question',
+  'crashed',
+  'podium',
+];
+const PILOT_KEYS = ['n', 'name', 'alive', 'shields', 'crashedAt'];
+const QUESTION_KEYS = [
+  'number',
+  'level',
+  'category',
+  'text',
+  'options',
+  'openedAt',
+  'closesAt',
+  'answered',
+  'correctLabel',
+  'explanation',
+  'voided',
+];
+
+/**
+ * Re-review L3: only a strict public projection is ever broadcast — exact
+ * keys, four distinct options A–D, bounded lists and coherent phases.
+ */
 function validate(s: QuizInput): void {
+  const q = s.question;
   const ok =
+    keysAre(s, STATE_KEYS) &&
     (s.session === null || text(s.session, 100)) &&
     (s.mode === null || s.mode === 'production' || s.mode === 'demo') &&
     PHASES.includes(s.phase) &&
@@ -40,6 +77,7 @@ function validate(s: QuizInput): void {
     s.pilots.length <= QUIZ_OVERLAY_MAX_PILOTS &&
     s.pilots.every(
       (p) =>
+        keysAre(p, PILOT_KEYS) &&
         int(p.n) &&
         text(p.name, 25) &&
         typeof p.alive === 'boolean' &&
@@ -49,20 +87,44 @@ function validate(s: QuizInput): void {
     int(s.hiddenPilots) &&
     int(s.alive) &&
     Array.isArray(s.crashed) &&
+    s.crashed.length <= QUIZ_OVERLAY_MAX_PILOTS &&
+    new Set(s.crashed).size === s.crashed.length &&
     s.crashed.every(int) &&
     Array.isArray(s.podium) &&
     s.podium.length <= 3 &&
-    s.podium.every((p) => int(p.position) && text(p.name, 25) && int(p.score)) &&
-    (s.question === null ||
-      (int(s.question.number) &&
-        text(s.question.text, 1000) &&
-        Array.isArray(s.question.options) &&
-        s.question.options.every((o) => LABELS.includes(o.label) && text(o.text, 500)) &&
-        int(s.question.openedAt) &&
-        int(s.question.closesAt) &&
-        int(s.question.answered) &&
-        (s.question.correctLabel === null || LABELS.includes(s.question.correctLabel)) &&
-        (s.question.explanation === null || text(s.question.explanation, 2000))));
+    s.podium.every(
+      (p) =>
+        keysAre(p, ['position', 'name', 'score']) &&
+        int(p.position) &&
+        text(p.name, 25) &&
+        int(p.score),
+    ) &&
+    (q === null ||
+      (keysAre(q, QUESTION_KEYS) &&
+        int(q.number) &&
+        text(q.level, 40) &&
+        text(q.category, 100) &&
+        text(q.text, 1000) &&
+        Array.isArray(q.options) &&
+        q.options.length === 4 &&
+        new Set(q.options.map((o) => o.label)).size === 4 &&
+        q.options.every(
+          (o) => keysAre(o, ['label', 'text']) && LABELS.includes(o.label) && text(o.text, 500),
+        ) &&
+        int(q.openedAt) &&
+        int(q.closesAt) &&
+        q.closesAt > q.openedAt &&
+        int(q.answered) &&
+        (q.correctLabel === null || LABELS.includes(q.correctLabel)) &&
+        (q.explanation === null || text(q.explanation, 2000)) &&
+        typeof q.voided === 'boolean')) &&
+    // Coherent phases: no question in the lobby, a question while asking or
+    // revealing, crashes only after a reveal, a podium only at the end.
+    (s.phase !== 'LOBBY' || (q === null && s.crashed.length === 0)) &&
+    (s.phase !== 'QUESTION' || (q !== null && s.crashed.length === 0)) &&
+    (s.phase !== 'REVEAL' || q !== null) &&
+    (s.phase === 'FINISHED' || s.podium.length === 0) &&
+    (s.phase !== null || (s.session === null && s.pilots.length === 0));
   if (!ok) throw new Error('invalid quiz public state');
 }
 

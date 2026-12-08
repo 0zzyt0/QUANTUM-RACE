@@ -124,9 +124,14 @@ function useQuizFeed(token: string) {
         } catch {
           return;
         }
-        const now = (msg as { serverNow?: unknown })?.serverNow;
-        if (typeof now === 'number') offset.current = now - performance.now();
-        if (!isQuizState(msg)) return;
+        const pong = msg as { type?: unknown; serverNow?: unknown } | null;
+        // The clock offset only comes from a validated snapshot or a pong.
+        if (pong?.type === 'pong' && Number.isFinite(pong.serverNow)) {
+          offset.current = (pong.serverNow as number) - performance.now();
+          return;
+        }
+        if (!isQuizState(msg) || !Number.isFinite(msg.serverNow)) return;
+        offset.current = msg.serverNow - performance.now();
         if (!fresh && msg.epoch === epoch && msg.seq <= lastSeq) return;
         if (fresh) setSkip(revealKey(msg)); // already on screen: no replayed battle
         fresh = false;
@@ -504,6 +509,7 @@ export function QuizOverlay({ params }: { params: OverlayParams }) {
   const { state, offset, skip } = useQuizFeed(params.token);
   const { w, h } = useViewport();
   const [now, setNow] = useState(0);
+  const shown = useRef({ key: '', left: 0 });
   useEffect(() => {
     const tick = () => setNow(offset.current === null ? 0 : performance.now() + offset.current);
     tick();
@@ -520,8 +526,12 @@ export function QuizOverlay({ params }: { params: OverlayParams }) {
   // Flying ships plus the ones crashing right now; earlier crashes are gone.
   const ships = state.pilots.filter((p) => p.alive || crashed.has(p.n));
   const cols = Math.max(1, Math.ceil(Math.sqrt(ships.length * 4)));
-  const remaining = q && state.phase === 'QUESTION' ? Math.max(0, q.closesAt - now) : 0;
-  const total = q ? q.closesAt - q.openedAt : 1;
+  const total = q ? Math.max(1, q.closesAt - q.openedAt) : 1;
+  // Clamped to the question's own duration and never counting back up.
+  const raw = q && state.phase === 'QUESTION' ? Math.min(total, Math.max(0, q.closesAt - now)) : 0;
+  const key = q ? `${state.session}:${q.number}` : '';
+  if (shown.current.key !== key || raw < shown.current.left) shown.current = { key, left: raw };
+  const remaining = shown.current.left;
   const reduced = params.motion === 'reduced';
   const battleOrder = new Map([...crashed].map((n, i) => [n, i]));
 

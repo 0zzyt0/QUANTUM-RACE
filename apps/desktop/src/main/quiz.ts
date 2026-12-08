@@ -958,7 +958,11 @@ export function quizView(quiz: LiveQuiz): QuizView {
  *   only while the question is still open: none once it was closed, voided or
  *   abandoned), and at the close `quiz.answer_locked`, `quiz.ship_eliminated`
  *   (ships fell) and `quiz.round_survivors` (the game goes on);
- * - finished: `quiz.podium` only; abandoned: `quiz.end` only.
+ * - finished: the final question's `quiz.answer_locked` / `quiz.ship_eliminated`
+ *   (when it ended by a close), then `quiz.podium`; abandoned (by session
+ *   status, also after the end): `quiz.end` only.
+ * `quiz.ship_eliminated` marks the START of the battle sequence on screen (the
+ * explosions are staggered after it); it is not one cue per explosion.
  */
 export function quizAudioEvents(quiz: LiveQuiz, now: number): AudioEvent[] {
   const out: AudioEvent[] = [];
@@ -968,12 +972,21 @@ export function quizAudioEvents(quiz: LiveQuiz, now: number): AudioEvent[] {
   };
   const events = quiz.events.filter((e) => e.at <= now);
   const terminal = events.find((e) => e.type === 'finish' || e.type === 'abandon');
+  // The session status decides the ending (an abandon after the end stores no event).
+  if (quiz.session.status === 'abandoned') {
+    const at = terminal?.at ?? quiz.events.at(-1)?.at ?? quiz.session.createdAt;
+    push(String(terminal?.seq ?? 'end'), 'quiz.end', at);
+    return out;
+  }
   if (terminal) {
-    push(
-      String(terminal.seq),
-      terminal.type === 'finish' ? 'quiz.podium' : 'quiz.end',
-      terminal.at,
-    );
+    // Finished: the last question's close cues (the final battle), then the podium.
+    const close = [...events].reverse().find((e) => e.seq < terminal.seq && e.type === 'close');
+    const o = quiz.game.outcomes.at(-1);
+    if (close && close.seq === terminal.seq - 1) {
+      push(String(close.seq), 'quiz.answer_locked', close.at);
+      if (o && o.eliminated.length > 0) push(String(close.seq), 'quiz.ship_eliminated', close.at);
+    }
+    push(String(terminal.seq), 'quiz.podium', terminal.at);
     return out;
   }
   const questions = events.filter((e) => e.type === 'question');
@@ -1358,6 +1371,28 @@ export function currentQuiz(db: Db, now: number, keepMs = 10 * 60_000): LiveQuiz
     .where(eq(quizLiveSessions.id, id))
     .get();
   return row && now - row.updatedAt <= keepMs ? quiz : null;
+}
+
+/**
+ * Re-review L2 (restart): an answer window cannot be trusted across an app
+ * restart (the app clock is re-anchored to the PC clock). A question still
+ * open when the app starts is voided — nobody scores or falls — with an
+ * audited reason. Returns the quiz id, or null if nothing was open.
+ */
+export function voidOpenQuestionAfterRestart(db: Db, at: number): string | null {
+  const id = activeQuizId(db);
+  if (!id) return null;
+  const quiz = loadQuiz(db, id);
+  if (quiz.game.phase !== 'QUESTION' || quiz.session.mode !== getEnvironment(db)) return null;
+  const last = quiz.events.at(-1)?.at ?? quiz.session.createdAt;
+  voidQuizQuestion(
+    db,
+    id,
+    'system',
+    'app restarted during the question',
+    Math.max(Math.trunc(at), last),
+  );
+  return id;
 }
 
 /** Auto-close: the open question whose window has passed (null if nothing to do). */
