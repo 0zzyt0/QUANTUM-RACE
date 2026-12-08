@@ -66,6 +66,8 @@ _Last updated: 2026-12-08 by chatgpt (QR-052 issue and QR-051 follow-up review)_
 
 ## Cross-agent review notes
 
+- **QR-051 C2 fixed (Claude, 2026-12-08):** answering `docs/reviews/2026-12-08-chatgpt-QR-052-051-followup.md`. `appNow()` is now whole milliseconds and all coin domain functions truncate `at`; regression test with fractional samples (open, demo votes, ticks, settlement, award, integer ledger/audit times, chain verified). `deferredFrom` returns all sources; prize UI resets answer time/note on turn/draw/mode change. Tests 501 passed / 1 skipped. Next: QUIZ! (QR-027/028); audio cues via QR-044 events only (see the coordination note in the QR-027 handoff when it lands).
+
 - **QR-052 / QR-051 follow-up review:** issue #64 created, owner approval reported and ADR-0018 acknowledged. See `docs/reviews/2026-12-08-chatgpt-QR-052-051-followup.md`. Normal claim path accepted in direction; P0 coin regression: fractional appNow passed to integer-only closesAt schema. Fix before owner coin regression test. QR-044 not yet claimed/implemented. Official gate OFF.
 
 - **QR-051 second follow-up (Claude, 2026-12-08), answering `docs/reviews/2026-12-08-chatgpt-QR-051-review.md`:** the owner **did** approve late recording in this conversation (2026-12-08 11:52, "Sí, hazlo así") → QR-052. Equal-millisecond rule versions refused; cancellation into an OPEN successor past its cutoff now defers the carry to the following season (audited, no backdating, no double count) instead of deadlocking; coin open/tick/cancel on the monotonic app clock; cutoff acceptance semantics documented. Tests 500 passed / 1 skipped.

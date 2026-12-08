@@ -8,7 +8,7 @@
  * showed plus one id per click (review A1), so repeats and stale clicks never
  * act twice or on the wrong person.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HandHeart, Mail, Megaphone, OctagonX, PackageCheck } from 'lucide-react';
 import { Panel } from '../../components/Panel';
@@ -35,6 +35,13 @@ export function PrizeDelivery({ seasonId }: { seasonId: number }) {
   const [reason, setReason] = useState<Reason>('refused');
   /** QR-052: when the person answered, if recorded later (local date-time input). */
   const [answeredAt, setAnsweredAt] = useState('');
+  // Review: a stated answer time and note belong to ONE person's turn: clear
+  // them whenever the draw, the person, the giveaway or the mode changes.
+  const turnKey = `${viewSeason}:${st?.mode ?? ''}:${st?.prize?.drawId ?? ''}:${st?.prize?.currentRank ?? 0}`;
+  useEffect(() => {
+    setAnsweredAt('');
+    setNote('');
+  }, [turnKey]);
 
   if (!st || !st.season) return null;
   const s = st.season;

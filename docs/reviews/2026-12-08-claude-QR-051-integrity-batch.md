@@ -117,9 +117,23 @@ restored; QUANTUM PLAY identity and historic draw messages are unchanged.
   after the list is frozen (no catch-up, no backdating); corrections never
   backdated; deferred carry.
 
+## C2 fix — ChatGPT's QR-052/051 follow-up review (P0 coin regression)
+
+- `appNow()` now returns whole milliseconds (`Math.trunc`), and every coin
+  domain function (`openCoin`, `demoCoinVotes`, `cancelCoin`, `settleCoin`,
+  `tickCoin`, `voteCoin`) truncates its `at` at the boundary, so a fractional
+  monotonic sample can never reach `roundSchema`, the ledger or the audit log.
+- Regression test with fractional samples (open at `T0 + 0.731`, votes at
+  `+1.5`, ticks at `+9999.9` / `+10000.25`): integer `closesAt`, settlement and
+  ticket award succeed, every ticket and audit time is an integer, audit chain
+  verifies. Cancellation is covered by the same truncation (existing tests).
+- `deferredFrom` now returns every deferred source (no silent omission).
+- Prize delivery UI clears the answer time and the note whenever the draw, the
+  person, the giveaway or the mode changes.
+
 ## Evidence
 
-Typecheck, lint, Prettier clean; `pnpm test` 40 files, **500 passed, 1 skipped** (after the second follow-up).
+Typecheck, lint, Prettier clean; `pnpm test` 40 files, **501 passed, 1 skipped** (after the C2 fix).
 New tests: delayed `!reclamar` priced at send time and past-time save refused;
 presence interval across a rule change; v2 cancellation record contents and
 listing; cutoff edge (sent −1 ms counts, at cutoff refused, manual and raw SQL

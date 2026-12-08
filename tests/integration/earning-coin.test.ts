@@ -122,6 +122,27 @@ describe('majority coin demo', () => {
     expect(voters.map((u) => getTicketBalance(db, u.id, season.id).tickets)).toEqual([0, 2, 2]);
   });
 
+  it('QR-051 review C2: fractional monotonic times open, vote, settle and pay with integer times', async () => {
+    const { verifyAuditChain } = await import('@quantum-race/database');
+    const { db } = await memoryDb('demo');
+    const voters = Array.from({ length: 2 }, (_, i) => viewer(db, i + 1));
+    openDecemberSeason(db);
+    const round = openCoin(db, 'tickets', 2, 10, T0 + 0.731);
+    expect(Number.isInteger(round.closesAt)).toBe(true);
+    demoCoinVotes(db, round.id, 2, 0, T0 + 1.5);
+    expect(tickCoin(db, T0 + 9_999.9)).toBeNull(); // still voting
+    const ended = tickCoin(db, T0 + 10_000.25)!;
+    expect(ended).toMatchObject({ state: 'settled', winner: 'heads', awarded: 2 });
+    const times = db.$client
+      .prepare(
+        'SELECT created_at AS t FROM ticket_transactions UNION ALL SELECT created_at FROM audit_logs',
+      )
+      .all() as Array<{ t: number }>;
+    expect(times.every((r) => Number.isInteger(r.t))).toBe(true);
+    expect(verifyAuditChain(db).ok).toBe(true);
+    expect(voters.length).toBe(2);
+  });
+
   it('QR-051: coin credits carry the time voting closed, even if settled much later', async () => {
     const { db } = await memoryDb('demo');
     viewer(db, 1);

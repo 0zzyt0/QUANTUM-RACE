@@ -722,8 +722,7 @@ export function carryOverInto(
     // Deferred carry (QR-051 review): a season cancelled while `prev` was past
     // its own cutoff could not credit `prev`; its tickets move here, in full,
     // once (reference `season:<cancelled id>`, deterministic ids).
-    const deferred = deferredFrom(t, prev.id);
-    if (deferred !== null) {
+    for (const deferred of deferredFrom(t, prev.id)) {
       const owedRows = t
         .select({ userId: ticketBalances.userId, tickets: ticketBalances.tickets })
         .from(ticketBalances)
@@ -793,10 +792,10 @@ export function carryOverInto(
 }
 
 /**
- * The cancelled season whose tickets were deferred past `skippedSeasonId`
- * (audit `tickets.carry_deferred`), if any.
+ * The cancelled seasons whose tickets were deferred past `skippedSeasonId`
+ * (audit `tickets.carry_deferred`).
  */
-function deferredFrom(db: Db, skippedSeasonId: number): number | null {
+function deferredFrom(db: Db, skippedSeasonId: number): number[] {
   // Drizzle query (the raw client is not available on a transaction handle).
   const rows = db
     .select({ p: auditLogs.payloadJson })
@@ -804,11 +803,15 @@ function deferredFrom(db: Db, skippedSeasonId: number): number | null {
     .where(eq(auditLogs.action, 'tickets.carry_deferred'))
     .orderBy(auditLogs.id)
     .all();
+  // Every deferred source (review: never silently drop a second record).
+  const out: number[] = [];
   for (const r of rows) {
     const p = JSON.parse(r.p) as { fromSeasonId: number; skippedSeasonId: number };
-    if (p.skippedSeasonId === skippedSeasonId) return p.fromSeasonId;
+    if (p.skippedSeasonId === skippedSeasonId && !out.includes(p.fromSeasonId)) {
+      out.push(p.fromSeasonId);
+    }
   }
-  return null;
+  return out;
 }
 
 /** Open a season and, in the same transaction, carry over what its predecessor owes. */
