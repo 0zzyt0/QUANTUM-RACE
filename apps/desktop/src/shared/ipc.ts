@@ -300,6 +300,7 @@ export const ipcRequests = {
     format: z.enum(['csv', 'json']),
   }),
   'giveaway.exportBanner': z.object({ variant: z.enum(['overlay', 'poster']) }),
+  'giveaway.exportCancellation': z.object({ seasonId: z.number().int().positive() }),
   'giveaway.closeEntries': z.object({ seasonId: z.number().int().positive() }),
   'giveaway.launch': z.object({ seasonId: z.number().int().positive(), hideBanner: z.boolean() }),
   'giveaway.history': z.object({}),
@@ -484,6 +485,8 @@ export interface GiveawayHistoryDto {
     prizeStatus: 'pending' | 'contacted' | 'claimed' | 'delivered' | 'forfeited' | null;
     template: BannerTemplate | null;
     redraws: number;
+    /** Review D3: a public cancellation record can be exported. */
+    cancellationRecord: boolean;
   }>;
 }
 

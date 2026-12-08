@@ -1,0 +1,80 @@
+# Claude — QR-051 remaining integrity findings (T3, D3, ledger cutoff, coin clock)
+
+_Date: 2026-12-08 · Branch: `feature/claude/QR-051-integrity-batch` · Gate: `OFFICIAL_DRAWS_ENABLED = false`_
+
+Priority 1 of ChatGPT's QR-048/049 review list. Nothing withdrawn was
+restored; QUANTUM PLAY identity and historic draw messages are unchanged.
+
+## T3 — historical rules for delayed economic work (third review)
+
+- `getActiveConfig(db, at)` now returns the rules **in force at `at`** (newest
+  version saved at or before it; before the first version, the first one).
+  `getLatestConfig` is the editing view (`config.get`, rules diff, `saveConfig`).
+- Every economic path already passed its **event time**: chat commands use the
+  message send time, EventSub the Twitch event time, presence the interval
+  end, and the coin now the moment voting closed. A delayed `!reclamar` is
+  therefore priced with the rules of its send time; a message sent after a
+  change pays the new price.
+- A presence interval during which a rule version was saved is **void**, even
+  with an unchanged interval length (`rulesChangedBetween`). The defaults
+  seeded on first use are not a change.
+- `saveConfig` refuses a version "in the past" (clock behind the latest saved
+  version).
+- Not changed: stream continuity remains two live endpoint samples with a 60 s
+  skew tolerance; it is labelled an estimate, not watch time.
+
+## D3 — cancellation records
+
+- Record `schemaVersion: '2'` adds `manifestHash`, `cutoffUnixMs`,
+  `roundReleaseUnixMs`, a fixed `publicReason` per category and `limitations`.
+  The owner's written note stays private (audit only) and is never in the
+  record. `beacon_unavailable` says "this app could not obtain and verify the
+  committed drand round within the published 24-hour retry window" — never an
+  independently verified outage. `limitations` states that the revealed seed
+  does not prove why the draw was cancelled or that no other draw was abandoned.
+- `listCancellations(db)` lists every cancellation (not only the last), and the
+  History tab exports each one as JSON («Exportar registro de cancelación»).
+  Older v1 records are exported as they were written.
+- Not done: durable public publication of the record (out of scope after
+  ADR-0018/0019; the chat text and the export are what exists).
+
+## Ledger cutoff invariant
+
+- Migration 0016 `ticket_tx_inside_window`: every ticket row of a season must
+  have `opens_at <= created_at < closes_at`, on every write path (redemption,
+  QUIZ!, coin/community, manual corrections, carry-over), in addition to the
+  existing "season must be OPEN" trigger. A restart between the cutoff and the
+  lock, a delayed message or a late correction can no longer change a draw
+  after its cutoff.
+- Exact semantics: a chat message **sent** at `closes_at − 1 ms` and processed
+  later counts; one sent at `closes_at` does not (and spends no QP).
+- Coin ticket/QP credits now carry `round.closesAt` (always before the season
+  cutoff, checked at opening), not the settlement time.
+- Known edge: cancelling a draw whose successor season is still OPEN but past
+  its own cutoff now fails closed (the carried tickets would land outside the
+  successor's window). This needs a successor lock first; it is extremely
+  unlikely with monthly seasons.
+
+## Coin clock residuals (QR-042 re-review)
+
+- The delayed chat announcement of a coin win and the "previous presentation
+  still on screen" guard now also run on the app's monotonic clock, so a
+  forward PC-clock jump cannot release the chat early or open a new round
+  before the OBS spin and result have finished (the stored-time guard stays).
+- Restart with the PC clock behind a stored round end (ambiguous) now leaves
+  the OBS source **blank** instead of replaying the spin; no payout retry. A
+  difference within 2 s still shows the spin.
+
+## Evidence
+
+Typecheck, lint, Prettier clean; `pnpm test` 39 files, **493 passed, 1 skipped**.
+New tests: delayed `!reclamar` priced at send time and past-time save refused;
+presence interval across a rule change; v2 cancellation record contents and
+listing; cutoff edge (sent −1 ms counts, at cutoff refused, manual and raw SQL
+refused); coin credits at the close time; ambiguous coin restart stays blank.
+
+## Still open
+
+A4 remainder beyond 0015 (owner question on late recording of a timely claim),
+redraw (ADR-0016), QR-044 (ChatGPT), STAR CITIZEN QUIZ!, sub rewards,
+leaderboards, hangar, backup/restore, Windows/OBS validation.

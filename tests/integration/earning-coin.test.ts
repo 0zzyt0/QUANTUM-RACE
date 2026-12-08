@@ -122,6 +122,21 @@ describe('majority coin demo', () => {
     expect(voters.map((u) => getTicketBalance(db, u.id, season.id).tickets)).toEqual([0, 2, 2]);
   });
 
+  it('QR-051: coin credits carry the time voting closed, even if settled much later', async () => {
+    const { db } = await memoryDb('demo');
+    viewer(db, 1);
+    openDecemberSeason(db);
+    const round = openCoin(db, 'tickets', 3, 10, T0);
+    demoCoinVotes(db, round.id, 1, 0, T0 + 1);
+    settleCoin(db, round.id, T0 + 3_600_000); // e.g. after a restart an hour later
+    const at = db.$client
+      .prepare(
+        "SELECT DISTINCT created_at AS at FROM ticket_transactions WHERE source = 'community_event'",
+      )
+      .all() as Array<{ at: number }>;
+    expect(at).toEqual([{ at: round.closesAt }]);
+  });
+
   it('does not reward ties or empty votes', async () => {
     const { db } = await memoryDb('demo');
     const u = viewer(db, 1);

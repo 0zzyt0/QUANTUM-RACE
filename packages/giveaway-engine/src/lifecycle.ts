@@ -827,7 +827,8 @@ export function finalizeDraw(
 export type DrawCancelReason = 'beacon_unavailable' | 'publication_missed' | 'operator';
 
 export interface CancellationRecord {
-  schemaVersion: '1';
+  /** '2' since QR-051 (review D3); older records stay as they were written. */
+  schemaVersion: '1' | '2';
   kind: 'QR-DRAW-V1-CANCELLED';
   drawId: string;
   commitment: string;
@@ -839,7 +840,36 @@ export interface CancellationRecord {
   reason: DrawCancelReason;
   cancelledAtUnixMs: string;
   ticketPolicy: 'all-tickets-move-to-next-season';
+  /** v2: hash of the committed manifest (prize, dates, rules, policies). */
+  manifestHash?: string;
+  /** v2: published entry cutoff and the committed beacon round's release time. */
+  cutoffUnixMs?: string;
+  roundReleaseUnixMs?: string;
+  /**
+   * v2: fixed public sentence for the category. The owner's written note is
+   * private (audit only) and is never part of this record.
+   */
+  publicReason?: string;
+  /** v2: what the revealed seed does and does not show. */
+  limitations?: string;
 }
+
+/**
+ * Review D3: one fixed public sentence per category. "beacon_unavailable" says
+ * what happened from this app's point of view — an elapsed retry window — and
+ * never claims an independently verified outage of the beacon network.
+ */
+export const CANCELLATION_PUBLIC_REASON: Record<DrawCancelReason, string> = {
+  publication_missed:
+    'The commitment or the frozen entry list was not posted in chat in time, so the draw could not go ahead under the published rules.',
+  beacon_unavailable:
+    'This app could not obtain and verify the committed drand round within the published 24-hour retry window.',
+  operator:
+    'The organizer cancelled the draw before it was finalized; the written reason was recorded privately.',
+};
+
+export const CANCELLATION_LIMITATIONS =
+  'The revealed seed shows that the commitment was not changed. It does not prove why the draw was cancelled, that the beacon network was really unavailable, or that no other draw was abandoned; records are kept by the organizer.';
 
 /**
  * Cancel a season whose draw was committed, under the published failure
@@ -906,7 +936,7 @@ export function cancelDraw(
       }
       const snap = getSnapshot(t, input.seasonId);
       const record: CancellationRecord = {
-        schemaVersion: '1',
+        schemaVersion: '2',
         kind: 'QR-DRAW-V1-CANCELLED',
         drawId: c.drawId,
         commitment: c.commitment,
@@ -917,6 +947,11 @@ export function cancelDraw(
         reason: input.reason,
         cancelledAtUnixMs: String(Math.trunc(input.at)),
         ticketPolicy: 'all-tickets-move-to-next-season',
+        manifestHash: c.manifestHash,
+        cutoffUnixMs: String(c.cutoffUnixMs),
+        roundReleaseUnixMs: String(release),
+        publicReason: CANCELLATION_PUBLIC_REASON[input.reason],
+        limitations: CANCELLATION_LIMITATIONS,
       };
       const recordJson = canonicalJson(record);
       // Cancels the season and moves every ticket on (owner decision 2026-12-07).
@@ -943,6 +978,34 @@ export function cancelDraw(
 }
 
 /** The most recent public cancellation record, if any (for re-publishing). */
+/**
+ * Review D3: every cancellation ever recorded, newest first (not only the
+ * last one), each with its public record. The private note is not included.
+ */
+export function listCancellations(db: Db): Array<{
+  seasonId: number;
+  drawId: string;
+  recordJson: string;
+  reason: DrawCancelReason;
+  at: number;
+}> {
+  const rows = db.$client
+    .prepare(
+      "SELECT target_id AS id, payload_json AS p, created_at AS at FROM audit_logs WHERE action = 'draw.cancelled' ORDER BY id DESC",
+    )
+    .all() as Array<{ id: string; p: string; at: number }>;
+  return rows.map((row) => {
+    const p = JSON.parse(row.p) as { drawId: string; recordJson: string; reason: DrawCancelReason };
+    return {
+      seasonId: Number(row.id),
+      drawId: p.drawId,
+      recordJson: p.recordJson,
+      reason: p.reason,
+      at: row.at,
+    };
+  });
+}
+
 export function lastCancellation(
   db: Db,
 ): { seasonId: number; recordJson: string; reason: DrawCancelReason; at: number } | null {

@@ -10,6 +10,7 @@ import {
   BEACON_RETRY_WINDOW_MS,
   QUICKNET,
   cancelDraw,
+  listCancellations,
   CARRY_OVER_POLICY_V1,
   EARNING_SWITCH_POLICY_V1,
   UNCLAIMED_POLICY_V1,
@@ -306,6 +307,21 @@ describe('QR-007 failure policy (ADR-0005 v1)', () => {
       ticketPolicy: 'all-tickets-move-to-next-season',
       totalTickets: '35',
     });
+    // Review D3 (QR-051): v2 record with the manifest hash, the published
+    // times and a fixed public sentence; the owner's private note is never in it.
+    expect(rec).toMatchObject({
+      schemaVersion: '2',
+      manifestHash: c.manifestHash,
+      cutoffUnixMs: String(CUTOFF),
+      roundReleaseUnixMs: String(RELEASE),
+    });
+    expect(rec.publicReason).toMatch(/could not obtain and verify the committed drand round/);
+    expect(rec.publicReason).not.toMatch(/outage|unavailable network/i);
+    expect(rec.limitations).toMatch(/does not prove why/);
+    expect(st.lastCancellation!.recordJson).not.toContain('relays down');
+    const all = listCancellations(db);
+    expect(all).toHaveLength(1);
+    expect(all[0]).toMatchObject({ seasonId, drawId: c.drawId, reason: 'beacon_unavailable' });
     // Anyone can check the revealed seed against the published commitment.
     expect(createHash('sha256').update(Buffer.from(rec.seed, 'hex')).digest('hex')).toBe(
       c.commitment,

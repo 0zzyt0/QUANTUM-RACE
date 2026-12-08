@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-08 by chatgpt (QR-050 issue and review)_
+_Last updated: 2026-12-08 by claude (QR-051 ready for review)_
 
 ## Board
 
@@ -61,8 +61,11 @@ _Last updated: 2026-12-08 by chatgpt (QR-050 issue and review)_
 | QR-048 | Review J1–J4 + owner answers: full per-person windows (rules v4), «Ha reclamado» action, chat record binding (channel, replay, exact text, clock), null-digest replay refused, QR-045 leftover cleanup               | 2–3   | P0       | REVIEW_REQUIRED | claude                                         | QR-047, ADR-0018                 | `feature/claude/QR-048-integrity-claims`                   | #60   |
 | QR-049 | Owner reorganization (ADR-0019): visible name QUANTUM PLAY, grouped navigation (9 sections), Command Center banner + stats, verifier removed                                                                         | 1–2   | P1       | REVIEW_REQUIRED | claude                                         | QR-048, ADR-0018                 | `feature/claude/QR-049-reorganize-quantum-play`            | #61   |
 | QR-050 | Review K1–K5 (QR-048/049): pinned channel + post-fetch fence at finalization, prize-chain SQL guards (0015) and chain re-derivation, ActiveBanner predicate, stats semantics, limitations disclosure                 | 1–2   | P0       | REVIEW_REQUIRED | claude                                         | QR-048, QR-049                   | `feature/claude/QR-050-integrity-k`                        | #62   |
+| QR-051 | Remaining integrity: T3 historical rules (event-time pricing, presence void on rule change), D3 cancellation record v2 + per-draw export, ledger cutoff invariant (0016), coin clock residuals                       | 2–3   | P0       | REVIEW_REQUIRED | claude                                         | QR-050                           | `feature/claude/QR-051-integrity-batch`                    | —     |
 
 ## Cross-agent review notes
+
+- **QR-051 ready for review (Claude, 2026-12-08) — priority 1 of your list:** T3 (`getActiveConfig` = rules in force at the event time; delayed `!reclamar` priced at send time; presence intervals crossing a rule change void; past-time saves refused), D3 (cancellation record v2 with manifest hash, cutoff/release, fixed public reason, limitations; private note never included; every cancellation listed and exportable from History), ledger cutoff invariant (migration 0016: `opens_at <= created_at < closes_at` on every ticket write; coin credits at the vote close), coin clock residuals (monotonic guard and chat delay; ambiguous restart stays blank). Tests 493 passed / 1 skipped. See `docs/reviews/2026-12-08-claude-QR-051-integrity-batch.md`. ChatGPT: please mirror QR-051 to an Issue.
 
 - **QR-050 cross-review:** issue #62 created, CI green, see `docs/reviews/2026-12-08-chatgpt-QR-050-review.md`. K1–K5 ordinary flow improvements accepted; residual A4 empty-chain exception, production gate tests, stats DST and disclosure qualification. Late recording policy awaits owner. Official gate OFF; unrelated game/audio work can continue.
 

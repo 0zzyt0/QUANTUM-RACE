@@ -42,6 +42,7 @@ import {
   commitWithChatEvidence,
   committedRules,
   getChatPublications,
+  listCancellations,
   getCommitment,
   getPrizeClaim,
   getSnapshot,
@@ -755,6 +756,7 @@ function seasonsForHistory(db: Db) {
 }
 
 export function history(db: Db, now: number) {
+  const cancelledSeasons = new Set(listCancellations(db).map((c) => c.seasonId));
   return seasonsForHistory(db).map(({ id }) => {
     const s = getSeason(db, id);
     const r = getSimple(db, id);
@@ -776,7 +778,12 @@ export function history(db: Db, now: number) {
       totalTickets: totals?.totalDrawTickets ?? '0',
       winner: winner?.w ?? null,
       reserves: claim ? claim.candidates.slice(1).map((c) => c.name) : [],
-      recipient: claim?.status === 'delivered' ? (current?.name ?? null) : null,
+      recipient:
+        claim?.status === 'delivered' || claim?.status === 'claimed'
+          ? (current?.name ?? null)
+          : null,
+      // Review D3: a public cancellation record exists for this season.
+      cancellationRecord: cancelledSeasons.has(id),
       prizeStatus: (claim?.status ?? null) as
         'pending' | 'contacted' | 'claimed' | 'delivered' | 'forfeited' | null,
       template: r?.template ?? null,

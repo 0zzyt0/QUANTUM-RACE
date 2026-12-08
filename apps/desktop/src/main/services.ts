@@ -14,6 +14,7 @@ import {
   assertIntegrity,
   auditLogs,
   getActiveConfig,
+  getLatestConfig,
   getEnvironment,
   giftSubscriptionEvents,
   quantumTransactions,
@@ -475,7 +476,8 @@ export function diffRules(before: EconomyConfig, after: EconomyConfig): RuleChan
 }
 
 function parseProposedRules(db: Db, raw: unknown, now: number) {
-  const current = getActiveConfig(db, now);
+  // Review T3: a change is always relative to the LATEST saved version.
+  const current = getLatestConfig(db, now);
   const next = economyConfigSchema.parse({ ...(raw as object), version: current.version });
   return { current, next };
 }

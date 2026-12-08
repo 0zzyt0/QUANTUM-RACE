@@ -1,4 +1,4 @@
-import { COIN_SPIN_MS } from '@quantum-race/overlay-server';
+import { COIN_RESULT_MS, COIN_SPIN_MS } from '@quantum-race/overlay-server';
 import {
   app,
   BrowserWindow,
@@ -11,7 +11,11 @@ import {
   type IpcMainInvokeEvent,
 } from 'electron';
 import { removeLegacyPublicDrawsFiles } from './legacy-cleanup.js';
-import { getChatPublications, type SeedVault } from '@quantum-race/giveaway-engine';
+import {
+  getChatPublications,
+  listCancellations,
+  type SeedVault,
+} from '@quantum-race/giveaway-engine';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, statSync } from 'node:fs';
@@ -29,6 +33,7 @@ import {
 import {
   openDatabase,
   getActiveConfig,
+  getLatestConfig,
   getEarningControls,
   setEarningControl,
   type Db,
@@ -489,6 +494,11 @@ const handlers: { [M in IpcMethod]: Handler } = {
     }),
   'coin.info': () => coinInfo(db()),
   'coin.open': (p: { kind: 'qp' | 'tickets'; amount: number; seconds: number }) => {
+    // Coin clock review: also on the monotonic clock (a forward PC-clock jump
+    // cannot cut the previous presentation short).
+    if (appNow() < coinPresentingUntil) {
+      throw new DomainError('COIN_PRESENTING', 'previous coin presentation still on screen');
+    }
     const round = openCoin(db(), p.kind, p.amount, p.seconds, Date.now());
     chatBot.announce(coinAnnouncement(round, 'open'));
     pushCoinOverlay();
@@ -501,6 +511,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
   },
   'coin.cancel': (p: { id: string }) => {
     const round = cancelCoin(db(), p.id, Date.now());
+    markCoinEnded(round);
     chatBot.announce(coinAnnouncement(round, 'end'));
     pushCoinOverlay();
     return round;
@@ -621,6 +632,23 @@ const handlers: { [M in IpcMethod]: Handler } = {
     return { saved: true };
   },
   'giveaway.exportBanner': (p: { variant: 'overlay' | 'poster' }) => exportBannerPng(p.variant),
+  // Review D3: the public cancellation record of one draw (no private note).
+  'giveaway.exportCancellation': async (p: { seasonId: number }) => {
+    const rec = listCancellations(db()).find((c) => c.seasonId === p.seasonId);
+    if (!rec) throw new DomainError('NOT_FOUND', 'no cancellation record for this season');
+    const body = JSON.stringify(JSON.parse(rec.recordJson), null, 2) + '\n';
+    const opts: Electron.SaveDialogOptions = {
+      title: tr('gw.history.exportCancelTitle'),
+      defaultPath: `cancelacion-${rec.drawId}.json`,
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    };
+    const res = mainWindow
+      ? await dialog.showSaveDialog(mainWindow, opts)
+      : await dialog.showSaveDialog(opts);
+    if (res.canceled || !res.filePath) return { saved: false };
+    writeFileSync(res.filePath, body, 'utf8');
+    return { saved: true };
+  },
   'giveaway.closeEntries': (p: { seasonId: number }) => {
     if (simple.latestSimpleSeasonId(db()) !== p.seasonId) {
       throw new DomainError('INVALID_STATE_TRANSITION', 'not the current giveaway');
@@ -668,7 +696,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'tickets.standings': (p: { seasonId?: number }) => svc.getStandings(db(), p.seasonId),
   'tickets.adjust': (p: { userId: number; amount: number; reason: string }) =>
     svc.manualTicketAdjust(db(), p, Date.now()),
-  'config.get': () => getActiveConfig(db()),
+  'config.get': () => getLatestConfig(db()),
   // Reached only through dispatch(), after the native before → after dialog.
   'config.save': (p: { config: unknown; confirmedBaseVersion: number }) =>
     svc.applyRulesChange(db(), p.config, p.confirmedBaseVersion, Date.now()),
@@ -771,6 +799,22 @@ function expectedRenderer(): ExpectedRenderer {
 
 const queue = new SerialQueue();
 let coinTimer: ReturnType<typeof setInterval> | null = null;
+/**
+ * Coin clock review (QR-051): the app's own monotonic clock (wall clock at
+ * start + elapsed monotonic time). A change of the PC clock while the app runs
+ * can neither release the delayed chat announcement early nor allow a new round
+ * before the previous presentation has finished on OBS.
+ */
+const appBaseWall = Date.now();
+const appBaseMono = performance.now();
+const appNow = (): number => appBaseWall + (performance.now() - appBaseMono);
+/** End of the current coin presentation on the app clock (spin + result). */
+let coinPresentingUntil = 0;
+function markCoinEnded(round: { state: string; winner?: string | null }): void {
+  const onScreen =
+    round.state === 'settled' && round.winner ? COIN_SPIN_MS + COIN_RESULT_MS : COIN_RESULT_MS;
+  coinPresentingUntil = appNow() + onScreen;
+}
 /** A coin win waiting for the end of the OBS spin before going to chat (QR-042). */
 let coinChatPending: {
   db: object;
@@ -1298,6 +1342,7 @@ app.whenReady().then(async () => {
         if (!current) return;
         const now = Date.now();
         const ended = tickCoin(db(), now);
+        if (ended) markCoinEnded(ended);
         // Real rounds: tell chat the result (QR-034). A WIN is announced only
         // when the 10-second OBS spin has finished (QR-042); demo stays local.
         if (ended && current.environment === 'production') {
@@ -1308,7 +1353,7 @@ app.whenReady().then(async () => {
                   db: current,
                   roundId: ended.id,
                   scope,
-                  at: now + COIN_SPIN_MS,
+                  at: appNow() + COIN_SPIN_MS,
                   text: coinAnnouncement(ended, 'end'),
                 }
               : null; // no usable bot session now: nothing to announce later
@@ -1316,7 +1361,7 @@ app.whenReady().then(async () => {
             chatBot.announce(coinAnnouncement(ended, 'end'));
           }
         }
-        if (coinChatPending && now >= coinChatPending.at) {
+        if (coinChatPending && appNow() >= coinChatPending.at) {
           const p = coinChatPending;
           coinChatPending = null;
           // Same database, same stored round, same bot authorization: else dropped.

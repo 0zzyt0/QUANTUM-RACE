@@ -60,6 +60,75 @@ function fund(db: Db, n: number, qp: number) {
 }
 
 describe('QR-012 chat commands against the real database', () => {
+  it('QR-051 (ledger cutoff): only messages SENT before the cutoff change tickets, on every path', async () => {
+    const { JAN_OPEN } = await import('../helpers/db.js');
+    const { adjustTickets } = await import('@quantum-race/ticket-engine');
+    const { db } = await memoryDb();
+    const season = openDecemberSeason(db);
+    const id = fund(db, 1, 5000);
+    // Sent 1 ms before the cutoff, processed after it (season still OPEN, not locked): counts.
+    expect(say(db, 1, '!reclamar 1', 'edge', JAN_OPEN - 1, JAN_OPEN + 30_000)).toBe(
+      'chat.redeemed balance=1 count=1 who=@chatter1',
+    );
+    // Sent at the cutoff: refused, and no QP is spent.
+    expect(say(db, 1, '!reclamar 1', 'late', JAN_OPEN, JAN_OPEN + 30_000)).not.toMatch(
+      /^chat.redeemed/,
+    );
+    expect(getQpBalance(db, id).giveawayQp).toBe(4000);
+    // A manual correction after the cutoff is refused by the database as well.
+    expect(() =>
+      adjustTickets(db, {
+        eventId: 'adj-late',
+        userId: id,
+        seasonId: season.id,
+        amount: 2,
+        reason: 'late correction',
+        actor: 'owner',
+        at: JAN_OPEN,
+      }),
+    ).toThrow(/entry window/);
+    // …and by the database itself, whatever path writes (migration 0016).
+    expect(() =>
+      db.$client
+        .prepare(
+          "INSERT INTO ticket_transactions (event_id, user_id, season_id, amount, source, actor, created_at) VALUES ('raw-late', ?, ?, 1, 'admin_adjustment', 'x', ?)",
+        )
+        .run(id, season.id, JAN_OPEN),
+    ).toThrow(/only inside the season entry window/);
+    expect(getTicketBalance(db, id, season.id).tickets).toBe(1);
+  });
+
+  it('QR-051 (T3): a delayed !reclamar is priced with the rules of its send time', async () => {
+    const { saveConfig, getActiveConfig, getLatestConfig } = await import('@quantum-race/database');
+    const { db } = await memoryDb();
+    const season = openDecemberSeason(db);
+    const id = fund(db, 1, 6000);
+    const c = getActiveConfig(db, T0);
+    // The price changes to 2000 QP per ticket one minute after the message was sent.
+    saveConfig(
+      db,
+      { ...c, tickets: { ...c.tickets, giveawayQpPerTicket: 2000 } },
+      'owner',
+      T0 + 60_000,
+    );
+    expect(getLatestConfig(db).tickets.giveawayQpPerTicket).toBe(2000);
+    // Sent at T0 (old price), processed after the change: 3 tickets cost 3000 QP.
+    expect(say(db, 1, '!reclamar 3', 'late', T0, T0 + 120_000)).toBe(
+      'chat.redeemed balance=3 count=3 who=@chatter1',
+    );
+    expect(getQpBalance(db, id).giveawayQp).toBe(3000);
+    // A message sent after the change pays the new price.
+    expect(say(db, 1, '!reclamar 1', 'new', T0 + 120_000)).toBe(
+      'chat.redeemed balance=4 count=1 who=@chatter1',
+    );
+    expect(getQpBalance(db, id).giveawayQp).toBe(1000);
+    expect(getTicketBalance(db, id, season.id).tickets).toBe(4);
+    // Saving a new version "in the past" (clock behind the latest) is refused.
+    expect(() =>
+      saveConfig(db, { ...c, tickets: { ...c.tickets, giveawayQpPerTicket: 500 } }, 'owner', T0),
+    ).toThrow(/clock is behind/);
+  });
+
   it('!reclamar is idempotent on the chat message id', async () => {
     const { db } = await memoryDb();
     const season = openDecemberSeason(db);
