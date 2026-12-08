@@ -524,6 +524,106 @@ describe('owner 2026-12-08: no «Transparencia» — failures surface on the pan
     expect(() => assertChatRecord(db, s.id)).toThrow(/posted text does not match/);
   });
 
+  it('QR-051 (K1): the production gate re-checks channel and clock after the beacon fetch', async () => {
+    const svc = await import('../../apps/desktop/src/main/services');
+    const { default: beacons } = await import('../fixtures/quicknet-beacons.json');
+    const real = beacons.rounds.find((r) => BigInt(r.round) === ROUND)!;
+    const ready = async () => {
+      const { db } = await memoryDb('production');
+      const s = open(db);
+      entries(db, s.id, [2, 1], NOW + 1000);
+      const clock = { t: NOW + 2000 };
+      let n = 0;
+      const d: AutopilotDeps = {
+        ...deps(db, clock),
+        chatScope: () => 'bot-scope',
+        publish: async (_text, intent) =>
+          intent.stillValid(db)
+            ? { ok: true, ref: `twitch-chat:42:message-${++n}`, at: clock.t }
+            : { ok: false, reason: 'stale' },
+      };
+      await autopilotStep(d);
+      clock.t = CUTOFF + 1000;
+      await autopilotStep(d);
+      expect(getSeason(db, s.id).state).toBe('DRAW_COMMITTED');
+      return { db, id: s.id };
+    };
+    const fetchThen = (during: () => void) => async () => {
+      during();
+      return {
+        ok: true,
+        json: async () => ({
+          round: real.round,
+          randomness: real.randomness,
+          signature: real.signature,
+        }),
+      };
+    };
+    const AFTER_RELEASE = RELEASE + 5_000;
+    // 1. The real constant stays off: refused before anything.
+    {
+      const { db, id } = await ready();
+      await expect(
+        svc.giveawayOps.finalize(
+          db,
+          vault,
+          id,
+          () => AFTER_RELEASE,
+          () => '42',
+        ),
+      ).rejects.toThrow(/not approved/);
+    }
+    // 2. Broadcaster disconnected (or another channel) while the beacon was fetched.
+    {
+      const { db, id } = await ready();
+      let channel: string | null = '42';
+      await expect(
+        svc.giveawayOps.finalize(
+          db,
+          vault,
+          id,
+          () => AFTER_RELEASE,
+          () => channel,
+          fetchThen(() => (channel = '99')),
+          true,
+        ),
+      ).rejects.toThrow(/broadcaster/);
+      expect(getSeason(db, id).state).toBe('DRAW_COMMITTED'); // nothing stored
+    }
+    // 3. The PC clock went back behind the posts during the fetch.
+    {
+      const { db, id } = await ready();
+      const clock = { t: AFTER_RELEASE };
+      await expect(
+        svc.giveawayOps.finalize(
+          db,
+          vault,
+          id,
+          () => clock.t,
+          () => '42',
+          fetchThen(() => (clock.t = CUTOFF)),
+          true,
+        ),
+      ).rejects.toThrow(/clock is behind/);
+      expect(getSeason(db, id).state).toBe('DRAW_COMMITTED');
+    }
+    // 4. Positive control: same channel, sane clock → finalized once.
+    {
+      const { db, id } = await ready();
+      const st = await svc.giveawayOps.finalize(
+        db,
+        vault,
+        id,
+        () => AFTER_RELEASE,
+        () => '42',
+        fetchThen(() => undefined),
+        true,
+      );
+      expect(st.result).not.toBeNull();
+      expect(getSeason(db, id).state).toBe('DRAW_FINALIZED');
+    }
+  });
+
   it('S3: a message prepared for one draw is never sent once that draw is no longer current', async () => {
     const { db } = await memoryDb('production');
     const s = open(db);

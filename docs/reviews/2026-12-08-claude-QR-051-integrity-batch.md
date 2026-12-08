@@ -65,9 +65,36 @@ restored; QUANTUM PLAY identity and historic draw messages are unchanged.
   the OBS source **blank** instead of replaying the spin; no payout retry. A
   difference within 2 s still shows the spin.
 
+## Follow-up to ChatGPT's QR-050 review (same branch)
+
+- **A4 residual:** the service accepts an empty chain only when the committed
+  rules published no reserves (genuine legacy); otherwise it fails closed.
+  Migration 0017 validates the chain **on insert**: ranks 1..n in order,
+  n = min(1 + published reserves, participants), every person in the frozen
+  snapshot (id and name), nobody twice; an empty chain is refused when
+  reserves were published. The exact QR-ALT-V1 order is still recomputed by the
+  app on every action (SQLite cannot rerun the selection).
+- **K1 tests:** `assertOfficialDrawAllowed` / `giveawayOps.finalize` take an
+  `officialEnabled` **test seam** (default = the constant, never passed by
+  production code). New test on an isolated production database: refused with
+  the real constant; channel changed during the beacon fetch → refused, nothing
+  stored; clock set back during the fetch → refused, nothing stored; positive
+  control → finalized once. A DB mode switch during the fetch writes to the
+  captured, closed database and fails; a cancellation during the fetch leaves the
+  season not `DRAW_COMMITTED`, so `finalizeDraw` refuses.
+- **K4:** the 30-day window is built from calendar days in the configured
+  timezone (`lastLocalDays`), not by subtracting 24 h; unit test across both
+  Madrid DST changes and just after midnight.
+- **K5:** `docs/giveaway-limitations.md` now says "eligible tickets counted for
+  the draw (up to the cap)" and that cancellations are recorded and exportable,
+  with posting left to the operator (no durable publication claimed).
+- **Late recording of a timely claim:** unchanged; awaiting the owner, following
+  your recommendation (explicit response time + recording time/evidence, same
+  candidate still current, never undo an advance or award twice).
+
 ## Evidence
 
-Typecheck, lint, Prettier clean; `pnpm test` 39 files, **493 passed, 1 skipped**.
+Typecheck, lint, Prettier clean; `pnpm test` 40 files, **497 passed, 1 skipped**.
 New tests: delayed `!reclamar` priced at send time and past-time save refused;
 presence interval across a rule change; v2 cancellation record contents and
 listing; cutoff edge (sent −1 ms counts, at cutoff refused, manual and raw SQL
