@@ -104,7 +104,9 @@ export function saveConfig(
     // (clock behind the latest version) would rewrite history, so it is refused.
     const last = t.select().from(rewardRules).orderBy(desc(rewardRules.version)).limit(1).get();
     // The defaults seeded on first use carry no decision, so they do not count.
-    if (last && last.createdBy !== 'system' && at < last.createdAt) {
+    // QR-051 review: strictly later — two versions at the same millisecond would
+    // make "the rules in force at t" ambiguous.
+    if (last && last.createdBy !== 'system' && at <= last.createdAt) {
       throw new DomainError('INVALID_ARGUMENT', 'the clock is behind the latest rules version');
     }
     const config = economyConfigSchema.parse({ ...next, version: current.version + 1 });

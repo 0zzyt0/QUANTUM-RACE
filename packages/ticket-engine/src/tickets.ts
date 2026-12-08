@@ -14,6 +14,7 @@ import {
   quizResults,
   users,
   writeAudit,
+  auditLogs,
   requireReason,
   assertEarningEnabled,
   earningEnabledAt,
@@ -718,8 +719,96 @@ export function carryOverInto(
         at,
       });
     }
+    // Deferred carry (QR-051 review): a season cancelled while `prev` was past
+    // its own cutoff could not credit `prev`; its tickets move here, in full,
+    // once (reference `season:<cancelled id>`, deterministic ids).
+    const deferred = deferredFrom(t, prev.id);
+    if (deferred !== null) {
+      const owedRows = t
+        .select({ userId: ticketBalances.userId, tickets: ticketBalances.tickets })
+        .from(ticketBalances)
+        .where(and(eq(ticketBalances.seasonId, deferred), sql`${ticketBalances.tickets} > 0`))
+        .all();
+      let dv = 0;
+      let dt = 0;
+      // What already reached the skipped season from it (its surplus carried at
+      // that season's opening) is not owed twice.
+      const reachedSkipped = new Map<number, number>();
+      for (const r of t
+        .select({
+          userId: ticketTransactions.userId,
+          total: sql<number>`SUM(${ticketTransactions.amount})`,
+        })
+        .from(ticketTransactions)
+        .where(
+          and(
+            eq(ticketTransactions.seasonId, prev.id),
+            eq(ticketTransactions.source, 'carry_over'),
+            eq(ticketTransactions.reference, `season:${deferred}`),
+          ),
+        )
+        .groupBy(ticketTransactions.userId)
+        .all()) {
+        reachedSkipped.set(r.userId, r.total);
+      }
+      for (const b of owedRows) {
+        const eventId = `carry:${deferred}:${b.userId}:deferred`;
+        if (ticketEventExists(t, [eventId])) continue; // already moved here
+        const amount = b.tickets - (reachedSkipped.get(b.userId) ?? 0);
+        if (amount <= 0) continue;
+        writeTickets(t, {
+          eventId,
+          userId: b.userId,
+          seasonId,
+          amount,
+          source: 'carry_over',
+          reference: `season:${deferred}`,
+          actor: 'system',
+          at,
+        });
+        dv++;
+        dt += amount;
+      }
+      if (dv > 0) {
+        writeAudit(t, {
+          action: 'season.carry_over',
+          actor: 'system',
+          targetType: 'season',
+          targetId: String(seasonId),
+          payload: {
+            fromSeasonId: deferred,
+            cancelled: true,
+            deferred: true,
+            viewers: dv,
+            tickets: dt,
+          },
+          at,
+        });
+      }
+      viewers += dv;
+      tickets += dt;
+    }
     return { fromSeasonId: prev.id, viewers, tickets };
   });
+}
+
+/**
+ * The cancelled season whose tickets were deferred past `skippedSeasonId`
+ * (audit `tickets.carry_deferred`), if any.
+ */
+function deferredFrom(db: Db, skippedSeasonId: number): number | null {
+  // Drizzle query (the raw client is not available on a transaction handle).
+  const rows = db
+    .select({ p: auditLogs.payloadJson })
+    .from(auditLogs)
+    .where(eq(auditLogs.action, 'tickets.carry_deferred'))
+    .orderBy(auditLogs.id)
+    .all();
+  for (const r of rows) {
+    const p = JSON.parse(r.p) as { fromSeasonId: number; skippedSeasonId: number };
+    if (p.skippedSeasonId === skippedSeasonId) return p.fromSeasonId;
+  }
+  return null;
 }
 
 /** Open a season and, in the same transaction, carry over what its predecessor owes. */
@@ -752,7 +841,7 @@ export function cancelSeasonKeepingTickets(
     const t = tx as unknown as Db;
     const season = cancelSeason(t, seasonId, actor, reason, at);
     const next = successorOf(t, getSeason(t, seasonId));
-    if (!next) return { season, carried: null };
+    if (!next) return { season, carried: null, deferred: false };
     const nextPrev = predecessorOf(t, next);
     if (next.state !== 'OPEN' || nextPrev?.id !== seasonId) {
       throw new DomainError(
@@ -760,7 +849,23 @@ export function cancelSeasonKeepingTickets(
         'a later season has already closed its entries: these tickets cannot be moved automatically',
       );
     }
-    return { season, carried: carryOverInto(db, next.id, at) };
+    // QR-051 review: the next season is still OPEN but its own entry window is
+    // over, so nothing may be credited to it any more (migration 0016). Never
+    // deadlock and never backdate: the cancellation goes ahead and the tickets
+    // wait, untouched, for the season AFTER it, which picks them up when it
+    // opens (carryOverInto, deferred carry). Audited.
+    if (at >= next.closesAt) {
+      writeAudit(t, {
+        action: 'tickets.carry_deferred',
+        actor,
+        targetType: 'season',
+        targetId: String(seasonId),
+        payload: { fromSeasonId: seasonId, skippedSeasonId: next.id },
+        at,
+      });
+      return { season, carried: null, deferred: true };
+    }
+    return { season, carried: carryOverInto(db, next.id, at), deferred: false };
   });
 }
 
