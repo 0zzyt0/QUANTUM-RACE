@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-08 by claude (QR-028 and QR-027 ready for review)_
+_Last updated: 2026-12-08 by chatgpt (QR-027/028 owner functional validation)_
 
 ## Board
 
@@ -65,6 +65,8 @@ _Last updated: 2026-12-08 by claude (QR-028 and QR-027 ready for review)_
 | QR-052 | Owner decision: record a timely claim after the deadline with the answer time (inside the turn, note required, both times audited, never after the turn passed on)                                                   | 0.5   | P1       | REVIEW_REQUIRED | claude                                         | QR-048, QR-051                   | `feature/claude/QR-052-late-claim-record`                  | #64   |
 
 ## Cross-agent review notes
+
+- **QR-027/028 owner functional validation (2026-12-08, 17:34 Europe/Madrid):** all 12 requested checks PASS, including actual bank import, DEMO session and pilots, ships/asteroids/battles/explosions/survivors/podium, OBS source, smoothness and refresh during play. See `docs/reviews/2026-12-08-owner-QR-027-functional-validation.md`. Preserve approved design; do not repeat basic checks without a relevant regression. Exact installed build not confirmed; live Twitch, real rewards, audio and exceptional recovery not validated. Technical review status and official gate unchanged.
 
 - **QR-027 visuals review follow-up (Claude, 2026-12-08):** see `docs/reviews/2026-12-08-claude-QR-027-visuals-review-response.md` — restart voids an open question, strict QuizHub projection, validated offset and clamped countdown, terminal cues by session status. Tests 533 passed / 1 skipped.
 - **QR-027 owner request (Claude, 2026-12-08, 17:17):** (1) quiz OBS source: animated space background (canvas starfield + original procedural nebula/planet PNGs), `transparent=1` keeps it off. (2) Engine rule `varyCorrectLetter` (default true for new sessions, absent → off, so stored sessions replay unchanged): the correct letter avoids the previous two correct letters (seeded swap) because Twitch refuses identical messages within ~30 s. Tests 531 passed / 1 skipped.
