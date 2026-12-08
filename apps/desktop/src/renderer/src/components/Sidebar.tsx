@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { ChevronsLeft, ChevronsRight } from 'lucide-react';
-import { NAV } from '../nav';
+import { NAV_GROUPS } from '../nav';
 import { useUi } from '../lib/store';
 import { Logo } from './Logo';
 
@@ -25,36 +25,52 @@ export function Sidebar() {
       </div>
 
       <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-2" aria-label="main">
-        {NAV.map(({ route: r, icon: Icon, phase }) => {
-          const active = r === route;
-          return (
-            <button
-              key={r}
-              type="button"
-              onClick={() => go(r)}
-              title={collapsed ? t(`nav.${r}`) : undefined}
-              aria-current={active ? 'page' : undefined}
-              className={`qr-nav group relative mb-0.5 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13.5px] transition-colors ${
-                active ? 'bg-cyan/12 text-ink' : 'text-ink-dim hover:bg-cyan/6 hover:text-ink'
-              }`}
-            >
-              {active && (
-                <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-cyan shadow-[0_0_12px_#00D9FF]" />
-              )}
-              <Icon size={18} className={active ? 'text-cyan' : phase ? 'text-ink-faint' : ''} />
-              {!collapsed && (
-                <>
-                  <span className={`truncate ${phase ? 'opacity-70' : ''}`}>{t(`nav.${r}`)}</span>
-                  {phase && (
-                    <span className="qr-num ml-auto rounded border border-ink-faint/40 px-1.5 text-[10px] text-ink-faint">
-                      F{phase}
-                    </span>
+        {NAV_GROUPS.map(({ group, items }) => (
+          <div key={group} className="mb-2">
+            {collapsed ? (
+              <div className="mx-3 my-2 border-t border-cyan/10" />
+            ) : (
+              <div className="px-3 pb-1 pt-2 text-[10.5px] uppercase tracking-[0.16em] text-ink-faint">
+                {t(`nav.groups.${group}`)}
+              </div>
+            )}
+            {items.map(({ route: r, icon: Icon, phase }) => {
+              const active = r === route;
+              return (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => go(r)}
+                  title={collapsed ? t(`nav.${r}`) : undefined}
+                  aria-current={active ? 'page' : undefined}
+                  className={`qr-nav group relative mb-0.5 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13.5px] transition-colors ${
+                    active ? 'bg-cyan/12 text-ink' : 'text-ink-dim hover:bg-cyan/6 hover:text-ink'
+                  }`}
+                >
+                  {active && (
+                    <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-cyan shadow-[0_0_12px_#00D9FF]" />
                   )}
-                </>
-              )}
-            </button>
-          );
-        })}
+                  <Icon
+                    size={18}
+                    className={active ? 'text-cyan' : phase ? 'text-ink-faint' : ''}
+                  />
+                  {!collapsed && (
+                    <>
+                      <span className={`truncate ${phase ? 'opacity-70' : ''}`}>
+                        {t(`nav.${r}`)}
+                      </span>
+                      {phase && (
+                        <span className="qr-num ml-auto rounded border border-ink-faint/40 px-1.5 text-[10px] text-ink-faint">
+                          F{phase}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
       <div className="border-t border-cyan/10 p-2">

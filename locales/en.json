@@ -1,7 +1,7 @@
 {
   "app": {
-    "title": "QUANTUM RACE",
-    "subtitle": "Escape the Solar Storm",
+    "title": "QUANTUM PLAY",
+    "subtitle": "Watch. Earn. Survive. Win.",
     "slogan": "Watch. Earn. Survive. Win.",
     "version": "Version {{version}}",
     "demoBanner": "DEMO MODE — isolated database. Nothing you do here affects official giveaways.",
@@ -11,28 +11,41 @@
   },
   "nav": {
     "commandCenter": "Command Center",
-    "twitch": "Twitch Connection",
-    "viewers": "Viewer Database",
-    "quantumPoints": "Quantum Points",
-    "tickets": "Ticket Manager",
-    "subRewards": "Subscription Rewards",
-    "giftRewards": "Gift Subscription Rewards",
-    "quiz": "STAR CITIZEN QUIZ!",
     "giveaway": "Monthly Giveaway",
-    "raceDirector": "Race Director",
-    "hangar": "Ship Hangar",
-    "prizes": "Prize Manager",
-    "leaderboards": "Leaderboards",
-    "overlays": "OBS Overlays",
-    "nova": "NOVA AI Integration",
-    "fairness": "Fairness Verification",
-    "statistics": "Statistics & Analytics",
-    "audit": "Audit Logs",
-    "backup": "Backup & Restore",
-    "settings": "Settings",
+    "coin": "Heads or Tails",
+    "race": "Quantum Race",
+    "quiz": "Star Citizen QUIZ!",
+    "pilots": "Pilots",
+    "subRewards": "Sub Rewards",
+    "settings": "Settings & Connections",
+    "backup": "Backups & Audit",
     "collapse": "Collapse menu",
     "expand": "Expand menu",
-    "coin": "Heads or Tails"
+    "groups": {
+      "home": "Home",
+      "giveaway": "Giveaway",
+      "games": "Games",
+      "community": "Community",
+      "system": "System"
+    }
+  },
+  "tabs": {
+    "viewers": "Viewers",
+    "leaderboards": "Leaderboards",
+    "hangar": "Ship Hangar",
+    "general": "General & rules",
+    "twitch": "Twitch",
+    "overlays": "OBS overlays",
+    "nova": "NOVA AI",
+    "backup": "Backups",
+    "audit": "Audit log"
+  },
+  "backupHub": {
+    "title": "Backups",
+    "subtitle": "A backup is the whole database in a single file.",
+    "automatic": "The app makes an automatic backup before every database update.",
+    "includesAudit": "Every backup includes the audit log: no need to save it separately.",
+    "manualSoon": "Making and restoring backups by hand from here: in development (phase 8)."
   },
   "status": {
     "twitchOffline": "Twitch: not connected",
@@ -99,7 +112,7 @@
     "quizPlace": "#{{position}} · +{{tickets}} tickets",
     "empty": "No data yet",
     "chartTitle": "Giveaway QP distributed per day",
-    "chartSubtitle": "Last 14 days · {{tz}} time",
+    "chartSubtitle": "Last 30 days · {{tz}} time",
     "chartTable": "Show as table",
     "health": "System health",
     "healthDb": "Database",
@@ -123,7 +136,14 @@
       "counting": "{{n}} in chat",
       "offline": "Not live",
       "error": "Twitch not responding: interval not rewarded"
-    }
+    },
+    "bannerTitle": "Active giveaway announcement",
+    "bannerNone": "No giveaway is active.",
+    "bannerGo": "Go to Monthly Giveaway",
+    "stats": "Statistics",
+    "statsSubtitle": "Last month",
+    "ticketsChart": "Tickets redeemed per day",
+    "ticketsUnit": "tickets"
   },
   "demo": {
     "title": "Demo simulator",
@@ -365,7 +385,7 @@
   "giveaway": {
     "title": "Monthly giveaway",
     "intro": "Verifiable protocol QR-DRAW-V1 (ADR-0005), approved by the owner on 2026-12-01. Every step is final and audited.",
-    "noSeason": "No season yet. Create one in the Ticket Manager.",
+    "noSeason": "No season yet. Create one in «Monthly Giveaway › Tickets».",
     "step1": "1 · Commitment",
     "step1Help": "Generate the secret seed and publish its fingerprint before entries close.",
     "precommit": "Generate commitment",
@@ -421,7 +441,7 @@
     "cancelledTitle": "Draw cancelled · {{drawId}}",
     "cancelledHelp": "Cancelled on {{at}}. Publish this record in chat and on Discord: anyone can check that the seed matches the commitment (SHA-256). Tickets move to the next season.",
     "cancelledRecord": "Cancellation record (JSON)",
-    "cancelledChat": "QUANTUM RACE · {{drawId}} CANCELLED ({{reason}}) · revealed seed: {{seed}} · SHA-256 commitment: {{commitment}} · your tickets move to the next season",
+    "cancelledChat": "QUANTUM PLAY · {{drawId}} CANCELLED ({{reason}}) · revealed seed: {{seed}} · SHA-256 commitment: {{commitment}} · your tickets move to the next season",
     "cancelReason": {
       "beacon_unavailable": "beacon unavailable for 24 h",
       "publication_missed": "publication not confirmed in time",
@@ -475,7 +495,7 @@
     }
   },
   "race": {
-    "title": "Race Director",
+    "title": "Quantum Race",
     "subtitle": "Escape the Solar Storm — animation of the already-decided weighted draw",
     "disclaimer": "The race is an animation of the official result, computed before it starts by the weighted, verifiable draw. Ships do not really compete: restarting, pausing or replaying never changes the winner.",
     "kind": {
@@ -657,7 +677,7 @@
     "status": "Status",
     "test": "Test voice",
     "silence": "Silence",
-    "testLine": "QUANTUM RACE voice test. Pilots, stand by.",
+    "testLine": "QUANTUM PLAY voice test. Pilots, stand by.",
     "connection": {
       "online": "Connected",
       "offline": "NOVA not responding",
@@ -911,7 +931,9 @@
     "tabs": {
       "giveaway": "Giveaway",
       "calendar": "Calendar",
-      "history": "History"
+      "history": "History",
+      "quantumPoints": "Quantum Points",
+      "tickets": "Tickets"
     },
     "openGiveaway": "Open giveaway",
     "now": "right now",
@@ -963,7 +985,7 @@
       "helpWaitLaunch": "Ready. «LAUNCH GIVEAWAY» unlocks at {{at}}."
     },
     "note": {
-      "waiting_bot": "Waiting for 0zzy_bot: connect it in «Twitch connection» to post in chat. Retried automatically.",
+      "waiting_bot": "Waiting for 0zzy_bot: connect it in «Settings & Connections › Twitch» to post in chat. Retried automatically.",
       "publish_failed": "Twitch did not accept the bot's message ({{detail}}). Retried automatically.",
       "commitment_late": "The giveaway could not be registered in chat before closing, so it cannot be drawn. Cancel it with the button shown on the panel; tickets move to next month.",
       "too_late": "The app was closed too long and the giveaway can no longer be prepared in time. Cancel it with the button shown on the panel; tickets move to next month.",
@@ -992,7 +1014,7 @@
       "addLogo": "Add logo",
       "changeLogo": "Change logo",
       "removeLogo": "Remove logo",
-      "where": "The OBS URL is in «OBS overlays» → «Monthly giveaway announcement» (1920 × 1080).",
+      "where": "The OBS URL is in «Settings & Connections › OBS overlays» → «Monthly giveaway announcement» (1920 × 1080).",
       "edit": "Customise the announcement",
       "save": "Save design",
       "saved": "Announcement updated",
@@ -1104,7 +1126,7 @@
       "showTickets": "Total tickets",
       "showInstructions": "How to take part",
       "showLogo": "Channel logo",
-      "showBranding": "QUANTUM RACE branding"
+      "showBranding": "QUANTUM PLAY branding"
     },
     "fonts": {
       "orbitron": "Orbitron",

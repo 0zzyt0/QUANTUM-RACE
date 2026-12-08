@@ -1,27 +1,19 @@
 import { create } from 'zustand';
 
+/**
+ * QR-049 (owner 2026-12-08): nine sections in five groups. Merged modules are
+ * tabs inside their section (see `nav.ts`).
+ */
 export type Route =
   | 'commandCenter'
-  | 'twitch'
-  | 'viewers'
-  | 'quantumPoints'
-  | 'tickets'
-  | 'subRewards'
-  | 'giftRewards'
-  | 'coin'
-  | 'quiz'
   | 'giveaway'
-  | 'raceDirector'
-  | 'hangar'
-  | 'prizes'
-  | 'leaderboards'
-  | 'overlays'
-  | 'nova'
-  | 'fairness'
-  | 'statistics'
-  | 'audit'
-  | 'backup'
-  | 'settings';
+  | 'coin'
+  | 'race'
+  | 'quiz'
+  | 'pilots'
+  | 'subRewards'
+  | 'settings'
+  | 'backup';
 
 export type Motion = 'full' | 'reduced';
 
@@ -33,13 +25,16 @@ interface Toast {
 
 interface UiState {
   route: Route;
+  /** Selected inner tab per section (kept while switching sections). */
+  tabs: Partial<Record<Route, string>>;
   collapsed: boolean;
   motion: Motion;
   mode: 'production' | 'demo';
   version: string;
   refreshKey: number;
   toasts: Toast[];
-  go(route: Route): void;
+  go(route: Route, tab?: string): void;
+  setTab(route: Route, tab: string): void;
   toggleCollapsed(): void;
   setMotion(m: Motion): void;
   setMode(m: 'production' | 'demo'): void;
@@ -61,13 +56,15 @@ let toastId = 0;
 
 export const useUi = create<UiState>((set) => ({
   route: 'commandCenter',
+  tabs: {},
   collapsed: false,
   motion: savedMotion(),
   mode: 'production',
   version: '',
   refreshKey: 0,
   toasts: [],
-  go: (route) => set({ route }),
+  go: (route, tab) => set((s) => ({ route, tabs: tab ? { ...s.tabs, [route]: tab } : s.tabs })),
+  setTab: (route, tab) => set((s) => ({ tabs: { ...s.tabs, [route]: tab } })),
   toggleCollapsed: () => set((s) => ({ collapsed: !s.collapsed })),
   setMotion: (motion) => {
     try {

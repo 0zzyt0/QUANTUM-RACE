@@ -184,18 +184,34 @@ export function getDashboard(db: Db, now: number): DashboardDto {
     .limit(6)
     .all();
 
-  // Giveaway QP credited per local day, last 14 days.
-  const since = now - 14 * 86_400_000;
+  // Giveaway QP credited per local day, last 30 days (QR-049: «el último mes»).
+  const DAYS = 30;
+  const since = now - DAYS * 86_400_000;
   const credits = c
     .prepare(
       "SELECT amount, created_at AS at FROM quantum_transactions WHERE kind = 'giveaway' AND amount > 0 AND created_at >= ?",
     )
     .all(since) as Array<{ amount: number; at: number }>;
   const byDay = new Map<string, number>();
-  for (let i = 13; i >= 0; i--) byDay.set(localDayKey(now - i * 86_400_000, config.timezone), 0);
+  const ticketByDay = new Map<string, number>();
+  for (let i = DAYS - 1; i >= 0; i--) {
+    const k = localDayKey(now - i * 86_400_000, config.timezone);
+    byDay.set(k, 0);
+    ticketByDay.set(k, 0);
+  }
   for (const r of credits) {
     const k = localDayKey(r.at, config.timezone);
     if (byDay.has(k)) byDay.set(k, (byDay.get(k) ?? 0) + r.amount);
+  }
+  // Tickets received per local day (redemption, QUIZ!, coin, adjustments).
+  const ticketCredits = c
+    .prepare(
+      'SELECT amount, created_at AS at FROM ticket_transactions WHERE amount > 0 AND created_at >= ?',
+    )
+    .all(since) as Array<{ amount: number; at: number }>;
+  for (const r of ticketCredits) {
+    const k = localDayKey(r.at, config.timezone);
+    if (ticketByDay.has(k)) ticketByDay.set(k, (ticketByDay.get(k) ?? 0) + r.amount);
   }
 
   let database: 'ok' | 'error' = 'ok';
@@ -228,6 +244,7 @@ export function getDashboard(db: Db, now: number): DashboardDto {
     latestGifts,
     latestQuiz,
     dailyGiveawayQp: [...byDay.entries()].map(([day, qp]) => ({ day, qp })),
+    dailyTickets: [...ticketByDay.entries()].map(([day, tickets]) => ({ day, tickets })),
     health: {
       database,
       auditChain: verifyAuditChain(db).ok ? 'ok' : 'broken',

@@ -5,24 +5,19 @@ import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { Toasts } from './components/Toasts';
 import { CommandCenter } from './pages/CommandCenter';
-import { Viewers } from './pages/Viewers';
-import { QuantumPoints } from './pages/QuantumPoints';
-import { Tickets } from './pages/Tickets';
-import { Audit } from './pages/Audit';
-import { Settings } from './pages/Settings';
 import { SimpleGiveaway } from './pages/SimpleGiveaway';
-import { Overlays } from './pages/Overlays';
-import { Nova } from './pages/Nova';
-import { Twitch } from './pages/Twitch';
 import { CoinGame } from './pages/CoinGame';
 import { Placeholder } from './pages/Placeholder';
-import { NAV } from './nav';
+import { Pilots } from './pages/sections/Pilots';
+import { SubRewards } from './pages/sections/SubRewards';
+import { SettingsHub } from './pages/sections/SettingsHub';
+import { BackupAudit } from './pages/sections/BackupAudit';
 import { useUi, type Route } from './lib/store';
 import { api } from './lib/api';
 import type { AppInfo } from '../../shared/ipc';
 import { syncLanguageToMain, type Language } from './i18n';
 
-// Three.js is only loaded when the Race Director is opened.
+// Three.js is only loaded when «Quantum Race» (the race game) is opened.
 const RaceDirector = lazy(() =>
   import('./pages/RaceDirector').then((m) => ({ default: m.RaceDirector })),
 );
@@ -31,34 +26,26 @@ function Page({ route }: { route: Route }) {
   switch (route) {
     case 'commandCenter':
       return <CommandCenter />;
-    case 'coin':
-      return <CoinGame />;
-    case 'twitch':
-      return <Twitch />;
-    case 'viewers':
-      return <Viewers />;
-    case 'quantumPoints':
-      return <QuantumPoints />;
-    case 'tickets':
-      return <Tickets />;
-    case 'audit':
-      return <Audit />;
-    case 'settings':
-      return <Settings />;
     case 'giveaway':
       return <SimpleGiveaway />;
-    case 'overlays':
-      return <Overlays />;
-    case 'nova':
-      return <Nova />;
-    case 'raceDirector':
+    case 'coin':
+      return <CoinGame />;
+    case 'race':
       return (
         <Suspense fallback={null}>
           <RaceDirector />
         </Suspense>
       );
-    default:
-      return <Placeholder route={route} phase={NAV.find((n) => n.route === route)?.phase ?? 9} />;
+    case 'quiz':
+      return <Placeholder titleKey="nav.quiz" phase={7} />;
+    case 'pilots':
+      return <Pilots />;
+    case 'subRewards':
+      return <SubRewards />;
+    case 'settings':
+      return <SettingsHub />;
+    case 'backup':
+      return <BackupAudit />;
   }
 }
 

@@ -350,6 +350,7 @@ export interface DashboardDto {
   latestGifts: Array<{ displayName: string | null; quantity: number; at: number }>;
   latestQuiz: Array<{ displayName: string; position: number; tickets: number; at: number }>;
   dailyGiveawayQp: Array<{ day: string; qp: number }>;
+  dailyTickets: Array<{ day: string; tickets: number }>;
   health: {
     database: 'ok' | 'error';
     auditChain: 'ok' | 'broken';

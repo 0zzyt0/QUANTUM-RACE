@@ -5,6 +5,7 @@ import { Panel, Stat, Empty } from '../components/Panel';
 import { DailyBarChart } from '../components/DailyBarChart';
 import { DemoPanel } from '../components/DemoPanel';
 import { EarningControls } from '../components/EarningControls';
+import { ActiveBanner } from './giveaway/ActiveBanner';
 import { useApi } from '../lib/useApi';
 import { countdown, dateTime, num, pct, TIMEZONE } from '../lib/format';
 import type { DashboardDto, OverlayInfoDto, TwitchInfoDto } from '../../../shared/ipc';
@@ -73,13 +74,8 @@ export function CommandCenter() {
         />
       </div>
 
-      <Panel
-        className="col-span-8"
-        title={t('dashboard.chartTitle')}
-        subtitle={t('dashboard.chartSubtitle', { tz: TIMEZONE })}
-      >
-        <DailyBarChart data={data.dailyGiveawayQp} />
-      </Panel>
+      {/* QR-049: the active giveaway's OBS announcement with its show/hide button. */}
+      <ActiveBanner className="col-span-8" />
 
       <Panel className="col-span-4" title={t('dashboard.prize')}>
         <div className="flex items-start gap-3">
@@ -114,6 +110,28 @@ export function CommandCenter() {
               <div className="qr-num text-[18px] font-semibold">{num(data.subscribers[tier])}</div>
             </div>
           ))}
+        </div>
+      </Panel>
+
+      {/* QR-049: «Estadísticas» now lives in the Command Center. */}
+      <Panel
+        className="col-span-12"
+        title={t('dashboard.stats')}
+        subtitle={t('dashboard.chartSubtitle', { tz: TIMEZONE })}
+      >
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div>
+            <div className="mb-2 text-[12px] text-ink-dim">{t('dashboard.chartTitle')}</div>
+            <DailyBarChart data={data.dailyGiveawayQp} />
+          </div>
+          <div>
+            <div className="mb-2 text-[12px] text-ink-dim">{t('dashboard.ticketsChart')}</div>
+            <DailyBarChart
+              data={data.dailyTickets.map((d) => ({ day: d.day, qp: d.tickets }))}
+              unit={t('dashboard.ticketsUnit')}
+              label={t('dashboard.ticketsChart')}
+            />
+          </div>
         </div>
       </Panel>
 

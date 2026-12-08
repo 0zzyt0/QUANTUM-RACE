@@ -1176,7 +1176,7 @@ function createWindow() {
     minWidth: 1100,
     minHeight: 700,
     backgroundColor: '#050B14',
-    title: 'QUANTUM RACE',
+    title: 'QUANTUM PLAY',
     show: false,
     autoHideMenuBar: true,
     webPreferences: {
