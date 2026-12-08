@@ -282,7 +282,7 @@ export function GiveawayBanner(p: GiveawayBannerProps) {
             gap: compact ? 4 : 16,
             textAlign,
             alignItems: crossAlign,
-            // Leave room for the QUANTUM RACE mark in the corner.
+            // Leave room for the QUANTUM PLAY mark in the corner.
             paddingBottom: tpl.showBranding && !compact ? 26 : 0,
           }}
         >
@@ -405,7 +405,7 @@ export function GiveawayBanner(p: GiveawayBannerProps) {
               color: rgba(tpl.accent, 0.7),
             }}
           >
-            QUANTUM RACE
+            QUANTUM PLAY
           </span>
         )}
       </div>

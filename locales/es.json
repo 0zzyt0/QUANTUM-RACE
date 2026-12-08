@@ -1,7 +1,7 @@
 {
   "app": {
-    "title": "QUANTUM RACE",
-    "subtitle": "Escapa de la Tormenta Solar",
+    "title": "QUANTUM PLAY",
+    "subtitle": "Mira. Gana. Sobrevive. Vence.",
     "slogan": "Mira. Gana. Sobrevive. Vence.",
     "version": "Versión {{version}}",
     "demoBanner": "MODO DEMO — base de datos aislada. Nada de lo que hagas aquí afecta a los sorteos oficiales.",
@@ -11,28 +11,41 @@
   },
   "nav": {
     "commandCenter": "Centro de Mando",
-    "twitch": "Conexión Twitch",
-    "viewers": "Base de Espectadores",
-    "quantumPoints": "Quantum Points",
-    "tickets": "Gestor de Tickets",
-    "subRewards": "Recompensas de Sub",
-    "giftRewards": "Recompensas de Subs Regaladas",
-    "quiz": "STAR CITIZEN QUIZ!",
     "giveaway": "Sorteo Mensual",
-    "raceDirector": "Director de Carrera",
-    "hangar": "Hangar de Naves",
-    "prizes": "Gestor de Premios",
-    "leaderboards": "Clasificaciones",
-    "overlays": "Overlays de OBS",
-    "nova": "Integración NOVA AI",
-    "fairness": "Verificación de Justicia",
-    "statistics": "Estadísticas",
-    "audit": "Registro de Auditoría",
-    "backup": "Copias de Seguridad",
-    "settings": "Ajustes",
+    "coin": "Cara o Cruz",
+    "race": "Quantum Race",
+    "quiz": "Star Citizen QUIZ!",
+    "pilots": "Pilotos",
+    "subRewards": "Recompensas de Sub",
+    "settings": "Ajustes y Conexiones",
+    "backup": "Copias de seguridad y Auditoría",
     "collapse": "Contraer menú",
     "expand": "Expandir menú",
-    "coin": "Cara o Cruz"
+    "groups": {
+      "home": "Inicio",
+      "giveaway": "Sorteo",
+      "games": "Juegos",
+      "community": "Comunidad",
+      "system": "Sistema"
+    }
+  },
+  "tabs": {
+    "viewers": "Espectadores",
+    "leaderboards": "Clasificaciones",
+    "hangar": "Hangar de Naves",
+    "general": "General y reglas",
+    "twitch": "Twitch",
+    "overlays": "Overlays de OBS",
+    "nova": "NOVA AI",
+    "backup": "Copias de seguridad",
+    "audit": "Registro de auditoría"
+  },
+  "backupHub": {
+    "title": "Copias de seguridad",
+    "subtitle": "Una copia es la base de datos completa en un solo archivo.",
+    "automatic": "La app hace una copia automática antes de cada actualización de la base de datos.",
+    "includesAudit": "Cada copia incluye el registro de auditoría: no hace falta guardarlo aparte.",
+    "manualSoon": "Hacer y restaurar copias a mano desde aquí: en desarrollo (fase 8)."
   },
   "status": {
     "twitchOffline": "Twitch: sin conectar",
@@ -99,7 +112,7 @@
     "quizPlace": "{{position}}º · +{{tickets}} tickets",
     "empty": "Todavía no hay datos",
     "chartTitle": "QP de sorteo repartidos por día",
-    "chartSubtitle": "Últimos 14 días · hora de {{tz}}",
+    "chartSubtitle": "Últimos 30 días · hora de {{tz}}",
     "chartTable": "Ver como tabla",
     "health": "Estado del sistema",
     "healthDb": "Base de datos",
@@ -123,7 +136,14 @@
       "counting": "{{n}} en el chat",
       "offline": "Fuera de directo",
       "error": "Twitch no responde: intervalo sin recompensa"
-    }
+    },
+    "bannerTitle": "Anuncio del sorteo activo",
+    "bannerNone": "No hay ningún sorteo activo.",
+    "bannerGo": "Ir a Sorteo Mensual",
+    "stats": "Estadísticas",
+    "statsSubtitle": "Último mes",
+    "ticketsChart": "Tickets canjeados por día",
+    "ticketsUnit": "tickets"
   },
   "demo": {
     "title": "Simulador de demo",
@@ -365,7 +385,7 @@
   "giveaway": {
     "title": "Sorteo mensual",
     "intro": "Protocolo verificable QR-DRAW-V1 (ADR-0005), aprobado por el propietario el 01-12-2026. Cada paso es definitivo y queda auditado.",
-    "noSeason": "No hay temporada. Créala en el Gestor de Tickets.",
+    "noSeason": "No hay temporada. Créala en «Sorteo Mensual › Tickets».",
     "step1": "1 · Compromiso",
     "step1Help": "Genera la semilla secreta y publica su huella antes del cierre de entradas.",
     "precommit": "Generar compromiso",
@@ -421,7 +441,7 @@
     "cancelledTitle": "Sorteo cancelado · {{drawId}}",
     "cancelledHelp": "Cancelado el {{at}}. Publica este registro en el chat y en Discord: cualquiera puede comprobar que la semilla corresponde al compromiso (SHA-256). Los tickets pasan a la siguiente temporada.",
     "cancelledRecord": "Registro de cancelación (JSON)",
-    "cancelledChat": "QUANTUM RACE · {{drawId}} CANCELADO ({{reason}}) · semilla revelada: {{seed}} · compromiso SHA-256: {{commitment}} · tus tickets pasan a la próxima temporada",
+    "cancelledChat": "QUANTUM PLAY · {{drawId}} CANCELADO ({{reason}}) · semilla revelada: {{seed}} · compromiso SHA-256: {{commitment}} · tus tickets pasan a la próxima temporada",
     "cancelReason": {
       "beacon_unavailable": "baliza no disponible en 24 h",
       "publication_missed": "publicación no confirmada a tiempo",
@@ -475,7 +495,7 @@
     }
   },
   "race": {
-    "title": "Director de Carrera",
+    "title": "Quantum Race",
     "subtitle": "Escapa de la Tormenta Solar — animación del sorteo ponderado ya decidido",
     "disclaimer": "La carrera es una animación del resultado oficial, calculado antes de empezar con el sorteo ponderado y verificable. Las naves no compiten de verdad: reiniciar, pausar o repetir la animación nunca cambia el ganador.",
     "kind": {
@@ -657,7 +677,7 @@
     "status": "Estado",
     "test": "Probar voz",
     "silence": "Callar",
-    "testLine": "Prueba de voz de QUANTUM RACE. Pilotos, preparados.",
+    "testLine": "Prueba de voz de QUANTUM PLAY. Pilotos, preparados.",
     "connection": {
       "online": "Conectada",
       "offline": "NOVA no responde",
@@ -911,7 +931,9 @@
     "tabs": {
       "giveaway": "Sorteo",
       "calendar": "Calendario",
-      "history": "Historial"
+      "history": "Historial",
+      "quantumPoints": "Quantum Points",
+      "tickets": "Tickets"
     },
     "openGiveaway": "Abrir sorteo",
     "now": "ahora mismo",
@@ -963,7 +985,7 @@
       "helpWaitLaunch": "Listo. «LANZAR SORTEO» se activa a las {{at}}."
     },
     "note": {
-      "waiting_bot": "Esperando a 0zzy_bot: conéctalo en «Conexión Twitch» para publicar en el chat. Se reintenta solo.",
+      "waiting_bot": "Esperando a 0zzy_bot: conéctalo en «Ajustes y Conexiones › Twitch» para publicar en el chat. Se reintenta solo.",
       "publish_failed": "Twitch no aceptó el mensaje del bot ({{detail}}). Se reintenta solo.",
       "commitment_late": "El sorteo no se pudo registrar en el chat antes del cierre, así que no se puede hacer. Cancélalo con el botón que aparece en el panel; los tickets pasan al mes siguiente.",
       "too_late": "La app estuvo cerrada demasiado tiempo y ya no se puede preparar a tiempo. Cancélalo con el botón que aparece en el panel; los tickets pasan al mes siguiente.",
@@ -992,7 +1014,7 @@
       "addLogo": "Añadir logo",
       "changeLogo": "Cambiar logo",
       "removeLogo": "Quitar logo",
-      "where": "La URL para OBS está en «Overlays de OBS» → «Anuncio del sorteo mensual» (1920 × 1080).",
+      "where": "La URL para OBS está en «Ajustes y Conexiones › Overlays de OBS» → «Anuncio del sorteo mensual» (1920 × 1080).",
       "edit": "Personalizar el anuncio",
       "save": "Guardar diseño",
       "saved": "Anuncio actualizado",
@@ -1104,7 +1126,7 @@
       "showTickets": "Tickets totales",
       "showInstructions": "Cómo participar",
       "showLogo": "Logo del canal",
-      "showBranding": "Marca QUANTUM RACE"
+      "showBranding": "Marca QUANTUM PLAY"
     },
     "fonts": {
       "orbitron": "Orbitron",

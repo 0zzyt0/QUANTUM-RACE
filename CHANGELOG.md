@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 (QR-049, owner decision ADR-0019)
+
+- **New name: QUANTUM PLAY.** Your data stays where it was: the installer only changes the visible name.
+- **Simpler menu:** 9 sections in 5 groups (Inicio, Sorteo, Juegos, Comunidad, Sistema). Quantum Points and Tickets are now tabs of «Sorteo Mensual»; Twitch, OBS and NOVA AI are tabs of «Ajustes y Conexiones»; viewers, leaderboards and hangar are «Pilotos»; «Director de Carrera» is now the game «Quantum Race».
+- **Command Center:** the active giveaway's announcement with its show/hide button for OBS, and a statistics panel with the last 30 days of giveaway QP and tickets.
+- **Removed:** the «Verificación de Justicia» section and the independent verifier.
+
 ### Changed — 2026-12-08 (QR-048, owner answers and review J1–J4)
 
 - **Full answer windows:** the winner always has 3 whole days, and the 2nd and 3rd 2 whole days each, from the start of their turn, even if an earlier turn was closed late.

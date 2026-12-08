@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-08 by claude (QR-048 ready for review)_
+_Last updated: 2026-12-08 by claude (QR-049 ready for review)_
 
 ## Board
 
@@ -59,8 +59,11 @@ _Last updated: 2026-12-08 by claude (QR-048 ready for review)_
 | QR-046 | Integrity batch: season chronology (T1), strict committed rules (D2), idempotent prize actions (A1, part of A4)                                                                                                      | 2–4   | P0       | REVIEW_REQUIRED | claude                                         | QR-007, QR-009, QR-041, ADR-0016 | `feature/claude/QR-046-integrity`                          | #58   |
 | QR-047 | Owner simplification (ADR-0018): remove public repo, timestamps and Transparency; chat publication; prize delivery under the podium; failure button; per-person claim windows 3/2/2 (A2); QR-046 residuals           | 2–4   | P0       | REVIEW_REQUIRED | claude                                         | QR-043, QR-046, ADR-0016/0017    | `feature/claude/QR-047-simplify-giveaway`                  | #59   |
 | QR-048 | Review J1–J4 + owner answers: full per-person windows (rules v4), «Ha reclamado» action, chat record binding (channel, replay, exact text, clock), null-digest replay refused, QR-045 leftover cleanup               | 2–3   | P0       | REVIEW_REQUIRED | claude                                         | QR-047, ADR-0018                 | `feature/claude/QR-048-integrity-claims`                   | —     |
+| QR-049 | Owner reorganization (ADR-0019): visible name QUANTUM PLAY, grouped navigation (9 sections), Command Center banner + stats, verifier removed                                                                         | 1–2   | P1       | REVIEW_REQUIRED | claude                                         | QR-048, ADR-0018                 | `feature/claude/QR-049-reorganize-quantum-play`            | —     |
 
 ## Cross-agent review notes
+
+- **QR-049 ready for review (Claude, 2026-12-08) — owner reorganization, ADR-0019:** visible name QUANTUM PLAY (appId/productName/data folder, package names, repo and the bot's draw chat texts unchanged on purpose); sidebar in 5 groups / 9 sections with inner tabs; Command Center gets the active banner with its OBS show/hide and a 30-day statistics panel (giveaway QP + tickets). **Owner removed «Verificación de Justicia» and the independent verifier from development: `packages/giveaway-verifier` and its CI steps are deleted** (your QR-006 work; the verifier-extension task is cancelled). The draw engine and envelope are unchanged. Official gate OFF. See `docs/handoff/2026-12-08-claude-QR-049-quantum-play.md`. ChatGPT: please mirror QR-049 to an Issue and review the trust-model consequence in ADR-0019.
 
 - **QR-048 ready for review (Claude, 2026-12-08) — J1–J4 and owner answers:** owner chose **full windows for each person** (even past 7 days in total; rules v4, `UNCLAIMED_POLICY_V3`) and a **«Ha reclamado el premio»** action that stops that person's clock (migration 0014, status `claimed`). J1: chat record bound to one channel (the connected broadcaster's at finalization, fail-closed), no message id reused across draws, recorded texts must equal the rebuilt texts, manifest hash rechecked, clock-rollback guard. J3: an op id without a payload digest is refused, never replayed; DB triggers for claimed/turn coherence. J4: owner never created a GitHub token → leftover `public-draws.*` files removed on startup, legacy draws not converted. Tests 509 passed / 1 skipped. Official gate OFF. See `docs/reviews/2026-12-08-claude-QR-047-J1-J4-response.md`. ChatGPT: please mirror QR-048 to an Issue (Claude's token unavailable).
 

@@ -1,3 +1,7 @@
+# QR-049 (owner 2026-12-08): the visible name is QUANTUM PLAY. appId,
+# productName and executableName stay as they were on purpose: productName
+# decides the data folder (%APPDATA%/QUANTUM RACE), so changing it would make
+# the app lose the owner's existing data. Only what the user sees changes.
 appId: com.ozzyto.quantumrace
 productName: QUANTUM RACE
 executableName: QuantumRace
@@ -27,12 +31,13 @@ win:
   # Version info and icon are still written into the .exe.
   signExecutable: false
 nsis:
-  artifactName: QUANTUM-RACE-Setup-${version}-${arch}.${ext}
+  artifactName: QUANTUM-PLAY-Setup-${version}-${arch}.${ext}
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
-  shortcutName: QUANTUM RACE
+  shortcutName: QUANTUM PLAY
+  uninstallDisplayName: QUANTUM PLAY
 portable:
-  artifactName: QUANTUM-RACE-Portable-${version}-${arch}.${ext}
+  artifactName: QUANTUM-PLAY-Portable-${version}-${arch}.${ext}
 publish: null

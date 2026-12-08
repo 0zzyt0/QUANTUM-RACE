@@ -23,7 +23,17 @@ function niceMax(v: number): number {
  * Per-bar hover/focus tooltip, 4px rounded data-ends on the baseline, recessive
  * grid, and a table view so no value depends on hovering.
  */
-export function DailyBarChart({ data }: { data: Point[] }) {
+export function DailyBarChart({
+  data,
+  unit = 'QP',
+  label,
+}: {
+  data: Point[];
+  /** Unit shown next to each value (QR-049: also used for tickets). */
+  unit?: string;
+  /** Accessible name of the chart; defaults to the giveaway-QP chart title. */
+  label?: string;
+}) {
   const { t } = useTranslation();
   const [hover, setHover] = useState<number | null>(null);
   const [asTable, setAsTable] = useState(false);
@@ -74,7 +84,7 @@ export function DailyBarChart({ data }: { data: Point[] }) {
         viewBox={`0 0 ${W} ${H}`}
         className="w-full"
         role="img"
-        aria-label={t('dashboard.chartTitle')}
+        aria-label={label ?? t('dashboard.chartTitle')}
       >
         {ticks.map((v) => (
           <g key={v}>
@@ -131,7 +141,7 @@ export function DailyBarChart({ data }: { data: Point[] }) {
                 height={innerH}
                 fill="transparent"
                 tabIndex={0}
-                aria-label={`${shortDay(d.day)}: ${num(d.qp)} QP`}
+                aria-label={`${shortDay(d.day)}: ${num(d.qp)} ${unit}`}
                 onPointerEnter={() => setHover(i)}
                 onPointerLeave={() => setHover(null)}
                 onFocus={() => setHover(i)}
@@ -146,7 +156,9 @@ export function DailyBarChart({ data }: { data: Point[] }) {
           className="qr-panel pointer-events-none absolute -translate-x-1/2 px-3 py-2 text-[12px]"
           style={{ left: `${((PAD.left + hover * slot + slot / 2) / W) * 100}%`, top: 0 }}
         >
-          <div className="qr-num text-[14px] font-semibold text-ink">{num(h.qp)} QP</div>
+          <div className="qr-num text-[14px] font-semibold text-ink">
+            {num(h.qp)} {unit}
+          </div>
           <div className="text-ink-dim">{shortDay(h.day)}</div>
         </div>
       )}

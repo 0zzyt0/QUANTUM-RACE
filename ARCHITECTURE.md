@@ -36,7 +36,7 @@ Race packages (QR-016, ADR-0008): `race-engine` (deterministic plan for an alrea
 
 OBS (QR-017, ADR-0009): `overlay-server` runs the single shared playback session (`SessionHub`) and a read-only Fastify server on 127.0.0.1 inside the Electron main process. `apps/overlay` holds the browser-source pages served by it. `ui` holds the shared race HUD and theme. The desktop Race Director and every OBS source follow the same session clock.
 
-Planned packages (created when implemented, not before): `twitch-sdk`, `quiz-connector`, `nova-connector`, `apps/server`, `tools/giveaway-verifier`.
+Planned packages (created when implemented, not before): `twitch-sdk`, `quiz-connector`, `nova-connector`, `apps/server`. (The independent giveaway verifier was removed by owner decision, ADR-0019.)
 
 ## Invariants
 

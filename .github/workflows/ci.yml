@@ -37,10 +37,6 @@ jobs:
         run: pnpm test:unit
       - name: Integration tests
         run: pnpm test:integration
-      - name: Independent verifier browser build
-        run: pnpm --filter @quantum-race/giveaway-verifier build
-      - name: Independent verifier CLI signed fixture
-        run: pnpm --filter @quantum-race/giveaway-verifier verify ../../tests/fixtures/draw-v1-real-demo-envelope.json
       - name: Production build (renderer + main + preload)
         run: pnpm --filter @quantum-race/desktop build
       - name: Built app loads no workspace TypeScript at runtime

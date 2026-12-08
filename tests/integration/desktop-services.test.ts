@@ -14,7 +14,12 @@ describe('desktop service layer (headless)', () => {
     expect(d.season?.state).toBe('OPEN');
     expect(d.season?.prizeSummary).toBe('Test prize');
     expect(d.seasonTickets).toBeGreaterThanOrEqual(seeded.tickets);
-    expect(d.dailyGiveawayQp).toHaveLength(14);
+    // QR-049: the Command Center shows the last month (30 local days).
+    expect(d.dailyGiveawayQp).toHaveLength(30);
+    expect(d.dailyTickets).toHaveLength(30);
+    expect(d.dailyTickets.map((x) => x.day)).toEqual(d.dailyGiveawayQp.map((x) => x.day));
+    // Every ticket credited today is counted in today's bar.
+    expect(d.dailyTickets.at(-1)!.tickets).toBeGreaterThan(0);
     expect(d.health).toMatchObject({ database: 'ok', auditChain: 'ok', ledgerMismatches: 0 });
     const top = d.topPilots[0]!;
     expect(Number(top.probability)).toBeCloseTo((top.tickets / d.seasonTickets) * 100, 1);

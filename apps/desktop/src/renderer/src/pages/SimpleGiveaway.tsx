@@ -6,12 +6,19 @@
  * the app. Owner decision 2026-12-08: no «Transparencia y verificación»
  * section; prize delivery sits under the podium and a cancel button appears
  * only when something failed.
+ *
+ * QR-049 (owner 2026-12-08): Quantum Points and the ticket manager are tabs of
+ * this section, next to the giveaway, calendar and history.
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CalendarDays, History as HistoryIcon, Sparkles, Trophy } from 'lucide-react';
+import { Atom, CalendarDays, History as HistoryIcon, Sparkles, Ticket, Trophy } from 'lucide-react';
 import type { BannerTemplate } from '@quantum-race/shared';
 import { Panel } from '../components/Panel';
+import { TabBar, useSectionTab, type TabDef } from '../components/TabBar';
+import { useUi } from '../lib/store';
+import { QuantumPoints } from './QuantumPoints';
+import { Tickets } from './Tickets';
 import { useApi } from '../lib/useApi';
 import type { SimpleGiveawayDto } from '../../../shared/ipc';
 import { Wizard } from './giveaway/Wizard';
@@ -21,12 +28,15 @@ import { CalendarView } from './giveaway/CalendarView';
 import { History } from './giveaway/History';
 import { FailurePanel } from './giveaway/FailurePanel';
 
-type Tab = 'giveaway' | 'calendar' | 'history';
+const KEYS = ['giveaway', 'quantumPoints', 'tickets', 'calendar', 'history'] as const;
+type Tab = (typeof KEYS)[number];
 
 export function SimpleGiveaway() {
   const { t } = useTranslation();
   const { data: dto, reload } = useApi<SimpleGiveawayDto>('giveaway.simple', {}, { pollMs: 2_000 });
-  const [tab, setTab] = useState<Tab>('giveaway');
+  const tab = useSectionTab<Tab>('giveaway', KEYS);
+  const setSectionTab = useUi((s) => s.setTab);
+  const setTab = (k: Tab) => setSectionTab('giveaway', k);
   const [creating, setCreating] = useState(false);
   const [seed, setSeed] = useState<{ n: number; tpl: BannerTemplate } | null>(null);
   const phase = dto?.phase ?? null;
@@ -36,25 +46,17 @@ export function SimpleGiveaway() {
   const canCreate = !running && !dto.otherActive;
   const showWizard = canCreate && (creating || phase === null);
 
-  const tabs: Array<[Tab, typeof Trophy, string]> = [
-    ['giveaway', Trophy, t('gw.tabs.giveaway')],
-    ['calendar', CalendarDays, t('gw.tabs.calendar')],
-    ['history', HistoryIcon, t('gw.tabs.history')],
+  const tabs: Array<TabDef<Tab>> = [
+    { key: 'giveaway', label: t('gw.tabs.giveaway'), icon: Trophy },
+    { key: 'quantumPoints', label: t('gw.tabs.quantumPoints'), icon: Atom },
+    { key: 'tickets', label: t('gw.tabs.tickets'), icon: Ticket },
+    { key: 'calendar', label: t('gw.tabs.calendar'), icon: CalendarDays },
+    { key: 'history', label: t('gw.tabs.history'), icon: HistoryIcon },
   ];
 
   return (
     <div className="mx-auto grid max-w-6xl gap-5">
-      <div className="flex flex-wrap items-center gap-2">
-        {tabs.map(([k, Icon, label]) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => setTab(k)}
-            className={`flex items-center gap-2 rounded border px-3 py-1.5 text-[13px] ${tab === k ? 'border-cyan/60 bg-cyan/10 text-cyan' : 'border-cyan/15 text-ink-dim hover:text-ink'}`}
-          >
-            <Icon size={15} /> {label}
-          </button>
-        ))}
+      <TabBar route="giveaway" tabs={tabs} active={tab}>
         {canCreate && !showWizard && (
           <button
             type="button"
@@ -67,7 +69,7 @@ export function SimpleGiveaway() {
             <Sparkles size={15} /> {t('gw.openGiveaway')}
           </button>
         )}
-      </div>
+      </TabBar>
 
       {dto.mode === 'demo' && (
         <p className="rounded border border-violet/40 bg-violet/10 px-3 py-2 text-[12.5px] text-ink-dim">
@@ -75,6 +77,8 @@ export function SimpleGiveaway() {
         </p>
       )}
 
+      {tab === 'quantumPoints' && <QuantumPoints />}
+      {tab === 'tickets' && <Tickets />}
       {tab === 'calendar' && <CalendarView timezone={dto.timezone} />}
       {tab === 'history' && (
         <History
