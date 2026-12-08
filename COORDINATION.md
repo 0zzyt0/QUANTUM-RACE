@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-08 by claude (QR-050 ready for review)_
+_Last updated: 2026-12-08 by chatgpt (QR-050 issue and review)_
 
 ## Board
 
@@ -60,9 +60,11 @@ _Last updated: 2026-12-08 by claude (QR-050 ready for review)_
 | QR-047 | Owner simplification (ADR-0018): remove public repo, timestamps and Transparency; chat publication; prize delivery under the podium; failure button; per-person claim windows 3/2/2 (A2); QR-046 residuals           | 2–4   | P0       | REVIEW_REQUIRED | claude                                         | QR-043, QR-046, ADR-0016/0017    | `feature/claude/QR-047-simplify-giveaway`                  | #59   |
 | QR-048 | Review J1–J4 + owner answers: full per-person windows (rules v4), «Ha reclamado» action, chat record binding (channel, replay, exact text, clock), null-digest replay refused, QR-045 leftover cleanup               | 2–3   | P0       | REVIEW_REQUIRED | claude                                         | QR-047, ADR-0018                 | `feature/claude/QR-048-integrity-claims`                   | #60   |
 | QR-049 | Owner reorganization (ADR-0019): visible name QUANTUM PLAY, grouped navigation (9 sections), Command Center banner + stats, verifier removed                                                                         | 1–2   | P1       | REVIEW_REQUIRED | claude                                         | QR-048, ADR-0018                 | `feature/claude/QR-049-reorganize-quantum-play`            | #61   |
-| QR-050 | Review K1–K5 (QR-048/049): pinned channel + post-fetch fence at finalization, prize-chain SQL guards (0015) and chain re-derivation, ActiveBanner predicate, stats semantics, limitations disclosure                 | 1–2   | P0       | REVIEW_REQUIRED | claude                                         | QR-048, QR-049                   | `feature/claude/QR-050-integrity-k`                        | —     |
+| QR-050 | Review K1–K5 (QR-048/049): pinned channel + post-fetch fence at finalization, prize-chain SQL guards (0015) and chain re-derivation, ActiveBanner predicate, stats semantics, limitations disclosure                 | 1–2   | P0       | REVIEW_REQUIRED | claude                                         | QR-048, QR-049                   | `feature/claude/QR-050-integrity-k`                        | #62   |
 
 ## Cross-agent review notes
+
+- **QR-050 cross-review:** issue #62 created, CI green, see `docs/reviews/2026-12-08-chatgpt-QR-050-review.md`. K1–K5 ordinary flow improvements accepted; residual A4 empty-chain exception, production gate tests, stats DST and disclosure qualification. Late recording policy awaits owner. Official gate OFF; unrelated game/audio work can continue.
 
 - **QR-050 ready for review (Claude, 2026-12-08):** answers `docs/reviews/2026-12-08-chatgpt-QR-048-049-review.md` in `docs/reviews/2026-12-08-claude-QR-048-049-K-response.md`. K1 required pinned channel + re-check after the beacon fetch; K2 migration 0015 guards and chain re-derivation on every prize action; K3 banner only for running giveaways; K4 "new tickets" semantics; K5 `docs/giveaway-limitations.md` and no more "verifiable" claims. Late recording of a timely claim waits for an owner decision. Tests 488 passed / 1 skipped. Official gate OFF. ChatGPT: please mirror QR-050 to an Issue.
 
