@@ -499,18 +499,20 @@ const handlers: { [M in IpcMethod]: Handler } = {
     if (appNow() < coinPresentingUntil) {
       throw new DomainError('COIN_PRESENTING', 'previous coin presentation still on screen');
     }
-    const round = openCoin(db(), p.kind, p.amount, p.seconds, Date.now());
+    // Coin economic clock (QR-051 review): the round runs on the app's monotonic
+    // clock, so a PC-clock jump during voting neither shortens nor stretches it.
+    const round = openCoin(db(), p.kind, p.amount, p.seconds, appNow());
     chatBot.announce(coinAnnouncement(round, 'open'));
     pushCoinOverlay();
     return round;
   },
   'coin.demoVotes': (p: { id: string; heads: number; tails: number }) => {
-    const round = demoCoinVotes(db(), p.id, p.heads, p.tails, Date.now());
+    const round = demoCoinVotes(db(), p.id, p.heads, p.tails, appNow());
     pushCoinOverlay();
     return round;
   },
   'coin.cancel': (p: { id: string }) => {
-    const round = cancelCoin(db(), p.id, Date.now());
+    const round = cancelCoin(db(), p.id, appNow());
     markCoinEnded(round);
     chatBot.announce(coinAnnouncement(round, 'end'));
     pushCoinOverlay();
@@ -1340,7 +1342,7 @@ app.whenReady().then(async () => {
     void queue
       .run(() => {
         if (!current) return;
-        const now = Date.now();
+        const now = appNow(); // monotonic (QR-051 review), not the PC clock
         const ended = tickCoin(db(), now);
         if (ended) markCoinEnded(ended);
         // Real rounds: tell chat the result (QR-034). A WIN is announced only

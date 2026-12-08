@@ -222,6 +222,40 @@ describe('QR-041 draw cap with carry-over', () => {
     expect(getActiveSeasonState(db, feb.id)).toBe('ENTRIES_LOCKED');
   });
 
+  it('QR-051 review: cancelling into a next season past its own cutoff defers the tickets, no deadlock', async () => {
+    const { db, feb, give } = await withCap(10);
+    const u = give(25, 0);
+    precommitDraw(db, vault, { seasonId: feb.id, actor: 'owner', at: DURING });
+    lockWithSnapshot(db, { seasonId: feb.id, actor: 'owner', at: CUTOFF });
+    const MAR_CLOSE = NEXT_OPENS + 20 * 86_400_000;
+    const mar = season(db, 'Mar', NEXT_OPENS, MAR_CLOSE, MAR_CLOSE + 86_400_000);
+    openSeasonWithCarryOver(db, mar.id, 'owner', NEXT_OPENS);
+    expect(getTicketBalance(db, u, mar.id).tickets).toBe(15); // Feb surplus above the cap
+    // March is still OPEN but past its own cutoff: Feb is cancelled now.
+    const r = cancelSeasonKeepingTickets(db, feb.id, 'owner', 'late cancel', MAR_CLOSE + 1);
+    expect(r).toMatchObject({ deferred: true, carried: null });
+    expect(getActiveSeasonState(db, feb.id)).toBe('CANCELLED');
+    expect(getTicketBalance(db, u, mar.id).tickets).toBe(15); // nothing credited late to March
+    // March closes; April opens and receives what Feb still owed (25 − 15),
+    // plus March's own surplus above the cap (15 − 10): nothing lost, nothing twice.
+    precommitDraw(db, vault, { seasonId: mar.id, actor: 'owner', at: NEXT_OPENS + 1 });
+    lockWithSnapshot(db, { seasonId: mar.id, actor: 'owner', at: MAR_CLOSE + 2 });
+    const APR = MAR_CLOSE + 2 * 86_400_000;
+    const apr = season(db, 'Apr', APR, APR + 20 * 86_400_000, APR + 21 * 86_400_000);
+    openSeasonWithCarryOver(db, apr.id, 'owner', APR);
+    expect(getTicketBalance(db, u, apr.id).tickets).toBe(10 + 5);
+    // 10 counted in March's draw + 15 in April = all 25 from February, once.
+    const rows = db.$client
+      .prepare(
+        'SELECT reference, SUM(amount) AS n FROM ticket_transactions WHERE season_id = ? GROUP BY reference ORDER BY reference',
+      )
+      .all(apr.id);
+    expect(rows).toEqual([
+      { reference: `season:${feb.id}`, n: 10 },
+      { reference: `season:${mar.id}`, n: 5 },
+    ]);
+  });
+
   it('C1/C2: the cap is frozen once the draw is committed', async () => {
     const { db, feb, give } = await withCap(10);
     give(25, 0);

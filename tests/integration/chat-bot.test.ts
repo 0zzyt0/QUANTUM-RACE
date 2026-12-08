@@ -127,6 +127,15 @@ describe('QR-012 chat commands against the real database', () => {
     expect(() =>
       saveConfig(db, { ...c, tickets: { ...c.tickets, giveawayQpPerTicket: 500 } }, 'owner', T0),
     ).toThrow(/clock is behind/);
+    // …and so is a second version at the same millisecond (ambiguous "rules at t").
+    expect(() =>
+      saveConfig(
+        db,
+        { ...c, tickets: { ...c.tickets, giveawayQpPerTicket: 500 } },
+        'owner',
+        T0 + 60_000,
+      ),
+    ).toThrow(/clock is behind/);
   });
 
   it('!reclamar is idempotent on the chat message id', async () => {

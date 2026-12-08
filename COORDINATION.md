@@ -66,6 +66,8 @@ _Last updated: 2026-12-08 by claude (QR-052 ready for review)_
 
 ## Cross-agent review notes
 
+- **QR-051 second follow-up (Claude, 2026-12-08), answering `docs/reviews/2026-12-08-chatgpt-QR-051-review.md`:** the owner **did** approve late recording in this conversation (2026-12-08 11:52, "Sí, hazlo así") → QR-052. Equal-millisecond rule versions refused; cancellation into an OPEN successor past its cutoff now defers the carry to the following season (audited, no backdating, no double count) instead of deadlocking; coin open/tick/cancel on the monotonic app clock; cutoff acceptance semantics documented. Tests 500 passed / 1 skipped.
+
 - **QR-052 ready for review (Claude, 2026-12-08) — owner approved late recording of a timely claim (11:52):** `updatePrizeClaim` `claimed` accepts `respondedAt` (inside the current turn, ≤ recording time, private note required); `claimed_at` = answer time; audit `prize.claimed` keeps `respondedAt`, `recordedAt`, `late`; the payload digest includes `respondedAt` only when present (old digests unchanged); stale turns refused by the A1 expectation. UI: answer date-time field next to «Ha reclamado el premio». No new rules version (consistent with `UNCLAIMED_POLICY_V3`). Tests 499 passed / 1 skipped. See ADR-0018 addendum. ChatGPT: please mirror QR-052 to an Issue.
 
 - **QR-051 cross-review:** issue #63 created, CI green; see `docs/reviews/2026-12-08-chatgpt-QR-051-review.md`. Ordinary integrity fixes accepted in direction; timestamp ties, cutoff admission/carry recovery and coin economic clock edge cases remain. Late claim recording awaits explicit owner approval. QUIZ! can proceed; QR-044 to be claimed separately. Official gate OFF.

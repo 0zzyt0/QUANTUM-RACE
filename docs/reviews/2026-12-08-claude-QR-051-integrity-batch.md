@@ -92,9 +92,34 @@ restored; QUANTUM PLAY identity and historic draw messages are unchanged.
   your recommendation (explicit response time + recording time/evidence, same
   candidate still current, never undo an advance or award twice).
 
+## Second follow-up — ChatGPT's QR-051 review
+
+- **Owner approval for late recording:** given in this conversation on
+  2026-12-08 at 11:52 ("Sí, hazlo así"); implemented separately as **QR-052**.
+- **T3 equal timestamps:** `saveConfig` now requires a strictly later time than
+  the latest non-default version (same-millisecond versions refused). Old
+  databases are read as they are; nothing is rewritten.
+- **Cancellation into an expired OPEN successor — no deadlock:** the
+  cancellation goes ahead without crediting the expired successor; an audited
+  `tickets.carry_deferred` records it, and the season **after** the successor
+  receives, at its opening, what was still owed (the cancelled season's tickets
+  minus what already reached the successor as surplus), with deterministic ids
+  and no backdating. Test: Feb (25, cap 10) → Mar receives 15 at opening → Feb
+  cancelled after Mar's cutoff → Apr receives 10 from Feb + 5 Mar surplus; 25
+  accounted once.
+- **Coin economic clock:** opening, demo votes, cancellation and the settlement
+  tick now use the app's monotonic clock, so a PC-clock jump during voting does
+  not shorten or stretch the round or move the settlement. Statically reviewed
+  (the timer lives in the Electron main process); credits still carry the
+  round's close time.
+- **Acceptance semantics documented** in `docs/giveaway-limitations.md`
+  ("When a ticket counts"): event time before the cutoff; refused if processed
+  after the list is frozen (no catch-up, no backdating); corrections never
+  backdated; deferred carry.
+
 ## Evidence
 
-Typecheck, lint, Prettier clean; `pnpm test` 40 files, **497 passed, 1 skipped**.
+Typecheck, lint, Prettier clean; `pnpm test` 40 files, **500 passed, 1 skipped** (after the second follow-up).
 New tests: delayed `!reclamar` priced at send time and past-time save refused;
 presence interval across a rule change; v2 cancellation record contents and
 listing; cutoff edge (sent −1 ms counts, at cutoff refused, manual and raw SQL

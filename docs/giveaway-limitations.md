@@ -40,6 +40,24 @@ before any real-prize giveaway._
   publish it anywhere durable by itself.
 - Presence is estimated from chat snapshots, not verified watch time.
 
+## When a ticket counts (exact cutoff)
+
+- A ticket counts for a giveaway only if the action that earned it happened
+  **before the published closing time**: the chat message's send time
+  (`!reclamar`), Twitch's event time, the end of a presence interval, or the
+  moment a Heads-or-Tails vote closed. Exactly at the closing time it no longer
+  counts. Times come from Twitch or this PC; they are not independently
+  authenticated.
+- A message sent before the closing time but processed by the app **after the
+  entry list was frozen** is refused (the list never changes once frozen), and
+  no QP is spent. If the app is closed around the cutoff, such late messages
+  can be lost; the app does not catch up or backdate them.
+- Manual corrections are never backdated: after the closing time no correction
+  can change that giveaway's tickets.
+- If a draw is cancelled while the next giveaway is still open but already past
+  its own closing time, its tickets are not added to that giveaway; they wait
+  and move in full to the giveaway after it when it opens (audited).
+
 ## Suggested text for the official rules (Spanish)
 
 > El ganador se elige con un sorteo ponderado por tickets: cada ticket que cuenta
