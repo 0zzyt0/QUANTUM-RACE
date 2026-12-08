@@ -250,7 +250,8 @@ describe('QR-028 live session', () => {
     nextQuestion(db, id, 'owner', T0 + 1_000);
     const quiz = loadQuiz(db, id);
     const cues = (now: number) => quizAudioEvents(loadQuiz(db, id), now).map((e) => e.cue);
-    expect(cues(T0 + 1_000)).toEqual(['quiz.welcome', 'quiz.question', 'quiz.question_shown']);
+    expect(cues(T0 + 999)).toEqual(['quiz.welcome']);
+    expect(cues(T0 + 1_000)).toEqual(['quiz.question', 'quiz.question_shown']);
     // One tick per second for the last 5 s, each with its own id.
     const ticks = (now: number) =>
       quizAudioEvents(loadQuiz(db, id), now).filter((e) => e.cue === 'quiz.countdown_tick');

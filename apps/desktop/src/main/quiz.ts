@@ -734,7 +734,69 @@ function existingReward(
  * previous award is only accepted if it is exactly this podium, and then the
  * session is linked to it (its own season), never paid again.
  */
-export function rewardQuiz(db: Db, id: string, actor: string, at: number) {
+/**
+ * What the owner is asked to confirm before a podium reward (re-review L1):
+ * built from the EXACT session requested, never from "the current quiz".
+ * `key` binds the session, mode, podium, receiving season, rule version and
+ * ticket amounts; `rewardQuiz` refuses if any of them changed after the dialog.
+ */
+export interface RewardExpectation {
+  id: string;
+  podium: Array<{ position: number; name: string; score: number }>;
+  tickets: { first: number; second: number; third: number };
+  seasonId: number | null;
+  key: string;
+}
+
+function rewardKey(
+  t: Db,
+  quiz: LiveQuiz,
+  at: number,
+): Omit<RewardExpectation, 'key'> & { key: string } {
+  const name = (uid: number) => quiz.game.players.get(uid)?.displayName ?? '';
+  const podium = quiz.game.podium();
+  const config = getActiveConfig(t, at);
+  const seasonId = getOpenSeason(t)?.id ?? null;
+  const tickets = { ...config.quiz.podiumTickets };
+  const key = sha256(
+    JSON.stringify({
+      id: quiz.session.id,
+      mode: quiz.session.mode,
+      status: quiz.session.status,
+      podium,
+      seasonId,
+      rules: config.version,
+      tickets,
+    }),
+  );
+  return {
+    id: quiz.session.id,
+    podium: podium.map((p) => ({ position: p.position, name: name(p.userId), score: p.score })),
+    tickets,
+    seasonId,
+    key,
+  };
+}
+
+/** The confirmation for rewarding THIS session (refuses one that cannot be rewarded). */
+export function rewardExpectation(db: Db, id: string, at: number): RewardExpectation {
+  const quiz = loadQuiz(db, id);
+  if (quiz.session.status !== 'finished') {
+    throw new DomainError('INVALID_STATE_TRANSITION', 'the quiz has not finished');
+  }
+  if (quiz.session.mode !== getEnvironment(db)) {
+    throw new DomainError('INTEGRITY_ERROR', 'this quiz belongs to the other mode');
+  }
+  return rewardKey(db, quiz, Math.trunc(at));
+}
+
+export function rewardQuiz(
+  db: Db,
+  id: string,
+  actor: string,
+  at: number,
+  expected?: RewardExpectation,
+) {
   at = Math.trunc(at);
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
@@ -744,6 +806,12 @@ export function rewardQuiz(db: Db, id: string, actor: string, at: number) {
     }
     if (quiz.session.mode !== getEnvironment(t)) {
       throw new DomainError('INTEGRITY_ERROR', 'this quiz belongs to the other mode');
+    }
+    if (expected && (expected.id !== id || rewardKey(t, quiz, at).key !== expected.key)) {
+      throw new DomainError(
+        'INVALID_STATE_TRANSITION',
+        'the quiz, the open giveaway or the rules changed after the confirmation',
+      );
     }
     const quizId = `live:${id}`;
     const eventId = `quiz-live:${id}`;
@@ -876,19 +944,21 @@ export function quizView(quiz: LiveQuiz): QuizView {
 
 /**
  * QR-044 shared contract: the QUIZ! only emits cues; ChatGPT's engine plays
- * them (review Q5: the agreed semantic names). Stable ids
- * (`<session>:<seq>:<cue>[:<n>]`), generation = session id, times on the
- * authoritative event timeline. Only cues whose time has come (`at <= now`)
- * are returned, so a cue can never announce a reveal early; countdown ticks
- * stop at the actual close/void/abandon of the question. No player ids or
- * answers in any cue.
+ * them. Stable ids (`<session>:<seq>:<cue>`, ticks `<session>:<seq>:<n>:…`),
+ * generation = session id, times on the authoritative event timeline. Only
+ * cues whose time has come (`at <= now`) are returned, so a cue can never
+ * announce a reveal early. No player ids or answers in any cue.
  *
- * - `quiz.welcome` (lobby music) at creation; `quiz.question` (music bed) once,
- *   when the first question opens; `quiz.question_shown` for every question.
- * - `quiz.countdown_tick` once per second for the last 5 s of the window.
- * - At the close: `quiz.answer_locked`, then `quiz.ship_eliminated` if ships
- *   fell and `quiz.round_survivors` if the game goes on with survivors.
- * - `quiz.podium` at the end; `quiz.end` when the host abandons.
+ * Lifetimes (re-review L4) — the list only holds the CURRENT segment, so a
+ * consumer can never pick up a stale cue:
+ * - lobby: `quiz.welcome` (lobby music);
+ * - running: `quiz.question` (music bed: from the first question until the
+ *   podium/end cue or a generation change), plus the cues of the latest
+ *   question only — `quiz.question_shown`, `quiz.countdown_tick` × 5 (last 5 s,
+ *   only while the question is still open: none once it was closed, voided or
+ *   abandoned), and at the close `quiz.answer_locked`, `quiz.ship_eliminated`
+ *   (ships fell) and `quiz.round_survivors` (the game goes on);
+ * - finished: `quiz.podium` only; abandoned: `quiz.end` only.
  */
 export function quizAudioEvents(quiz: LiveQuiz, now: number): AudioEvent[] {
   const out: AudioEvent[] = [];
@@ -896,38 +966,39 @@ export function quizAudioEvents(quiz: LiveQuiz, now: number): AudioEvent[] {
   const push = (key: string, cue: AudioCue, at: number) => {
     if (at <= now) out.push({ id: `${gen}:${key}:${cue}`, generation: gen, cue, at });
   };
-  push('0', 'quiz.welcome', quiz.session.createdAt);
-  const events = quiz.events;
-  let outcomeIdx = 0;
-  let firstQuestion = true;
-  events.forEach((e, i) => {
-    if (e.type === 'question') {
-      if (firstQuestion) push(String(e.seq), 'quiz.question', e.at);
-      firstQuestion = false;
-      push(String(e.seq), 'quiz.question_shown', e.at);
-      // The question ends at its close/void/abandon event — never tick after it.
-      const end = events.slice(i + 1).find((x) => x.type !== 'answer');
-      const stop = end ? end.at : Infinity;
-      const closesAt = e.at + quiz.session.rules.answerWindowMs;
-      for (let n = 5; n >= 1; n--) {
-        const tick = closesAt - n * 1_000;
-        if (tick >= e.at && tick < stop) push(`${e.seq}:${n}`, 'quiz.countdown_tick', tick);
-      }
-    } else if (e.type === 'close') {
-      const o = quiz.game.outcomes[outcomeIdx++];
-      if (!o) return;
-      push(String(e.seq), 'quiz.answer_locked', e.at);
-      if (o.eliminated.length > 0) push(String(e.seq), 'quiz.ship_eliminated', e.at);
-      const over = events[i + 1]?.type === 'finish';
-      if (!over) push(String(e.seq), 'quiz.round_survivors', e.at);
-    } else if (e.type === 'void') {
-      outcomeIdx++;
-    } else if (e.type === 'finish') {
-      push(String(e.seq), 'quiz.podium', e.at);
-    } else if (e.type === 'abandon') {
-      push(String(e.seq), 'quiz.end', e.at);
+  const events = quiz.events.filter((e) => e.at <= now);
+  const terminal = events.find((e) => e.type === 'finish' || e.type === 'abandon');
+  if (terminal) {
+    push(
+      String(terminal.seq),
+      terminal.type === 'finish' ? 'quiz.podium' : 'quiz.end',
+      terminal.at,
+    );
+    return out;
+  }
+  const questions = events.filter((e) => e.type === 'question');
+  if (questions.length === 0) {
+    push('0', 'quiz.welcome', quiz.session.createdAt);
+    return out;
+  }
+  push(String(questions[0]!.seq), 'quiz.question', questions[0]!.at);
+  const q = questions.at(-1)!;
+  push(String(q.seq), 'quiz.question_shown', q.at);
+  const end = events.find((e) => e.seq > q.seq && e.type !== 'answer');
+  if (!end) {
+    const closesAt = q.at + quiz.session.rules.answerWindowMs;
+    for (let n = 5; n >= 1; n--) {
+      const tick = closesAt - n * 1_000;
+      if (tick >= q.at) push(`${q.seq}:${n}`, 'quiz.countdown_tick', tick);
     }
-  });
+    return out;
+  }
+  if (end.type !== 'close') return out; // voided: nothing else for this question
+  const number = questions.length;
+  const o = quiz.game.outcomes[number - 1];
+  push(String(end.seq), 'quiz.answer_locked', end.at);
+  if (o && o.eliminated.length > 0) push(String(end.seq), 'quiz.ship_eliminated', end.at);
+  push(String(end.seq), 'quiz.round_survivors', end.at);
   return out;
 }
 

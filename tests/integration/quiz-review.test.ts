@@ -21,9 +21,12 @@ import {
   nextQuestion,
   prepareQuizResults,
   quizBankStatus,
+  quizAudioEvents,
   quizPublicState,
+  rewardExpectation,
   rewardQuiz,
 } from '../../apps/desktop/src/main/quiz';
+import { quizChatTime } from '../../apps/desktop/src/main/chat';
 import { memoryDb, openDecemberSeason, T0, viewer } from '../helpers/db.js';
 
 const W = 20_000;
@@ -483,3 +486,111 @@ function createQuizId(db: Db): string {
   return (db.$client.prepare('SELECT id FROM quiz_live_sessions LIMIT 1').get() as { id: string })
     .id;
 }
+
+describe('QR-027 re-review L1–L4', () => {
+  it('L1: the confirmation names the exact session and binds season, rules and podium', async () => {
+    const { db, ids } = await setup();
+    openDecemberSeason(db);
+    const old = finishedQuiz(db, ids, T0);
+    const latest = finishedQuiz(db, ids.slice().reverse(), T0 + 100_000);
+    const eOld = rewardExpectation(db, old, T0 + 200_000);
+    const eNew = rewardExpectation(db, latest, T0 + 200_000);
+    expect(eOld.id).toBe(old);
+    expect(eOld.podium[0]!.name).toBe('P0');
+    expect(eNew.id).toBe(latest);
+    expect(eNew.key).not.toBe(eOld.key);
+    // A confirmation for one session never rewards another.
+    expect(() => rewardQuiz(db, latest, 'owner', T0 + 200_001, eOld)).toThrow(/changed/);
+    // Rules changed after the dialog → refused.
+    const cfg = getActiveConfig(db, T0);
+    saveConfig(
+      db,
+      { ...cfg, quiz: { ...cfg.quiz, podiumTickets: { first: 7, second: 4, third: 2 } } },
+      'owner',
+      T0 + 200_002,
+    );
+    expect(() => rewardQuiz(db, old, 'owner', T0 + 200_003, eOld)).toThrow(/changed/);
+    // Earning paused after the dialog → refused, nothing marked.
+    const e2 = rewardExpectation(db, old, T0 + 200_004);
+    setEarningControl(db, 'tickets', false, 'owner', T0 + 200_005);
+    expect(() => rewardQuiz(db, old, 'owner', T0 + 200_006, e2)).toThrow(/paused/);
+    setEarningControl(db, 'tickets', true, 'owner', T0 + 200_007);
+    expect(rewardQuiz(db, old, 'owner', T0 + 200_008, e2).status).toBe('applied');
+    // Only a finished quiz can be confirmed.
+    expect(() => rewardExpectation(db, old, T0 + 200_009)).toThrow(/not finished/);
+  });
+
+  it('L2: chat send time on the app clock; ambiguous timing fails closed', () => {
+    // 300 ms on the way: sent 300 ms before it reached the app clock.
+    expect(quizChatTime({ sentAt: 1_000, at: 1_300, appAt: 50_000 })).toBe(49_700);
+    // Small negative skew tolerated (treated as no delay).
+    expect(quizChatTime({ sentAt: 1_500, at: 1_300, appAt: 50_000 })).toBe(50_000);
+    // PC clock jumped (or absurd delay): refused.
+    expect(quizChatTime({ sentAt: 1_000, at: 1_000 + 3_600_000, appAt: 50_000 })).toBeNull();
+    expect(quizChatTime({ sentAt: 10_000, at: 1_000, appAt: 50_000 })).toBeNull();
+    expect(quizChatTime({ sentAt: Number.NaN, at: 1_000, appAt: 50_000 })).toBeNull();
+  });
+
+  it('L3: the hub refuses an explanation or a malformed state while a question is open', () => {
+    const hub = new QuizHub(() => 123);
+    const base = {
+      session: 's',
+      mode: 'demo' as const,
+      phase: 'QUESTION' as const,
+      pilots: [{ n: 1, name: 'A', alive: true, shields: 0, crashedAt: null }],
+      hiddenPilots: 0,
+      alive: 1,
+      question: {
+        number: 1,
+        level: 'FACIL',
+        category: 'X',
+        text: 'Q?',
+        options: [{ label: 'A' as const, text: 'a' }],
+        openedAt: 1,
+        closesAt: 2,
+        answered: 0,
+        correctLabel: null,
+        explanation: null,
+        voided: false,
+      },
+      crashed: [],
+      podium: [],
+    };
+    hub.update(base);
+    expect(hub.clock()).toBe(123);
+    expect(() => hub.update({ ...base, question: { ...base.question, explanation: 'x' } })).toThrow(
+      /correct answer/,
+    );
+    expect(() =>
+      hub.update({ ...base, pilots: [{ ...base.pilots[0]!, name: 'x'.repeat(40) }] }),
+    ).toThrow(/invalid/);
+    expect(() => hub.update({ ...base, phase: 'NOPE' as never })).toThrow(/invalid/);
+  });
+
+  it('L4: audio cues of the current segment only; no ticks after close/void/abandon', async () => {
+    const { db, ids } = await setup(4);
+    const id = createQuiz(db, 'owner', T0).session.id;
+    ids.forEach((u, i) =>
+      joinQuiz(db, id, { userId: u, displayName: `P${i}`, isSubscriber: false }, T0 + 1),
+    );
+    nextQuestion(db, id, 'owner', T0 + 1_000);
+    const c = correctOf(db, id);
+    for (const u of ids.slice(0, 2)) answerQuiz(db, id, u, c, T0 + 2_000);
+    closeQuizQuestion(db, id, 'owner', T0 + 1_000 + W);
+    const cues = (now: number) => quizAudioEvents(loadQuiz(db, id), now).map((e) => e.cue);
+    expect(cues(T0 + 1_000 + W)).toEqual([
+      'quiz.question',
+      'quiz.question_shown',
+      'quiz.answer_locked',
+      'quiz.ship_eliminated',
+      'quiz.round_survivors',
+    ]);
+    // Question 2 is closed early by an abandon: only the end remains.
+    nextQuestion(db, id, 'owner', T0 + 30_000);
+    expect(cues(T0 + 30_000 + W - 1_500).filter((x) => x === 'quiz.countdown_tick')).toHaveLength(
+      4,
+    );
+    abandonQuiz(db, id, 'owner', 'end of stream', T0 + 30_000 + W - 3_000);
+    expect(cues(T0 + 60_000)).toEqual(['quiz.end']);
+  });
+});

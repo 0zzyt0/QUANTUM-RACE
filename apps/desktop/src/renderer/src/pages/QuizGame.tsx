@@ -6,7 +6,7 @@
  * with a preview). The correct answer is never shown here before the question
  * is closed: the panel may be on screen during a stream.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Ban,
@@ -76,9 +76,18 @@ function GameTab({ st, reload }: { st: QuizStateDto; reload: () => void }) {
   const act = useAction();
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState('');
-  const [now, setNow] = useState(Date.now());
+  // The quiz runs on the app's clock (st.now); follow it with a monotonic offset.
+  const [base] = useState(() => ({ app: st.now, mono: performance.now() }));
+  const anchor = useRef(base);
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 250);
+    anchor.current = { app: st.now, mono: performance.now() };
+  }, [st.now]);
+  const [now, setNow] = useState(st.now);
+  useEffect(() => {
+    const id = setInterval(
+      () => setNow(Math.trunc(anchor.current.app + performance.now() - anchor.current.mono)),
+      250,
+    );
     return () => clearInterval(id);
   }, []);
   const run = async (fn: () => Promise<unknown>) => {

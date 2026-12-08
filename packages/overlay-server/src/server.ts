@@ -283,7 +283,12 @@ export async function startOverlayServer(opts: OverlayServerOptions): Promise<Ov
         if ((msg as { type?: unknown })?.type === 'ping')
           send({
             type: 'pong',
-            serverNow: auth.scope === 'coin' ? opts.coin!.clock() : Date.now(),
+            serverNow:
+              auth.scope === 'coin'
+                ? opts.coin!.clock()
+                : auth.scope === 'quiz'
+                  ? opts.quiz!.clock()
+                  : Date.now(),
           });
         else socket.close(1008, 'read-only');
       });
