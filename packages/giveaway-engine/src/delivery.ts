@@ -127,7 +127,9 @@ export function revealWinner(
     const c = getCommitment(t, seasonId)!;
     const rules = committedRules(c.manifestJson);
     const reserves = rules && rules.version !== '1' ? Number(rules.alternates) : 0;
-    const days = input.claimDays ?? (rules?.claimDays ? Number(rules.claimDays) : PRIZE_CLAIM_DAYS);
+    // Review A3: the published period governs; an override only for draws
+    // committed without published claim rules (legacy).
+    const days = rules?.claimDays ? Number(rules.claimDays) : (input.claimDays ?? PRIZE_CLAIM_DAYS);
     if (!Number.isSafeInteger(days) || days < 1 || days > 365) {
       throw new DomainError('INVALID_ARGUMENT', 'invalid claim period');
     }
@@ -197,15 +199,21 @@ export function turnDeadlineOf(
 ): { at: number; perPerson: boolean } {
   const c = getCommitment(db, claim.seasonId);
   const rules = c ? committedRules(c.manifestJson) : null;
-  if (rules?.version !== '3' || !rules.candidateDays) {
+  if ((rules?.version !== '3' && rules?.version !== '4') || !rules.candidateDays) {
     return { at: claim.claimDeadlineAt, perPerson: false };
   }
   const days = Number(rules.candidateDays.split(',')[claim.currentRank - 1] ?? '0');
   const start = claim.turnStartedAt ?? claim.createdAt;
-  return { at: Math.min(start + days * 86_400_000, claim.claimDeadlineAt), perPerson: true };
+  const end = start + days * 86_400_000;
+  // v3 (as published then) capped every window at the total period; v4
+  // (owner 2026-12-08) keeps each person's full window.
+  return {
+    at: rules.version === '3' ? Math.min(end, claim.claimDeadlineAt) : end,
+    perPerson: true,
+  };
 }
 
-export type PrizeAction = 'contacted' | 'delivered' | 'declined';
+export type PrizeAction = 'contacted' | 'claimed' | 'delivered' | 'declined';
 export type ContactMedium = 'twitch_whisper' | 'discord' | 'email' | 'other';
 /** Public category of why the prize passed on (the private note stays private). */
 export type DeclineReason = 'refused' | 'ineligible' | 'no_response' | 'expired';
@@ -280,9 +288,16 @@ export function updatePrizeClaim(
       if (
         done.claimId !== claim.id ||
         done.action !== input.action ||
-        (done.intentSha256 !== null && done.intentSha256 !== intent)
+        done.intentSha256 !== intent
       ) {
-        throw new DomainError('DUPLICATE_EVENT', 'this operation id was used for another action');
+        // Review J3: an operation recorded before 0013 has no payload digest:
+        // a replay is ambiguous, so it is refused too (never re-applied).
+        throw new DomainError(
+          'DUPLICATE_EVENT',
+          done.intentSha256 === null
+            ? 'this operation id predates payload checks: reload and act again'
+            : 'this operation id was used for another action',
+        );
       }
       return claim;
     }
@@ -307,7 +322,31 @@ export function updatePrizeClaim(
     // ended" only once the CURRENT person's window is over; refusal and
     // ineligibility can be recorded at any time.
     const turnEnd = turnDeadlineOf(t, claim);
+    if (!Number.isSafeInteger(input.at) || input.at < claim.updatedAt) {
+      // Clock rollback guard: never act "before" the last recorded change.
+      throw new DomainError('INVALID_ARGUMENT', 'the clock is behind the last prize change');
+    }
     const timeBased = input.reason === 'expired' || input.reason === 'no_response';
+    // QR-048: an accepted prize is never passed on for lack of an answer or of
+    // time (only if the person refuses or turns out not to be eligible).
+    if (claim.status === 'claimed' && input.action === 'declined' && timeBased) {
+      throw new DomainError(
+        'INVALID_STATE_TRANSITION',
+        'this person already claimed the prize: deliver it, or record a refusal or ineligibility',
+      );
+    }
+    if (
+      claim.status === 'claimed' &&
+      (input.action === 'claimed' || input.action === 'contacted')
+    ) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'the prize is already claimed');
+    }
+    if (input.action === 'claimed' && input.at > turnEnd.at) {
+      throw new DomainError(
+        'INVALID_STATE_TRANSITION',
+        "this person's window has ended: pass the prize on, or record the delivery",
+      );
+    }
     if (
       input.action === 'declined' &&
       ((turnEnd.perPerson && timeBased) || input.reason === 'expired') &&
@@ -334,16 +373,19 @@ export function updatePrizeClaim(
     const set =
       input.action === 'contacted'
         ? { status: 'contacted', contactedAt: input.at }
-        : input.action === 'delivered'
-          ? { status: 'delivered', closedAt: input.at }
-          : last
-            ? { status: 'forfeited', closedAt: input.at }
-            : {
-                status: 'pending',
-                currentRank: claim.currentRank + 1,
-                contactedAt: null,
-                turnStartedAt: input.at,
-              };
+        : input.action === 'claimed'
+          ? { status: 'claimed', claimedAt: input.at }
+          : input.action === 'delivered'
+            ? { status: 'delivered', closedAt: input.at }
+            : last
+              ? { status: 'forfeited', closedAt: input.at }
+              : {
+                  status: 'pending',
+                  currentRank: claim.currentRank + 1,
+                  contactedAt: null,
+                  claimedAt: null,
+                  turnStartedAt: input.at,
+                };
     const res = t
       .update(prizeClaims)
       .set({

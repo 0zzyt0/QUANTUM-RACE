@@ -3,13 +3,14 @@
  * to live in «Transparencia y verificación», now removed).
  *
  * Chain winner → reserve 1 → reserve 2, each with their own window to answer
- * (rules v3: 3 / 2 / 2 days, review A2). Every button sends what this screen
+ * (3 / 2 / 2 days, review A2; rules v4: each window is kept in full and
+ * «Ha reclamado» stops that person's clock, owner 2026-12-08). Every button sends what this screen
  * showed plus one id per click (review A1), so repeats and stale clicks never
  * act twice or on the wrong person.
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Mail, Megaphone, OctagonX, PackageCheck } from 'lucide-react';
+import { HandHeart, Mail, Megaphone, OctagonX, PackageCheck } from 'lucide-react';
 import { Panel } from '../../components/Panel';
 import { useAction, useApi } from '../../lib/useApi';
 import { dateTime } from '../../lib/format';
@@ -57,10 +58,13 @@ export function PrizeDelivery({ seasonId }: { seasonId: number }) {
     opId: crypto.randomUUID(),
   });
   /** "No answer" / "period ended" wait for the current person's deadline. */
+  const claimed = prize?.status === 'claimed';
   const tooEarly = (r: Reason) =>
     !!prize &&
-    ((r === 'expired' && now <= prize.turnDeadlineAt) ||
+    ((claimed && (r === 'expired' || r === 'no_response')) ||
+      (r === 'expired' && now <= prize.turnDeadlineAt) ||
       (r === 'no_response' && prize.perPersonWindows && now <= prize.turnDeadlineAt));
+  const windowOver = !!prize && now > prize.turnDeadlineAt;
   const current = prize ? prize.candidates[prize.currentRank - 1] : undefined;
 
   return (
@@ -119,7 +123,15 @@ export function PrizeDelivery({ seasonId }: { seasonId: number }) {
               </span>
             </span>
             {prize.prize && <span className="text-warn">{prize.prize}</span>}
-            {prize.closedAt === null && current && (
+            {prize.closedAt === null && current && claimed && (
+              <span className="text-ok">
+                {t('gw.prize.claimedLine', {
+                  name: current.name,
+                  at: prize.claimedAt ? dateTime(prize.claimedAt) : '',
+                })}
+              </span>
+            )}
+            {prize.closedAt === null && current && !claimed && (
               <span className={now > prize.turnDeadlineAt ? 'text-crit' : 'text-ink-dim'}>
                 {t('gw.prize.turnDeadline', {
                   name: current.name,
@@ -222,6 +234,26 @@ export function PrizeDelivery({ seasonId }: { seasonId: number }) {
                       <Mail size={16} /> {t('giveaway.prizeContacted')}
                     </button>
                   </>
+                )}
+                {!claimed && (
+                  <button
+                    type="button"
+                    className="qr-btn"
+                    disabled={busy || windowOver}
+                    title={windowOver ? t('gw.prize.claimLate') : undefined}
+                    onClick={() =>
+                      run(() =>
+                        act('giveaway.prize', {
+                          ...intent(),
+                          seasonId: s.id,
+                          action: 'claimed',
+                          note,
+                        }),
+                      )
+                    }
+                  >
+                    <HandHeart size={16} /> {t('gw.prize.claimed')}
+                  </button>
                 )}
                 <button
                   type="button"

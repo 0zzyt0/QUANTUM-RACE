@@ -428,13 +428,14 @@
       "operator": "cancelled by the organizer"
     },
     "step5": "5 · Prize delivery",
-    "step5Help": "When the race shows the winner, delivery opens. The winner has 3 days to answer; if not claimed it passes to reserve 1 (2 days), then reserve 2 (2 days), from the same draw.",
+    "step5Help": "When the race shows the winner, delivery opens. The winner has 3 full days to claim; if not, it passes to reserve 1 (2 full days), then reserve 2 (2 full days), from the same draw. Marking «Claimed the prize» stops that person's clock.",
     "prizeWaitReveal": "It opens on its own when the official race shows the winner. If the app closed during the race or you announced it without a race, confirm it by hand.",
     "revealWinner": "The winner was already announced",
     "prizeStatus": "Status",
     "prizeStates": {
       "pending": "waiting for contact",
       "contacted": "contacted",
+      "claimed": "claimed (waiting for delivery)",
       "delivered": "delivered",
       "forfeited": "nobody claimed it: a new draw is due"
     },
@@ -974,7 +975,7 @@
       "winner": "Winner",
       "reserve": "Reserve {{n}}",
       "racing": "Race in progress: the winner appears here when they cross the quantum gate.",
-      "prizeHelp": "Prize delivery: the winner has 3 days to answer, reserve 1 two days and reserve 2 two days. Manage it below."
+      "prizeHelp": "Prize delivery: the winner has 3 full days to claim, reserve 1 two days and reserve 2 two days, each counted from their turn. Once someone claims, their clock stops. Manage it below."
     },
     "banner": {
       "title": "OBS announcement",
@@ -1284,7 +1285,10 @@
       "turnDeadline": "@{{name}}'s deadline: {{at}}",
       "days_one": "{{count}} day",
       "days_other": "{{count}} days",
-      "waitTurn": "\"No answer\" and \"Period ended\" become available when this person's deadline ends."
+      "waitTurn": "\"No answer\" and \"Period ended\" become available when this person's deadline ends.",
+      "claimed": "Claimed the prize",
+      "claimedLine": "@{{name}} claimed the prize on {{at}}: their clock is stopped, deliver it when you can.",
+      "claimLate": "This person's window has ended: pass the prize on."
     }
   }
 }

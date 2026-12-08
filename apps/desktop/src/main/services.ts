@@ -689,7 +689,7 @@ export function giveawayStatus(db: Db, now: number, seasonId?: number): Giveaway
     revealError: null, // filled in by the main process (it owns the race session)
     prize: claim
       ? {
-          status: claim.status as 'pending' | 'contacted' | 'delivered' | 'forfeited',
+          status: claim.status as 'pending' | 'contacted' | 'claimed' | 'delivered' | 'forfeited',
           contacts: getPrizeContacts(db, claim.id).map((x) => ({
             rank: x.rank,
             medium: x.medium as 'twitch_whisper' | 'discord' | 'email' | 'other',
@@ -705,6 +705,7 @@ export function giveawayStatus(db: Db, now: number, seasonId?: number): Giveaway
           turnDeadlineAt: turnDeadlineOf(db, claim).at,
           perPersonWindows: turnDeadlineOf(db, claim).perPerson,
           contactedAt: claim.contactedAt,
+          claimedAt: claim.claimedAt ?? null,
           closedAt: claim.closedAt,
           note: claim.note,
         }
@@ -724,7 +725,11 @@ export function revealFromRace(db: Db, drawId: string, now: number): boolean {
  */
 export const OFFICIAL_DRAWS_ENABLED = false;
 
-export function assertOfficialDrawAllowed(db: Db, seasonId: number): void {
+export function assertOfficialDrawAllowed(
+  db: Db,
+  seasonId: number,
+  opts: { channelId?: string | null; at?: number } = {},
+): void {
   if (getEnvironment(db) !== 'production') return;
   if (!OFFICIAL_DRAWS_ENABLED) {
     throw new DomainError(
@@ -735,7 +740,9 @@ export function assertOfficialDrawAllowed(db: Db, seasonId: number): void {
   // Even once enabled: only with both chat publications by the bot, in order
   // and in time (owner decision 2026-12-08: no public repository, no
   // timestamps). Pasted links never stand in for them in production.
-  assertChatRecord(db, seasonId);
+  // Review J1: same channel (the connected broadcaster's when known), no
+  // replayed message, exact texts against the stored records, clock order.
+  assertChatRecord(db, seasonId, opts);
   // Review D2: complete v2 rules in the committed manifest (never legacy).
   const c = getCommitment(db, seasonId);
   if (!c) throw new DomainError('INVALID_STATE_TRANSITION', 'no commitment');
@@ -816,10 +823,14 @@ export const giveawayOps = {
     seasonId: number,
     now: () => number,
     fetchImpl?: FetchLike,
+    channelId?: string | null,
   ) => {
     // QR-043 review S5: an enforceable gate, not only a policy. A REAL draw is
     // refused until the reviewed publication evidence exists (ADR-0017 / QR-007).
-    assertOfficialDrawAllowed(db, seasonId);
+    assertOfficialDrawAllowed(db, seasonId, {
+      at: now(),
+      ...(channelId !== undefined ? { channelId } : {}),
+    });
     const c = getCommitment(db, seasonId);
     if (!c) throw new DomainError('INVALID_STATE_TRANSITION', 'no commitment');
     const existing = getOfficialResult(db, seasonId);

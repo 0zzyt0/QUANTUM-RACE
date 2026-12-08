@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 (QR-048, owner answers and review J1–J4)
+
+- **Full answer windows:** the winner always has 3 whole days, and the 2nd and 3rd 2 whole days each, from the start of their turn, even if an earlier turn was closed late.
+- **New button «Ha reclamado el premio»:** once the person claims it, their deadline stops and the prize can be delivered later; it can no longer be passed on for "no answer".
+- **Stricter chat evidence:** both bot messages must be in your channel, never reused from another draw, and exactly the texts the app built.
+- **Clean-up:** files left by the removed public-repository feature are deleted on startup.
+
 ### Changed — 2026-12-08 (QR-047, owner decision ADR-0018)
 
 - **Simpler monthly giveaway:** the «Transparencia y verificación» section, the public GitHub record and the time stamps are gone. The bot still posts the draw's fingerprints in chat when it opens and closes, and the app does the rest by itself.

@@ -778,7 +778,7 @@ export function history(db: Db, now: number) {
       reserves: claim ? claim.candidates.slice(1).map((c) => c.name) : [],
       recipient: claim?.status === 'delivered' ? (current?.name ?? null) : null,
       prizeStatus: (claim?.status ?? null) as
-        'pending' | 'contacted' | 'delivered' | 'forfeited' | null,
+        'pending' | 'contacted' | 'claimed' | 'delivered' | 'forfeited' | null,
       template: r?.template ?? null,
       redraws: 0, // ADR-0016 §4 later redraw: not implemented yet
     };

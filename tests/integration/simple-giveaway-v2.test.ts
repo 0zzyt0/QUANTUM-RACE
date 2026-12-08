@@ -444,6 +444,84 @@ describe('owner 2026-12-08: no «Transparencia» — failures surface on the pan
     expect(assertChatRecord(db, s.id).commitment.ref).toBe('twitch-chat:42:message-1');
   });
 
+  it('QR-048 (J1): wrong channel, replayed message, altered text and clock rollback are refused', async () => {
+    const { assertChatRecord } = await import('@quantum-race/giveaway-engine');
+    const run = async (channels: [string, string]) => {
+      const { db } = await memoryDb('production');
+      const s = open(db);
+      entries(db, s.id, [2], NOW + 1000);
+      const clock = { t: NOW + 2000 };
+      let n = 0;
+      const d: AutopilotDeps = {
+        ...deps(db, clock),
+        chatScope: () => 'bot-scope',
+        publish: async (_text, intent) =>
+          intent.stillValid(db)
+            ? { ok: true, ref: `twitch-chat:${channels[n]}:message-${++n}`, at: clock.t }
+            : { ok: false, reason: 'stale' },
+      };
+      await autopilotStep(d);
+      clock.t = CUTOFF + 1000;
+      // The commitment step refuses mixed evidence (fail closed).
+      await autopilotStep(d).catch(() => undefined);
+      return { db, s };
+    };
+    // Two different channels: never one draw's evidence.
+    const mixed = await run(['42', '43']);
+    expect(() => assertChatRecord(mixed.db, mixed.s.id)).toThrow(/same channel/);
+    expect(getSeason(mixed.db, mixed.s.id).state).toBe('ENTRIES_LOCKED');
+
+    const { db, s } = await run(['42', '42']);
+    expect(getSeason(db, s.id).state).toBe('DRAW_COMMITTED');
+    // The connected broadcaster must be the channel the posts are in.
+    expect(assertChatRecord(db, s.id, { channelId: '42', at: CUTOFF + 2000 }).snapshot.ref).toBe(
+      'twitch-chat:42:message-2',
+    );
+    expect(() => assertChatRecord(db, s.id, { channelId: '99' })).toThrow(/broadcaster/);
+    expect(() => assertChatRecord(db, s.id, { channelId: null })).toThrow(/broadcaster/);
+    // Clock rollback: "now" before the recorded posts.
+    expect(() => assertChatRecord(db, s.id, { at: CUTOFF })).toThrow(/clock is behind/);
+    // A message id already used as another draw's evidence.
+    db.$client
+      .prepare(
+        "INSERT INTO giveaway_publications (draw_id, kind, url, recorded_at, actor) VALUES ('qr-2023-01-s9', 'chat_commitment', 'twitch-chat:42:message-1', 1, 'system')",
+      )
+      .run();
+    expect(() => assertChatRecord(db, s.id)).toThrow(/another draw/);
+  });
+
+  it('QR-048 (J1): a second, different text recorded for the same post is refused', async () => {
+    const { assertChatRecord } = await import('@quantum-race/giveaway-engine');
+    const { writeAudit } = await import('@quantum-race/database');
+    const { db } = await memoryDb('production');
+    const s = open(db);
+    entries(db, s.id, [2], NOW + 1000);
+    const clock = { t: NOW + 2000 };
+    let n = 0;
+    const d: AutopilotDeps = {
+      ...deps(db, clock),
+      chatScope: () => 'bot-scope',
+      publish: async (_text, intent) =>
+        intent.stillValid(db)
+          ? { ok: true, ref: `twitch-chat:42:message-${++n}`, at: clock.t }
+          : { ok: false, reason: 'stale' },
+    };
+    await autopilotStep(d);
+    clock.t = CUTOFF + 1000;
+    await autopilotStep(d);
+    expect(assertChatRecord(db, s.id).commitment.ref).toBe('twitch-chat:42:message-1');
+    const c = getCommitment(db, s.id)!;
+    writeAudit(db, {
+      action: 'draw.published_chat',
+      actor: 'system',
+      targetType: 'season',
+      targetId: String(s.id),
+      payload: { drawId: c.drawId, kind: 'chat_commitment', ref: 'x', text: 'other text' },
+      at: CUTOFF + 3000,
+    });
+    expect(() => assertChatRecord(db, s.id)).toThrow(/posted text does not match/);
+  });
+
   it('S3: a message prepared for one draw is never sent once that draw is no longer current', async () => {
     const { db } = await memoryDb('production');
     const s = open(db);

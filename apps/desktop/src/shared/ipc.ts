@@ -243,7 +243,7 @@ export const ipcRequests = {
   'giveaway.revealWinner': z.object({ seasonId: z.number().int().positive() }),
   'giveaway.prize': z.object({
     seasonId: z.number().int().positive(),
-    action: z.enum(['contacted', 'delivered', 'declined']),
+    action: z.enum(['contacted', 'claimed', 'delivered', 'declined']),
     note: z.string().max(500),
     medium: z.enum(['twitch_whisper', 'discord', 'email', 'other']).optional(),
     reason: z.enum(['refused', 'ineligible', 'no_response', 'expired']).optional(),
@@ -454,7 +454,7 @@ export interface SimpleGiveawayDto {
   launching: boolean;
   /** Winner + reserves, ONLY once the race revealed the winner. */
   podium: Array<{ rank: number; name: string }> | null;
-  prizeStatus: 'pending' | 'contacted' | 'delivered' | 'forfeited' | null;
+  prizeStatus: 'pending' | 'contacted' | 'claimed' | 'delivered' | 'forfeited' | null;
   /** Another season is running (opened with the technical flow). */
   otherActive: { id: number; name: string; state: string } | null;
 }
@@ -480,7 +480,7 @@ export interface GiveawayHistoryDto {
     winner: string | null;
     reserves: string[];
     recipient: string | null;
-    prizeStatus: 'pending' | 'contacted' | 'delivered' | 'forfeited' | null;
+    prizeStatus: 'pending' | 'contacted' | 'claimed' | 'delivered' | 'forfeited' | null;
     template: BannerTemplate | null;
     redraws: number;
   }>;
@@ -541,7 +541,7 @@ export interface GiveawayStatusDto {
   /** QR-009 prize delivery (private; owner only). */
   prize: {
     /** forfeited = nobody in the chain claimed it: a new draw is due (ADR-0016). */
-    status: 'pending' | 'contacted' | 'delivered' | 'forfeited';
+    status: 'pending' | 'contacted' | 'claimed' | 'delivered' | 'forfeited';
     /** Winner (rank 1) and reserves (QR-ALT-V1), Twitch logins as published. */
     candidates: Array<{ rank: number; name: string }>;
     /** Review A2: end of the current person's window to answer. */
@@ -561,6 +561,7 @@ export interface GiveawayStatusDto {
     prize: string | null;
     deadlineAt: number;
     contactedAt: number | null;
+    claimedAt: number | null;
     closedAt: number | null;
     note: string | null;
   } | null;
