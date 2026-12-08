@@ -21,3 +21,8 @@ question music to QUESTION. Local per-cue MP3/WAV/OGG import via file picker,
 restore original. No upload or arbitrary file paths. Custom music plays once
 per phase for now; continuous looping and dedicated OBS routing remain pending.
 No claim of successful CI or physical playback yet.
+
+Custom music buffer sources now loop while their phase is active. Mixer
+changes reset live playback to apply new levels and suppress old events.
+Physical playback and CI still need validation; OBS uses desktop audio capture
+only at this checkpoint, not a dedicated browser audio source.

@@ -3,6 +3,7 @@ import {
   AudioFrameGate,
   type AudioFrame,
   audioGain,
+  cueBus,
   DEFAULT_AUDIO_SETTINGS,
   type AudioCue,
   type AudioSettings,
@@ -104,6 +105,7 @@ export function loadAudioSettings(): AudioSettings {
 
 export function saveAudioSettings(settings: AudioSettings): void {
   localStorage.setItem(STORAGE, JSON.stringify(settings));
+  liveAudio.reset();
 }
 
 /** Original synthesized test tones, no third-party soundtrack or external URLs.
@@ -154,6 +156,7 @@ class PreviewPlayer {
       const source = context.createBufferSource();
       const envelope = context.createGain();
       source.buffer = buffer;
+      source.loop = !replace && cueBus(cue) === 'music';
       envelope.gain.value = gain * 0.6;
       source.connect(envelope);
       envelope.connect(context.destination);
