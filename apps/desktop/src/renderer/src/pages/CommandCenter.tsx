@@ -131,6 +131,9 @@ export function CommandCenter() {
               unit={t('dashboard.ticketsUnit')}
               label={t('dashboard.ticketsChart')}
             />
+            <p className="mt-1 text-[11px] text-ink-faint">
+              {t('dashboard.ticketsChartNote', { tz: TIMEZONE })}
+            </p>
           </div>
         </div>
       </Panel>

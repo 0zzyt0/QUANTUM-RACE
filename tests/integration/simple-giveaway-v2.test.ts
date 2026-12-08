@@ -354,9 +354,11 @@ describe('QR-043 review fixes (S2, S4, S5, S6)', () => {
       await import('../../apps/desktop/src/main/services');
     expect(OFFICIAL_DRAWS_ENABLED).toBe(false);
     const prod = await memoryDb('production');
-    expect(() => assertOfficialDrawAllowed(prod.db, 1)).toThrow(/not approved/);
+    expect(() => assertOfficialDrawAllowed(prod.db, 1, { channelId: '42', at: 0 })).toThrow(
+      /not approved/,
+    );
     const demo = await memoryDb('demo');
-    expect(() => assertOfficialDrawAllowed(demo.db, 1)).not.toThrow();
+    expect(() => assertOfficialDrawAllowed(demo.db, 1, { channelId: null, at: 0 })).not.toThrow();
   });
 
   it('S6: the frozen list keeps season tickets and the committed cap next to the draw weights', async () => {

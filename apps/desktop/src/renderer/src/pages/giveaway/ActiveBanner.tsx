@@ -22,7 +22,17 @@ export function ActiveBanner({ className }: { className?: string }) {
   const { data: dto } = useApi<SimpleGiveawayDto>('giveaway.simple', {}, { pollMs: 3_000 });
   const imageUrl = useImage(dto?.image?.id);
   const logoUrl = useImage(dto?.logo?.id);
-  const active = !!dto && dto.seasonId !== null && dto.phase !== null && dto.phase !== 'cancelled';
+  // Review K3 (QR-050): only a giveaway that is still running can be shown.
+  // A finished or cancelled one appears here only while its banner is still
+  // visible, and then only to hide it (never re-announced from here).
+  const running =
+    !!dto &&
+    dto.seasonId !== null &&
+    (dto.phase === 'scheduled' ||
+      dto.phase === 'open' ||
+      dto.phase === 'closed' ||
+      dto.phase === 'ready');
+  const active = running || (!!dto && dto.seasonId !== null && dto.bannerVisible);
 
   return (
     <Panel className={className} title={t('dashboard.bannerTitle')}>
@@ -67,6 +77,7 @@ export function ActiveBanner({ className }: { className?: string }) {
             <button
               type="button"
               className="qr-btn"
+              disabled={!running && !dto.bannerVisible}
               onClick={() =>
                 void act('giveaway.banner', {
                   seasonId: dto.seasonId!,

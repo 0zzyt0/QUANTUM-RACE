@@ -142,8 +142,9 @@
     "bannerGo": "Ir a Sorteo Mensual",
     "stats": "Estadísticas",
     "statsSubtitle": "Último mes",
-    "ticketsChart": "Tickets canjeados por día",
-    "ticketsUnit": "tickets"
+    "ticketsChart": "Tickets nuevos por día",
+    "ticketsUnit": "tickets",
+    "ticketsChartNote": "Tickets nuevos: canje, QUIZ!, Cara o Cruz y correcciones a favor. No cuenta los tickets que pasan de una temporada a otra ni resta las correcciones en contra. Días en hora de {{tz}}."
   },
   "demo": {
     "title": "Simulador de demo",
@@ -466,7 +467,7 @@
     "prizeContacted": "Contactado",
     "prizeDelivered": "Premio entregado",
     "prizeDeclined": "No reclama → siguiente",
-    "prizeChain": "Orden de entrega (mismo sorteo, verificable)",
+    "prizeChain": "Orden de entrega (mismo sorteo)",
     "prizeRank": {
       "1": "Ganador",
       "2": "2.º (reserva)",
@@ -497,7 +498,7 @@
   "race": {
     "title": "Quantum Race",
     "subtitle": "Escapa de la Tormenta Solar — animación del sorteo ponderado ya decidido",
-    "disclaimer": "La carrera es una animación del resultado oficial, calculado antes de empezar con el sorteo ponderado y verificable. Las naves no compiten de verdad: reiniciar, pausar o repetir la animación nunca cambia el ganador.",
+    "disclaimer": "La carrera es una animación del resultado oficial, calculado antes de empezar con el sorteo ponderado por tickets. Las naves no compiten de verdad: reiniciar, pausar o repetir la animación nunca cambia el ganador.",
     "kind": {
       "official": "SORTEO OFICIAL",
       "rehearsal": "ENSAYO (DEMO)",
@@ -865,7 +866,7 @@
     "rankingEmpty": "Todavía nadie tiene tickets esta temporada.",
     "prize": "{{season}}: {{prize}}. Sorteo: {{when}} (hora de Madrid).",
     "prizeNone": "premio por anunciar",
-    "rules": "Sorteo gratuito y verificable: cada {{rate}} QP de sorteo = 1 ticket; cada ticket es una oportunidad real. Los QP no se venden ni se transfieren. Reglas completas en el panel del canal.",
+    "rules": "Sorteo gratuito: cada {{rate}} QP de sorteo = 1 ticket; cada ticket es una oportunidad real. El ganador lo calcula la app con una baliza pública (drand); los registros los guarda el organizador y no hay herramienta de verificación independiente. Los QP no se venden ni se transfieren. Reglas completas en el panel del canal.",
     "help": "Comandos: !qp · !tickets · !reclamar [n] · !chance · !ranking · !sorteo · !reglas · !cara / !cruz (cuando hay votación).",
     "coinOpen": "¡CARA O CRUZ! Vota con !cara (UEE) o !cruz (Vanduul). Cada votante del lado con más votos gana {{amount}} {{kind}}. Tienes {{seconds}} s.",
     "coinWin": "¡Gana {{side}}! ({{heads}} cara · {{tails}} cruz). {{count}} votantes reciben {{amount}} {{kind}}.",

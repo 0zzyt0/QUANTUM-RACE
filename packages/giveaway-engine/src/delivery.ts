@@ -98,6 +98,69 @@ export function markRacing(db: Db, input: { drawId: string; actor: string; at: n
 }
 
 /**
+ * The prize chain a finalized draw implies: its winner, then the QR-ALT-V1
+ * reserves recomputed from the stored envelope, each bound to the snapshot.
+ */
+function expectedCandidates(
+  t: Db,
+  drawId: string,
+  result: NonNullable<ReturnType<typeof getOfficialResult>>,
+  reserves: number,
+): ClaimCandidate[] {
+  const userOf = (name: string): number => {
+    const row = t
+      .select({ userId: giveawaySnapshotEntries.userId })
+      .from(giveawaySnapshotEntries)
+      .where(
+        and(eq(giveawaySnapshotEntries.drawId, drawId), eq(giveawaySnapshotEntries.name, name)),
+      )
+      .get();
+    if (!row) throw new DomainError('INTEGRITY_ERROR', `${name} is not in the snapshot`);
+    return row.userId;
+  };
+  return [
+    { rank: 1, userId: result.winnerUserId, name: result.winnerName },
+    ...alternatesFromEnvelope(result.envelope, reserves).map((a) => ({
+      rank: a.rank,
+      userId: userOf(a.name),
+      name: a.name,
+    })),
+  ];
+}
+
+/**
+ * Review K2 (QR-050): the stored chain must be exactly the one the draw
+ * implies — same people, same order, nobody added or swapped. Legacy claims
+ * opened before the chain existed (empty list) keep the winner only.
+ */
+function assertChainMatchesDraw(
+  t: Db,
+  claim: { seasonId: number; drawId: string; candidatesJson: string },
+): void {
+  const stored = JSON.parse(claim.candidatesJson) as ClaimCandidate[];
+  if (stored.length === 0) return;
+  const result = getOfficialResult(t, claim.seasonId);
+  const c = getCommitment(t, claim.seasonId);
+  if (!result || !c || result.drawId !== claim.drawId) {
+    throw new DomainError('INTEGRITY_ERROR', 'the prize chain has no finalized draw');
+  }
+  const rules = committedRules(c.manifestJson);
+  const reserves = rules && rules.version !== '1' ? Number(rules.alternates) : 0;
+  const expected = expectedCandidates(t, claim.drawId, result, reserves);
+  const same =
+    stored.length === expected.length &&
+    stored.every(
+      (x, i) =>
+        x.rank === expected[i]!.rank &&
+        x.userId === expected[i]!.userId &&
+        x.name === expected[i]!.name,
+    );
+  if (!same) {
+    throw new DomainError('INTEGRITY_ERROR', 'the prize chain does not match the official draw');
+  }
+}
+
+/**
  * The winner has been shown (race reveal event, or the owner confirms it after
  * a crash or without a race). Moves to PRIZE_PENDING and opens the prize claim
  * for the stored winner. Idempotent.
@@ -133,28 +196,7 @@ export function revealWinner(
     if (!Number.isSafeInteger(days) || days < 1 || days > 365) {
       throw new DomainError('INVALID_ARGUMENT', 'invalid claim period');
     }
-    const userOf = (name: string): number => {
-      const row = t
-        .select({ userId: giveawaySnapshotEntries.userId })
-        .from(giveawaySnapshotEntries)
-        .where(
-          and(
-            eq(giveawaySnapshotEntries.drawId, input.drawId),
-            eq(giveawaySnapshotEntries.name, name),
-          ),
-        )
-        .get();
-      if (!row) throw new DomainError('INTEGRITY_ERROR', `${name} is not in the snapshot`);
-      return row.userId;
-    };
-    const candidates: ClaimCandidate[] = [
-      { rank: 1, userId: result.winnerUserId, name: result.winnerName },
-      ...alternatesFromEnvelope(result.envelope, reserves).map((a) => ({
-        rank: a.rank,
-        userId: userOf(a.name),
-        name: a.name,
-      })),
-    ];
+    const candidates = expectedCandidates(t, input.drawId, result, reserves);
     advance(t, seasonId, 'RACING', 'WINNER_REVEALED', input.actor, input.at, {
       drawId: input.drawId,
       winnerName: result.winnerName,
@@ -318,6 +360,7 @@ export function updatePrizeClaim(
     if (getSeason(t, input.seasonId).state !== 'PRIZE_PENDING') {
       throw new DomainError('INVALID_STATE_TRANSITION', 'the season is not waiting for a prize');
     }
+    assertChainMatchesDraw(t, claim);
     // Review A2: with per-person windows (rules v3), "no answer" and "period
     // ended" only once the CURRENT person's window is over; refusal and
     // ineligibility can be recorded at any time.

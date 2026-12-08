@@ -47,3 +47,11 @@
   real-prize draw.
 - The verifier-extension task (QR-ALT-V1 reserves in the verifier) is
   cancelled.
+
+## Addendum — QR-050 (ChatGPT review of QR-048/049)
+
+The limits are written in plain language in `docs/giveaway-limitations.md`,
+with a Spanish paragraph for the official rules. User-facing texts no longer
+call the giveaway "verifiable". Any future change of the bot's draw chat text
+(e.g. to the new brand) must be a new, versioned canonical message format;
+historic messages are never rewritten.

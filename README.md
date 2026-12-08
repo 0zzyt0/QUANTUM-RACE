@@ -4,7 +4,7 @@
 
 A futuristic Twitch loyalty and cinematic giveaway platform featuring Quantum Points, weighted tickets, automated spaceship races, Star Citizen quiz integration, and OBS broadcasting.
 
-QUANTUM RACE replaces the classic giveaway wheel with an animated spaceship race in which every eligible ticket is a real, mathematically fair chance to win. The official winner is selected by a verifiable cryptographic draw **before** the race is rendered; the race is only a presentation of that result.
+QUANTUM RACE replaces the classic giveaway wheel with an animated spaceship race in which every eligible ticket is a real, mathematically fair chance to win. The official winner is selected by a ticket-weighted cryptographic draw (secret seed committed in advance + public drand beacon) **before** the race is rendered; the race is only a presentation of that result. Records are kept by the operator and the project provides no independent verification tool (ADR-0019, see `docs/giveaway-limitations.md`).
 
 > **Status: `v0.1.0-alpha` — Phase 1 (foundation).** Twitch integration, the fair draw engine and the 3D race are **not implemented yet**. See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) and [ROADMAP.md](ROADMAP.md).
 
@@ -81,7 +81,7 @@ This project is built by the owner together with Claude and ChatGPT. **Every con
 
 ## En español
 
-QUANTUM RACE es una plataforma de fidelización y sorteos para Twitch: los espectadores ganan **Quantum Points** por estar presentes, los canjean por **tickets** con `!reclamar` y cada mes se sortea un premio con una **carrera de naves** cinemática. El ganador se decide antes con un sorteo criptográfico verificable; la carrera solo lo representa.
+QUANTUM RACE es una plataforma de fidelización y sorteos para Twitch: los espectadores ganan **Quantum Points** por estar presentes, los canjean por **tickets** con `!reclamar` y cada mes se sortea un premio con una **carrera de naves** cinemática. El ganador se decide antes con un sorteo criptográfico ponderado por tickets (semilla comprometida + baliza pública drand); la carrera solo lo representa. Los registros los guarda el organizador y el proyecto no ofrece una herramienta de verificación independiente (ver `docs/giveaway-limitations.md`).
 
 Estado actual: **Fase 1 (base)**. La interfaz está en español por defecto. Consulta `DEVELOPMENT_STATUS.md` para ver qué funciona y qué falta.
 
