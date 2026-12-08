@@ -4,20 +4,20 @@ Date: 2026-12-08, 17:34 Europe/Madrid.
 Source: owner directly submitted the completed twelve-item checklist in the
 ChatGPT conversation. All twelve items reported CORRECT.
 
-| Check | Result |
-| --- | --- |
-| Import actual question bank | PASS |
-| Create DEMO session | PASS |
-| Add simulated pilots | PASS |
-| Ship design | PASS |
-| Animated asteroids | PASS |
-| Space battles | PASS |
-| Explosions and eliminations | PASS |
-| Survivors | PASS |
-| Final podium | PASS |
-| Add QUIZ! source to OBS | PASS |
-| Animation smoothness | PASS |
-| Refresh OBS source during a session | PASS |
+| Check                               | Result |
+| ----------------------------------- | ------ |
+| Import actual question bank         | PASS   |
+| Create DEMO session                 | PASS   |
+| Add simulated pilots                | PASS   |
+| Ship design                         | PASS   |
+| Animated asteroids                  | PASS   |
+| Space battles                       | PASS   |
+| Explosions and eliminations         | PASS   |
+| Survivors                           | PASS   |
+| Final podium                        | PASS   |
+| Add QUIZ! source to OBS             | PASS   |
+| Animation smoothness                | PASS   |
+| Refresh OBS source during a session | PASS   |
 
 Owner functional acceptance: 12/12. Preserve the approved visuals and
 workflow. Do not request repetition of these same basic checks unless a

@@ -71,7 +71,8 @@ export async function removeSound(cue: AudioCue): Promise<void> {
 }
 
 export async function soundName(cue: AudioCue): Promise<string | null> {
-  const asset = (await assetOperation('readonly', (store) => store.get(cue))) as SoundAsset | undefined;
+  const asset = (await assetOperation('readonly', (store) => store.get(cue))) as
+    SoundAsset | undefined;
   return asset?.name ?? null;
 }
 

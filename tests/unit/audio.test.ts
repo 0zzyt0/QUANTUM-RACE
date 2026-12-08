@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { AudioEventGate, AudioFrameGate, audioGain, DEFAULT_AUDIO_SETTINGS } from '@quantum-race/shared';
+import {
+  AudioEventGate,
+  AudioFrameGate,
+  audioGain,
+  DEFAULT_AUDIO_SETTINGS,
+} from '@quantum-race/shared';
 
 describe('QR-044 audio foundation', () => {
   it('combines mixer gains and silences other routes', () => {

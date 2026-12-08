@@ -29,8 +29,14 @@ export function AudioSettings() {
 
   useEffect(() => {
     let current = true;
-    void soundName(cue).then((name) => { if (current) setAsset(name); }).catch(() => undefined);
-    return () => { current = false; };
+    void soundName(cue)
+      .then((name) => {
+        if (current) setAsset(name);
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
   }, [cue]);
 
   useEffect(() => {

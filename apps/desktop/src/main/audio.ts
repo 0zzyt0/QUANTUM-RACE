@@ -34,9 +34,7 @@ export class AudioFeed {
       winner_revealed: 'race.victory',
     };
     const cue =
-      e.event.type === 'phase' && e.event.phase === 'briefing'
-        ? 'race.intro'
-        : cues[e.event.type];
+      e.event.type === 'phase' && e.event.phase === 'briefing' ? 'race.intro' : cues[e.event.type];
     if (!cue) return;
     this.race.push({ id: e.event.id, generation: e.sessionId, cue, at: appNow() });
     this.race = this.race.slice(-128);
