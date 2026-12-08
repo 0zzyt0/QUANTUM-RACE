@@ -33,6 +33,8 @@ export function PrizeDelivery({ seasonId }: { seasonId: number }) {
   const [note, setNote] = useState('');
   const [medium, setMedium] = useState<Medium>('twitch_whisper');
   const [reason, setReason] = useState<Reason>('refused');
+  /** QR-052: when the person answered, if recorded later (local date-time input). */
+  const [answeredAt, setAnsweredAt] = useState('');
 
   if (!st || !st.season) return null;
   const s = st.season;
@@ -65,6 +67,19 @@ export function PrizeDelivery({ seasonId }: { seasonId: number }) {
       (r === 'expired' && now <= prize.turnDeadlineAt) ||
       (r === 'no_response' && prize.perPersonWindows && now <= prize.turnDeadlineAt));
   const windowOver = !!prize && now > prize.turnDeadlineAt;
+  const answeredMs = answeredAt ? new Date(answeredAt).getTime() : null;
+  // A late record needs the answer time inside the person's turn and a note.
+  const lateClaimOk =
+    !!prize &&
+    answeredMs !== null &&
+    Number.isFinite(answeredMs) &&
+    answeredMs >= prize.turnStartedAt &&
+    answeredMs <= Math.min(prize.turnDeadlineAt, now) &&
+    note.trim().length >= 3;
+  const toLocalInput = (ms: number) => {
+    const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60_000);
+    return d.toISOString().slice(0, 16);
+  };
   const current = prize ? prize.candidates[prize.currentRank - 1] : undefined;
 
   return (
@@ -239,7 +254,7 @@ export function PrizeDelivery({ seasonId }: { seasonId: number }) {
                   <button
                     type="button"
                     className="qr-btn"
-                    disabled={busy || windowOver}
+                    disabled={busy || (windowOver && !lateClaimOk)}
                     title={windowOver ? t('gw.prize.claimLate') : undefined}
                     onClick={() =>
                       run(() =>
@@ -248,12 +263,28 @@ export function PrizeDelivery({ seasonId }: { seasonId: number }) {
                           seasonId: s.id,
                           action: 'claimed',
                           note,
+                          ...(answeredMs !== null && Number.isFinite(answeredMs)
+                            ? { respondedAt: answeredMs }
+                            : {}),
                         }),
                       )
                     }
                   >
                     <HandHeart size={16} /> {t('gw.prize.claimed')}
                   </button>
+                )}
+                {!claimed && (
+                  <label className="flex items-center gap-2 text-[12px] text-ink-dim">
+                    {t(windowOver ? 'gw.prize.answeredAtRequired' : 'gw.prize.answeredAt')}
+                    <input
+                      type="datetime-local"
+                      className="qr-input w-auto"
+                      value={answeredAt}
+                      min={toLocalInput(prize.turnStartedAt)}
+                      max={toLocalInput(Math.min(prize.turnDeadlineAt, now))}
+                      onChange={(e) => setAnsweredAt(e.target.value)}
+                    />
+                  </label>
                 )}
                 <button
                   type="button"

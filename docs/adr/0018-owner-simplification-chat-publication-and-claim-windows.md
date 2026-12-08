@@ -84,3 +84,17 @@ this simplification knowingly. Therefore:
   by another draw, the recorded texts exactly equal to the texts rebuilt from
   the stored commitment, manifest and snapshot, the manifest still matching its
   hash, and a clock that is not behind the posts.
+
+## Addendum — 2026-12-08 11:52 (QR-052, owner decision)
+
+**A timely answer may be recorded late.** If the current person accepted the
+prize inside their window but the owner records it afterwards, «Ha reclamado el
+premio» takes the time the person answered. That time must be inside that
+person's own turn (not before it started, not after their deadline) and not
+after the moment it is recorded, and a private note saying how and where they
+answered is required. The claim time is the answer time; the audit keeps both
+the answer time and the recording time (`late: true`). It only applies while the
+same person still has the turn: a turn that already passed on is never undone,
+and the prize is never awarded twice. This matches the published rules v4
+(`UNCLAIMED_POLICY_V3`: the prize passes on "when their window ends without an
+acceptance"), so no new rules version is needed.

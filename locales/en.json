@@ -1315,7 +1315,9 @@
       "waitTurn": "\"No answer\" and \"Period ended\" become available when this person's deadline ends.",
       "claimed": "Claimed the prize",
       "claimedLine": "@{{name}} claimed the prize on {{at}}: their clock is stopped, deliver it when you can.",
-      "claimLate": "This person's window has ended: pass the prize on."
+      "claimLate": "Their window has ended. If they answered in time, enter when they answered and how (in the note).",
+      "answeredAt": "Answered on (if you record it later):",
+      "answeredAtRequired": "Answered in time on:"
     }
   }
 }
