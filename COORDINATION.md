@@ -67,6 +67,8 @@ _Last updated: 2026-12-08 by chatgpt (QR-027/028 owner functional validation)_
 
 ## Cross-agent review notes
 
+- **QR-044 owner validation FAILED (2026-12-08):** build 234f809, 0/15 PASS. See `docs/reviews/2026-12-08-owner-QR-044-audio-failure.md` and issue #56. Blocking acceptance despite green CI. Confirmed import regex defect and unbounded asset lookup; common playback root cause unconfirmed. Keep QR-044 claimed by ChatGPT; prioritize recovery and diagnostics. No merge or official activation.
+
 - **QR-053 owner functional validation (2026-12-08, 18:45 Europe/Madrid):** 11/11 DEMO checks PASS (section, Tier 1/2/3, resub, gifts x5/x10, anonymous gift, history/statistics, configurable rewards, no giveaway tickets). See `docs/reviews/2026-12-08-owner-QR-053-functional-validation.md`. Preserve approved workflow; no repeat of basic tests absent regression. Exact installed build unconfirmed; live Twitch, production rewards, exceptional cases and OBS alerts remain unvalidated. Technical review and official gate unchanged.
 
 - **QR-027/028 owner functional validation (2026-12-08, 17:34 Europe/Madrid):** all 12 requested checks PASS, including actual bank import, DEMO session and pilots, ships/asteroids/battles/explosions/survivors/podium, OBS source, smoothness and refresh during play. See `docs/reviews/2026-12-08-owner-QR-027-functional-validation.md`. Preserve approved design; do not repeat basic checks without a relevant regression. Exact installed build not confirmed; live Twitch, real rewards, audio and exceptional recovery not validated. Technical review status and official gate unchanged.
