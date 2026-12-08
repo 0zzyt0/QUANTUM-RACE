@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 (QR-028 review)
+
+- **Quiz rewards are all-or-nothing:** the podium tickets and the "rewarded" mark are saved together; if ticket earning is paused, nothing is given and you can reward later.
+- **Safer results import:** the app re-reads the file when you confirm and refuses if anything changed since the preview; broken rows, gaps in the podium or impossible times are shown as problems.
+- **Questions don't repeat within a cycle**, also after the first full round of the bank.
+- **Quiz sounds** use the agreed cues (question shown, countdown ticks, answers locked, ships down, survivors, podium).
+
 ### Added — 2026-12-08 (QR-027, STAR CITIZEN QUIZ! live)
 
 - **Play the QUIZ! live:** open a lobby, viewers join with `!unirse` and answer by typing A, B, C or D in chat. The question closes by itself when time runs out; you can void a wrong question or abandon the game (a reason is required).

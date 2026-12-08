@@ -14,15 +14,18 @@
  * is closed.
  */
 import { createHash, randomInt, randomUUID } from 'node:crypto';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, max } from 'drizzle-orm';
 import {
   type Db,
+  earningEnabledAt,
   getActiveConfig,
   getEnvironment,
   quizLiveEvents,
   quizLiveSessions,
   quizQuestions,
   quizQuestionUsage,
+  quizResults,
+  quizSessions,
   users,
   writeAudit,
 } from '@quantum-race/database';
@@ -49,10 +52,11 @@ import type { QuizInput } from '@quantum-race/overlay-server';
 export type AudioCue =
   | 'quiz.welcome'
   | 'quiz.question'
-  | 'quiz.countdown'
-  | 'quiz.correct'
-  | 'quiz.incorrect'
-  | 'quiz.elimination'
+  | 'quiz.question_shown'
+  | 'quiz.countdown_tick'
+  | 'quiz.answer_locked'
+  | 'quiz.ship_eliminated'
+  | 'quiz.round_survivors'
   | 'quiz.podium'
   | 'quiz.end';
 export interface AudioEvent {
@@ -191,7 +195,7 @@ export function quizBankStatus(db: Db): BankStatus {
     .all();
   const perLevel: Record<string, number> = {};
   for (const r of rows) perLevel[r.difficulty] = (perLevel[r.difficulty] ?? 0) + 1;
-  const used = usedQuestionIds(db);
+  const used = usedQuestionIds(db, currentCycle(db));
   const latest = rows.reduce<(typeof rows)[number] | null>(
     (a, r) => (!a || r.importedAt > a.importedAt ? r : a),
     null,
@@ -206,11 +210,24 @@ export function quizBankStatus(db: Db): BankStatus {
   };
 }
 
-function usedQuestionIds(db: Db): Set<string> {
+/** The question cycle of the most recent session (1 before any session). */
+function currentCycle(db: Db): number {
+  return (
+    db
+      .select({ c: max(quizLiveSessions.cycle) })
+      .from(quizLiveSessions)
+      .get()?.c ?? 1
+  );
+}
+
+/** Questions already played in a cycle (review Q3: cycles are durable). */
+function usedQuestionIds(db: Db, cycle: number): Set<string> {
   return new Set(
     db
       .select({ q: quizQuestionUsage.questionId })
       .from(quizQuestionUsage)
+      .innerJoin(quizLiveSessions, eq(quizLiveSessions.id, quizQuestionUsage.sessionId))
+      .where(eq(quizLiveSessions.cycle, cycle))
       .all()
       .map((r) => r.q),
   );
@@ -231,6 +248,7 @@ interface Session {
   createdAt: number;
   finishedAt: number | null;
   rewardSessionId: number | null;
+  cycle: number;
 }
 
 export interface LiveQuiz {
@@ -264,8 +282,9 @@ export function latestQuizId(db: Db): string | null {
 
 /**
  * Start a new quiz in its lobby. The pool is every active question not played
- * in previous sessions; when the bank is exhausted, a new cycle starts with all
- * of them. Seed from node:crypto.
+ * yet in the current cycle; when the cycle is exhausted, the session opens the
+ * next cycle with all active questions (stored on the session, so it lasts).
+ * The pool is ordered by question id (deterministic); seed from node:crypto.
  */
 export function createQuiz(db: Db, actor: string, at: number): LiveQuiz {
   at = Math.trunc(at);
@@ -278,13 +297,16 @@ export function createQuiz(db: Db, actor: string, at: number): LiveQuiz {
       .select({ id: quizQuestions.id, json: quizQuestions.questionJson })
       .from(quizQuestions)
       .where(eq(quizQuestions.active, 1))
+      .orderBy(asc(quizQuestions.id))
       .all();
     if (active.length === 0) {
       throw new DomainError('NOT_FOUND', 'import the question bank first');
     }
-    const used = usedQuestionIds(t);
+    const cycle = currentCycle(t);
+    const used = usedQuestionIds(t, cycle);
     const fresh = active.filter((q) => !used.has(q.id));
-    const pool = (fresh.length > 0 ? fresh : active).map((q) => JSON.parse(q.json) as QuizQuestion);
+    const newCycle = fresh.length === 0;
+    const pool = (newCycle ? active : fresh).map((q) => JSON.parse(q.json) as QuizQuestion);
     const config = getActiveConfig(t, at);
     const rules: QuizRules = {
       ...DEFAULT_QUIZ_RULES,
@@ -302,6 +324,7 @@ export function createQuiz(db: Db, actor: string, at: number): LiveQuiz {
         seasonId: null,
         createdAt: at,
         updatedAt: at,
+        cycle: newCycle ? cycle + 1 : cycle,
       })
       .run();
     writeAudit(t, {
@@ -309,7 +332,12 @@ export function createQuiz(db: Db, actor: string, at: number): LiveQuiz {
       actor,
       targetType: 'quiz',
       targetId: sid,
-      payload: { pool: pool.length, newCycle: fresh.length === 0, shield: rules.subscriberShield },
+      payload: {
+        pool: pool.length,
+        cycle: newCycle ? cycle + 1 : cycle,
+        newCycle,
+        shield: rules.subscriberShield,
+      },
       at,
     });
     return sid;
@@ -336,7 +364,7 @@ export function loadQuiz(db: Db, id: string): LiveQuiz {
       at: e.at,
       payload: JSON.parse(e.payloadJson) as Record<string, unknown>,
     }));
-  for (const e of events) applyEvent(game, e);
+  replay(game, events, row.status as Status);
   return {
     session: {
       id: row.id,
@@ -348,51 +376,107 @@ export function loadQuiz(db: Db, id: string): LiveQuiz {
       createdAt: row.createdAt,
       finishedAt: row.finishedAt,
       rewardSessionId: row.rewardSessionId,
+      cycle: row.cycle,
     },
     game,
     events,
   };
 }
 
-function applyEvent(
+const diverged = (what: string): never => {
+  throw new DomainError('INTEGRITY_ERROR', `quiz replay diverged (${what})`);
+};
+
+/** Payload keys allowed per event type, with their checks (review Q4: strict types). */
+const PAYLOAD: Record<EventType, Record<string, (v: unknown) => boolean>> = {
+  join: {
+    userId: (v) => Number.isSafeInteger(v) && (v as number) > 0,
+    name: (v) => typeof v === 'string' && v.length > 0 && v.length <= 100,
+    sub: (v) => typeof v === 'boolean',
+  },
+  question: { questionId: (v) => typeof v === 'string' && v.length > 0 && v.length <= 100 },
+  answer: {
+    userId: (v) => Number.isSafeInteger(v) && (v as number) > 0,
+    label: (v) => v === 'A' || v === 'B' || v === 'C' || v === 'D',
+  },
+  close: {},
+  void: {},
+  finish: {},
+  abandon: {},
+};
+
+function checkPayload(type: EventType, p: Record<string, unknown>): void {
+  const spec = PAYLOAD[type];
+  if (!spec) diverged('event type');
+  const keys = Object.keys(p);
+  if (keys.length !== Object.keys(spec).length) diverged(`${type} payload`);
+  for (const k of keys) if (!spec[k] || !spec[k](p[k])) diverged(`${type} payload`);
+}
+
+/**
+ * Rebuild the game from its events and check that the stored status agrees
+ * with them (review Q4): numbered 1…n, strict payloads, `finish` only when the
+ * engine says the game is over, nothing after a terminal event.
+ */
+function replay(
   game: QuizGame,
-  e: { type: EventType; at: number; payload: Record<string, unknown> },
+  events: Array<{ seq: number; type: EventType; at: number; payload: Record<string, unknown> }>,
+  status: Status,
 ): void {
-  const p = e.payload;
-  switch (e.type) {
-    case 'join':
-      if (
-        !game.join({
-          userId: Number(p.userId),
-          displayName: String(p.name),
-          isSubscriber: p.sub === true,
-        })
-      ) {
-        throw new DomainError('INTEGRITY_ERROR', 'quiz replay diverged (join)');
+  let terminal: 'finish' | 'abandon' | null = null;
+  events.forEach((e, i) => {
+    if (e.seq !== i + 1 || !Number.isSafeInteger(e.at)) diverged('sequence');
+    if (terminal) diverged('event after the end');
+    checkPayload(e.type, e.payload);
+    const p = e.payload;
+    switch (e.type) {
+      case 'join':
+        if (
+          game.phase !== 'LOBBY' ||
+          !game.join({
+            userId: p.userId as number,
+            displayName: p.name as string,
+            isSubscriber: p.sub as boolean,
+          })
+        ) {
+          diverged('join');
+        }
+        return;
+      case 'question': {
+        const q = game.startQuestion(e.at);
+        if (q.question.id !== p.questionId) diverged('question');
+        return;
       }
-      return;
-    case 'question': {
-      const q = game.startQuestion(e.at);
-      if (q.question.id !== p.questionId) {
-        throw new DomainError('INTEGRITY_ERROR', 'quiz replay diverged (question)');
-      }
-      return;
+      case 'answer':
+        if (game.submitAnswer(p.userId as number, p.label as string, e.at) !== 'accepted') {
+          diverged('answer');
+        }
+        return;
+      case 'close':
+        game.closeQuestion(e.at);
+        return;
+      case 'void':
+        game.voidQuestion();
+        return;
+      case 'finish':
+        if (game.phase !== 'FINISHED') diverged('finish');
+        terminal = 'finish';
+        return;
+      case 'abandon':
+        if (game.phase === 'FINISHED') diverged('abandon');
+        terminal = 'abandon';
+        return;
     }
-    case 'answer':
-      if (game.submitAnswer(Number(p.userId), String(p.label), e.at) !== 'accepted') {
-        throw new DomainError('INTEGRITY_ERROR', 'quiz replay diverged (answer)');
-      }
-      return;
-    case 'close':
-      game.closeQuestion(e.at);
-      return;
-    case 'void':
-      game.voidQuestion();
-      return;
-    case 'finish':
-    case 'abandon':
-      return;
-  }
+  });
+  const ok =
+    status === 'lobby'
+      ? game.phase === 'LOBBY' && !terminal
+      : status === 'running'
+        ? game.phase !== 'LOBBY' && game.phase !== 'FINISHED' && !terminal
+        : status === 'finished' || status === 'rewarded'
+          ? terminal === 'finish'
+          : terminal !== null; // abandoned: from the game (abandon) or after it ended (finish)
+  if (!ok) diverged('status');
 }
 
 function append(
@@ -440,9 +524,11 @@ export function joinQuiz(
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
     const quiz = live(t, id);
-    if (quiz.game.phase !== 'LOBBY') return 'closed';
+    // A join sent before this quiz existed (delayed chat) never enters it.
+    if (quiz.game.phase !== 'LOBBY' || at < quiz.session.createdAt) return 'closed';
     if (quiz.game.players.has(viewer.userId)) return 'already';
-    assertForward(quiz, at);
+    // Joins are stored in arrival order; keep their time from going backwards.
+    at = Math.max(at, quiz.events.at(-1)?.at ?? quiz.session.createdAt);
     const u = t.select({ id: users.id }).from(users).where(eq(users.id, viewer.userId)).get();
     if (!u) throw new DomainError('NOT_FOUND', 'unknown viewer');
     append(
@@ -592,34 +678,108 @@ export function abandonQuiz(db: Db, id: string, actor: string, reason: string, a
 }
 
 /**
+ * An earlier reward record for `quizId`: it must be exactly this podium
+ * (same event id, players, places and scores), else the data is inconsistent.
+ */
+function existingReward(
+  t: Db,
+  quizId: string,
+  eventId: string,
+  podium: Array<{ userId: number; position: number; score: number }>,
+): { id: number; seasonId: number } | null {
+  const rec = t
+    .select({ id: quizSessions.id, eventId: quizSessions.eventId, seasonId: quizSessions.seasonId })
+    .from(quizSessions)
+    .where(eq(quizSessions.quizId, quizId))
+    .get();
+  const byEvent = t
+    .select({ id: quizSessions.id })
+    .from(quizSessions)
+    .where(eq(quizSessions.eventId, eventId))
+    .get();
+  if (!rec && !byEvent) return null;
+  const key = (r: { userId: number; position: number; score: number }) =>
+    `${r.position}:${r.userId}:${r.score}`;
+  const want = podium
+    .filter((r) => r.position >= 1 && r.position <= 3)
+    .map(key)
+    .sort();
+  const have = rec
+    ? t
+        .select({
+          userId: quizResults.userId,
+          position: quizResults.position,
+          score: quizResults.score,
+        })
+        .from(quizResults)
+        .where(eq(quizResults.quizSessionId, rec.id))
+        .all()
+        .map(key)
+        .sort()
+    : [];
+  if (!rec || rec.eventId !== eventId || byEvent?.id !== rec.id || have.join() !== want.join()) {
+    throw new DomainError(
+      'INTEGRITY_ERROR',
+      'this quiz was already rewarded with different results',
+    );
+  }
+  return { id: rec.id, seasonId: rec.seasonId };
+}
+
+/**
  * Give the podium its tickets (6/4/2 by default, from the server config only),
- * once, into the giveaway season that is OPEN now. Uses `awardQuizPodium`, so
- * the earning switches, the season window and the one-reward-per-quiz rule
- * all apply.
+ * once, into the giveaway season that is OPEN now. Review Q1: the award, the
+ * session status, its link to the reward record and the audit entry are one
+ * transaction; ticket earning switched off refuses (nothing is marked); a
+ * previous award is only accepted if it is exactly this podium, and then the
+ * session is linked to it (its own season), never paid again.
  */
 export function rewardQuiz(db: Db, id: string, actor: string, at: number) {
   at = Math.trunc(at);
-  const quiz = loadQuiz(db, id);
-  if (quiz.session.status !== 'finished') {
-    throw new DomainError('INVALID_STATE_TRANSITION', 'the quiz has not finished');
-  }
-  if (quiz.session.mode !== getEnvironment(db)) {
-    throw new DomainError('INTEGRITY_ERROR', 'this quiz belongs to the other mode');
-  }
-  const season = getOpenSeason(db);
-  if (!season) throw new DomainError('SEASON_LOCKED', 'no giveaway is open to receive the tickets');
-  const result = awardQuizPodium(db, getActiveConfig(db, at), {
-    quizId: `live:${id}`,
-    eventId: `quiz-live:${id}`,
-    seasonId: season.id,
-    completedAt: quiz.session.finishedAt ?? at,
-    results: quiz.game.podium(),
-    at,
-  });
-  db.transaction((tx) => {
+  return db.transaction((tx) => {
     const t = tx as unknown as Db;
+    const quiz = loadQuiz(t, id);
+    if (quiz.session.status !== 'finished') {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'the quiz has not finished');
+    }
+    if (quiz.session.mode !== getEnvironment(t)) {
+      throw new DomainError('INTEGRITY_ERROR', 'this quiz belongs to the other mode');
+    }
+    const quizId = `live:${id}`;
+    const eventId = `quiz-live:${id}`;
+    const podium = quiz.game.podium();
+    const prior = existingReward(t, quizId, eventId, podium);
+    let status: 'applied' | 'duplicate';
+    let awarded: Array<{ userId: number; tickets: number }> = [];
+    let link: { id: number; seasonId: number };
+    if (prior) {
+      status = 'duplicate';
+      link = prior;
+    } else {
+      if (!earningEnabledAt(t, 'tickets', at)) {
+        throw new DomainError('SEASON_LOCKED', 'ticket earning is paused; reward the podium later');
+      }
+      const season = getOpenSeason(t);
+      if (!season) {
+        throw new DomainError('SEASON_LOCKED', 'no giveaway is open to receive the tickets');
+      }
+      const result = awardQuizPodium(t, getActiveConfig(t, at), {
+        quizId,
+        eventId,
+        seasonId: season.id,
+        completedAt: quiz.session.finishedAt ?? at,
+        results: podium,
+        at,
+      });
+      if (result.status !== 'applied') {
+        throw new DomainError('INTEGRITY_ERROR', 'the podium reward was not applied');
+      }
+      status = 'applied';
+      awarded = result.awarded;
+      link = existingReward(t, quizId, eventId, podium)!;
+    }
     t.update(quizLiveSessions)
-      .set({ status: 'rewarded', seasonId: season.id, updatedAt: at })
+      .set({ status: 'rewarded', seasonId: link.seasonId, rewardSessionId: link.id, updatedAt: at })
       .where(and(eq(quizLiveSessions.id, id), eq(quizLiveSessions.status, 'finished')))
       .run();
     writeAudit(t, {
@@ -627,11 +787,11 @@ export function rewardQuiz(db: Db, id: string, actor: string, at: number) {
       actor,
       targetType: 'quiz',
       targetId: id,
-      payload: { seasonId: season.id, status: result.status, awarded: result.awarded },
+      payload: { seasonId: link.seasonId, rewardSessionId: link.id, status, awarded },
       at,
     });
+    return { status, awarded };
   });
-  return result;
 }
 
 // ---------------------------------------------------------------- presentation
@@ -716,37 +876,58 @@ export function quizView(quiz: LiveQuiz): QuizView {
 
 /**
  * QR-044 shared contract: the QUIZ! only emits cues; ChatGPT's engine plays
- * them. Stable ids (`<session>:<seq>:<cue>`), generation = session id, and
- * each cue's time is on the presentation timeline. Only cues whose time has
- * come (`at <= now`) are returned, so a cue can never announce a reveal early.
+ * them (review Q5: the agreed semantic names). Stable ids
+ * (`<session>:<seq>:<cue>[:<n>]`), generation = session id, times on the
+ * authoritative event timeline. Only cues whose time has come (`at <= now`)
+ * are returned, so a cue can never announce a reveal early; countdown ticks
+ * stop at the actual close/void/abandon of the question. No player ids or
+ * answers in any cue.
+ *
+ * - `quiz.welcome` (lobby music) at creation; `quiz.question` (music bed) once,
+ *   when the first question opens; `quiz.question_shown` for every question.
+ * - `quiz.countdown_tick` once per second for the last 5 s of the window.
+ * - At the close: `quiz.answer_locked`, then `quiz.ship_eliminated` if ships
+ *   fell and `quiz.round_survivors` if the game goes on with survivors.
+ * - `quiz.podium` at the end; `quiz.end` when the host abandons.
  */
 export function quizAudioEvents(quiz: LiveQuiz, now: number): AudioEvent[] {
   const out: AudioEvent[] = [];
   const gen = quiz.session.id;
-  const push = (seq: number | string, cue: AudioCue, at: number) => {
-    if (at <= now) out.push({ id: `${gen}:${seq}:${cue}`, generation: gen, cue, at });
+  const push = (key: string, cue: AudioCue, at: number) => {
+    if (at <= now) out.push({ id: `${gen}:${key}:${cue}`, generation: gen, cue, at });
   };
-  push(0, 'quiz.welcome', quiz.session.createdAt);
+  push('0', 'quiz.welcome', quiz.session.createdAt);
+  const events = quiz.events;
   let outcomeIdx = 0;
-  for (const e of quiz.events) {
+  let firstQuestion = true;
+  events.forEach((e, i) => {
     if (e.type === 'question') {
-      push(e.seq, 'quiz.question', e.at);
+      if (firstQuestion) push(String(e.seq), 'quiz.question', e.at);
+      firstQuestion = false;
+      push(String(e.seq), 'quiz.question_shown', e.at);
+      // The question ends at its close/void/abandon event — never tick after it.
+      const end = events.slice(i + 1).find((x) => x.type !== 'answer');
+      const stop = end ? end.at : Infinity;
       const closesAt = e.at + quiz.session.rules.answerWindowMs;
-      // Countdown: the last 5 seconds of the answer window.
-      push(`${e.seq}-cd`, 'quiz.countdown', closesAt - 5_000);
+      for (let n = 5; n >= 1; n--) {
+        const tick = closesAt - n * 1_000;
+        if (tick >= e.at && tick < stop) push(`${e.seq}:${n}`, 'quiz.countdown_tick', tick);
+      }
     } else if (e.type === 'close') {
       const o = quiz.game.outcomes[outcomeIdx++];
-      if (!o) continue;
-      push(e.seq, o.correct.length > 0 ? 'quiz.correct' : 'quiz.incorrect', e.at);
-      if (o.eliminated.length > 0) push(`${e.seq}-x`, 'quiz.elimination', e.at);
+      if (!o) return;
+      push(String(e.seq), 'quiz.answer_locked', e.at);
+      if (o.eliminated.length > 0) push(String(e.seq), 'quiz.ship_eliminated', e.at);
+      const over = events[i + 1]?.type === 'finish';
+      if (!over) push(String(e.seq), 'quiz.round_survivors', e.at);
     } else if (e.type === 'void') {
       outcomeIdx++;
     } else if (e.type === 'finish') {
-      push(e.seq, 'quiz.podium', e.at);
+      push(String(e.seq), 'quiz.podium', e.at);
     } else if (e.type === 'abandon') {
-      push(e.seq, 'quiz.end', e.at);
+      push(String(e.seq), 'quiz.end', e.at);
     }
-  }
+  });
   return out;
 }
 
@@ -763,7 +944,37 @@ export interface ResultsPreview {
   quizId: string;
   completedAt: number;
   rows: Array<ImportedResult & { userId: number | null; tickets: number; problem: string | null }>;
+  /** Problems of the whole file (podium with gaps, bad time…). */
+  problems: string[];
   ok: boolean;
+}
+
+const MAX_RESULT_ROWS = 1000;
+const QUIZ_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/;
+/** Earliest completion time accepted (2020-01-01 UTC). */
+const MIN_COMPLETED_AT = Date.UTC(2020, 0, 1);
+
+/** A whole non-negative number, from a number or a string of digits; else NaN. */
+function wholeNumber(v: unknown): number {
+  if (typeof v === 'number') return Number.isSafeInteger(v) && v >= 0 ? v : NaN;
+  if (typeof v === 'string' && /^\s*[0-9]{1,15}\s*$/.test(v)) return Number(v.trim());
+  return NaN;
+}
+
+function resultRow(r: unknown): ImportedResult {
+  const o = (r && typeof r === 'object' ? r : {}) as Record<string, unknown>;
+  const id = o.twitchUserId;
+  return {
+    twitchUserId:
+      typeof id === 'string'
+        ? id.trim()
+        : typeof id === 'number' && Number.isSafeInteger(id) && id > 0
+          ? String(id)
+          : '',
+    username: typeof o.username === 'string' ? o.username.trim() : '',
+    position: wholeNumber(o.position),
+    score: wholeNumber(o.score),
+  };
 }
 
 /**
@@ -771,13 +982,17 @@ export interface ResultsPreview {
  * `{eventId?, quizId, completedAt, results:[{twitchUserId, username, position, score}]}`
  * or a CSV with header `twitchUserId,username,position,score` (quiz id and
  * completion time are then given by the owner). Ticket amounts are never read
- * from the file.
+ * from the file. Malformed rows are kept and flagged in the preview (review
+ * Q2), never coerced into valid values.
  */
 export function parseQuizResults(
   text: string,
   kind: 'json' | 'csv',
   meta?: { quizId: string; completedAt: number },
 ): { quizId: string; completedAt: number; results: ImportedResult[] } {
+  let quizId: string;
+  let completedAt: number;
+  let rows: unknown[];
   if (kind === 'json') {
     let data: unknown;
     try {
@@ -785,53 +1000,57 @@ export function parseQuizResults(
     } catch {
       throw new DomainError('INVALID_ARGUMENT', 'the file is not valid JSON');
     }
-    const d = data as Record<string, unknown>;
-    const quizId = String(d.quizId ?? '');
-    const completedAt = Date.parse(String(d.completedAt ?? ''));
-    const results = Array.isArray(d.results) ? d.results : [];
-    if (!quizId || !Number.isFinite(completedAt)) {
-      throw new DomainError('INVALID_ARGUMENT', 'quizId and completedAt are required');
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      throw new DomainError('INVALID_ARGUMENT', 'the file must be a JSON object');
     }
-    return { quizId, completedAt, results: results.map(resultRow) };
+    const d = data as Record<string, unknown>;
+    quizId = typeof d.quizId === 'string' ? d.quizId.trim() : '';
+    completedAt =
+      typeof d.completedAt === 'string' &&
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/.test(d.completedAt)
+        ? Date.parse(d.completedAt)
+        : NaN;
+    if (!Array.isArray(d.results)) {
+      throw new DomainError('INVALID_ARGUMENT', 'results must be a list');
+    }
+    rows = d.results;
+  } else {
+    quizId = (meta?.quizId ?? '').trim();
+    completedAt = meta?.completedAt ?? NaN;
+    const lines = text
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const header = (lines.shift() ?? '').split(',').map((h) => h.trim());
+    const col = (name: string) => header.indexOf(name);
+    if (['twitchUserId', 'username', 'position', 'score'].some((h) => col(h) < 0)) {
+      throw new DomainError(
+        'INVALID_ARGUMENT',
+        'CSV header must be twitchUserId,username,position,score',
+      );
+    }
+    rows = lines.map((l) => {
+      const c = l.split(',');
+      if (c.length !== header.length) return {};
+      const cell = (name: string) => c[col(name)]!.trim();
+      return {
+        twitchUserId: cell('twitchUserId'),
+        username: cell('username'),
+        position: cell('position'),
+        score: cell('score'),
+      };
+    });
   }
-  if (!meta?.quizId || !Number.isFinite(meta.completedAt)) {
-    throw new DomainError('INVALID_ARGUMENT', 'quiz id and completion time are required');
+  if (!QUIZ_ID_RE.test(quizId)) {
+    throw new DomainError('INVALID_ARGUMENT', 'a valid quiz id is required');
   }
-  const lines = text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  const header = (lines.shift() ?? '').split(',').map((h) => h.trim());
-  const col = (name: string) => header.indexOf(name);
-  if (['twitchUserId', 'username', 'position', 'score'].some((h) => col(h) < 0)) {
-    throw new DomainError(
-      'INVALID_ARGUMENT',
-      'CSV header must be twitchUserId,username,position,score',
-    );
+  if (!Number.isSafeInteger(completedAt)) {
+    throw new DomainError('INVALID_ARGUMENT', 'a valid completion time is required');
   }
-  return {
-    quizId: meta.quizId,
-    completedAt: meta.completedAt,
-    results: lines.map((l) => {
-      const c = l.split(',').map((x) => x.trim());
-      return resultRow({
-        twitchUserId: c[col('twitchUserId')],
-        username: c[col('username')],
-        position: c[col('position')],
-        score: c[col('score')],
-      });
-    }),
-  };
-}
-
-function resultRow(r: unknown): ImportedResult {
-  const o = (r ?? {}) as Record<string, unknown>;
-  return {
-    twitchUserId: String(o.twitchUserId ?? ''),
-    username: String(o.username ?? '').slice(0, 60),
-    position: Number(o.position),
-    score: Number(o.score),
-  };
+  if (rows.length === 0 || rows.length > MAX_RESULT_ROWS) {
+    throw new DomainError('INVALID_ARGUMENT', `between 1 and ${MAX_RESULT_ROWS} results`);
+  }
+  return { quizId, completedAt, results: rows.map(resultRow) };
 }
 
 /** Preview before confirming: who is who, what each podium place receives, problems. */
@@ -847,53 +1066,154 @@ export function previewQuizResults(
   const seenUser = new Set<string>();
   const rows = parsed.results.map((r) => {
     let problem: string | null = null;
-    if (!/^[0-9]{1,20}$/.test(r.twitchUserId)) problem = 'invalid_twitch_id';
+    if (!/^[1-9][0-9]{0,19}$/.test(r.twitchUserId)) problem = 'invalid_twitch_id';
+    // eslint-disable-next-line no-control-regex
+    else if (!r.username || r.username.length > 60 || /[\u0000-\u001f\u007f]/.test(r.username))
+      problem = 'invalid_name';
     else if (!Number.isSafeInteger(r.position) || r.position < 1) problem = 'invalid_position';
-    else if (!Number.isSafeInteger(r.score)) problem = 'invalid_score';
+    else if (!Number.isSafeInteger(r.score) || r.score < 0) problem = 'invalid_score';
     else if (seenPos.has(r.position)) problem = 'duplicate_position';
     else if (seenUser.has(r.twitchUserId)) problem = 'duplicate_player';
-    seenPos.add(r.position);
-    seenUser.add(r.twitchUserId);
-    const u = db
-      .select({ id: users.id })
-      .from(users)
-      .where(eq(users.twitchUserId, r.twitchUserId))
-      .get();
+    if (Number.isSafeInteger(r.position)) seenPos.add(r.position);
+    if (r.twitchUserId) seenUser.add(r.twitchUserId);
+    const u = problem
+      ? undefined
+      : db.select({ id: users.id }).from(users).where(eq(users.twitchUserId, r.twitchUserId)).get();
     if (!problem && !u) problem = 'unknown_viewer';
     return { ...r, userId: u?.id ?? null, tickets: problem ? 0 : tickets(r.position), problem };
   });
-  const podium = rows.filter((r) => r.position >= 1 && r.position <= 3);
-  const ok =
-    parsed.completedAt <= at + 5 * 60_000 &&
-    podium.length > 0 &&
-    rows.every((r) => r.problem === null);
-  return { quizId: parsed.quizId, completedAt: parsed.completedAt, rows, ok };
+  const problems: string[] = [];
+  const places = rows.filter((r) => r.position >= 1 && r.position <= 3).map((r) => r.position);
+  const expected = Math.min(3, rows.length);
+  for (let p = 1; p <= expected; p++) {
+    if (!places.includes(p)) {
+      problems.push('podium_gap');
+      break;
+    }
+  }
+  if (parsed.completedAt > at + 5 * 60_000) problems.push('future_time');
+  if (parsed.completedAt < MIN_COMPLETED_AT) problems.push('invalid_time');
+  const ok = problems.length === 0 && places.length > 0 && rows.every((r) => r.problem === null);
+  return { quizId: parsed.quizId, completedAt: parsed.completedAt, rows, problems, ok };
+}
+
+/**
+ * What the owner saw and confirmed (review Q2). Built and kept by the main
+ * process only; confirming re-reads the raw file and refuses if anything
+ * changed since the preview: mode, open season, reward rules, viewers or the
+ * results themselves.
+ */
+export interface ResultsIntent {
+  text: string;
+  kind: 'json' | 'csv';
+  meta?: { quizId: string; completedAt: number };
+  preview: ResultsPreview;
+  digest: string;
+  createdAt: number;
+}
+
+const INTENT_TTL_MS = 30 * 60_000;
+
+function intentDigest(db: Db, preview: ResultsPreview, at: number): string {
+  return sha256(
+    JSON.stringify({
+      mode: getEnvironment(db),
+      seasonId: getOpenSeason(db)?.id ?? null,
+      ruleVersion: getActiveConfig(db, at).version,
+      quizId: preview.quizId,
+      completedAt: preview.completedAt,
+      ok: preview.ok,
+      rows: preview.rows.map((r) => [
+        r.twitchUserId,
+        r.userId,
+        r.position,
+        r.score,
+        r.tickets,
+        r.problem,
+      ]),
+      problems: preview.problems,
+    }),
+  );
+}
+
+export function prepareQuizResults(
+  db: Db,
+  text: string,
+  kind: 'json' | 'csv',
+  meta: { quizId: string; completedAt: number } | undefined,
+  at: number,
+): ResultsIntent {
+  at = Math.trunc(at);
+  const preview = previewQuizResults(db, parseQuizResults(text, kind, meta), at);
+  return { text, kind, meta, preview, digest: intentDigest(db, preview, at), createdAt: at };
 }
 
 /** Confirm a previewed import: awards once per external quiz id (server config amounts). */
-export function confirmQuizResults(db: Db, preview: ResultsPreview, actor: string, at: number) {
+export function confirmQuizResults(db: Db, intent: ResultsIntent, actor: string, at: number) {
   at = Math.trunc(at);
-  if (!preview.ok)
-    throw new DomainError('INVALID_ARGUMENT', 'fix the problems in the preview first');
-  const season = getOpenSeason(db);
-  if (!season) throw new DomainError('SEASON_LOCKED', 'no giveaway is open to receive the tickets');
-  const result = awardQuizPodium(db, getActiveConfig(db, at), {
-    quizId: `import:${preview.quizId}`,
-    eventId: `quiz-import:${preview.quizId}`,
-    seasonId: season.id,
-    completedAt: preview.completedAt,
-    results: preview.rows.map((r) => ({ userId: r.userId!, position: r.position, score: r.score })),
-    at,
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    if (at < intent.createdAt || at - intent.createdAt > INTENT_TTL_MS) {
+      throw new DomainError(
+        'INVALID_ARGUMENT',
+        'the preview is out of date; import the file again',
+      );
+    }
+    const preview = previewQuizResults(
+      t,
+      parseQuizResults(intent.text, intent.kind, intent.meta),
+      at,
+    );
+    if (intentDigest(t, preview, at) !== intent.digest) {
+      throw new DomainError(
+        'INVALID_ARGUMENT',
+        'the preview is out of date; import the file again',
+      );
+    }
+    if (!preview.ok) {
+      throw new DomainError('INVALID_ARGUMENT', 'fix the problems in the preview first');
+    }
+    const quizId = `import:${preview.quizId}`;
+    const eventId = `quiz-import:${preview.quizId}`;
+    const podium = preview.rows.map((r) => ({
+      userId: r.userId!,
+      position: r.position,
+      score: r.score,
+    }));
+    if (existingReward(t, quizId, eventId, podium)) {
+      return {
+        status: 'duplicate' as const,
+        awarded: [] as Array<{ userId: number; tickets: number }>,
+      };
+    }
+    if (!earningEnabledAt(t, 'tickets', at)) {
+      throw new DomainError('SEASON_LOCKED', 'ticket earning is paused; import the results later');
+    }
+    const season = getOpenSeason(t);
+    if (!season) {
+      throw new DomainError('SEASON_LOCKED', 'no giveaway is open to receive the tickets');
+    }
+    const result = awardQuizPodium(t, getActiveConfig(t, at), {
+      quizId,
+      eventId,
+      seasonId: season.id,
+      completedAt: preview.completedAt,
+      results: podium,
+      at,
+    });
+    if (result.status !== 'applied') {
+      throw new DomainError('INTEGRITY_ERROR', 'the podium reward was not applied');
+    }
+    writeAudit(t, {
+      action: 'quiz.results_imported',
+      actor,
+      targetType: 'quiz',
+      targetId: preview.quizId,
+      payload: { seasonId: season.id, status: result.status, awarded: result.awarded },
+      at,
+    });
+    return { status: 'applied' as const, awarded: result.awarded };
   });
-  writeAudit(db, {
-    action: 'quiz.results_imported',
-    actor,
-    targetType: 'quiz',
-    targetId: preview.quizId,
-    payload: { seasonId: season.id, status: result.status, awarded: result.awarded },
-    at,
-  });
-  return result;
 }
 
 // ---------------------------------------------------------------- OBS source
