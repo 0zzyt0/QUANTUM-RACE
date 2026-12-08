@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 (QR-027, owner request: space background and varied answers)
+
+- **The quiz flies through space:** the OBS quiz source now has a moving background — stars rushing past, nebulae and planets drifting by (original art). Tick “Transparent background” to use it over your own scene.
+- **Varied answers:** the right letter never repeats the previous two questions' letter, so viewers never have to send the same message twice in a row (Twitch blocks repeated messages for about 30 s). The lobby also reminds that `a` or `!a` work too.
+
 ### Changed — 2026-12-08 (QR-027, owner request: QUIZ! visuals)
 
 - **Better-looking ships** on the OBS quiz source: metal hull, wings in each pilot's colour, glass canopy, twin engines with flames and trails.

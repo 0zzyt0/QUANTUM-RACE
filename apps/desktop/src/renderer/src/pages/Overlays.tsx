@@ -67,6 +67,8 @@ function buildUrl(info: OverlayInfoDto, view: View, o: Options): string {
   });
   // QR-042/043: the coin and banner sources have their own fixed 1920×1080 composition.
   // QR-027: the quiz source has its own fixed 1920×1080 composition too.
+  // The quiz paints a moving space background unless "transparent" is ticked.
+  if (view === 'quiz' && o.transparent) q.set('transparent', '1');
   if (view === 'coin' || view === 'banner' || view === 'quiz')
     return `${info.baseUrl}/overlay/${view}?${q}`;
   if (o.layout !== 'auto') q.set('layout', o.layout);

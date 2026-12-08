@@ -30,6 +30,13 @@ export interface QuizRules {
   subscriberShield: boolean;
   shieldsPerSubscriber: number;
   minPlayers: number;
+  /**
+   * Owner request 2026-12-08: Twitch refuses the same message from the same
+   * user within ~30 s, so the correct letter never repeats the previous
+   * question's (and avoids the one before when possible). Absent in sessions
+   * stored before this rule → off, so their replay is unchanged.
+   */
+  varyCorrectLetter?: boolean;
 }
 
 export const DEFAULT_QUIZ_RULES: QuizRules = {
@@ -47,6 +54,7 @@ export const DEFAULT_QUIZ_RULES: QuizRules = {
   subscriberShield: false,
   shieldsPerSubscriber: 1,
   minPlayers: 3,
+  varyCorrectLetter: true,
 };
 
 export type QuizPhase = 'LOBBY' | 'QUESTION' | 'REVEAL' | 'FINISHED';
@@ -106,6 +114,8 @@ export class QuizGame {
   readonly outcomes: QuestionOutcome[] = [];
   readonly usedQuestionIds = new Set<string>();
   private readonly prng: Prng;
+  /** Correct letters of the questions shown so far (for `varyCorrectLetter`). */
+  private readonly recentCorrect: OptionId[] = [];
   private readonly pool: Map<LevelId, QuizQuestion[]>;
 
   constructor(
@@ -199,8 +209,20 @@ export class QuizGame {
       [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
     }
     const labels: OptionId[] = ['A', 'B', 'C', 'D'];
+    if (this.rules.varyCorrectLetter) {
+      // Move the correct option off the last two correct letters (seeded, so
+      // replay is exact). Four letters always leave at least two choices.
+      const avoid = new Set(this.recentCorrect.slice(-2));
+      const at = shuffled.findIndex((o) => o.id === q.correctOptionId);
+      if (avoid.has(labels[at]!)) {
+        const pool = [0, 1, 2, 3].filter((i) => !avoid.has(labels[i]!));
+        const to = pool[this.prng.int(0, pool.length - 1)]!;
+        [shuffled[at], shuffled[to]] = [shuffled[to]!, shuffled[at]!];
+      }
+    }
     const options = shuffled.map((o, i) => ({ label: labels[i]!, originalId: o.id, text: o.text }));
     const correctLabel = options.find((o) => o.originalId === q.correctOptionId)!.label;
+    this.recentCorrect.push(correctLabel);
 
     this.current = {
       number,
