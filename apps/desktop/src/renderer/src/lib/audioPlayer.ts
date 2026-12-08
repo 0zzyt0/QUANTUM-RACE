@@ -1,0 +1,340 @@
+import {
+  AUDIO_CUES,
+  AudioFrameGate,
+  type AudioFrame,
+  audioGain,
+  cueBus,
+  musicDucking,
+  DEFAULT_AUDIO_SETTINGS,
+  type AudioCue,
+  type AudioSettings,
+} from '@quantum-race/shared';
+
+import { api } from './api';
+
+const ASSET_DB = 'qr.audio.assets.v1';
+const MAX_AUDIO_BYTES = 20 * 1024 * 1024;
+
+function assetDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(ASSET_DB, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('sounds');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(new Error('Audio storage unavailable'));
+  });
+}
+
+async function assetOperation<T>(
+  mode: IDBTransactionMode,
+  action: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
+  const db = await assetDb();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction('sounds', mode);
+      const request = action(tx.objectStore('sounds'));
+      tx.oncomplete = () => resolve(request.result);
+      tx.onabort = () => reject(new Error('Audio storage failed'));
+      tx.onerror = () => reject(new Error('Audio storage failed'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+interface SoundAsset {
+  name: string;
+  bytes: ArrayBuffer;
+}
+
+export async function importSound(cue: AudioCue, file: File): Promise<void> {
+  if (!AUDIO_CUES.includes(cue) || file.size < 1 || file.size > MAX_AUDIO_BYTES) {
+    throw new Error('Invalid audio size');
+  }
+  if (!/\\.(mp3|wav|ogg)$/i.test(file.name)) throw new Error('Unsupported audio format');
+  const bytes = await file.arrayBuffer();
+  const context = new AudioContext();
+  try {
+    const decoded = await context.decodeAudioData(bytes.slice(0));
+    if (decoded.duration > 600 || decoded.numberOfChannels > 2 || decoded.duration <= 0) {
+      throw new Error('Unsupported audio duration or channels');
+    }
+  } finally {
+    await context.close();
+  }
+  await assetOperation('readwrite', (store) =>
+    store.put({ name: file.name.slice(0, 160), bytes }, cue),
+  );
+}
+
+export async function removeSound(cue: AudioCue): Promise<void> {
+  await assetOperation('readwrite', (store) => store.delete(cue));
+}
+
+export async function soundName(cue: AudioCue): Promise<string | null> {
+  const asset = (await assetOperation('readonly', (store) => store.get(cue))) as
+    SoundAsset | undefined;
+  return asset?.name ?? null;
+}
+
+const STORAGE = 'qr.audio.settings.v1';
+const clamp = (value: unknown, fallback: number): number =>
+  typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(0, Math.min(100, Math.round(value)))
+    : fallback;
+
+export function loadAudioSettings(): AudioSettings {
+  const d = structuredClone(DEFAULT_AUDIO_SETTINGS);
+  try {
+    const raw = JSON.parse(
+      localStorage.getItem(STORAGE) ?? 'null',
+    ) as Partial<AudioSettings> | null;
+    if (!raw) return d;
+    d.master = clamp(raw.master, d.master);
+    d.muted = raw.muted === true;
+    d.duckNova = raw.duckNova !== false;
+    if (raw.route === 'desktop' || raw.route === 'obs') d.route = raw.route;
+    for (const k of Object.keys(d.buses) as Array<keyof AudioSettings['buses']>) {
+      d.buses[k] = clamp(raw.buses?.[k], d.buses[k]);
+    }
+    for (const k of Object.keys(d.modules) as Array<keyof AudioSettings['modules']>) {
+      d.modules[k] = clamp(raw.modules?.[k], d.modules[k]);
+    }
+  } catch {
+    // Invalid settings or unavailable local storage: safe defaults.
+  }
+  return d;
+}
+
+export function saveAudioSettings(settings: AudioSettings): void {
+  localStorage.setItem(STORAGE, JSON.stringify(settings));
+  liveAudio.reset();
+}
+
+/** Original synthesized test tones, no third-party soundtrack or external URLs.
+ * Preview only: no game event or economic action is triggered by this player.
+ */
+class PreviewPlayer {
+  private context: AudioContext | null = null;
+  private music: GainNode | null = null;
+  private duck = 1;
+  private active = new Set<AudioScheduledSourceNode>();
+  private generation = 0;
+
+  private destination(context: AudioContext, cue: AudioCue): AudioNode {
+    if (cueBus(cue) !== 'music') return context.destination;
+    if (!this.music) {
+      this.music = context.createGain();
+      this.music.gain.value = this.duck;
+      this.music.connect(context.destination);
+    }
+    return this.music;
+  }
+
+  setDuck(value: number): void {
+    if (this.duck === value) return;
+    this.duck = value;
+    if (this.music && this.context) {
+      this.music.gain.setTargetAtTime(value, this.context.currentTime, 0.12);
+    }
+  }
+
+  async unlock(): Promise<void> {
+    const context = (this.context ??= new AudioContext());
+    await context.resume();
+    if (context.state !== 'running') throw new Error('Audio unavailable');
+  }
+
+  stop(): void {
+    this.generation++;
+    for (const source of this.active) {
+      try {
+        source.stop();
+      } catch {
+        // Already ended.
+      }
+    }
+    this.active.clear();
+  }
+
+  async play(cue: AudioCue, settings: AudioSettings, replace = true): Promise<void> {
+    if (replace) this.stop();
+    if (this.active.size >= 24) return;
+    const generation = this.generation;
+    if (!AUDIO_CUES.includes(cue)) return;
+    // Manual preview is explicitly local regardless of the future live route.
+    const gain = audioGain({ ...settings, route: 'desktop' }, cue, 'desktop');
+    if (gain === 0) return;
+    const context = (this.context ??= new AudioContext());
+    await context.resume();
+    if (generation !== this.generation) return;
+    if (context.state !== 'running') throw new Error('Audio unavailable');
+    const asset = (await assetOperation('readonly', (store) => store.get(cue)).catch(
+      () => undefined,
+    )) as SoundAsset | undefined;
+    if (generation !== this.generation) return;
+    if (asset && asset.bytes.byteLength <= MAX_AUDIO_BYTES) {
+      const buffer = await context.decodeAudioData(asset.bytes.slice(0));
+      if (generation !== this.generation) return;
+      const source = context.createBufferSource();
+      const envelope = context.createGain();
+      source.buffer = buffer;
+      source.loop = !replace && cueBus(cue) === 'music';
+      envelope.gain.value = gain * 0.6;
+      source.connect(envelope);
+      envelope.connect(this.destination(context, cue));
+      this.active.add(source);
+      source.onended = () => {
+        this.active.delete(source);
+        source.disconnect();
+        envelope.disconnect();
+      };
+      source.start();
+      if (!source.loop) source.stop(context.currentTime + 10);
+      return;
+    }
+    const notes =
+      cue === 'ui.click'
+        ? [880]
+        : cue === 'ui.navigate'
+          ? [440, 660]
+          : cue === 'ui.error'
+            ? [220, 165]
+            : cue === 'ui.success'
+              ? [523, 659, 784]
+              : cue === 'coin.spin'
+                ? [220, 294, 392, 523, 659]
+                : cue === 'race.impact' || cue === 'quiz.ship_eliminated'
+                  ? [110, 82, 55]
+                  : cue === 'coin.tails' || cue === 'quiz.incorrect'
+                    ? [196, 233, 147]
+                    : cue === 'race.victory' || cue === 'coin.heads' || cue === 'quiz.podium'
+                      ? [262, 330, 392, 523]
+                      : cue.includes('countdown')
+                        ? [660]
+                        : [220, 330, 440];
+    for (const [i, hz] of notes.entries()) {
+      const start = context.currentTime + 0.02 + i * 0.16;
+      const duration = cue.startsWith('ui.') ? 0.09 : 0.24;
+      const oscillator = context.createOscillator();
+      const envelope = context.createGain();
+      oscillator.type =
+        cue === 'race.impact' || cue === 'quiz.ship_eliminated' ? 'sawtooth' : 'triangle';
+      oscillator.frequency.value = hz;
+      envelope.gain.setValueAtTime(0, start);
+      envelope.gain.linearRampToValueAtTime(gain * 0.2, start + 0.025);
+      envelope.gain.linearRampToValueAtTime(0, start + duration);
+      oscillator.connect(envelope);
+      envelope.connect(this.destination(context, cue));
+      this.active.add(oscillator);
+      oscillator.onended = () => {
+        this.active.delete(oscillator);
+        oscillator.disconnect();
+        envelope.disconnect();
+      };
+      oscillator.start(start);
+      oscillator.stop(start + duration + 0.01);
+    }
+  }
+}
+
+export const audioPreview = new PreviewPlayer();
+
+/** One desktop playback authority; no audio is emitted by any OBS source yet. */
+class LiveAudio {
+  private readonly player = new PreviewPlayer();
+  private readonly gate = new AudioFrameGate();
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private generation = 0;
+  private enabled = false;
+  private loopAt = new Map<AudioCue, number>();
+  private loopKey = '';
+
+  private lastUiAt = -Infinity;
+
+  interaction(cue: 'ui.click' | 'ui.navigate' | 'ui.success' | 'ui.error'): void {
+    if (!this.enabled || performance.now() - this.lastUiAt < 120) return;
+    this.lastUiAt = performance.now();
+    const settings = { ...loadAudioSettings(), route: 'desktop' as const };
+    if (audioGain(settings, cue, 'desktop') === 0) return;
+    void this.player.play(cue, settings, false).catch(() => undefined);
+  }
+
+  get active(): boolean {
+    return this.enabled;
+  }
+
+  async enable(): Promise<void> {
+    this.disable();
+    const generation = this.generation;
+    await this.player.unlock();
+    if (generation !== this.generation) return;
+    this.enabled = true;
+    void this.poll(generation);
+  }
+
+  reset(): void {
+    this.player.stop();
+    this.player.setDuck(1);
+    this.gate.reset();
+    this.loopAt.clear();
+    this.loopKey = '';
+    this.generation++;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    if (this.enabled) void this.poll(this.generation);
+  }
+
+  disable(): void {
+    this.enabled = false;
+    this.reset();
+  }
+
+  private async poll(generation: number): Promise<void> {
+    try {
+      const frame = await api<AudioFrame>('audio.frame');
+      if (!this.enabled || generation !== this.generation) return;
+      const settings = { ...loadAudioSettings(), route: 'desktop' as const };
+      this.player.setDuck(musicDucking(settings, frame.novaSpeaking === true));
+      const events = this.gate.accept(frame);
+      const loopKey = [...frame.loops].sort().join(',');
+      if (loopKey !== this.loopKey) {
+        this.player.stop();
+        this.loopAt.clear();
+        this.loopKey = loopKey;
+      }
+      if (settings.muted) {
+        this.player.stop();
+        this.loopAt.clear();
+      } else {
+        for (const cue of this.loopAt.keys()) {
+          if (!frame.loops.includes(cue)) this.loopAt.delete(cue);
+        }
+        // Short original motifs, repeated only during the corresponding phase.
+        for (const cue of frame.loops) {
+          if (frame.now - (this.loopAt.get(cue) ?? -Infinity) >= 2400) {
+            const custom = await soundName(cue).catch(() => null);
+            if (generation !== this.generation) return;
+            this.loopAt.set(cue, custom ? Infinity : frame.now);
+            await this.player.play(cue, settings, false);
+            if (generation !== this.generation) return;
+          }
+        }
+        for (const event of events.slice(-8)) {
+          await this.player.play(event.cue, settings, false);
+          if (generation !== this.generation) return;
+        }
+      }
+    } catch {
+      this.player.stop();
+      this.gate.reset();
+      this.loopAt.clear();
+    } finally {
+      if (this.enabled && generation === this.generation) {
+        this.timer = setTimeout(() => void this.poll(generation), 350);
+      }
+    }
+  }
+}
+
+export const liveAudio = new LiveAudio();

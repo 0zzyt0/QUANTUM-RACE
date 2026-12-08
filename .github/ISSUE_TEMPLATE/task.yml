@@ -1,0 +1,39 @@
+name: Task (mirrors COORDINATION.md)
+description: A board task with the QR-XXX identifier
+title: '[QR-XXX] '
+labels: [task]
+body:
+  - type: input
+    id: id
+    attributes:
+      label: Task ID
+      placeholder: QR-XXX
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+    validations:
+      required: true
+  - type: input
+    id: deps
+    attributes:
+      label: Dependencies
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options: [P0, P1, P2]
+  - type: checkboxes
+    id: critical
+    attributes:
+      label: Critical component
+      options:
+        - label: Requires cross-agent review (AGENTS.md §5)
