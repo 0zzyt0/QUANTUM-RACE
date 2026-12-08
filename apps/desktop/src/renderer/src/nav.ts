@@ -52,7 +52,7 @@ export const NAV_GROUPS: NavGroup[] = [
     group: 'community',
     items: [
       { route: 'pilots', icon: Users },
-      { route: 'subRewards', icon: Star, phase: 4 },
+      { route: 'subRewards', icon: Star },
     ],
   },
   {

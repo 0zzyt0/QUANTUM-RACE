@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added — 2026-12-08 (QR-053, Recompensas de Sub)
+
+- **Resubs now pay too:** when a viewer renews and shares the resub in chat, they get the same loyalty bonus as a new sub (once per message; nothing while QP earning is off).
+- **"Recompensas de Sub" page:** active subs by tier, this month's subs, renewals, gifted subs and loyalty QP, the full history, and the reward rules (sub bonus per tier, loyalty QP per minute, gift packages) with the usual Windows before → after confirmation.
+- **DEMO simulator:** try subs, renewals and gifts (also anonymous) without Twitch.
+- Subs and gifts only ever give loyalty QP: never tickets or better odds.
+
 ### Changed — 2026-12-08 (QR-027, owner request: space background and varied answers)
 
 - **The quiz flies through space:** the OBS quiz source now has a moving background — stars rushing past, nebulae and planets drifting by (original art). Tick “Transparent background” to use it over your own scene.

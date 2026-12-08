@@ -14,6 +14,7 @@ import {
 } from '@quantum-race/quantum-economy';
 import type { Notification } from '@quantum-race/twitch-sdk';
 import type { SubTier } from '@quantum-race/shared';
+import { recordSubEvent } from './sub-rewards.js';
 
 export interface TwitchNotice {
   messageId: string;
@@ -76,7 +77,7 @@ export function processTwitchNotice(db: Db, n: TwitchNotice, at: number): Notice
           { twitchUserId: e.userId, login: e.login, displayName: e.displayName },
           eventAt,
         );
-        onSubscription(t, config, {
+        const r = onSubscription(t, config, {
           eventId: n.messageId,
           userId: v.id,
           tier: TIER[e.tier],
@@ -85,6 +86,43 @@ export function processTwitchNotice(db: Db, n: TwitchNotice, at: number): Notice
         });
         // A received gift never pays the recipient; an own sub pays only if QP is on.
         if (!e.isGift && !qpOn) outcome = 'paused';
+        recordSubEvent(t, {
+          eventId: n.messageId,
+          userId: v.id,
+          kind: e.isGift ? 'gift_received' : 'sub',
+          tier: TIER[e.tier],
+          loyaltyQp: r.loyaltyQp,
+          outcome: outcome === 'paused' ? 'paused' : 'applied',
+          at: eventAt,
+        });
+        break;
+      }
+      case 'channel.subscription.message': {
+        // QR-053: a resub pays the same one-off loyalty bonus as a new sub.
+        twitchUserId = e.userId;
+        const v = upsertViewer(
+          t,
+          { twitchUserId: e.userId, login: e.login, displayName: e.displayName },
+          eventAt,
+        );
+        const r = onSubscription(t, config, {
+          eventId: n.messageId,
+          userId: v.id,
+          tier: TIER[e.tier],
+          isGift: false,
+          at: eventAt,
+        });
+        if (!qpOn) outcome = 'paused';
+        recordSubEvent(t, {
+          eventId: n.messageId,
+          userId: v.id,
+          kind: 'resub',
+          tier: TIER[e.tier],
+          months: e.months,
+          loyaltyQp: r.loyaltyQp,
+          outcome: outcome === 'paused' ? 'paused' : 'applied',
+          at: eventAt,
+        });
         break;
       }
       case 'channel.subscription.end': {
@@ -95,6 +133,15 @@ export function processTwitchNotice(db: Db, n: TwitchNotice, at: number): Notice
           eventAt,
         );
         onSubscriptionEnd(t, v.id, eventAt);
+        recordSubEvent(t, {
+          eventId: n.messageId,
+          userId: v.id,
+          kind: 'end',
+          tier: TIER[e.tier],
+          loyaltyQp: 0,
+          outcome: 'applied',
+          at: eventAt,
+        });
         break;
       }
       case 'channel.subscription.gift': {
@@ -107,7 +154,7 @@ export function processTwitchNotice(db: Db, n: TwitchNotice, at: number): Notice
             eventAt,
           ).id;
         }
-        awardGiftSubscriptions(t, config, {
+        const g = awardGiftSubscriptions(t, config, {
           eventId: n.messageId,
           gifterUserId: gifter,
           isAnonymous: e.anonymous,
@@ -116,6 +163,17 @@ export function processTwitchNotice(db: Db, n: TwitchNotice, at: number): Notice
           at: eventAt,
         });
         if (gifter !== null && !qpOn) outcome = 'paused';
+        recordSubEvent(t, {
+          eventId: n.messageId,
+          userId: gifter,
+          kind: 'gift',
+          tier: TIER[e.tier],
+          quantity: e.quantity,
+          anonymous: gifter === null,
+          loyaltyQp: g.loyaltyQp,
+          outcome: outcome === 'paused' ? 'paused' : 'applied',
+          at: eventAt,
+        });
         break;
       }
       default:
