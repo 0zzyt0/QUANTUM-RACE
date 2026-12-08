@@ -12,6 +12,7 @@ no claim of an interleaved mode switch within that queue. Q5 exact cue
 names accepted; Q6 public DTO separation accepted in ordinary path.
 
 Residuals:
+
 - L1: quiz.reward confirmationText uses currentQuiz, not payload id;
   handler rewards p.id. An older finished quiz can therefore be rewarded
   under a dialog naming another podium. Build main-owned confirmation
