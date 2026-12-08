@@ -10,6 +10,70 @@ import {
 
 import { api } from './api';
 
+const ASSET_DB = 'qr.audio.assets.v1';
+const MAX_AUDIO_BYTES = 20 * 1024 * 1024;
+
+function assetDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(ASSET_DB, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('sounds');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(new Error('Audio storage unavailable'));
+  });
+}
+
+async function assetOperation<T>(
+  mode: IDBTransactionMode,
+  action: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
+  const db = await assetDb();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction('sounds', mode);
+      const request = action(tx.objectStore('sounds'));
+      tx.oncomplete = () => resolve(request.result);
+      tx.onabort = () => reject(new Error('Audio storage failed'));
+      tx.onerror = () => reject(new Error('Audio storage failed'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+interface SoundAsset {
+  name: string;
+  bytes: ArrayBuffer;
+}
+
+export async function importSound(cue: AudioCue, file: File): Promise<void> {
+  if (!AUDIO_CUES.includes(cue) || file.size < 1 || file.size > MAX_AUDIO_BYTES) {
+    throw new Error('Invalid audio size');
+  }
+  if (!/\\.(mp3|wav|ogg)$/i.test(file.name)) throw new Error('Unsupported audio format');
+  const bytes = await file.arrayBuffer();
+  const context = new AudioContext();
+  try {
+    const decoded = await context.decodeAudioData(bytes.slice(0));
+    if (decoded.duration > 600 || decoded.numberOfChannels > 2 || decoded.duration <= 0) {
+      throw new Error('Unsupported audio duration or channels');
+    }
+  } finally {
+    await context.close();
+  }
+  await assetOperation('readwrite', (store) =>
+    store.put({ name: file.name.slice(0, 160), bytes }, cue),
+  );
+}
+
+export async function removeSound(cue: AudioCue): Promise<void> {
+  await assetOperation('readwrite', (store) => store.delete(cue));
+}
+
+export async function soundName(cue: AudioCue): Promise<string | null> {
+  const asset = (await assetOperation('readonly', (store) => store.get(cue))) as SoundAsset | undefined;
+  return asset?.name ?? null;
+}
+
 const STORAGE = 'qr.audio.settings.v1';
 const clamp = (value: unknown, fallback: number): number =>
   typeof value === 'number' && Number.isFinite(value)
@@ -80,6 +144,28 @@ class PreviewPlayer {
     await context.resume();
     if (generation !== this.generation) return;
     if (context.state !== 'running') throw new Error('Audio unavailable');
+    const asset = (await assetOperation('readonly', (store) => store.get(cue)).catch(
+      () => undefined,
+    )) as SoundAsset | undefined;
+    if (generation !== this.generation) return;
+    if (asset && asset.bytes.byteLength <= MAX_AUDIO_BYTES) {
+      const buffer = await context.decodeAudioData(asset.bytes.slice(0));
+      if (generation !== this.generation) return;
+      const source = context.createBufferSource();
+      const envelope = context.createGain();
+      source.buffer = buffer;
+      envelope.gain.value = gain * 0.6;
+      source.connect(envelope);
+      envelope.connect(context.destination);
+      this.active.add(source);
+      source.onended = () => {
+        this.active.delete(source);
+        source.disconnect();
+        envelope.disconnect();
+      };
+      source.start();
+      return;
+    }
     const notes =
       cue === 'coin.tails' || cue === 'quiz.incorrect'
         ? [196, 233, 147]
@@ -122,6 +208,7 @@ class LiveAudio {
   private generation = 0;
   private enabled = false;
   private loopAt = new Map<AudioCue, number>();
+  private loopKey = '';
 
   get active(): boolean {
     return this.enabled;
@@ -140,6 +227,7 @@ class LiveAudio {
     this.player.stop();
     this.gate.reset();
     this.loopAt.clear();
+    this.loopKey = '';
     this.generation++;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
@@ -157,6 +245,12 @@ class LiveAudio {
       if (!this.enabled || generation !== this.generation) return;
       const settings = { ...loadAudioSettings(), route: 'desktop' as const };
       const events = this.gate.accept(frame);
+      const loopKey = [...frame.loops].sort().join(',');
+      if (loopKey !== this.loopKey) {
+        this.player.stop();
+        this.loopAt.clear();
+        this.loopKey = loopKey;
+      }
       if (settings.muted) {
         this.player.stop();
         this.loopAt.clear();
@@ -167,7 +261,9 @@ class LiveAudio {
         // Short original motifs, repeated only during the corresponding phase.
         for (const cue of frame.loops) {
           if (frame.now - (this.loopAt.get(cue) ?? -Infinity) >= 2400) {
-            this.loopAt.set(cue, frame.now);
+            const custom = await soundName(cue).catch(() => null);
+            if (generation !== this.generation) return;
+            this.loopAt.set(cue, custom ? Infinity : frame.now);
             await this.player.play(cue, settings, false);
             if (generation !== this.generation) return;
           }

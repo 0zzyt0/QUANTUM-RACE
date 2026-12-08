@@ -1442,6 +1442,9 @@
     "error": "Playback or saving settings failed.",
     "enable": "Enable game audio on this computer",
     "disable": "Disable game audio",
-    "enabled": "Local audio active"
+    "enabled": "Local audio active",
+    "original": "Original synthesized sound",
+    "import": "Import MP3, WAV or OGG (max 20 MB, 10 min)",
+    "restoreSound": "Restore original sound"
   }
 }

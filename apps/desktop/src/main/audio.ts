@@ -21,18 +21,22 @@ export class AudioFeed {
 
   released(e: ReleasedEvent): void {
     const cues: Partial<Record<ReleasedEvent['event']['type'], AudioCue>> = {
-      briefing: 'race.intro',
       countdown: 'race.countdown',
       launch: 'race.launch',
       overtake: 'race.overtake',
       asteroid_collision: 'race.impact',
       shield_damage: 'race.impact',
       engine_failure: 'race.impact',
+      ship_eliminated: 'race.impact',
+      quantum_boost: 'race.overtake',
       storm_critical: 'race.storm',
       final_jump: 'race.final',
       winner_revealed: 'race.victory',
     };
-    const cue = cues[e.event.type];
+    const cue =
+      e.event.type === 'phase' && e.event.phase === 'briefing'
+        ? 'race.intro'
+        : cues[e.event.type];
     if (!cue) return;
     this.race.push({ id: e.event.id, generation: e.sessionId, cue, at: appNow() });
     this.race = this.race.slice(-128);

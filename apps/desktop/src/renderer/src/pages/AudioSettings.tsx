@@ -8,7 +8,15 @@ import {
   type AudioSettings as MixerSettings,
 } from '@quantum-race/shared';
 import { Panel } from '../components/Panel';
-import { audioPreview, liveAudio, loadAudioSettings, saveAudioSettings } from '../lib/audioPlayer';
+import {
+  audioPreview,
+  importSound,
+  liveAudio,
+  loadAudioSettings,
+  removeSound,
+  saveAudioSettings,
+  soundName,
+} from '../lib/audioPlayer';
 
 export function AudioSettings() {
   const { t } = useTranslation();
@@ -16,6 +24,14 @@ export function AudioSettings() {
   const [cue, setCue] = useState<AudioCue>('race.victory');
   const [error, setError] = useState(false);
   const [enabled, setEnabled] = useState(liveAudio.active);
+  const [asset, setAsset] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let current = true;
+    void soundName(cue).then((name) => { if (current) setAsset(name); }).catch(() => undefined);
+    return () => { current = false; };
+  }, [cue]);
 
   useEffect(() => {
     audioPreview.stop();
@@ -97,6 +113,7 @@ export function AudioSettings() {
         <div className="flex flex-wrap items-center gap-3">
           <select
             className="qr-input w-auto"
+            disabled={busy}
             aria-label={t('audio.cue')}
             value={cue}
             onChange={(e) => setCue(e.target.value as AudioCue)}
@@ -129,6 +146,47 @@ export function AudioSettings() {
             onClick={() => setSettings(structuredClone(DEFAULT_AUDIO_SETTINGS))}
           >
             <RotateCcw size={16} /> {t('audio.reset')}
+          </button>
+        </div>
+        <div className="mt-4 grid gap-2">
+          <p>{asset ?? t('audio.original')}</p>
+          <input
+            type="file"
+            accept=".mp3,.wav,.ogg"
+            aria-label={t('audio.import')}
+            disabled={busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (!file) return;
+              setBusy(true);
+              setError(false);
+              liveAudio.disable();
+              setEnabled(false);
+              audioPreview.stop();
+              void importSound(cue, file)
+                .then(() => soundName(cue))
+                .then(setAsset)
+                .catch(() => setError(true))
+                .finally(() => setBusy(false));
+            }}
+          />
+          <button
+            type="button"
+            className="qr-btn"
+            disabled={busy || !asset}
+            onClick={() => {
+              setBusy(true);
+              audioPreview.stop();
+              liveAudio.disable();
+              setEnabled(false);
+              void removeSound(cue)
+                .then(() => setAsset(null))
+                .catch(() => setError(true))
+                .finally(() => setBusy(false));
+            }}
+          >
+            {t('audio.restoreSound')}
           </button>
         </div>
         {error && (

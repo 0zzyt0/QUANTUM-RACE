@@ -12,3 +12,12 @@ Do not capture desktop audio twice in OBS. Existing visual sources are silent.
 No economic changes, no official gate change. CI pending, no independent
 Windows test. Remaining dedicated OBS authority, custom assets, production
 sound design, exact battle/coin timing, preview routing and NOVA speech ducking.
+
+## Custom sound increment
+
+Fix race phase mapping (briefing is a phase, not RaceEventType). Restrict quiz
+question music to QUESTION. Local per-cue MP3/WAV/OGG import via file picker,
+20 MB limit, decode validation, max ten minutes and stereo, IndexedDB storage,
+restore original. No upload or arbitrary file paths. Custom music plays once
+per phase for now; continuous looping and dedicated OBS routing remain pending.
+No claim of successful CI or physical playback yet.

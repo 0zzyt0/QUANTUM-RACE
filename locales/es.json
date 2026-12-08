@@ -1442,6 +1442,9 @@
     "error": "No se pudo reproducir o guardar la configuración.",
     "enable": "Activar audio de juegos en este equipo",
     "disable": "Desactivar audio de juegos",
-    "enabled": "Audio local activo"
+    "enabled": "Audio local activo",
+    "original": "Sonido original sintetizado",
+    "import": "Importar MP3, WAV u OGG (máx. 20 MB, 10 min)",
+    "restoreSound": "Restaurar sonido original"
   }
 }

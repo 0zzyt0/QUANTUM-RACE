@@ -535,7 +535,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
       q ? quiz.quizAudioEvents(q, now) : [],
       q?.session.status === 'lobby'
         ? ['quiz.welcome']
-        : q?.session.status === 'running'
+        : q?.game.phase === 'QUESTION'
           ? ['quiz.question']
           : [],
       now,
