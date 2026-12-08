@@ -1,3 +1,4 @@
+import { appNow } from './clock.js';
 import { randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -40,7 +41,8 @@ export class OverlayRuntime {
   readonly hub: SessionHub;
   readonly coin = new CoinHub();
   readonly banner = new BannerHub();
-  readonly quiz = new QuizHub();
+  /** Quiz times are on the app clock (QR-027 re-review L2). */
+  readonly quiz = new QuizHub(appNow);
   private coinTimer: NodeJS.Timeout | null = null;
   private server: OverlayServer | null = null;
   private error: string | null = null;

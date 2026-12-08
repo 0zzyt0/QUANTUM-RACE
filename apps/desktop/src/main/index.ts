@@ -74,6 +74,7 @@ import { processTwitchNotice } from './twitch-events.js';
 import { ChatBot } from './chatbot.js';
 import { handleChatCommand, handleQuizAnswer } from './chat.js';
 import { PresenceTracker, awardPresenceBucket } from './presence.js';
+import { appNow } from './clock.js';
 import * as quiz from './quiz.js';
 import type { CoinDto } from '../shared/ipc.js';
 import {
@@ -166,13 +167,15 @@ const chatBot = new ChatBot({
   scope: () => scopeOf('bot'),
   handle: (input, stillCurrent) => {
     const ok = fence('bot', stillCurrent);
-    return queue.run(() => (ok() ? handleChatCommand(db(), input, tr) : null));
+    const appAt = appNow(); // arrival on the app clock (quiz, re-review L2)
+    return queue.run(() => (ok() ? handleChatCommand(db(), { ...input, appAt }, tr) : null));
   },
   quizAnswer: (input, stillCurrent) => {
     const ok = fence('bot', stillCurrent);
+    const appAt = appNow();
     return queue.run(() => {
       if (!ok()) return null;
-      handleQuizAnswer(db(), input);
+      handleQuizAnswer(db(), { ...input, appAt });
       pushQuizOverlay();
       return null;
     });
@@ -429,16 +432,16 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
     case 'giveaway.launch':
       return tr('confirm.giveawayLaunch');
     case 'quiz.reward': {
-      const q = quiz.currentQuiz(db(), Date.now());
-      const podium = q ? quiz.quizView(q).podium : [];
-      const t = getActiveConfig(db(), Date.now()).quiz.podiumTickets;
+      // Re-review L1: the dialog names the EXACT session that will be rewarded.
+      const e = quiz.rewardExpectation(db(), String(p.id), appNow());
+      pendingQuizReward = e;
       return tr('quiz.confirmReward', {
-        first: podium[0]?.name ?? '—',
-        second: podium[1]?.name ?? '—',
-        third: podium[2]?.name ?? '—',
-        a: t.first,
-        b: t.second,
-        c: t.third,
+        first: e.podium[0]?.name ?? '—',
+        second: e.podium[1]?.name ?? '—',
+        third: e.podium[2]?.name ?? '—',
+        a: e.tickets.first,
+        b: e.tickets.second,
+        c: e.tickets.third,
       });
     }
     case 'quiz.abandon':
@@ -581,36 +584,41 @@ const handlers: { [M in IpcMethod]: Handler } = {
     } catch {
       throw new DomainError('INVALID_ARGUMENT', 'the file is not valid JSON');
     }
-    return { cancelled: false as const, result: quiz.importQuizBank(db(), raw, ADMIN, Date.now()) };
+    return { cancelled: false as const, result: quiz.importQuizBank(db(), raw, ADMIN, appNow()) };
   },
   'quiz.create': () => {
-    const q = quiz.createQuiz(db(), ADMIN, Date.now());
+    const q = quiz.createQuiz(db(), ADMIN, appNow());
     chatBot.announce(tr('quiz.chatOpen'));
     pushQuizOverlay();
     return quiz.quizView(q);
   },
   'quiz.next': (p: { id: string }) => {
-    const q = quiz.nextQuestion(db(), p.id, ADMIN, Date.now());
+    const q = quiz.nextQuestion(db(), p.id, ADMIN, appNow());
     pushQuizOverlay();
     return quiz.quizView(q);
   },
   'quiz.close': (p: { id: string }) => {
-    quiz.closeQuizQuestion(db(), p.id, ADMIN, Date.now());
+    quiz.closeQuizQuestion(db(), p.id, ADMIN, appNow());
     pushQuizOverlay();
     return quizState();
   },
   'quiz.void': (p: { id: string; reason: string }) => {
-    quiz.voidQuizQuestion(db(), p.id, ADMIN, p.reason, Date.now());
+    quiz.voidQuizQuestion(db(), p.id, ADMIN, p.reason, appNow());
     pushQuizOverlay();
     return quizState();
   },
   'quiz.abandon': (p: { id: string; reason: string }) => {
-    quiz.abandonQuiz(db(), p.id, ADMIN, p.reason, Date.now());
+    quiz.abandonQuiz(db(), p.id, ADMIN, p.reason, appNow());
     pushQuizOverlay();
     return quizState();
   },
   'quiz.reward': (p: { id: string }) => {
-    const r = quiz.rewardQuiz(db(), p.id, ADMIN, Date.now());
+    const expected = pendingQuizReward;
+    pendingQuizReward = null;
+    if (!expected || expected.id !== p.id) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'confirm the reward again');
+    }
+    const r = quiz.rewardQuiz(db(), p.id, ADMIN, appNow(), expected);
     const q = quiz.loadQuiz(db(), p.id);
     const podium = quiz.quizView(q).podium;
     if (r.status === 'applied' && podium.length > 0) {
@@ -626,7 +634,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
   // Demo only: fill the lobby and answer for simulated pilots (no Twitch needed).
   'quiz.demoPlayers': (p: { id: string; count: number }) => {
     assertDemo(db());
-    const now = Date.now();
+    const now = appNow();
     const q = quiz.loadQuiz(db(), p.id);
     const start = q.game.players.size;
     for (let i = 0; i < p.count; i++) {
@@ -652,7 +660,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
   },
   'quiz.demoAnswers': (p: { id: string; correctPercent: number }) => {
     assertDemo(db());
-    const now = Date.now();
+    const now = appNow();
     const q = quiz.loadQuiz(db(), p.id);
     const c = q.game.current;
     if (q.game.phase !== 'QUESTION' || !c) {
@@ -686,7 +694,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
       throw new DomainError('INVALID_ARGUMENT', 'the results file is too large');
     }
     const text = readFileSync(res.filePaths[0], 'utf8');
-    const tz = getActiveConfig(db(), Date.now()).timezone;
+    const tz = getActiveConfig(db(), appNow()).timezone;
     quizResultsIntent = null;
     quizResultsIntent = quiz.prepareQuizResults(
       db(),
@@ -698,7 +706,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
             completedAt: p.completedLocal ? parseLocal(p.completedLocal, 'completed', tz) : NaN,
           }
         : undefined,
-      Date.now(),
+      appNow(),
     );
     return quizResultsIntent.preview;
   },
@@ -707,7 +715,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
     const intent = quizResultsIntent;
     if (!intent) throw new DomainError('INVALID_ARGUMENT', 'import a results file first');
     quizResultsIntent = null;
-    const r = quiz.confirmQuizResults(db(), intent, ADMIN, Date.now());
+    const r = quiz.confirmQuizResults(db(), intent, ADMIN, appNow());
     return { status: r.status, awarded: r.awarded };
   },
   'twitch.info': () => twitch.info(),
@@ -999,10 +1007,7 @@ let coinTimer: ReturnType<typeof setInterval> | null = null;
  * can neither release the delayed chat announcement early nor allow a new round
  * before the previous presentation has finished on OBS.
  */
-const appBaseWall = Date.now();
-const appBaseMono = performance.now();
-// Whole milliseconds (review C2): stored times and schemas are integers.
-const appNow = (): number => Math.trunc(appBaseWall + (performance.now() - appBaseMono));
+// Whole milliseconds (review C2): stored times and schemas are integers (./clock).
 /** End of the current coin presentation on the app clock (spin + result). */
 let coinPresentingUntil = 0;
 function markCoinEnded(round: { state: string; winner?: string | null }): void {
@@ -1033,7 +1038,7 @@ let coinTickPending = false;
 /** QR-027: the OBS quiz source follows the open database's current quiz. */
 function pushQuizOverlay(): void {
   try {
-    const q = current ? quiz.currentQuiz(current.db, Date.now()) : null;
+    const q = current ? quiz.currentQuiz(current.db, appNow()) : null;
     overlayRuntime?.quiz.update(q ? quiz.quizPublicState(q) : null);
   } catch {
     overlayRuntime?.quiz.update(null); // never show a half-read quiz
@@ -1042,10 +1047,12 @@ function pushQuizOverlay(): void {
 
 /** QR-028 results import: the preview the owner is looking at (main process only). */
 let quizResultsIntent: quiz.ResultsIntent | null = null;
+/** QR-027 re-review L1: what the owner confirmed for `quiz.reward`. */
+let pendingQuizReward: quiz.RewardExpectation | null = null;
 
 /** QR-027 panel state: view, bank, OBS link status. Never the answer before the close. */
 function quizState() {
-  const now = Date.now();
+  const now = appNow();
   const q = quiz.currentQuiz(db(), now);
   return {
     now,
@@ -1606,8 +1613,8 @@ app.whenReady().then(async () => {
         pushCoinOverlay();
         pushBanner();
         // QR-027: close the open quiz question once its answer window has passed.
-        const due = quiz.quizDue(db(), Date.now());
-        if (due) quiz.closeQuizQuestion(db(), due, 'system', Date.now());
+        const due = quiz.quizDue(db(), appNow());
+        if (due) quiz.closeQuizQuestion(db(), due, 'system', appNow());
         pushQuizOverlay();
       })
       .catch(() => console.error('[coin] settlement failed'))

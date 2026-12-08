@@ -37,6 +37,35 @@ export interface ChatInput {
   sentAt: number;
   /** When it reached us, ms. */
   at: number;
+  /**
+   * QR-027 re-review L2: the app's monotonic clock when it reached us (the
+   * quiz runs on that clock). Absent in tests → the wall times are used.
+   */
+  appAt?: number;
+}
+
+/** Largest believable delay between a chat message being sent and received. */
+const MAX_CHAT_DELAY_MS = 30_000;
+/** Tolerated clock difference between Twitch and this PC. */
+const CLOCK_SKEW_MS = 2_000;
+
+/**
+ * When a chat message was sent, on the quiz (app) clock: its arrival on the app
+ * clock minus the delay Twitch reports (arrival wall time − send time). Fails
+ * closed (null) when that delay is not believable — e.g. the PC clock jumped —
+ * so an old message can never land in a later question or quiz.
+ */
+export function quizChatTime(input: Pick<ChatInput, 'sentAt' | 'at' | 'appAt'>): number | null {
+  if (input.appAt === undefined) {
+    return Math.min(
+      Number.isFinite(input.sentAt) ? Math.trunc(input.sentAt) : Infinity,
+      Math.trunc(input.at),
+    );
+  }
+  if (!Number.isFinite(input.sentAt)) return null;
+  const delay = input.at - input.sentAt;
+  if (delay < -CLOCK_SKEW_MS || delay > MAX_CHAT_DELAY_MS) return null;
+  return Math.trunc(input.appAt - Math.max(0, delay));
 }
 
 export type Translate = (key: string, vars?: Record<string, string | number>) => string;
@@ -240,20 +269,22 @@ export function handleChatCommand(
     }
     case 'join': {
       // QR-027: join the STAR CITIZEN QUIZ! lobby. Silent: the OBS source shows the fleet.
+      const sent = quizChatTime(input);
       return once(db, input, 'chat.quiz_join', at, (t) => {
         const id = activeQuizId(t);
-        const r = id
-          ? joinQuiz(
-              t,
-              id,
-              {
-                userId: viewer.id,
-                displayName: chatter.displayName,
-                isSubscriber: chatter.subscriber === true,
-              },
-              at,
-            )
-          : 'closed';
+        const r =
+          id && sent !== null
+            ? joinQuiz(
+                t,
+                id,
+                {
+                  userId: viewer.id,
+                  displayName: chatter.displayName,
+                  isSubscriber: chatter.subscriber === true,
+                },
+                sent,
+              )
+            : 'closed';
         return { outcome: r === 'joined' ? 'applied' : 'ignored', reply: null };
       });
     }
@@ -262,8 +293,11 @@ export function handleChatCommand(
 
 /**
  * QR-027: a chat answer (`A`–`D`, `!a`–`!d`) for the open quiz question. At most
- * once per chat message; only the first answer of each pilot counts and only
- * if SENT inside the answer window. Silent.
+ * once per chat message. Messages are handled in arrival order; a pilot's
+ * FIRST ACCEPTED answer counts — the first one that arrives whose send time
+ * (on the app clock, `quizChatTime`) lies inside the window. Cutoff: once the
+ * question is closed (host or the 1-second timer), later arrivals are refused
+ * even if they were sent in time. Silent.
  */
 export function handleQuizAnswer(
   db: Db,
@@ -272,10 +306,9 @@ export function handleQuizAnswer(
   if (getEnvironment(db) !== 'production') return null;
   const id = activeQuizId(db);
   if (!id) return null;
-  const at = Math.min(
-    Number.isFinite(input.sentAt) ? Math.trunc(input.sentAt) : Infinity,
-    Math.trunc(input.at),
-  );
+  // Quiz clock (L2): send time on the app clock; ambiguous timing is refused.
+  const at = quizChatTime(input);
+  if (at === null) return null;
   const user = db
     .select({ id: users.id })
     .from(users)

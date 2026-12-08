@@ -26,11 +26,39 @@ const SILENCE_MS = 12_000;
 const STALE_MS = 3_000;
 const SHOWN_NAMES = 40;
 
+/** Key of a reveal (whose crash animation plays once). */
+const revealKey = (s: QuizPublicState) =>
+  (s.phase === 'REVEAL' || s.phase === 'FINISHED') && s.crashed.length > 0
+    ? `${s.session}:${s.question?.number ?? 0}`
+    : null;
+
+/** Re-review L3: accept only a well-formed quiz snapshot. */
+function isQuizState(m: unknown): m is QuizPublicState {
+  const s = m as Partial<QuizPublicState> | null;
+  return (
+    !!s &&
+    s.type === 'quiz' &&
+    s.scope === 'quiz' &&
+    s.v === 1 &&
+    typeof s.seq === 'number' &&
+    typeof s.serverNow === 'number' &&
+    Array.isArray(s.pilots) &&
+    Array.isArray(s.crashed) &&
+    Array.isArray(s.podium)
+  );
+}
+
+/**
+ * Read-only feed. Re-review L3: every callback is fenced to its own connection
+ * (a token change or unmount detaches it and clears the state at once); the
+ * hub clock is followed with a monotonic offset (`performance.now`), so a PC
+ * clock change cannot move the countdown; a reveal that was already on screen
+ * when (re)connecting is not animated again.
+ */
 function useQuizFeed(token: string) {
   const [state, setState] = useState<QuizPublicState | null>(null);
+  const [skip, setSkip] = useState<string | null>(null);
   const offset = useRef<number | null>(null);
-  const epoch = useRef<string | null>(null);
-  const lastSeq = useRef(-1);
   useEffect(() => {
     let ws: WebSocket | null = null;
     let retry = 500;
@@ -39,8 +67,16 @@ function useQuizFeed(token: string) {
     let stale: number | undefined;
     let lastHeard = performance.now();
     let stopped = false;
+    let epoch: string | null = null;
+    let lastSeq = -1;
+    setState(null);
+    setSkip(null);
+    offset.current = null;
     const blankLater = () => {
-      if (stale === undefined) stale = window.setTimeout(() => setState(null), STALE_MS);
+      if (stale === undefined)
+        stale = window.setTimeout(() => {
+          if (!stopped) setState(null);
+        }, STALE_MS);
     };
     const reconnect = () => {
       window.clearInterval(ping);
@@ -50,15 +86,19 @@ function useQuizFeed(token: string) {
       retry = Math.min(5000, retry * 2);
     };
     const open = () => {
+      if (stopped) return;
       const sock = new WebSocket(
         `ws://${location.host}/ws?scope=quiz&token=${encodeURIComponent(token)}`,
       );
       ws = sock;
+      const mine = () => !stopped && ws === sock;
       let fresh = true;
       sock.onopen = () => {
+        if (!mine()) return;
         retry = 500;
         lastHeard = performance.now();
         ping = window.setInterval(() => {
+          if (!mine()) return;
           if (performance.now() - lastHeard > SILENCE_MS) {
             sock.onclose = null;
             sock.onmessage = null;
@@ -70,26 +110,28 @@ function useQuizFeed(token: string) {
         }, PING_MS);
       };
       sock.onmessage = (m) => {
-        if (ws !== sock) return;
+        if (!mine()) return;
         lastHeard = performance.now();
-        let msg: Partial<QuizPublicState> & { type?: string; serverNow?: number };
+        let msg: unknown;
         try {
           msg = JSON.parse(String(m.data));
         } catch {
           return;
         }
-        if (typeof msg.serverNow === 'number') offset.current = msg.serverNow - Date.now();
-        if (msg.type !== 'quiz' || typeof msg.seq !== 'number') return;
-        if (!fresh && msg.epoch === epoch.current && msg.seq <= lastSeq.current) return;
+        const now = (msg as { serverNow?: unknown })?.serverNow;
+        if (typeof now === 'number') offset.current = now - performance.now();
+        if (!isQuizState(msg)) return;
+        if (!fresh && msg.epoch === epoch && msg.seq <= lastSeq) return;
+        if (fresh) setSkip(revealKey(msg)); // already on screen: no replayed battle
         fresh = false;
-        epoch.current = msg.epoch ?? null;
-        lastSeq.current = msg.seq;
+        epoch = msg.epoch;
+        lastSeq = msg.seq;
         window.clearTimeout(stale);
         stale = undefined;
-        setState(msg as QuizPublicState);
+        setState(msg);
       };
       sock.onclose = () => {
-        if (ws !== sock) return;
+        if (!mine()) return;
         reconnect();
       };
     };
@@ -100,12 +142,16 @@ function useQuizFeed(token: string) {
       window.clearTimeout(stale);
       window.clearInterval(ping);
       if (ws) {
+        ws.onopen = null;
+        ws.onmessage = null;
         ws.onclose = null;
         ws.close();
       }
+      ws = null;
+      offset.current = null;
     };
   }, [token]);
-  return { state, offset };
+  return { state, offset, skip };
 }
 
 /** Deterministic pseudo-random in [0, 1) from an integer (ship layout, asteroid shapes). */
@@ -372,11 +418,11 @@ function Asteroids({ front }: { front: boolean }) {
 
 export function QuizOverlay({ params }: { params: OverlayParams }) {
   const { t } = useTranslation();
-  const { state, offset } = useQuizFeed(params.token);
+  const { state, offset, skip } = useQuizFeed(params.token);
   const { w, h } = useViewport();
   const [now, setNow] = useState(0);
   useEffect(() => {
-    const tick = () => setNow(Date.now() + (offset.current ?? 0));
+    const tick = () => setNow(offset.current === null ? 0 : performance.now() + offset.current);
     tick();
     const id = window.setInterval(tick, 200);
     return () => window.clearInterval(id);
@@ -385,14 +431,16 @@ export function QuizOverlay({ params }: { params: OverlayParams }) {
   if (!state || !state.session || !state.phase || state.phase === 'ABANDONED') return null;
   const scale = Math.min(w / 1920, h / 1080);
   const q = state.question;
-  const crashed = new Set(state.crashed);
+  // A reveal already on screen when the source (re)connected is not replayed.
+  const replayed = revealKey(state) !== null && revealKey(state) === skip;
+  const crashed = new Set(replayed ? [] : state.crashed);
   // Flying ships plus the ones crashing right now; earlier crashes are gone.
   const ships = state.pilots.filter((p) => p.alive || crashed.has(p.n));
   const cols = Math.max(1, Math.ceil(Math.sqrt(ships.length * 4)));
   const remaining = q && state.phase === 'QUESTION' ? Math.max(0, q.closesAt - now) : 0;
   const total = q ? q.closesAt - q.openedAt : 1;
   const reduced = params.motion === 'reduced';
-  const battleOrder = new Map(state.crashed.map((n, i) => [n, i]));
+  const battleOrder = new Map([...crashed].map((n, i) => [n, i]));
 
   return (
     <div
