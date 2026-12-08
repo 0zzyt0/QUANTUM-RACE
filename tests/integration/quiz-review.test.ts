@@ -25,6 +25,7 @@ import {
   quizPublicState,
   rewardExpectation,
   rewardQuiz,
+  voidOpenQuestionAfterRestart,
 } from '../../apps/desktop/src/main/quiz';
 import { quizChatTime } from '../../apps/desktop/src/main/chat';
 import { memoryDb, openDecemberSeason, T0, viewer } from '../helpers/db.js';
@@ -545,7 +546,7 @@ describe('QR-027 re-review L1–L4', () => {
         level: 'FACIL',
         category: 'X',
         text: 'Q?',
-        options: [{ label: 'A' as const, text: 'a' }],
+        options: (['A', 'B', 'C', 'D'] as const).map((label) => ({ label, text: label })),
         openedAt: 1,
         closesAt: 2,
         answered: 0,
@@ -565,6 +566,18 @@ describe('QR-027 re-review L1–L4', () => {
       hub.update({ ...base, pilots: [{ ...base.pilots[0]!, name: 'x'.repeat(40) }] }),
     ).toThrow(/invalid/);
     expect(() => hub.update({ ...base, phase: 'NOPE' as never })).toThrow(/invalid/);
+    // Strict projection: extra keys, missing options and incoherent phases are refused.
+    expect(() => hub.update({ ...base, extra: 1 } as never)).toThrow(/invalid/);
+    expect(() =>
+      hub.update({
+        ...base,
+        question: { ...base.question, options: base.question.options.slice(1) },
+      }),
+    ).toThrow(/invalid/);
+    expect(() => hub.update({ ...base, phase: 'LOBBY' })).toThrow(/invalid/);
+    expect(() => hub.update({ ...base, podium: [{ position: 1, name: 'A', score: 1 }] })).toThrow(
+      /invalid/,
+    );
   });
 
   it('L4: audio cues of the current segment only; no ticks after close/void/abandon', async () => {
@@ -592,5 +605,31 @@ describe('QR-027 re-review L1–L4', () => {
     );
     abandonQuiz(db, id, 'owner', 'end of stream', T0 + 30_000 + W - 3_000);
     expect(cues(T0 + 60_000)).toEqual(['quiz.end']);
+  });
+});
+
+describe('QR-027 follow-up (visuals review)', () => {
+  it('L2: a question left open at start-up is voided, also with the clock behind', async () => {
+    const { db, ids } = await setup();
+    const id = createQuiz(db, 'owner', T0).session.id;
+    ids.forEach((u, i) =>
+      joinQuiz(db, id, { userId: u, displayName: `P${i}`, isSubscriber: false }, T0 + 1),
+    );
+    nextQuestion(db, id, 'owner', T0 + 1_000);
+    expect(voidOpenQuestionAfterRestart(db, T0 - 3_600_000)).toBe(id); // PC clock went back
+    const q = loadQuiz(db, id);
+    expect(q.game.phase).toBe('REVEAL');
+    expect(q.game.outcomes.at(-1)?.voidedByHost).toBe(true);
+    expect(q.game.alivePlayers()).toHaveLength(3);
+    expect(voidOpenQuestionAfterRestart(db, T0 + 2_000)).toBeNull();
+  });
+
+  it('L4: the end keeps the final close cues before the podium; abandon after the end → end', async () => {
+    const { db, ids } = await setup();
+    const id = finishedQuiz(db, ids);
+    const cues = () => quizAudioEvents(loadQuiz(db, id), T0 + 60_000).map((e) => e.cue);
+    expect(cues()).toEqual(['quiz.answer_locked', 'quiz.ship_eliminated', 'quiz.podium']);
+    abandonQuiz(db, id, 'owner', 'not rewarded', T0 + 50_000);
+    expect(cues()).toEqual(['quiz.end']);
   });
 });

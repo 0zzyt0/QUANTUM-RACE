@@ -267,6 +267,7 @@ async function openMode(mode: DataEnvironment): Promise<void> {
   coinChatPending = null;
   overlayRuntime?.coin.update(null);
   overlayRuntime?.banner.update(null);
+  overlayRuntime?.quiz.update(null);
   autopilotReport = null;
   current?.close();
   current = null;
@@ -277,6 +278,16 @@ async function openMode(mode: DataEnvironment): Promise<void> {
     backupDir: join(dataDir, 'backups'),
   });
   writeFileSync(modeFile, JSON.stringify({ mode }));
+  // QR-027 re-review L2: a question left open across a restart or mode switch
+  // is voided (audited) — its answer window cannot be trusted any more.
+  quizResultsIntent = null;
+  pendingQuizReward = null;
+  try {
+    quiz.voidOpenQuestionAfterRestart(current.db, appNow());
+  } catch {
+    console.error('[quiz] could not void the open question after start');
+  }
+  pushQuizOverlay();
 }
 
 function db() {
