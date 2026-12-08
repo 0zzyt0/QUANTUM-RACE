@@ -96,6 +96,9 @@ export function openCoin(
   seconds: number,
   at: number,
 ): CoinDto {
+  // QR-051 review C2: whole milliseconds at the domain boundary (the app's
+  // monotonic clock can be fractional).
+  at = Math.trunc(at);
   // Real rounds are allowed since QR-012: votes then come only from verified
   // Twitch chatters (voteCoin), never from the renderer.
   if (!Number.isSafeInteger(seconds) || seconds < 10 || seconds > 180) {
@@ -146,6 +149,7 @@ export function openCoin(
 
 /** Demo only: add distinct existing viewers, never fabricate production votes. */
 export function demoCoinVotes(db: Db, roundId: string, heads: number, tails: number, at: number) {
+  at = Math.trunc(at); // QR-051 review C2
   assertDemo(db);
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
@@ -180,6 +184,7 @@ export function cancelCoin(
   at: number,
   reason: 'owner' | 'paused' | 'payout_failed' = 'owner',
 ): CoinDto {
+  at = Math.trunc(at); // QR-051 review C2
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
     const round = read(t);
@@ -204,6 +209,7 @@ export function cancelCoin(
 
 /** Majority is determined before the animation; all credits commit atomically. */
 export function settleCoin(db: Db, id: string, at: number): CoinDto {
+  at = Math.trunc(at); // QR-051 review C2
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
     const round = read(t);
@@ -282,6 +288,7 @@ export function settleCoin(db: Db, id: string, at: number): CoinDto {
  * chat announcement), otherwise null.
  */
 export function tickCoin(db: Db, at: number): CoinDto | null {
+  at = Math.trunc(at); // QR-051 review C2
   const round = read(db);
   if (!round || round.state !== 'open' || at < round.closesAt) return null;
   try {
@@ -304,6 +311,7 @@ export type VoteOutcome = 'counted' | 'already_voted' | 'no_round' | 'closed';
  * once by the caller (chat.ts), in the same transaction.
  */
 export function voteCoin(db: Db, userId: number, side: 'heads' | 'tails', at: number): VoteOutcome {
+  at = Math.trunc(at); // QR-051 review C2
   if (!Number.isSafeInteger(userId) || userId < 1) {
     throw new DomainError('INVALID_ARGUMENT', 'invalid voter');
   }

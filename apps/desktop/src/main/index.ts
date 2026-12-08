@@ -809,7 +809,8 @@ let coinTimer: ReturnType<typeof setInterval> | null = null;
  */
 const appBaseWall = Date.now();
 const appBaseMono = performance.now();
-const appNow = (): number => appBaseWall + (performance.now() - appBaseMono);
+// Whole milliseconds (review C2): stored times and schemas are integers.
+const appNow = (): number => Math.trunc(appBaseWall + (performance.now() - appBaseMono));
 /** End of the current coin presentation on the app clock (spin + result). */
 let coinPresentingUntil = 0;
 function markCoinEnded(round: { state: string; winner?: string | null }): void {
