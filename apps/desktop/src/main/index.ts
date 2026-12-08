@@ -75,6 +75,8 @@ import { ChatBot } from './chatbot.js';
 import { handleChatCommand, handleQuizAnswer } from './chat.js';
 import { PresenceTracker, awardPresenceBucket } from './presence.js';
 import { appNow } from './clock.js';
+import { AudioFeed } from './audio.js';
+const audioFeed = new AudioFeed();
 import * as quiz from './quiz.js';
 import type { CoinDto } from '../shared/ipc.js';
 import {
@@ -259,6 +261,7 @@ let mainWindow: BrowserWindow | null = null;
 let lang: 'es' | 'en' = 'es';
 
 async function openMode(mode: DataEnvironment): Promise<void> {
+  audioFeed.reset();
   // A race loaded from one database must never keep playing over the other.
   overlayRuntime?.hub.unload();
   // Nothing queued or sampled for the old database may reach the new one.
@@ -520,6 +523,24 @@ async function confirmMessage(message: string): Promise<void> {
 type Handler = (payload: never) => unknown | Promise<unknown>;
 
 const handlers: { [M in IpcMethod]: Handler } = {
+  'audio.frame': () => {
+    const now = appNow();
+    const q = current ? quiz.currentQuiz(current.db, now) : null;
+    const race = overlayRuntime?.hub.current;
+    return audioFeed.sample(
+      overlayRuntime?.coin.current() ?? null,
+      overlayRuntime?.banner.current() ?? null,
+      race?.id ?? null,
+      race?.status === 'playing',
+      q ? quiz.quizAudioEvents(q, now) : [],
+      q?.session.status === 'lobby'
+        ? ['quiz.welcome']
+        : q?.session.status === 'running'
+          ? ['quiz.question']
+          : [],
+      now,
+    );
+  },
   'app.info': () => ({
     version: app.getVersion(),
     mode: current?.environment ?? 'production',
@@ -1545,6 +1566,7 @@ app.whenReady().then(async () => {
   // QR-009: when an official or rehearsal race reveals its winner, the season
   // moves to PRIZE_PENDING (idempotent; unknown draws in this database are ignored).
   overlayRuntime = new OverlayRuntime(dataDir, (e) => {
+    audioFeed.released(e);
     if (e.event.type !== 'winner_revealed' || e.meta.kind === 'demo' || !e.meta.drawId) return;
     const drawId = e.meta.drawId;
     const dbAt = current;

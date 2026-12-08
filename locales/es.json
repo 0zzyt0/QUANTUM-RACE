@@ -1420,5 +1420,28 @@
     "podium": "PODIO",
     "alive": "{{alive}} / {{total}} naves en vuelo",
     "howTo": "Responde escribiendo A, B, C o D (también vale a, !a…)"
+  },
+  "audio": {
+    "tab": "Audio y Sonido",
+    "title": "QUANTUM AUDIO ENGINE",
+    "previewOnly": "Sonidos sintetizados originales. Activa el audio local para los juegos; OBS dedicado aún no está disponible.",
+    "master": "Volumen maestro",
+    "music": "Música",
+    "sfx": "Efectos",
+    "notification": "Notificaciones",
+    "race": "Quantum Race",
+    "coin": "Cara o Cruz",
+    "giveaway": "Sorteos y publicidad",
+    "quiz": "STAR CITIZEN QUIZ!",
+    "mute": "Silenciar",
+    "preview": "Probar sonidos originales",
+    "cue": "Evento sonoro",
+    "play": "Escuchar",
+    "stop": "Detener",
+    "reset": "Restaurar valores",
+    "error": "No se pudo reproducir o guardar la configuración.",
+    "enable": "Activar audio de juegos en este equipo",
+    "disable": "Desactivar audio de juegos",
+    "enabled": "Audio local activo"
   }
 }

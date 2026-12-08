@@ -14,6 +14,7 @@ import { SettingsHub } from './pages/sections/SettingsHub';
 import { BackupAudit } from './pages/sections/BackupAudit';
 import { useUi, type Route } from './lib/store';
 import { api } from './lib/api';
+import { liveAudio } from './lib/audioPlayer';
 import type { AppInfo } from '../../shared/ipc';
 import { syncLanguageToMain, type Language } from './i18n';
 
@@ -64,6 +65,10 @@ export function App() {
 
   // Mode switch → reload every view from the other database.
   useEffect(refresh, [mode, refresh]);
+  useEffect(() => {
+    liveAudio.reset();
+  }, [mode]);
+  useEffect(() => () => liveAudio.disable(), []);
 
   return (
     <div className="relative flex h-full" data-motion={motion}>
