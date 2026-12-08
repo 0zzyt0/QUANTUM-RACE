@@ -339,7 +339,7 @@ describe('QR-009 after the official result', () => {
           AFTER,
           AFTER,
         ),
-    ).toThrow(/never be replaced|must match its finalized draw/);
+    ).toThrow(/never be replaced|must match its finalized draw|prize chain must match the draw/);
     expect(() => c.prepare("UPDATE prize_claims SET status = 'delivered'").run()).toThrow(
       /incoherent|advance its revision/,
     );
@@ -628,5 +628,50 @@ describe('QR-009 after the official result', () => {
     expect(() =>
       prize(db, { seasonId, action: 'contacted', note: '', medium: 'email' }, AFTER + 1),
     ).toThrow(/does not match the official draw/);
+  });
+  it('QR-051 (A4 residual): the chain is checked on creation; an empty chain only for legacy draws', async () => {
+    const { db, seasonId, result } = await finalized();
+    revealWinner(db, { drawId: result.drawId, actor: 'system', at: AFTER });
+    const c = db.$client;
+    const claim = getPrizeClaim(db, seasonId)!;
+    // Re-create the claim as if it were new (the no-replace and match triggers
+    // are dropped here so only the chain checks decide).
+    c.exec('DROP TRIGGER prize_claims_no_delete');
+    c.exec('DROP TRIGGER prize_claims_no_replace');
+    c.exec('DROP TRIGGER prize_claims_match_draw');
+    c.prepare('DELETE FROM prize_claims').run();
+    const insert = (chain: unknown[]) =>
+      c
+        .prepare(
+          `INSERT INTO prize_claims (season_id, draw_id, winner_user_id, prize, status, claim_deadline_at, candidates_json, current_rank, turn_started_at, created_at, updated_at)
+           VALUES (?, ?, ?, ?, 'pending', ?, ?, 1, ?, ?, ?)`,
+        )
+        .run(
+          seasonId,
+          result.drawId,
+          result.winnerUserId,
+          claim.prize,
+          claim.claimDeadlineAt,
+          JSON.stringify(chain),
+          claim.createdAt,
+          claim.createdAt,
+          claim.createdAt,
+        );
+    const [w, r1, r2] = claim.candidates;
+    expect(() => insert([])).toThrow(/prize chain is missing/); // reserves were published
+    expect(() => insert([w])).toThrow(/must match the draw/); // too short
+    expect(() => insert([w, r1, { ...r2!, userId: 999_999 }])).toThrow(/must match the draw/); // outsider
+    expect(() => insert([w, r1, { ...r1!, rank: 3 }])).toThrow(/must match the draw/); // twice
+    expect(() => insert([w, { ...r2!, rank: 3 }, { ...r1!, rank: 2 }])).toThrow(
+      /must match the draw/,
+    ); // ranks
+    insert([w, r1, r2]);
+    expect(getPrizeClaim(db, seasonId)!.candidates).toHaveLength(3);
+    // The service refuses an emptied chain when reserves were published.
+    c.exec('DROP TRIGGER prize_claims_identity_immutable');
+    c.prepare("UPDATE prize_claims SET candidates_json = '[]'").run();
+    expect(() =>
+      prize(db, { seasonId, action: 'contacted', note: '', medium: 'email' }, AFTER + 1),
+    ).toThrow(/prize chain is missing/);
   });
 });

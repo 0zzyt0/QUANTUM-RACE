@@ -152,3 +152,28 @@ export function formatZonedLocal(utcMs: number, timeZone: string): string {
   const two = (n: number) => String(n).padStart(2, '0');
   return `${p.year}-${two(p.month)}-${two(p.day)}T${two(p.hour)}:${two(p.minute)}`;
 }
+
+/**
+ * The last `n` local calendar days ending with the day of `utcMs`, oldest first,
+ * and the UTC start of the oldest one. Built by calendar arithmetic, never by
+ * subtracting 24 h, so days are never skipped or repeated around DST changes
+ * (review K4, QR-050).
+ */
+export function lastLocalDays(
+  utcMs: number,
+  timeZone: string,
+  n: number,
+): { days: string[]; since: number } {
+  const p = localParts(utcMs, timeZone);
+  const days: string[] = [];
+  let first = { y: p.year, m: p.month, d: p.day };
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(Date.UTC(p.year, p.month - 1, p.day - i));
+    const y = d.getUTCFullYear();
+    const m = d.getUTCMonth() + 1;
+    const day = d.getUTCDate();
+    if (i === n - 1) first = { y, m, d: day };
+    days.push(`${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`);
+  }
+  return { days, since: zonedTimeToUtc(first.y, first.m, first.d, 0, 0, timeZone) };
+}

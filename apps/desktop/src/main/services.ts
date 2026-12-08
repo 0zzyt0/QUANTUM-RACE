@@ -7,6 +7,7 @@ import {
   DomainError,
   economyConfigSchema,
   localDayKey,
+  lastLocalDays,
   type EconomyConfig,
 } from '@quantum-race/shared';
 import {
@@ -187,7 +188,9 @@ export function getDashboard(db: Db, now: number): DashboardDto {
 
   // Giveaway QP credited per local day, last 30 days (QR-049: «el último mes»).
   const DAYS = 30;
-  const since = now - DAYS * 86_400_000;
+  // Review K4: calendar days in the configured timezone (DST-safe).
+  const window = lastLocalDays(now, config.timezone, DAYS);
+  const since = window.since;
   const credits = c
     .prepare(
       "SELECT amount, created_at AS at FROM quantum_transactions WHERE kind = 'giveaway' AND amount > 0 AND created_at >= ?",
@@ -195,8 +198,7 @@ export function getDashboard(db: Db, now: number): DashboardDto {
     .all(since) as Array<{ amount: number; at: number }>;
   const byDay = new Map<string, number>();
   const ticketByDay = new Map<string, number>();
-  for (let i = DAYS - 1; i >= 0; i--) {
-    const k = localDayKey(now - i * 86_400_000, config.timezone);
+  for (const k of window.days) {
     byDay.set(k, 0);
     ticketByDay.set(k, 0);
   }
@@ -756,9 +758,15 @@ export function assertOfficialDrawAllowed(
    * gate then refuses in production); `at` is the caller's clock now.
    */
   opts: { channelId: string | null; at: number },
+  /**
+   * Test seam (QR-050 review K1): lets tests exercise the production gate in an
+   * isolated database without switching the real constant on. Production code
+   * never passes it.
+   */
+  officialEnabled: boolean = OFFICIAL_DRAWS_ENABLED,
 ): void {
   if (getEnvironment(db) !== 'production') return;
-  if (!OFFICIAL_DRAWS_ENABLED) {
+  if (!officialEnabled) {
     throw new DomainError(
       'OFFICIAL_NOT_APPROVED',
       'official draws are not approved yet: rehearse in DEMO',
@@ -852,10 +860,12 @@ export const giveawayOps = {
     /** Review K1: the pinned broadcaster channel, read again at each check. */
     channel: () => string | null,
     fetchImpl?: FetchLike,
+    /** Test seam only (see `assertOfficialDrawAllowed`). */
+    officialEnabled: boolean = OFFICIAL_DRAWS_ENABLED,
   ) => {
     // QR-043 review S5: an enforceable gate, not only a policy. A REAL draw is
     // refused until the reviewed publication evidence exists (ADR-0017 / QR-007).
-    assertOfficialDrawAllowed(db, seasonId, { channelId: channel(), at: now() });
+    assertOfficialDrawAllowed(db, seasonId, { channelId: channel(), at: now() }, officialEnabled);
     const c = getCommitment(db, seasonId);
     if (!c) throw new DomainError('INVALID_STATE_TRANSITION', 'no commitment');
     const existing = getOfficialResult(db, seasonId);
@@ -864,7 +874,7 @@ export const giveawayOps = {
       // Review K1: the fetch awaited the network; the connection, the clock and
       // the evidence are checked again with fresh values before anything is stored.
       const at = now();
-      assertOfficialDrawAllowed(db, seasonId, { channelId: channel(), at });
+      assertOfficialDrawAllowed(db, seasonId, { channelId: channel(), at }, officialEnabled);
       finalizeDraw(db, vault, { seasonId, beacon, actor: ADMIN, at });
     }
     return giveawayStatus(db, now());

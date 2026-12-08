@@ -138,7 +138,6 @@ function assertChainMatchesDraw(
   claim: { seasonId: number; drawId: string; candidatesJson: string },
 ): void {
   const stored = JSON.parse(claim.candidatesJson) as ClaimCandidate[];
-  if (stored.length === 0) return;
   const result = getOfficialResult(t, claim.seasonId);
   const c = getCommitment(t, claim.seasonId);
   if (!result || !c || result.drawId !== claim.drawId) {
@@ -146,6 +145,13 @@ function assertChainMatchesDraw(
   }
   const rules = committedRules(c.manifestJson);
   const reserves = rules && rules.version !== '1' ? Number(rules.alternates) : 0;
+  // Review QR-050 (A4 residual): an empty chain is accepted only for a genuine
+  // legacy claim — one whose committed rules published no reserves (claims
+  // opened before the chain existed). Any other empty chain fails closed.
+  if (stored.length === 0) {
+    if (reserves === 0) return;
+    throw new DomainError('INTEGRITY_ERROR', 'the prize chain is missing');
+  }
   const expected = expectedCandidates(t, claim.drawId, result, reserves);
   const same =
     stored.length === expected.length &&
