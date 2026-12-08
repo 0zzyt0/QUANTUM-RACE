@@ -1415,7 +1415,7 @@
     "question": "Pregunta {{n}}",
     "answered": "{{n}} / {{alive}} han respondido",
     "voided": "Pregunta anulada: nadie cae",
-    "crashed": "¡{{count}} naves se estrellan!",
+    "crashed": "¡Ataque Vanduul! {{count}} naves destruidas",
     "allSafe": "¡Toda la flota sigue en vuelo!",
     "podium": "PODIO",
     "alive": "{{alive}} / {{total}} naves en vuelo"
