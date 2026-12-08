@@ -14,13 +14,24 @@ import { api } from './api';
 
 const ASSET_DB = 'qr.audio.assets.v1';
 const MAX_AUDIO_BYTES = 20 * 1024 * 1024;
+const STORAGE_TIMEOUT = 1200;
+
+function deadline<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), ms);
+    promise.then((value) => { clearTimeout(timer); resolve(value); }, (error) => { clearTimeout(timer); reject(error); });
+  });
+}
 
 function assetDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(ASSET_DB, 1);
+    let expired = false;
+    const timer = setTimeout(() => { expired = true; reject(new Error('Audio storage open timed out')); }, STORAGE_TIMEOUT);
     request.onupgradeneeded = () => request.result.createObjectStore('sounds');
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(new Error('Audio storage unavailable'));
+    request.onsuccess = () => { clearTimeout(timer); if (expired) request.result.close(); else resolve(request.result); };
+    request.onerror = () => { clearTimeout(timer); reject(new Error('Audio storage unavailable')); };
+    request.onblocked = () => { clearTimeout(timer); expired = true; reject(new Error('Audio storage blocked')); };
   });
 }
 
@@ -33,9 +44,10 @@ async function assetOperation<T>(
     return await new Promise<T>((resolve, reject) => {
       const tx = db.transaction('sounds', mode);
       const request = action(tx.objectStore('sounds'));
-      tx.oncomplete = () => resolve(request.result);
-      tx.onabort = () => reject(new Error('Audio storage failed'));
-      tx.onerror = () => reject(new Error('Audio storage failed'));
+      const timer = setTimeout(() => { try { tx.abort(); } catch { /* completed */ } reject(new Error('Audio storage transaction timed out')); }, STORAGE_TIMEOUT);
+      tx.oncomplete = () => { clearTimeout(timer); resolve(request.result); };
+      tx.onabort = () => { clearTimeout(timer); reject(new Error('Audio storage failed')); };
+      tx.onerror = () => { clearTimeout(timer); reject(new Error('Audio storage failed')); };
     });
   } finally {
     db.close();
@@ -51,11 +63,11 @@ export async function importSound(cue: AudioCue, file: File): Promise<void> {
   if (!AUDIO_CUES.includes(cue) || file.size < 1 || file.size > MAX_AUDIO_BYTES) {
     throw new Error('Invalid audio size');
   }
-  if (!/\\.(mp3|wav|ogg)$/i.test(file.name)) throw new Error('Unsupported audio format');
+  if (!/\.(mp3|wav|ogg)$/i.test(file.name)) throw new Error('Unsupported audio format');
   const bytes = await file.arrayBuffer();
   const context = new AudioContext();
   try {
-    const decoded = await context.decodeAudioData(bytes.slice(0));
+    const decoded = await deadline(context.decodeAudioData(bytes.slice(0)), 5000, 'Audio import decode timed out');
     if (decoded.duration > 600 || decoded.numberOfChannels > 2 || decoded.duration <= 0) {
       throw new Error('Unsupported audio duration or channels');
     }
@@ -141,7 +153,7 @@ class PreviewPlayer {
 
   async unlock(): Promise<void> {
     const context = (this.context ??= new AudioContext());
-    await context.resume();
+    await deadline(context.resume(), 2500, 'AudioContext resume timed out');
     if (context.state !== 'running') throw new Error('Audio unavailable');
   }
 
@@ -157,7 +169,7 @@ class PreviewPlayer {
     this.active.clear();
   }
 
-  async play(cue: AudioCue, settings: AudioSettings, replace = true): Promise<void> {
+  async play(cue: AudioCue, settings: AudioSettings, replace = true, builtInOnly = false): Promise<void> {
     if (replace) this.stop();
     if (this.active.size >= 24) return;
     const generation = this.generation;
@@ -166,15 +178,16 @@ class PreviewPlayer {
     const gain = audioGain({ ...settings, route: 'desktop' }, cue, 'desktop');
     if (gain === 0) return;
     const context = (this.context ??= new AudioContext());
-    await context.resume();
+    await deadline(context.resume(), 2500, 'AudioContext resume timed out');
     if (generation !== this.generation) return;
     if (context.state !== 'running') throw new Error('Audio unavailable');
-    const asset = (await assetOperation('readonly', (store) => store.get(cue)).catch(
-      () => undefined,
+    const asset = builtInOnly ? undefined : (await assetOperation('readonly', (store) => store.get(cue)).catch(
+      (error) => { console.warn('QR audio asset lookup failed', error); return undefined; },
     )) as SoundAsset | undefined;
     if (generation !== this.generation) return;
     if (asset && asset.bytes.byteLength <= MAX_AUDIO_BYTES) {
-      const buffer = await context.decodeAudioData(asset.bytes.slice(0));
+      const buffer = await deadline(context.decodeAudioData(asset.bytes.slice(0)), 2500, 'Audio decode timed out').catch((error) => { console.warn('QR audio decode failed', error); return null; });
+      if (buffer) {
       if (generation !== this.generation) return;
       const source = context.createBufferSource();
       const envelope = context.createGain();
@@ -192,6 +205,7 @@ class PreviewPlayer {
       source.start();
       if (!source.loop) source.stop(context.currentTime + 10);
       return;
+      }
     }
     const notes =
       cue === 'ui.click'
@@ -257,7 +271,7 @@ class LiveAudio {
     this.lastUiAt = performance.now();
     const settings = { ...loadAudioSettings(), route: 'desktop' as const };
     if (audioGain(settings, cue, 'desktop') === 0) return;
-    void this.player.play(cue, settings, false).catch(() => undefined);
+    void this.player.play(cue, settings, false).catch((error) => console.error('QR audio interaction failed', error));
   }
 
   get active(): boolean {
@@ -292,7 +306,7 @@ class LiveAudio {
 
   private async poll(generation: number): Promise<void> {
     try {
-      const frame = await api<AudioFrame>('audio.frame');
+      const frame = await deadline(api<AudioFrame>('audio.frame'), 2500, 'Audio frame timed out');
       if (!this.enabled || generation !== this.generation) return;
       const settings = { ...loadAudioSettings(), route: 'desktop' as const };
       this.player.setDuck(musicDucking(settings, frame.novaSpeaking === true));
@@ -325,7 +339,8 @@ class LiveAudio {
           if (generation !== this.generation) return;
         }
       }
-    } catch {
+    } catch (error) {
+      console.error('QR audio frame failed', error);
       this.player.stop();
       this.gate.reset();
       this.loopAt.clear();
