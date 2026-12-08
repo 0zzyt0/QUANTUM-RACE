@@ -15,9 +15,10 @@
  * In DEMO there is no chat: evidence is recorded as `demo-local` so the whole
  * flow can be rehearsed; a production database refuses it.
  */
-import { and, eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { DomainError } from '@quantum-race/shared';
 import {
+  auditLogs,
   type Db,
   getEnvironment,
   giveawayPublications,
@@ -26,6 +27,7 @@ import {
 } from '@quantum-race/database';
 import { getSeason } from '@quantum-race/ticket-engine';
 import { roundReleaseUnixMs } from './beacon.js';
+import { sha256 } from './canonical.js';
 import { getCommitment, getSnapshot } from './lifecycle.js';
 
 export type ChatPublicationKind = 'chat_commitment' | 'chat_snapshot';
@@ -171,16 +173,46 @@ export function recordChatPublication(
   });
 }
 
+/** Broadcaster id of a production chat reference, or null for `demo-local`. */
+function chatChannel(ref: string): string | null {
+  return CHAT_REF_RE.test(ref) ? ref.split(':')[1]! : null;
+}
+
+/** The exact text recorded with a chat publication (from its audit entry). */
+function recordedText(db: Db, seasonId: number, drawId: string, kind: string): string[] {
+  return db
+    .select({ payloadJson: auditLogs.payloadJson })
+    .from(auditLogs)
+    .where(
+      and(eq(auditLogs.action, 'draw.published_chat'), eq(auditLogs.targetId, String(seasonId))),
+    )
+    .all()
+    .map((r) => JSON.parse(r.payloadJson) as { drawId?: string; kind?: string; text?: string })
+    .filter((x) => x.drawId === drawId && x.kind === kind)
+    .map((x) => String(x.text ?? ''));
+}
+
 /**
  * Both chat publications exist and their chronology holds:
  * commitment made ≤ posted < cutoff ≤ snapshot made ≤ posted < beacon round,
  * each in its own message (production refs only in production). Used at the
  * commitment and again by the official gate (owner decision 2026-12-08: the
  * bot's chat posts are the publication; no public repository, no timestamps).
+ *
+ * Review J1 (QR-048), also checked again at finalization:
+ * - both messages in the same channel, and that channel is the connected
+ *   broadcaster when the caller knows it (`opts.channelId`);
+ * - no message id is reused by another draw (no replay of old evidence);
+ * - the text recorded for each post is exactly the text rebuilt now from the
+ *   stored commitment/manifest and snapshot (so neither changed after posting),
+ *   and the stored manifest still hashes to the published manifest hash;
+ * - every time is a safe integer, and `opts.at` (the caller's clock) is not
+ *   before the posts (clock rollback).
  */
 export function assertChatRecord(
   db: Db,
   seasonId: number,
+  opts: { channelId?: string | null; at?: number } = {},
 ): { commitment: ChatPublication; snapshot: ChatPublication } {
   const c = getCommitment(db, seasonId);
   const snapRow = getSnapshot(db, seasonId);
@@ -193,10 +225,50 @@ export function assertChatRecord(
   if (!commitment || !snapshot) {
     throw new DomainError('PUBLICATION_MISSING', 'both chat publications are required');
   }
-  if (getEnvironment(db) === 'production') {
+  const production = getEnvironment(db) === 'production';
+  if (production) {
     if (!CHAT_REF_RE.test(commitment.ref) || !CHAT_REF_RE.test(snapshot.ref)) {
       throw new DomainError('INTEGRITY_ERROR', 'production publications must be chat messages');
     }
+    const channel = chatChannel(commitment.ref);
+    if (channel !== chatChannel(snapshot.ref)) {
+      throw new DomainError('INTEGRITY_ERROR', 'both publications must be in the same channel');
+    }
+    if (opts.channelId !== undefined && opts.channelId !== channel) {
+      throw new DomainError(
+        'INTEGRITY_ERROR',
+        "the publications are not in the connected broadcaster's channel",
+      );
+    }
+    const reused = db
+      .select({ drawId: giveawayPublications.drawId })
+      .from(giveawayPublications)
+      .where(
+        and(
+          ne(giveawayPublications.drawId, c.drawId),
+          eq(giveawayPublications.url, commitment.ref),
+        ),
+      )
+      .all()
+      .concat(
+        db
+          .select({ drawId: giveawayPublications.drawId })
+          .from(giveawayPublications)
+          .where(
+            and(
+              ne(giveawayPublications.drawId, c.drawId),
+              eq(giveawayPublications.url, snapshot.ref),
+            ),
+          )
+          .all(),
+      );
+    if (reused.length > 0) {
+      throw new DomainError('INTEGRITY_ERROR', 'a publication message belongs to another draw');
+    }
+  }
+  const times = [commitment.at, snapshot.at, c.createdAt, c.cutoffUnixMs, snapRow.createdAt];
+  if (!times.every((x) => Number.isSafeInteger(x))) {
+    throw new DomainError('INTEGRITY_ERROR', 'publication times are not valid');
   }
   if (!(
     c.createdAt <= commitment.at &&
@@ -206,11 +278,32 @@ export function assertChatRecord(
   )) {
     throw new DomainError('INTEGRITY_ERROR', 'publication chronology is not valid');
   }
+  if (opts.at !== undefined && !(Number.isSafeInteger(opts.at) && opts.at >= snapshot.at)) {
+    throw new DomainError('INTEGRITY_ERROR', 'the clock is behind the recorded publications');
+  }
   if (commitment.ref === snapshot.ref && commitment.ref !== DEMO_REF) {
     throw new DomainError('INTEGRITY_ERROR', 'each publication needs its own message');
   }
   if (snapshot.at >= Number(roundReleaseUnixMs(BigInt(c.targetRound)))) {
     throw new DomainError('INVALID_ARGUMENT', 'too late: the beacon round is already public');
+  }
+  if (sha256(c.manifestJson).toString('hex') !== c.manifestHash) {
+    throw new DomainError('INTEGRITY_ERROR', 'the stored manifest does not match its hash');
+  }
+  const expected = {
+    chat_commitment: commitmentChatText(c),
+    chat_snapshot: snapshotChatText({
+      drawId: c.drawId,
+      snapshotHash: snapRow.snapshotHash,
+      participantCount: snapRow.participantCount,
+      totalTickets: snapRow.totalTickets,
+    }),
+  } as const;
+  for (const kind of ['chat_commitment', 'chat_snapshot'] as const) {
+    const texts = recordedText(db, seasonId, c.drawId, kind);
+    if (texts.length !== 1 || texts[0] !== expected[kind]) {
+      throw new DomainError('INTEGRITY_ERROR', 'the posted text does not match the stored draw');
+    }
   }
   return { commitment, snapshot };
 }

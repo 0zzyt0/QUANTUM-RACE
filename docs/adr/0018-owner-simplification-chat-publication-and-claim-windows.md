@@ -61,3 +61,26 @@ this simplification knowingly. Therefore:
 - The independent verifier still verifies the draw itself (seed, beacon,
   weights, QR-ALT-V1) from the verification file; what it cannot prove is
   _when_ the commitment and list were made public.
+
+## Addendum — 2026-12-08 (QR-048, owner answers to the J2 questions)
+
+- **Full windows (rules v4):** each person keeps their whole window (winner 3,
+  reserve 1 two, reserve 2 two days), counted from the start of their turn,
+  even when the previous turn was passed on late and the total goes beyond 7
+  days. v3 (windows capped by the 7-day total) stays readable for draws
+  committed then, but official draws now require v4 (`UNCLAIMED_POLICY_V3`).
+- **«Ha reclamado el premio»:** a new prize action `claimed`. It is accepted
+  only inside the current person's window (deadline included), stops that
+  person's clock, and after it the prize can no longer be passed on for "no
+  answer" or "period ended" — only delivered, or passed on if the person
+  refuses or turns out not to be eligible. Delivery can come any time later.
+- **Leftover QR-045 files:** the owner never created a GitHub token. On
+  startup the app removes `public-draws.json`, `public-draws.key` and their
+  temporary files from the data folder. Draws recorded under QR-045 are not
+  converted.
+- **Chat record checks (review J1):** the official gate and the commitment step
+  also require both posts in the same channel (the connected broadcaster's at
+  finalization, fail-closed when Twitch is not connected), no message id reused
+  by another draw, the recorded texts exactly equal to the texts rebuilt from
+  the stored commitment, manifest and snapshot, the manifest still matching its
+  hash, and a clock that is not behind the posts.

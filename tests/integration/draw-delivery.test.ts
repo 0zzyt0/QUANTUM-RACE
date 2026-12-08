@@ -317,7 +317,7 @@ describe('QR-009 after the official result', () => {
     expect(audit[1]!.p).not.toContain('note');
     // The rules are the ones published in the manifest before the draw.
     const rules = committedRules(getCommitment(db, seasonId)!.manifestJson)!;
-    expect(rules).toMatchObject({ version: '3', candidateDays: '3,2,2', claimDays: '7' });
+    expect(rules).toMatchObject({ version: '4', candidateDays: '3,2,2', claimDays: '7' });
   });
 
   it('review R3: claims cannot be replaced, forged or attached to another winner', async () => {
@@ -465,5 +465,112 @@ describe('QR-009 after the official result', () => {
         )
         .run(contactId, seen.id),
     ).toThrow(/APPEND_ONLY/);
+  });
+  it('QR-048 (J2): each person keeps their FULL window, even when the previous turn ended late', async () => {
+    const { db, seasonId, result } = await finalized();
+    revealWinner(db, { drawId: result.drawId, actor: 'system', at: AFTER });
+    // The winner never answers; the owner passes it on 3 days after their deadline.
+    const late = AFTER + 6 * DAY;
+    let st = prize(db, { seasonId, action: 'declined', note: '', reason: 'no_response' }, late);
+    // Reserve 1 still gets 2 whole days from the start of their turn …
+    expect(st.prize).toMatchObject({ currentRank: 2, turnDeadlineAt: late + 2 * DAY });
+    // … even though that ends after the nominal 7-day total.
+    expect(late + 2 * DAY).toBeGreaterThan(getPrizeClaim(db, seasonId)!.claimDeadlineAt);
+    // Boundary: at the exact deadline they still have time; one ms later they do not.
+    expect(() =>
+      prize(db, { seasonId, action: 'declined', note: '', reason: 'expired' }, late + 2 * DAY),
+    ).toThrow(/still has time/);
+    st = prize(
+      db,
+      { seasonId, action: 'declined', note: '', reason: 'expired' },
+      late + 2 * DAY + 1,
+    );
+    expect(st.prize).toMatchObject({ currentRank: 3, turnDeadlineAt: late + 4 * DAY + 1 });
+  });
+
+  it("QR-048 (J2): «Ha reclamado» stops that person's clock; delivery can come later", async () => {
+    const { db, seasonId, result } = await finalized();
+    revealWinner(db, { drawId: result.drawId, actor: 'system', at: AFTER });
+    // Claiming is only possible inside the person's own window (boundary included).
+    const st = prize(db, { seasonId, action: 'claimed', note: '' }, AFTER + 3 * DAY);
+    expect(st.prize).toMatchObject({
+      status: 'claimed',
+      claimedAt: AFTER + 3 * DAY,
+      currentRank: 1,
+    });
+    // After their window: no "no answer" / "period ended", no second claim or contact.
+    for (const reason of ['no_response', 'expired'] as const) {
+      expect(() =>
+        prize(db, { seasonId, action: 'declined', note: '', reason }, AFTER + 30 * DAY),
+      ).toThrow(/already claimed/);
+    }
+    expect(() => prize(db, { seasonId, action: 'claimed', note: '' }, AFTER + 4 * DAY)).toThrow(
+      /already claimed/,
+    );
+    expect(() =>
+      prize(db, { seasonId, action: 'contacted', note: '', medium: 'discord' }, AFTER + 4 * DAY),
+    ).toThrow(/already claimed/);
+    // Delivered weeks later: completes.
+    const done = prize(db, { seasonId, action: 'delivered', note: '' }, AFTER + 30 * DAY);
+    expect(done.prize!.status).toBe('delivered');
+    expect(getSeason(db, seasonId).state).toBe('COMPLETED');
+    const audit = db.$client
+      .prepare("SELECT 1 FROM audit_logs WHERE action = 'prize.claimed'")
+      .all();
+    expect(audit).toHaveLength(1);
+  });
+
+  it('QR-048 (J2): a late claim is refused; a claimed person who then refuses passes it on', async () => {
+    const { db, seasonId, result } = await finalized();
+    revealWinner(db, { drawId: result.drawId, actor: 'system', at: AFTER });
+    expect(() => prize(db, { seasonId, action: 'claimed', note: '' }, AFTER + 3 * DAY + 1)).toThrow(
+      /window has ended/,
+    );
+    prize(db, { seasonId, action: 'claimed', note: '' }, AFTER + DAY);
+    const st = prize(
+      db,
+      { seasonId, action: 'declined', note: '', reason: 'refused' },
+      AFTER + 10 * DAY,
+    );
+    // The next person starts a fresh, full window; the claim mark does not carry over.
+    expect(st.prize).toMatchObject({
+      status: 'pending',
+      claimedAt: null,
+      currentRank: 2,
+      turnDeadlineAt: AFTER + 12 * DAY,
+    });
+    // The database keeps status and claim time coherent.
+    expect(() =>
+      db.$client
+        .prepare(
+          "UPDATE prize_claims SET status = 'claimed', claimed_at = NULL, revision = revision + 1",
+        )
+        .run(),
+    ).toThrow();
+  });
+
+  it('QR-048 (J3): an operation id recorded without a payload digest is never replayed', async () => {
+    const { db, seasonId, result } = await finalized();
+    revealWinner(db, { drawId: result.drawId, actor: 'system', at: AFTER });
+    const c = getPrizeClaim(db, seasonId)!;
+    const legacy = randomUUID();
+    db.$client
+      .prepare(
+        "INSERT INTO prize_operations (op_id, claim_id, action, rank, revision_after, at, intent_sha256) VALUES (?, ?, 'delivered', 1, 1, ?, NULL)",
+      )
+      .run(legacy, c.id, AFTER);
+    expect(() => prize(db, { seasonId, action: 'delivered', note: '' }, AFTER + 1, legacy)).toThrow(
+      /predates payload checks/,
+    );
+    expect(getPrizeClaim(db, seasonId)!.status).toBe('pending');
+  });
+
+  it('QR-048: the clock can never go back behind the last prize change', async () => {
+    const { db, seasonId, result } = await finalized();
+    revealWinner(db, { drawId: result.drawId, actor: 'system', at: AFTER });
+    prize(db, { seasonId, action: 'contacted', note: '', medium: 'email' }, AFTER + DAY);
+    expect(() =>
+      prize(db, { seasonId, action: 'declined', note: '', reason: 'refused' }, AFTER + 1),
+    ).toThrow(/clock is behind/);
   });
 });

@@ -329,6 +329,8 @@ export const prizeClaims = sqliteTable('prize_claims', {
   revision: integer('revision').notNull().default(0),
   /** Review A2: when the current person's turn started (null on claims before 0013). */
   turnStartedAt: integer('turn_started_at'),
+  /** QR-048 (owner 2026-12-08): the current person accepted the prize (stops their clock). */
+  claimedAt: integer('claimed_at'),
   claimDeadlineAt: integer('claim_deadline_at').notNull(),
   contactedAt: integer('contacted_at'),
   closedAt: integer('closed_at'),

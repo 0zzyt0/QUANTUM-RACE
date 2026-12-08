@@ -78,6 +78,20 @@ export const UNCLAIMED_POLICY_V2 =
   'medium. The prize passes to the next person (QR-ALT-V1, same draw) when that person refuses or is not ' +
   'eligible, or when their window ends without an answer. If none of them claims it in that order, a new ' +
   'draw is held on a later day among the same complete list, with the same rules.';
+/**
+ * QR-048 (owner 2026-12-08): every person keeps their FULL window from the
+ * start of their turn, even if the chain then runs past claimDays; a person
+ * who accepts the prize is marked "claimed" (their clock stops) and delivery
+ * may come later. Rules v4.
+ */
+export const UNCLAIMED_POLICY_V3 =
+  'Each person in the chain has their own full window to answer, counted from the start of their turn: ' +
+  'the winner candidateDays[0] days, reserve 1 candidateDays[1] days, reserve 2 candidateDays[2] days; ' +
+  'a window is never shortened when the previous turn ended late. The organizer contacts the current person ' +
+  'and records date, time and medium. When that person accepts, the claim is recorded and their window stops; ' +
+  'delivery may follow later. The prize passes to the next person (QR-ALT-V1, same draw) when that person ' +
+  'refuses or is not eligible, or when their window ends without an acceptance. If none of them claims it in ' +
+  'that order, a new draw is held on a later day among the same complete list, with the same rules.';
 export const UNCLAIMED_POLICY_V1 =
   'The prize must be claimed within claimDays of the winner reveal, in total for the whole chain. ' +
   'The organizer contacts the current candidate and records date, time and medium. If that person refuses, ' +
@@ -86,7 +100,7 @@ export const UNCLAIMED_POLICY_V1 =
   'among the same complete list, with the same rules.';
 
 export interface ManifestRules {
-  version: '1' | '2' | '3';
+  version: '1' | '2' | '3' | '4';
   /** SHA-256 (hex) of the season's rules text exactly as stored (UTF-8), or null. */
   rulesHash: string | null;
   giveawayQpPerTicket: string;
@@ -215,7 +229,8 @@ export function committedRules(manifestJson: string): ManifestRules | null {
     throw new DomainError('INTEGRITY_ERROR', 'invalid rules in the committed manifest');
   };
   if (r === null || typeof r !== 'object' || Array.isArray(r)) return bad();
-  const v3 = r.version === '3';
+  const v4 = r.version === '4';
+  const v3 = r.version === '3' || v4;
   const v2 = r.version === '2' || v3;
   if (!v2 && r.version !== '1') return bad();
   if (!sameKeys(r, v3 ? RULE_KEYS_V3 : v2 ? RULE_KEYS_V2 : RULE_KEYS_V1)) return bad();
@@ -251,7 +266,8 @@ export function committedRules(manifestJson: string): ManifestRules | null {
       r.alternates !== String(DRAW_ALTERNATES) ||
       r.alternatesAlgorithm !== 'QR-ALT-V1' ||
       !safeIntString(r.claimDays) ||
-      r.unclaimedPolicy !== (v3 ? UNCLAIMED_POLICY_V2 : UNCLAIMED_POLICY_V1)
+      r.unclaimedPolicy !==
+        (v4 ? UNCLAIMED_POLICY_V3 : v3 ? UNCLAIMED_POLICY_V2 : UNCLAIMED_POLICY_V1)
     ) {
       return bad();
     }
@@ -278,7 +294,7 @@ export function committedRules(manifestJson: string): ManifestRules | null {
  */
 export function assertOfficialRules(manifestJson: string): ManifestRules {
   const r = committedRules(manifestJson);
-  if (!r || r.version !== '3') {
+  if (!r || r.version !== '4') {
     throw new DomainError(
       'OFFICIAL_NOT_APPROVED',
       'this draw was committed with legacy rules: it cannot be an official draw',
@@ -316,7 +332,7 @@ export function precommitDraw(
     const cap = config.tickets.maxTicketsPerSeason;
     const switches = getEarningControls(t);
     const rules: ManifestRules = {
-      version: '3',
+      version: '4',
       rulesHash: season.rulesText === null ? null : sha256(season.rulesText).toString('hex'),
       giveawayQpPerTicket: String(config.tickets.giveawayQpPerTicket),
       drawCap: cap === null ? null : String(cap),
@@ -329,7 +345,7 @@ export function precommitDraw(
       alternates: String(DRAW_ALTERNATES),
       alternatesAlgorithm: 'QR-ALT-V1',
       claimDays: String(PRIZE_CLAIM_DAYS_TOTAL),
-      unclaimedPolicy: UNCLAIMED_POLICY_V2,
+      unclaimedPolicy: UNCLAIMED_POLICY_V3,
       candidateDays: PRIZE_CANDIDATE_DAYS.join(','),
     };
     const drawId = drawIdFor(t, season.id, season.opensAt, season.timezone);

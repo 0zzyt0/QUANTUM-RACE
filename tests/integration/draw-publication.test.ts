@@ -14,6 +14,7 @@ import {
   EARNING_SWITCH_POLICY_V1,
   UNCLAIMED_POLICY_V1,
   UNCLAIMED_POLICY_V2,
+  UNCLAIMED_POLICY_V3,
   assertOfficialRules,
   committedRules,
   confirmPublications,
@@ -132,7 +133,7 @@ describe('QR-007 rules in the public manifest', () => {
     const { db, seasonId } = await season({ cap: 10, rulesText });
     const c = precommitDraw(db, vault, { seasonId, actor: 'owner', at: DURING });
     expect(c.manifest.rules).toMatchObject({
-      version: '3',
+      version: '4',
       alternates: '2',
       alternatesAlgorithm: 'QR-ALT-V1',
       claimDays: '7',
@@ -144,7 +145,7 @@ describe('QR-007 rules in the public manifest', () => {
       earningSwitches: { atCommit: { qp: true, tickets: true } },
     });
     expect(c.manifest.rules!.carryOver).toMatch(/ALL its tickets/);
-    expect(c.manifest.rules!.unclaimedPolicy).toBe(UNCLAIMED_POLICY_V2);
+    expect(c.manifest.rules!.unclaimedPolicy).toBe(UNCLAIMED_POLICY_V3);
     expect(c.manifestJson).toContain('"rules":{');
     expect(committedRules(c.manifestJson)).toEqual(c.manifest.rules);
     // The snapshot then caps the 30-ticket holder at 10.
@@ -237,7 +238,18 @@ describe('QR-007 rules in the public manifest', () => {
       candidateDays: '3,2,2',
       unclaimedPolicy: UNCLAIMED_POLICY_V2,
     };
-    expect(assertOfficialRules(m(v3)).version).toBe('3');
+    // v3 (windows capped by the total) is readable but no longer official:
+    // owner 2026-12-08 / review J2 — each person keeps their full window (v4).
+    expect(committedRules(m(v3))!.version).toBe('3');
+    expect(() => assertOfficialRules(m(v3))).toThrow(/legacy/);
+    const v4 = { ...v3, version: '4', unclaimedPolicy: UNCLAIMED_POLICY_V3 };
+    expect(assertOfficialRules(m(v4)).version).toBe('4');
+    expect(() => committedRules(m({ ...v4, unclaimedPolicy: UNCLAIMED_POLICY_V2 }))).toThrow(
+      /invalid rules/,
+    );
+    expect(() => committedRules(m({ ...v3, unclaimedPolicy: UNCLAIMED_POLICY_V3 }))).toThrow(
+      /invalid rules/,
+    );
     for (const bad of [
       { ...v3, candidateDays: '3,2' }, // one window per person in the chain
       { ...v3, candidateDays: '4,2,2' }, // more than the 7 days in total

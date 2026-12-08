@@ -428,13 +428,14 @@
       "operator": "cancelado por el organizador"
     },
     "step5": "5 · Entrega del premio",
-    "step5Help": "Cuando la carrera muestra al ganador, se abre la entrega. El ganador tiene 3 días para contestar; si no reclama, pasa al 2.º (2 días) y luego al 3.º (2 días), salidos del mismo sorteo.",
+    "step5Help": "Cuando la carrera muestra al ganador, se abre la entrega. El ganador tiene 3 días completos para reclamar; si no, pasa al 2.º (2 días completos) y después al 3.º (2 días completos), del mismo sorteo. Marcar «Ha reclamado el premio» para su plazo.",
     "prizeWaitReveal": "Se abrirá sola cuando la carrera oficial muestre al ganador. Si la app se cerró durante la carrera o lo anunciaste sin carrera, confírmalo a mano.",
     "revealWinner": "El ganador ya se anunció",
     "prizeStatus": "Estado",
     "prizeStates": {
       "pending": "pendiente de contactar",
       "contacted": "contactado",
+      "claimed": "reclamado (pendiente de entrega)",
       "delivered": "entregado",
       "forfeited": "nadie lo reclamó: toca nuevo sorteo"
     },
@@ -974,7 +975,7 @@
       "winner": "Ganador",
       "reserve": "Reserva {{n}}",
       "racing": "Carrera en curso: el ganador aparecerá aquí cuando cruce la puerta cuántica.",
-      "prizeHelp": "Entrega del premio: el ganador tiene 3 días para contestar, el 2.º 2 días y el 3.º 2 días. Gestiónala aquí debajo."
+      "prizeHelp": "Entrega del premio: el ganador tiene 3 días completos para reclamar, el 2.º 2 días y el 3.º 2 días, cada uno desde su turno. Cuando alguien reclama, su plazo se para. Gestiónala aquí debajo."
     },
     "banner": {
       "title": "Anuncio para OBS",
@@ -1284,7 +1285,10 @@
       "turnDeadline": "Plazo de @{{name}}: hasta {{at}}",
       "days_one": "{{count}} día",
       "days_other": "{{count}} días",
-      "waitTurn": "«No contesta» y «Plazo terminado» se pueden usar cuando acabe el plazo de esta persona."
+      "waitTurn": "«No contesta» y «Plazo terminado» se pueden usar cuando acabe el plazo de esta persona.",
+      "claimed": "Ha reclamado el premio",
+      "claimedLine": "@{{name}} reclamó el premio el {{at}}: su plazo queda parado, entrégalo cuando puedas.",
+      "claimLate": "El plazo de esta persona ha terminado: pasa el premio al siguiente."
     }
   }
 }
