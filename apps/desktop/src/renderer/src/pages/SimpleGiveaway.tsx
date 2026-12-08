@@ -2,24 +2,24 @@
  * QR-043: «Sorteo mensual» — the streamer's giveaway page.
  *
  * Three actions: Abrir sorteo (wizard) → Cerrar participaciones → LANZAR SORTEO.
- * The technical steps (commitment, list freezing, publication, verification)
- * run inside the app; their details stay available, collapsed, under
- * «Transparencia y verificación».
+ * The technical steps (commitment, list freezing, chat publication) run inside
+ * the app. Owner decision 2026-12-08: no «Transparencia y verificación»
+ * section; prize delivery sits under the podium and a cancel button appears
+ * only when something failed.
  */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CalendarDays, History as HistoryIcon, ShieldCheck, Sparkles, Trophy } from 'lucide-react';
+import { CalendarDays, History as HistoryIcon, Sparkles, Trophy } from 'lucide-react';
 import type { BannerTemplate } from '@quantum-race/shared';
 import { Panel } from '../components/Panel';
 import { useApi } from '../lib/useApi';
 import type { SimpleGiveawayDto } from '../../../shared/ipc';
-import { Giveaway as Transparency } from './Giveaway';
 import { Wizard } from './giveaway/Wizard';
 import { Dashboard } from './giveaway/Dashboard';
 import { Roster } from './giveaway/Roster';
 import { CalendarView } from './giveaway/CalendarView';
 import { History } from './giveaway/History';
-import { PublicRepoSetup } from './giveaway/PublicRepoSetup';
+import { FailurePanel } from './giveaway/FailurePanel';
 
 type Tab = 'giveaway' | 'calendar' | 'history';
 
@@ -29,13 +29,7 @@ export function SimpleGiveaway() {
   const [tab, setTab] = useState<Tab>('giveaway');
   const [creating, setCreating] = useState(false);
   const [seed, setSeed] = useState<{ n: number; tpl: BannerTemplate } | null>(null);
-  const [details, setDetails] = useState(false);
   const phase = dto?.phase ?? null;
-  // Prize delivery lives in the detailed view: open it once a winner exists.
-  const forceDetails = phase === 'drawn' || !!dto?.otherActive;
-  useEffect(() => {
-    if (forceDetails) setDetails(true);
-  }, [forceDetails]);
 
   if (!dto) return <p className="text-ink-faint">{t('app.loading')}</p>;
   const running = phase !== null && phase !== 'cancelled' && phase !== 'drawn';
@@ -101,7 +95,6 @@ export function SimpleGiveaway() {
               </p>
             </Panel>
           )}
-          {dto.mode === 'production' && !dto.repoConfigured && <PublicRepoSetup compact />}
           {showWizard && (
             <Wizard
               key={seed?.n ?? 0}
@@ -115,25 +108,11 @@ export function SimpleGiveaway() {
               onCancel={phase !== null ? () => setCreating(false) : undefined}
             />
           )}
+          {!showWizard && dto.seasonId !== null && <FailurePanel seasonId={dto.seasonId} />}
           {!showWizard && dto.seasonId !== null && <Dashboard dto={dto} />}
           {!showWizard && dto.seasonId !== null && phase !== 'scheduled' && (
             <Roster seasonId={dto.seasonId} />
           )}
-          <details
-            className="qr-panel p-4"
-            open={details}
-            onToggle={(e) => setDetails((e.target as HTMLDetailsElement).open)}
-          >
-            <summary className="flex cursor-pointer items-center gap-2 text-[12.5px] text-ink-dim">
-              <ShieldCheck size={15} />
-              {t(phase === 'drawn' ? 'gw.transparencyPrize' : 'gw.transparency')}
-            </summary>
-            <p className="mt-2 text-[12px] text-ink-faint">{t('gw.transparencyHelp')}</p>
-            <div className="mt-4 grid gap-4">
-              {details && dto.mode === 'production' && <PublicRepoSetup />}
-              {details && <Transparency />}
-            </div>
-          </details>
         </>
       )}
     </div>

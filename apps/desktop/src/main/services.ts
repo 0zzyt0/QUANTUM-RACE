@@ -40,6 +40,8 @@ import {
 import { demoPilots, seedDemoFleet, simulateTick } from '@quantum-race/simulator';
 import {
   BEACON_RETRY_WINDOW_MS,
+  MIN_CUTOFF_TO_BEACON_MS,
+  getChatPublications,
   cancelDraw,
   getPrizeClaim,
   getPrizeContacts,
@@ -64,7 +66,8 @@ import {
   type FetchLike,
   type SeedVault,
   assertOfficialRules,
-  assertPublicRecord,
+  assertChatRecord,
+  turnDeadlineOf,
 } from '@quantum-race/giveaway-engine';
 import { giveawayPublications, assertDemo } from '@quantum-race/database';
 import type {
@@ -599,14 +602,27 @@ export function giveawayStatus(db: Db, now: number, seasonId?: number): Giveaway
     : null;
   const rules = c ? committedRules(c.manifestJson) : null;
   const release = c ? Number(roundReleaseUnixMs(BigInt(c.targetRound))) : 0;
+  // Owner decision 2026-12-08: these are the only cases where the panel shows
+  // the cancel button (no «Transparencia y verificación» any more).
+  const commitmentPosted =
+    !!c && getChatPublications(db, season!.id).some((p) => p.kind === 'chat_commitment');
   const failure: GiveawayStatusDto['failure'] =
-    !c || result || !season
+    result || !season
       ? null
-      : season.state === 'ENTRIES_LOCKED' && now >= release
-        ? 'publication_missed'
-        : season.state === 'DRAW_COMMITTED' && now > release + BEACON_RETRY_WINDOW_MS
-          ? 'beacon_unavailable'
-          : null;
+      : season.state === 'DRAFT'
+        ? now >= season.closesAt - MIN_CUTOFF_TO_BEACON_MS
+          ? 'opening_missed'
+          : null
+        : !c
+          ? null
+          : (season.state === 'ENTRIES_LOCKED' && now >= release) ||
+              (season.state === 'OPEN' &&
+                now >= season.closesAt &&
+                (now >= release || !commitmentPosted))
+            ? 'publication_missed'
+            : season.state === 'DRAW_COMMITTED' && now > release + BEACON_RETRY_WINDOW_MS
+              ? 'beacon_unavailable'
+              : null;
   const cancelled = lastCancellation(db);
   const claim = season ? getPrizeClaim(db, season.id) : null;
   const winner = result
@@ -685,6 +701,9 @@ export function giveawayStatus(db: Db, now: number, seasonId?: number): Giveaway
           revision: claim.revision,
           prize: claim.prize,
           deadlineAt: claim.claimDeadlineAt,
+          // Review A2: the current person's own window (rules v3), else the total.
+          turnDeadlineAt: turnDeadlineOf(db, claim).at,
+          perPersonWindows: turnDeadlineOf(db, claim).perPerson,
           contactedAt: claim.contactedAt,
           closedAt: claim.closedAt,
           note: claim.note,
@@ -713,11 +732,10 @@ export function assertOfficialDrawAllowed(db: Db, seasonId: number): void {
       'official draws are not approved yet: rehearse in DEMO',
     );
   }
-  // Even once enabled: only with the full public record re-verified (manifest
-  // and snapshot, exact bytes, one destination, independent timestamps before
-  // the deadlines). No manual URL or chat-only route can stand in for it
-  // (QR-045 review G2).
-  assertPublicRecord(db, seasonId);
+  // Even once enabled: only with both chat publications by the bot, in order
+  // and in time (owner decision 2026-12-08: no public repository, no
+  // timestamps). Pasted links never stand in for them in production.
+  assertChatRecord(db, seasonId);
   // Review D2: complete v2 rules in the committed manifest (never legacy).
   const c = getCommitment(db, seasonId);
   if (!c) throw new DomainError('INVALID_STATE_TRANSITION', 'no commitment');
@@ -734,12 +752,12 @@ export const giveawayOps = {
     p: { seasonId: number; manifestUrl: string; snapshotUrl: string },
     now: number,
   ) => {
-    // QR-045 review G2: in production the automatic public record is the only
-    // route; pasted links stay available for DEMO rehearsals.
+    // In production the bot's chat posts are the only publication route;
+    // pasted links stay available for DEMO rehearsals.
     if (getEnvironment(db) === 'production') {
       throw new DomainError(
         'PUBLICATION_MISSING',
-        'production uses the automatic public record (QUANTUM-RACE-PUBLIC-DRAWS)',
+        'production uses the publication by the bot in chat',
       );
     }
     confirmPublications(db, { ...p, actor: ADMIN, at: now });
@@ -773,12 +791,24 @@ export const giveawayOps = {
   },
   /** Public cancellation under the failure policy (reason decided from the state). */
   cancelForFailure: (db: Db, vault: SeedVault, seasonId: number, note: string, now: number) => {
-    const status = giveawayStatus(db, now);
+    const status = giveawayStatus(db, now, seasonId);
     if (status.season?.id !== seasonId || !status.failure) {
       throw new DomainError('INVALID_STATE_TRANSITION', 'the failure policy does not apply now');
     }
-    cancelDraw(db, vault, { seasonId, reason: status.failure, note, actor: ADMIN, at: now });
-    return giveawayStatus(db, now);
+    if (status.failure === 'opening_missed') {
+      // Never opened: no seed, no draw; nothing to reveal.
+      const text = note.trim();
+      if (text.length < 3 || text.length > 500) {
+        throw new DomainError(
+          'INVALID_ARGUMENT',
+          'a written reason (3–500 characters) is required',
+        );
+      }
+      cancelSeasonKeepingTickets(db, seasonId, ADMIN, text, now);
+    } else {
+      cancelDraw(db, vault, { seasonId, reason: status.failure, note, actor: ADMIN, at: now });
+    }
+    return giveawayStatus(db, now, seasonId);
   },
   finalize: async (
     db: Db,

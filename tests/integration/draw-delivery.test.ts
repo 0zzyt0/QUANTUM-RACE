@@ -14,6 +14,9 @@ import {
   alternatesFromEnvelope,
   getPrizeClaim,
   getPrizeContacts,
+  turnDeadlineOf,
+  committedRules,
+  getCommitment,
   lockWithSnapshot,
   precommitDraw,
   revealWinner,
@@ -101,6 +104,8 @@ async function finalized() {
   });
   return { db, seasonId: s.id, result };
 }
+
+const DAY = 86_400_000;
 
 /** Owner prize action as the screen sends it (review A1): expected state + one id. */
 function prize(
@@ -212,29 +217,27 @@ describe('QR-009 after the official result', () => {
     expect(new Set(claim.candidates.map((x) => x.name)).size).toBe(3);
     expect(() => prize(db, { seasonId, action: 'declined', note: '' }, AFTER + 1)).toThrow();
     prize(db, { seasonId, action: 'contacted', note: '', medium: 'discord' }, AFTER + 1);
+    // Owner 2026-12-08 (A2): the winner has 3 days to answer.
     let st = prize(
       db,
       { seasonId, action: 'declined', note: 'no answer', reason: 'no_response' },
-      AFTER + 2,
+      AFTER + 3 * DAY + 1,
     );
     expect(st.prize).toMatchObject({ status: 'pending', currentRank: 2, contactedAt: null });
     st = prize(
       db,
       { seasonId, action: 'declined', note: 'not eligible', reason: 'ineligible' },
-      AFTER + 3,
+      AFTER + 3 * DAY + 2,
     );
     expect(st.prize).toMatchObject({ status: 'pending', currentRank: 3 });
-    st = prize(
-      db,
-      { seasonId, action: 'declined', note: 'no answer', reason: 'no_response' },
-      AFTER + 4,
-    );
-    expect(st.prize).toMatchObject({ status: 'forfeited', currentRank: 3, closedAt: AFTER + 4 });
+    const end = AFTER + 5 * DAY + 3; // reserve 2: 2 days from the start of the turn
+    st = prize(db, { seasonId, action: 'declined', note: 'no answer', reason: 'no_response' }, end);
+    expect(st.prize).toMatchObject({ status: 'forfeited', currentRank: 3, closedAt: end });
     expect(st.prize!.contacts).toEqual([{ rank: 1, medium: 'discord', at: AFTER + 1 }]);
     // No silent redraw: the season waits for the new draw (ADR-0016), result untouched.
     expect(getSeason(db, seasonId).state).toBe('PRIZE_PENDING');
     expect(getOfficialResult(db, seasonId)!.winnerName).toBe(result.winnerName);
-    expect(() => prize(db, { seasonId, action: 'delivered', note: '' }, AFTER + 5)).toThrow(
+    expect(() => prize(db, { seasonId, action: 'delivered', note: '' }, end + 1)).toThrow(
       /already forfeited/,
     );
     const actions = (
@@ -253,11 +256,7 @@ describe('QR-009 after the official result', () => {
   it('a reserve can receive the prize; the turn never goes back', async () => {
     const { db, seasonId, result } = await finalized();
     revealWinner(db, { drawId: result.drawId, actor: 'system', at: AFTER });
-    prize(
-      db,
-      { seasonId, action: 'declined', note: 'no answer', reason: 'no_response' },
-      AFTER + 1,
-    );
+    prize(db, { seasonId, action: 'declined', note: 'refused', reason: 'refused' }, AFTER + 1);
     const st = prize(db, { seasonId, action: 'delivered', note: '' }, AFTER + 2);
     expect(st.season!.state).toBe('COMPLETED');
     expect(st.prize).toMatchObject({ status: 'delivered', currentRank: 2 });
@@ -282,28 +281,43 @@ describe('QR-009 after the official result', () => {
     ).toThrow(/no prize claim/);
   });
 
-  it('review R1: «expired» only after the published 7-day deadline; contacts need a medium', async () => {
+  it('owner 2026-12-08 (A2): 3 days for the winner, 2 for each reserve, from the start of their turn', async () => {
     const { db, seasonId, result } = await finalized();
     revealWinner(db, { drawId: result.drawId, actor: 'system', at: AFTER });
-    const deadline = getPrizeClaim(db, seasonId)!.claimDeadlineAt;
-    expect(deadline).toBe(AFTER + 7 * 86_400_000);
+    const claim = getPrizeClaim(db, seasonId)!;
+    expect(claim.claimDeadlineAt).toBe(AFTER + 7 * DAY);
+    expect(turnDeadlineOf(db, claim)).toEqual({ at: AFTER + 3 * DAY, perPerson: true });
     expect(() => prize(db, { seasonId, action: 'contacted', note: '' }, AFTER + 1)).toThrow(
       /how the candidate was contacted/,
     );
+    // "No answer" and "period ended" wait for this person's own deadline …
+    for (const reason of ['no_response', 'expired'] as const) {
+      expect(() =>
+        prize(db, { seasonId, action: 'declined', note: '', reason }, AFTER + 3 * DAY),
+      ).toThrow(/still has time/);
+    }
+    // … refusal and ineligibility do not (here: the winner refuses on day 1).
+    let st = prize(db, { seasonId, action: 'declined', note: '', reason: 'refused' }, AFTER + DAY);
+    expect(st.prize).toMatchObject({ currentRank: 2, turnDeadlineAt: AFTER + 3 * DAY });
     expect(() =>
-      prize(db, { seasonId, action: 'declined', note: '', reason: 'expired' }, deadline),
-    ).toThrow(/has not ended/);
-    const st = prize(
+      prize(db, { seasonId, action: 'declined', note: '', reason: 'no_response' }, AFTER + 3 * DAY),
+    ).toThrow(/still has time/);
+    st = prize(
       db,
       { seasonId, action: 'declined', note: '', reason: 'expired' },
-      deadline + 1,
+      AFTER + 3 * DAY + 1,
     );
-    expect(st.prize).toMatchObject({ currentRank: 2 });
+    expect(st.prize).toMatchObject({ currentRank: 3, turnDeadlineAt: AFTER + 5 * DAY + 1 });
     const audit = db.$client
-      .prepare("SELECT payload_json AS p FROM audit_logs WHERE action = 'prize.passed_on'")
-      .get() as { p: string };
-    expect(JSON.parse(audit.p)).toMatchObject({ reason: 'expired', rank: 1 });
-    expect(audit.p).not.toContain('note');
+      .prepare(
+        "SELECT payload_json AS p FROM audit_logs WHERE action = 'prize.passed_on' ORDER BY id",
+      )
+      .all() as Array<{ p: string }>;
+    expect(JSON.parse(audit[1]!.p)).toMatchObject({ reason: 'expired', rank: 2 });
+    expect(audit[1]!.p).not.toContain('note');
+    // The rules are the ones published in the manifest before the draw.
+    const rules = committedRules(getCommitment(db, seasonId)!.manifestJson)!;
+    expect(rules).toMatchObject({ version: '3', candidateDays: '3,2,2', claimDays: '7' });
   });
 
   it('review R3: claims cannot be replaced, forged or attached to another winner', async () => {
@@ -327,11 +341,11 @@ describe('QR-009 after the official result', () => {
         ),
     ).toThrow(/never be replaced|must match its finalized draw/);
     expect(() => c.prepare("UPDATE prize_claims SET status = 'delivered'").run()).toThrow(
-      /incoherent/,
+      /incoherent|advance its revision/,
     );
     expect(() =>
       c.prepare("UPDATE prize_claims SET status = 'contacted', contacted_at = NULL").run(),
-    ).toThrow(/incoherent/);
+    ).toThrow(/incoherent|advance its revision/);
     expect(() => c.prepare('DELETE FROM prize_contacts').run()).not.toThrow(); // nothing yet
     prize(db, { seasonId, action: 'contacted', note: '', medium: 'email' }, AFTER + 1);
     expect(() => c.prepare('DELETE FROM prize_contacts').run()).toThrow(/APPEND_ONLY/);
@@ -410,6 +424,20 @@ describe('QR-009 after the official result', () => {
     expect(() =>
       prize(db, { seasonId, action: 'delivered', note: '' }, AFTER + 4, randomUUID(), declineExp),
     ).toThrow(/changed meanwhile/);
+    // The same id with a changed payload (other reason) is refused too.
+    expect(() =>
+      prize(
+        db,
+        { seasonId, action: 'declined', note: '', reason: 'ineligible' },
+        AFTER + 3,
+        declineOp,
+        declineExp,
+      ),
+    ).toThrow(/another action/);
+    // Any claim change behind the services must advance the revision.
+    expect(() => db.$client.prepare("UPDATE prize_claims SET note = 'x'").run()).toThrow(
+      /advance its revision/,
+    );
     // Reusing an id for another action is refused.
     expect(() =>
       prize(db, { seasonId, action: 'delivered', note: '' }, AFTER + 4, declineOp),

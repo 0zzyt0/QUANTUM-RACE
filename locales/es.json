@@ -311,10 +311,10 @@
     "INVALID_DATE": "Fecha no válida",
     "GIVEAWAY_RUNNING": "Ya hay un sorteo en curso: termínalo o cancélalo antes de abrir otro.",
     "ENTRIES_STILL_OPEN": "Todavía no ha llegado la hora de cierre publicada.",
-    "PUBLICATION_MISSING": "El sorteo no se publicó en el registro público a tiempo: no se puede cerrar. Cancélalo en «Transparencia y verificación».",
+    "PUBLICATION_MISSING": "El sorteo no se publicó en el chat a tiempo: no se puede cerrar. Cancélalo con el botón que aparece en el panel.",
     "OFFICIAL_NOT_APPROVED": "Los sorteos oficiales aún no están aprobados. Ensaya en modo DEMO; se activarán tras las revisiones y tu aprobación.",
     "EXPORT_NOT_READY": "No se pudo preparar la imagen del anuncio (la imagen o la letra no cargaron). Inténtalo de nuevo.",
-    "PUBLICATION_FAILED": "No se pudo publicar en el registro público.",
+    "PUBLICATION_FAILED": "No se pudo publicar el mensaje en el chat.",
     "SECURE_STORAGE_UNAVAILABLE": "No hay almacenamiento seguro de Windows en este equipo."
   },
   "common": {
@@ -360,10 +360,7 @@
     },
     "giveawayOpenSimple": "¿Abrir el sorteo «{{name}}» ({{mode}})?\n\nPremio: {{prize}}\nApertura: {{opening}}\nCierre de participaciones: {{cutoff}}\nSorteo: {{draw}}\n\n0zzy_bot registrará el sorteo en el chat. El premio y las fechas ya no se podrán cambiar.",
     "giveawayLaunch": "¿LANZAR EL SORTEO ahora?\n\nLa app saca el ganador y dos reservas una sola vez y empieza la carrera en OBS. No se puede repetir con otro resultado.",
-    "giveawayCloseEntries": "¿Cerrar participaciones ahora?\n\nParticipantes: {{count}}\nTickets en juego: {{tickets}}\n\nNo se aceptarán más participaciones. La lista queda congelada tal cual y se prepara el sorteo.",
-    "publicDrawsSet": "¿Usar «{{to}}» como registro público de sorteos?\n\nLa app comprobará que es público y que el token solo sirve para publicar ahí. El token se guarda cifrado por Windows.",
-    "publicDrawsChange": "¿Cambiar el registro público de «{{from}}» a «{{to}}»?\n\nLos sorteos ya publicados siguen en el registro anterior.",
-    "publicDrawsClear": "¿Quitar la configuración del registro público? El token se borra de este equipo. (Revócalo también en GitHub si ya no lo usas.)"
+    "giveawayCloseEntries": "¿Cerrar participaciones ahora?\n\nParticipantes: {{count}}\nTickets en juego: {{tickets}}\n\nNo se aceptarán más participaciones. La lista queda congelada tal cual y se prepara el sorteo."
   },
   "giveaway": {
     "title": "Sorteo mensual",
@@ -415,13 +412,14 @@
     "failureTitle": "Política de fallo del sorteo",
     "failure": {
       "publication_missed": "La ronda de la baliza ya es pública y las publicaciones no se confirmaron a tiempo. Este sorteo ya no puede hacerse.",
-      "beacon_unavailable": "Han pasado 24 h desde la ronda comprometida sin poder obtener la baliza verificada. Este sorteo ya no puede hacerse."
+      "beacon_unavailable": "Han pasado 24 h desde la ronda comprometida sin poder obtener la baliza verificada. Este sorteo ya no puede hacerse.",
+      "opening_missed": "La app estuvo cerrada durante la apertura programada y ya no da tiempo a hacer el sorteo. Cancélalo; no se pierde ningún ticket."
     },
     "failureHelp": "Según las reglas publicadas, se cancela públicamente: se revela la semilla, no se repite con otra ronda ni otra semilla y todos los tickets pasan a la siguiente temporada.",
     "failureNote": "Motivo (se guarda en la auditoría)",
     "cancelForFailure": "Cancelar el sorteo públicamente",
     "cancelledTitle": "Sorteo cancelado · {{drawId}}",
-    "cancelledHelp": "Cancelado el {{at}}. Publica este registro en el chat, Discord y GitHub: cualquiera puede comprobar que la semilla corresponde al compromiso (SHA-256). Los tickets pasan a la siguiente temporada.",
+    "cancelledHelp": "Cancelado el {{at}}. Publica este registro en el chat y en Discord: cualquiera puede comprobar que la semilla corresponde al compromiso (SHA-256). Los tickets pasan a la siguiente temporada.",
     "cancelledRecord": "Registro de cancelación (JSON)",
     "cancelledChat": "QUANTUM RACE · {{drawId}} CANCELADO ({{reason}}) · semilla revelada: {{seed}} · compromiso SHA-256: {{commitment}} · tus tickets pasan a la próxima temporada",
     "cancelReason": {
@@ -430,7 +428,7 @@
       "operator": "cancelado por el organizador"
     },
     "step5": "5 · Entrega del premio",
-    "step5Help": "Cuando la carrera muestra al ganador, se abre la entrega. Si el ganador no reclama, pasa al 2.º y luego al 3.º, salidos del mismo sorteo. Hay 7 días en total. Nada de esto cambia el resultado del sorteo.",
+    "step5Help": "Cuando la carrera muestra al ganador, se abre la entrega. El ganador tiene 3 días para contestar; si no reclama, pasa al 2.º (2 días) y luego al 3.º (2 días), salidos del mismo sorteo.",
     "prizeWaitReveal": "Se abrirá sola cuando la carrera oficial muestre al ganador. Si la app se cerró durante la carrera o lo anunciaste sin carrera, confírmalo a mano.",
     "revealWinner": "El ganador ya se anunció",
     "prizeStatus": "Estado",
@@ -918,10 +916,7 @@
     "now": "ahora mismo",
     "demoBanner": "Modo DEMO: sorteo de prueba con datos simulados. No se publica nada en Twitch.",
     "otherTitle": "Hay un sorteo en curso",
-    "otherHelp": "«{{name}}» se abrió con el método técnico. Termínalo o cancélalo en «Transparencia y verificación» antes de abrir uno nuevo.",
-    "transparency": "Transparencia y verificación",
-    "transparencyPrize": "Entrega del premio, transparencia y verificación",
-    "transparencyHelp": "Aquí están los datos técnicos que permiten a cualquiera comprobar el sorteo, la cancelación pública y la entrega del premio. No hace falta tocarlos para un sorteo normal.",
+    "otherHelp": "«{{name}}» se abrió con el método técnico. Termínalo o cancélalo antes de abrir uno nuevo.",
     "phase": {
       "scheduled": "Programado",
       "open": "Abierto",
@@ -932,10 +927,10 @@
     },
     "steps": {
       "open": "Sorteo abierto",
-      "published": "Publicado en el registro público",
+      "published": "Registrado públicamente en el chat por 0zzy_bot",
       "publishedDemo": "Registrado (DEMO, sin chat)",
       "closed": "Participaciones cerradas y lista congelada",
-      "list": "Lista publicada en el registro público",
+      "list": "Lista publicada en el chat",
       "listDemo": "Lista registrada (DEMO)",
       "ready": "Todo listo para lanzar",
       "drawn": "Sorteo realizado"
@@ -964,28 +959,22 @@
       "helpOpen": "Las participaciones se cierran solas el {{at}}. También puedes pulsar «Cerrar participaciones» a partir de esa hora.",
       "helpClosed": "Preparando el sorteo y publicando la lista…",
       "helpReady": "¡Todo listo! Pulsa «LANZAR SORTEO» cuando quieras empezar la carrera.",
-      "helpWaitLaunch": "Listo. «LANZAR SORTEO» se activa a las {{at}}.",
-      "publicRecord": "Registro público:",
-      "copyLink": "Copiar enlace",
-      "linkCopied": "Enlace copiado"
+      "helpWaitLaunch": "Listo. «LANZAR SORTEO» se activa a las {{at}}."
     },
     "note": {
       "waiting_bot": "Esperando a 0zzy_bot: conéctalo en «Conexión Twitch» para publicar en el chat. Se reintenta solo.",
-      "publish_failed": "No se pudo publicar ({{detail}}). Se reintenta solo.",
-      "commitment_late": "El sorteo no quedó publicado en el registro público antes del cierre, así que no se puede hacer. Cancélalo en «Transparencia y verificación»; los tickets pasan al mes siguiente.",
-      "too_late": "La app estuvo cerrada demasiado tiempo y ya no se puede preparar a tiempo. Cancélalo en «Transparencia y verificación»; los tickets pasan al mes siguiente.",
-      "opening_missed": "La app estuvo cerrada durante la apertura y el cierre. Cancela este sorteo programado en «Transparencia y verificación» y abre uno nuevo.",
-      "error": "Error al preparar el sorteo ({{detail}}). Se reintenta solo; si sigue, mira «Transparencia y verificación».",
-      "repo_not_configured": "Falta configurar el registro público de sorteos (QUANTUM-RACE-PUBLIC-DRAWS). Sin él, el sorteo no se puede preparar a tiempo.",
-      "backlog_one": "Hay {{count}} sorteo anterior con archivos públicos pendientes; se reintenta solo. {{detail}}",
-      "backlog_other": "Hay {{count}} sorteos anteriores con archivos públicos pendientes; se reintenta solo. {{detail}}"
+      "publish_failed": "Twitch no aceptó el mensaje del bot ({{detail}}). Se reintenta solo.",
+      "commitment_late": "El sorteo no se pudo registrar en el chat antes del cierre, así que no se puede hacer. Cancélalo con el botón que aparece en el panel; los tickets pasan al mes siguiente.",
+      "too_late": "La app estuvo cerrada demasiado tiempo y ya no se puede preparar a tiempo. Cancélalo con el botón que aparece en el panel; los tickets pasan al mes siguiente.",
+      "opening_missed": "La app estuvo cerrada durante la apertura y el cierre. Cancela este sorteo programado con el botón del panel y abre uno nuevo.",
+      "error": "Error al preparar el sorteo ({{detail}}). Se reintenta solo."
     },
     "podium": {
       "title": "Podio",
       "winner": "Ganador",
       "reserve": "Reserva {{n}}",
       "racing": "Carrera en curso: el ganador aparecerá aquí cuando cruce la puerta cuántica.",
-      "prizeHelp": "Entrega del premio: 7 días en total, en orden ganador → 2.º → 3.º. Gestiónala más abajo."
+      "prizeHelp": "Entrega del premio: el ganador tiene 3 días para contestar, el 2.º 2 días y el 3.º 2 días. Gestiónala aquí debajo."
     },
     "banner": {
       "title": "Anuncio para OBS",
@@ -1201,7 +1190,7 @@
       "draw": "Sorteo público",
       "datesHelp": "Horas de {{tz}}. Las participaciones se cierran solas; el sorteo se puede lanzar desde su hora (al menos 2 minutos tras el cierre). Una vez abierto, el premio y las fechas no cambian.",
       "bannerHelp": "Diseña el anuncio para OBS. Podrás cambiarlo después.",
-      "note": "Al abrir, la app publica el sorteo en el registro público (QUANTUM-RACE-PUBLIC-DRAWS) y 0zzy_bot lo anuncia en el chat. Los participantes aparecen allí con su nombre de Twitch y sus tickets.",
+      "note": "Al abrir, 0zzy_bot registra el sorteo en el chat. Tiene que estar conectado antes del cierre.",
       "noteDemo": "Modo DEMO: no se publica nada en el chat; se simula para ensayar.",
       "back": "Atrás",
       "next": "Siguiente",
@@ -1290,56 +1279,12 @@
         "missing": "La imagen ya no está disponible: vuelve a elegirla."
       }
     },
-    "chat": {
-      "chat_open": "🚀 ¡Sorteo «{{name}}» abierto! Premio: {{prize}}. Participaciones hasta {{cutoff}} · sorteo {{draw}}. Registro público: {{url}}",
-      "chat_closed": "🔒 Participaciones cerradas: {{count}} participantes y {{tickets}} tickets. Lista pública: {{url}}",
-      "chat_result": "🏆 ¡@{{winner}} gana «{{name}}»! Cualquiera puede comprobar el resultado: {{url}}"
-    },
-    "public": {
-      "title": "Registro público de sorteos",
-      "intro": "La app publica sola cada sorteo en un repositorio público de GitHub para que cualquiera pueda comprobarlo. Se configura una sola vez.",
-      "missing": "Sin configurar: los sorteos reales necesitan el registro público.",
-      "owner": "Cuenta de GitHub",
-      "repo": "Repositorio público",
-      "token": "Token de acceso (fine-grained)",
-      "howto": {
-        "1": "Crea el repositorio público «{{repo}}» en GitHub (vacío, con un README).",
-        "2": "GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token.",
-        "3": "Repository access: «Only select repositories» → solo «{{repo}}». Permisos: Contents → Read and write.",
-        "4": "Pega el token aquí y pulsa «Comprobar y guardar». Se guarda cifrado por Windows y no se vuelve a mostrar."
-      },
-      "save": "Comprobar y guardar",
-      "check": "Comprobar",
-      "clear": "Quitar",
-      "saved": "Registro público comprobado",
-      "cleared": "Configuración quitada",
-      "checked": "comprobado {{at}}",
-      "noSecureStorage": "Este equipo no tiene almacenamiento seguro de Windows: no se puede guardar el token.",
-      "privacy": "Solo se publica lo necesario para comprobar el sorteo: nombres de Twitch, tickets, reglas, premio, fechas, huellas y resultado. Nunca identificadores internos, contactos ni QP.",
-      "reason": {
-        "token_format": "El token tiene que ser «fine-grained» (empieza por github_pat_).",
-        "not_found": "No se encuentra el repositorio o el token no tiene acceso.",
-        "private": "El repositorio no es público.",
-        "no_write": "El token no puede escribir en el repositorio (Contents: Read and write).",
-        "archived": "El repositorio está archivado.",
-        "identity_changed": "El repositorio cambió de nombre o de dueño: vuelve a configurarlo.",
-        "conflict": "Ya existe un archivo distinto con ese nombre: no se sobrescribe.",
-        "readback_mismatch": "Lo publicado no coincide al leerlo: no se da por publicado.",
-        "network": "Sin conexión con GitHub.",
-        "provider": "GitHub respondió con un error.",
-        "branch_changed": "La rama principal del repositorio cambió: vuelve a configurarlo.",
-        "destination_changed": "Este sorteo ya se publicó en otro repositorio: no se mezclan destinos.",
-        "timestamp": "No se pudo obtener el sello de tiempo independiente: se reintenta.",
-        "deadline": "Ya no queda tiempo antes del plazo: no se sube nada tarde.",
-        "fenced": "Cambió la base de datos, el sorteo o la configuración durante la subida: se repite si hace falta.",
-        "too_large": "La respuesta o el archivo es demasiado grande.",
-        "secure_storage": "El almacenamiento seguro de Windows no está disponible: el token no se usa.",
-        "stale": "La etapa del sorteo cambió antes de enviar: no se envía."
-      },
-      "probeSkipped": "Sin README: la escritura no se ha comprobado (no cuenta como comprobada); se verá en la primera publicación.",
-      "broadToken_one": "Aviso: este token también puede escribir en {{count}} repositorio más. Mejor uno limitado solo a este.",
-      "broadToken_other": "Aviso: este token también puede escribir en {{count}} repositorios más. Mejor uno limitado solo a este.",
-      "probeOk": "Permiso de escritura comprobado de forma orientativa; la primera publicación real lo confirma."
+    "prize": {
+      "intro": "Contacta a quien le toca y marca lo que pase. Cada persona tiene su propio plazo desde que empieza su turno.",
+      "turnDeadline": "Plazo de @{{name}}: hasta {{at}}",
+      "days_one": "{{count}} día",
+      "days_other": "{{count}} días",
+      "waitTurn": "«No contesta» y «Plazo terminado» se pueden usar cuando acabe el plazo de esta persona."
     }
   }
 }

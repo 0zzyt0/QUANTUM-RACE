@@ -123,3 +123,22 @@ describe('season chronology (T1)', () => {
     expect(openSeasonWithCarryOver(db, d.id, 'owner', T0 + 21 * DAY).season.state).toBe('OPEN');
   });
 });
+
+describe('legacy ties (QR-046 review)', () => {
+  it('an older database with two seasons opened at the same instant fails closed at carry-over', async () => {
+    const { db } = await memoryDb();
+    const a = season(db, 'A', T0, T0 + 10 * DAY);
+    openSeasonWithCarryOver(db, a.id, 'owner', T0);
+    cancelSeasonKeepingTickets(db, a.id, 'owner', 'test', T0 + DAY);
+    // A legacy tie (possible before T1): two finished seasons with the same
+    // opening time, forced directly in the database.
+    const b = season(db, 'B', T0 + 2 * DAY, T0 + 2 * DAY + 3_600_000);
+    const c = season(db, 'C', T0 + 2 * DAY, T0 + 2 * DAY + 3_600_000);
+    db.$client.exec('DROP TRIGGER season_state_transitions');
+    db.$client
+      .prepare("UPDATE giveaway_seasons SET state = 'COMPLETED' WHERE id IN (?, ?)")
+      .run(b.id, c.id);
+    const d = season(db, 'D', T0 + 3 * DAY, T0 + 20 * DAY);
+    expect(() => openSeasonWithCarryOver(db, d.id, 'owner', T0 + 3 * DAY)).toThrow(/ambiguous/);
+  });
+});
