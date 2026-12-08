@@ -307,6 +307,8 @@ export const quizLiveSessions = sqliteTable(
     finishedAt: integer('finished_at'),
     /** `quiz_sessions.id` once the podium was rewarded. */
     rewardSessionId: integer('reward_session_id').references(() => quizSessions.id),
+    /** Question cycle (QR-028 review Q3): a new cycle starts when every active question was played. */
+    cycle: integer('cycle').notNull().default(1),
   },
   (t) => [
     index('quiz_live_status_idx').on(t.status),

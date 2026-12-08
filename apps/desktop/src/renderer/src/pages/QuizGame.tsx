@@ -579,7 +579,14 @@ function ResultsTab({ st }: { st: QuizStateDto }) {
             >
               <Trophy size={16} /> {t('quiz.resultsConfirm')}
             </button>
-            {!preview.ok && <span className="text-[12px] text-crit">{t('quiz.previewFix')}</span>}
+            {!preview.ok && (
+              <span className="text-[12px] text-crit">
+                {[
+                  t('quiz.previewFix'),
+                  ...preview.problems.map((p) => t(`quiz.problem.${p}`, { defaultValue: p })),
+                ].join(' · ')}
+              </span>
+            )}
             {preview.ok && !st.openSeason && (
               <span className="text-[12px] text-warn">{t('quiz.noSeason')}</span>
             )}

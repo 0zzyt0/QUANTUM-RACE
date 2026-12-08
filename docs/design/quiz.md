@@ -70,3 +70,11 @@ Tickets: 1st **6**, 2nd **4**, 3rd **2** **[owner]**, awarded by `awardQuizPodiu
 - **Chat:** `!unirse` / `!join` joins the open lobby (silent, once per message id). A message that is only `A`–`D` (optionally `!a`) is an answer: production only, an existing viewer only, the first accepted answer counts, with the message send time (never later than receipt). Demo mode ignores chat; demo pilots and answers come from panel buttons.
 - **OBS (`/overlay/quiz`, own token):** lobby, question, reveal and podium cards over an asteroid field with one ship per pilot; ships that fail crash into an asteroid. At most 200 pilots in the public state, 40 labels on screen. The hub refuses a state that carries the correct letter while the question is open, and the server refuses a quiz token equal to another scope's token.
 - **Public state (`QuizPublicState`):** names only (≤25 chars), no Twitch ids, no answers of individual pilots, correct letter and explanation only after close.
+
+## 10. Review hardening (QR-028 review, migration 0019)
+
+- Reward = one transaction (award, status, season, reward link, audit); paused ticket earning refuses; an earlier identical award is linked, a different one refused.
+- Results import = main-owned intent with a digest; confirm re-parses and refuses any change; strict row checks and contiguous podium.
+- Question cycles are stored per session (`cycle`); pools are ordered by id.
+- Database guards against `INSERT OR REPLACE` and incoherent states; replay checks payload types and the final status.
+- Audio cues follow the QR-044 semantic names (see `docs/reviews/2026-12-08-claude-QR-028-review-response.md`).

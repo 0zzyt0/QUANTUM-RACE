@@ -19,6 +19,7 @@ import {
   loadQuiz,
   nextQuestion,
   parseQuizResults,
+  prepareQuizResults,
   previewQuizResults,
   quizAudioEvents,
   quizBankStatus,
@@ -249,16 +250,37 @@ describe('QR-028 live session', () => {
     nextQuestion(db, id, 'owner', T0 + 1_000);
     const quiz = loadQuiz(db, id);
     const cues = (now: number) => quizAudioEvents(loadQuiz(db, id), now).map((e) => e.cue);
-    expect(cues(T0 + 1_000)).toEqual(['quiz.welcome', 'quiz.question']);
-    expect(cues(T0 + 1_000 + W - 5_000)).toContain('quiz.countdown');
-    expect(cues(T0 + 1_000 + W - 1)).not.toContain('quiz.correct');
+    expect(cues(T0 + 1_000)).toEqual(['quiz.welcome', 'quiz.question', 'quiz.question_shown']);
+    // One tick per second for the last 5 s, each with its own id.
+    const ticks = (now: number) =>
+      quizAudioEvents(loadQuiz(db, id), now).filter((e) => e.cue === 'quiz.countdown_tick');
+    expect(ticks(T0 + 1_000 + W - 5_001)).toHaveLength(0);
+    expect(ticks(T0 + 1_000 + W - 5_000)).toHaveLength(1);
+    expect(ticks(T0 + 1_000 + W - 1).map((e) => e.at)).toEqual(
+      [5, 4, 3, 2, 1].map((n) => T0 + 1_000 + W - n * 1_000),
+    );
+    expect(cues(T0 + 1_000 + W - 1)).not.toContain('quiz.answer_locked');
     const c = correctOf(db, id);
     answerQuiz(db, id, ids[0]!, c, T0 + 2_000);
+    answerQuiz(db, id, ids[1]!, c, T0 + 2_000);
     closeQuizQuestion(db, id, 'owner', T0 + 1_000 + W);
     const after = quizAudioEvents(loadQuiz(db, id), T0 + 1_000 + W);
     expect(after.map((e) => e.cue)).toEqual(
-      expect.arrayContaining(['quiz.correct', 'quiz.elimination']),
+      expect.arrayContaining([
+        'quiz.answer_locked',
+        'quiz.ship_eliminated',
+        'quiz.round_survivors',
+      ]),
     );
+    // Cues never carry player ids or answers.
+    expect(JSON.stringify(after)).not.toMatch(new RegExp(`"(${c}|${ids.join('|')})"`));
+    // A voided question stops its countdown at the void.
+    nextQuestion(db, id, 'owner', T0 + 30_000);
+    voidQuizQuestion(db, id, 'owner', 'typo in the question', T0 + 31_000);
+    const late = quizAudioEvents(loadQuiz(db, id), T0 + 60_000).filter(
+      (e) => e.cue === 'quiz.countdown_tick' && e.at > T0 + 30_000,
+    );
+    expect(late).toHaveLength(0);
     // Stable ids and one generation per session.
     expect(new Set(after.map((e) => e.id)).size).toBe(after.length);
     expect(after.every((e) => e.generation === quiz.session.id)).toBe(true);
@@ -269,41 +291,45 @@ describe('QR-028 external results import', () => {
   it('previews, refuses problems and awards once with server amounts', async () => {
     const { db, ids } = await setup(3);
     const season = openDecemberSeason(db);
-    const json = JSON.stringify({
-      eventId: 'quiz-result-0001',
-      quizId: 'quiz-2026-001',
-      completedAt: new Date(T0).toISOString(),
-      results: [
-        { twitchUserId: '100001', username: 'PilotOne', position: 1, score: 950, tickets: 999 },
-        { twitchUserId: '100002', username: 'PilotTwo', position: 2, score: 820 },
-        { twitchUserId: '100003', username: 'PilotThree', position: 3, score: 740 },
-      ],
-    });
-    const parsed = parseQuizResults(json, 'json');
     const twitch = (u: number) =>
       (
         db.$client.prepare('SELECT twitch_user_id AS t FROM users WHERE id = ?').get(u) as {
           t: string;
         }
       ).t;
-    parsed.results.forEach((r, i) => (r.twitchUserId = twitch(ids[i]!)));
-    const preview = previewQuizResults(db, parsed, T0 + 1);
+    const json = JSON.stringify({
+      eventId: 'quiz-result-0001',
+      quizId: 'quiz-2026-001',
+      completedAt: new Date(T0).toISOString(),
+      results: [
+        {
+          twitchUserId: twitch(ids[0]!),
+          username: 'PilotOne',
+          position: 1,
+          score: 950,
+          tickets: 999,
+        },
+        { twitchUserId: twitch(ids[1]!), username: 'PilotTwo', position: 2, score: 820 },
+        { twitchUserId: twitch(ids[2]!), username: 'PilotThree', position: 3, score: 740 },
+      ],
+    });
+    expect(parseQuizResults(json, 'json').results).toHaveLength(3);
+    const intent = prepareQuizResults(db, json, 'json', undefined, T0 + 1);
+    const preview = intent.preview;
     expect(preview.ok).toBe(true);
     expect(preview.rows.map((r) => r.tickets)).toEqual([6, 4, 2]); // never the file's 999
-    expect(confirmQuizResults(db, preview, 'owner', T0 + 2).status).toBe('applied');
+    expect(confirmQuizResults(db, intent, 'owner', T0 + 2).status).toBe('applied');
     expect(getTicketBalance(db, ids[0]!, season.id).tickets).toBe(6);
-    expect(confirmQuizResults(db, preview, 'owner', T0 + 3).status).toBe('duplicate');
+    const again = prepareQuizResults(db, json, 'json', undefined, T0 + 3);
+    expect(confirmQuizResults(db, again, 'owner', T0 + 3).status).toBe('duplicate');
 
     // CSV with an unknown viewer and a duplicated position.
     const csv =
       'twitchUserId,username,position,score\n999999,Ghost,1,10\n' + `${twitch(ids[0]!)},P1,1,5\n`;
-    const p2 = previewQuizResults(
-      db,
-      parseQuizResults(csv, 'csv', { quizId: 'q2', completedAt: T0 }),
-      T0 + 4,
-    );
-    expect(p2.ok).toBe(false);
-    expect(p2.rows.map((r) => r.problem)).toEqual(['unknown_viewer', 'duplicate_position']);
+    const p2 = prepareQuizResults(db, csv, 'csv', { quizId: 'q2', completedAt: T0 }, T0 + 4);
+    expect(p2.preview.ok).toBe(false);
+    expect(p2.preview.rows.map((r) => r.problem)).toEqual(['unknown_viewer', 'duplicate_position']);
+    void previewQuizResults;
     expect(() => confirmQuizResults(db, p2, 'owner', T0 + 5)).toThrow(/preview/);
   });
 });

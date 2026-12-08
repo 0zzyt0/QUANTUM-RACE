@@ -444,7 +444,7 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
     case 'quiz.abandon':
       return tr('quiz.confirmAbandon', { reason: String(p.reason) });
     case 'quiz.confirmResults': {
-      const prev = quizResultsPreview;
+      const prev = quizResultsIntent?.preview;
       return tr('quiz.confirmImport', {
         quizId: prev?.quizId ?? '—',
         rows: (prev?.rows ?? [])
@@ -687,7 +687,9 @@ const handlers: { [M in IpcMethod]: Handler } = {
     }
     const text = readFileSync(res.filePaths[0], 'utf8');
     const tz = getActiveConfig(db(), Date.now()).timezone;
-    const parsed = quiz.parseQuizResults(
+    quizResultsIntent = null;
+    quizResultsIntent = quiz.prepareQuizResults(
+      db(),
       text,
       p.kind,
       p.kind === 'csv'
@@ -696,15 +698,16 @@ const handlers: { [M in IpcMethod]: Handler } = {
             completedAt: p.completedLocal ? parseLocal(p.completedLocal, 'completed', tz) : NaN,
           }
         : undefined,
+      Date.now(),
     );
-    quizResultsPreview = quiz.previewQuizResults(db(), parsed, Date.now());
-    return quizResultsPreview;
+    return quizResultsIntent.preview;
   },
   'quiz.confirmResults': () => {
-    if (!quizResultsPreview)
-      throw new DomainError('INVALID_ARGUMENT', 'import a results file first');
-    const r = quiz.confirmQuizResults(db(), quizResultsPreview, ADMIN, Date.now());
-    quizResultsPreview = null;
+    // Review Q2: the intent is main-owned; the renderer only says "confirm".
+    const intent = quizResultsIntent;
+    if (!intent) throw new DomainError('INVALID_ARGUMENT', 'import a results file first');
+    quizResultsIntent = null;
+    const r = quiz.confirmQuizResults(db(), intent, ADMIN, Date.now());
     return { status: r.status, awarded: r.awarded };
   },
   'twitch.info': () => twitch.info(),
@@ -1038,7 +1041,7 @@ function pushQuizOverlay(): void {
 }
 
 /** QR-028 results import: the preview the owner is looking at (main process only). */
-let quizResultsPreview: quiz.ResultsPreview | null = null;
+let quizResultsIntent: quiz.ResultsIntent | null = null;
 
 /** QR-027 panel state: view, bank, OBS link status. Never the answer before the close. */
 function quizState() {

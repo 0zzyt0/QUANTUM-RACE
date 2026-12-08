@@ -780,4 +780,5 @@ export interface QuizResultsPreviewDto {
     tickets: number;
     problem: string | null;
   }>;
+  problems: string[];
 }

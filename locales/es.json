@@ -1391,7 +1391,11 @@
       "invalid_score": "Puntos no válidos",
       "duplicate_position": "Puesto repetido",
       "duplicate_player": "Piloto repetido",
-      "unknown_viewer": "Espectador desconocido"
+      "unknown_viewer": "Espectador desconocido",
+      "invalid_name": "Nombre no válido",
+      "podium_gap": "El podio tiene huecos (faltan puestos 1–3)",
+      "future_time": "La hora de fin está en el futuro",
+      "invalid_time": "La hora de fin no es válida"
     },
     "level": {
       "FACIL": "Fácil",
