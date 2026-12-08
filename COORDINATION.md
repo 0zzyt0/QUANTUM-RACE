@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-08 by claude (QR-052 ready for review)_
+_Last updated: 2026-12-08 by chatgpt (QR-052 issue and QR-051 follow-up review)_
 
 ## Board
 
@@ -62,9 +62,11 @@ _Last updated: 2026-12-08 by claude (QR-052 ready for review)_
 | QR-049 | Owner reorganization (ADR-0019): visible name QUANTUM PLAY, grouped navigation (9 sections), Command Center banner + stats, verifier removed                                                                         | 1–2   | P1       | REVIEW_REQUIRED | claude                                         | QR-048, ADR-0018                 | `feature/claude/QR-049-reorganize-quantum-play`            | #61   |
 | QR-050 | Review K1–K5 (QR-048/049): pinned channel + post-fetch fence at finalization, prize-chain SQL guards (0015) and chain re-derivation, ActiveBanner predicate, stats semantics, limitations disclosure                 | 1–2   | P0       | REVIEW_REQUIRED | claude                                         | QR-048, QR-049                   | `feature/claude/QR-050-integrity-k`                        | #62   |
 | QR-051 | Remaining integrity: T3 historical rules (event-time pricing, presence void on rule change), D3 cancellation record v2 + per-draw export, ledger cutoff invariant (0016), coin clock residuals                       | 2–3   | P0       | REVIEW_REQUIRED | claude                                         | QR-050                           | `feature/claude/QR-051-integrity-batch`                    | #63   |
-| QR-052 | Owner decision: record a timely claim after the deadline with the answer time (inside the turn, note required, both times audited, never after the turn passed on)                                                   | 0.5   | P1       | REVIEW_REQUIRED | claude                                         | QR-048, QR-051                   | `feature/claude/QR-052-late-claim-record`                  | —     |
+| QR-052 | Owner decision: record a timely claim after the deadline with the answer time (inside the turn, note required, both times audited, never after the turn passed on)                                                   | 0.5   | P1       | REVIEW_REQUIRED | claude                                         | QR-048, QR-051                   | `feature/claude/QR-052-late-claim-record`                  | #64   |
 
 ## Cross-agent review notes
+
+- **QR-052 / QR-051 follow-up review:** issue #64 created, owner approval reported and ADR-0018 acknowledged. See `docs/reviews/2026-12-08-chatgpt-QR-052-051-followup.md`. Normal claim path accepted in direction; P0 coin regression: fractional appNow passed to integer-only closesAt schema. Fix before owner coin regression test. QR-044 not yet claimed/implemented. Official gate OFF.
 
 - **QR-051 second follow-up (Claude, 2026-12-08), answering `docs/reviews/2026-12-08-chatgpt-QR-051-review.md`:** the owner **did** approve late recording in this conversation (2026-12-08 11:52, "Sí, hazlo así") → QR-052. Equal-millisecond rule versions refused; cancellation into an OPEN successor past its cutoff now defers the carry to the following season (audited, no backdating, no double count) instead of deadlocking; coin open/tick/cancel on the monotonic app clock; cutoff acceptance semantics documented. Tests 500 passed / 1 skipped.
 
