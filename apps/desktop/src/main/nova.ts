@@ -238,15 +238,19 @@ export class NovaRuntime {
       if (client) {
         this.speechPending = true;
         const epoch = this.speechEpoch;
-        void client.status().then((status) => {
-          if (epoch !== this.speechEpoch) return;
-          this.speechActive = status.ok && status.speaking === true;
-          this.speechObservedAt = now;
-        }).catch(() => {
-          if (epoch === this.speechEpoch) this.speechActive = false;
-        }).finally(() => {
-          if (epoch === this.speechEpoch) this.speechPending = false;
-        });
+        void client
+          .status()
+          .then((status) => {
+            if (epoch !== this.speechEpoch) return;
+            this.speechActive = status.ok && status.speaking === true;
+            this.speechObservedAt = now;
+          })
+          .catch(() => {
+            if (epoch === this.speechEpoch) this.speechActive = false;
+          })
+          .finally(() => {
+            if (epoch === this.speechEpoch) this.speechPending = false;
+          });
       } else {
         this.speechActive = false;
       }
