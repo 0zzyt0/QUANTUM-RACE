@@ -1,0 +1,16 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`QR-ALT-V1 reserves > can be recomputed from the published verification file alone 1`] = `
+[
+  [
+    "vanguardhornet10",
+    "1",
+    "249",
+  ],
+  [
+    "pulsarastro5",
+    "2",
+    "192",
+  ],
+]
+`;

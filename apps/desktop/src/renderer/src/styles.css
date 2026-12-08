@@ -1,0 +1,210 @@
+@import 'tailwindcss';
+@import '@quantum-race/ui/theme.css';
+/* Shared HUD components live in packages/ui. */
+@source '../../../../../packages/ui/src';
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-void);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--color-cyan) 35%, transparent);
+}
+
+/* ---- Holographic backdrop ------------------------------------------------ */
+.qr-backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(1200px 600px at 85% -10%, rgb(139 92 246 / 0.16), transparent 60%),
+    radial-gradient(900px 500px at 10% 110%, rgb(0 217 255 / 0.12), transparent 60%),
+    linear-gradient(180deg, #050b14 0%, #071222 100%);
+}
+.qr-backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgb(0 217 255 / 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(0 217 255 / 0.05) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 50% 40%, black 30%, transparent 80%);
+}
+.qr-scan {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 140px;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgb(0 217 255 / 0.045), transparent);
+  animation: qr-scan 9s linear infinite;
+}
+@keyframes qr-scan {
+  from {
+    top: -140px;
+  }
+  to {
+    top: 100%;
+  }
+}
+
+@layer components {
+  /* ---- Glass panels with corner brackets ------------------------------------ */
+  .qr-panel {
+    position: relative;
+    background: linear-gradient(180deg, rgb(16 33 58 / 0.72), rgb(11 22 38 / 0.82));
+    border: 1px solid rgb(0 217 255 / 0.14);
+    border-radius: 10px;
+    backdrop-filter: blur(10px);
+    box-shadow:
+      inset 0 1px 0 rgb(232 244 255 / 0.04),
+      0 12px 40px -20px rgb(0 0 0 / 0.8);
+  }
+  .qr-panel::before,
+  .qr-panel::after {
+    content: '';
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-color: var(--color-cyan);
+    opacity: 0.7;
+    pointer-events: none;
+  }
+  .qr-panel::before {
+    top: -1px;
+    left: -1px;
+    border-top: 2px solid;
+    border-left: 2px solid;
+    border-top-left-radius: 10px;
+  }
+  .qr-panel::after {
+    bottom: -1px;
+    right: -1px;
+    border-bottom: 2px solid;
+    border-right: 2px solid;
+    border-bottom-right-radius: 10px;
+  }
+
+  .qr-glow {
+    text-shadow: 0 0 18px rgb(0 217 255 / 0.45);
+  }
+
+  .qr-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.95rem;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 0.85rem;
+    letter-spacing: 0.03em;
+    border: 1px solid rgb(0 217 255 / 0.35);
+    background: rgb(0 217 255 / 0.08);
+    color: var(--color-ink);
+    transition:
+      background 0.15s,
+      border-color 0.15s,
+      box-shadow 0.15s;
+    cursor: pointer;
+  }
+  .qr-btn:hover:not(:disabled) {
+    background: rgb(0 217 255 / 0.16);
+    border-color: var(--color-cyan);
+    box-shadow: 0 0 18px -6px var(--color-cyan);
+  }
+  .qr-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .qr-btn:focus-visible,
+  .qr-input:focus-visible,
+  .qr-nav:focus-visible {
+    outline: 2px solid var(--color-cyan);
+    outline-offset: 2px;
+  }
+  .qr-btn-danger {
+    border-color: rgb(255 51 79 / 0.5);
+    background: rgb(255 51 79 / 0.08);
+  }
+  .qr-btn-danger:hover:not(:disabled) {
+    background: rgb(255 51 79 / 0.16);
+    border-color: var(--color-crit);
+    box-shadow: 0 0 18px -6px var(--color-crit);
+  }
+  .qr-btn-violet {
+    border-color: rgb(139 92 246 / 0.5);
+    background: rgb(139 92 246 / 0.12);
+  }
+
+  .qr-input {
+    width: 100%;
+    background: rgb(5 11 20 / 0.7);
+    border: 1px solid rgb(0 217 255 / 0.2);
+    border-radius: 8px;
+    padding: 0.5rem 0.75rem;
+    color: var(--color-ink);
+    font-size: 0.9rem;
+  }
+
+  .qr-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+  }
+  .qr-table th {
+    text-align: left;
+    font-weight: 500;
+    color: var(--color-ink-dim);
+    text-transform: uppercase;
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    padding: 0.55rem 0.75rem;
+    border-bottom: 1px solid rgb(0 217 255 / 0.15);
+  }
+  .qr-table td {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid rgb(232 244 255 / 0.05);
+  }
+  .qr-table tbody tr:hover {
+    background: rgb(0 217 255 / 0.04);
+  }
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(0 217 255 / 0.18);
+  border-radius: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Reduced motion: honoured from the OS AND from the in-app setting. */
+@media (prefers-reduced-motion: reduce) {
+  .qr-scan,
+  .qr-pulse {
+    animation: none !important;
+  }
+}
+[data-motion='reduced'] .qr-scan,
+[data-motion='reduced'] .qr-pulse {
+  animation: none !important;
+}
+[data-motion='reduced'] .qr-scan {
+  display: none;
+}

@@ -1,0 +1,152 @@
+# DEVELOPMENT_STATUS.md
+
+_Last updated: 2026-12-07 by claude (QR-012/013, review fixes for QR-036/038/041 on the QR-035 integration preview)_
+
+## Current phase
+
+**Phase 1 — Project foundation** (with the core of Phase 2: economy and ticket ledger). Version `0.1.0-alpha.0`.
+
+## Completed
+
+- pnpm monorepo (Node 22, TypeScript 5.9 strict, ESLint 10 flat config with a `Math.random` ban, Prettier, Vitest 5).
+- `@quantum-race/database`: Drizzle schema (14 tables), embedded migrations, `database_migrations` table, automatic backup before pending migrations, `PRAGMA quick_check` corruption detection, demo/production environment binding per file, hash-chained audit log, versioned reward rules.
+- DB-level guards (migration `0001_append_only_guards`): append-only `quantum_transactions`, `ticket_transactions`, `audit_logs`; tickets can only change while their season is `OPEN`; only one `OPEN` season.
+- `@quantum-race/quantum-economy`: viewers keyed by Twitch id (public name = Twitch login since QR-032); QP ledger with idempotent `eventId`, non-negative balances, reconciliation; presence rewards (flat giveaway rate, tiered loyalty rate, daily caps per local day, anti catch-up); subscription bonus (none for received gifts); gift-sub package table with documented non-standard quantities; anonymous gifts recorded without QP; audited manual adjustments.
+- `@quantum-race/ticket-engine`: season state machine (full lifecycle defined, Phase-1 transitions implemented), monthly windows in Europe/Madrid, atomic `!reclamar` redemption (giveaway QP first, optional loyalty bonus with its own cap), per-season cap, audited admin adjustments, quiz podium rewards from server config with dedup, exact integer probabilities.
+- `@quantum-race/simulator`: demo-only fleet seeding (10…1000, equal/realistic/whale, always one 1-ticket pilot) and live tick simulation.
+- `apps/desktop`: Electron 45 + React 19 + Tailwind 4; sandboxed CJS preload with one `invoke` function; single IPC channel with method allow-list, sender check and Zod validation; navigation denied; permissions denied; CSP. Pages: Command Center (live, 10 s refresh), Viewer Database, Quantum Points, Ticket Manager, Audit Logs, Settings (language, motion, data mode, economy rules, paid-advantage switches with acknowledgement). Other modules show their roadmap phase.
+- Locales `es` (default) and `en` with a parity test.
+- CI workflow (Linux checks) and Windows build workflow (unsigned artifacts).
+
+## Verified results (2026-12-01, Linux container)
+
+- `pnpm test`: **6 files, 59 tests passed** (unit + integration).
+- `tsc` on every package and the desktop app: clean. `eslint .`: clean.
+- `electron-vite build`: OK. App launched under Xvfb in demo mode; IPC verified: unknown methods rejected, paid-advantage save refused without acknowledgement, `require`/`process` undefined in the renderer.
+- `electron-builder --linux dir` packaged app launched from the unpacked build: fresh production DB created, migrations applied, dashboard IPC healthy.
+- Windows installer: **not yet verified on Windows** (QR-021); CI builds it on `windows-latest`.
+
+## ChatGPT second review and coordination (2026-12-01)
+
+- PR #1 at `6533c178`: Linux and Windows CI passed; unsigned artifact `15532244325` uploaded (run `46731507627`). Owner Windows smoke test QR-021 READY.
+- QR-023 and QR-026 approved for current scope; QR-022/024/025 improved, with residual QR-030/031 blockers. Second review comment submitted; overall CHANGES_REQUESTED. No repository tests executed locally by ChatGPT; generic SQLite REPLACE and REAL affinity behaviors reproduced independently.
+- QR-015 engine and design awaiting separate review on Claude's branch. QR-027–029 added to board and Issues #29–31, question bank stays private. QR-030/031 added as #32–33.
+- Claude independently reproduced all ten draw vectors and approved ADR-0005 with minor clarifications. Owner sign-off and clarifications pending.
+- PR #28 remains dependent on PR #1; reconcile DEVELOPMENT_STATUS.md with Claude's updated branch after integration. Earlier review below is historical.
+
+## ChatGPT review and coordination (2026-12-01)
+
+- PR #1 opened from Claude foundation into develop. Linux CI checks passed; Windows failed at native better-sqlite3 installation (node-gyp cannot detect VS 18); no installer uploaded. QR-026 / #27.
+- QR-002: preliminary static review, CHANGES_REQUESTED recorded as comment; QR-022–025 track blocking findings. Remaining review of audit, rewards and service paths pending. No local execution of repository tests by ChatGPT.
+- QR-003: all 21 original issues created and labeled; new findings also tracked. Board mapping awaits integration.
+- QR-004: ADR-0005 and 10 synthetic Python-generated vectors committed for review; QR-005/006 blocked pending specification approval. Actual signed drand fixture pending QR-007. No production authorization.
+- Coordination branch is based on the foundation commit because develop does not yet contain the project; dependent PR must not merge before PR #1. No modification of Claude's branch.
+
+## In progress / next
+
+- **2026-12-07 (claude), third batch:**
+  - **QR-007:** the rules are published in the manifest, finalization is refused after 24 h, and draws can be cancelled publicly (ADR-0014).
+  - **QR-009:** reveal, prize delivery and completion (ADR-0015, migration 0008 `prize_claims`).
+  - 427 tests pass. Both need ChatGPT review.
+
+- **2026-12-07 (claude), second batch on `integration/QR-035-preview-2026-12`:**
+  - **QR-012 chat bot:**
+    - commands through the bot account;
+    - cooldowns and an outbound queue that survives 429s;
+    - `!reclamar` idempotent per chat message;
+    - silent Heads or Tails votes, recorded server-side (QR-034 real vote).
+  - **QR-013 estimated presence:**
+    - Get Chatters snapshots in clock-aligned intervals;
+    - the bot and the broadcaster are excluded;
+    - gaps are never caught up.
+  - **ChatGPT review fixes:**
+    - QR-036 E1–E5 (event time, ordering, fencing);
+    - QR-041 C1–C4 (cap frozen at precommit, snapshotted standings, carry-over from the immediate predecessor that fails closed);
+    - QR-038 N1–N4 (reply fencing, current-run events, safe key storage, exact bridge replies).
+  - **ADRs:** ADR-0013 is new; ADR-0010/0011/0012 have addenda.
+  - **Local results:**
+    - frozen install OK; typecheck/lint/format 0;
+    - **401 tests pass** (1 skipped: private bank);
+    - full build 0 (desktop, overlay, verifier);
+    - the verifier CLI reproduces the demo envelope.
+  - **Not yet tested against real Twitch or the real NOVA voice.**
+  - The real earning switches stay **OFF** until review and the owner test.
+  - See `docs/handoff/2026-12-07-claude-QR-012-013-review-fixes.md`.
+
+- **2026-12-07 (claude), on `integration/QR-035-preview-2026-12`:**
+  - QR-036 live EventSub feed with durable receipts (migration 0007, ADR-0012);
+  - QR-037 real Twitch header and health rows;
+  - QR-038 NOVA hardening (ADR-0010 addendum);
+  - QR-039 confirmation before a seek reveals the winner on the first official run;
+  - QR-041 draw cap with carry-over (ADR-0011);
+  - the owner's decisions on the earning switches;
+  - the 512 px coin faces;
+  - QR-040 (ChatGPT) reviewed and merged.
+
+  Local results: typecheck/lint/format 0; 359 tests pass (1 skipped: private bank); verifier build and CLI OK; desktop build 0. An old-build database upgrades to 0007 with an automatic backup and its data intact. Not yet tested against real Twitch. See `docs/handoff/2026-12-07-claude-QR-036-041.md`.
+
+- **QR-035 integration preview (2026-12-07, claude):** branch `integration/QR-035-preview-2026-12` merges QR-001…QR-018, QR-021, QR-014, QR-010 preview, QR-011, QR-033/034, QR-008, QR-006, QR-015 and the QR-004 board. Local results: typecheck/lint/format 0; 236 unit tests pass (1 skipped: private bank) and 91 integration tests pass; verifier build and CLI OK; desktop build 0. No new migrations. Windows CI needs a draft PR to develop. See `docs/handoff/2026-12-07-claude-QR-035.md` and `docs/reviews/2026-12-07-claude-review-chatgpt-prs.md`.
+- **QR-015 quiz engine** (claude) is merged into QR-035; QR-027/028 follow.
+- **QR-018 NOVA AI commentator** on `feature/claude/QR-018-nova-connector` (on top of QR-017) — see `docs/handoff/2026-12-02-claude-QR-018.md` and ADR-0010. `pnpm test`: 245 passed. Tested against NOVA's real bridge code with a logging voice; **the real voice test with NOVA is still pending** (owner).
+
+- **QR-017 OBS overlays** on `feature/claude/QR-017-obs-overlay` (on top of QR-016) — see `docs/handoff/2026-12-02-claude-QR-017.md` and ADR-0009. `pnpm test`: 216 passed. Real OBS on Windows and FPS on the owner's GPU still to be checked.
+
+- **QR-016 cinematic race engine** on `feature/claude/QR-016-race-engine` (on top of QR-005) — see `docs/handoff/2026-12-02-claude-QR-016.md` and ADR-0008. `pnpm test`: 171 passed. FPS on the owner's GPU still to be measured.
+
+- **QR-032 (owner decision 2026-12-01 21:21): public aliases removed.** Snapshot and verification file use the Twitch login; the game shows the display name. Envelope schema bumped to v2 (`name`, `winnerName`); algorithm `QR-DRAW-V1` and snapshot bytes rules unchanged. See ADR-0007.
+
+- **QR-005 giveaway engine implemented** (branch `feature/claude/QR-005-giveaway-engine`): ADR-0005 v1 (owner-approved) end to end — precommit, lock + immutable snapshot, publication confirmation, BLS-verified drand quicknet beacon, idempotent finalization, verification envelope, Monthly Giveaway page. Live rehearsal with a real beacon passed (`pnpm rehearse:draw`). Awaiting ChatGPT cross-review; QR-006 verifier pending.
+- **QR-030 / QR-031 (P0 from ChatGPT's re-review) implemented** on PR #1 and merged here — see `docs/handoff/2026-12-01-claude-QR-030-031.md`. `pnpm test`: 102 passed on PR #1, 152 on the merged QR-005 branch. Awaiting ChatGPT re-review.
+
+- QR-002 review fixes QR-022..QR-026 implemented on PR #1 (see `docs/reviews/2026-12-01-claude-response-QR-002.md`); awaiting re-review and Windows CI.
+- ADR-0005 reviewed: APPROVE WITH MINOR CLARIFICATIONS (`docs/reviews/2026-12-01-claude-review-ADR-0005.md`); all 10 vectors reproduced independently.
+
+- QR-002 cross-review (ChatGPT), QR-003 Issues mirror, QR-004 draw spec ADR.
+
+## Known issues / limitations
+
+- **Draw cap.** It is frozen at precommit, but it is not yet part of the public manifest (QR-007). Keep it `null` until then.
+- **Cancelled seasons.** A cancelled season's ticket surplus does not carry over. This waits for an owner decision.
+- Light theme and dashboard widget rearranging not implemented (QR-019).
+- QP/ticket manual adjustments are available through IPC/services but have no dialog in the UI yet (QR-019).
+- Demo "Simulate" puts all simulated activity on recent intervals, so the 14-day chart fills from today backwards only.
+- GitHub milestones could not be created from Claude's workspace (no valid GitHub token); phases are tracked in `COORDINATION.md` and `ROADMAP.md`.
+
+## Database migrations
+
+| Id                                | Content                                                                                                                                                                                                                                                           |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0000_initial`                    | 14 tables (users, subscription_status, gift_subscription_events, presence_intervals, reward_rules, quantum_transactions, quantum_balances, giveaway_seasons, ticket_transactions, ticket_balances, quiz_sessions, quiz_results, application_settings, audit_logs) |
+| `0001_append_only_guards`         | append-only triggers, season-lock triggers, single-open-season index                                                                                                                                                                                              |
+| `0002_integrity_guards`           | QR-022..024 guards (immutable identity, season state machine, exact-integer ranges)                                                                                                                                                                               |
+| `0003_unique_aliases`             | unique alias index                                                                                                                                                                                                                                                |
+| `0004_sqlite_integrity_hardening` | QR-030/031: integer-type and non-negative guards, duplicate-key (REPLACE) refusal, immutable rule versions and environment binding, append-only quiz/gift/presence rows, season window fixed after DRAFT                                                          |
+| `0005_twitch_names_and_fair_draw` | QR-005/QR-032: draw tables (commitments, snapshots, entries, publications, draws); alias column, index, trigger and salt removed                                                                                                                                  |
+| `0006_fair_draw_guards`           | QR-005: immutable, state-gated draw rows; duplicate-key (REPLACE) refusal on draw tables                                                                                                                                                                          |
+| `0007_twitch_event_receipts`      | QR-036: durable, append-only Twitch EventSub receipts (one row per economic event, never replaceable)                                                                                                                                                             |
+
+> Migrations of the QR-005 branch were renumbered (0004→0005, 0005→0006) after merging QR-030 from PR #1. Only throwaway dev/demo databases created from earlier QR-005 builds are affected: delete them.
+
+## Technical decisions
+
+ADR-0001 stack · ADR-0002 two QP balances & paid-advantage switches · ADR-0003 randomness policy · ADR-0004 append-only ledgers & demo isolation · ADR-0006 draw engine · ADR-0007 Twitch names · ADR-0008 cinematic race · ADR-0009 OBS overlays & shared session · ADR-0010 NOVA AI commentator · ADR-0011 ticket draw cap and carry-over · ADR-0012 Twitch event receipts. See `docs/adr/`.
+
+## Latest verified build
+
+`feature/claude/QR-001-project-foundation` — see the PR for the commit id.
+
+## Instructions for the next developer / agent
+
+1. Read `AGENTS.md`, then pick a READY task in `COORDINATION.md` and claim it.
+2. Highest value next: **QR-004** (the draw spec) — it unblocks the engine (QR-005) and the independent verifier (QR-006), which must be written by different agents.
+3. Do not start Twitch work (QR-010+) on a branch that also touches the giveaway engine.
+
+## QR-040 identity binding (2026-12-07, ChatGPT)
+
+- Draft PR #52: permanent per-role encrypted Twitch user-ID bindings, legacy
+  encrypted session migration, rename support and recycled-login rejection.
+- Normal disconnect/revocation preserves the binding; native-confirmed full
+  reset clears it. Eleven mocked tests written; CI and owner Windows upgrade
+  tests pending. See docs/handoff/2026-12-07-chatgpt-QR-040.md.
+- No merges, no real reward activation; coordinate runtime integration with
+  Claude's QR-036/037 work.

@@ -1,0 +1,13 @@
+{
+  "name": "@quantum-race/chat-commands",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "type": "module",
+  "description": "Twitch chat command parsing, aliases, cooldowns and outbound rate limiting (no I/O).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}
