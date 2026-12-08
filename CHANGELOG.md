@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 (QR-027, owner request: QUIZ! visuals)
+
+- **Better-looking ships** on the OBS quiz source: metal hull, wings in each pilot's colour, glass canopy, twin engines with flames and trails.
+- **Real asteroids:** rock images (made for this project) that spin and drift across the screen in three depth layers.
+- **Vanduul attack:** when pilots fail a question, an enemy raider flies in, both ships exchange fire, the pilot's shield fails and the ship explodes; the raider leaves. Reduced-motion mode keeps a simple fade.
+
 ### Changed — 2026-12-08 (QR-028 review)
 
 - **Quiz rewards are all-or-nothing:** the podium tickets and the "rewarded" mark are saved together; if ticket earning is paused, nothing is given and you can reward later.
