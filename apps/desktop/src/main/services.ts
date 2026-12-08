@@ -727,6 +727,7 @@ export function giveawayStatus(db: Db, now: number, seasonId?: number): Giveaway
           deadlineAt: claim.claimDeadlineAt,
           // Review A2: the current person's own window (rules v3), else the total.
           turnDeadlineAt: turnDeadlineOf(db, claim).at,
+          turnStartedAt: claim.turnStartedAt ?? claim.createdAt,
           perPersonWindows: turnDeadlineOf(db, claim).perPerson,
           contactedAt: claim.contactedAt,
           claimedAt: claim.claimedAt ?? null,
@@ -823,6 +824,8 @@ export const giveawayOps = {
       note: string;
       medium?: ContactMedium;
       reason?: DeclineReason;
+      /** QR-052: when the person answered, if recorded later. */
+      respondedAt?: number;
       expect: { drawId: string; rank: number; revision: number };
       opId: string;
     },

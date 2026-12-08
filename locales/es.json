@@ -1315,7 +1315,9 @@
       "waitTurn": "«No contesta» y «Plazo terminado» se pueden usar cuando acabe el plazo de esta persona.",
       "claimed": "Ha reclamado el premio",
       "claimedLine": "@{{name}} reclamó el premio el {{at}}: su plazo queda parado, entrégalo cuando puedas.",
-      "claimLate": "El plazo de esta persona ha terminado: pasa el premio al siguiente."
+      "claimLate": "Su plazo ha terminado. Si contestó a tiempo, indica cuándo contestó y cómo (en la nota).",
+      "answeredAt": "Contestó el (si lo apuntas más tarde):",
+      "answeredAtRequired": "Contestó a tiempo el:"
     }
   }
 }

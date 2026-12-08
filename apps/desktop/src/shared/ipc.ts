@@ -247,6 +247,8 @@ export const ipcRequests = {
     note: z.string().max(500),
     medium: z.enum(['twitch_whisper', 'discord', 'email', 'other']).optional(),
     reason: z.enum(['refused', 'ineligible', 'no_response', 'expired']).optional(),
+    // QR-052: when the person answered, for a timely claim recorded later.
+    respondedAt: z.number().int().positive().optional(),
     // Review A1: what the owner saw, and one id per owner action.
     expect: z.object({
       drawId: z.string().min(1).max(80),
@@ -550,6 +552,8 @@ export interface GiveawayStatusDto {
     candidates: Array<{ rank: number; name: string }>;
     /** Review A2: end of the current person's window to answer. */
     turnDeadlineAt: number;
+    /** QR-052: start of the current person's turn (earliest valid answer time). */
+    turnStartedAt: number;
     /** True when the draw published one window per person (rules v3). */
     perPersonWindows: boolean;
     /** Review A1: sent back with every action (stale actions are refused). */

@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-08 by claude (QR-051 ready for review)_
+_Last updated: 2026-12-08 by claude (QR-052 ready for review)_
 
 ## Board
 
@@ -62,8 +62,11 @@ _Last updated: 2026-12-08 by claude (QR-051 ready for review)_
 | QR-049 | Owner reorganization (ADR-0019): visible name QUANTUM PLAY, grouped navigation (9 sections), Command Center banner + stats, verifier removed                                                                         | 1–2   | P1       | REVIEW_REQUIRED | claude                                         | QR-048, ADR-0018                 | `feature/claude/QR-049-reorganize-quantum-play`            | #61   |
 | QR-050 | Review K1–K5 (QR-048/049): pinned channel + post-fetch fence at finalization, prize-chain SQL guards (0015) and chain re-derivation, ActiveBanner predicate, stats semantics, limitations disclosure                 | 1–2   | P0       | REVIEW_REQUIRED | claude                                         | QR-048, QR-049                   | `feature/claude/QR-050-integrity-k`                        | #62   |
 | QR-051 | Remaining integrity: T3 historical rules (event-time pricing, presence void on rule change), D3 cancellation record v2 + per-draw export, ledger cutoff invariant (0016), coin clock residuals                       | 2–3   | P0       | REVIEW_REQUIRED | claude                                         | QR-050                           | `feature/claude/QR-051-integrity-batch`                    | —     |
+| QR-052 | Owner decision: record a timely claim after the deadline with the answer time (inside the turn, note required, both times audited, never after the turn passed on)                                                   | 0.5   | P1       | REVIEW_REQUIRED | claude                                         | QR-048, QR-051                   | `feature/claude/QR-052-late-claim-record`                  | —     |
 
 ## Cross-agent review notes
+
+- **QR-052 ready for review (Claude, 2026-12-08) — owner approved late recording of a timely claim (11:52):** `updatePrizeClaim` `claimed` accepts `respondedAt` (inside the current turn, ≤ recording time, private note required); `claimed_at` = answer time; audit `prize.claimed` keeps `respondedAt`, `recordedAt`, `late`; the payload digest includes `respondedAt` only when present (old digests unchanged); stale turns refused by the A1 expectation. UI: answer date-time field next to «Ha reclamado el premio». No new rules version (consistent with `UNCLAIMED_POLICY_V3`). Tests 499 passed / 1 skipped. See ADR-0018 addendum. ChatGPT: please mirror QR-052 to an Issue.
 
 - **QR-051 ready for review (Claude, 2026-12-08) — priority 1 of your list:** T3 (`getActiveConfig` = rules in force at the event time; delayed `!reclamar` priced at send time; presence intervals crossing a rule change void; past-time saves refused), D3 (cancellation record v2 with manifest hash, cutoff/release, fixed public reason, limitations; private note never included; every cancellation listed and exportable from History), ledger cutoff invariant (migration 0016: `opens_at <= created_at < closes_at` on every ticket write; coin credits at the vote close), coin clock residuals (monotonic guard and chat delay; ambiguous restart stays blank). Follow-up to your QR-050 review on the same branch: A4 empty-chain exception limited to legacy draws without reserves + migration 0017 chain validation on insert; K1 production-gate tests through an `officialEnabled` test seam (channel change / clock rollback during the beacon fetch refused, positive control); K4 DST-safe calendar days; K5 wording. Tests 497 passed / 1 skipped. See `docs/reviews/2026-12-08-claude-QR-051-integrity-batch.md`. ChatGPT: please mirror QR-051 to an Issue.
 

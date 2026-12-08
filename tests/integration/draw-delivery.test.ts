@@ -674,4 +674,86 @@ describe('QR-009 after the official result', () => {
       prize(db, { seasonId, action: 'contacted', note: '', medium: 'email' }, AFTER + 1),
     ).toThrow(/prize chain is missing/);
   });
+  it('QR-052 (owner 2026-12-08): a timely answer can be recorded after the deadline, with both times', async () => {
+    const { db, seasonId, result } = await finalized();
+    revealWinner(db, { drawId: result.drawId, actor: 'system', at: AFTER });
+    const deadline = AFTER + 3 * DAY;
+    const later = deadline + DAY; // the owner records it a day after the deadline
+    // Without the answer time it is refused (as before).
+    expect(() => prize(db, { seasonId, action: 'claimed', note: 'discord' }, later)).toThrow(
+      /record when they answered/,
+    );
+    // The answer time must be inside the turn, not in the future, with a note.
+    expect(() =>
+      prize(db, { seasonId, action: 'claimed', note: 'discord', respondedAt: deadline + 1 }, later),
+    ).toThrow(/after their deadline/);
+    expect(() =>
+      prize(db, { seasonId, action: 'claimed', note: 'discord', respondedAt: AFTER - 1 }, later),
+    ).toThrow(/before their turn started/);
+    expect(() =>
+      prize(db, { seasonId, action: 'claimed', note: 'discord', respondedAt: later + 1 }, later),
+    ).toThrow(/cannot be in the future/);
+    expect(() =>
+      prize(db, { seasonId, action: 'claimed', note: '', respondedAt: deadline - 5 }, later),
+    ).toThrow(/how and where the person answered/);
+    // Accepted at the exact deadline, recorded a day later; retry with the same id changes nothing.
+    const op = randomUUID();
+    const st = prize(
+      db,
+      { seasonId, action: 'claimed', note: 'replied on Discord', respondedAt: deadline },
+      later,
+      op,
+    );
+    expect(st.prize).toMatchObject({ status: 'claimed', claimedAt: deadline, currentRank: 1 });
+    const again = prize(
+      db,
+      { seasonId, action: 'claimed', note: 'replied on Discord', respondedAt: deadline },
+      later,
+      op,
+      { drawId: result.drawId, rank: 1, revision: 0 },
+    );
+    expect(again.prize!.revision).toBe(st.prize!.revision);
+    const audit = db.$client
+      .prepare("SELECT payload_json AS p FROM audit_logs WHERE action = 'prize.claimed'")
+      .all() as Array<{ p: string }>;
+    expect(audit).toHaveLength(1);
+    expect(JSON.parse(audit[0]!.p)).toMatchObject({
+      respondedAt: deadline,
+      recordedAt: later,
+      late: true,
+    });
+    expect(audit[0]!.p).not.toContain('Discord'); // the note stays private
+  });
+
+  it('QR-052: a late record never undoes a turn that already passed on', async () => {
+    const { db, seasonId, result } = await finalized();
+    revealWinner(db, { drawId: result.drawId, actor: 'system', at: AFTER });
+    const seen = getPrizeClaim(db, seasonId)!;
+    const asSeen = { drawId: seen.drawId, rank: 1, revision: seen.revision };
+    // The winner's window ends and the prize passes to reserve 1.
+    prize(
+      db,
+      { seasonId, action: 'declined', note: '', reason: 'no_response' },
+      AFTER + 3 * DAY + 1,
+    );
+    // A late record prepared for the winner is refused: it is reserve 1's turn now.
+    expect(() =>
+      prize(
+        db,
+        { seasonId, action: 'claimed', note: 'replied on time', respondedAt: AFTER + DAY },
+        AFTER + 3 * DAY + 2,
+        randomUUID(),
+        asSeen,
+      ),
+    ).toThrow(/changed meanwhile/);
+    // And for reserve 1 an answer time before their own turn is refused.
+    expect(() =>
+      prize(
+        db,
+        { seasonId, action: 'claimed', note: 'replied', respondedAt: AFTER + DAY },
+        AFTER + 3 * DAY + 2,
+      ),
+    ).toThrow(/before their turn started/);
+    expect(getPrizeClaim(db, seasonId)).toMatchObject({ currentRank: 2, status: 'pending' });
+  });
 });

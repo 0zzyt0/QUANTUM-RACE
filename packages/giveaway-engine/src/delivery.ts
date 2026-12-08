@@ -288,6 +288,13 @@ export function updatePrizeClaim(
     medium?: ContactMedium;
     reason?: DeclineReason;
     /**
+     * QR-052 (owner 2026-12-08): for `claimed` only — when the person actually
+     * answered, if the owner records it later. Must fall inside that person's
+     * window and not after the recording time; a note saying how they answered
+     * is required. Both times are kept (claim time + recording time in the audit).
+     */
+    respondedAt?: number;
+    /**
      * Review A1: what the owner saw when confirming — the draw, whose turn it
      * was and the claim revision. Anything else changed meanwhile → refused.
      */
@@ -309,6 +316,20 @@ export function updatePrizeClaim(
   if (input.action === 'declined' && !REASONS.includes(input.reason ?? '')) {
     throw new DomainError('AUDIT_REASON_REQUIRED', 'a reason is required to pass the prize on');
   }
+  if (input.respondedAt !== undefined) {
+    if (input.action !== 'claimed') {
+      throw new DomainError('INVALID_ARGUMENT', 'an answer time only goes with «Ha reclamado»');
+    }
+    if (!Number.isSafeInteger(input.respondedAt) || input.respondedAt > input.at) {
+      throw new DomainError('INVALID_ARGUMENT', 'the answer time cannot be in the future');
+    }
+    if (note.length < 3) {
+      throw new DomainError(
+        'AUDIT_REASON_REQUIRED',
+        'say how and where the person answered (note) when recording it later',
+      );
+    }
+  }
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
     const claim = getPrizeClaim(t, input.seasonId);
@@ -323,6 +344,8 @@ export function updatePrizeClaim(
           reason: input.reason ?? null,
           medium: input.medium ?? null,
           note,
+          // Only present for a late record, so older operation digests stay valid.
+          ...(input.respondedAt !== undefined ? { respondedAt: String(input.respondedAt) } : {}),
           expect: {
             drawId: input.expect.drawId,
             rank: String(input.expect.rank),
@@ -390,11 +413,19 @@ export function updatePrizeClaim(
     ) {
       throw new DomainError('INVALID_STATE_TRANSITION', 'the prize is already claimed');
     }
-    if (input.action === 'claimed' && input.at > turnEnd.at) {
+    // QR-052: the claim counts at the moment the person answered — now, or the
+    // stated earlier answer time — which must be inside their own turn.
+    const claimAt = input.respondedAt ?? input.at;
+    if (input.action === 'claimed' && claimAt > turnEnd.at) {
       throw new DomainError(
         'INVALID_STATE_TRANSITION',
-        "this person's window has ended: pass the prize on, or record the delivery",
+        input.respondedAt === undefined
+          ? "this person's window has ended: if they answered in time, record when they answered"
+          : 'that answer time is after their deadline',
       );
+    }
+    if (input.action === 'claimed' && claimAt < (claim.turnStartedAt ?? claim.createdAt)) {
+      throw new DomainError('INVALID_ARGUMENT', 'that answer time is before their turn started');
     }
     if (
       input.action === 'declined' &&
@@ -423,7 +454,7 @@ export function updatePrizeClaim(
       input.action === 'contacted'
         ? { status: 'contacted', contactedAt: input.at }
         : input.action === 'claimed'
-          ? { status: 'claimed', claimedAt: input.at }
+          ? { status: 'claimed', claimedAt: claimAt }
           : input.action === 'delivered'
             ? { status: 'delivered', closedAt: input.at }
             : last
@@ -475,6 +506,10 @@ export function updatePrizeClaim(
         rank: current.rank,
         name: current.name,
         ...(input.action === 'contacted' ? { medium: input.medium } : {}),
+        // QR-052: a timely answer recorded later keeps both times.
+        ...(input.action === 'claimed'
+          ? { respondedAt: claimAt, recordedAt: input.at, late: claimAt !== input.at }
+          : {}),
         ...(input.action === 'declined' ? { reason: input.reason } : {}),
         ...(input.action === 'declined' && !last ? { nextRank: claim.currentRank + 1 } : {}),
       },

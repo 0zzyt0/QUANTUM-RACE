@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added — 2026-12-08 (QR-052, owner decision)
+
+- **Record a timely claim later:** if someone accepted the prize in time but you note it after their deadline, enter when they answered (and how, in the note). Both times are kept; a turn that already passed to the next person is never undone.
+
 ### Changed — 2026-12-08 (QR-051, remaining integrity)
 
 - **Prices never change behind a viewer's back:** a `!reclamar` or Twitch event is always counted with the rules that applied when it was sent, even if it is processed later. A presence interval that crosses a rules change pays nobody.
