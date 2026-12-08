@@ -184,14 +184,13 @@ class PreviewPlayer {
                 ? [220, 294, 392, 523, 659]
                 : cue === 'race.impact' || cue === 'quiz.ship_eliminated'
                   ? [110, 82, 55]
-                  :
-      cue === 'coin.tails' || cue === 'quiz.incorrect'
-        ? [196, 233, 147]
-        : cue === 'race.victory' || cue === 'coin.heads' || cue === 'quiz.podium'
-          ? [262, 330, 392, 523]
-          : cue.includes('countdown')
-            ? [660]
-            : [220, 330, 440];
+                  : cue === 'coin.tails' || cue === 'quiz.incorrect'
+                    ? [196, 233, 147]
+                    : cue === 'race.victory' || cue === 'coin.heads' || cue === 'quiz.podium'
+                      ? [262, 330, 392, 523]
+                      : cue.includes('countdown')
+                        ? [660]
+                        : [220, 330, 440];
     for (const [i, hz] of notes.entries()) {
       const start = context.currentTime + 0.02 + i * 0.16;
       const duration = cue.startsWith('ui.') ? 0.09 : 0.24;
