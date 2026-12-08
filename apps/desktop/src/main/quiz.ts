@@ -40,31 +40,16 @@ import {
   validateBank,
 } from '@quantum-race/quiz-engine';
 import { awardQuizPodium, getOpenSeason } from '@quantum-race/ticket-engine';
-import { DomainError, QUIZ_OVERLAY_MAX_PILOTS } from '@quantum-race/shared';
+import {
+  type AudioCue,
+  type AudioEvent,
+  DomainError,
+  QUIZ_OVERLAY_MAX_PILOTS,
+} from '@quantum-race/shared';
 import type { QuizInput } from '@quantum-race/overlay-server';
 
-/**
- * QUIZ! cues of the QR-044 shared audio contract (ChatGPT,
- * `packages/shared/src/audio.ts` on `feature/chatgpt/QR-044-audio`). Declared
- * here with the same names and shape until that contract is merged; then these
- * become `AudioCue` / `AudioEvent` from `@quantum-race/shared`.
- */
-export type AudioCue =
-  | 'quiz.welcome'
-  | 'quiz.question'
-  | 'quiz.question_shown'
-  | 'quiz.countdown_tick'
-  | 'quiz.answer_locked'
-  | 'quiz.ship_eliminated'
-  | 'quiz.round_survivors'
-  | 'quiz.podium'
-  | 'quiz.end';
-export interface AudioEvent {
-  id: string;
-  generation: string;
-  cue: AudioCue;
-  at: number;
-}
+/** QUIZ! audio uses the QR-044 shared contract (cues only; playback is QR-044's). */
+type QuizCue = Extract<AudioCue, `quiz.${string}`>;
 
 const sha256 = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex');
 
@@ -967,7 +952,7 @@ export function quizView(quiz: LiveQuiz): QuizView {
 export function quizAudioEvents(quiz: LiveQuiz, now: number): AudioEvent[] {
   const out: AudioEvent[] = [];
   const gen = quiz.session.id;
-  const push = (key: string, cue: AudioCue, at: number) => {
+  const push = (key: string, cue: QuizCue, at: number) => {
     if (at <= now) out.push({ id: `${gen}:${key}:${cue}`, generation: gen, cue, at });
   };
   const events = quiz.events.filter((e) => e.at <= now);
