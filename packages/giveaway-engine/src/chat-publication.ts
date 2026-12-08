@@ -171,6 +171,50 @@ export function recordChatPublication(
   });
 }
 
+/**
+ * Both chat publications exist and their chronology holds:
+ * commitment made ≤ posted < cutoff ≤ snapshot made ≤ posted < beacon round,
+ * each in its own message (production refs only in production). Used at the
+ * commitment and again by the official gate (owner decision 2026-12-08: the
+ * bot's chat posts are the publication; no public repository, no timestamps).
+ */
+export function assertChatRecord(
+  db: Db,
+  seasonId: number,
+): { commitment: ChatPublication; snapshot: ChatPublication } {
+  const c = getCommitment(db, seasonId);
+  const snapRow = getSnapshot(db, seasonId);
+  if (!c || !snapRow) {
+    throw new DomainError('INVALID_STATE_TRANSITION', 'commitment and snapshot are required');
+  }
+  const pubs = getChatPublications(db, seasonId);
+  const commitment = pubs.find((p) => p.kind === 'chat_commitment');
+  const snapshot = pubs.find((p) => p.kind === 'chat_snapshot');
+  if (!commitment || !snapshot) {
+    throw new DomainError('PUBLICATION_MISSING', 'both chat publications are required');
+  }
+  if (getEnvironment(db) === 'production') {
+    if (!CHAT_REF_RE.test(commitment.ref) || !CHAT_REF_RE.test(snapshot.ref)) {
+      throw new DomainError('INTEGRITY_ERROR', 'production publications must be chat messages');
+    }
+  }
+  if (!(
+    c.createdAt <= commitment.at &&
+    commitment.at < c.cutoffUnixMs &&
+    c.cutoffUnixMs <= snapRow.createdAt &&
+    snapRow.createdAt <= snapshot.at
+  )) {
+    throw new DomainError('INTEGRITY_ERROR', 'publication chronology is not valid');
+  }
+  if (commitment.ref === snapshot.ref && commitment.ref !== DEMO_REF) {
+    throw new DomainError('INTEGRITY_ERROR', 'each publication needs its own message');
+  }
+  if (snapshot.at >= Number(roundReleaseUnixMs(BigInt(c.targetRound)))) {
+    throw new DomainError('INVALID_ARGUMENT', 'too late: the beacon round is already public');
+  }
+  return { commitment, snapshot };
+}
+
 /** ENTRIES_LOCKED → DRAW_COMMITTED on chat evidence (both texts, before the beacon round). */
 export function commitWithChatEvidence(
   db: Db,
@@ -182,28 +226,9 @@ export function commitWithChatEvidence(
     if (!c || !getSnapshot(t, input.seasonId)) {
       throw new DomainError('INVALID_STATE_TRANSITION', 'commitment and snapshot are required');
     }
-    const pubs = getChatPublications(t, input.seasonId);
-    const commitment = pubs.find((p) => p.kind === 'chat_commitment');
-    const snapshot = pubs.find((p) => p.kind === 'chat_snapshot');
-    if (!commitment || !snapshot) {
-      throw new DomainError('INVALID_STATE_TRANSITION', 'both chat publications are required');
-    }
-    // Review S2: the whole chronology is re-checked at the commit boundary:
-    // commitment made ≤ posted < cutoff ≤ snapshot made ≤ posted < beacon round.
-    const snapRow = getSnapshot(t, input.seasonId)!;
-    if (!(
-      c.createdAt <= commitment.at &&
-      commitment.at < c.cutoffUnixMs &&
-      c.cutoffUnixMs <= snapRow.createdAt &&
-      snapRow.createdAt <= snapshot.at
-    )) {
-      throw new DomainError('INTEGRITY_ERROR', 'publication chronology is not valid');
-    }
-    if (commitment.ref === snapshot.ref && commitment.ref !== DEMO_REF) {
-      throw new DomainError('INTEGRITY_ERROR', 'each publication needs its own message');
-    }
+    const { commitment, snapshot } = assertChatRecord(t, input.seasonId);
     const release = Number(roundReleaseUnixMs(BigInt(c.targetRound)));
-    if (input.at >= release || snapshot.at >= release) {
+    if (input.at >= release) {
       throw new DomainError('INVALID_ARGUMENT', 'too late: the beacon round is already public');
     }
     const res = t
@@ -230,107 +255,5 @@ export function commitWithChatEvidence(
       at: input.at,
     });
     return getSeason(t, input.seasonId);
-  });
-}
-
-// ---------------------------------------------------------------------------
-// QR-045: readable chat announcements (not evidence; the public repository is)
-// ---------------------------------------------------------------------------
-
-export type AnnouncementKind = 'chat_open' | 'chat_closed' | 'chat_result';
-
-export function getAnnouncements(db: Db, seasonId: number): AnnouncementKind[] {
-  const c = getCommitment(db, seasonId);
-  if (!c) return [];
-  return db
-    .select()
-    .from(giveawayPublications)
-    .where(eq(giveawayPublications.drawId, c.drawId))
-    .all()
-    .map((p) => p.kind)
-    .filter(
-      (k): k is AnnouncementKind => k === 'chat_open' || k === 'chat_closed' || k === 'chat_result',
-    );
-}
-
-/** Record that the bot announced something (idempotent per kind, production only). */
-/**
- * Whether `kind` is the announcement of the draw's CURRENT stage at `at`
- * (review G4/S3): open while OPEN and before the cutoff; closed while locked or
- * committed and before the beacon round; result once the winner is public.
- */
-export function announcementEligible(
-  db: Db,
-  seasonId: number,
-  kind: AnnouncementKind,
-  at: number,
-): boolean {
-  const c = getCommitment(db, seasonId);
-  if (!c || getAnnouncements(db, seasonId).includes(kind)) return false;
-  const state = getSeason(db, seasonId).state;
-  if (kind === 'chat_open') return state === 'OPEN' && at < c.cutoffUnixMs;
-  if (kind === 'chat_closed') {
-    return (
-      (state === 'ENTRIES_LOCKED' || state === 'DRAW_COMMITTED') &&
-      at < Number(roundReleaseUnixMs(BigInt(c.targetRound)))
-    );
-  }
-  return state === 'WINNER_REVEALED' || state === 'PRIZE_PENDING' || state === 'COMPLETED';
-}
-
-export function recordAnnouncement(
-  db: Db,
-  input: {
-    seasonId: number;
-    /** Draw the message was prepared for (bound at preparation, review S3). */
-    drawId: string;
-    kind: AnnouncementKind;
-    ref: string;
-    text: string;
-    actor: string;
-    at: number;
-  },
-): void {
-  const c = getCommitment(db, input.seasonId);
-  if (!c || getAnnouncements(db, input.seasonId).includes(input.kind)) return;
-  if (getEnvironment(db) !== 'production' || !CHAT_REF_RE.test(input.ref)) {
-    throw new DomainError('INVALID_ARGUMENT', 'announcements are production chat messages');
-  }
-  // Verify draw, stage and time at record (review S3). A message that went out
-  // but no longer fits is kept only as an audit trace, never as the stage's
-  // announcement.
-  if (
-    c.drawId !== input.drawId ||
-    !announcementEligible(db, input.seasonId, input.kind, input.at)
-  ) {
-    writeAudit(db, {
-      action: 'draw.announcement_stale',
-      actor: input.actor,
-      targetType: 'season',
-      targetId: String(input.seasonId),
-      payload: { drawId: input.drawId, kind: input.kind, ref: input.ref },
-      at: input.at,
-    });
-    return;
-  }
-  db.transaction((tx) => {
-    const t = tx as unknown as Db;
-    t.insert(giveawayPublications)
-      .values({
-        drawId: c.drawId,
-        kind: input.kind,
-        url: input.ref,
-        recordedAt: input.at,
-        actor: input.actor,
-      })
-      .run();
-    writeAudit(t, {
-      action: 'draw.announced_chat',
-      actor: input.actor,
-      targetType: 'season',
-      targetId: String(input.seasonId),
-      payload: { drawId: c.drawId, kind: input.kind, ref: input.ref, text: input.text },
-      at: input.at,
-    });
   });
 }

@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEMO_REF,
-  getRepoPublications,
+  getChatPublications,
   getCommitment,
   roundReleaseUnixMs,
   type SeedVault,
@@ -107,11 +107,7 @@ function entries(db: Db, seasonId: number, tickets: number[], at: number) {
 
 const deps = (db: Db, clock: { t: number }): AutopilotDeps => ({
   run: async (work) => work(db),
-  publishRepo: null,
-  repoDestination: () => null,
-  chatScope: () => 'bot-scope',
-  text: (kind) => kind,
-  folderLink: (url) => url,
+  chatScope: () => null,
   publish: async () => ({ ok: false, reason: 'no_bot' }),
   vault,
   now: () => clock.t,
@@ -133,10 +129,7 @@ describe('QR-043 v2 — scheduled opening and closing entries', () => {
     await autopilotStep(deps(db, clock));
     expect(getSeason(db, s.id).state).toBe('OPEN');
     expect(getCommitment(db, s.id)).not.toBeNull();
-    expect(getRepoPublications(db, s.id)[0]).toMatchObject({
-      kind: 'repo_manifest',
-      url: DEMO_REF,
-    });
+    expect(getChatPublications(db, s.id)[0]).toMatchObject({ ref: DEMO_REF });
   });
 
   it('a scheduled opening missed entirely is reported, never opened after the cutoff', async () => {
@@ -167,7 +160,7 @@ describe('QR-043 v2 — scheduled opening and closing entries', () => {
     const { db } = await memoryDb('production');
     const s = open(db);
     entries(db, s.id, [2], NOW + 1000);
-    expect(() => closeEntries(db, s.id, CUTOFF)).toThrow(/manifest was not published/);
+    expect(() => closeEntries(db, s.id, CUTOFF)).toThrow(/not published/);
     expect(getSeason(db, s.id).state).toBe('OPEN');
   });
 
@@ -401,5 +394,75 @@ describe('QR-043 review fixes (S2, S4, S5, S6)', () => {
         at: c.createdAt - 1,
       }),
     ).toThrow(/before the published record/);
+  });
+});
+
+describe('owner 2026-12-08: no «Transparencia» — failures surface on the panel', () => {
+  it('a missed scheduled opening shows the cancel button and cancels without losing tickets', async () => {
+    const svc = await import('../../apps/desktop/src/main/services');
+    const { db } = await memoryDb('production');
+    const s = open(db, LATER); // scheduled, never opened
+    expect(svc.giveawayStatus(db, LATER - 1, s.id).failure).toBeNull();
+    const late = CUTOFF - 1;
+    expect(svc.giveawayStatus(db, late, s.id).failure).toBe('opening_missed');
+    const st = svc.giveawayOps.cancelForFailure(db, vault, s.id, 'app closed', late);
+    expect(st.season!.state).toBe('CANCELLED');
+  });
+
+  it('open past the cutoff without the chat commitment → public cancellation, seed revealed', async () => {
+    const svc = await import('../../apps/desktop/src/main/services');
+    const { db } = await memoryDb('production');
+    const s = open(db);
+    entries(db, s.id, [2], NOW + 1000);
+    expect(svc.giveawayStatus(db, CUTOFF - 1, s.id).failure).toBeNull();
+    expect(svc.giveawayStatus(db, CUTOFF, s.id).failure).toBe('publication_missed');
+    const st = svc.giveawayOps.cancelForFailure(db, vault, s.id, 'bot was down', CUTOFF + 1);
+    expect(st.season!.state).toBe('CANCELLED');
+    expect(st.lastCancellation).toMatchObject({ reason: 'publication_missed' });
+  });
+
+  it('the official gate (once enabled) needs both chat posts by the bot, in order', async () => {
+    const { assertChatRecord } = await import('@quantum-race/giveaway-engine');
+    const { db } = await memoryDb('production');
+    const s = open(db);
+    entries(db, s.id, [2], NOW + 1000);
+    expect(() => assertChatRecord(db, s.id)).toThrow(/commitment and snapshot|both chat/);
+    const clock = { t: NOW + 2000 };
+    let n = 0;
+    const d: AutopilotDeps = {
+      ...deps(db, clock),
+      chatScope: () => 'bot-scope',
+      publish: async (_text, intent) =>
+        intent.stillValid(db)
+          ? { ok: true, ref: `twitch-chat:42:message-${++n}`, at: clock.t }
+          : { ok: false, reason: 'stale' },
+    };
+    await autopilotStep(d);
+    clock.t = CUTOFF + 1000;
+    await autopilotStep(d);
+    expect(getSeason(db, s.id).state).toBe('DRAW_COMMITTED');
+    expect(assertChatRecord(db, s.id).commitment.ref).toBe('twitch-chat:42:message-1');
+  });
+
+  it('S3: a message prepared for one draw is never sent once that draw is no longer current', async () => {
+    const { db } = await memoryDb('production');
+    const s = open(db);
+    const clock = { t: NOW + 2000 };
+    const sent: string[] = [];
+    await autopilotStep({
+      ...deps(db, clock),
+      chatScope: () => 'bot-scope',
+      publish: async (text, intent) => {
+        // The owner cancels between preparation and dispatch.
+        db.$client
+          .prepare("UPDATE giveaway_seasons SET state = 'CANCELLED' WHERE id = ?")
+          .run(s.id);
+        if (!intent.stillValid(db)) return { ok: false, reason: 'stale' };
+        sent.push(text);
+        return { ok: true, ref: 'twitch-chat:42:message-1', at: clock.t };
+      },
+    });
+    expect(sent).toEqual([]);
+    expect(getChatPublications(db, s.id)).toEqual([]);
   });
 });

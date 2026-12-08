@@ -13,6 +13,7 @@ import {
   CARRY_OVER_POLICY_V1,
   EARNING_SWITCH_POLICY_V1,
   UNCLAIMED_POLICY_V1,
+  UNCLAIMED_POLICY_V2,
   assertOfficialRules,
   committedRules,
   confirmPublications,
@@ -131,10 +132,11 @@ describe('QR-007 rules in the public manifest', () => {
     const { db, seasonId } = await season({ cap: 10, rulesText });
     const c = precommitDraw(db, vault, { seasonId, actor: 'owner', at: DURING });
     expect(c.manifest.rules).toMatchObject({
-      version: '2',
+      version: '3',
       alternates: '2',
       alternatesAlgorithm: 'QR-ALT-V1',
       claimDays: '7',
+      candidateDays: '3,2,2',
       rulesHash: createHash('sha256').update(rulesText, 'utf8').digest('hex'),
       giveawayQpPerTicket: '1000',
       drawCap: '10',
@@ -142,7 +144,7 @@ describe('QR-007 rules in the public manifest', () => {
       earningSwitches: { atCommit: { qp: true, tickets: true } },
     });
     expect(c.manifest.rules!.carryOver).toMatch(/ALL its tickets/);
-    expect(c.manifest.rules!.unclaimedPolicy).toMatch(/reserve 2, then to reserve 3/);
+    expect(c.manifest.rules!.unclaimedPolicy).toBe(UNCLAIMED_POLICY_V2);
     expect(c.manifestJson).toContain('"rules":{');
     expect(committedRules(c.manifestJson)).toEqual(c.manifest.rules);
     // The snapshot then caps the 30-ticket holder at 10.
@@ -227,7 +229,24 @@ describe('QR-007 rules in the public manifest', () => {
     expect(() => assertOfficialRules(m({ ...base, drawCap: null, weight: 'tickets' }))).toThrow(
       /legacy/,
     );
-    expect(assertOfficialRules(m(v2)).version).toBe('2');
+    // v2 (one total period) is still readable but no longer official (A2: per-person windows).
+    expect(() => assertOfficialRules(m(v2))).toThrow(/legacy/);
+    const v3 = {
+      ...v2,
+      version: '3',
+      candidateDays: '3,2,2',
+      unclaimedPolicy: UNCLAIMED_POLICY_V2,
+    };
+    expect(assertOfficialRules(m(v3)).version).toBe('3');
+    for (const bad of [
+      { ...v3, candidateDays: '3,2' }, // one window per person in the chain
+      { ...v3, candidateDays: '4,2,2' }, // more than the 7 days in total
+      { ...v3, candidateDays: '3,0,2' },
+      { ...v3, unclaimedPolicy: UNCLAIMED_POLICY_V1 },
+      { ...v2, version: '3' }, // v3 without the windows
+    ]) {
+      expect(() => committedRules(m(bad))).toThrow(/invalid rules/);
+    }
   });
 
   it('the lock refuses a rules text changed after the commitment (D2)', async () => {

@@ -10,7 +10,7 @@ import {
   shell,
   type IpcMainInvokeEvent,
 } from 'electron';
-import { getRepoPublications, type SeedVault } from '@quantum-race/giveaway-engine';
+import { getChatPublications, type SeedVault } from '@quantum-race/giveaway-engine';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, statSync } from 'node:fs';
@@ -45,7 +45,6 @@ import {
   type SimpleGiveawayDto,
 } from '../shared/ipc.js';
 import * as simple from './simple-giveaway.js';
-import { PublicDrawsRuntime } from './public-draws.js';
 import { ImageRejected, MAX_IMAGE_BYTES, STORED_MAX_WIDTH, inspectImage } from './banner-image.js';
 import {
   PLANNED_CONFIRMATION,
@@ -82,17 +81,6 @@ import type { TwitchConfigDto } from '../shared/ipc.js';
 const dataDir = process.env.QR_DATA_DIR || join(app.getPath('userData'), 'data');
 const modeFile = join(dataDir, 'mode.json');
 const twitch = new TwitchRuntime(dataDir);
-/**
- * QR-045: public verification repository. The token is sealed by the OS
- * credential store; Linux "basic_text" is not accepted (fails closed).
- */
-const publicDraws = new PublicDrawsRuntime(dataDir, {
-  available: () =>
-    safeStorage.isEncryptionAvailable() &&
-    (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'),
-  seal: (plain) => safeStorage.encryptString(plain).toString('base64'),
-  unseal: (sealed) => safeStorage.decryptString(Buffer.from(sealed, 'base64')),
-});
 // Live Twitch events (QR-036): real database only, each event applied through
 // the same serial queue as IPC, with a durable receipt.
 /** Identity of a role's connection: account + channel (QR-036 review E3). */
@@ -413,16 +401,6 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
     }
     case 'giveaway.launch':
       return tr('confirm.giveawayLaunch');
-    case 'publicDraws.configure': {
-      // Never show the token; name the destination, and say when it changes.
-      const before = publicDraws.info();
-      const to = `${String(p.owner)}/${String(p.repo)}`;
-      return before.configured && before.fullName?.toLowerCase() !== to.toLowerCase()
-        ? tr('confirm.publicDrawsChange', { from: before.fullName ?? '', to })
-        : tr('confirm.publicDrawsSet', { to });
-    }
-    case 'publicDraws.clear':
-      return tr('confirm.publicDrawsClear');
     default:
       return tr('confirm.title');
   }
@@ -647,11 +625,6 @@ const handlers: { [M in IpcMethod]: Handler } = {
     return simpleView();
   },
   'giveaway.history': () => ({ rows: simple.history(db(), Date.now()) }),
-  'publicDraws.info': () => publicDraws.info(),
-  'publicDraws.configure': (p: { owner: string; repo: string; token: string }) =>
-    publicDraws.configure(p.owner, p.repo, p.token, Date.now()),
-  'publicDraws.check': () => publicDraws.check(Date.now()),
-  'publicDraws.clear': () => publicDraws.clear(),
   'giveaway.calendar': (p: { year: number; month: number }) => {
     const tz = getActiveConfig(db(), Date.now()).timezone;
     const from = zonedTimeToUtc(p.year, p.month, 1, 0, 0, tz);
@@ -848,7 +821,7 @@ async function runAutopilot(): Promise<void> {
     const r = await simple.autopilotStep({
       run: (work) => queue.run(() => (current === dbAt ? work(dbAt.db) : null)),
       // Review S3: the post is bound to the database, to the bot authorization
-      // seen when the message was PREPARED, and to its season/draw/stage, all
+      // seen when the message was PREPARED, and to its season/draw/text, all
       // re-checked synchronously right before dispatch.
       chatScope: () => chatBot.currentScope(),
       publish: async (text, intent) => {
@@ -860,51 +833,6 @@ async function runAutopilot(): Promise<void> {
         );
         return current === dbAt ? r : { ok: false, reason: 'error' as const };
       },
-      // Review H2: what a draw's destination is pinned to before its first upload.
-      repoDestination: () => {
-        const c = publicDraws.config();
-        return dbAt.environment === 'production' && c
-          ? { repoId: c.repoId, fullName: c.fullName, branch: c.branch }
-          : null;
-      },
-      // QR-045: public repository (production only; the autopilot never calls it in DEMO).
-      // Review G3: fenced on this database AND on the same file still being due,
-      // checked synchronously before the write and after every await.
-      publishRepo:
-        dbAt.environment === 'production' && publicDraws.config()
-          ? (job, stillDue) =>
-              publicDraws.publish(job, () => {
-                if (current !== dbAt || !stillDue(dbAt.db)) {
-                  throw new DomainError('PUBLICATION_FAILED', 'public repository: fenced', {
-                    reason: 'fenced',
-                  });
-                }
-              })
-          : null,
-      // Review G4: shorten name/prize, never the link; the autopilot refuses a
-      // text over 500 characters or without its link.
-      text: (kind, v) => {
-        const tz = getActiveConfig(dbAt.db, Date.now()).timezone;
-        const render = (name: string, prize: string) =>
-          tr(`gw.chat.${kind}`, {
-            name,
-            prize,
-            cutoff: formatWhen(v.cutoffAt, tz),
-            draw: formatWhen(v.drawAt, tz),
-            url: v.url,
-            count: v.participants,
-            tickets: v.tickets,
-            winner: v.winner,
-          });
-        let text = render(v.name, v.prize);
-        for (const keep of [60, 30, 12]) {
-          if (text.length <= 500) break;
-          const cut = (x: string) => (x.length > keep ? `${x.slice(0, keep - 1)}…` : x);
-          text = render(cut(v.name), cut(v.prize));
-        }
-        return text;
-      },
-      folderLink: (url) => url.replace('/blob/', '/tree/').replace(/\/[^/]+$/, ''),
       vault,
       now: Date.now,
     });
@@ -1057,29 +985,15 @@ function simpleView(): SimpleGiveawayDto {
     bannerShowing: sched.showing,
     bannerNextChangeAt: sched.nextChangeAt,
     obs: { running: info?.running ?? false, bannerClients: info?.bannerClients ?? 0 },
-    publicUrl: (() => {
-      const m =
-        id !== null
-          ? getRepoPublications(d, id).find((x) => x.kind === 'repo_manifest')
-          : undefined;
-      return m && m.evidence ? m.url.replace('/blob/', '/tree/').replace(/\/[^/]+$/, '') : null;
-    })(),
-    repoConfigured: publicDraws.config() !== null,
     steps: {
       committed: !!st?.commitment,
-      published: id !== null && simple.manifestPublishedFor(d, id),
+      published: id !== null && simple.commitmentPublished(d, id),
       closed: !!st?.snapshot,
       listPublished:
-        id !== null && getRepoPublications(d, id).some((x) => x.kind === 'repo_snapshot'),
+        id !== null && getChatPublications(d, id).some((x) => x.kind === 'chat_snapshot'),
       ready: phase === 'ready' || drawn,
       drawn: !!st?.result,
     },
-    publicBacklog: autopilotReport?.backlog?.length
-      ? {
-          count: autopilotReport.backlog.length,
-          failure: autopilotReport.backlog.find((b) => b.failure)?.failure ?? null,
-        }
-      : null,
     autopilot:
       autopilotReport && (autopilotReport.seasonId === null || autopilotReport.seasonId === id)
         ? {
@@ -1227,8 +1141,6 @@ function registerIpc() {
         if (isDomainError(e)) return { ok: false, error: { code: e.code, message: e.message } };
         // OAuth/credential errors must never log raw provider or vault objects.
         if (m.startsWith('twitch.')) console.error('[ipc] Twitch operation failed');
-        else if (m.startsWith('publicDraws.'))
-          console.error(`[ipc] ${m} failed`); // QR-045 G6: no objects
         else console.error(`[ipc] ${m} failed`, e);
         return { ok: false, error: { code: 'INTERNAL', message: 'internal error' } };
       }

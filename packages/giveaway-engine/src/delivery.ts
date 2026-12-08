@@ -13,10 +13,12 @@
  * immutable draw. Every step is idempotent (a crash and a retry, or a replayed
  * race, change nothing) and audited.
  */
+import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { DomainError, type SeasonState } from '@quantum-race/shared';
 import {
   type Db,
+  canonicalJson,
   giveawayCommitments,
   giveawayDraws,
   giveawaySeasons,
@@ -124,7 +126,7 @@ export function revealWinner(
     // The chain and the period are the ones published before the draw.
     const c = getCommitment(t, seasonId)!;
     const rules = committedRules(c.manifestJson);
-    const reserves = rules?.version === '2' ? Number(rules.alternates) : 0;
+    const reserves = rules && rules.version !== '1' ? Number(rules.alternates) : 0;
     const days = input.claimDays ?? (rules?.claimDays ? Number(rules.claimDays) : PRIZE_CLAIM_DAYS);
     if (!Number.isSafeInteger(days) || days < 1 || days > 365) {
       throw new DomainError('INVALID_ARGUMENT', 'invalid claim period');
@@ -166,6 +168,7 @@ export function revealWinner(
         candidatesJson: JSON.stringify(candidates),
         currentRank: 1,
         claimDeadlineAt: input.at + days * 86_400_000,
+        turnStartedAt: input.at,
         createdAt: input.at,
         updatedAt: input.at,
       })
@@ -175,6 +178,31 @@ export function revealWinner(
     });
     return { changed: true, seasonId };
   });
+}
+
+/**
+ * End of the current person's window (review A2). Rules v3 publish one window
+ * per person, counted from the start of their turn and never past the total
+ * claim deadline; older draws only have the total deadline.
+ */
+export function turnDeadlineOf(
+  db: Db,
+  claim: {
+    seasonId: number;
+    currentRank: number;
+    claimDeadlineAt: number;
+    createdAt: number;
+    turnStartedAt: number | null;
+  },
+): { at: number; perPerson: boolean } {
+  const c = getCommitment(db, claim.seasonId);
+  const rules = c ? committedRules(c.manifestJson) : null;
+  if (rules?.version !== '3' || !rules.candidateDays) {
+    return { at: claim.claimDeadlineAt, perPerson: false };
+  }
+  const days = Number(rules.candidateDays.split(',')[claim.currentRank - 1] ?? '0');
+  const start = claim.turnStartedAt ?? claim.createdAt;
+  return { at: Math.min(start + days * 86_400_000, claim.claimDeadlineAt), perPerson: true };
 }
 
 export type PrizeAction = 'contacted' | 'delivered' | 'declined';
@@ -229,10 +257,31 @@ export function updatePrizeClaim(
     const t = tx as unknown as Db;
     const claim = getPrizeClaim(t, input.seasonId);
     if (!claim) throw new DomainError('INVALID_STATE_TRANSITION', 'no prize claim yet');
-    // Idempotent retry of the SAME owner action: nothing more happens.
+    // Idempotent retry of the SAME owner action (same id AND same payload):
+    // nothing more happens. A changed payload under a used id is refused.
+    const intent = createHash('sha256')
+      .update(
+        canonicalJson({
+          claimId: String(claim.id),
+          action: input.action,
+          reason: input.reason ?? null,
+          medium: input.medium ?? null,
+          note,
+          expect: {
+            drawId: input.expect.drawId,
+            rank: String(input.expect.rank),
+            revision: String(input.expect.revision),
+          },
+        }),
+      )
+      .digest('hex');
     const done = t.select().from(prizeOperations).where(eq(prizeOperations.opId, input.opId)).get();
     if (done) {
-      if (done.claimId !== claim.id || done.action !== input.action) {
+      if (
+        done.claimId !== claim.id ||
+        done.action !== input.action ||
+        (done.intentSha256 !== null && done.intentSha256 !== intent)
+      ) {
         throw new DomainError('DUPLICATE_EVENT', 'this operation id was used for another action');
       }
       return claim;
@@ -254,14 +303,19 @@ export function updatePrizeClaim(
     if (getSeason(t, input.seasonId).state !== 'PRIZE_PENDING') {
       throw new DomainError('INVALID_STATE_TRANSITION', 'the season is not waiting for a prize');
     }
+    // Review A2: with per-person windows (rules v3), "no answer" and "period
+    // ended" only once the CURRENT person's window is over; refusal and
+    // ineligibility can be recorded at any time.
+    const turnEnd = turnDeadlineOf(t, claim);
+    const timeBased = input.reason === 'expired' || input.reason === 'no_response';
     if (
       input.action === 'declined' &&
-      input.reason === 'expired' &&
-      input.at <= claim.claimDeadlineAt
+      ((turnEnd.perPerson && timeBased) || input.reason === 'expired') &&
+      input.at <= turnEnd.at
     ) {
       throw new DomainError(
         'INVALID_STATE_TRANSITION',
-        'the claim period has not ended yet: use another reason or wait for the deadline',
+        'this person still has time to answer: wait for their deadline or use another reason',
       );
     }
     const current = claim.candidates[claim.currentRank - 1]!;
@@ -284,7 +338,12 @@ export function updatePrizeClaim(
           ? { status: 'delivered', closedAt: input.at }
           : last
             ? { status: 'forfeited', closedAt: input.at }
-            : { status: 'pending', currentRank: claim.currentRank + 1, contactedAt: null };
+            : {
+                status: 'pending',
+                currentRank: claim.currentRank + 1,
+                contactedAt: null,
+                turnStartedAt: input.at,
+              };
     const res = t
       .update(prizeClaims)
       .set({
@@ -306,6 +365,7 @@ export function updatePrizeClaim(
         rank: claim.currentRank,
         revisionAfter: claim.revision + 1,
         at: input.at,
+        intentSha256: intent,
       })
       .run();
     writeAudit(t, {

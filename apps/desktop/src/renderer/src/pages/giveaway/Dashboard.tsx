@@ -31,6 +31,7 @@ import type { SimpleGiveawayDto } from '../../../../shared/ipc';
 import { BannerEditor, BannerPreview, PreviewModeSwitch, type PreviewMode } from './BannerEditor';
 import { DisplayControls } from './DisplayControls';
 import { PhaseBadge, errorText, rememberImage, useImage, useNow } from './common';
+import { PrizeDelivery } from './PrizeDelivery';
 
 export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
   const { t, i18n } = useTranslation();
@@ -242,36 +243,11 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
                         at: dto.launchAt ? dateTime(dto.launchAt) : '',
                       })}
           </p>
-          {dto.publicUrl && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-ink-dim">
-              <span>{t('gw.dash.publicRecord')}</span>
-              <code className="qr-num truncate text-ink-faint">{dto.publicUrl}</code>
-              <button
-                type="button"
-                className="qr-btn"
-                onClick={() =>
-                  navigator.clipboard
-                    .writeText(dto.publicUrl!)
-                    .then(() => toast('ok', t('gw.dash.linkCopied')))
-                }
-              >
-                {t('gw.dash.copyLink')}
-              </button>
-            </div>
-          )}
           {note && note !== 'ok' && (
             <p
               className={`mt-3 rounded border px-3 py-2 text-[12.5px] ${note === 'waiting_bot' || note === 'publish_failed' ? 'border-warn/50 bg-warn/10 text-warn' : 'border-crit/50 bg-crit/10 text-crit'}`}
             >
               {t(`gw.note.${note}`, { detail: dto.autopilot?.detail ?? '' })}
-            </p>
-          )}
-          {dto.publicBacklog && (
-            <p className="mt-3 rounded border border-warn/50 bg-warn/10 px-3 py-2 text-[12.5px] text-warn">
-              {t('gw.note.backlog', {
-                count: dto.publicBacklog.count,
-                detail: dto.publicBacklog.failure ?? '',
-              })}
             </p>
           )}
         </Panel>
@@ -312,6 +288,9 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
           )}
         </Panel>
       )}
+
+      {/* ------------------------------------- prize delivery (under the podium) */}
+      {dto.seasonId !== null && <PrizeDelivery seasonId={dto.seasonId} />}
 
       {/* ---------------------------------------------------- announcement */}
       <Panel

@@ -304,14 +304,6 @@ export const ipcRequests = {
   'giveaway.launch': z.object({ seasonId: z.number().int().positive(), hideBanner: z.boolean() }),
   'giveaway.history': z.object({}),
   // ---- QR-045 public verification repository (owner set-up)
-  'publicDraws.info': z.object({}),
-  'publicDraws.configure': z.object({
-    owner: z.string().regex(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/),
-    repo: z.string().regex(/^[A-Za-z0-9._-]{1,100}$/),
-    token: z.string().min(40).max(300),
-  }),
-  'publicDraws.check': z.object({}),
-  'publicDraws.clear': z.object({}),
   'giveaway.calendar': z.object({
     year: z.number().int().min(2024).max(2100),
     month: z.number().int().min(1).max(12),
@@ -436,10 +428,6 @@ export interface SimpleGiveawayDto {
   bannerShowing: boolean;
   bannerNextChangeAt: number | null;
   obs: { running: boolean; bannerClients: number };
-  /** Public verification folder of this giveaway (commit-pinned), once published. */
-  publicUrl: string | null;
-  /** Public verification repository set up (production). */
-  repoConfigured: boolean;
   /** Internal steps done (for the checklist). */
   steps: {
     committed: boolean;
@@ -449,8 +437,6 @@ export interface SimpleGiveawayDto {
     ready: boolean;
     drawn: boolean;
   };
-  /** Older draws whose public records are still being published (review H3). */
-  publicBacklog: { count: number; failure: string | null } | null;
   autopilot: {
     note:
       | 'ok'
@@ -459,7 +445,6 @@ export interface SimpleGiveawayDto {
       | 'commitment_late'
       | 'too_late'
       | 'opening_missed'
-      | 'repo_not_configured'
       | 'error';
     detail?: string;
     at: number;
@@ -472,20 +457,6 @@ export interface SimpleGiveawayDto {
   prizeStatus: 'pending' | 'contacted' | 'delivered' | 'forfeited' | null;
   /** Another season is running (opened with the technical flow). */
   otherActive: { id: number; name: string; state: string } | null;
-}
-
-export interface PublicDrawsInfoDto {
-  configured: boolean;
-  owner: string | null;
-  repo: string | null;
-  fullName: string | null;
-  verifiedAt: number | null;
-  secureStorage: boolean;
-  lastError: string | null;
-  /** Real write probe at the last configure/check (QR-045 review G6). */
-  writeProbe: 'ok' | 'skipped' | null;
-  /** Other repositories the token can push to (advisory; 0 expected). */
-  otherWritable: number | null;
 }
 
 export interface SavedTemplateDto {
@@ -566,13 +537,17 @@ export interface GiveawayStatusDto {
     envelopeJson: string;
   } | null;
   /** Which failure-policy cancellation applies right now, if any (QR-007). */
-  failure: 'publication_missed' | 'beacon_unavailable' | null;
+  failure: 'publication_missed' | 'beacon_unavailable' | 'opening_missed' | null;
   /** QR-009 prize delivery (private; owner only). */
   prize: {
     /** forfeited = nobody in the chain claimed it: a new draw is due (ADR-0016). */
     status: 'pending' | 'contacted' | 'delivered' | 'forfeited';
     /** Winner (rank 1) and reserves (QR-ALT-V1), Twitch logins as published. */
     candidates: Array<{ rank: number; name: string }>;
+    /** Review A2: end of the current person's window to answer. */
+    turnDeadlineAt: number;
+    /** True when the draw published one window per person (rules v3). */
+    perPersonWindows: boolean;
     /** Review A1: sent back with every action (stale actions are refused). */
     drawId: string;
     revision: number;

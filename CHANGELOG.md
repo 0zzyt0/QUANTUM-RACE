@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 (QR-047, owner decision ADR-0018)
+
+- **Simpler monthly giveaway:** the «Transparencia y verificación» section, the public GitHub record and the time stamps are gone. The bot still posts the draw's fingerprints in chat when it opens and closes, and the app does the rest by itself.
+- **Prize delivery under the podium:** the winner has 3 days to answer, the 2nd and the 3rd 2 days each, counted from the start of their turn.
+- **Cancel button only when something failed:** missed publication, no beacon, or a scheduled opening missed while the app was closed; no ticket is lost.
+- **Safer prize buttons:** a repeated click with different content is refused, and nothing can change a prize behind the app's back.
+
 ### Changed — 2026-12-08 (QR-046 integrity)
 
 - **Seasons in order:** a new season can only open after the previous one, never at the same time or backdated, and never while another is still taking entries.

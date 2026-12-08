@@ -311,10 +311,10 @@
     "INVALID_DATE": "Invalid date",
     "GIVEAWAY_RUNNING": "A giveaway is already running: finish or cancel it before opening another.",
     "ENTRIES_STILL_OPEN": "The published closing time has not arrived yet.",
-    "PUBLICATION_MISSING": "The giveaway was not published in the public record in time: it cannot be closed. Cancel it in «Transparency and verification».",
+    "PUBLICATION_MISSING": "The draw was not published in chat in time: it cannot be closed. Cancel it with the button shown on the panel.",
     "OFFICIAL_NOT_APPROVED": "Official draws are not approved yet. Rehearse in DEMO mode; they will be enabled after the reviews and your approval.",
     "EXPORT_NOT_READY": "The announcement image could not be prepared (image or font did not load). Try again.",
-    "PUBLICATION_FAILED": "Could not publish to the public record.",
+    "PUBLICATION_FAILED": "Could not publish the message in chat.",
     "SECURE_STORAGE_UNAVAILABLE": "No secure OS storage on this computer."
   },
   "common": {
@@ -360,10 +360,7 @@
     },
     "giveawayOpenSimple": "Open the giveaway «{{name}}» ({{mode}})?\n\nPrize: {{prize}}\nOpening: {{opening}}\nEntries close: {{cutoff}}\nDraw: {{draw}}\n\n0zzy_bot will register the giveaway in chat. Prize and dates cannot change afterwards.",
     "giveawayLaunch": "LAUNCH THE GIVEAWAY now?\n\nThe app draws the winner and two reserves once and starts the race in OBS. It cannot be repeated with another result.",
-    "giveawayCloseEntries": "Close entries now?\n\nParticipants: {{count}}\nTickets in play: {{tickets}}\n\nNo more entries will be accepted. The list is frozen as it is and the draw is prepared.",
-    "publicDrawsSet": "Use «{{to}}» as the public draw record?\n\nThe app checks it is public and that the token can publish there. The token is stored encrypted by Windows.",
-    "publicDrawsChange": "Change the public record from «{{from}}» to «{{to}}»?\n\nGiveaways already published stay in the previous record.",
-    "publicDrawsClear": "Remove the public record set-up? The token is deleted from this computer. (Also revoke it on GitHub if no longer used.)"
+    "giveawayCloseEntries": "Close entries now?\n\nParticipants: {{count}}\nTickets in play: {{tickets}}\n\nNo more entries will be accepted. The list is frozen as it is and the draw is prepared."
   },
   "giveaway": {
     "title": "Monthly giveaway",
@@ -415,13 +412,14 @@
     "failureTitle": "Draw failure policy",
     "failure": {
       "publication_missed": "The beacon round is already public and the publications were not confirmed in time. This draw can no longer take place.",
-      "beacon_unavailable": "24 h have passed since the committed round without a verified beacon. This draw can no longer take place."
+      "beacon_unavailable": "24 h have passed since the committed round without a verified beacon. This draw can no longer take place.",
+      "opening_missed": "The app was closed through the scheduled opening and the draw can no longer be held in time. Cancel it; no ticket is lost."
     },
     "failureHelp": "Under the published rules it is cancelled publicly: the seed is revealed, there is no redraw with another round or seed, and every ticket moves to the next season.",
     "failureNote": "Reason (kept in the audit log)",
     "cancelForFailure": "Cancel the draw publicly",
     "cancelledTitle": "Draw cancelled · {{drawId}}",
-    "cancelledHelp": "Cancelled on {{at}}. Publish this record in chat, Discord and GitHub: anyone can check that the seed matches the commitment (SHA-256). Tickets move to the next season.",
+    "cancelledHelp": "Cancelled on {{at}}. Publish this record in chat and on Discord: anyone can check that the seed matches the commitment (SHA-256). Tickets move to the next season.",
     "cancelledRecord": "Cancellation record (JSON)",
     "cancelledChat": "QUANTUM RACE · {{drawId}} CANCELLED ({{reason}}) · revealed seed: {{seed}} · SHA-256 commitment: {{commitment}} · your tickets move to the next season",
     "cancelReason": {
@@ -430,7 +428,7 @@
       "operator": "cancelled by the organizer"
     },
     "step5": "5 · Prize delivery",
-    "step5Help": "When the race shows the winner, delivery opens. If the winner does not claim, it passes to the 2nd and then the 3rd, drawn in the same draw. There are 7 days in total. None of this changes the draw result.",
+    "step5Help": "When the race shows the winner, delivery opens. The winner has 3 days to answer; if not claimed it passes to reserve 1 (2 days), then reserve 2 (2 days), from the same draw.",
     "prizeWaitReveal": "It opens on its own when the official race shows the winner. If the app closed during the race or you announced it without a race, confirm it by hand.",
     "revealWinner": "The winner was already announced",
     "prizeStatus": "Status",
@@ -918,10 +916,7 @@
     "now": "right now",
     "demoBanner": "DEMO mode: test giveaway with simulated data. Nothing is posted on Twitch.",
     "otherTitle": "A giveaway is running",
-    "otherHelp": "«{{name}}» was opened with the technical flow. Finish or cancel it in «Transparency and verification» before opening a new one.",
-    "transparency": "Transparency and verification",
-    "transparencyPrize": "Prize delivery, transparency and verification",
-    "transparencyHelp": "Here are the technical details that let anyone check the draw, plus public cancellation and prize delivery. You do not need them for a normal giveaway.",
+    "otherHelp": "«{{name}}» was opened with the technical flow. Finish or Cancel it with the button shown on the panel before opening a new one.",
     "phase": {
       "scheduled": "Scheduled",
       "open": "Open",
@@ -932,10 +927,10 @@
     },
     "steps": {
       "open": "Giveaway open",
-      "published": "Published in the public record",
+      "published": "Publicly registered in chat by 0zzy_bot",
       "publishedDemo": "Registered (DEMO, no chat)",
       "closed": "Entries closed and list frozen",
-      "list": "List published in the public record",
+      "list": "List published in chat",
       "listDemo": "List registered (DEMO)",
       "ready": "Ready to launch",
       "drawn": "Giveaway drawn"
@@ -964,28 +959,22 @@
       "helpOpen": "Entries close by themselves on {{at}}. You can also press «Close entries» from that time.",
       "helpClosed": "Preparing the giveaway and publishing the list…",
       "helpReady": "All set! Press «LAUNCH GIVEAWAY» when you want to start the race.",
-      "helpWaitLaunch": "Ready. «LAUNCH GIVEAWAY» unlocks at {{at}}.",
-      "publicRecord": "Public record:",
-      "copyLink": "Copy link",
-      "linkCopied": "Link copied"
+      "helpWaitLaunch": "Ready. «LAUNCH GIVEAWAY» unlocks at {{at}}."
     },
     "note": {
       "waiting_bot": "Waiting for 0zzy_bot: connect it in «Twitch connection» to post in chat. Retried automatically.",
-      "publish_failed": "Could not publish ({{detail}}). Retried automatically.",
-      "commitment_late": "The giveaway was not in the public record before closing, so it cannot be drawn. Cancel it in «Transparency and verification»; tickets move to next month.",
-      "too_late": "The app was closed too long and the giveaway can no longer be prepared in time. Cancel it in «Transparency and verification»; tickets move to next month.",
-      "opening_missed": "The app was closed through the opening and closing time. Cancel this scheduled giveaway in «Transparency and verification» and open a new one.",
-      "error": "Error while preparing the giveaway ({{detail}}). Retried automatically; if it persists, see «Transparency and verification».",
-      "repo_not_configured": "The public draw record (QUANTUM-RACE-PUBLIC-DRAWS) is not set up. Without it the giveaway cannot be prepared in time.",
-      "backlog_one": "{{count}} earlier draw still has public records to publish; retrying automatically. {{detail}}",
-      "backlog_other": "{{count}} earlier draws still have public records to publish; retrying automatically. {{detail}}"
+      "publish_failed": "Twitch did not accept the bot's message ({{detail}}). Retried automatically.",
+      "commitment_late": "The giveaway could not be registered in chat before closing, so it cannot be drawn. Cancel it with the button shown on the panel; tickets move to next month.",
+      "too_late": "The app was closed too long and the giveaway can no longer be prepared in time. Cancel it with the button shown on the panel; tickets move to next month.",
+      "opening_missed": "The app was closed through the opening and closing time. Cancel this scheduled giveaway with the button on the panel and open a new one.",
+      "error": "Error while preparing the giveaway ({{detail}}). Retried automatically."
     },
     "podium": {
       "title": "Podium",
       "winner": "Winner",
       "reserve": "Reserve {{n}}",
       "racing": "Race in progress: the winner appears here when they cross the quantum gate.",
-      "prizeHelp": "Prize delivery: 7 days in total, winner → 2nd → 3rd. Manage it below."
+      "prizeHelp": "Prize delivery: the winner has 3 days to answer, reserve 1 two days and reserve 2 two days. Manage it below."
     },
     "banner": {
       "title": "OBS announcement",
@@ -1201,7 +1190,7 @@
       "draw": "Public draw",
       "datesHelp": "{{tz}} time. Entries close by themselves; the draw can be launched from its time (at least 2 minutes after closing). Once open, prize and dates do not change.",
       "bannerHelp": "Design the OBS announcement. You can change it later.",
-      "note": "On opening, the app publishes the giveaway in the public record (QUANTUM-RACE-PUBLIC-DRAWS) and 0zzy_bot announces it in chat. Participants appear there with their Twitch name and tickets.",
+      "note": "On opening, 0zzy_bot registers the giveaway in chat. It must be connected before closing.",
       "noteDemo": "DEMO mode: nothing is posted in chat; it is simulated for rehearsal.",
       "back": "Back",
       "next": "Next",
@@ -1290,56 +1279,12 @@
         "missing": "The image is no longer available: choose it again."
       }
     },
-    "chat": {
-      "chat_open": "🚀 Giveaway «{{name}}» is open! Prize: {{prize}}. Entries until {{cutoff}} · draw {{draw}}. Public record: {{url}}",
-      "chat_closed": "🔒 Entries closed: {{count}} participants and {{tickets}} tickets. Public list: {{url}}",
-      "chat_result": "🏆 @{{winner}} wins «{{name}}»! Anyone can check the result: {{url}}"
-    },
-    "public": {
-      "title": "Public draw record",
-      "intro": "The app publishes each giveaway by itself in a public GitHub repository so anyone can check it. Set up once.",
-      "missing": "Not set up: real giveaways need the public record.",
-      "owner": "GitHub account",
-      "repo": "Public repository",
-      "token": "Access token (fine-grained)",
-      "howto": {
-        "1": "Create the public repository «{{repo}}» on GitHub (empty, with a README).",
-        "2": "GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token.",
-        "3": "Repository access: «Only select repositories» → only «{{repo}}». Permissions: Contents → Read and write.",
-        "4": "Paste the token here and press «Check and save». It is stored encrypted by Windows and never shown again."
-      },
-      "save": "Check and save",
-      "check": "Check",
-      "clear": "Remove",
-      "saved": "Public record checked",
-      "cleared": "Set-up removed",
-      "checked": "checked {{at}}",
-      "noSecureStorage": "This computer has no secure OS storage: the token cannot be stored.",
-      "privacy": "Only what is needed to check the draw is published: Twitch names, tickets, rules, prize, dates, hashes and result. Never internal IDs, contacts or QP.",
-      "reason": {
-        "token_format": "The token must be fine-grained (starts with github_pat_).",
-        "not_found": "Repository not found or the token has no access.",
-        "private": "The repository is not public.",
-        "no_write": "The token cannot write to the repository (Contents: Read and write).",
-        "archived": "The repository is archived.",
-        "identity_changed": "The repository was renamed or moved: set it up again.",
-        "conflict": "A different file already exists at that path: it is not overwritten.",
-        "readback_mismatch": "The published file did not read back identical: not counted as published.",
-        "network": "No connection to GitHub.",
-        "provider": "GitHub answered with an error.",
-        "branch_changed": "The repository's default branch changed: set it up again.",
-        "destination_changed": "This draw was already published to another repository: destinations are never mixed.",
-        "timestamp": "Could not get the independent timestamp: retrying.",
-        "deadline": "No time left before the deadline: nothing is uploaded late.",
-        "fenced": "The database, the draw or the setup changed during the upload: it is repeated if needed.",
-        "too_large": "The response or the file is too large.",
-        "secure_storage": "The OS secure storage is not available: the token is not used.",
-        "stale": "The draw stage changed before sending: not sent."
-      },
-      "probeSkipped": "No README: write access NOT checked; the first publication will show it.",
-      "broadToken_one": "Warning: this token can also write to {{count}} other repository. Prefer one limited to this repository.",
-      "broadToken_other": "Warning: this token can also write to {{count}} other repositories. Prefer one limited to this repository.",
-      "probeOk": "Write access checked as an advisory probe; the first real publication confirms it."
+    "prize": {
+      "intro": "Contact whoever has the turn and record what happens. Each person has their own deadline from the start of their turn.",
+      "turnDeadline": "@{{name}}'s deadline: {{at}}",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "waitTurn": "\"No answer\" and \"Period ended\" become available when this person's deadline ends."
     }
   }
 }

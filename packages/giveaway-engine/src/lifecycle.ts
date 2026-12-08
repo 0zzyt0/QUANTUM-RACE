@@ -10,7 +10,7 @@
  * finalizeDraw is idempotent and returns the stored result if called again.
  */
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { DomainError, economyConfigSchema } from '@quantum-race/shared';
 import {
   type Db,
@@ -65,6 +65,19 @@ export const EARNING_SWITCH_POLICY_V1 =
 /** Reserves and claim period (owner decision 2026-12-07, ADR-0016). */
 export const DRAW_ALTERNATES = 2;
 export const PRIZE_CLAIM_DAYS_TOTAL = 7;
+/**
+ * Owner decision 2026-12-08 (review A2): each person in the chain has their
+ * own window to answer, starting when their turn starts: winner 3 days,
+ * reserve 1 two days, reserve 2 two days (7 days at most in total).
+ */
+export const PRIZE_CANDIDATE_DAYS: readonly number[] = [3, 2, 2];
+export const UNCLAIMED_POLICY_V2 =
+  'Each person in the chain has their own window to answer, counted from the start of their turn: ' +
+  'the winner candidateDays[0] days, reserve 1 candidateDays[1] days, reserve 2 candidateDays[2] days ' +
+  '(claimDays in total at most). The organizer contacts the current person and records date, time and ' +
+  'medium. The prize passes to the next person (QR-ALT-V1, same draw) when that person refuses or is not ' +
+  'eligible, or when their window ends without an answer. If none of them claims it in that order, a new ' +
+  'draw is held on a later day among the same complete list, with the same rules.';
 export const UNCLAIMED_POLICY_V1 =
   'The prize must be claimed within claimDays of the winner reveal, in total for the whole chain. ' +
   'The organizer contacts the current candidate and records date, time and medium. If that person refuses, ' +
@@ -73,7 +86,7 @@ export const UNCLAIMED_POLICY_V1 =
   'among the same complete list, with the same rules.';
 
 export interface ManifestRules {
-  version: '1' | '2';
+  version: '1' | '2' | '3';
   /** SHA-256 (hex) of the season's rules text exactly as stored (UTF-8), or null. */
   rulesHash: string | null;
   giveawayQpPerTicket: string;
@@ -88,6 +101,8 @@ export interface ManifestRules {
   /** v2: days to claim, in total for the winner and the reserves. */
   claimDays?: string;
   unclaimedPolicy?: string;
+  /** v3: days each person has to answer, in chain order (e.g. "3,2,2"). */
+  candidateDays?: string;
 }
 
 export interface PaidAdvantages {
@@ -169,6 +184,7 @@ const RULE_KEYS_V2 = [
   'claimDays',
   'unclaimedPolicy',
 ];
+const RULE_KEYS_V3 = [...RULE_KEYS_V2, 'candidateDays'];
 /** Positive integer as a decimal string, within the safe integer range. */
 const safeIntString = (v: unknown) =>
   typeof v === 'string' && /^[1-9][0-9]{0,15}$/.test(v) && Number.isSafeInteger(Number(v));
@@ -199,9 +215,10 @@ export function committedRules(manifestJson: string): ManifestRules | null {
     throw new DomainError('INTEGRITY_ERROR', 'invalid rules in the committed manifest');
   };
   if (r === null || typeof r !== 'object' || Array.isArray(r)) return bad();
-  const v2 = r.version === '2';
+  const v3 = r.version === '3';
+  const v2 = r.version === '2' || v3;
   if (!v2 && r.version !== '1') return bad();
-  if (!sameKeys(r, v2 ? RULE_KEYS_V2 : RULE_KEYS_V1)) return bad();
+  if (!sameKeys(r, v3 ? RULE_KEYS_V3 : v2 ? RULE_KEYS_V2 : RULE_KEYS_V1)) return bad();
   if (!(
     r.rulesHash === null ||
     (typeof r.rulesHash === 'string' && /^[0-9a-f]{64}$/.test(r.rulesHash))
@@ -234,7 +251,18 @@ export function committedRules(manifestJson: string): ManifestRules | null {
       r.alternates !== String(DRAW_ALTERNATES) ||
       r.alternatesAlgorithm !== 'QR-ALT-V1' ||
       !safeIntString(r.claimDays) ||
-      r.unclaimedPolicy !== UNCLAIMED_POLICY_V1
+      r.unclaimedPolicy !== (v3 ? UNCLAIMED_POLICY_V2 : UNCLAIMED_POLICY_V1)
+    ) {
+      return bad();
+    }
+  }
+  if (v3) {
+    // One window per person in the chain, whole days, within the total.
+    const days = typeof r.candidateDays === 'string' ? r.candidateDays.split(',') : [];
+    if (
+      days.length !== Number(r.alternates) + 1 ||
+      !days.every((d) => /^[1-9][0-9]{0,2}$/.test(d)) ||
+      days.reduce((a, d) => a + Number(d), 0) > Number(r.claimDays)
     ) {
       return bad();
     }
@@ -243,13 +271,14 @@ export function committedRules(manifestJson: string): ManifestRules | null {
 }
 
 /**
- * Review D2: an official draw needs the complete v2 rules (rate, cap, rules
- * text hash, carry-over, earning-switch policy, reserves, claim period and
- * unclaimed policy) in its committed manifest. Legacy manifests are refused.
+ * Review D2: an official draw needs the complete current rules (v3: rate, cap,
+ * rules text hash, carry-over, earning-switch policy, reserves, claim period,
+ * per-person answer windows and unclaimed policy) in its committed manifest.
+ * Older manifests are refused.
  */
 export function assertOfficialRules(manifestJson: string): ManifestRules {
   const r = committedRules(manifestJson);
-  if (!r || r.version !== '2') {
+  if (!r || r.version !== '3') {
     throw new DomainError(
       'OFFICIAL_NOT_APPROVED',
       'this draw was committed with legacy rules: it cannot be an official draw',
@@ -287,7 +316,7 @@ export function precommitDraw(
     const cap = config.tickets.maxTicketsPerSeason;
     const switches = getEarningControls(t);
     const rules: ManifestRules = {
-      version: '2',
+      version: '3',
       rulesHash: season.rulesText === null ? null : sha256(season.rulesText).toString('hex'),
       giveawayQpPerTicket: String(config.tickets.giveawayQpPerTicket),
       drawCap: cap === null ? null : String(cap),
@@ -300,7 +329,8 @@ export function precommitDraw(
       alternates: String(DRAW_ALTERNATES),
       alternatesAlgorithm: 'QR-ALT-V1',
       claimDays: String(PRIZE_CLAIM_DAYS_TOTAL),
-      unclaimedPolicy: UNCLAIMED_POLICY_V1,
+      unclaimedPolicy: UNCLAIMED_POLICY_V2,
+      candidateDays: PRIZE_CANDIDATE_DAYS.join(','),
     };
     const drawId = drawIdFor(t, season.id, season.opensAt, season.timezone);
     const manifest: Manifest = {
@@ -829,10 +859,18 @@ export function cancelDraw(
     }
     const release = Number(roundReleaseUnixMs(BigInt(c.targetRound)));
     if (input.reason === 'publication_missed') {
-      if (season.state !== 'ENTRIES_LOCKED' || input.at < release) {
+      // Locked but the list was not published before the beacon round, or
+      // still open past the cutoff without the published commitment (or past
+      // the beacon round: entries can no longer be prepared in time).
+      const lockedLate = season.state === 'ENTRIES_LOCKED' && input.at >= release;
+      const openLate =
+        season.state === 'OPEN' &&
+        input.at >= season.closesAt &&
+        (input.at >= release || !commitmentPublishedIn(t, c.drawId));
+      if (!lockedLate && !openLate) {
         throw new DomainError(
           'INVALID_STATE_TRANSITION',
-          'publication_missed applies only to a locked draw after the beacon release',
+          'publication_missed applies only once the publication can no longer happen in time',
         );
       }
     } else if (input.reason === 'beacon_unavailable') {
@@ -900,4 +938,18 @@ export function lastCancellation(
   if (!row) return null;
   const p = JSON.parse(row.p) as { recordJson: string; reason: DrawCancelReason };
   return { seasonId: Number(row.id), recordJson: p.recordJson, reason: p.reason, at: row.at };
+}
+
+/** The commitment of this draw was published (chat in production, DEMO marker in a demo). */
+function commitmentPublishedIn(db: Db, drawId: string): boolean {
+  return !!db
+    .select({ id: giveawayPublications.id })
+    .from(giveawayPublications)
+    .where(
+      and(
+        eq(giveawayPublications.drawId, drawId),
+        eq(giveawayPublications.kind, 'chat_commitment'),
+      ),
+    )
+    .get();
 }

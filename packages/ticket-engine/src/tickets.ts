@@ -517,7 +517,40 @@ const everOpened = sql`(${giveawaySeasons.state} <> 'DRAFT' AND (${giveawaySeaso
 
 type SeasonRow = typeof giveawaySeasons.$inferSelect;
 
+/**
+ * QR-046 review (T1, legacy data): seasons opened at the SAME instant make
+ * "the immediate predecessor/successor" ambiguous. New openings can no longer
+ * tie; an older database that has a tie fails closed here instead of carrying
+ * tickets by an arbitrary order (reconcile it by hand first).
+ */
+function assertNoTie(t: Db, found: SeasonRow | undefined, other: SeasonRow): SeasonRow | undefined {
+  if (!found) return found;
+  const tied = t
+    .select({ id: giveawaySeasons.id })
+    .from(giveawaySeasons)
+    .where(
+      and(
+        sql`${giveawaySeasons.id} <> ${found.id}`,
+        sql`${giveawaySeasons.id} <> ${other.id}`,
+        sql`${giveawaySeasons.opensAt} = ${found.opensAt}`,
+        everOpened,
+      ),
+    )
+    .get();
+  if (tied) {
+    throw new DomainError(
+      'INTEGRITY_ERROR',
+      'two opened seasons share the same opening time: the carry-over chain is ambiguous',
+    );
+  }
+  return found;
+}
+
 function predecessorOf(t: Db, target: SeasonRow): SeasonRow | undefined {
+  return assertNoTie(t, predecessorRaw(t, target), target);
+}
+
+function predecessorRaw(t: Db, target: SeasonRow): SeasonRow | undefined {
   return t
     .select()
     .from(giveawaySeasons)
@@ -533,6 +566,10 @@ function predecessorOf(t: Db, target: SeasonRow): SeasonRow | undefined {
 }
 
 function successorOf(t: Db, source: SeasonRow): SeasonRow | undefined {
+  return assertNoTie(t, successorRaw(t, source), source);
+}
+
+function successorRaw(t: Db, source: SeasonRow): SeasonRow | undefined {
   return t
     .select()
     .from(giveawaySeasons)

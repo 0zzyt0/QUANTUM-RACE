@@ -297,6 +297,8 @@ export const prizeOperations = sqliteTable('prize_operations', {
   rank: integer('rank').notNull(),
   revisionAfter: integer('revision_after').notNull(),
   at: integer('at').notNull(),
+  /** QR-046 review: SHA-256 of the canonical action payload; a retry must match it. */
+  intentSha256: text('intent_sha256'),
 });
 
 export const prizeClaims = sqliteTable('prize_claims', {
@@ -325,6 +327,8 @@ export const prizeClaims = sqliteTable('prize_claims', {
   currentRank: integer('current_rank').notNull().default(1),
   /** Review A1: bumped by every change; actions must name the revision they saw. */
   revision: integer('revision').notNull().default(0),
+  /** Review A2: when the current person's turn started (null on claims before 0013). */
+  turnStartedAt: integer('turn_started_at'),
   claimDeadlineAt: integer('claim_deadline_at').notNull(),
   contactedAt: integer('contacted_at'),
   closedAt: integer('closed_at'),
