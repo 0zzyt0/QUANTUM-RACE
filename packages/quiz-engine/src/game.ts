@@ -90,6 +90,8 @@ export interface QuestionOutcome {
   shieldSaved: number[];
   eliminated: number[];
   voidedBecauseAllFailed: boolean;
+  /** QR-028: the host voided this question (wrong or unclear); nobody scores or falls. */
+  voidedByHost?: boolean;
 }
 
 export type AnswerResult =
@@ -286,6 +288,32 @@ export class QuizGame {
     } else {
       this.phase = 'REVEAL';
     }
+    return outcome;
+  }
+
+  /**
+   * QR-028: the host voids the open question (e.g. it was wrong). It counts as
+   * played (it is not asked again) but nobody scores, loses a shield or falls.
+   */
+  voidQuestion(): QuestionOutcome {
+    const c = this.current;
+    if (this.phase !== 'QUESTION' || !c)
+      throw new DomainError('INVALID_STATE_TRANSITION', 'no open question');
+    const outcome: QuestionOutcome = {
+      number: c.number,
+      questionId: c.question.id,
+      correctLabel: c.correctLabel,
+      correct: [],
+      shieldSaved: [],
+      eliminated: [],
+      voidedBecauseAllFailed: false,
+      voidedByHost: true,
+    };
+    this.outcomes.push(outcome);
+    this.phase =
+      this.outcomes.length >= this.rules.maxQuestions || !this.pickQuestionAvailable()
+        ? 'FINISHED'
+        : 'REVEAL';
     return outcome;
   }
 

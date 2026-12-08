@@ -33,6 +33,7 @@
     "@quantum-race/overlay-app": "workspace:*",
     "@quantum-race/overlay-server": "workspace:*",
     "@quantum-race/quantum-economy": "workspace:*",
+    "@quantum-race/quiz-engine": "workspace:*",
     "@quantum-race/race-engine": "workspace:*",
     "@quantum-race/race-renderer": "workspace:*",
     "@quantum-race/shared": "workspace:*",

@@ -138,6 +138,9 @@ importers:
       '@quantum-race/quantum-economy':
         specifier: workspace:*
         version: link:../../packages/quantum-economy
+      '@quantum-race/quiz-engine':
+        specifier: workspace:*
+        version: link:../../packages/quiz-engine
       '@quantum-race/race-engine':
         specifier: workspace:*
         version: link:../../packages/race-engine

@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added — 2026-12-08 (QR-028, STAR CITIZEN QUIZ! groundwork)
+
+- **Question bank in the app:** import your bank file; changes and removals are handled without losing which questions were already played. The answers stay only on your PC.
+- **A quiz survives a crash:** everything that happens is saved as it happens, and the game is rebuilt exactly when the app restarts.
+- **No repeats:** each new quiz uses questions not played before, until all have been used.
+- **Podium tickets** (6/4/2) are given once, from your settings; results from an external quiz can be imported with a preview first.
+
 ### Added — 2026-12-08 (QR-052, owner decision)
 
 - **Record a timely claim later:** if someone accepted the prize in time but you note it after their deadline, enter when they answered (and how, in the note). Both times are kept; a turn that already passed to the next person is never undone.
