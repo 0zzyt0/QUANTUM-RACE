@@ -23,6 +23,8 @@ export function AudioSettings() {
   const [settings, setSettings] = useState(loadAudioSettings);
   const [cue, setCue] = useState<AudioCue>('race.victory');
   const [error, setError] = useState(false);
+  const [detail, setDetail] = useState('');
+  const report = (error: unknown) => { setError(true); setDetail(error instanceof Error ? error.message : String(error)); };
   const [enabled, setEnabled] = useState(liveAudio.active);
   const [asset, setAsset] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -116,7 +118,7 @@ export function AudioSettings() {
               void liveAudio
                 .enable()
                 .then(() => setEnabled(liveAudio.active))
-                .catch(() => setError(true));
+                .catch(report);
             }
           }}
         >
@@ -144,13 +146,19 @@ export function AudioSettings() {
             className="qr-btn"
             disabled={settings.muted}
             onClick={() => {
-              liveAudio.disable();
-              setEnabled(false);
               setError(false);
-              void audioPreview.play(cue, settings).catch(() => setError(true));
+              setDetail('');
+              void audioPreview.play(cue, settings).catch(report);
             }}
           >
             <Play size={16} /> {t('audio.play')}
+          </button>
+          <button type="button" className="qr-btn" onClick={() => {
+            setError(false);
+            setDetail('');
+            void audioPreview.play('race.victory', { ...structuredClone(DEFAULT_AUDIO_SETTINGS), muted: false, master: 80 }, true, true).catch(report);
+          }} disabled={settings.muted}>
+            <Play size={16} /> Test 440–523 Hz (Web Audio)
           </button>
           <button type="button" className="qr-btn" onClick={() => audioPreview.stop()}>
             <Square size={16} /> {t('audio.stop')}
@@ -182,7 +190,7 @@ export function AudioSettings() {
               void importSound(cue, file)
                 .then(() => soundName(cue))
                 .then(setAsset)
-                .catch(() => setError(true))
+                .catch(report)
                 .finally(() => setBusy(false));
             }}
           />
@@ -197,7 +205,7 @@ export function AudioSettings() {
               setEnabled(false);
               void removeSound(cue)
                 .then(() => setAsset(null))
-                .catch(() => setError(true))
+                .catch(report)
                 .finally(() => setBusy(false));
             }}
           >
@@ -206,7 +214,7 @@ export function AudioSettings() {
         </div>
         {error && (
           <p role="alert" className="mt-3 text-warn">
-            {t('audio.error')}
+            {t('audio.error')} {detail}
           </p>
         )}
       </Panel>
