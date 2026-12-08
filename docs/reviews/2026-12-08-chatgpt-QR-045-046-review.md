@@ -6,6 +6,7 @@ Claude reports 529 passed, 1 skipped. Static targeted inspection only;
 no independent execution, full crypto audit or live provider/Windows test.
 
 ## QR-045
+
 H1 substantially improved strict subset, negative test coverage reported.
 Remaining: policy accuracy fallback of 60 s is a project assumption, not
 a documented provider guarantee; independently substantiate bound before
@@ -32,6 +33,7 @@ independent implementation and legacy verification. Redraw extension
 depends on final protocol. This review does not implement H5.
 
 ## QR-046
+
 T1 ordinary new chronological opening accepted. Legacy equal opensAt
 needs reconciliation/fail-closed before carry when predecessor/successor
 lookup still uses strict timestamp comparison; do not assume ORDER BY
@@ -52,6 +54,7 @@ A4 partial guards acknowledged; chain membership and replacement guards
 still pending.
 
 ## Owner policy clarification (A2)
+
 Owner previously explicitly approved seven days TOTAL from official reveal,
 streamer discretion to advance sequentially under published rules, no
 fixed 3/2/2 or 4/2/1 allocation. See ADR-0016 owner addendum. Do not reopen
