@@ -69,6 +69,27 @@ export function App() {
     liveAudio.reset();
   }, [mode]);
   useEffect(() => () => liveAudio.disable(), []);
+  useEffect(() => {
+    const click = (event: MouseEvent) => {
+      if (!(event.target instanceof Element)) return;
+      const button = event.target.closest('button');
+      if (button && !button.disabled && button.getAttribute('aria-disabled') !== 'true') {
+        liveAudio.interaction('ui.click');
+      }
+    };
+    document.addEventListener('click', click);
+    const unsubscribe = useUi.subscribe((next, prev) => {
+      if (next.route !== prev.route) liveAudio.interaction('ui.navigate');
+      const toast = next.toasts.at(-1);
+      if (toast && !prev.toasts.some((old) => old.id === toast.id)) {
+        liveAudio.interaction(toast.kind === 'ok' ? 'ui.success' : 'ui.error');
+      }
+    });
+    return () => {
+      document.removeEventListener('click', click);
+      unsubscribe();
+    };
+  }, []);
 
   return (
     <div className="relative flex h-full" data-motion={motion}>

@@ -27,6 +27,18 @@ describe('QR-044 audio foundation', () => {
   });
 });
 
+describe('QR-044 interface audio', () => {
+  it('is silent by default and independently adjustable', () => {
+    expect(audioGain(DEFAULT_AUDIO_SETTINGS, 'ui.click', 'obs')).toBe(0);
+    const settings = {
+      ...DEFAULT_AUDIO_SETTINGS,
+      modules: { ...DEFAULT_AUDIO_SETTINGS.modules, ui: 50 },
+    };
+    expect(audioGain(settings, 'ui.click', 'obs')).toBeCloseTo(0.28);
+    expect(audioGain(settings, 'ui.click', 'desktop')).toBe(0);
+  });
+});
+
 describe('QR-044 desktop frame gate', () => {
   it('suppresses initial, duplicate, stale and previous-mode occurrences', () => {
     const gate = new AudioFrameGate();

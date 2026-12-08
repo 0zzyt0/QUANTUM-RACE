@@ -1445,6 +1445,7 @@
     "enabled": "Local audio active",
     "original": "Original synthesized sound",
     "import": "Import MP3, WAV or OGG (max 20 MB, 10 min)",
-    "restoreSound": "Restore original sound"
+    "restoreSound": "Restore original sound",
+    "ui": "Interface (optional; also audible in desktop capture)"
   }
 }

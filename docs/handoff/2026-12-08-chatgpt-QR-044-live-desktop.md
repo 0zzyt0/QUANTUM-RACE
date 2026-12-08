@@ -26,3 +26,11 @@ Custom music buffer sources now loop while their phase is active. Mixer
 changes reset live playback to apply new levels and suppress old events.
 Physical playback and CI still need validation; OBS uses desktop audio capture
 only at this checkpoint, not a dedicated browser audio source.
+
+## Interface audio
+
+Optional UI module (default 0%), click/navigation and actual success/error toast
+cues, rate limited. Uses the same desktop player and mixer, no game action.
+Desktop capture includes these sounds when enabled; disable UI for stream-only
+game audio. Custom one-shots are bounded to ten seconds; music loops are not.
+No dedicated OBS routing or NOVA speech signal implemented in this increment.

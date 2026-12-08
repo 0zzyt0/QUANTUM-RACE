@@ -1445,6 +1445,7 @@
     "enabled": "Audio local activo",
     "original": "Sonido original sintetizado",
     "import": "Importar MP3, WAV u OGG (máx. 20 MB, 10 min)",
-    "restoreSound": "Restaurar sonido original"
+    "restoreSound": "Restaurar sonido original",
+    "ui": "Interfaz (opcional; también audible en captura de escritorio)"
   }
 }

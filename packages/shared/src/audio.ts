@@ -1,5 +1,9 @@
 /** QR-044: presentation-only audio contract. No viewer data or economic commands. */
 export const AUDIO_CUES = [
+  'ui.click',
+  'ui.navigate',
+  'ui.success',
+  'ui.error',
   'race.intro',
   'race.countdown',
   'race.launch',
@@ -37,7 +41,7 @@ export const AUDIO_CUES = [
 ] as const;
 
 export type AudioCue = (typeof AUDIO_CUES)[number];
-export type AudioModule = 'race' | 'coin' | 'giveaway' | 'quiz';
+export type AudioModule = 'race' | 'coin' | 'giveaway' | 'quiz' | 'ui';
 export type AudioBus = 'music' | 'sfx' | 'notification';
 export type AudioRoute = 'desktop' | 'obs';
 
@@ -54,7 +58,7 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   muted: false,
   route: 'obs',
   buses: { music: 45, sfx: 75, notification: 70 },
-  modules: { race: 80, coin: 65, giveaway: 55, quiz: 75 },
+  modules: { race: 80, coin: 65, giveaway: 55, quiz: 75, ui: 0 },
 };
 
 export function cueModule(cue: AudioCue): AudioModule {
@@ -70,7 +74,7 @@ export function cueBus(cue: AudioCue): AudioBus {
   ) {
     return 'music';
   }
-  return cueModule(cue) === 'giveaway' ? 'notification' : 'sfx';
+  return cueModule(cue) === 'giveaway' || cueModule(cue) === 'ui' ? 'notification' : 'sfx';
 }
 
 export function audioGain(settings: AudioSettings, cue: AudioCue, route: AudioRoute): number {

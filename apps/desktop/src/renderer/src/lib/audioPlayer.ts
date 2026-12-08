@@ -168,9 +168,23 @@ class PreviewPlayer {
         envelope.disconnect();
       };
       source.start();
+      if (!source.loop) source.stop(context.currentTime + 10);
       return;
     }
     const notes =
+      cue === 'ui.click'
+        ? [880]
+        : cue === 'ui.navigate'
+          ? [440, 660]
+          : cue === 'ui.error'
+            ? [220, 165]
+            : cue === 'ui.success'
+              ? [523, 659, 784]
+              : cue === 'coin.spin'
+                ? [220, 294, 392, 523, 659]
+                : cue === 'race.impact' || cue === 'quiz.ship_eliminated'
+                  ? [110, 82, 55]
+                  :
       cue === 'coin.tails' || cue === 'quiz.incorrect'
         ? [196, 233, 147]
         : cue === 'race.victory' || cue === 'coin.heads' || cue === 'quiz.podium'
@@ -180,10 +194,11 @@ class PreviewPlayer {
             : [220, 330, 440];
     for (const [i, hz] of notes.entries()) {
       const start = context.currentTime + 0.02 + i * 0.16;
-      const duration = 0.24;
+      const duration = cue.startsWith('ui.') ? 0.09 : 0.24;
       const oscillator = context.createOscillator();
       const envelope = context.createGain();
-      oscillator.type = 'triangle';
+      oscillator.type =
+        cue === 'race.impact' || cue === 'quiz.ship_eliminated' ? 'sawtooth' : 'triangle';
       oscillator.frequency.value = hz;
       envelope.gain.setValueAtTime(0, start);
       envelope.gain.linearRampToValueAtTime(gain * 0.2, start + 0.025);
@@ -213,6 +228,16 @@ class LiveAudio {
   private enabled = false;
   private loopAt = new Map<AudioCue, number>();
   private loopKey = '';
+
+  private lastUiAt = -Infinity;
+
+  interaction(cue: 'ui.click' | 'ui.navigate' | 'ui.success' | 'ui.error'): void {
+    if (!this.enabled || performance.now() - this.lastUiAt < 120) return;
+    this.lastUiAt = performance.now();
+    const settings = { ...loadAudioSettings(), route: 'desktop' as const };
+    if (audioGain(settings, cue, 'desktop') === 0) return;
+    void this.player.play(cue, settings, false).catch(() => undefined);
+  }
 
   get active(): boolean {
     return this.enabled;
