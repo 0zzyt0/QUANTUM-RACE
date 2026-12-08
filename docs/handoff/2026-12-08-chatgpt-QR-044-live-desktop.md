@@ -34,3 +34,14 @@ cues, rate limited. Uses the same desktop player and mixer, no game action.
 Desktop capture includes these sounds when enabled; disable UI for stream-only
 game audio. Custom one-shots are bounded to ten seconds; music loops are not.
 No dedicated OBS routing or NOVA speech signal implemented in this increment.
+
+## NOVA ducking and OBS capture
+
+Audio frames request nonblocking, generation-fenced status sampling from the
+existing authenticated NOVA bridge. Only a fresh positive speaking observation
+reduces the music bus to 25%, with a smooth gain change. Unknown/offline or
+stale observations restore the normal level. Sampling is approximate, not
+sample-accurate voice detection. SFX and notifications are unaffected. The
+preference is independently configurable. OBS can use Windows application
+audio capture or desktop capture (not both); visual sources remain silent.
+Dedicated browser audio output still pending. No physical test or CI claim.

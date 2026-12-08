@@ -92,6 +92,15 @@ export function AudioSettings() {
             />
             {t('audio.mute')}
           </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={settings.duckNova}
+              onChange={(e) => setSettings((s) => ({ ...s, duckNova: e.target.checked }))}
+            />
+            {t('audio.duckNova')}
+          </label>
+          <p className="text-[12px] text-ink-dim">{t('audio.captureHelp')}</p>
         </div>
       </Panel>
       <Panel title={t('audio.title')}>

@@ -48,6 +48,7 @@ export type AudioRoute = 'desktop' | 'obs';
 export interface AudioSettings {
   master: number;
   muted: boolean;
+  duckNova: boolean;
   route: AudioRoute;
   buses: Record<AudioBus, number>;
   modules: Record<AudioModule, number>;
@@ -56,6 +57,7 @@ export interface AudioSettings {
 export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   master: 80,
   muted: false,
+  duckNova: true,
   route: 'obs',
   buses: { music: 45, sfx: 75, notification: 70 },
   modules: { race: 80, coin: 65, giveaway: 55, quiz: 75, ui: 0 },
@@ -137,6 +139,7 @@ export interface AudioFrame {
   now: number;
   events: AudioEvent[];
   loops: AudioCue[];
+  novaSpeaking?: boolean;
 }
 
 export function isMusicLoop(cue: AudioCue): boolean {
@@ -184,4 +187,9 @@ export class AudioFrameGate {
     }
     return accepted;
   }
+}
+
+/** Only a fresh, positive bridge observation reduces music volume. */
+export function musicDucking(settings: AudioSettings, speaking: boolean): number {
+  return settings.duckNova && speaking ? 0.25 : 1;
 }

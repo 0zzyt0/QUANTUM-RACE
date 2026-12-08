@@ -90,6 +90,11 @@ export class NovaRuntime {
   private unsubscribe: (() => void) | null = null;
   private tickTimer: NodeJS.Timeout | null = null;
   private pollTimer: NodeJS.Timeout | null = null;
+  private speechEpoch = 0;
+  private speechPending = false;
+  private speechNextAt = 0;
+  private speechObservedAt = -Infinity;
+  private speechActive = false;
 
   constructor(
     private readonly dataDir: string,
@@ -215,7 +220,42 @@ export class NovaRuntime {
     void this.commentator.poll();
   }
 
+  private resetSpeech(): void {
+    this.speechEpoch++;
+    this.speechPending = false;
+    this.speechNextAt = 0;
+    this.speechObservedAt = -Infinity;
+    this.speechActive = false;
+  }
+
+  /** Nonblocking, bounded status sampling on demand by the audio consumer. */
+  audioSpeaking(): boolean {
+    const now = performance.now();
+    if (!this.file.settings.enabled) return false;
+    if (!this.speechPending && now >= this.speechNextAt) {
+      this.speechNextAt = now + 750;
+      const client = this.makeClient();
+      if (client) {
+        this.speechPending = true;
+        const epoch = this.speechEpoch;
+        void client.status().then((status) => {
+          if (epoch !== this.speechEpoch) return;
+          this.speechActive = status.ok && status.speaking === true;
+          this.speechObservedAt = now;
+        }).catch(() => {
+          if (epoch === this.speechEpoch) this.speechActive = false;
+        }).finally(() => {
+          if (epoch === this.speechEpoch) this.speechPending = false;
+        });
+      } else {
+        this.speechActive = false;
+      }
+    }
+    return this.speechActive && now - this.speechObservedAt <= 2500;
+  }
+
   stop(): void {
+    this.resetSpeech();
     this.unsubscribe?.();
     this.unsubscribe = null;
     if (this.tickTimer) clearInterval(this.tickTimer);
@@ -239,6 +279,7 @@ export class NovaRuntime {
     const next = { ...this.file, settings: structuredClone(settings) };
     this.persist(next);
     this.file = next;
+    this.resetSpeech();
     this.commentator.updateSettings(this.file.settings);
     if (portChanged) this.commentator.setClient(this.makeClient());
     await this.commentator.poll();
@@ -251,6 +292,7 @@ export class NovaRuntime {
     const next = { ...this.file, key: sealed };
     this.persist(next); // throws before anything changes in memory
     this.file = next;
+    this.resetSpeech();
     this.sessionKey = sealed ? null : key;
     this.keyUsable = sealed !== null;
     this.keyIssue = null;
@@ -263,6 +305,7 @@ export class NovaRuntime {
     const next = { ...this.file, key: null };
     this.persist(next);
     this.file = next;
+    this.resetSpeech();
     this.sessionKey = null;
     this.keyUsable = false;
     this.keyIssue = null;

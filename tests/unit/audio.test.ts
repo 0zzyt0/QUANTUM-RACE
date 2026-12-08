@@ -4,6 +4,7 @@ import {
   AudioFrameGate,
   audioGain,
   DEFAULT_AUDIO_SETTINGS,
+  musicDucking,
 } from '@quantum-race/shared';
 
 describe('QR-044 audio foundation', () => {
@@ -48,5 +49,13 @@ describe('QR-044 desktop frame gate', () => {
     expect(gate.accept({ epoch: 1, now: 1101, events: [event], loops: [] })).toEqual([]);
     expect(gate.accept({ epoch: 2, now: 1200, events: [event], loops: [] })).toEqual([]);
     expect(gate.accept({ epoch: 2, now: 1201, events: [event], loops: [] })).toEqual([]);
+  });
+});
+
+describe('QR-044 NOVA ducking', () => {
+  it('only reduces music for a positive speech state and enabled preference', () => {
+    expect(musicDucking(DEFAULT_AUDIO_SETTINGS, true)).toBe(0.25);
+    expect(musicDucking(DEFAULT_AUDIO_SETTINGS, false)).toBe(1);
+    expect(musicDucking({ ...DEFAULT_AUDIO_SETTINGS, duckNova: false }, true)).toBe(1);
   });
 });

@@ -1446,6 +1446,8 @@
     "original": "Original synthesized sound",
     "import": "Import MP3, WAV or OGG (max 20 MB, 10 min)",
     "restoreSound": "Restore original sound",
-    "ui": "Interface (optional; also audible in desktop capture)"
+    "ui": "Interface (optional; also audible in desktop capture)",
+    "duckNova": "Reduce music to 25% while NOVA AI speaks",
+    "captureHelp": "OBS: use Windows application audio capture for QUANTUM PLAY, or desktop audio, not both. Visual sources are silent."
   }
 }

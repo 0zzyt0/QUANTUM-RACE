@@ -527,7 +527,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
     const now = appNow();
     const q = current ? quiz.currentQuiz(current.db, now) : null;
     const race = overlayRuntime?.hub.current;
-    return audioFeed.sample(
+    const frame = audioFeed.sample(
       overlayRuntime?.coin.current() ?? null,
       overlayRuntime?.banner.current() ?? null,
       race?.id ?? null,
@@ -540,6 +540,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
           : [],
       now,
     );
+    return { ...frame, novaSpeaking: novaRuntime?.audioSpeaking() ?? false };
   },
   'app.info': () => ({
     version: app.getVersion(),

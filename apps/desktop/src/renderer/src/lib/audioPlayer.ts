@@ -4,6 +4,7 @@ import {
   type AudioFrame,
   audioGain,
   cueBus,
+  musicDucking,
   DEFAULT_AUDIO_SETTINGS,
   type AudioCue,
   type AudioSettings,
@@ -91,6 +92,7 @@ export function loadAudioSettings(): AudioSettings {
     if (!raw) return d;
     d.master = clamp(raw.master, d.master);
     d.muted = raw.muted === true;
+    d.duckNova = raw.duckNova !== false;
     if (raw.route === 'desktop' || raw.route === 'obs') d.route = raw.route;
     for (const k of Object.keys(d.buses) as Array<keyof AudioSettings['buses']>) {
       d.buses[k] = clamp(raw.buses?.[k], d.buses[k]);
@@ -114,8 +116,28 @@ export function saveAudioSettings(settings: AudioSettings): void {
  */
 class PreviewPlayer {
   private context: AudioContext | null = null;
+  private music: GainNode | null = null;
+  private duck = 1;
   private active = new Set<AudioScheduledSourceNode>();
   private generation = 0;
+
+  private destination(context: AudioContext, cue: AudioCue): AudioNode {
+    if (cueBus(cue) !== 'music') return context.destination;
+    if (!this.music) {
+      this.music = context.createGain();
+      this.music.gain.value = this.duck;
+      this.music.connect(context.destination);
+    }
+    return this.music;
+  }
+
+  setDuck(value: number): void {
+    if (this.duck === value) return;
+    this.duck = value;
+    if (this.music && this.context) {
+      this.music.gain.setTargetAtTime(value, this.context.currentTime, 0.12);
+    }
+  }
 
   async unlock(): Promise<void> {
     const context = (this.context ??= new AudioContext());
@@ -160,7 +182,7 @@ class PreviewPlayer {
       source.loop = !replace && cueBus(cue) === 'music';
       envelope.gain.value = gain * 0.6;
       source.connect(envelope);
-      envelope.connect(context.destination);
+      envelope.connect(this.destination(context, cue));
       this.active.add(source);
       source.onended = () => {
         this.active.delete(source);
@@ -203,7 +225,7 @@ class PreviewPlayer {
       envelope.gain.linearRampToValueAtTime(gain * 0.2, start + 0.025);
       envelope.gain.linearRampToValueAtTime(0, start + duration);
       oscillator.connect(envelope);
-      envelope.connect(context.destination);
+      envelope.connect(this.destination(context, cue));
       this.active.add(oscillator);
       oscillator.onended = () => {
         this.active.delete(oscillator);
@@ -253,6 +275,7 @@ class LiveAudio {
 
   reset(): void {
     this.player.stop();
+    this.player.setDuck(1);
     this.gate.reset();
     this.loopAt.clear();
     this.loopKey = '';
@@ -272,6 +295,7 @@ class LiveAudio {
       const frame = await api<AudioFrame>('audio.frame');
       if (!this.enabled || generation !== this.generation) return;
       const settings = { ...loadAudioSettings(), route: 'desktop' as const };
+      this.player.setDuck(musicDucking(settings, frame.novaSpeaking === true));
       const events = this.gate.accept(frame);
       const loopKey = [...frame.loops].sort().join(',');
       if (loopKey !== this.loopKey) {
