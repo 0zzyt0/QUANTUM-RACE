@@ -15,7 +15,9 @@ const clamp = (value: unknown, fallback: number): number =>
 export function loadAudioSettings(): AudioSettings {
   const d = structuredClone(DEFAULT_AUDIO_SETTINGS);
   try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE) ?? 'null') as Partial<AudioSettings> | null;
+    const raw = JSON.parse(
+      localStorage.getItem(STORAGE) ?? 'null',
+    ) as Partial<AudioSettings> | null;
     if (!raw) return d;
     d.master = clamp(raw.master, d.master);
     d.muted = raw.muted === true;

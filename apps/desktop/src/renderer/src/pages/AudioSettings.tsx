@@ -107,7 +107,11 @@ export function AudioSettings() {
             <RotateCcw size={16} /> {t('audio.reset')}
           </button>
         </div>
-        {error && <p role="alert" className="mt-3 text-warn">{t('audio.error')}</p>}
+        {error && (
+          <p role="alert" className="mt-3 text-warn">
+            {t('audio.error')}
+          </p>
+        )}
       </Panel>
     </div>
   );
