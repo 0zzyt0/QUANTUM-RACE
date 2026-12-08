@@ -1,0 +1,1685 @@
+import { COIN_RESULT_MS, COIN_SPIN_MS } from '@quantum-race/overlay-server';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  nativeImage,
+  safeStorage,
+  session,
+  shell,
+  type IpcMainInvokeEvent,
+} from 'electron';
+import { removeLegacyPublicDrawsFiles } from './legacy-cleanup.js';
+import {
+  getChatPublications,
+  listCancellations,
+  type SeedVault,
+} from '@quantum-race/giveaway-engine';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, statSync } from 'node:fs';
+import { createHash, randomInt } from 'node:crypto';
+import { ZodError } from 'zod';
+import {
+  BANNER_IMAGE_ID_RE,
+  DomainError,
+  formatZonedLocal,
+  isDomainError,
+  parseZonedLocal,
+  zonedTimeToUtc,
+  type DataEnvironment,
+} from '@quantum-race/shared';
+import {
+  openDatabase,
+  getActiveConfig,
+  getLatestConfig,
+  getEarningControls,
+  setEarningControl,
+  type Db,
+  verifyAuditChain,
+  assertDemo,
+  type OpenedDatabase,
+} from '@quantum-race/database';
+import { upsertViewer } from '@quantum-race/quantum-economy';
+import { getOpenSeason } from '@quantum-race/ticket-engine';
+
+/** Actor recorded for owner actions taken from the panel. */
+const ADMIN = 'owner';
+import es from '../../../../locales/es.json';
+import en from '../../../../locales/en.json';
+import {
+  IPC_CHANNEL,
+  ipcRequests,
+  type IpcMethod,
+  type IpcResult,
+  type NovaSettingsDto,
+  type SimpleGiveawayDto,
+} from '../shared/ipc.js';
+import * as simple from './simple-giveaway.js';
+import { ImageRejected, MAX_IMAGE_BYTES, STORED_MAX_WIDTH, inspectImage } from './banner-image.js';
+import {
+  PLANNED_CONFIRMATION,
+  SENSITIVE_METHODS,
+  SerialQueue,
+  isTrustedSender,
+  type ExpectedRenderer,
+} from './ipc-security.js';
+import * as svc from './services.js';
+import { OverlayRuntime } from './overlay.js';
+import { NovaRuntime } from './nova.js';
+import { TwitchRuntime } from './twitch.js';
+import { TwitchEventFeed } from './twitch-feed.js';
+import { processTwitchNotice } from './twitch-events.js';
+import { ChatBot } from './chatbot.js';
+import { handleChatCommand, handleQuizAnswer } from './chat.js';
+import { PresenceTracker, awardPresenceBucket } from './presence.js';
+import { appNow } from './clock.js';
+import { AudioFeed } from './audio.js';
+const audioFeed = new AudioFeed();
+import * as subs from './sub-rewards.js';
+import * as quiz from './quiz.js';
+import type { CoinDto } from '../shared/ipc.js';
+import {
+  coinInfo,
+  coinOverlayInput,
+  openCoin,
+  demoCoinVotes,
+  cancelCoin,
+  tickCoin,
+} from './coin.js';
+import { getStreamLive, type Role } from '@quantum-race/twitch-sdk';
+import type { TwitchConfigDto } from '../shared/ipc.js';
+
+// ---------------------------------------------------------------------------
+// Data location & mode (production vs isolated demo database)
+// ---------------------------------------------------------------------------
+
+const dataDir = process.env.QR_DATA_DIR || join(app.getPath('userData'), 'data');
+const modeFile = join(dataDir, 'mode.json');
+const twitch = new TwitchRuntime(dataDir);
+// Review J4: leftovers of the withdrawn QR-045 publisher (no token was ever created).
+removeLegacyPublicDrawsFiles(dataDir);
+/** Review K1: the pinned broadcaster channel right now (null when not connected). */
+const broadcasterChannel = (): string | null =>
+  twitch.eventsContext('broadcaster')?.channelId ?? null;
+// Live Twitch events (QR-036): real database only, each event applied through
+// the same serial queue as IPC, with a durable receipt.
+/** Identity of a role's connection: account + channel (QR-036 review E3). */
+const contextKey = (role: 'broadcaster' | 'bot') => {
+  const c = twitch.eventsContext(role);
+  // The authorization generation (QR-042 review O3, coordinates T2): signing in
+  // again, even with the same account, is a new scope.
+  // The bot also depends on the broadcaster sign-in (channel): both generations (T2).
+  return c
+    ? `${c.clientId}:${c.channelId}:${c.userId}#${twitch.generation(role)}#${twitch.generation('broadcaster')}`
+    : null;
+};
+
+/**
+ * Fence for work that crosses the serial queue (review E3): captured when the
+ * event ARRIVES, re-checked inside the queue right before writing. The same
+ * open database instance (a switch to demo and back opens a new one), still
+ * the real database, and the same account/channel.
+ */
+function fence(role: 'broadcaster' | 'bot', extra: () => boolean = () => true) {
+  const dbAt = current;
+  const key = contextKey(role);
+  return () =>
+    !!dbAt &&
+    current === dbAt &&
+    dbAt.environment === 'production' &&
+    key !== null &&
+    contextKey(role) === key &&
+    extra();
+}
+
+/** A distinct number per opened database instance (a mode round-trip opens a new one). */
+/** Review R4: a race reveal that could not be recorded (shown to the owner). */
+let revealError: { drawId: string; at: number } | null = null;
+const dbIds = new WeakMap<object, number>();
+let nextDbId = 1;
+/**
+ * Scope of work for a role (reviews B3, P1): the open REAL database instance
+ * plus the role's account/channel. Null outside production or disconnected.
+ */
+function scopeOf(role: 'broadcaster' | 'bot'): string | null {
+  const c = current;
+  const key = contextKey(role);
+  if (!c || c.environment !== 'production' || !key) return null;
+  let id = dbIds.get(c);
+  if (id === undefined) dbIds.set(c, (id = nextDbId++));
+  return `${id}|${key}`;
+}
+
+const twitchFeed = new TwitchEventFeed({
+  context: () => twitch.eventsContext('broadcaster'),
+  production: () => current?.environment === 'production',
+  apply: (notice, stillCurrent) => {
+    const ok = fence('broadcaster', stillCurrent);
+    return queue.run(() =>
+      ok() ? processTwitchNotice(db(), notice, Date.now()) : ('not_production' as const),
+    );
+  },
+  live: (c) => getStreamLive(c.clientId, c.token(), c.channelId),
+});
+// Chat bot (QR-012): its own EventSub connection with the bot account.
+const chatBot = new ChatBot({
+  context: () => twitch.eventsContext('bot'),
+  production: () => current?.environment === 'production',
+  scope: () => scopeOf('bot'),
+  handle: (input, stillCurrent) => {
+    const ok = fence('bot', stillCurrent);
+    const appAt = appNow(); // arrival on the app clock (quiz, re-review L2)
+    return queue.run(() => (ok() ? handleChatCommand(db(), { ...input, appAt }, tr) : null));
+  },
+  quizAnswer: (input, stillCurrent) => {
+    const ok = fence('bot', stillCurrent);
+    const appAt = appNow();
+    return queue.run(() => {
+      if (!ok()) return null;
+      handleQuizAnswer(db(), { ...input, appAt });
+      pushQuizOverlay();
+      return null;
+    });
+  },
+});
+const botFeed = new TwitchEventFeed({
+  role: 'bot',
+  context: () => twitch.eventsContext('bot'),
+  production: () => current?.environment === 'production',
+  apply: (notice, stillCurrent) => chatBot.onNotice(notice, stillCurrent),
+});
+// Estimated presence (QR-013): chat snapshots at interval boundaries while live.
+const presence = new PresenceTracker({
+  context: () => twitch.eventsContext('broadcaster'),
+  botUserId: () => twitch.eventsContext('bot')?.userId ?? null,
+  production: () => current?.environment === 'production',
+  scope: () => scopeOf('broadcaster'),
+  intervalMinutes: () =>
+    current ? getActiveConfig(current.db, Date.now()).presence.intervalMinutes : 5,
+  award: (input, stillCurrent) => {
+    const ok = fence('broadcaster', stillCurrent);
+    return queue.run(() =>
+      ok() ? awardPresenceBucket(db(), input) : { rewarded: 0, duplicates: 0 },
+    );
+  },
+});
+twitch.attachEvents(() => ({
+  ...twitchFeed.info(),
+  chat: botFeed.info().state,
+  presence: presence.info(),
+}));
+
+/** Chat text for a Heads or Tails round (QR-034), in the app language. */
+function coinAnnouncement(round: CoinDto, phase: 'open' | 'end'): string {
+  const kind = tr(`earning.${round.kind}`);
+  if (phase === 'open') {
+    return tr('chat.coinOpen', {
+      amount: round.amount,
+      kind,
+      seconds: Math.max(0, Math.round((round.closesAt - Date.now()) / 1000)),
+    });
+  }
+  if (round.state === 'cancelled') return tr('chat.coinCancelled');
+  if (!round.winner) return tr('chat.coinTie', { heads: round.heads, tails: round.tails });
+  return tr('chat.coinWin', {
+    side: tr(round.winner === 'heads' ? 'chat.coinHeads' : 'chat.coinTails'),
+    heads: round.heads,
+    tails: round.tails,
+    count: round.awarded,
+    amount: round.amount,
+    kind,
+  });
+}
+const dbFile = (mode: DataEnvironment) =>
+  join(dataDir, mode === 'demo' ? 'quantum-race.demo.sqlite' : 'quantum-race.sqlite');
+
+function readMode(): DataEnvironment {
+  if (process.env.QR_DEMO_MODE === 'true') return 'demo';
+  try {
+    const m = JSON.parse(readFileSync(modeFile, 'utf8')) as { mode?: string };
+    return m.mode === 'demo' ? 'demo' : 'production';
+  } catch {
+    return 'production';
+  }
+}
+
+let current: OpenedDatabase | null = null;
+let overlayRuntime: OverlayRuntime | null = null;
+
+function overlay(): OverlayRuntime {
+  if (!overlayRuntime) throw new Error('overlay runtime not started');
+  return overlayRuntime;
+}
+let novaRuntime: NovaRuntime | null = null;
+
+function nova(): NovaRuntime {
+  if (!novaRuntime) throw new Error('nova runtime not started');
+  return novaRuntime;
+}
+let mainWindow: BrowserWindow | null = null;
+let lang: 'es' | 'en' = 'es';
+
+async function openMode(mode: DataEnvironment): Promise<void> {
+  audioFeed.reset();
+  // A race loaded from one database must never keep playing over the other.
+  overlayRuntime?.hub.unload();
+  // Nothing queued or sampled for the old database may reach the new one.
+  chatBot.reset();
+  presence.reset();
+  coinChatPending = null;
+  overlayRuntime?.coin.update(null);
+  overlayRuntime?.banner.update(null);
+  overlayRuntime?.quiz.update(null);
+  autopilotReport = null;
+  current?.close();
+  current = null;
+  mkdirSync(dataDir, { recursive: true });
+  current = await openDatabase({
+    filename: dbFile(mode),
+    environment: mode,
+    backupDir: join(dataDir, 'backups'),
+  });
+  writeFileSync(modeFile, JSON.stringify({ mode }));
+  // QR-027 re-review L2: a question left open across a restart or mode switch
+  // is voided (audited) — its answer window cannot be trusted any more.
+  quizResultsIntent = null;
+  pendingQuizReward = null;
+  try {
+    quiz.voidOpenQuestionAfterRestart(current.db, appNow());
+  } catch {
+    console.error('[quiz] could not void the open question after start');
+  }
+  pushQuizOverlay();
+}
+
+function db() {
+  if (!current) throw new Error('database not open');
+  return current.db;
+}
+
+/**
+ * Draw seeds are sealed with the OS credential store (Windows DPAPI via Electron
+ * safeStorage). Production refuses to commit if encryption is unavailable; the
+ * isolated demo database may fall back to an explicitly labelled plain encoding.
+ */
+const vault: SeedVault = {
+  seal(seed) {
+    if (safeStorage.isEncryptionAvailable())
+      return `ss1:${safeStorage.encryptString(seed.toString('hex')).toString('base64')}`;
+    if (current?.environment === 'demo') return `demo-plain:${seed.toString('hex')}`;
+    throw new DomainError(
+      'INTEGRITY_ERROR',
+      'OS encryption is unavailable: cannot protect the draw seed',
+    );
+  },
+  unseal(sealed) {
+    if (sealed.startsWith('ss1:'))
+      return Buffer.from(safeStorage.decryptString(Buffer.from(sealed.slice(4), 'base64')), 'hex');
+    if (sealed.startsWith('demo-plain:') && current?.environment === 'demo')
+      return Buffer.from(sealed.slice(11), 'hex');
+    throw new DomainError('INTEGRITY_ERROR', 'cannot unseal the draw seed');
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Native confirmation for privilege-sensitive mutations (QR-025)
+// ---------------------------------------------------------------------------
+
+function tr(key: string, vars: Record<string, string | number> = {}): string {
+  let node: unknown = lang === 'en' ? en : es;
+  for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
+  let text = typeof node === 'string' ? node : key;
+  for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{{${k}}}`, String(v));
+  return text;
+}
+
+/** A string in the NOVA voice language (which may differ from the app language). */
+function novaTr(voice: 'es' | 'en', key: string): string {
+  const prev = lang;
+  lang = voice;
+  try {
+    return tr(key);
+  } finally {
+    lang = prev;
+  }
+}
+
+function confirmationText(method: IpcMethod, p: Record<string, unknown>): string {
+  switch (method) {
+    case 'earning.set':
+      return tr('earning.confirm', {
+        kind: tr(`earning.${String(p.kind)}`),
+        state: tr(p.enabled ? 'earning.on' : 'earning.off'),
+      });
+    case 'coin.open':
+      return tr('coin.confirm', {
+        amount: Number(p.amount),
+        kind: tr(`earning.${String(p.kind)}`),
+      });
+    case 'coin.cancel':
+      return tr('coin.cancelConfirm');
+    case 'twitch.configure':
+      return tr('twitch.confirmConfig', {
+        clientId: String(p.clientId),
+        bot: String(p.botLogin),
+      });
+    case 'twitch.start':
+    case 'twitch.disconnect':
+      return tr(`twitch.confirm.${method === 'twitch.start' ? 'start' : 'disconnect'}`, {
+        role: tr(`twitch.role.${String(p.role)}`),
+      });
+    case 'twitch.reset':
+      return tr('twitch.confirm.reset');
+    case 'app.setMode':
+      return tr('confirm.setMode', {
+        mode: tr(`status.mode.${p.mode === 'demo' ? 'demo' : 'production'}`),
+      });
+    case 'season.open':
+      return tr('confirm.seasonOpen');
+    case 'season.lock':
+      return tr('confirm.seasonLock');
+    case 'season.cancel':
+      return tr('confirm.seasonCancel', { reason: String(p.reason) });
+    case 'qp.adjust':
+      return tr('confirm.qpAdjust', {
+        amount: Number(p.amount),
+        kind: String(p.kind),
+        userId: Number(p.userId),
+        reason: String(p.reason),
+      });
+    case 'tickets.adjust':
+      return tr('confirm.ticketsAdjust', {
+        amount: Number(p.amount),
+        userId: Number(p.userId),
+        reason: String(p.reason),
+      });
+    case 'demo.reset':
+      return tr('confirm.demoReset');
+    case 'overlay.rotateToken':
+      return tr('confirm.overlayRotate');
+    case 'demo.quickSeason':
+      return tr('confirm.demoQuickSeason');
+    case 'giveaway.precommit':
+      return tr('confirm.giveawayPrecommit');
+    case 'giveaway.confirmPublications':
+      return tr('confirm.giveawayPublications', {
+        manifest: String(p.manifestUrl),
+        snapshot: String(p.snapshotUrl),
+      });
+    case 'giveaway.finalize':
+      return tr('confirm.giveawayFinalize');
+    case 'giveaway.revealWinner':
+      return tr('confirm.giveawayRevealWinner');
+    case 'giveaway.prize': {
+      // Name the person whose turn it is, so the owner confirms the right one.
+      const claim = current ? svc.giveawayStatus(db(), Date.now(), Number(p.seasonId)).prize : null;
+      const who = claim?.candidates[claim.currentRank - 1]?.name ?? '?';
+      return tr(`confirm.giveawayPrize.${String(p.action)}`, { name: who });
+    }
+    case 'giveaway.cancelForFailure':
+      return tr('confirm.giveawayCancelFailure', { note: String(p.note) });
+    case 'giveaway.openSimple': {
+      const tz = getActiveConfig(db(), Date.now()).timezone;
+      const now = Date.now();
+      const opening = p.openingLocal ? parseLocal(String(p.openingLocal), 'opening', tz) : now;
+      const cutoff = parseLocal(String(p.cutoffLocal), 'cutoff', tz);
+      const draw = parseLocal(String(p.drawLocal), 'draw', tz);
+      simple.validateDates(now, opening <= now + 60_000 ? now : opening, cutoff, draw);
+      const prize = p.prize as { name: string };
+      return tr('confirm.giveawayOpenSimple', {
+        name: String(p.name),
+        prize: prize.name,
+        opening: opening <= now + 60_000 ? tr('giveawaySimple.now') : formatWhen(opening, tz),
+        cutoff: formatWhen(cutoff, tz),
+        draw: formatWhen(draw, tz),
+        mode: tr(`status.mode.${current?.environment === 'demo' ? 'demo' : 'production'}`),
+      });
+    }
+    case 'giveaway.closeEntries': {
+      const r = simple.roster(db(), Number(p.seasonId), Date.now());
+      return tr('confirm.giveawayCloseEntries', {
+        count: r.participants,
+        tickets: r.totalDrawTickets,
+      });
+    }
+    case 'giveaway.launch':
+      return tr('confirm.giveawayLaunch');
+    case 'quiz.reward': {
+      // Re-review L1: the dialog names the EXACT session that will be rewarded.
+      const e = quiz.rewardExpectation(db(), String(p.id), appNow());
+      pendingQuizReward = e;
+      return tr('quiz.confirmReward', {
+        first: e.podium[0]?.name ?? '—',
+        second: e.podium[1]?.name ?? '—',
+        third: e.podium[2]?.name ?? '—',
+        a: e.tickets.first,
+        b: e.tickets.second,
+        c: e.tickets.third,
+      });
+    }
+    case 'quiz.abandon':
+      return tr('quiz.confirmAbandon', { reason: String(p.reason) });
+    case 'quiz.confirmResults': {
+      const prev = quizResultsIntent?.preview;
+      return tr('quiz.confirmImport', {
+        quizId: prev?.quizId ?? '—',
+        rows: (prev?.rows ?? [])
+          .filter((r) => r.position <= 3)
+          .map((r) => `${r.position}. ${r.username} (+${r.tickets})`)
+          .join(' · '),
+      });
+    }
+    default:
+      return tr('confirm.title');
+  }
+}
+
+async function confirmInMain(method: IpcMethod, payload: Record<string, unknown>): Promise<void> {
+  await confirmMessage(confirmationText(method, payload));
+}
+
+const MAX_LISTED_CHANGES = 15;
+
+/** Native before → after confirmation for reward rules, built from the main-process plan. */
+async function confirmRules(plan: svc.RulesChangePlan): Promise<void> {
+  const lines = [tr('confirm.rules.header', { version: plan.baseVersion + 1 }), ''];
+  for (const c of plan.changes.slice(0, MAX_LISTED_CHANGES)) {
+    lines.push(`• ${c.path}: ${c.before} → ${c.after}`);
+  }
+  if (plan.changes.length > MAX_LISTED_CHANGES) {
+    lines.push(tr('confirm.rules.more', { count: plan.changes.length - MAX_LISTED_CHANGES }));
+  }
+  if (plan.affectsOdds) {
+    lines.push(
+      '',
+      plan.openSeason
+        ? tr('confirm.rules.odds', { season: plan.openSeason.name })
+        : tr('confirm.rules.oddsNoSeason'),
+    );
+  }
+  if (plan.enablesPaidAdvantage) lines.push('', tr('confirm.rules.paid'));
+  await confirmMessage(lines.join('\n'));
+}
+
+async function confirmMessage(message: string): Promise<void> {
+  if (!mainWindow) throw new DomainError('INVALID_ARGUMENT', 'no window');
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    type: 'warning',
+    title: tr('confirm.title'),
+    message,
+    buttons: [tr('confirm.cancel'), tr('confirm.ok')],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  });
+  if (response !== 1) throw new DomainError('CANCELLED', 'cancelled by the owner');
+}
+
+// ---------------------------------------------------------------------------
+// IPC: single validated, authorized and serialized entry point
+// ---------------------------------------------------------------------------
+
+type Handler = (payload: never) => unknown | Promise<unknown>;
+
+const handlers: { [M in IpcMethod]: Handler } = {
+  'audio.frame': () => {
+    const now = appNow();
+    const q = current ? quiz.currentQuiz(current.db, now) : null;
+    const race = overlayRuntime?.hub.current;
+    const frame = audioFeed.sample(
+      overlayRuntime?.coin.current() ?? null,
+      overlayRuntime?.banner.current() ?? null,
+      race?.id ?? null,
+      race?.status === 'playing',
+      q ? quiz.quizAudioEvents(q, now) : [],
+      q?.session.status === 'lobby'
+        ? ['quiz.welcome']
+        : q?.game.phase === 'QUESTION'
+          ? ['quiz.question']
+          : [],
+      now,
+    );
+    return { ...frame, novaSpeaking: novaRuntime?.audioSpeaking() ?? false };
+  },
+  'app.info': () => ({
+    version: app.getVersion(),
+    mode: current?.environment ?? 'production',
+    platform: process.platform,
+    electron: process.versions.electron,
+  }),
+  'app.setMode': async (p: { mode: DataEnvironment }) => {
+    await openMode(p.mode);
+    return { mode: p.mode };
+  },
+  'app.setLanguage': (p: { lang: 'es' | 'en' }) => {
+    lang = p.lang;
+    return { lang };
+  },
+  'dashboard.get': () => svc.getDashboard(db(), Date.now()),
+  'earning.get': () => getEarningControls(db()),
+  'earning.set': (p: { kind: 'qp' | 'tickets'; enabled: boolean }) =>
+    db().transaction((tx) => {
+      const t = tx as unknown as Db;
+      const at = Date.now();
+      const next = setEarningControl(t, p.kind, p.enabled, 'owner', at);
+      if (!p.enabled && current?.environment === 'demo') {
+        const round = coinInfo(t);
+        if (round?.state === 'open' && round.kind === p.kind) cancelCoin(t, round.id, at, 'paused');
+      }
+      return next;
+    }),
+  'coin.info': () => coinInfo(db()),
+  'coin.open': (p: { kind: 'qp' | 'tickets'; amount: number; seconds: number }) => {
+    // Coin clock review: also on the monotonic clock (a forward PC-clock jump
+    // cannot cut the previous presentation short).
+    if (appNow() < coinPresentingUntil) {
+      throw new DomainError('COIN_PRESENTING', 'previous coin presentation still on screen');
+    }
+    // Coin economic clock (QR-051 review): the round runs on the app's monotonic
+    // clock, so a PC-clock jump during voting neither shortens nor stretches it.
+    const round = openCoin(db(), p.kind, p.amount, p.seconds, appNow());
+    chatBot.announce(coinAnnouncement(round, 'open'));
+    pushCoinOverlay();
+    return round;
+  },
+  'coin.demoVotes': (p: { id: string; heads: number; tails: number }) => {
+    const round = demoCoinVotes(db(), p.id, p.heads, p.tails, appNow());
+    pushCoinOverlay();
+    return round;
+  },
+  'coin.cancel': (p: { id: string }) => {
+    const round = cancelCoin(db(), p.id, appNow());
+    markCoinEnded(round);
+    chatBot.announce(coinAnnouncement(round, 'end'));
+    pushCoinOverlay();
+    return round;
+  },
+  // ---- QR-027 / QR-028: STAR CITIZEN QUIZ! ----
+  'quiz.state': () => quizState(),
+  'quiz.importBank': async () => {
+    const opts: Electron.OpenDialogOptions = {
+      title: tr('quiz.bankDialog'),
+      properties: ['openFile'],
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    };
+    const res = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, opts)
+      : await dialog.showOpenDialog(opts);
+    if (res.canceled || !res.filePaths[0]) return { cancelled: true as const };
+    const path = res.filePaths[0];
+    if (statSync(path).size > 5 * 1024 * 1024) {
+      throw new DomainError('INVALID_ARGUMENT', 'the bank file is too large');
+    }
+    let raw: unknown;
+    try {
+      raw = JSON.parse(readFileSync(path, 'utf8'));
+    } catch {
+      throw new DomainError('INVALID_ARGUMENT', 'the file is not valid JSON');
+    }
+    return { cancelled: false as const, result: quiz.importQuizBank(db(), raw, ADMIN, appNow()) };
+  },
+  'quiz.create': () => {
+    const q = quiz.createQuiz(db(), ADMIN, appNow());
+    chatBot.announce(tr('quiz.chatOpen'));
+    pushQuizOverlay();
+    return quiz.quizView(q);
+  },
+  'quiz.next': (p: { id: string }) => {
+    const q = quiz.nextQuestion(db(), p.id, ADMIN, appNow());
+    pushQuizOverlay();
+    return quiz.quizView(q);
+  },
+  'quiz.close': (p: { id: string }) => {
+    quiz.closeQuizQuestion(db(), p.id, ADMIN, appNow());
+    pushQuizOverlay();
+    return quizState();
+  },
+  'quiz.void': (p: { id: string; reason: string }) => {
+    quiz.voidQuizQuestion(db(), p.id, ADMIN, p.reason, appNow());
+    pushQuizOverlay();
+    return quizState();
+  },
+  'quiz.abandon': (p: { id: string; reason: string }) => {
+    quiz.abandonQuiz(db(), p.id, ADMIN, p.reason, appNow());
+    pushQuizOverlay();
+    return quizState();
+  },
+  'quiz.reward': (p: { id: string }) => {
+    const expected = pendingQuizReward;
+    pendingQuizReward = null;
+    if (!expected || expected.id !== p.id) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'confirm the reward again');
+    }
+    const r = quiz.rewardQuiz(db(), p.id, ADMIN, appNow(), expected);
+    const q = quiz.loadQuiz(db(), p.id);
+    const podium = quiz.quizView(q).podium;
+    if (r.status === 'applied' && podium.length > 0) {
+      chatBot.announce(
+        tr('quiz.chatPodium', {
+          podium: podium.map((x) => `${x.position}. ${x.name}`).join(' · '),
+        }),
+      );
+    }
+    pushQuizOverlay();
+    return { status: r.status, awarded: r.awarded };
+  },
+  // Demo only: fill the lobby and answer for simulated pilots (no Twitch needed).
+  'quiz.demoPlayers': (p: { id: string; count: number }) => {
+    assertDemo(db());
+    const now = appNow();
+    const q = quiz.loadQuiz(db(), p.id);
+    const start = q.game.players.size;
+    for (let i = 0; i < p.count; i++) {
+      const n = start + i + 1;
+      const v = upsertViewer(
+        db(),
+        {
+          twitchUserId: String(990_000 + n),
+          login: `demo_pilot${n}`,
+          displayName: `DemoPilot${n}`,
+        },
+        now,
+      );
+      quiz.joinQuiz(
+        db(),
+        p.id,
+        { userId: v.id, displayName: v.displayName, isSubscriber: n % 4 === 0 },
+        now,
+      );
+    }
+    pushQuizOverlay();
+    return quizState();
+  },
+  'quiz.demoAnswers': (p: { id: string; correctPercent: number }) => {
+    assertDemo(db());
+    const now = appNow();
+    const q = quiz.loadQuiz(db(), p.id);
+    const c = q.game.current;
+    if (q.game.phase !== 'QUESTION' || !c) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'no open question');
+    }
+    const wrong = (['A', 'B', 'C', 'D'] as const).filter((l) => l !== c.correctLabel);
+    let i = 0;
+    for (const pl of q.game.alivePlayers()) {
+      if (c.answers.has(pl.userId)) continue;
+      const right = randomInt(0, 100) < p.correctPercent;
+      quiz.answerQuiz(db(), p.id, pl.userId, right ? c.correctLabel : wrong[i++ % 3]!, now);
+    }
+    pushQuizOverlay();
+    return quizState();
+  },
+  'quiz.importResults': async (p: {
+    kind: 'json' | 'csv';
+    quizId?: string;
+    completedLocal?: string;
+  }) => {
+    const opts: Electron.OpenDialogOptions = {
+      title: tr('quiz.resultsDialog'),
+      properties: ['openFile'],
+      filters: [{ name: p.kind.toUpperCase(), extensions: [p.kind] }],
+    };
+    const res = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, opts)
+      : await dialog.showOpenDialog(opts);
+    if (res.canceled || !res.filePaths[0]) return null;
+    if (statSync(res.filePaths[0]).size > 1024 * 1024) {
+      throw new DomainError('INVALID_ARGUMENT', 'the results file is too large');
+    }
+    const text = readFileSync(res.filePaths[0], 'utf8');
+    const tz = getActiveConfig(db(), appNow()).timezone;
+    quizResultsIntent = null;
+    quizResultsIntent = quiz.prepareQuizResults(
+      db(),
+      text,
+      p.kind,
+      p.kind === 'csv'
+        ? {
+            quizId: String(p.quizId ?? ''),
+            completedAt: p.completedLocal ? parseLocal(p.completedLocal, 'completed', tz) : NaN,
+          }
+        : undefined,
+      appNow(),
+    );
+    return quizResultsIntent.preview;
+  },
+  'quiz.confirmResults': () => {
+    // Review Q2: the intent is main-owned; the renderer only says "confirm".
+    const intent = quizResultsIntent;
+    if (!intent) throw new DomainError('INVALID_ARGUMENT', 'import a results file first');
+    quizResultsIntent = null;
+    const r = quiz.confirmQuizResults(db(), intent, ADMIN, appNow());
+    return { status: r.status, awarded: r.awarded };
+  },
+  'subs.overview': (p: { limit: number }) => subs.subOverview(db(), appNow(), p.limit),
+  'subs.simulate': (p: subs.SimulateInput) => subs.simulateSubEvent(db(), p, appNow()),
+  'twitch.info': () => twitch.info(),
+  'twitch.configure': (p: TwitchConfigDto) => twitch.configure(p),
+  'twitch.start': (p: { role: Role }) => twitch.start(p.role),
+  'twitch.activate': (p: { role: Role }) => twitch.openActivation(p.role),
+  'twitch.cancel': (p: { role: Role }) => twitch.cancel(p.role),
+  'twitch.disconnect': (p: { role: Role }) => twitch.disconnect(p.role),
+  'twitch.reset': () => twitch.reset(),
+  'viewers.list': (p: { search: string; limit: number; offset: number }) =>
+    svc.listViewers(db(), p.search, p.limit, p.offset),
+  'qp.adjust': (p: {
+    userId: number;
+    kind: 'giveaway' | 'loyalty';
+    amount: number;
+    reason: string;
+  }) => svc.manualQpAdjust(db(), p, Date.now()),
+  'qp.recent': (p: { limit: number }) => svc.recentQp(db(), p.limit),
+  'season.current': () => svc.getCurrentSeason(db()),
+  'season.createMonthly': (p: { prizeSummary?: string }) =>
+    svc.createMonthly(db(), p.prizeSummary, Date.now()),
+  'season.open': (p: { seasonId: number }) => svc.seasonOps.open(db(), p.seasonId, Date.now()),
+  'season.lock': (p: { seasonId: number }) => svc.seasonOps.lock(db(), p.seasonId, Date.now()),
+  'season.cancel': (p: { seasonId: number; reason: string }) =>
+    svc.seasonOps.cancel(db(), vault, p.seasonId, p.reason, Date.now()),
+  'giveaway.revealWinner': (p: { seasonId: number }) =>
+    svc.giveawayOps.revealWinner(db(), p.seasonId, Date.now()),
+  'giveaway.prize': (p: Parameters<typeof svc.giveawayOps.prize>[1]) =>
+    svc.giveawayOps.prize(db(), p, Date.now()),
+  'giveaway.cancelForFailure': (p: { seasonId: number; note: string }) =>
+    svc.giveawayOps.cancelForFailure(db(), vault, p.seasonId, p.note, Date.now()),
+  // ---- QR-043 simplified giveaway
+  'giveaway.simple': () => simpleView(),
+  'giveaway.pickImage': (p: { purpose: 'image' | 'logo' }) => importPrizeImage(p.purpose),
+  'giveaway.image': (p: { id: string }) => ({ dataUrl: imageDataUrl(p.id) }),
+  'giveaway.openSimple': (p: {
+    name: string;
+    prize: simple.SimplePrize;
+    openingLocal: string;
+    cutoffLocal: string;
+    drawLocal: string;
+    template: simple.SimpleRecord['template'];
+    display: simple.SimpleRecord['display'];
+    imageId: string | null;
+    logoId: string | null;
+  }) => {
+    const d = db();
+    const now = Date.now();
+    const tz = getActiveConfig(d, now).timezone;
+    simple.openSimpleGiveaway(
+      d,
+      vault,
+      {
+        name: p.name,
+        prize: p.prize,
+        opensAt: p.openingLocal ? parseLocal(p.openingLocal, 'opening', tz) : now,
+        cutoffAt: parseLocal(p.cutoffLocal, 'cutoff', tz),
+        drawAt: parseLocal(p.drawLocal, 'draw', tz),
+        template: p.template,
+        display: p.display,
+        image: managedImage(p.imageId),
+        logo: managedImage(p.logoId),
+      },
+      now,
+    );
+    pushBanner();
+    void runAutopilot(); // publish right away
+    return simpleView();
+  },
+  'giveaway.banner': (p: {
+    seasonId: number;
+    template?: simple.SimpleRecord['template'];
+    visible?: boolean;
+    display?: simple.SimpleRecord['display'];
+    logoId?: string | null;
+  }) => {
+    simple.updateBanner(
+      db(),
+      p.seasonId,
+      {
+        ...(p.template ? { template: p.template } : {}),
+        ...(p.visible !== undefined ? { visible: p.visible } : {}),
+        ...(p.display ? { display: p.display } : {}),
+        ...(p.logoId !== undefined ? { logo: managedImage(p.logoId) } : {}),
+      },
+      Date.now(),
+    );
+    pushBanner();
+    return simpleView();
+  },
+  'giveaway.templates': () => simple.listTemplates(db()),
+  'giveaway.saveTemplate': (p: {
+    id?: string;
+    name: string;
+    template: simple.SimpleRecord['template'];
+  }) => simple.saveTemplate(db(), p, Date.now()),
+  'giveaway.deleteTemplate': (p: { id: string }) => simple.deleteTemplate(db(), p.id, Date.now()),
+  'giveaway.roster': (p: { seasonId: number }) => simple.roster(db(), p.seasonId, Date.now()),
+  'giveaway.exportRoster': async (p: { seasonId: number; format: 'csv' | 'json' }) => {
+    const d = db();
+    const r = simple.roster(d, p.seasonId, Date.now());
+    const body =
+      p.format === 'csv'
+        ? '\ufeff' + simple.rosterCsv(r)
+        : JSON.stringify(simple.rosterJson(d, r), null, 2) + '\n';
+    const opts: Electron.SaveDialogOptions = {
+      title: tr('giveawaySimple.exportRoster'),
+      defaultPath: `participantes-${p.seasonId}.${p.format}`,
+      filters: [{ name: p.format.toUpperCase(), extensions: [p.format] }],
+    };
+    const res = mainWindow
+      ? await dialog.showSaveDialog(mainWindow, opts)
+      : await dialog.showSaveDialog(opts);
+    if (res.canceled || !res.filePath) return { saved: false };
+    writeFileSync(res.filePath, body, 'utf8');
+    return { saved: true };
+  },
+  'giveaway.exportBanner': (p: { variant: 'overlay' | 'poster' }) => exportBannerPng(p.variant),
+  // Review D3: the public cancellation record of one draw (no private note).
+  'giveaway.exportCancellation': async (p: { seasonId: number }) => {
+    const rec = listCancellations(db()).find((c) => c.seasonId === p.seasonId);
+    if (!rec) throw new DomainError('NOT_FOUND', 'no cancellation record for this season');
+    const body = JSON.stringify(JSON.parse(rec.recordJson), null, 2) + '\n';
+    const opts: Electron.SaveDialogOptions = {
+      title: tr('gw.history.exportCancelTitle'),
+      defaultPath: `cancelacion-${rec.drawId}.json`,
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    };
+    const res = mainWindow
+      ? await dialog.showSaveDialog(mainWindow, opts)
+      : await dialog.showSaveDialog(opts);
+    if (res.canceled || !res.filePath) return { saved: false };
+    writeFileSync(res.filePath, body, 'utf8');
+    return { saved: true };
+  },
+  'giveaway.closeEntries': (p: { seasonId: number }) => {
+    if (simple.latestSimpleSeasonId(db()) !== p.seasonId) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'not the current giveaway');
+    }
+    simple.closeEntries(db(), p.seasonId, Date.now());
+    pushBanner();
+    void runAutopilot(); // publish the frozen list and get ready
+    return simpleView();
+  },
+  'giveaway.history': () => ({ rows: simple.history(db(), Date.now()) }),
+  'giveaway.calendar': (p: { year: number; month: number }) => {
+    const tz = getActiveConfig(db(), Date.now()).timezone;
+    const from = zonedTimeToUtc(p.year, p.month, 1, 0, 0, tz);
+    const next = p.month === 12 ? [p.year + 1, 1] : [p.year, p.month + 1];
+    const to = zonedTimeToUtc(next[0]!, next[1]!, 1, 0, 0, tz);
+    return { timezone: tz, events: simple.calendar(db(), from, to) };
+  },
+  'giveaway.launch': async (p: { seasonId: number; hideBanner: boolean }) => {
+    if (launching) throw new DomainError('CONFLICT', 'launch already in progress');
+    const d = db();
+    if (simple.latestSimpleSeasonId(d) !== p.seasonId) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'not the current giveaway');
+    }
+    launching = true;
+    try {
+      // Same verified, idempotent finalisation as before: never a second draw.
+      await svc.giveawayOps.finalize(d, vault, p.seasonId, Date.now, broadcasterChannel);
+      if (p.hideBanner) simple.updateBanner(d, p.seasonId, { visible: false }, Date.now());
+      pushBanner();
+      // The existing official race (Race Director, OBS, NOVA) from the stored result.
+      // The race of THIS giveaway's stored result (review S5), never "the current season".
+      await (handlers['race.load'] as (r: svc.RaceLoadRequest) => unknown)({
+        kind: 'official',
+        durationMs: 100_000,
+        seasonId: p.seasonId,
+      });
+      await (handlers['race.control'] as (r: { action: 'play' }) => Promise<unknown>)({
+        action: 'play',
+      });
+      return simpleView();
+    } finally {
+      launching = false;
+    }
+  },
+  'tickets.standings': (p: { seasonId?: number }) => svc.getStandings(db(), p.seasonId),
+  'tickets.adjust': (p: { userId: number; amount: number; reason: string }) =>
+    svc.manualTicketAdjust(db(), p, Date.now()),
+  'config.get': () => getLatestConfig(db()),
+  // Reached only through dispatch(), after the native before → after dialog.
+  'config.save': (p: { config: unknown; confirmedBaseVersion: number }) =>
+    svc.applyRulesChange(db(), p.config, p.confirmedBaseVersion, Date.now()),
+  'audit.list': (p: { limit: number }) => svc.listAudit(db(), p.limit),
+  'audit.verify': () => verifyAuditChain(db()),
+  'demo.seed': (p: { size: number; distribution: 'equal' | 'realistic' | 'whale' }) =>
+    svc.demoSeed(db(), p.size, p.distribution, Date.now()),
+  'demo.tick': (p: { count: number }) => svc.demoTicks(db(), p.count, Date.now()),
+  'demo.quickSeason': () => svc.demoQuickSeason(db(), Date.now()),
+  'giveaway.status': (p: { seasonId?: number }) => ({
+    ...svc.giveawayStatus(db(), Date.now(), p.seasonId),
+    revealError,
+  }),
+  // ---- shared race session (QR-017): one clock for the desktop and every OBS source
+  'race.load': (p: svc.RaceLoadRequest) => {
+    const { input, meta } = svc.buildRaceSession(db(), p);
+    overlay().hub.load(input, meta);
+    return overlay().hub.trustedSnapshot();
+  },
+  'race.control': async (p: { action: 'play' | 'pause' | 'restart' | 'seek'; t?: number }) => {
+    const hub = overlay().hub;
+    const cur = hub.current;
+    if (!cur) throw new DomainError('RACE_NOT_READY', 'no race loaded');
+    // QR-039: on the first run of an OFFICIAL race, jumping to the finish reveals
+    // the winner on air without the race. Ask first, and record it.
+    if (
+      p.action === 'seek' &&
+      cur.meta.kind === 'official' &&
+      !cur.meta.replay &&
+      hub.seekWouldReveal(p.t ?? 0)
+    ) {
+      await confirmMessage(tr('confirm.raceSeekReveal'));
+      const after = hub.current;
+      if (!after || after.id !== cur.id) throw new DomainError('CONFLICT', 'race changed');
+      if (cur.meta.drawId) svc.auditSeekReveal(db(), cur.meta.drawId, p.t ?? 0, Date.now());
+    }
+    if (
+      (p.action === 'play' || p.action === 'restart') &&
+      cur.meta.drawId &&
+      cur.meta.kind !== 'demo'
+    ) {
+      // First broadcast of an official/rehearsal race is recorded; later ones are REPLAY.
+      const first = svc.markRaceStarted(db(), cur.meta.drawId, cur.meta.kind, Date.now());
+      if (!first && !cur.meta.replay && cur.t === 0) hub.markReplay();
+    }
+    if (p.action === 'play') hub.play();
+    else if (p.action === 'pause') hub.pause();
+    else if (p.action === 'restart') hub.restart();
+    else hub.seek(p.t ?? 0);
+    return hub.trustedSnapshot();
+  },
+  'race.session': () => overlay().hub.trustedSnapshot(),
+  'overlay.info': () => overlay().info(),
+  'overlay.rotateToken': () => overlay().rotateToken(),
+  'overlay.preview': (p: { view: 'coin' | 'banner' | 'quiz'; lang: 'es' | 'en' }) =>
+    openOverlayPreview(p.view, p.lang),
+  'nova.get': () => nova().info(),
+  'nova.save': async (p: { settings: NovaSettingsDto }) => {
+    // Changing where the pairing key is sent needs a trusted confirmation (QR-038).
+    const from = nova().info().settings.port;
+    if (p.settings.port !== from) {
+      await confirmMessage(tr('nova.confirmPort', { from, to: p.settings.port }));
+    }
+    return nova().save(p.settings);
+  },
+  'nova.setKey': (p: { key: string }) => nova().setKey(p.key),
+  'nova.clearKey': () => nova().clearKey(),
+  'nova.test': () => nova().test(novaTr(nova().info().settings.lang, 'nova.testLine')),
+  'nova.silence': () => nova().silence(),
+  'giveaway.precommit': (p: { seasonId: number }) =>
+    svc.giveawayOps.precommit(db(), vault, p.seasonId, Date.now()),
+  'giveaway.confirmPublications': (p: {
+    seasonId: number;
+    manifestUrl: string;
+    snapshotUrl: string;
+  }) => svc.giveawayOps.confirmPublications(db(), p, Date.now()),
+  'giveaway.finalize': (p: { seasonId: number }) =>
+    svc.giveawayOps.finalize(db(), vault, p.seasonId, Date.now, broadcasterChannel),
+  'demo.reset': async () => {
+    if (current?.environment !== 'demo') throw new DomainError('DEMO_ONLY', 'demo only');
+    current.close();
+    current = null;
+    for (const suffix of ['', '-wal', '-shm']) {
+      const f = dbFile('demo') + suffix;
+      if (existsSync(f)) rmSync(f);
+    }
+    await openMode('demo');
+    return { reset: true };
+  },
+};
+
+function expectedRenderer(): ExpectedRenderer {
+  const dev = process.env.ELECTRON_RENDERER_URL;
+  if (dev && !app.isPackaged) return { kind: 'dev', origin: new URL(dev).origin };
+  return {
+    kind: 'file',
+    href: pathToFileURL(join(import.meta.dirname, '../renderer/index.html')).href,
+  };
+}
+
+const queue = new SerialQueue();
+let coinTimer: ReturnType<typeof setInterval> | null = null;
+/**
+ * Coin clock review (QR-051): the app's own monotonic clock (wall clock at
+ * start + elapsed monotonic time). A change of the PC clock while the app runs
+ * can neither release the delayed chat announcement early nor allow a new round
+ * before the previous presentation has finished on OBS.
+ */
+// Whole milliseconds (review C2): stored times and schemas are integers (./clock).
+/** End of the current coin presentation on the app clock (spin + result). */
+let coinPresentingUntil = 0;
+function markCoinEnded(round: { state: string; winner?: string | null }): void {
+  const onScreen =
+    round.state === 'settled' && round.winner ? COIN_SPIN_MS + COIN_RESULT_MS : COIN_RESULT_MS;
+  coinPresentingUntil = appNow() + onScreen;
+}
+/** A coin win waiting for the end of the OBS spin before going to chat (QR-042). */
+let coinChatPending: {
+  db: object;
+  roundId: string;
+  /** Bot + database + authorization scope at settlement (review O3). */
+  scope: string;
+  at: number;
+  text: string;
+} | null = null;
+
+/** QR-042: the OBS coin source always shows the round of the OPEN database. */
+function pushCoinOverlay(): void {
+  try {
+    overlayRuntime?.coin.update(current ? coinOverlayInput(current.db) : null);
+  } catch {
+    overlayRuntime?.coin.update(null); // never show a half-read round
+  }
+}
+let coinTickPending = false;
+
+/** QR-027: the OBS quiz source follows the open database's current quiz. */
+function pushQuizOverlay(): void {
+  try {
+    const q = current ? quiz.currentQuiz(current.db, appNow()) : null;
+    overlayRuntime?.quiz.update(q ? quiz.quizPublicState(q) : null);
+  } catch {
+    overlayRuntime?.quiz.update(null); // never show a half-read quiz
+  }
+}
+
+/** QR-028 results import: the preview the owner is looking at (main process only). */
+let quizResultsIntent: quiz.ResultsIntent | null = null;
+/** QR-027 re-review L1: what the owner confirmed for `quiz.reward`. */
+let pendingQuizReward: quiz.RewardExpectation | null = null;
+
+/** QR-027 panel state: view, bank, OBS link status. Never the answer before the close. */
+function quizState() {
+  const now = appNow();
+  const q = quiz.currentQuiz(db(), now);
+  return {
+    now,
+    mode: current?.environment === 'demo' ? ('demo' as const) : ('production' as const),
+    bank: quiz.quizBankStatus(db()),
+    quiz: q ? quiz.quizView(q) : null,
+    rules: q
+      ? { answerWindowMs: q.session.rules.answerWindowMs, minPlayers: q.session.rules.minPlayers }
+      : null,
+    podiumTickets: getActiveConfig(db(), now).quiz.podiumTickets,
+    obsClients: overlayRuntime?.quiz.clientCount() ?? 0,
+    openSeason: getOpenSeasonNow(),
+  };
+}
+
+function getOpenSeasonNow(): boolean {
+  return getOpenSeason(db()) !== null;
+}
+
+// ---------------------------------------------------------------------------
+// QR-043: simplified giveaway (autopilot, prize image, OBS banner)
+// ---------------------------------------------------------------------------
+
+let autopilotReport: (simple.AutopilotReport & { at: number }) | null = null;
+let autopilotBusy = false;
+let autopilotTimer: ReturnType<typeof setInterval> | null = null;
+let launching = false;
+
+/** Managed images of the OPEN database (demo and production are kept apart). */
+function assetsDir(): string {
+  return join(dataDir, 'giveaway-assets', current?.environment ?? 'production');
+}
+function assetPath(id: string): string | null {
+  if (!BANNER_IMAGE_ID_RE.test(id)) return null;
+  const p = join(assetsDir(), id);
+  return existsSync(p) ? p : null;
+}
+
+function pushBanner(): void {
+  try {
+    overlayRuntime?.banner.update(current ? simple.bannerInput(current.db, Date.now()) : null);
+  } catch {
+    overlayRuntime?.banner.update(null);
+  }
+}
+
+/** One autopilot pass, fenced on the database instance it started with. */
+async function runAutopilot(): Promise<void> {
+  if (autopilotBusy || !current) return;
+  autopilotBusy = true;
+  const dbAt = current;
+  try {
+    const r = await simple.autopilotStep({
+      run: (work) => queue.run(() => (current === dbAt ? work(dbAt.db) : null)),
+      // Review S3: the post is bound to the database, to the bot authorization
+      // seen when the message was PREPARED, and to its season/draw/text, all
+      // re-checked synchronously right before dispatch.
+      chatScope: () => chatBot.currentScope(),
+      publish: async (text, intent) => {
+        if (current !== dbAt) return { ok: false, reason: 'no_bot' as const };
+        const r = await chatBot.publish(
+          text,
+          intent.scope,
+          () => current === dbAt && intent.stillValid(dbAt.db),
+        );
+        return current === dbAt ? r : { ok: false, reason: 'error' as const };
+      },
+      vault,
+      now: Date.now,
+    });
+    if (current === dbAt) autopilotReport = { ...r, at: Date.now() };
+  } catch (e) {
+    if (current === dbAt) {
+      autopilotReport = {
+        seasonId: null,
+        note: 'error',
+        detail: isDomainError(e) ? e.code : 'INTERNAL',
+        at: Date.now(),
+      };
+    }
+  } finally {
+    autopilotBusy = false;
+    pushBanner();
+  }
+}
+
+function imageError(reason: string): DomainError {
+  return new DomainError('IMAGE_REJECTED', `image: ${reason}`, { reason });
+}
+
+/** Native picker → checked, decoded and re-encoded copy in the asset store. */
+/** A managed image of the open database, with its decoded size (or null). */
+function managedImage(id: string | null): simple.SimpleImage | null {
+  if (!id) return null;
+  const file = assetPath(id);
+  if (!file) throw imageError('missing');
+  const size = nativeImage.createFromPath(file).getSize();
+  return { id, width: size.width, height: size.height };
+}
+
+async function importPrizeImage(purpose: 'image' | 'logo') {
+  const opts: Electron.OpenDialogOptions = {
+    title: tr(purpose === 'logo' ? 'giveawaySimple.pickLogo' : 'giveawaySimple.pickImage'),
+    properties: ['openFile'],
+    filters: [{ name: 'PNG, JPEG, WebP', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+  };
+  const r = mainWindow
+    ? await dialog.showOpenDialog(mainWindow, opts)
+    : await dialog.showOpenDialog(opts);
+  const file = r.filePaths[0];
+  if (r.canceled || !file) return null;
+  const st = statSync(file);
+  if (!st.isFile() || st.size === 0 || st.size > MAX_IMAGE_BYTES) throw imageError('size');
+  const bytes = readFileSync(file);
+  let head;
+  try {
+    head = inspectImage(bytes);
+  } catch (e) {
+    throw imageError(e instanceof ImageRejected ? e.reason : 'format');
+  }
+  let img = nativeImage.createFromBuffer(bytes);
+  if (img.isEmpty()) throw imageError('format');
+  const size = img.getSize();
+  if (size.width < 16 || size.height < 16) throw imageError('dimensions');
+  if (size.width > STORED_MAX_WIDTH) img = img.resize({ width: STORED_MAX_WIDTH, quality: 'best' });
+  // Re-encode: the stored file is ours (no metadata, no trailing data).
+  const out = head.kind === 'jpg' ? img.toJPEG(90) : img.toPNG();
+  const ext = head.kind === 'jpg' ? 'jpg' : 'png';
+  const id = `${createHash('sha256').update(out).digest('hex')}.${ext}`;
+  mkdirSync(assetsDir(), { recursive: true });
+  writeFileSync(join(assetsDir(), id), out);
+  const final = img.getSize();
+  return {
+    image: { id, width: final.width, height: final.height },
+    dataUrl: imageDataUrl(id),
+  };
+}
+
+function imageDataUrl(id: string): string | null {
+  const p = assetPath(id);
+  if (!p) return null;
+  const type = id.endsWith('.png')
+    ? 'image/png'
+    : id.endsWith('.webp')
+      ? 'image/webp'
+      : 'image/jpeg';
+  return `data:${type};base64,${readFileSync(p).toString('base64')}`;
+}
+
+/** Default calendar values: last day of the month, entries close 20:30, draw 21:00. */
+/** Default calendar values: open now, last day of the month, close 20:30, draw 21:00. */
+function suggestDates(now: number, tz: string) {
+  const local = formatZonedLocal(now, tz);
+  let y = Number(local.slice(0, 4));
+  let m = Number(local.slice(5, 7));
+  const make = () => {
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return {
+      cutoff: zonedTimeToUtc(y, m, last, 20, 30, tz),
+      draw: zonedTimeToUtc(y, m, last, 21, 0, tz),
+    };
+  };
+  let d = make();
+  if (d.cutoff - now < 24 * 3_600_000) {
+    m += 1;
+    if (m === 13) {
+      m = 1;
+      y += 1;
+    }
+    d = make();
+  }
+  return {
+    openingLocal: '',
+    cutoffLocal: formatZonedLocal(d.cutoff, tz),
+    drawLocal: formatZonedLocal(d.draw, tz),
+  };
+}
+
+function simpleView(): SimpleGiveawayDto {
+  const d = db();
+  const now = Date.now();
+  const tz = getActiveConfig(d, now).timezone;
+  const id = simple.latestSimpleSeasonId(d);
+  const rec = id !== null ? simple.getSimple(d, id) : null;
+  const st = id !== null ? svc.giveawayStatus(d, now, id) : null;
+  const season = st?.season ?? null;
+  const busy = simple.busyGiveaway(d);
+  const totals = id !== null && season?.state !== 'DRAFT' ? simple.roster(d, id, now) : null;
+  const sched = rec ? simple.bannerSchedule(rec, now) : { showing: false, nextChangeAt: null };
+  const phase = season ? simple.phaseOf(season.state) : null;
+  const info = overlayRuntime?.info();
+  const claim = st?.prize ?? null;
+  const drawn = phase === 'drawn';
+  return {
+    now,
+    mode: current!.environment,
+    timezone: tz,
+    suggest: suggestDates(now, tz),
+    seasonId: id,
+    phase,
+    name: season?.name ?? null,
+    prize:
+      rec?.prize ??
+      (season
+        ? { name: season.prizeSummary ?? '', description: '', value: '', instructions: '' }
+        : null),
+    opensAt: season?.opensAt ?? null,
+    cutoffAt: season?.closesAt ?? null,
+    drawAt: season?.drawAt ?? null,
+    launchAt: st?.commitment?.roundReleaseUnixMs ?? null,
+    template: rec?.template ?? null,
+    image: rec?.image ?? null,
+    logo: rec?.logo ?? null,
+    lastLogo: rec?.logo ?? null,
+    bannerVisible: rec?.bannerVisible ?? false,
+    display: rec?.display ?? null,
+    bannerShowing: sched.showing,
+    bannerNextChangeAt: sched.nextChangeAt,
+    obs: { running: info?.running ?? false, bannerClients: info?.bannerClients ?? 0 },
+    steps: {
+      committed: !!st?.commitment,
+      published: id !== null && simple.commitmentPublished(d, id),
+      closed: !!st?.snapshot,
+      listPublished:
+        id !== null && getChatPublications(d, id).some((x) => x.kind === 'chat_snapshot'),
+      ready: phase === 'ready' || drawn,
+      drawn: !!st?.result,
+    },
+    autopilot:
+      autopilotReport && (autopilotReport.seasonId === null || autopilotReport.seasonId === id)
+        ? {
+            note: autopilotReport.note,
+            ...(autopilotReport.detail ? { detail: autopilotReport.detail } : {}),
+            at: autopilotReport.at,
+          }
+        : null,
+    participants: totals?.participants ?? 0,
+    totalDrawTickets: totals?.totalDrawTickets ?? '0',
+    launching,
+    // Never before the race shows the winner: the claim chain opens at the reveal.
+    podium: drawn && claim ? claim.candidates.map((c) => ({ rank: c.rank, name: c.name })) : null,
+    prizeStatus: claim?.status ?? null,
+    otherActive: busy && busy.id !== id ? busy : null,
+  };
+}
+
+function parseLocal(
+  value: string,
+  field: 'opening' | 'cutoff' | 'draw' | 'completed',
+  tz: string,
+): number {
+  const r = parseZonedLocal(value, tz);
+  if (!r.ok) throw new DomainError('INVALID_DATE', `${field}: ${r.reason}`, { field });
+  return r.utc;
+}
+
+function formatWhen(utc: number, tz: string): string {
+  return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'es-ES', {
+    timeZone: tz,
+    dateStyle: 'full',
+    timeStyle: 'short',
+  }).format(new Date(utc));
+}
+
+async function exportBannerPng(variant: 'overlay' | 'poster'): Promise<{ saved: boolean }> {
+  const info = overlay().info();
+  if (!info.running) throw new DomainError('INVALID_ARGUMENT', 'the overlay server is not running');
+  const url = `${info.baseUrl}/overlay/banner?${new URLSearchParams({
+    token: info.bannerToken,
+    lang,
+    export: '1',
+    variant,
+  })}`;
+  const win = new BrowserWindow({
+    width: 1920,
+    height: 1080,
+    show: false,
+    transparent: true,
+    frame: false,
+    useContentSize: true,
+    webPreferences: {
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      offscreen: true,
+    },
+  });
+  try {
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    win.webContents.on('will-navigate', (e) => e.preventDefault());
+    await win.loadURL(url);
+    // Review S7: capture only once the page says the card, images and fonts are drawn.
+    let ready = '0';
+    for (let waited = 0; waited < 8000 && ready === '0'; waited += 150) {
+      await new Promise((r) => setTimeout(r, 150));
+      ready = String(
+        await win.webContents.executeJavaScript('document.body.dataset.bannerReady ?? "0"', true),
+      );
+    }
+    if (ready !== '1') {
+      throw new DomainError(
+        'EXPORT_NOT_READY',
+        `banner not ready (${ready === '0' ? 'timeout' : ready})`,
+      );
+    }
+    await new Promise((r) => setTimeout(r, 250)); // one more frame for the entrance state
+    const png = (await win.webContents.capturePage()).toPNG();
+    const opts: Electron.SaveDialogOptions = {
+      title: tr('giveawaySimple.exportBanner'),
+      defaultPath: 'anuncio-sorteo.png',
+      filters: [{ name: 'PNG', extensions: ['png'] }],
+    };
+    const r = mainWindow
+      ? await dialog.showSaveDialog(mainWindow, opts)
+      : await dialog.showSaveDialog(opts);
+    if (r.canceled || !r.filePath) return { saved: false };
+    writeFileSync(r.filePath, png);
+    return { saved: true };
+  } finally {
+    win.destroy();
+  }
+}
+
+async function dispatch(m: IpcMethod, payload: unknown): Promise<unknown> {
+  const input = ipcRequests[m].parse(payload ?? {}) as Record<string, unknown>;
+  if (SENSITIVE_METHODS.has(m)) {
+    await confirmInMain(m, input);
+  }
+  if (PLANNED_CONFIRMATION.has(m)) {
+    // QR-031: every rules change is planned and shown in MAIN; refusals that no
+    // confirmation can override are raised before the dialog appears.
+    const plan = svc.planRulesChange(db(), input.config, Date.now());
+    svc.assertRulesChangeAllowed(plan);
+    await confirmRules(plan);
+    return (handlers[m] as (p: unknown) => unknown)({
+      config: input.config,
+      confirmedBaseVersion: plan.baseVersion,
+    });
+  }
+  return (handlers[m] as (p: unknown) => unknown)(input);
+}
+
+function registerIpc() {
+  ipcMain.handle(
+    IPC_CHANNEL,
+    async (
+      event: IpcMainInvokeEvent,
+      method: unknown,
+      payload: unknown,
+    ): Promise<IpcResult<unknown>> => {
+      const trusted = isTrustedSender(
+        {
+          senderId: event.sender.id,
+          trustedId: mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.id : null,
+          isMainFrame: event.senderFrame !== null && event.senderFrame === event.sender.mainFrame,
+          url: event.senderFrame?.url ?? '',
+        },
+        expectedRenderer(),
+      );
+      if (!trusted) {
+        return { ok: false, error: { code: 'FORBIDDEN', message: 'untrusted sender' } };
+      }
+      if (typeof method !== 'string' || !Object.hasOwn(ipcRequests, method)) {
+        return { ok: false, error: { code: 'INVALID_ARGUMENT', message: 'unknown method' } };
+      }
+      const m = method as IpcMethod;
+      try {
+        // Serialized: mode switches / resets never interleave with other calls.
+        const data = await queue.run(() => dispatch(m, payload));
+        return { ok: true, data };
+      } catch (e) {
+        if (e instanceof ZodError)
+          return {
+            ok: false,
+            error: { code: 'INVALID_ARGUMENT', message: e.issues[0]?.message ?? 'invalid' },
+          };
+        if (isDomainError(e)) return { ok: false, error: { code: e.code, message: e.message } };
+        // OAuth/credential errors must never log raw provider or vault objects.
+        if (m.startsWith('twitch.')) console.error('[ipc] Twitch operation failed');
+        else console.error(`[ipc] ${m} failed`, e);
+        return { ok: false, error: { code: 'INTERNAL', message: 'internal error' } };
+      }
+    },
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Window
+// ---------------------------------------------------------------------------
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 1100,
+    minHeight: 700,
+    backgroundColor: '#050B14',
+    title: 'QUANTUM PLAY',
+    show: false,
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: join(import.meta.dirname, '../preload/index.cjs'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webSecurity: true,
+      spellcheck: false,
+    },
+  });
+  mainWindow = win;
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null;
+  });
+  win.once('ready-to-show', () => win.show());
+
+  // Never open new windows or navigate away from the app; external links go to the browser.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.webContents.on('will-attach-webview', (e) => e.preventDefault());
+
+  if (process.env.ELECTRON_RENDERER_URL && !app.isPackaged) {
+    void win.loadURL(process.env.ELECTRON_RENDERER_URL);
+  } else {
+    void win.loadFile(join(import.meta.dirname, '../renderer/index.html'));
+  }
+  return win;
+}
+
+/**
+ * QR-042: preview of the OBS coin source in its own sandboxed window — the same
+ * read-only page OBS loads, at 1920×1080 scaled to half size. No preload, no
+ * Node, no navigation away from the local overlay server.
+ */
+let previewWindow: BrowserWindow | null = null;
+function openOverlayPreview(view: 'coin' | 'banner' | 'quiz', previewLang: 'es' | 'en'): boolean {
+  const info = overlay().info();
+  if (!info.running) throw new DomainError('INVALID_ARGUMENT', 'the overlay server is not running');
+  const url = `${info.baseUrl}/overlay/${view}?${new URLSearchParams({
+    token: view === 'coin' ? info.coinToken : view === 'quiz' ? info.quizToken : info.bannerToken,
+    lang: previewLang,
+  })}`;
+  if (previewWindow && !previewWindow.isDestroyed()) previewWindow.close();
+  const win = new BrowserWindow({
+    width: 960,
+    height: 540,
+    useContentSize: true,
+    title: tr(`overlays.view.${view}`),
+    backgroundColor: '#20262f',
+    autoHideMenuBar: true,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+  });
+  previewWindow = win;
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  // OBS renders at 1920×1080: show that canvas at 50 %.
+  win.webContents.on('did-finish-load', () => win.webContents.setZoomFactor(0.5));
+  void win.loadURL(url);
+  win.on('closed', () => {
+    if (previewWindow === win) previewWindow = null;
+  });
+  return true;
+}
+
+// Prevent two desktop instances from rotating the same public-client refresh token.
+const ownsInstance = app.requestSingleInstanceLock();
+if (!ownsInstance) app.quit();
+app.whenReady().then(async () => {
+  if (!ownsInstance) return;
+  lang = app.getLocale().toLowerCase().startsWith('en') ? 'en' : 'es';
+  // Deny every permission request (camera, mic, notifications, …).
+  // Only clipboard writes are allowed (copy manifest / chat text buttons).
+  session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) =>
+    cb(perm === 'clipboard-sanitized-write'),
+  );
+  await openMode(readMode());
+  // QR-009: when an official or rehearsal race reveals its winner, the season
+  // moves to PRIZE_PENDING (idempotent; unknown draws in this database are ignored).
+  overlayRuntime = new OverlayRuntime(dataDir, (e) => {
+    audioFeed.released(e);
+    if (e.event.type !== 'winner_revealed' || e.meta.kind === 'demo' || !e.meta.drawId) return;
+    const drawId = e.meta.drawId;
+    const dbAt = current;
+    void queue
+      .run(() =>
+        dbAt && current === dbAt ? svc.revealFromRace(dbAt.db, drawId, Date.now()) : false,
+      )
+      .then(() => {
+        if (revealError?.drawId === drawId) revealError = null;
+      })
+      .catch(() => {
+        // Review R4: never silent; the Giveaway page asks the owner to confirm it.
+        revealError = { drawId, at: Date.now() };
+      });
+  });
+  // QR-043: the banner source may only read managed images of the open database.
+  overlayRuntime.banner.setResolver((id) => assetPath(id));
+  await overlayRuntime.start();
+  // NOVA listens with the HUD scope only: released, public events (QR-018).
+  novaRuntime = new NovaRuntime(
+    dataDir,
+    overlayRuntime.hub,
+    {
+      // Same rule as the Twitch vault: no Linux basic_text "encryption".
+      available: () =>
+        safeStorage.isEncryptionAvailable() &&
+        (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'),
+      seal: (k) => safeStorage.encryptString(k).toString('base64'),
+      unseal: (s) => safeStorage.decryptString(Buffer.from(s, 'base64')),
+    },
+    lang,
+  );
+  novaRuntime.start();
+  registerIpc();
+  createWindow();
+  void twitch.initialize().then(() => {
+    twitchFeed.start();
+    botFeed.start();
+    chatBot.start();
+    presence.start();
+  });
+  coinTimer = setInterval(() => {
+    if (coinTickPending || !current) return;
+    coinTickPending = true;
+    void queue
+      .run(() => {
+        if (!current) return;
+        const now = appNow(); // monotonic (QR-051 review), not the PC clock
+        const ended = tickCoin(db(), now);
+        if (ended) markCoinEnded(ended);
+        // Real rounds: tell chat the result (QR-034). A WIN is announced only
+        // when the 10-second OBS spin has finished (QR-042); demo stays local.
+        if (ended && current.environment === 'production') {
+          if (ended.state === 'settled' && ended.winner) {
+            const scope = chatBot.currentScope();
+            coinChatPending = scope
+              ? {
+                  db: current,
+                  roundId: ended.id,
+                  scope,
+                  at: appNow() + COIN_SPIN_MS,
+                  text: coinAnnouncement(ended, 'end'),
+                }
+              : null; // no usable bot session now: nothing to announce later
+          } else {
+            chatBot.announce(coinAnnouncement(ended, 'end'));
+          }
+        }
+        if (coinChatPending && appNow() >= coinChatPending.at) {
+          const p = coinChatPending;
+          coinChatPending = null;
+          // Same database, same stored round, same bot authorization: else dropped.
+          if (p.db === current && coinOverlayInput(current.db)?.id === p.roundId) {
+            chatBot.announce(p.text, p.scope);
+          }
+        }
+        pushCoinOverlay();
+        pushBanner();
+        // QR-027: close the open quiz question once its answer window has passed.
+        const due = quiz.quizDue(db(), appNow());
+        if (due) quiz.closeQuizQuestion(db(), due, 'system', appNow());
+        pushQuizOverlay();
+      })
+      .catch(() => console.error('[coin] settlement failed'))
+      .finally(() => {
+        coinTickPending = false;
+      });
+  }, 1000);
+  // QR-043: internal giveaway steps (publish, close entries at the cutoff, commit).
+  autopilotTimer = setInterval(() => void runAutopilot(), 3000);
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on('before-quit', () => {
+  twitchFeed.stop();
+  botFeed.stop();
+  chatBot.stop();
+  presence.stop();
+  twitch.stop();
+  if (coinTimer) clearInterval(coinTimer);
+  if (autopilotTimer) clearInterval(autopilotTimer);
+});
+
+app.on('window-all-closed', () => {
+  novaRuntime?.stop();
+  void overlayRuntime?.stop();
+  current?.close();
+  current = null;
+  if (process.platform !== 'darwin') app.quit();
+});
