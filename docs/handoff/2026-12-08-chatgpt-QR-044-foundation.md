@@ -15,3 +15,13 @@ No economic code or official draw gate changed.
 
 Tests added: mixer gains, mute, routing and event gate. Repository tests
 not run locally in this checkpoint; CI pending. No installer claim.
+
+## Local preview increment
+
+SettingsHub includes Audio and Sound in ES/EN. A renderer-local mixer stores
+validated levels in localStorage. Explicit user-gesture Web Audio preview
+plays original synthesized test tones with bounded envelopes and stops on
+settings changes or unmount. No external files or dependencies. These are
+preview tones, not final music, and the settings do not yet drive OBS or live
+game audio. Remaining live routing, assets/import, adapters and NOVA ducking
+must be implemented separately. CI and owner sound test pending.

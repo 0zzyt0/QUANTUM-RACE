@@ -1319,5 +1319,25 @@
       "answeredAt": "Answered on (if you record it later):",
       "answeredAtRequired": "Answered in time on:"
     }
+  },
+  "audio": {
+    "tab": "Audio and Sound",
+    "title": "QUANTUM AUDIO ENGINE",
+    "previewOnly": "Local preview: games and OBS are not connected yet.",
+    "master": "Master volume",
+    "music": "Music",
+    "sfx": "Sound effects",
+    "notification": "Notifications",
+    "race": "Quantum Race",
+    "coin": "Heads or Tails",
+    "giveaway": "Giveaway and announcements",
+    "quiz": "STAR CITIZEN QUIZ!",
+    "mute": "Mute",
+    "preview": "Preview original sounds",
+    "cue": "Audio cue",
+    "play": "Play",
+    "stop": "Stop",
+    "reset": "Restore defaults",
+    "error": "Playback or saving settings failed."
   }
 }

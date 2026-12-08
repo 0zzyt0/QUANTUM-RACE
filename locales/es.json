@@ -1319,5 +1319,25 @@
       "answeredAt": "Contestó el (si lo apuntas más tarde):",
       "answeredAtRequired": "Contestó a tiempo el:"
     }
+  },
+  "audio": {
+    "tab": "Audio y Sonido",
+    "title": "QUANTUM AUDIO ENGINE",
+    "previewOnly": "Vista previa local: los juegos y OBS todavía no están conectados.",
+    "master": "Volumen maestro",
+    "music": "Música",
+    "sfx": "Efectos",
+    "notification": "Notificaciones",
+    "race": "Quantum Race",
+    "coin": "Cara o Cruz",
+    "giveaway": "Sorteos y publicidad",
+    "quiz": "STAR CITIZEN QUIZ!",
+    "mute": "Silenciar",
+    "preview": "Probar sonidos originales",
+    "cue": "Evento sonoro",
+    "play": "Escuchar",
+    "stop": "Detener",
+    "reset": "Restaurar valores",
+    "error": "No se pudo reproducir o guardar la configuración."
   }
 }
