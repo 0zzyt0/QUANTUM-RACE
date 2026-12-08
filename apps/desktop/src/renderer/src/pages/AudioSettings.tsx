@@ -1,0 +1,215 @@
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Play, Square, RotateCcw } from 'lucide-react';
+import {
+  AUDIO_CUES,
+  DEFAULT_AUDIO_SETTINGS,
+  type AudioCue,
+  type AudioSettings as MixerSettings,
+} from '@quantum-race/shared';
+import { Panel } from '../components/Panel';
+import {
+  audioPreview,
+  importSound,
+  liveAudio,
+  loadAudioSettings,
+  removeSound,
+  saveAudioSettings,
+  soundName,
+} from '../lib/audioPlayer';
+
+export function AudioSettings() {
+  const { t } = useTranslation();
+  const [settings, setSettings] = useState(loadAudioSettings);
+  const [cue, setCue] = useState<AudioCue>('race.victory');
+  const [error, setError] = useState(false);
+  const [enabled, setEnabled] = useState(liveAudio.active);
+  const [asset, setAsset] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let current = true;
+    void soundName(cue)
+      .then((name) => {
+        if (current) setAsset(name);
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [cue]);
+
+  useEffect(() => {
+    audioPreview.stop();
+    try {
+      saveAudioSettings(settings);
+      setError(false);
+    } catch {
+      setError(true);
+    }
+  }, [settings]);
+
+  useEffect(() => () => audioPreview.stop(), []);
+
+  const slider = (name: string, value: number, change: (n: number) => void) => (
+    <label key={name} className="grid gap-1">
+      <span className="flex justify-between">
+        {name} <span className="qr-num text-cyan">{value}%</span>
+      </span>
+      <input
+        type="range"
+        className="w-full accent-cyan"
+        min={0}
+        max={100}
+        value={value}
+        onChange={(e) => change(Number(e.target.value))}
+      />
+    </label>
+  );
+
+  return (
+    <div className="grid gap-5">
+      <Panel title={t('audio.title')} subtitle={t('audio.previewOnly')}>
+        <div className="grid gap-4">
+          {slider(t('audio.master'), settings.master, (master) =>
+            setSettings((s) => ({ ...s, master })),
+          )}
+          {(Object.keys(settings.buses) as Array<keyof MixerSettings['buses']>).map((key) =>
+            slider(t(`audio.${key}`), settings.buses[key], (value) =>
+              setSettings((s) => ({ ...s, buses: { ...s.buses, [key]: value } })),
+            ),
+          )}
+          {(Object.keys(settings.modules) as Array<keyof MixerSettings['modules']>).map((key) =>
+            slider(t(`audio.${key}`), settings.modules[key], (value) =>
+              setSettings((s) => ({ ...s, modules: { ...s.modules, [key]: value } })),
+            ),
+          )}
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={settings.muted}
+              onChange={(e) => setSettings((s) => ({ ...s, muted: e.target.checked }))}
+            />
+            {t('audio.mute')}
+          </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={settings.duckNova}
+              onChange={(e) => setSettings((s) => ({ ...s, duckNova: e.target.checked }))}
+            />
+            {t('audio.duckNova')}
+          </label>
+          <p className="text-[12px] text-ink-dim">{t('audio.captureHelp')}</p>
+        </div>
+      </Panel>
+      <Panel title={t('audio.title')}>
+        <button
+          type="button"
+          className="qr-btn"
+          onClick={() => {
+            if (liveAudio.active) {
+              liveAudio.disable();
+              setEnabled(false);
+            } else {
+              audioPreview.stop();
+              void liveAudio
+                .enable()
+                .then(() => setEnabled(liveAudio.active))
+                .catch(() => setError(true));
+            }
+          }}
+        >
+          {t(enabled ? 'audio.disable' : 'audio.enable')}
+        </button>
+        {enabled && <p>{t('audio.enabled')}</p>}
+      </Panel>
+      <Panel title={t('audio.preview')}>
+        <div className="flex flex-wrap items-center gap-3">
+          <select
+            className="qr-input w-auto"
+            disabled={busy}
+            aria-label={t('audio.cue')}
+            value={cue}
+            onChange={(e) => setCue(e.target.value as AudioCue)}
+          >
+            {AUDIO_CUES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="qr-btn"
+            disabled={settings.muted}
+            onClick={() => {
+              liveAudio.disable();
+              setEnabled(false);
+              setError(false);
+              void audioPreview.play(cue, settings).catch(() => setError(true));
+            }}
+          >
+            <Play size={16} /> {t('audio.play')}
+          </button>
+          <button type="button" className="qr-btn" onClick={() => audioPreview.stop()}>
+            <Square size={16} /> {t('audio.stop')}
+          </button>
+          <button
+            type="button"
+            className="qr-btn"
+            onClick={() => setSettings(structuredClone(DEFAULT_AUDIO_SETTINGS))}
+          >
+            <RotateCcw size={16} /> {t('audio.reset')}
+          </button>
+        </div>
+        <div className="mt-4 grid gap-2">
+          <p>{asset ?? t('audio.original')}</p>
+          <input
+            type="file"
+            accept=".mp3,.wav,.ogg"
+            aria-label={t('audio.import')}
+            disabled={busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (!file) return;
+              setBusy(true);
+              setError(false);
+              liveAudio.disable();
+              setEnabled(false);
+              audioPreview.stop();
+              void importSound(cue, file)
+                .then(() => soundName(cue))
+                .then(setAsset)
+                .catch(() => setError(true))
+                .finally(() => setBusy(false));
+            }}
+          />
+          <button
+            type="button"
+            className="qr-btn"
+            disabled={busy || !asset}
+            onClick={() => {
+              setBusy(true);
+              audioPreview.stop();
+              liveAudio.disable();
+              setEnabled(false);
+              void removeSound(cue)
+                .then(() => setAsset(null))
+                .catch(() => setError(true))
+                .finally(() => setBusy(false));
+            }}
+          >
+            {t('audio.restoreSound')}
+          </button>
+        </div>
+        {error && (
+          <p role="alert" className="mt-3 text-warn">
+            {t('audio.error')}
+          </p>
+        )}
+      </Panel>
+    </div>
+  );
+}
