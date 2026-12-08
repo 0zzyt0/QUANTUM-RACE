@@ -2,6 +2,7 @@ import { and, eq, gt, lt } from 'drizzle-orm';
 import {
   getActiveConfig,
   getEnvironment,
+  rulesChangedBetween,
   presenceIntervals,
   type Db,
 } from '@quantum-race/database';
@@ -40,6 +41,11 @@ export function awardPresenceBucket(db: Db, input: BucketAward): BucketResult {
     // force, aligned to the clock; a sample from before a rule change is void.
     const size = config.presence.intervalMinutes * 60_000;
     if (input.bucketEnd - input.bucketStart !== size || input.bucketStart % size !== 0) {
+      return { rewarded: 0, duplicates: 0 };
+    }
+    // Review T3: an interval during which the rules changed is void, even if
+    // its length is unchanged (it would mix two prices).
+    if (rulesChangedBetween(t, input.bucketStart, input.bucketEnd)) {
       return { rewarded: 0, duplicates: 0 };
     }
     let rewarded = 0;

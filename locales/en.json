@@ -1268,9 +1268,13 @@
       "prize": {
         "pending": "Prize pending",
         "contacted": "Contacted, awaiting reply",
+        "claimed": "Claimed by {{name}}, delivery pending",
         "delivered": "Prize delivered to {{name}}",
         "forfeited": "Nobody claimed the prize"
-      }
+      },
+      "exportCancel": "Export cancellation record",
+      "exportCancelTitle": "Save cancellation record",
+      "noCancel": "This season was cancelled before it had a draw: there is no record."
     },
     "err": {
       "opening": {

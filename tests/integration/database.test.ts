@@ -120,7 +120,8 @@ describe('audit chain', () => {
       T0,
     );
     expect(next.version).toBe(2);
-    expect(getActiveConfig(db).tickets.loyaltyBonus.enabled).toBe(true);
+    // Review T3: the rules in force at T0 (when it was saved) and later.
+    expect(getActiveConfig(db, T0).tickets.loyaltyBonus.enabled).toBe(true);
     const row = db.$client
       .prepare("SELECT payload_json FROM audit_logs WHERE action = 'reward_rules.updated'")
       .get() as { payload_json: string };

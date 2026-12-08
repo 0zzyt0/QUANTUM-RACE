@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 (QR-051, remaining integrity)
+
+- **Prices never change behind a viewer's back:** a `!reclamar` or Twitch event is always counted with the rules that applied when it was sent, even if it is processed later. A presence interval that crosses a rules change pays nobody.
+- **Hard cutoff for tickets:** after the published closing time, no path can add or remove tickets for that giveaway, even if the app was closed or restarted.
+- **Cancellation records:** every cancelled draw can be exported from History, with its published data and a plain public reason; your private note is never included.
+- **Heads or Tails:** changing the PC clock can no longer shorten the coin on OBS or bring back an old spin after a restart.
+
 ### Changed — 2026-12-08 (QR-050, review K1–K5)
 
 - **Safer prize chain:** the database now refuses impossible changes (going back in time, rewriting a claim, skipping people, ending the chain early), and every action checks the chain against the official draw.

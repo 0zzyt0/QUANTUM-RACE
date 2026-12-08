@@ -218,15 +218,24 @@ describe('QR-042 review O2: the hub clock never rewinds', () => {
     expect(hub.current().phase).toBe('idle');
   });
 
-  it('after a restart with the clock behind the stored end, the spin starts now, not later', () => {
+  it('QR-051: after a restart with the clock behind the stored end, the source stays blank', () => {
+    // Ambiguous recovery (review of QR-042): never replay an old spin; no payout retry.
     const hub = new CoinHub(
       () => END - 60_000,
       () => 0,
     );
     hub.update(round({}));
+    expect(hub.current().phase).toBe('idle');
+  });
+
+  it('QR-051: a small clock difference (within 2 s) still shows the spin', () => {
+    const hub = new CoinHub(
+      () => END - 1_000,
+      () => 0,
+    );
+    hub.update(round({}));
     const s = hub.current();
     expect(s.phase).toBe('spinning');
-    expect(s.spinStartsAt).toBe(END - 60_000);
     expect(s.spinEndsAt! - s.spinStartsAt!).toBe(COIN_SPIN_MS);
   });
 

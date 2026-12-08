@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, lte, ne } from 'drizzle-orm';
 import {
   DEFAULT_ECONOMY_CONFIG,
   DomainError,
@@ -30,8 +30,8 @@ export function setSetting(db: Db, key: string, value: unknown, at: number): voi
     .run();
 }
 
-/** Active (latest) reward rules. Seeds the defaults on first use. */
-export function getActiveConfig(db: Db, at: number = Date.now()): EconomyConfig {
+/** Latest reward rules (the ones being edited). Seeds the defaults on first use. */
+export function getLatestConfig(db: Db, at: number = Date.now()): EconomyConfig {
   const row = db.select().from(rewardRules).orderBy(desc(rewardRules.version)).limit(1).get();
   if (row) return economyConfigSchema.parse(JSON.parse(row.configJson));
   db.insert(rewardRules)
@@ -43,6 +43,46 @@ export function getActiveConfig(db: Db, at: number = Date.now()): EconomyConfig 
     })
     .run();
   return DEFAULT_ECONOMY_CONFIG;
+}
+
+/**
+ * Review T3 (QR-051): the reward rules IN FORCE at `at` — the newest version
+ * saved at or before that moment. Economic work is always priced with the rules
+ * of the moment it happened (a chat message's send time, an EventSub event
+ * time, the end of a presence interval), so a delayed event never uses a newer
+ * price, bonus or paid-advantage policy. A moment before the first saved
+ * version uses the first version. Seeds the defaults on first use.
+ */
+export function getActiveConfig(db: Db, at: number = Date.now()): EconomyConfig {
+  const latest = getLatestConfig(db, at);
+  const row =
+    db
+      .select()
+      .from(rewardRules)
+      .where(lte(rewardRules.createdAt, at))
+      .orderBy(desc(rewardRules.version))
+      .limit(1)
+      .get() ?? db.select().from(rewardRules).orderBy(asc(rewardRules.version)).limit(1).get();
+  return row ? economyConfigSchema.parse(JSON.parse(row.configJson)) : latest;
+}
+
+/**
+ * Review T3: whether a rule version saved by someone took effect inside
+ * (from, to]. The defaults seeded on first use are not a change.
+ */
+export function rulesChangedBetween(db: Db, from: number, to: number): boolean {
+  return !!db
+    .select({ version: rewardRules.version })
+    .from(rewardRules)
+    .where(
+      and(
+        gt(rewardRules.createdAt, from),
+        lte(rewardRules.createdAt, to),
+        ne(rewardRules.createdBy, 'system'),
+      ),
+    )
+    .limit(1)
+    .get();
 }
 
 /**
@@ -58,7 +98,15 @@ export function saveConfig(
   auditDetail: Record<string, unknown> = {},
 ): EconomyConfig {
   return db.transaction((tx) => {
-    const current = getActiveConfig(tx as unknown as Db, at);
+    const t = tx as unknown as Db;
+    const current = getLatestConfig(t, at);
+    // Review T3: versions take effect in time order; a save "in the past"
+    // (clock behind the latest version) would rewrite history, so it is refused.
+    const last = t.select().from(rewardRules).orderBy(desc(rewardRules.version)).limit(1).get();
+    // The defaults seeded on first use carry no decision, so they do not count.
+    if (last && last.createdBy !== 'system' && at < last.createdAt) {
+      throw new DomainError('INVALID_ARGUMENT', 'the clock is behind the latest rules version');
+    }
     const config = economyConfigSchema.parse({ ...next, version: current.version + 1 });
     tx.insert(rewardRules)
       .values({

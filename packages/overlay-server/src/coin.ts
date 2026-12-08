@@ -184,6 +184,9 @@ type CoinListener = (state: CoinOverlayState) => void;
 /** Identity of a state without its clock: only real changes go out at once. */
 const keyOf = (state: CoinOverlayState) => JSON.stringify({ ...state, serverNow: 0, seq: 0 });
 
+/** Tolerance before a stored end "in the future" of the PC clock counts as ambiguous. */
+export const AMBIGUOUS_END_SKEW_MS = 2_000;
+
 /** Anchors of the current round on the hub's monotonic clock. */
 interface RoundAnchors {
   id: string;
@@ -280,8 +283,15 @@ export class CoinHub {
     const delta = hubNow - this.wall();
     if (!this.anchors || this.anchors.id !== r.id) this.anchors = { id: r.id, openDelta: delta };
     if (r.endedAt !== undefined && this.anchors.endedAt === undefined) {
-      // Never in the future of the hub clock: a backward PC clock cannot delay the spin.
-      this.anchors.endedAt = Math.min(r.endedAt + delta, hubNow);
+      // Coin clock review (QR-051): a stored end LATER than the PC clock now
+      // (clock set back, e.g. after a reboot) is ambiguous: fail closed with a
+      // blank source rather than replay an old spin. Never pays or retries.
+      // Otherwise never in the future of the hub clock: a backward PC clock
+      // cannot delay the spin.
+      this.anchors.endedAt =
+        r.endedAt > this.wall() + AMBIGUOUS_END_SKEW_MS
+          ? Number.MIN_SAFE_INTEGER
+          : Math.min(r.endedAt + delta, hubNow);
     }
   }
 

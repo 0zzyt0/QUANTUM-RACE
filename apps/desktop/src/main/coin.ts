@@ -214,7 +214,11 @@ export function settleCoin(db: Db, id: string, at: number): CoinDto {
     const winner =
       counts.heads === counts.tails ? null : counts.heads > counts.tails ? 'heads' : 'tails';
     if (!getEarningControls(t)[round.kind]) return cancelCoin(t, id, at, 'paused');
-    const config = getActiveConfig(t, at);
+    // QR-051 (T3 + ledger cutoff): credits carry the event time of the votes —
+    // the moment voting closed — and the rules in force then, not the time the
+    // settlement happened to run (a later tick, or after a restart).
+    const creditAt = round.closesAt;
+    const config = getActiveConfig(t, creditAt);
     if (winner) {
       for (const [user, vote] of Object.entries(round.votes)) {
         if (vote !== winner) continue;
@@ -232,7 +236,7 @@ export function settleCoin(db: Db, id: string, at: number): CoinDto {
                 source: 'community_event',
                 actor: 'system',
                 ruleVersion: config.version,
-                at,
+                at: creditAt,
               })
             : awardCommunityTickets(t, config, {
                 eventId,
@@ -241,7 +245,7 @@ export function settleCoin(db: Db, id: string, at: number): CoinDto {
                 amount: round.amount,
                 reference: id,
                 actor: 'system',
-                at,
+                at: creditAt,
               });
         if (result.status !== 'applied') {
           throw new DomainError('INTEGRITY_ERROR', 'unexpected prior coin reward');

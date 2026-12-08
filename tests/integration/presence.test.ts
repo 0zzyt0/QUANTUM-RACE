@@ -239,6 +239,35 @@ describe('QR-013 second cross-review P1', () => {
   });
 });
 
+describe('QR-051 (T3) presence and rule changes', () => {
+  it('an interval during which the rules changed pays nobody, even with the same length', async () => {
+    const { saveConfig, getActiveConfig } = await import('@quantum-race/database');
+    const { db } = await memoryDb();
+    const cfg = getActiveConfig(db, T0);
+    // Same interval length, new price, saved in the middle of an interval.
+    saveConfig(
+      db,
+      {
+        ...cfg,
+        presence: { ...cfg.presence, giveawayQpPerMinute: cfg.presence.giveawayQpPerMinute + 5 },
+      },
+      'owner',
+      T0 + 2 * MIN,
+    );
+    expect(
+      awardPresenceBucket(db, { bucketStart: T0, bucketEnd: T0 + 5 * MIN, viewers: [c('7')] }),
+    ).toEqual({ rewarded: 0, duplicates: 0 });
+    // The next interval, entirely under the new rules, pays.
+    expect(
+      awardPresenceBucket(db, {
+        bucketStart: T0 + 5 * MIN,
+        bucketEnd: T0 + 10 * MIN,
+        viewers: [c('7')],
+      }).rewarded,
+    ).toBe(1);
+  });
+});
+
 describe('QR-013 Helix reads', () => {
   it('paginates chatters, skips malformed entries and reads live state', async () => {
     const pages = [

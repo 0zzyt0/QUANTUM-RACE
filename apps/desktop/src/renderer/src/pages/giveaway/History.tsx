@@ -1,10 +1,10 @@
 /** QR-043: giveaway history — results, reserves, prize status; reuse a design. */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Palette, Trophy } from 'lucide-react';
+import { FileDown, Palette, Trophy } from 'lucide-react';
 import type { BannerTemplate } from '@quantum-race/shared';
 import { Panel } from '../../components/Panel';
-import { useApi } from '../../lib/useApi';
+import { useAction, useApi } from '../../lib/useApi';
 import { dateTime, num } from '../../lib/format';
 import type { GiveawayHistoryDto, GiveawayStatusDto } from '../../../../shared/ipc';
 import { PhaseBadge, useImage } from './common';
@@ -46,6 +46,7 @@ function Contacts({ seasonId }: { seasonId: number }) {
 
 export function History({ onReuse }: { onReuse: (t: BannerTemplate) => void }) {
   const { t } = useTranslation();
+  const act = useAction();
   const { data } = useApi<GiveawayHistoryDto>('giveaway.history', {}, { pollMs: 15_000 });
   const [open, setOpen] = useState<number | null>(null);
   const rows = data?.rows ?? [];
@@ -90,6 +91,17 @@ export function History({ onReuse }: { onReuse: (t: BannerTemplate) => void }) {
                 {r.template && (
                   <button type="button" className="qr-btn" onClick={() => onReuse(r.template!)}>
                     <Palette size={14} /> {t('gw.history.reuse')}
+                  </button>
+                )}
+                {r.cancellationRecord && (
+                  <button
+                    type="button"
+                    className="qr-btn"
+                    onClick={() =>
+                      void act('giveaway.exportCancellation', { seasonId: r.seasonId })
+                    }
+                  >
+                    <FileDown size={14} /> {t('gw.history.exportCancel')}
                   </button>
                 )}
                 <button

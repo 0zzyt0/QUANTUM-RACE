@@ -1268,9 +1268,13 @@
       "prize": {
         "pending": "Premio pendiente",
         "contacted": "Contactado, esperando respuesta",
+        "claimed": "Reclamado por {{name}}, pendiente de entrega",
         "delivered": "Premio entregado a {{name}}",
         "forfeited": "Nadie reclamó el premio"
-      }
+      },
+      "exportCancel": "Exportar registro de cancelación",
+      "exportCancelTitle": "Guardar registro de cancelación",
+      "noCancel": "Esta temporada se canceló antes de tener sorteo: no hay registro."
     },
     "err": {
       "opening": {
