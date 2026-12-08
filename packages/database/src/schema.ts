@@ -256,6 +256,105 @@ export const quizResults = sqliteTable(
   ],
 );
 
+/**
+ * QR-028: the owner's question bank, imported locally (the repository is public:
+ * real banks with answers are never committed). One row per question id; a
+ * re-import replaces a question's content and keeps its id, so the history of
+ * used questions survives. Questions removed from a newer bank stay (inactive)
+ * so old sessions can always be replayed.
+ */
+export const quizQuestions = sqliteTable(
+  'quiz_questions',
+  {
+    id: text('id').primaryKey(),
+    difficulty: text('difficulty').notNull(),
+    category: text('category').notNull(),
+    /** Full validated question JSON (questionSchema). */
+    questionJson: text('question_json').notNull(),
+    /** SHA-256 of `question_json`, to tell content changes between imports. */
+    contentHash: text('content_hash').notNull(),
+    active: integer('active').notNull(),
+    bankTitle: text('bank_title').notNull(),
+    bankVersion: text('bank_version').notNull(),
+    importedAt: integer('imported_at').notNull(),
+  },
+  (t) => [
+    index('quiz_questions_active_idx').on(t.active, t.difficulty),
+    check('quiz_q_active', sql`${t.active} IN (0, 1)`),
+  ],
+);
+
+/**
+ * QR-028: one live STAR CITIZEN QUIZ! game. The engine is a pure state machine;
+ * a session is its seed + rules + the exact question pool it started with +
+ * the append-only list of what happened (quiz_live_events). Replaying them
+ * rebuilds the game exactly after a crash or restart.
+ */
+export const quizLiveSessions = sqliteTable(
+  'quiz_live_sessions',
+  {
+    id: text('id').primaryKey(),
+    mode: text('mode').notNull(),
+    seed: integer('seed').notNull(),
+    rulesJson: text('rules_json').notNull(),
+    /** Every question the game may pick from, frozen at the start. Local only. */
+    poolJson: text('pool_json').notNull(),
+    status: text('status').notNull(),
+    /** Giveaway season that receives the podium tickets (null = none open). */
+    seasonId: integer('season_id').references(() => giveawaySeasons.id),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    finishedAt: integer('finished_at'),
+    /** `quiz_sessions.id` once the podium was rewarded. */
+    rewardSessionId: integer('reward_session_id').references(() => quizSessions.id),
+  },
+  (t) => [
+    index('quiz_live_status_idx').on(t.status),
+    check(
+      'quiz_live_status',
+      sql`${t.status} IN ('lobby', 'running', 'finished', 'rewarded', 'abandoned')`,
+    ),
+    check('quiz_live_mode', sql`${t.mode} IN ('production', 'demo')`),
+  ],
+);
+
+export const quizLiveEvents = sqliteTable(
+  'quiz_live_events',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    sessionId: text('session_id')
+      .notNull()
+      .references(() => quizLiveSessions.id),
+    seq: integer('seq').notNull(),
+    type: text('type').notNull(),
+    payloadJson: text('payload_json').notNull(),
+    at: integer('at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('quiz_live_events_seq_uq').on(t.sessionId, t.seq),
+    check(
+      'quiz_live_event_type',
+      sql`${t.type} IN ('join', 'question', 'answer', 'close', 'void', 'finish', 'abandon')`,
+    ),
+  ],
+);
+
+/** QR-028: which questions were already played, so sessions avoid repeats. */
+export const quizQuestionUsage = sqliteTable(
+  'quiz_question_usage',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    questionId: text('question_id')
+      .notNull()
+      .references(() => quizQuestions.id),
+    sessionId: text('session_id')
+      .notNull()
+      .references(() => quizLiveSessions.id),
+    usedAt: integer('used_at').notNull(),
+  },
+  (t) => [uniqueIndex('quiz_usage_session_question_uq').on(t.sessionId, t.questionId)],
+);
+
 export const applicationSettings = sqliteTable('application_settings', {
   key: text('key').primaryKey(),
   valueJson: text('value_json').notNull(),

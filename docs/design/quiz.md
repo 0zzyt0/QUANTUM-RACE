@@ -1,6 +1,6 @@
 # STAR CITIZEN QUIZ! — Design (QR-015)
 
-Status: engine implemented (`packages/quiz-engine`), UI/chat/overlay pending. Owner decisions marked **[owner]**; proposed defaults marked **[default]** (configurable, owner can change).
+Status: engine implemented (`packages/quiz-engine`); persistence, crash recovery, bank import and results import implemented (QR-028, `apps/desktop/src/main/quiz.ts`); UI/chat/overlay in progress (QR-027). Owner decisions marked **[owner]**; proposed defaults marked **[default]** (configurable, owner can change).
 
 ## 1. Concept
 
@@ -53,3 +53,14 @@ Tickets: 1st **6**, 2nd **4**, 3rd **2** **[owner]**, awarded by `awardQuizPodiu
 - **QR-027** Quiz control panel (start/next/void, live answer counts), chat integration (needs QR-011/QR-012), overlay with ships crashing into asteroids (needs QR-017 + race-engine assets).
 - **QR-028** Import the bank into SQLite (`quiz_questions`, `quiz_question_usage`), session persistence for crash recovery, history of used questions, CSV/JSON results import with preview (spec §13).
 - Editorial: fix `SCQ-200`; the bank's own notes recommend editorial review before real-prize games.
+
+## 8. Persistence and recovery (QR-028)
+
+- **Bank:** `importQuizBank` validates the whole bank (errors refuse it), keeps question ids across imports (so history survives), updates changed questions and deactivates missing ones (never deleted). The audit log keeps counts only.
+- **Session:** seed (node:crypto), rules (shield switch from the rules in force) and the frozen question pool are stored at creation; the pool excludes questions played in any earlier session, and a new cycle starts when all were played.
+- **Events:** `join`, `question`, `answer` (accepted only, with the message send time), `close`, `void`, `finish`, `abandon` — append-only and numbered. `loadQuiz` replays them through the engine to rebuild the exact game after a crash; a divergence fails closed.
+- **Host void:** the open question counts as played but nobody scores, loses a shield or falls; reason required, audited.
+- **Rewards:** `rewardQuiz` gives the podium its tickets once through `awardQuizPodium` (server amounts, earning switches, season window).
+- **Presentation:** `quizView` never contains the correct answer or explanation before the question is closed.
+- **Audio (QR-044 contract):** the QUIZ! only emits cues — `quiz.welcome`, `quiz.question`, `quiz.countdown` (last 5 s), `quiz.correct` / `quiz.incorrect`, `quiz.elimination`, `quiz.podium`, `quiz.end` — with ids `<session>:<seq>:<cue>`, generation = session id, released only when their time has come. Playback, mixing and OBS routing are ChatGPT's engine.
+- **External results (spec §13):** JSON payload or CSV (`twitchUserId,username,position,score`) → preview (unknown viewers, duplicates, invalid rows; tickets from the server config, never from the file) → confirm once per external quiz id.
