@@ -98,10 +98,8 @@ interface SoundAsset {
   bytes: ArrayBuffer;
 }
 
-export async function importSound(cue: AudioCue, file: File): Promise<void> {
-  if (!AUDIO_CUES.includes(cue) || file.size < 1 || file.size > MAX_AUDIO_BYTES) {
-    throw new Error('Invalid audio size');
-  }
+async function validateSound(file: File): Promise<SoundAsset> {
+  if (file.size < 1 || file.size > MAX_AUDIO_BYTES) throw new Error('Invalid audio size');
   if (!/\.(mp3|wav|ogg)$/i.test(file.name)) throw new Error('Unsupported audio format');
   const bytes = await file.arrayBuffer();
   const context = new AudioContext();
@@ -117,9 +115,88 @@ export async function importSound(cue: AudioCue, file: File): Promise<void> {
   } finally {
     await context.close();
   }
-  await assetOperation('readwrite', (store) =>
-    store.put({ name: file.name.slice(0, 160), bytes }, cue),
-  );
+  return { name: file.name.slice(0, 160), bytes };
+}
+
+export async function importSound(cue: AudioCue, file: File): Promise<void> {
+  if (!AUDIO_CUES.includes(cue)) throw new Error('Invalid audio cue');
+  const asset = await validateSound(file);
+  await assetOperation('readwrite', (store) => store.put(asset, cue));
+}
+
+const MAX_PACK_BYTES = 100 * 1024 * 1024;
+
+/** Portable, local-only bundle. Includes assignments, not account or mixer data. */
+export async function exportSoundPack(): Promise<void> {
+  const entries: { cue: AudioCue; name: string; data: string }[] = [];
+  let total = 0;
+  for (const cue of AUDIO_CUES) {
+    const asset = (await assetOperation('readonly', (store) => store.get(cue))) as
+      | SoundAsset
+      | undefined;
+    if (!asset) continue;
+    total += asset.bytes.byteLength;
+    if (total > MAX_PACK_BYTES) throw new Error('Sound pack exceeds 100 MB');
+    const bytes = new Uint8Array(asset.bytes);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 8192) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    }
+    entries.push({ cue, name: asset.name, data: btoa(binary) });
+  }
+  const blob = new Blob([JSON.stringify({ version: 1, entries })], {
+    type: 'application/json',
+  });
+  const url = URL.createObjectURL(blob);
+  try {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'quantum-race-sounds.qraudio.json';
+    link.click();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
+/** Validate every entry before atomically merging assignments. */
+export async function importSoundPack(file: File): Promise<void> {
+  if (file.size > Math.ceil(MAX_PACK_BYTES * 1.4) + 65536) {
+    throw new Error('Sound pack too large');
+  }
+  const pack = JSON.parse(await file.text()) as {
+    version?: unknown;
+    entries?: unknown;
+  };
+  if (pack?.version !== 1 || !Array.isArray(pack.entries) || pack.entries.length > AUDIO_CUES.length) {
+    throw new Error('Invalid sound pack');
+  }
+  const assets = new Map<AudioCue, SoundAsset>();
+  let total = 0;
+  for (const entry of pack.entries) {
+    if (
+      !entry ||
+      !AUDIO_CUES.includes(entry.cue) ||
+      assets.has(entry.cue) ||
+      typeof entry.name !== 'string' ||
+      entry.name.length > 160 ||
+      typeof entry.data !== 'string' ||
+      entry.data.length > Math.ceil(MAX_AUDIO_BYTES / 3) * 4
+    ) {
+      throw new Error('Invalid sound pack entry');
+    }
+    const binary = atob(entry.data);
+    total += binary.length;
+    if (total > MAX_PACK_BYTES) throw new Error('Sound pack exceeds 100 MB');
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    const asset = await validateSound(new File([bytes], entry.name));
+    assets.set(entry.cue, asset);
+  }
+  if (!assets.size) return;
+  await assetOperation('readwrite', (store) => {
+    let last: IDBRequest | undefined;
+    for (const [cue, asset] of assets) last = store.put(asset, cue);
+    return last!;
+  });
 }
 
 export async function removeSound(cue: AudioCue): Promise<void> {
