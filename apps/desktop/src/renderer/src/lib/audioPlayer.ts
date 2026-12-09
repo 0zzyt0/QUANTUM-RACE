@@ -225,15 +225,22 @@ const clamp = (value: unknown, fallback: number): number =>
     : fallback;
 
 export function loadAudioSettings(): AudioSettings {
+  try {
+    return normalizeAudioSettings(JSON.parse(localStorage.getItem(STORAGE) ?? 'null'));
+  } catch {
+    return structuredClone(DEFAULT_AUDIO_SETTINGS);
+  }
+}
+
+function normalizeAudioSettings(value: unknown): AudioSettings {
   const d = structuredClone(DEFAULT_AUDIO_SETTINGS);
   try {
-    const raw = JSON.parse(
-      localStorage.getItem(STORAGE) ?? 'null',
-    ) as Partial<AudioSettings> | null;
+    const raw = value as Partial<AudioSettings> | null;
     if (!raw) return d;
     d.master = clamp(raw.master, d.master);
     d.muted = raw.muted === true;
     d.duckNova = raw.duckNova !== false;
+    d.duckNovaLevel = clamp(raw.duckNovaLevel, 25);
     if (raw.route === 'desktop' || raw.route === 'obs') d.route = raw.route;
     d.cueLevels = {};
     d.cueMuted = {};
@@ -256,6 +263,31 @@ export function loadAudioSettings(): AudioSettings {
     // Invalid settings or unavailable local storage: safe defaults.
   }
   return d;
+}
+
+const PROFILE_STORAGE = 'qr.audio.profiles.v1';
+
+export interface MixerProfile {
+  name: string;
+  settings: AudioSettings;
+}
+
+export function loadMixerProfiles(): MixerProfile[] {
+  try {
+    const data: unknown = JSON.parse(localStorage.getItem(PROFILE_STORAGE) ?? '[]');
+    if (!Array.isArray(data)) return [];
+    return data.slice(0, 30).flatMap((entry) => {
+      if (!entry || typeof entry.name !== 'string' || !entry.name.trim()) return [];
+      return [{ name: entry.name.slice(0, 60), settings: normalizeAudioSettings(entry.settings) }];
+    });
+  } catch {
+    return [];
+  }
+}
+
+export function saveMixerProfiles(profiles: MixerProfile[]): void {
+  if (profiles.length > 30) throw new Error('Maximum 30 mixer profiles');
+  localStorage.setItem(PROFILE_STORAGE, JSON.stringify(profiles));
 }
 
 export function saveAudioSettings(settings: AudioSettings): void {
