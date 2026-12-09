@@ -19,9 +19,9 @@ import {
 } from '../lib/audioPlayer';
 
 export function AudioSettings() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const es = i18n.language.startsWith('es');
   const [settings, setSettings] = useState(loadAudioSettings);
-  const [cue, setCue] = useState<AudioCue>('race.victory');
   const [error, setError] = useState(false);
   const [detail, setDetail] = useState('');
   const report = (error: unknown) => {
@@ -29,20 +29,25 @@ export function AudioSettings() {
     setDetail(error instanceof Error ? error.message : String(error));
   };
   const [enabled, setEnabled] = useState(liveAudio.active);
-  const [asset, setAsset] = useState<string | null>(null);
+  const [assets, setAssets] = useState<Partial<Record<AudioCue, string | null>>>({});
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let current = true;
-    void soundName(cue)
-      .then((name) => {
-        if (current) setAsset(name);
+    void Promise.all(AUDIO_CUES.map(async (c) => [c, await soundName(c)] as const))
+      .then((entries) => {
+        if (current) setAssets(Object.fromEntries(entries));
       })
-      .catch(() => undefined);
+      .catch((error: unknown) => {
+        if (current) {
+          setError(true);
+          setDetail(error instanceof Error ? error.message : String(error));
+        }
+      });
     return () => {
       current = false;
     };
-  }, [cue]);
+  }, []);
 
   useEffect(() => {
     audioPreview.stop();
@@ -131,19 +136,6 @@ export function AudioSettings() {
       </Panel>
       <Panel title={t('audio.preview')}>
         <div className="flex flex-wrap items-center gap-3">
-          <select
-            className="qr-input w-auto"
-            disabled={busy}
-            aria-label={t('audio.cue')}
-            value={cue}
-            onChange={(e) => setCue(e.target.value as AudioCue)}
-          >
-            {AUDIO_CUES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
           <button
             type="button"
             className="qr-btn"
@@ -151,7 +143,7 @@ export function AudioSettings() {
             onClick={() => {
               setError(false);
               setDetail('');
-              void audioPreview.play(cue, settings).catch(report);
+              void audioPreview.play('race.victory', settings).catch(report);
             }}
           >
             <Play size={16} /> {t('audio.play')}
@@ -186,53 +178,98 @@ export function AudioSettings() {
             <RotateCcw size={16} /> {t('audio.reset')}
           </button>
         </div>
-        <div className="mt-4 grid gap-2">
-          <p>{asset ?? t('audio.original')}</p>
-          <input
-            type="file"
-            accept=".mp3,.wav,.ogg"
-            aria-label={t('audio.import')}
-            disabled={busy}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              if (!file) return;
-              setBusy(true);
-              setError(false);
-              liveAudio.disable();
-              setEnabled(false);
-              audioPreview.stop();
-              void importSound(cue, file)
-                .then(() => soundName(cue))
-                .then(setAsset)
-                .catch(report)
-                .finally(() => setBusy(false));
-            }}
-          />
-          <button
-            type="button"
-            className="qr-btn"
-            disabled={busy || !asset}
-            onClick={() => {
-              setBusy(true);
-              audioPreview.stop();
-              liveAudio.disable();
-              setEnabled(false);
-              void removeSound(cue)
-                .then(() => setAsset(null))
-                .catch(report)
-                .finally(() => setBusy(false));
-            }}
-          >
-            {t('audio.restoreSound')}
-          </button>
-        </div>
         {error && (
           <p role="alert" className="mt-3 text-warn">
             {t('audio.error')} {detail}
           </p>
         )}
       </Panel>
+      {(['race', 'quiz', 'coin', 'giveaway', 'ui'] as const).map((module) => (
+        <Panel key={module} title={t(`audio.${module}`)}>
+          <div className="grid gap-3">
+            {AUDIO_CUES.filter((c) => c.startsWith(`${module}.`)).map((c) => (
+              <div key={c} className="grid gap-2 border-b border-ink-dim/20 pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>{c}</span>
+                  <span className="text-[12px] text-ink-dim">
+                    {assets[c] === undefined
+                      ? es
+                        ? 'Sin comprobar'
+                        : 'Not checked'
+                      : (assets[c] ?? t('audio.original'))}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="qr-btn cursor-pointer">
+                    {es ? 'Elegir archivo' : 'Choose file'}
+                    <input
+                      type="file"
+                      className="sr-only"
+                      accept=".mp3,.wav,.ogg"
+                      aria-label={`${t('audio.import')} ${c}`}
+                      disabled={busy}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        setBusy(true);
+                        setError(false);
+                        audioPreview.stop();
+                        void importSound(c, file)
+                          .then(() => soundName(c))
+                          .then((name) => {
+                            setAssets((old) => ({ ...old, [c]: name }));
+                            liveAudio.reset();
+                          })
+                          .catch(report)
+                          .finally(() => setBusy(false));
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="qr-btn"
+                    disabled={busy || settings.muted}
+                    onClick={() => {
+                      setError(false);
+                      void audioPreview.play(c, settings).catch(report);
+                    }}
+                  >
+                    <Play size={16} /> {t('audio.play')}
+                  </button>
+                  <button type="button" className="qr-btn" onClick={() => audioPreview.stop()}>
+                    <Square size={16} /> {t('audio.stop')}
+                  </button>
+                  <button
+                    type="button"
+                    className="qr-btn"
+                    disabled={busy || !assets[c]}
+                    onClick={() => {
+                      setBusy(true);
+                      setError(false);
+                      audioPreview.stop();
+                      void removeSound(c)
+                        .then(() => {
+                          setAssets((old) => ({ ...old, [c]: null }));
+                          liveAudio.reset();
+                        })
+                        .catch(report)
+                        .finally(() => setBusy(false));
+                    }}
+                  >
+                    {t('audio.restoreSound')}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      ))}
+      {error && (
+        <p role="alert" className="text-warn">
+          {t('audio.error')} {detail}
+        </p>
+      )}
     </div>
   );
 }
