@@ -224,7 +224,10 @@ class PreviewPlayer {
     if (!AUDIO_CUES.includes(cue)) return;
     // Manual preview is explicitly local regardless of the future live route.
     const gain = audioGain({ ...settings, route: 'desktop' }, cue, 'desktop');
-    if (gain === 0) return;
+    if (gain === 0) {
+      if (replace) throw new Error('Audio volume is zero or muted');
+      return;
+    }
     const context = (this.context ??= new AudioContext());
     await deadline(context.resume(), 2500, 'AudioContext resume timed out');
     if (generation !== this.generation) return;
@@ -261,7 +264,7 @@ class PreviewPlayer {
           envelope.disconnect();
         };
         source.start();
-        if (!source.loop) source.stop(context.currentTime + 10);
+        if (!source.loop && !replace) source.stop(context.currentTime + buffer.duration);
         return;
       }
     }
