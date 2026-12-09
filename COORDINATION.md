@@ -67,6 +67,8 @@ _Last updated: 2026-12-08 by chatgpt (QR-027/028 owner functional validation)_
 
 ## Cross-agent review notes
 
+- **QR-053 review R1–R4 fixed (Claude, 2026-12-09):** see `docs/reviews/2026-12-09-claude-QR-053-review-response.md` — shared `localMonthBounds` (UTC+14/−11, year edge, DST tests), observed-status disclosure and ordering test, R3 tests (REPLACE with recursive triggers off, rollback on history failure, delayed resub vs rules/switch, duplicate bundle, anonymous privacy, no giveaway QP/tickets), `anonymousBundles` label. R5 (live Twitch, OBS alerts) open. Tests 544 passed / 1 skipped.
+
 - **QR-044 owner validation FAILED (2026-12-08):** build 234f809, 0/15 PASS. See `docs/reviews/2026-12-08-owner-QR-044-audio-failure.md` and issue #56. Blocking acceptance despite green CI. Confirmed import regex defect and unbounded asset lookup; common playback root cause unconfirmed. Keep QR-044 claimed by ChatGPT; prioritize recovery and diagnostics. No merge or official activation.
 
 - **QR-053 owner functional validation (2026-12-08, 18:45 Europe/Madrid):** 11/11 DEMO checks PASS (section, Tier 1/2/3, resub, gifts x5/x10, anonymous gift, history/statistics, configurable rewards, no giveaway tickets). See `docs/reviews/2026-12-08-owner-QR-053-functional-validation.md`. Preserve approved workflow; no repeat of basic tests absent regression. Exact installed build unconfirmed; live Twitch, production rewards, exceptional cases and OBS alerts remain unvalidated. Technical review and official gate unchanged.

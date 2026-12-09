@@ -1423,11 +1423,11 @@
   },
   "subs": {
     "active": "Active subs",
-    "activeHint": "T1 {{t1}} · T2 {{t2}} · T3 {{t3}} · {{gifted}} gifted",
+    "activeHint": "T1 {{t1}} · T2 {{t2}} · T3 {{t3}} · {{gifted}} gifted · from received events",
     "monthSubs": "Subs and resubs this month",
     "monthSubsHint": "{{subs}} new · {{resubs}} renewals",
     "monthGifts": "Gifted subs this month",
-    "monthGiftsHint": "{{bundles}} gifts · {{anon}} anonymous",
+    "monthGiftsHint": "{{bundles}} gifts ({{anon}} anonymous)",
     "monthQp": "Loyalty QP this month",
     "qpOn": "QP earning: on",
     "qpOff": "QP earning: off (nothing is paid)",
@@ -1459,6 +1459,7 @@
     "simSub": "New sub",
     "simResub": "Renewal",
     "simAnon": "x5 anonymous",
-    "simulated": "Simulated: +{{qp}} loyalty QP"
+    "simulated": "Simulated: +{{qp}} loyalty QP",
+    "limits": "These figures come from the Twitch events the app receives while it is open: it is not Twitch's official subscriber list. Renewals only arrive when the viewer shares their resub message in chat."
   }
 }

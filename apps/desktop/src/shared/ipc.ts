@@ -799,7 +799,7 @@ export interface SubOverviewDto {
     resubs: number;
     giftBundles: number;
     giftedSubs: number;
-    anonymousGifts: number;
+    anonymousBundles: number;
     loyaltyQp: number;
   };
   qpEarningOn: boolean;
