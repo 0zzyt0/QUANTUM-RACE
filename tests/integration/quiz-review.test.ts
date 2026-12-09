@@ -464,13 +464,25 @@ describe('Q6 boundaries and transport', () => {
     expect(pub.question?.correctLabel).toBeNull();
     expect(text).not.toMatch(/userId|seed|pool|explanation":"Because/);
     for (const u of ids) expect(text).not.toContain(`"${u}"`);
-    const hub = new QuizHub();
+    let now = T0 + 2_000;
+    const hub = new QuizHub(() => now);
     hub.update(pub);
     const seen: unknown[] = [];
     const off = hub.subscribe((s) => seen.push(s));
     off();
-    expect(hub.current()).toEqual(seen[0] ?? hub.current());
-    expect(hub.current()?.session).toBe(id);
+    expect(seen).toHaveLength(1);
+    expect(hub.current()).toEqual(seen[0]);
+    expect(hub.current().session).toBe(id);
+    // Reconnect later: only the transport clock should advance.
+    now += 1;
+    const reconnect: unknown[] = [];
+    const disconnect = hub.subscribe((s) => reconnect.push(s));
+    disconnect();
+    expect(reconnect).toEqual([{ ...hub.current(), serverNow: T0 + 2_001 }]);
+    expect(hub.current()).toEqual({
+      ...(seen[0] as ReturnType<QuizHub['current']>),
+      serverNow: now,
+    });
   });
 
   it('demo and production databases never show each other’s quiz', async () => {
