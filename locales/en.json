@@ -1610,7 +1610,12 @@
     "restoreSound": "Restore original sound",
     "ui": "Interface (optional; also audible in desktop capture)",
     "duckNova": "Reduce music to 25% while NOVA AI speaks",
-    "captureHelp": "OBS: use Windows application audio capture for QUANTUM PLAY, or desktop audio, not both. Visual sources are silent."
+    "captureHelp": "OBS: use Windows application audio capture for QUANTUM PLAY, or desktop audio, not both. Visual sources are silent.",
+    "archiveTitle": "Complete audio backup",
+    "archiveHelp": "Includes active sounds, libraries and mixer profiles. Maximum 256 MiB of audio. Credentials and output device are excluded.",
+    "archiveExport": "Export audio backup",
+    "archiveImport": "Restore audio backup",
+    "archiveConfirm": "All sounds, libraries and mixer profiles will be replaced. Playback will remain disabled. Continue?"
   },
   "backup": {
     "create": "Create backup",
