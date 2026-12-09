@@ -1,4 +1,4 @@
-    flying: number;/**
+/**
  * IPC contract between the renderer (untrusted UI) and the main process.
  * Every request payload is validated with Zod in the main process before use.
  * The renderer never gets direct database, filesystem or Node.js access.
@@ -851,6 +851,7 @@ export interface HangarDto {
     id: 'falcon' | 'lance' | 'manta' | 'hammer' | 'wasp' | 'raven' | 'trident' | 'mule';
     enabled: boolean;
     pilots: number;
+    flying: number;
     isDefault: boolean;
   }>;
   chosen: number;
