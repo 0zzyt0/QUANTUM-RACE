@@ -352,6 +352,233 @@ export function saveAudioSettings(settings: AudioSettings): void {
   liveAudio.reset();
 }
 
+// QR-020: a bounded portable audio archive, separate from the SQLite backup.
+// Binary assets are stored as Blob parts, without base64 expansion or giant IPC messages.
+const AUDIO_ARCHIVE_LIMIT = 256 * 1024 * 1024;
+const AUDIO_ARCHIVE_MAGIC = 'QRAUDIO2';
+type ArchiveAsset = { cue: AudioCue; name: string; size: number; sha256: string };
+type ArchiveGroup = { name: string | null; entries: ArchiveAsset[] };
+
+function portableSettings(value: unknown): AudioSettings {
+  const settings = normalizeAudioSettings(value);
+  delete settings.outputDevice;
+  return settings;
+}
+
+async function audioHash(bytes: ArrayBuffer): Promise<string> {
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export async function exportAudioArchive(): Promise<void> {
+  const revision = assetRevision;
+  const keys = await listSoundLibraries();
+  const groups: ArchiveGroup[] = [];
+  const parts: BlobPart[] = [];
+  let total = 0;
+  const addGroup = async (name: string | null, assets: [AudioCue, SoundAsset][]) => {
+    const entries: ArchiveAsset[] = [];
+    let size = 0;
+    for (const [cue, asset] of assets) {
+      if (!AUDIO_CUES.includes(cue) || !(asset.bytes instanceof ArrayBuffer)) {
+        throw new Error('Invalid stored audio asset');
+      }
+      size += asset.bytes.byteLength;
+      total += asset.bytes.byteLength;
+      if (size > MAX_PACK_BYTES || total > AUDIO_ARCHIVE_LIMIT) {
+        throw new Error('Audio archive exceeds supported size');
+      }
+      entries.push({
+        cue,
+        name: asset.name,
+        size: asset.bytes.byteLength,
+        sha256: await audioHash(asset.bytes),
+      });
+      parts.push(asset.bytes);
+    }
+    groups.push({ name, entries });
+  };
+  const active: [AudioCue, SoundAsset][] = [];
+  for (const cue of AUDIO_CUES) {
+    const asset = (await assetOperation('readonly', (store) => store.get(cue))) as
+      | SoundAsset
+      | undefined;
+    if (asset) active.push([cue, asset]);
+  }
+  await addGroup(null, active);
+  for (const name of keys) {
+    const library = (await assetOperation('readonly', (store) =>
+      store.get(LIBRARY_PREFIX + name),
+    )) as SoundLibrary | undefined;
+    if (!library) throw new Error('Audio library changed during export');
+    await addGroup(name, library.assets);
+  }
+  if (revision !== assetRevision) throw new Error('Audio assignments changed during export');
+  const header = new TextEncoder().encode(
+    JSON.stringify({
+      version: 2,
+      groups,
+      settings: portableSettings(loadAudioSettings()),
+      profiles: loadMixerProfiles().map((p) => ({
+        name: p.name,
+        settings: portableSettings(p.settings),
+      })),
+    }),
+  );
+  if (header.length > 1024 * 1024) throw new Error('Audio manifest too large');
+  const prefix = new Uint8Array(12);
+  prefix.set(new TextEncoder().encode(AUDIO_ARCHIVE_MAGIC));
+  new DataView(prefix.buffer).setUint32(8, header.length, true);
+  const blob = new Blob([prefix, header, ...parts], { type: 'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
+  try {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'quantum-play-audio.qraudio';
+    link.click();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
+/** Validate all assets before mutation, then replace the audio store in one transaction. */
+export async function importAudioArchive(file: File): Promise<void> {
+  if (file.size < 12 || file.size > AUDIO_ARCHIVE_LIMIT + 1024 * 1024 + 12) {
+    throw new Error('Invalid audio archive size');
+  }
+  const prefix = await file.slice(0, 12).arrayBuffer();
+  if (new TextDecoder().decode(prefix.slice(0, 8)) !== AUDIO_ARCHIVE_MAGIC) {
+    throw new Error('Invalid audio archive signature');
+  }
+  const length = new DataView(prefix).getUint32(8, true);
+  if (!length || length > 1024 * 1024 || 12 + length > file.size) {
+    throw new Error('Invalid audio archive manifest');
+  }
+  const manifest = JSON.parse(await file.slice(12, 12 + length).text()) as {
+    version: number;
+    groups: ArchiveGroup[];
+    settings: unknown;
+    profiles: MixerProfile[];
+  };
+  if (
+    manifest.version !== 2 ||
+    !Array.isArray(manifest.groups) ||
+    !manifest.groups.length ||
+    manifest.groups.length > MAX_LIBRARIES + 1 ||
+    !Array.isArray(manifest.profiles) ||
+    manifest.profiles.length > 30
+  ) {
+    throw new Error('Invalid audio archive manifest');
+  }
+  const records = new Map<string, SoundAsset | SoundLibrary>();
+  const names = new Set<string | null>();
+  let offset = 12 + length;
+  for (const group of manifest.groups) {
+    if (
+      !group ||
+      (group.name !== null &&
+        (typeof group.name !== 'string' || !group.name.trim() || group.name.length > 60)) ||
+      names.has(group.name) ||
+      !Array.isArray(group.entries) ||
+      group.entries.length > AUDIO_CUES.length
+    ) {
+      throw new Error('Invalid audio archive group');
+    }
+    names.add(group.name);
+    const assets: [AudioCue, SoundAsset][] = [];
+    const cues = new Set<AudioCue>();
+    let total = 0;
+    for (const entry of group.entries) {
+      if (
+        !entry ||
+        !AUDIO_CUES.includes(entry.cue) ||
+        cues.has(entry.cue) ||
+        typeof entry.name !== 'string' ||
+        entry.name.length > 160 ||
+        !Number.isInteger(entry.size) ||
+        entry.size < 1 ||
+        entry.size > MAX_AUDIO_BYTES ||
+        offset + entry.size > file.size ||
+        !/^[a-f0-9]{64}$/.test(entry.sha256)
+      ) {
+        throw new Error('Invalid audio archive entry');
+      }
+      total += entry.size;
+      if (total > MAX_PACK_BYTES) throw new Error('Audio group exceeds supported size');
+      const bytes = await file.slice(offset, offset + entry.size).arrayBuffer();
+      offset += entry.size;
+      if ((await audioHash(bytes)) !== entry.sha256) throw new Error('Audio checksum mismatch');
+      const asset = await validateSound(new File([bytes], entry.name));
+      cues.add(entry.cue);
+      assets.push([entry.cue, asset]);
+      if (group.name === null) records.set(entry.cue, asset);
+    }
+    if (group.name !== null) {
+      records.set(LIBRARY_PREFIX + group.name, { name: group.name, assets });
+    }
+  }
+  if (!names.has(null) || offset !== file.size) throw new Error('Incomplete audio archive');
+  const profileNames = new Set<string>();
+  const profiles = manifest.profiles.map((profile) => {
+    if (
+      !profile ||
+      typeof profile.name !== 'string' ||
+      !profile.name.trim() ||
+      profile.name.length > 60 ||
+      profileNames.has(profile.name)
+    ) {
+      throw new Error('Invalid audio profile');
+    }
+    profileNames.add(profile.name);
+    return { name: profile.name, settings: portableSettings(profile.settings) };
+  });
+  const settings = portableSettings(manifest.settings);
+  settings.muted = loadAudioSettings().muted;
+  const oldSettings = localStorage.getItem(STORAGE);
+  const oldProfiles = localStorage.getItem(PROFILE_STORAGE);
+  // A restore deliberately leaves playback disabled until explicitly enabled.
+  liveAudio.disable();
+  audioPreview.stop();
+  try {
+    localStorage.setItem(STORAGE, JSON.stringify(settings));
+    saveMixerProfiles(profiles);
+    const db = await assetDb();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction('sounds', 'readwrite');
+        const timer = setTimeout(() => {
+          try {
+            tx.abort();
+          } catch {
+            // Already completed.
+          }
+        }, 60_000);
+        tx.oncomplete = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+        tx.onabort = () => {
+          clearTimeout(timer);
+          reject(new Error('Audio archive transaction failed'));
+        };
+        const store = tx.objectStore('sounds');
+        store.clear();
+        for (const [key, record] of records) store.put(record, key);
+      });
+    } finally {
+      db.close();
+    }
+  } catch (error) {
+    if (oldSettings === null) localStorage.removeItem(STORAGE);
+    else localStorage.setItem(STORAGE, oldSettings);
+    if (oldProfiles === null) localStorage.removeItem(PROFILE_STORAGE);
+    else localStorage.setItem(PROFILE_STORAGE, oldProfiles);
+    throw error;
+  }
+  assetRevision++;
+  liveAudio.reset();
+}
+
 /** Original synthesized test tones, no third-party soundtrack or external URLs.
  * Preview only: no game event or economic action is triggered by this player.
  */
