@@ -330,7 +330,6 @@ class PreviewPlayer {
           /* Already ended. */
         }
       }
-      this.active.delete(source);
     }
   }
 
@@ -455,6 +454,8 @@ class LiveAudio {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private generation = 0;
   private enabled = false;
+  private starting = false;
+  private listeners = new Set<() => void>();
   private loopAt = new Map<AudioCue, number>();
   private loopKey = '';
 
@@ -474,13 +475,37 @@ class LiveAudio {
     return this.enabled;
   }
 
-  async enable(): Promise<void> {
-    this.disable();
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private notify(): void {
+    for (const listener of this.listeners) listener();
+  }
+
+  get preferred(): boolean {
+    try {
+      return localStorage.getItem('qr.audio.enabled.v1') !== 'false';
+    } catch {
+      return true;
+    }
+  }
+
+  async enable(remember = true): Promise<void> {
+    if (this.enabled || this.starting) return;
+    this.starting = true;
     const generation = this.generation;
-    await this.player.unlock();
-    if (generation !== this.generation) return;
-    this.enabled = true;
-    void this.poll(generation);
+    try {
+      if (remember) localStorage.setItem('qr.audio.enabled.v1', 'true');
+      await this.player.unlock();
+      if (generation !== this.generation) return;
+      this.enabled = true;
+      this.notify();
+      void this.poll(generation);
+    } finally {
+      this.starting = false;
+    }
   }
 
   reset(): void {
@@ -495,9 +520,11 @@ class LiveAudio {
     if (this.enabled) void this.poll(this.generation);
   }
 
-  disable(): void {
+  disable(remember = true): void {
+    if (remember) localStorage.setItem('qr.audio.enabled.v1', 'false');
     this.enabled = false;
     this.reset();
+    this.notify();
   }
 
   private async poll(generation: number): Promise<void> {
