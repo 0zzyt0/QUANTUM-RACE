@@ -269,6 +269,9 @@ export function saveAudioSettings(settings: AudioSettings): void {
 class PreviewPlayer {
   private context: AudioContext | null = null;
   private music: GainNode | null = null;
+  private analyser: AnalyserNode | null = null;
+  private samples = new Float32Array(1024);
+  private lastError = '';
   private duck = 1;
   private active = new Map<AudioScheduledSourceNode, { envelope: GainNode; music: boolean }>();
   private generation = 0;
@@ -340,13 +343,41 @@ class PreviewPlayer {
   }
 
   private destination(context: AudioContext, cue: AudioCue): AudioNode {
-    if (cueBus(cue) !== 'music') return context.destination;
+    if (!this.analyser) {
+      this.analyser = context.createAnalyser();
+      this.analyser.fftSize = 1024;
+      this.analyser.connect(context.destination);
+    }
+    if (cueBus(cue) !== 'music') return this.analyser;
     if (!this.music) {
       this.music = context.createGain();
       this.music.gain.value = this.duck;
-      this.music.connect(context.destination);
+      this.music.connect(this.analyser);
     }
     return this.music;
+  }
+
+  diagnostics() {
+    let peak = 0;
+    let rms = 0;
+    if (this.analyser && this.context?.state === 'running') {
+      this.analyser.getFloatTimeDomainData(this.samples);
+      for (const sample of this.samples) {
+        peak = Math.max(peak, Math.abs(sample));
+        rms += sample * sample;
+      }
+      rms = Math.sqrt(rms / this.samples.length);
+    }
+    return {
+      state: this.context?.state ?? 'not started',
+      sampleRate: this.context?.sampleRate ?? 0,
+      activeSources: this.active.size,
+      cachedBytes: this.bufferBytes,
+      peak,
+      rms,
+      duck: this.duck,
+      lastError: this.lastError,
+    };
   }
 
   setDuck(value: number): void {
@@ -421,6 +452,7 @@ class PreviewPlayer {
     const buffer = builtInOnly
       ? null
       : await this.bufferFor(context, cue).catch((error) => {
+          this.lastError = error instanceof Error ? error.message : String(error);
           console.warn('QR audio decode failed', cue, error);
           return null;
         });
@@ -521,6 +553,10 @@ class LiveAudio {
     void this.player
       .play(cue, settings, false)
       .catch((error) => console.error('QR audio interaction failed', error));
+  }
+
+  diagnostics() {
+    return this.player.diagnostics();
   }
 
   get active(): boolean {
