@@ -39,6 +39,7 @@ import {
   runDailyBackup,
   pruneScheduledBackups,
   exportReport,
+  exportViewerData,
   type ExportKind,
   type ExportFormat,
   getSetting,
@@ -576,6 +577,28 @@ const handlers: { [M in IpcMethod]: Handler } = {
       });
     });
     return { keep: p.keep };
+  },
+  'backup.exportViewer': async (p: { twitchUserId: string }) => {
+    const mode = current?.environment;
+    if (!mode) throw new DomainError('INVALID_ARGUMENT', 'Database not open');
+    await confirmMessage(tr('backup.confirmViewerExport', { id: p.twitchUserId }));
+    const opts: Electron.SaveDialogOptions = {
+      title: tr('backup.exportViewer'),
+      defaultPath: `quantum-play-${mode}-viewer-${Date.now()}.json`,
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    };
+    const result = mainWindow
+      ? await dialog.showSaveDialog(mainWindow, opts)
+      : await dialog.showSaveDialog(opts);
+    if (result.canceled || !result.filePath) return { saved: false };
+    writeFileSync(result.filePath, exportViewerData(db(), p.twitchUserId), { flag: 'wx' });
+    writeAudit(db(), {
+      action: 'privacy.viewer_exported',
+      actor: ADMIN,
+      payload: { scope: 'structured_viewer_data' },
+      at: Date.now(),
+    });
+    return { saved: true };
   },
   'backup.export': async (p: { kind: ExportKind; format: ExportFormat }) => {
     const mode = current?.environment;
