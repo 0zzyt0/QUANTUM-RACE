@@ -1611,5 +1611,14 @@
     "ui": "Interface (optional; also audible in desktop capture)",
     "duckNova": "Reduce music to 25% while NOVA AI speaks",
     "captureHelp": "OBS: use Windows application audio capture for QUANTUM PLAY, or desktop audio, not both. Visual sources are silent."
+  },
+  "backup": {
+    "create": "Create backup",
+    "inspect": "Verify backup",
+    "restore": "Restore DEMO backup",
+    "scope": "SQLite only. Does not include audio, external images or credentials. Production restore is disabled.",
+    "busy": "Operation in progress…",
+    "verified": "Verified backup",
+    "confirmRestore": "Current DEMO data will be replaced. A safety backup will be created. SHA-256: {{hash}}. Continue?"
   }
 }
