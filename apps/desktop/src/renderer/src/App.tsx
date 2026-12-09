@@ -68,7 +68,20 @@ export function App() {
   useEffect(() => {
     liveAudio.reset();
   }, [mode]);
-  useEffect(() => () => liveAudio.disable(), []);
+  useEffect(() => {
+    const activate = () => {
+      if (liveAudio.preferred && !liveAudio.active) {
+        void liveAudio.enable(false).catch((error) => console.warn('QR audio activation', error));
+      }
+    };
+    document.addEventListener('pointerdown', activate);
+    document.addEventListener('keydown', activate);
+    return () => {
+      document.removeEventListener('pointerdown', activate);
+      document.removeEventListener('keydown', activate);
+      liveAudio.disable(false);
+    };
+  }, []);
   useEffect(() => {
     const click = (event: MouseEvent) => {
       if (!(event.target instanceof Element)) return;
