@@ -31,6 +31,29 @@ export function AudioSettings() {
   const [enabled, setEnabled] = useState(liveAudio.active);
   const [assets, setAssets] = useState<Partial<Record<AudioCue, string | null>>>({});
   const [busy, setBusy] = useState(false);
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+
+  const refreshDevices = () => {
+    void navigator.mediaDevices
+      .enumerateDevices()
+      .then((list) => setDevices(list.filter((d) => d.kind === 'audiooutput')))
+      .catch(report);
+  };
+
+  const assignFile = (cue: AudioCue, file: File) => {
+    if (busy) return;
+    setBusy(true);
+    setError(false);
+    audioPreview.stop();
+    void importSound(cue, file)
+      .then(() => soundName(cue))
+      .then((name) => {
+        setAssets((old) => ({ ...old, [cue]: name }));
+        liveAudio.reset();
+      })
+      .catch(report)
+      .finally(() => setBusy(false));
+  };
 
   useEffect(() => {
     let current = true;
@@ -110,6 +133,27 @@ export function AudioSettings() {
             />
             {t('audio.duckNova')}
           </label>
+          {slider(es ? 'Fundido (0–1000 ms)' : 'Fade (0–1000 ms)', (settings.fadeMs ?? 0) / 10, (value) =>
+            setSettings((s) => ({ ...s, fadeMs: value * 10 })),
+          )}
+          <label className="grid gap-1">
+            {es ? 'Dispositivo de salida' : 'Output device'}
+            <select
+              className="qr-input"
+              value={settings.outputDevice ?? ''}
+              onChange={(e) => setSettings((s) => ({ ...s, outputDevice: e.target.value }))}
+            >
+              <option value="">{es ? 'Predeterminado del sistema' : 'System default'}</option>
+              {devices.filter((d) => d.deviceId && d.deviceId !== 'default').map((d, i) => (
+                <option key={d.deviceId} value={d.deviceId}>
+                  {d.label || `Audio ${i + 1}`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className="qr-btn" onClick={refreshDevices}>
+            {es ? 'Buscar dispositivos' : 'Refresh devices'}
+          </button>
           <p className="text-[12px] text-ink-dim">{t('audio.captureHelp')}</p>
         </div>
       </Panel>
@@ -188,7 +232,16 @@ export function AudioSettings() {
         <Panel key={module} title={t(`audio.${module}`)}>
           <div className="grid gap-3">
             {AUDIO_CUES.filter((c) => c.startsWith(`${module}.`)).map((c) => (
-              <div key={c} className="grid gap-2 border-b border-ink-dim/20 pb-3">
+              <div
+                key={c}
+                className="grid gap-2 border-b border-ink-dim/20 pb-3"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const file = e.dataTransfer.files[0];
+                  if (file) assignFile(c, file);
+                }}
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>{c}</span>
                   <span className="text-[12px] text-ink-dim">
@@ -199,6 +252,22 @@ export function AudioSettings() {
                       : (assets[c] ?? t('audio.original'))}
                   </span>
                 </div>
+                {slider(es ? 'Volumen individual' : 'Individual volume', settings.cueLevels?.[c] ?? 100, (value) =>
+                  setSettings((s) => ({ ...s, cueLevels: { ...s.cueLevels, [c]: value } })),
+                )}
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={!settings.cueMuted?.[c]}
+                    onChange={(e) =>
+                      setSettings((s) => ({
+                        ...s,
+                        cueMuted: { ...s.cueMuted, [c]: !e.target.checked },
+                      }))
+                    }
+                  />
+                  {es ? 'Sonido activo' : 'Sound enabled'}
+                </label>
                 <div className="flex flex-wrap items-center gap-2">
                   <label className="qr-btn cursor-pointer">
                     {es ? 'Elegir archivo' : 'Choose file'}
@@ -211,18 +280,7 @@ export function AudioSettings() {
                       onChange={(e) => {
                         const file = e.target.files?.[0];
                         e.target.value = '';
-                        if (!file) return;
-                        setBusy(true);
-                        setError(false);
-                        audioPreview.stop();
-                        void importSound(c, file)
-                          .then(() => soundName(c))
-                          .then((name) => {
-                            setAssets((old) => ({ ...old, [c]: name }));
-                            liveAudio.reset();
-                          })
-                          .catch(report)
-                          .finally(() => setBusy(false));
+                        if (file) assignFile(c, file);
                       }}
                     />
                   </label>
