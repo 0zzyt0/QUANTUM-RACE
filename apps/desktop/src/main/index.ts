@@ -1155,14 +1155,24 @@ function pushSubAlerts(): void {
         nextFree: 0,
       };
     }
-    const next = subs.subAlertsSince(current.db, alertFeed.lastId, alertFeed.generation, {
-      now: appNow(),
-      nextFree: alertFeed.nextFree,
-    });
-    if (next.alerts.length > 0) {
-      alertFeed.lastId = next.lastId;
-      alertFeed.nextFree = next.alerts.at(-1)!.showAt + SUB_ALERT_SLOT_MS;
-      alertFeed.alerts = [...alertFeed.alerts, ...next.alerts].slice(-SUB_ALERTS_KEPT);
+    // Keep scheduled slots until they finish. Unscheduled rows stay in SQLite
+    // and are picked up when capacity becomes available, not dropped on bursts.
+    const now = appNow();
+    alertFeed.alerts = alertFeed.alerts.filter((a) => a.showAt + SUB_ALERT_SLOT_MS > now);
+    const capacity = SUB_ALERTS_KEPT - alertFeed.alerts.length;
+    if (capacity > 0) {
+      const next = subs.subAlertsSince(
+        current.db,
+        alertFeed.lastId,
+        alertFeed.generation,
+        { now, nextFree: alertFeed.nextFree },
+        capacity,
+      );
+      if (next.alerts.length > 0) {
+        alertFeed.lastId = next.lastId;
+        alertFeed.nextFree = next.alerts.at(-1)!.showAt + SUB_ALERT_SLOT_MS;
+        alertFeed.alerts = [...alertFeed.alerts, ...next.alerts];
+      }
     }
     overlayRuntime?.subalerts.update({
       mode: current.environment === 'demo' ? 'demo' : 'production',
