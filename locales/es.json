@@ -1619,6 +1619,11 @@
     "scope": "Solo incluye SQLite. No incluye sonidos, imágenes externas ni credenciales. Restauración de producción bloqueada.",
     "busy": "Operación en curso…",
     "verified": "Copia verificada",
-    "confirmRestore": "Se sustituirán los datos DEMO actuales. Se creará una copia preventiva. Huella SHA-256: {{hash}}. ¿Continuar?"
+    "confirmRestore": "Se sustituirán los datos DEMO actuales. Se creará una copia preventiva. Huella SHA-256: {{hash}}. ¿Continuar?",
+    "daily": "Activar copias diarias",
+    "dailyHelp": "Solo mientras la aplicación esté abierta, en el entorno activo. Las copias automáticas se conservan; no se eliminan por ahora.",
+    "scheduleError": "No se pudo completar la última copia automática.",
+    "history": "Historial de copias automáticas",
+    "empty": "Todavía no hay copias automáticas."
   }
 }
