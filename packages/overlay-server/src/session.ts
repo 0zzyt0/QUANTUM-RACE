@@ -175,6 +175,7 @@ export class SessionHub {
    * the input's own winner and roster; a corrupted input never becomes a session.
    */
   load(input: RaceSessionInput, meta: SessionMeta): string {
+    const roster = new Set(input.participants.map((p) => p.name));
     const plan = planRace({
       participants: input.participants,
       winnerName: input.winnerName,
@@ -196,8 +197,7 @@ export class SessionHub {
           ? {
               ships: Object.fromEntries(
                 Object.entries(input.ships).filter(
-                  ([name, ship]) =>
-                    isShipId(ship) && input.participants.some((p) => p.name === name),
+                  ([name, ship]) => isShipId(ship) && roster.has(name),
                 ),
               ),
             }

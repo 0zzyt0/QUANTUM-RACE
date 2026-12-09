@@ -24,6 +24,7 @@ import {
   type AudioEvent,
   DomainError,
   SUB_ALERTS_KEPT,
+  SUB_ALERT_SLOT_MS,
   type SubAlert,
   type SubTier,
   localMonthBounds,
@@ -289,7 +290,15 @@ const TIER_NUM = { tier1: 1, tier2: 2, tier3: 3 } as const;
  * as sanitized alerts: the anonymous purchaser is never named, recipients of a
  * gift and sub ends are not alerts, and nothing but the display name leaves.
  */
-export function subAlertsSince(db: Db, afterId: number, limit = SUB_ALERTS_KEPT) {
+export function subAlertsSince(
+  db: Db,
+  afterId: number,
+  /** Review S1: one per opened database; namespaces the alert ids. */
+  generation: string,
+  /** Review S2: presentation schedule — first free slot and the clock now. */
+  schedule: { now: number; nextFree: number },
+  limit = SUB_ALERTS_KEPT,
+) {
   const rows = db
     .select({
       id: subscriptionEvents.id,
@@ -314,13 +323,16 @@ export function subAlertsSince(db: Db, afterId: number, limit = SUB_ALERTS_KEPT)
     .orderBy(subscriptionEvents.id)
     .limit(limit)
     .all();
+  let slot = Math.max(Math.trunc(schedule.now), Math.trunc(schedule.nextFree));
   return {
     lastId: rows.at(-1)?.id ?? afterId,
     alerts: rows.map((r): SubAlert => {
+      const showAt = slot;
+      slot += SUB_ALERT_SLOT_MS;
       const kind = r.kind as SubAlert['kind'];
       const named = !r.anonymous && (r.name || r.login);
       return {
-        id: `a${r.id}`,
+        id: `${generation}:${r.id}`,
         level: subAlertLevel(kind, r.quantity),
         kind,
         name: named ? String(r.name || r.login).slice(0, 25) : null,
@@ -329,6 +341,7 @@ export function subAlertsSince(db: Db, afterId: number, limit = SUB_ALERTS_KEPT)
         months: kind === 'resub' ? (r.months ?? null) : null,
         loyaltyQp: r.loyaltyQp,
         at: r.at,
+        showAt,
       };
     }),
   };
@@ -341,13 +354,17 @@ export function subAlertsSince(db: Db, afterId: number, limit = SUB_ALERTS_KEPT)
  * (one per opened database). Cues only; playback is QR-044's.
  */
 export function subAlertAudioEvents(
-  published: Array<{ alert: SubAlert; at: number }>,
+  alerts: readonly SubAlert[],
   generation: string,
+  now: number,
 ): AudioEvent[] {
-  return published.map(({ alert, at }) => ({
-    id: `${generation}:${alert.id}:subs.${alert.level}`,
-    generation,
-    cue: `subs.${alert.level}` as const,
-    at,
-  }));
+  // Review S2: the cue starts with its card (same schedule), never before.
+  return alerts
+    .filter((a) => a.showAt <= now)
+    .map((a) => ({
+      id: `${a.id}:subs.${a.level}`,
+      generation,
+      cue: `subs.${a.level}` as const,
+      at: a.showAt,
+    }));
 }

@@ -4,7 +4,7 @@
  * there when it (re)connected. Read-only.
  */
 import { randomUUID } from 'node:crypto';
-import { SUB_ALERTS_KEPT, type SubAlertsPublicState } from '@quantum-race/shared';
+import { SUB_ALERTS_KEPT, subAlertLevel, type SubAlertsPublicState } from '@quantum-race/shared';
 
 export type SubAlertsInput = Omit<
   SubAlertsPublicState,
@@ -19,34 +19,52 @@ const keysAre = (o: unknown, keys: string[]) =>
   typeof o === 'object' &&
   Object.keys(o).length === keys.length &&
   keys.every((k) => k in (o as object));
-const ALERT_KEYS = ['id', 'level', 'kind', 'name', 'tier', 'quantity', 'months', 'loyaltyQp', 'at'];
+const ALERT_KEYS = [
+  'id',
+  'level',
+  'kind',
+  'name',
+  'tier',
+  'quantity',
+  'months',
+  'loyaltyQp',
+  'at',
+  'showAt',
+];
 
 function validate(s: SubAlertsInput): void {
   const ids = new Set<string>();
+  let lastShow = -Infinity;
   const ok =
     keysAre(s, ['mode', 'alerts']) &&
-    (s.mode === null || s.mode === 'production' || s.mode === 'demo') &&
+    (s.mode === 'production' || s.mode === 'demo' || (s.mode === null && s.alerts.length === 0)) &&
     Array.isArray(s.alerts) &&
     s.alerts.length <= SUB_ALERTS_KEPT &&
     s.alerts.every((a) => {
       const fresh = !ids.has(a.id);
       ids.add(a.id);
+      const ordered = int(a.showAt) && a.showAt >= lastShow;
+      lastShow = a.showAt;
       return (
         fresh &&
+        ordered &&
         keysAre(a, ALERT_KEYS) &&
         typeof a.id === 'string' &&
-        /^[A-Za-z0-9:_-]{1,64}$/.test(a.id) &&
-        ['surge', 'boost', 'legendary'].includes(a.level) &&
+        /^[A-Za-z0-9_-]{1,32}:[0-9]{1,15}$/.test(a.id) &&
         ['sub', 'resub', 'gift'].includes(a.kind) &&
         (a.name === null ||
           (typeof a.name === 'string' && a.name.length > 0 && a.name.length <= 25)) &&
         (a.tier === 1 || a.tier === 2 || a.tier === 3) &&
-        (a.quantity === null || (int(a.quantity) && a.quantity >= 1 && a.quantity <= 1000)) &&
-        (a.months === null || (int(a.months) && a.months >= 1)) &&
+        // Review S3: kind, quantity, months, name and level must agree.
+        (a.kind === 'gift'
+          ? int(a.quantity) && (a.quantity as number) >= 1 && (a.quantity as number) <= 1000
+          : a.quantity === null && a.name !== null) &&
+        (a.kind === 'resub'
+          ? a.months === null || (int(a.months) && a.months >= 1)
+          : a.months === null) &&
+        a.level === subAlertLevel(a.kind, a.quantity) &&
         int(a.loyaltyQp) &&
-        int(a.at) &&
-        // Only a gift can be anonymous; a gift has a quantity.
-        (a.kind === 'gift' ? a.quantity !== null : a.name !== null)
+        int(a.at)
       );
     });
   if (!ok) throw new Error('invalid sub alerts public state');

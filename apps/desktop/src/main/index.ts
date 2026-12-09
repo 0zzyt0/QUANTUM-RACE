@@ -77,7 +77,13 @@ import { PresenceTracker, awardPresenceBucket } from './presence.js';
 import { appNow } from './clock.js';
 import * as subs from './sub-rewards.js';
 import * as boards from './leaderboards.js';
-import { type AudioEvent, SUB_ALERTS_KEPT, type ShipId, type SubAlert } from '@quantum-race/shared';
+import {
+  type AudioEvent,
+  SUB_ALERTS_KEPT,
+  SUB_ALERT_SLOT_MS,
+  type ShipId,
+  type SubAlert,
+} from '@quantum-race/shared';
 import * as hangar from './hangar.js';
 import * as quiz from './quiz.js';
 import type { CoinDto } from '../shared/ipc.js';
@@ -1098,9 +1104,14 @@ let alertFeed: {
   generation: string;
   lastId: number;
   alerts: SubAlert[];
-  /** QR-044 cues of the published alerts (app clock), last 10. */
-  audio: AudioEvent[];
-} = { db: null, generation: '', lastId: 0, alerts: [], audio: [] };
+  /** Review S2: first free presentation slot (app clock). */
+  nextFree: number;
+} = { db: null, generation: '', lastId: 0, alerts: [], nextFree: 0 };
+
+/** QR-044 cues of the published alerts whose card has started (read by QR-044). */
+export function subsAudioEvents(): AudioEvent[] {
+  return subs.subAlertAudioEvents(alertFeed.alerts, alertFeed.generation, appNow());
+}
 function pushSubAlerts(): void {
   if (!current) {
     overlayRuntime?.subalerts.update(null);
@@ -1110,24 +1121,21 @@ function pushSubAlerts(): void {
     if (alertFeed.db !== current) {
       alertFeed = {
         db: current,
-        generation: randomUUID(),
+        // Review S1: ids are namespaced by this generation (row ids repeat across DBs).
+        generation: randomUUID().replaceAll('-', '').slice(0, 12),
         lastId: subs.lastSubEventId(current.db),
         alerts: [],
-        audio: [],
+        nextFree: 0,
       };
     }
-    const next = subs.subAlertsSince(current.db, alertFeed.lastId);
+    const next = subs.subAlertsSince(current.db, alertFeed.lastId, alertFeed.generation, {
+      now: appNow(),
+      nextFree: alertFeed.nextFree,
+    });
     if (next.alerts.length > 0) {
       alertFeed.lastId = next.lastId;
+      alertFeed.nextFree = next.alerts.at(-1)!.showAt + SUB_ALERT_SLOT_MS;
       alertFeed.alerts = [...alertFeed.alerts, ...next.alerts].slice(-SUB_ALERTS_KEPT);
-      const at = appNow();
-      alertFeed.audio = [
-        ...alertFeed.audio,
-        ...subs.subAlertAudioEvents(
-          next.alerts.map((alert) => ({ alert, at })),
-          alertFeed.generation,
-        ),
-      ].slice(-SUB_ALERTS_KEPT);
     }
     overlayRuntime?.subalerts.update({
       mode: current.environment === 'demo' ? 'demo' : 'production',

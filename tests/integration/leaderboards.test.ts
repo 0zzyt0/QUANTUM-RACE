@@ -192,3 +192,50 @@ describe('QR-054 overlay leaderboard scope', () => {
     ).rejects.toThrow(/leaderboard token must differ/);
   });
 });
+
+describe('QR-054 review L1–L2', () => {
+  it('L1: a tie across the cut-off is resolved the same way whatever the insertion order', async () => {
+    const top = async (reverse: boolean) => {
+      const { db, qp } = await setup();
+      const order = Array.from({ length: 620 }, (_, i) => i);
+      if (reverse) order.reverse();
+      for (const i of order) qp(viewer(db, 1000 + i).id, 'giveaway', 100, `tie${i}`);
+      return leaderboards(db, T0 + 100, 10).boards.find((b) => b.key === 'giveawayQp')!.rows;
+    };
+    const a = await top(false);
+    const b = await top(true);
+    expect(a).toEqual(b);
+    expect(a.every((r) => r.rank === 1)).toBe(true);
+    expect(a.map((r) => r.name)).toEqual(
+      [...a.map((r) => r.name)].sort((x, y) => x.localeCompare(y)),
+    );
+  });
+
+  it('L2: boards stay fast over a long history (20 000 coin rewards, 900 rewarded quizzes)', async () => {
+    const { db, season, ids, cfg, qp } = await setup();
+    const players = Array.from({ length: 200 }, (_, i) => viewer(db, 5000 + i).id);
+    db.$client.exec('BEGIN');
+    for (let k = 0; k < 20_000; k++) qp(players[k % 200]!, 'giveaway', 1, `coin:r${k}:${k % 200}`);
+    db.$client.exec('COMMIT');
+    for (let g = 0; g < 900; g++)
+      awardQuizPodium(db, cfg, {
+        quizId: `b${g}`,
+        eventId: `be${g}`,
+        seasonId: season.id,
+        completedAt: T0,
+        results: [0, 1, 2].map((p) => ({
+          userId: players[(g + p * 7) % 200]!,
+          position: p + 1,
+          score: 10,
+        })),
+        at: T0 + 20,
+      });
+    void ids;
+    const t0 = performance.now();
+    for (let i = 0; i < 5; i++) leaderboards(db, T0 + 100);
+    const each = (performance.now() - t0) / 5;
+    expect(board(db, 'coin').rows[0]!.value).toBe(100);
+    // Generous bound for CI machines; measured locally it is far lower.
+    expect(each).toBeLessThan(400);
+  });
+});
