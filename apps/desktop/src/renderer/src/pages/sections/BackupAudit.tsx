@@ -20,6 +20,7 @@ export function BackupAudit() {
   const act = useAction();
   const mode = useUi((s) => s.mode);
   const [busy, setBusy] = useState(false);
+  const [viewerId, setViewerId] = useState('');
   const [kind, setKind] = useState<'viewers' | 'balances' | 'tickets'>('viewers');
   const [format, setFormat] = useState<'csv' | 'json'>('csv');
   const { data: history, reload } = useApi<{
@@ -188,6 +189,37 @@ export function BackupAudit() {
                 }}
               >
                 {t('backup.export')}
+              </button>
+            </div>
+          </div>
+          <div className="mt-5 grid gap-3">
+            <h3 className="qr-title text-[13px]">{t('backup.exportViewer')}</h3>
+            <p className="text-[12px] text-ink-dim">{t('backup.viewerExportHelp')}</p>
+            <div className="flex flex-wrap gap-3">
+              <input
+                className="qr-input"
+                aria-label={t('backup.viewerId')}
+                placeholder={t('backup.viewerId')}
+                inputMode="numeric"
+                maxLength={20}
+                value={viewerId}
+                disabled={busy}
+                onChange={(event) => setViewerId(event.target.value)}
+              />
+              <button
+                type="button"
+                className="qr-btn"
+                disabled={busy || !/^[0-9]{1,20}$/.test(viewerId)}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    await act('backup.exportViewer', { twitchUserId: viewerId });
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                {t('backup.exportViewer')}
               </button>
             </div>
           </div>
