@@ -1,7 +1,8 @@
 import Database from 'better-sqlite3';
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { lstat, link, rm } from 'node:fs/promises';
+import { lstat, link, rm, copyFile, rename } from 'node:fs/promises';
+import { constants } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DomainError, type DataEnvironment } from '@quantum-race/shared';
 import { assertIntegrity, assertStoredValues, backupTo, type Db } from './connection.js';
@@ -74,4 +75,49 @@ export async function createBackup(
   } finally {
     await rm(temp, { force: true });
   }
+}
+
+/** Stage a self-contained snapshot before the owner confirms the restore. */
+export async function stageDemoRestore(source: string, staged: string): Promise<BackupInfo> {
+  const stat = await lstat(source);
+  if (!stat.isFile() || stat.size === 0 || stat.size > 2 * 1024 ** 3) {
+    throw new DomainError('INVALID_ARGUMENT', 'Invalid backup file');
+  }
+  await copyFile(source, staged, constants.COPYFILE_EXCL);
+  try {
+    return await inspectBackup(staged, 'demo');
+  } catch (error) {
+    await rm(staged, { force: true });
+    throw error;
+  }
+}
+
+/**
+ * Replace a CLOSED demo database. A durable safety snapshot must already exist.
+ * The caller owns the staged file and must reopen the previous copy on failure.
+ */
+export async function replaceClosedDemo(
+  staged: string,
+  destination: string,
+  safety: string,
+  expectedHash: string,
+): Promise<void> {
+  const info = await inspectBackup(staged, 'demo');
+  if (info.sha256 !== expectedHash) {
+    throw new DomainError('INTEGRITY_ERROR', 'Staged backup changed');
+  }
+  await inspectBackup(safety, 'demo');
+  await inspectBackup(destination, 'demo');
+  // Never remove a nonempty WAL: the caller must close the last connection first.
+  for (const suffix of ['-wal', '-shm']) {
+    try {
+      const stat = await lstat(destination + suffix);
+      if (stat.size > 0) {
+        throw new DomainError('INVALID_ARGUMENT', 'Database sidecar still present');
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+  }
+  await rename(staged, destination);
 }
