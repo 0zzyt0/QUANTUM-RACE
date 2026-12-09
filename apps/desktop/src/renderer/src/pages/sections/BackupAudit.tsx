@@ -9,7 +9,7 @@ import { DatabaseBackup, ScrollText } from 'lucide-react';
 import { TabBar, useSectionTab, type TabDef } from '../../components/TabBar';
 import { Panel } from '../../components/Panel';
 import { Audit } from '../Audit';
-import { useAction } from '../../lib/useApi';
+import { useAction, useApi } from '../../lib/useApi';
 import { useUi } from '../../lib/store';
 
 const KEYS = ['backup', 'audit'] as const;
@@ -20,6 +20,11 @@ export function BackupAudit() {
   const act = useAction();
   const mode = useUi((s) => s.mode);
   const [busy, setBusy] = useState(false);
+  const { data: history, reload } = useApi<{
+    enabled: boolean;
+    rows: Array<{ name: string; createdAt: number; bytes: number }>;
+    error: string | null;
+  }>('backup.history', {}, { pollMs: 30_000 });
   const [info, setInfo] = useState<{
     environment: string;
     bytes: number;
@@ -81,6 +86,39 @@ export function BackupAudit() {
             >
               {t('backup.restore')}
             </button>
+          </div>
+          <div className="mt-5 grid gap-3">
+            <label className="flex items-center gap-3 text-[13px]">
+              <input
+                type="checkbox"
+                checked={history?.enabled ?? false}
+                disabled={busy || !history}
+                onChange={async (event) => {
+                  setBusy(true);
+                  try {
+                    await act('backup.schedule', { enabled: event.target.checked });
+                    reload();
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              />
+              {t('backup.daily')}
+            </label>
+            <p className="text-[12px] text-ink-dim">{t('backup.dailyHelp')}</p>
+            {history?.error && <p className="text-warn">{t('backup.scheduleError')}</p>}
+            <h3 className="qr-title text-[13px]">{t('backup.history')}</h3>
+            {history?.rows.length === 0 && (
+              <p className="text-[12px] text-ink-dim">{t('backup.empty')}</p>
+            )}
+            {history?.rows.map((entry) => (
+              <div key={entry.name} className="grid gap-1 border-b border-white/10 pb-2 text-[12px]">
+                <p>{new Date(entry.createdAt).toLocaleString()}</p>
+                <p className="break-all text-ink-dim">
+                  {entry.name} · {entry.bytes.toLocaleString()} B
+                </p>
+              </div>
+            ))}
           </div>
           {busy && <p className="mt-3 text-ink-dim">{t('backup.busy')}</p>}
           {info && (
