@@ -98,6 +98,9 @@ interface SoundAsset {
   bytes: ArrayBuffer;
 }
 
+let assetRevision = 0;
+const MAX_DECODED_BYTES = 64 * 1024 * 1024;
+
 async function validateSound(file: File): Promise<SoundAsset> {
   if (file.size < 1 || file.size > MAX_AUDIO_BYTES) throw new Error('Invalid audio size');
   if (!/\.(mp3|wav|ogg)$/i.test(file.name)) throw new Error('Unsupported audio format');
@@ -122,6 +125,7 @@ export async function importSound(cue: AudioCue, file: File): Promise<void> {
   if (!AUDIO_CUES.includes(cue)) throw new Error('Invalid audio cue');
   const asset = await validateSound(file);
   await assetOperation('readwrite', (store) => store.put(asset, cue));
+  assetRevision++;
 }
 
 const MAX_PACK_BYTES = 100 * 1024 * 1024;
@@ -200,10 +204,12 @@ export async function importSoundPack(file: File): Promise<void> {
     for (const [cue, asset] of assets) last = store.put(asset, cue);
     return last!;
   });
+  assetRevision++;
 }
 
 export async function removeSound(cue: AudioCue): Promise<void> {
   await assetOperation('readwrite', (store) => store.delete(cue));
+  assetRevision++;
 }
 
 export async function soundName(cue: AudioCue): Promise<string | null> {
@@ -267,6 +273,63 @@ class PreviewPlayer {
   private active = new Map<AudioScheduledSourceNode, { envelope: GainNode; music: boolean }>();
   private generation = 0;
   private outputDevice = '';
+  private cacheRevision = -1;
+  private buffers = new Map<AudioCue, AudioBuffer | null>();
+  private pending = new Map<AudioCue, Promise<AudioBuffer | null>>();
+  private bufferBytes = 0;
+
+  private async bufferFor(context: AudioContext, cue: AudioCue): Promise<AudioBuffer | null> {
+    if (this.cacheRevision !== assetRevision) {
+      this.cacheRevision = assetRevision;
+      this.buffers.clear();
+      this.pending.clear();
+      this.bufferBytes = 0;
+    }
+    if (this.buffers.has(cue)) return this.buffers.get(cue) ?? null;
+    const existing = this.pending.get(cue);
+    if (existing) return existing;
+    const revision = this.cacheRevision;
+    const task = this.decodeCue(context, cue).then((buffer) => {
+      if (revision !== assetRevision || revision !== this.cacheRevision) return null;
+      const size = buffer ? buffer.length * buffer.numberOfChannels * 4 : 0;
+      if (size <= MAX_DECODED_BYTES) {
+        while (this.bufferBytes + size > MAX_DECODED_BYTES && this.buffers.size) {
+          const oldest = this.buffers.keys().next().value!;
+          const removed = this.buffers.get(oldest);
+          if (removed) this.bufferBytes -= removed.length * removed.numberOfChannels * 4;
+          this.buffers.delete(oldest);
+        }
+        this.buffers.set(cue, buffer);
+        this.bufferBytes += size;
+      }
+      return buffer;
+    });
+    this.pending.set(cue, task);
+    try {
+      return await task;
+    } finally {
+      if (this.pending.get(cue) === task) this.pending.delete(cue);
+    }
+  }
+
+  private async decodeCue(context: AudioContext, cue: AudioCue): Promise<AudioBuffer | null> {
+    const asset = (await assetOperation('readonly', (store) => store.get(cue))) as
+      SoundAsset | undefined;
+    if (!asset || asset.bytes.byteLength > MAX_AUDIO_BYTES) return null;
+    return deadline(context.decodeAudioData(asset.bytes.slice(0)), 5000, 'Audio decode timed out');
+  }
+
+  async preload(): Promise<void> {
+    const context = this.context;
+    if (!context) return;
+    const revision = assetRevision;
+    for (const cue of AUDIO_CUES) {
+      if (revision !== assetRevision || context.state !== 'running') return;
+      await this.bufferFor(context, cue).catch((error) => {
+        console.warn('QR audio preload failed', cue, error);
+      });
+    }
+  }
 
   private async configureOutput(context: AudioContext, device = ''): Promise<void> {
     if (device === this.outputDevice) return;
@@ -355,50 +418,39 @@ class PreviewPlayer {
     if (context.state !== 'running') throw new Error('Audio unavailable');
     await this.configureOutput(context, settings.outputDevice);
     if (generation !== this.generation) return;
-    const asset = builtInOnly
-      ? undefined
-      : ((await assetOperation('readonly', (store) => store.get(cue)).catch((error) => {
-          console.warn('QR audio asset lookup failed', error);
-          return undefined;
-        })) as SoundAsset | undefined);
+    const buffer = builtInOnly
+      ? null
+      : await this.bufferFor(context, cue).catch((error) => {
+          console.warn('QR audio decode failed', cue, error);
+          return null;
+        });
     if (generation !== this.generation) return;
-    if (asset && asset.bytes.byteLength <= MAX_AUDIO_BYTES) {
-      const buffer = await deadline(
-        context.decodeAudioData(asset.bytes.slice(0)),
-        2500,
-        'Audio decode timed out',
-      ).catch((error) => {
-        console.warn('QR audio decode failed', error);
-        return null;
-      });
-      if (buffer) {
-        if (generation !== this.generation) return;
-        const source = context.createBufferSource();
-        const envelope = context.createGain();
-        source.buffer = buffer;
-        source.loop = !replace && cueBus(cue) === 'music';
-        const fade = Math.min((settings.fadeMs ?? 0) / 1000, buffer.duration / 2);
-        const start = context.currentTime;
-        const level = gain * 0.6;
-        envelope.gain.setValueAtTime(fade > 0 ? 0 : level, start);
-        if (fade > 0) {
-          envelope.gain.linearRampToValueAtTime(level, start + fade);
-          if (!source.loop) {
-            envelope.gain.setValueAtTime(level, start + buffer.duration - fade);
-            envelope.gain.linearRampToValueAtTime(0, start + buffer.duration);
-          }
+    if (buffer) {
+      const source = context.createBufferSource();
+      const envelope = context.createGain();
+      source.buffer = buffer;
+      source.loop = !replace && cueBus(cue) === 'music';
+      const fade = Math.min((settings.fadeMs ?? 0) / 1000, buffer.duration / 2);
+      const start = context.currentTime;
+      const level = gain * 0.6;
+      envelope.gain.setValueAtTime(fade > 0 ? 0 : level, start);
+      if (fade > 0) {
+        envelope.gain.linearRampToValueAtTime(level, start + fade);
+        if (!source.loop) {
+          envelope.gain.setValueAtTime(level, start + buffer.duration - fade);
+          envelope.gain.linearRampToValueAtTime(0, start + buffer.duration);
         }
-        source.connect(envelope);
-        envelope.connect(this.destination(context, cue));
-        this.active.set(source, { envelope, music: cueBus(cue) === 'music' });
-        source.onended = () => {
-          this.active.delete(source);
-          source.disconnect();
-          envelope.disconnect();
-        };
-        source.start(start);
-        return;
       }
+      source.connect(envelope);
+      envelope.connect(this.destination(context, cue));
+      this.active.set(source, { envelope, music: cueBus(cue) === 'music' });
+      source.onended = () => {
+        this.active.delete(source);
+        source.disconnect();
+        envelope.disconnect();
+      };
+      source.start(start);
+      return;
     }
     const notes =
       cue === 'ui.click'
@@ -503,6 +555,7 @@ class LiveAudio {
       this.enabled = true;
       this.notify();
       void this.poll(generation);
+      void this.player.preload();
     } finally {
       this.starting = false;
     }
