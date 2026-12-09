@@ -132,7 +132,18 @@ export function chooseShip(db: Db, userId: number, word: string, at: number): Ch
 }
 
 export interface HangarOverview {
-  ships: Array<{ id: ShipId; enabled: boolean; pilots: number; isDefault: boolean }>;
+  /**
+   * Review H3: `pilots` = viewers whose STORED choice is this ship; `flying` =
+   * viewers who actually fly it now (a disabled choice flies the default ship;
+   * viewers who never chose are not counted).
+   */
+  ships: Array<{
+    id: ShipId;
+    enabled: boolean;
+    pilots: number;
+    flying: number;
+    isDefault: boolean;
+  }>;
   /** Viewers who chose a ship (the rest fly the default one). */
   chosen: number;
 }
@@ -147,11 +158,16 @@ export function hangarOverview(db: Db): HangarOverview {
       .all()
       .map((r) => [r.ship, Number(r.n)]),
   );
+  const fallback = SHIP_IDS.filter((id) => !on.has(id)).reduce(
+    (sum, id) => sum + (counts.get(id) ?? 0),
+    0,
+  );
   return {
     ships: SHIP_IDS.map((id) => ({
       id,
       enabled: on.has(id),
       pilots: counts.get(id) ?? 0,
+      flying: !on.has(id) ? 0 : (counts.get(id) ?? 0) + (id === DEFAULT_SHIP ? fallback : 0),
       isDefault: id === DEFAULT_SHIP,
     })),
     chosen: [...counts.values()].reduce((a, b) => a + b, 0),

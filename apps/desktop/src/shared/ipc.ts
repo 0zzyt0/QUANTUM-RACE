@@ -850,6 +850,7 @@ export interface HangarDto {
     id: 'falcon' | 'lance' | 'manta' | 'hammer' | 'wasp' | 'raven' | 'trident' | 'mule';
     enabled: boolean;
     pilots: number;
+    flying: number;
     isDefault: boolean;
   }>;
   chosen: number;

@@ -1484,7 +1484,7 @@
       "giveawayQp": "Saldo actual",
       "loyaltyQp": "Saldo actual",
       "quiz": "Victorias de partidas premiadas · podios",
-      "coin": "Rondas ganadas"
+      "coin": "Rondas ganadas con premio registrado"
     },
     "season": "Sorteo abierto: {{name}} · tickets que cuentan y probabilidad",
     "noSeason": "No hay ningún sorteo abierto",
@@ -1571,14 +1571,16 @@
   },
   "hangar": {
     "note": "Naves originales hechas para el proyecto. Los espectadores eligen con !nave <nombre> (lista: !hangar). Solo estética: no cambia tickets ni probabilidades. Se ven en el QUIZ! y en la carrera.",
-    "pilots_one": "{{count}} piloto",
-    "pilots_other": "{{count}} pilotos",
+    "pilots_one": "{{count}} la ha elegido",
+    "pilots_other": "{{count}} la han elegido",
     "default": "Por defecto",
     "enabled": "Disponible",
     "disabled": "No disponible",
     "chat": "En el chat: !nave {{alias}}",
     "chosen": "{{count}} espectadores han elegido nave; el resto vuela en el Halcón.",
     "demoRandom": "Repartir naves al azar (DEMO)",
-    "demoDone": "Naves repartidas a {{count}} pilotos"
+    "demoDone": "Naves repartidas a {{count}} pilotos",
+    "flying_one": "{{count}} vuela en ella ahora",
+    "flying_other": "{{count}} vuelan en ella ahora"
   }
 }

@@ -8,9 +8,9 @@
  * id plays once; alerts already present when the source (re)connects are
  * skipped. Transparent background. Read-only.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { SubAlert, SubAlertsPublicState } from '@quantum-race/shared';
+import { SUB_ALERT_SHOW_MS, type SubAlertsPublicState } from '@quantum-race/shared';
 import type { OverlayParams } from './params';
 import { useViewport } from './scale';
 import { SHIP_IDS } from '@quantum-race/shared';
@@ -20,9 +20,6 @@ import './subalerts.css';
 
 const PING_MS = 5_000;
 const SILENCE_MS = 12_000;
-/** On screen per alert (keep in sync with subalerts.css). */
-const SHOW_MS = 7_000;
-const GAP_MS = 600;
 
 function isAlertState(m: unknown): m is SubAlertsPublicState {
   const s = m as Partial<SubAlertsPublicState> | null;
@@ -37,14 +34,16 @@ function isAlertState(m: unknown): m is SubAlertsPublicState {
 }
 
 /**
- * Read-only feed that turns snapshots into a play queue: ids already present
- * in the FIRST snapshot of every connection are marked as seen (no replay on
- * OBS refresh or reconnect); later new ids are queued once.
+ * Read-only feed. Review S1/S2: the server schedules every card (`showAt`,
+ * same clock as `serverNow`); this source only shows the alert whose window
+ * contains "now". On every (re)connect, a mode change or a new server epoch,
+ * alerts whose card had already started are the baseline and are never shown
+ * again; everything is cleared at once when the mode or epoch changes.
  */
-function useAlertQueue(token: string) {
-  const [queue, setQueue] = useState<SubAlert[]>([]);
-  const [mode, setMode] = useState<SubAlertsPublicState['mode']>(null);
-  const seen = useRef(new Set<string>());
+function useAlertFeed(token: string) {
+  const [state, setState] = useState<SubAlertsPublicState | null>(null);
+  const [skip, setSkip] = useState<ReadonlySet<string>>(new Set());
+  const offset = useRef<number | null>(null);
   useEffect(() => {
     let ws: WebSocket | null = null;
     let retry = 500;
@@ -52,8 +51,12 @@ function useAlertQueue(token: string) {
     let ping: number | undefined;
     let lastHeard = performance.now();
     let stopped = false;
-    setQueue([]);
-    seen.current = new Set();
+    let epoch: string | null = null;
+    let mode: SubAlertsPublicState['mode'] | undefined;
+    let lastSeq = -1;
+    setState(null);
+    setSkip(new Set());
+    offset.current = null;
     const reconnect = () => {
       window.clearInterval(ping);
       if (stopped) return;
@@ -93,18 +96,28 @@ function useAlertQueue(token: string) {
         } catch {
           return;
         }
-        if (!isAlertState(msg)) return;
-        setMode(msg.mode);
-        const incoming = msg.alerts.filter((a) => !seen.current.has(a.id));
-        for (const a of msg.alerts) seen.current.add(a.id);
-        if (fresh) {
-          fresh = false; // already on screen before: never replayed
+        const pong = msg as { type?: unknown; serverNow?: unknown } | null;
+        if (pong?.type === 'pong' && Number.isFinite(pong.serverNow)) {
+          offset.current = (pong.serverNow as number) - performance.now();
           return;
         }
-        if (incoming.length > 0) setQueue((q) => [...q, ...incoming].slice(-20));
+        if (!isAlertState(msg) || !Number.isFinite(msg.serverNow)) return;
+        offset.current = msg.serverNow - performance.now();
+        const boundary = fresh || msg.epoch !== epoch || msg.mode !== mode;
+        if (!boundary && msg.seq <= lastSeq) return;
+        if (boundary) {
+          // Baseline: cards that already started are never replayed.
+          setSkip(new Set(msg.alerts.filter((a) => a.showAt <= msg.serverNow).map((a) => a.id)));
+        }
+        fresh = false;
+        epoch = msg.epoch;
+        mode = msg.mode;
+        lastSeq = msg.seq;
+        setState(msg);
       };
       sock.onclose = () => {
         if (!mine()) return;
+        setState(null);
         reconnect();
       };
     };
@@ -120,10 +133,10 @@ function useAlertQueue(token: string) {
         ws.close();
       }
       ws = null;
+      offset.current = null;
     };
   }, [token]);
-  const shift = useCallback(() => setQueue((q) => q.slice(1)), []);
-  return { current: queue[0] ?? null, mode, shift };
+  return { state, skip, offset };
 }
 
 const HEADLINE = {
@@ -139,14 +152,24 @@ const rnd = (n: number) => {
 
 export function SubAlertsOverlay({ params }: { params: OverlayParams }) {
   const { t } = useTranslation();
-  const { current, mode, shift } = useAlertQueue(params.token);
+  const { state, skip, offset } = useAlertFeed(params.token);
   const { w, h } = useViewport();
+  const [now, setNow] = useState(0);
   useEffect(() => {
-    if (!current) return;
-    const id = window.setTimeout(shift, SHOW_MS + GAP_MS);
-    return () => window.clearTimeout(id);
-  }, [current, shift]);
-  if (!current) return null;
+    const id = window.setInterval(
+      () => setNow(offset.current === null ? 0 : performance.now() + offset.current),
+      200,
+    );
+    return () => window.clearInterval(id);
+  }, [offset]);
+  const current =
+    state && now > 0
+      ? (state.alerts.find(
+          (a) => !skip.has(a.id) && a.showAt <= now && now < a.showAt + SUB_ALERT_SHOW_MS,
+        ) ?? null)
+      : null;
+  if (!current || !state) return null;
+  const mode = state.mode;
   const scale = Math.min(w / 1920, h / 1080);
   const reduced = params.motion === 'reduced';
   const a = current;
