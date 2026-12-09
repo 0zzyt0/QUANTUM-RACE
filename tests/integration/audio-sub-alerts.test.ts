@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { AudioFrameGate, audioGain, DEFAULT_AUDIO_SETTINGS, isMusicLoop } from '@quantum-race/shared';
+import {
+  AudioFrameGate,
+  audioGain,
+  DEFAULT_AUDIO_SETTINGS,
+  isMusicLoop,
+} from '@quantum-race/shared';
 import { AudioFeed } from '../../apps/desktop/src/main/audio.js';
 import {
   lastSubEventId,
