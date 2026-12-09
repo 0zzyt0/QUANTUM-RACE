@@ -11,6 +11,8 @@ import { Panel } from '../components/Panel';
 import {
   audioPreview,
   importSound,
+  importSoundPack,
+  exportSoundPack,
   liveAudio,
   loadAudioSettings,
   removeSound,
@@ -227,6 +229,55 @@ export function AudioSettings() {
             {t('audio.error')} {detail}
           </p>
         )}
+      </Panel>
+      <Panel title={es ? 'Paquetes de sonidos' : 'Sound packs'}>
+        <p className="text-[12px] text-ink-dim">
+          {es
+            ? 'Importar sustituye solo los sonidos incluidos en el paquete. No cambia el mezclador.'
+            : 'Import replaces only included sound assignments. Mixer settings are unchanged.'}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="qr-btn"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              setError(false);
+              void exportSoundPack()
+                .catch(report)
+                .finally(() => setBusy(false));
+            }}
+          >
+            {es ? 'Exportar paquete' : 'Export pack'}
+          </button>
+          <label className="qr-btn cursor-pointer">
+            {es ? 'Importar paquete' : 'Import pack'}
+            <input
+              type="file"
+              className="sr-only"
+              accept=".json"
+              disabled={busy}
+              aria-label={es ? 'Importar paquete' : 'Import pack'}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                setBusy(true);
+                setError(false);
+                audioPreview.stop();
+                void importSoundPack(file)
+                  .then(() => {
+                    liveAudio.reset();
+                    return Promise.all(AUDIO_CUES.map(async (c) => [c, await soundName(c)] as const));
+                  })
+                  .then((entries) => setAssets(Object.fromEntries(entries)))
+                  .catch(report)
+                  .finally(() => setBusy(false));
+              }}
+            />
+          </label>
+        </div>
       </Panel>
       {(['race', 'quiz', 'coin', 'giveaway', 'ui'] as const).map((module) => (
         <Panel key={module} title={t(`audio.${module}`)}>
