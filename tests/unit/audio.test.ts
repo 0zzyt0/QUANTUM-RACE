@@ -78,3 +78,19 @@ describe('QR-044 custom cue controls', () => {
     expect(audioGain(settings, 'race.victory', 'obs')).toBeCloseTo(0.48);
   });
 });
+
+describe('QR-044 configurable NOVA ducking', () => {
+  it('supports silence, partial attenuation and no attenuation', () => {
+    for (const level of [0, 40, 100]) {
+      const settings = { ...DEFAULT_AUDIO_SETTINGS, duckNovaLevel: level };
+      expect(musicDucking(settings, true)).toBeCloseTo(level / 100);
+      expect(musicDucking(settings, false)).toBe(1);
+    }
+  });
+
+  it('clamps invalid ranges and retains the legacy default for non-finite values', () => {
+    expect(musicDucking({ ...DEFAULT_AUDIO_SETTINGS, duckNovaLevel: -10 }, true)).toBe(0);
+    expect(musicDucking({ ...DEFAULT_AUDIO_SETTINGS, duckNovaLevel: 110 }, true)).toBe(1);
+    expect(musicDucking({ ...DEFAULT_AUDIO_SETTINGS, duckNovaLevel: NaN }, true)).toBe(0.25);
+  });
+});
