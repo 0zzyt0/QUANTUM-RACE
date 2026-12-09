@@ -1,5 +1,9 @@
 /** QR-044: presentation-only audio contract. No viewer data or economic commands. */
 export const AUDIO_CUES = [
+  'ui.click',
+  'ui.navigate',
+  'ui.success',
+  'ui.error',
   'race.intro',
   'race.countdown',
   'race.launch',
@@ -40,24 +44,31 @@ export const AUDIO_CUES = [
 ] as const;
 
 export type AudioCue = (typeof AUDIO_CUES)[number];
-export type AudioModule = 'race' | 'coin' | 'giveaway' | 'quiz' | 'subs';
+export type AudioModule = 'race' | 'coin' | 'giveaway' | 'quiz' | 'ui' | 'subs';
 export type AudioBus = 'music' | 'sfx' | 'notification';
 export type AudioRoute = 'desktop' | 'obs';
 
 export interface AudioSettings {
   master: number;
   muted: boolean;
+  duckNova: boolean;
+  duckNovaLevel?: number;
   route: AudioRoute;
   buses: Record<AudioBus, number>;
   modules: Record<AudioModule, number>;
+  cueLevels?: Partial<Record<AudioCue, number>>;
+  cueMuted?: Partial<Record<AudioCue, boolean>>;
+  fadeMs?: number;
+  outputDevice?: string;
 }
 
 export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   master: 80,
   muted: false,
+  duckNova: true,
   route: 'obs',
   buses: { music: 45, sfx: 75, notification: 70 },
-  modules: { race: 80, coin: 65, giveaway: 55, quiz: 75, subs: 70 },
+  modules: { race: 80, coin: 65, giveaway: 55, quiz: 75, ui: 0, subs: 70 },
 };
 
 export function cueModule(cue: AudioCue): AudioModule {
@@ -73,16 +84,17 @@ export function cueBus(cue: AudioCue): AudioBus {
   ) {
     return 'music';
   }
-  return cueModule(cue) === 'giveaway' || cueModule(cue) === 'subs' ? 'notification' : 'sfx';
+  return ['giveaway', 'ui', 'subs'].includes(cueModule(cue)) ? 'notification' : 'sfx';
 }
 
 export function audioGain(settings: AudioSettings, cue: AudioCue, route: AudioRoute): number {
-  if (settings.muted || settings.route !== route) return 0;
+  if (settings.muted || settings.route !== route || settings.cueMuted?.[cue]) return 0;
   const level = (n: number) => (Number.isFinite(n) ? Math.max(0, Math.min(100, n)) / 100 : 0);
   return (
     level(settings.master) *
     level(settings.buses[cueBus(cue)]) *
-    level(settings.modules[cueModule(cue)])
+    level(settings.modules[cueModule(cue)]) *
+    level(settings.cueLevels?.[cue] ?? 100)
   );
 }
 
@@ -128,4 +140,67 @@ export class AudioEventGate {
     this.seen.add(event.id);
     return true;
   }
+}
+
+/** A read-only presentation sample; loops are phase intents, not historical cues. */
+export interface AudioFrame {
+  epoch: number;
+  now: number;
+  events: AudioEvent[];
+  loops: AudioCue[];
+  novaSpeaking?: boolean;
+}
+
+export function isMusicLoop(cue: AudioCue): boolean {
+  return cueBus(cue) === 'music';
+}
+
+/** Consume only fresh occurrences; initial attachment and mode changes are silent. */
+export class AudioFrameGate {
+  private epoch: number | null = null;
+  private since = Infinity;
+  private seen = new Map<string, number>();
+
+  reset(): void {
+    this.epoch = null;
+    this.seen.clear();
+  }
+
+  accept(frame: AudioFrame): AudioEvent[] {
+    if (!Number.isFinite(frame.now)) return [];
+    if (this.epoch !== frame.epoch) {
+      this.epoch = frame.epoch;
+      this.since = frame.now;
+      this.seen.clear();
+      return [];
+    }
+    for (const [id, at] of this.seen) {
+      if (frame.now - at > 3000) this.seen.delete(id);
+    }
+    const accepted: AudioEvent[] = [];
+    for (const event of frame.events) {
+      if (
+        event.at <= this.since ||
+        event.at > frame.now ||
+        frame.now - event.at > 1500 ||
+        !Number.isFinite(event.at) ||
+        !AUDIO_CUES.includes(event.cue) ||
+        isMusicLoop(event.cue) ||
+        this.seen.has(event.id) ||
+        this.seen.size >= 10000
+      ) {
+        continue;
+      }
+      this.seen.set(event.id, event.at);
+      accepted.push(event);
+    }
+    return accepted;
+  }
+}
+
+/** Only a fresh, positive bridge observation reduces music volume. */
+export function musicDucking(settings: AudioSettings, speaking: boolean): number {
+  if (!settings.duckNova || !speaking) return 1;
+  const level = settings.duckNovaLevel ?? 25;
+  return Number.isFinite(level) ? Math.max(0, Math.min(100, level)) / 100 : 0.25;
 }
