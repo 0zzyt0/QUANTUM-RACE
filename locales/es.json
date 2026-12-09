@@ -1610,7 +1610,12 @@
     "restoreSound": "Restaurar sonido original",
     "ui": "Interfaz (opcional; también audible en captura de escritorio)",
     "duckNova": "Reducir música al 25 % mientras NOVA AI habla",
-    "captureHelp": "OBS: utiliza captura de audio de aplicación para QUANTUM PLAY (Windows), o audio de escritorio, pero no ambos. Las fuentes visuales no reproducen sonido."
+    "captureHelp": "OBS: utiliza captura de audio de aplicación para QUANTUM PLAY (Windows), o audio de escritorio, pero no ambos. Las fuentes visuales no reproducen sonido.",
+    "archiveTitle": "Copia completa de audio",
+    "archiveHelp": "Incluye sonidos activos, bibliotecas y perfiles del mezclador. Máximo 256 MiB de audio. No incluye credenciales ni el dispositivo de salida.",
+    "archiveExport": "Exportar copia de audio",
+    "archiveImport": "Restaurar copia de audio",
+    "archiveConfirm": "Se sustituirán todos los sonidos, bibliotecas y perfiles. La reproducción quedará desactivada. ¿Continuar?"
   },
   "backup": {
     "create": "Crear copia de seguridad",
