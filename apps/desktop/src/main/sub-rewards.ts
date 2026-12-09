@@ -20,7 +20,7 @@ import {
   onSubscription,
   upsertViewer,
 } from '@quantum-race/quantum-economy';
-import { DomainError, type SubTier, localDayBounds } from '@quantum-race/shared';
+import { DomainError, type SubTier, localMonthBounds } from '@quantum-race/shared';
 
 export type SubEventKind = 'sub' | 'resub' | 'gift' | 'gift_received' | 'end';
 
@@ -56,7 +56,12 @@ export function recordSubEvent(db: Db, row: SubEventRow): void {
 }
 
 export interface SubOverview {
-  /** Subscribers right now, by tier (`gifted` = of those, received as a gift). */
+  /**
+   * Review R2: subscribers as OBSERVED by this app (events received while it
+   * ran), by tier; `gifted` = of those, received as a gift. Not Twitch's
+   * official roster: events missed while the app was closed are not here, and
+   * Twitch only notifies a renewal when the viewer shares it in chat.
+   */
   active: { tier1: number; tier2: number; tier3: number; gifted: number };
   /** This calendar month (configured time zone). */
   month: {
@@ -64,7 +69,8 @@ export interface SubOverview {
     resubs: number;
     giftBundles: number;
     giftedSubs: number;
-    anonymousGifts: number;
+    /** Gift BUNDLES (events) made anonymously — not the number of subs in them. */
+    anonymousBundles: number;
     loyaltyQp: number;
   };
   qpEarningOn: boolean;
@@ -82,22 +88,10 @@ export interface SubOverview {
   }>;
 }
 
-/** Start of the calendar month containing `at` in `tz` (UTC ms). */
-function monthStart(at: number, tz: string): number {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: tz,
-    year: 'numeric',
-    month: '2-digit',
-  }).formatToParts(at);
-  const y = Number(parts.find((p) => p.type === 'year')!.value);
-  const m = Number(parts.find((p) => p.type === 'month')!.value);
-  // Noon UTC on the 1st lies inside that local day for any real time zone.
-  return localDayBounds(Date.UTC(y, m - 1, 1, 12), tz).start;
-}
-
 export function subOverview(db: Db, at: number, limit = 60): SubOverview {
   const tz = getActiveConfig(db, at).timezone;
-  const from = monthStart(at, tz);
+  // Review R1: the shared helper handles every time zone and DST change.
+  const from = localMonthBounds(at, tz).start;
   const active = { tier1: 0, tier2: 0, tier3: 0, gifted: 0 };
   for (const r of db
     .select({ tier: subscriptionStatus.tier, gift: subscriptionStatus.isGift })
@@ -122,7 +116,7 @@ export function subOverview(db: Db, at: number, limit = 60): SubOverview {
     resubs: 0,
     giftBundles: 0,
     giftedSubs: 0,
-    anonymousGifts: 0,
+    anonymousBundles: 0,
     loyaltyQp: 0,
   };
   for (const r of rows) {
@@ -131,7 +125,7 @@ export function subOverview(db: Db, at: number, limit = 60): SubOverview {
     if (r.kind === 'gift') {
       month.giftBundles++;
       month.giftedSubs += r.quantity ?? 0;
-      if (r.anonymous) month.anonymousGifts++;
+      if (r.anonymous) month.anonymousBundles++;
     }
     month.loyaltyQp += r.qp;
   }

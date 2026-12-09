@@ -61,7 +61,7 @@ export function SubRewards() {
             ov
               ? t('subs.monthGiftsHint', {
                   bundles: ov.month.giftBundles,
-                  anon: ov.month.anonymousGifts,
+                  anon: ov.month.anonymousBundles,
                 })
               : null
           }
@@ -74,6 +74,8 @@ export function SubRewards() {
           accent="warn"
         />
       </div>
+
+      <p className="col-span-12 -mt-2 text-[12px] text-ink-faint">{t('subs.limits')}</p>
 
       <RulesPanel />
 
