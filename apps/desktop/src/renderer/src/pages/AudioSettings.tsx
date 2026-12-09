@@ -491,7 +491,9 @@ export function AudioSettings() {
               className="qr-btn"
               disabled={busy || !selectedLibrary}
               onClick={() => {
-                if (!window.confirm(es ? '¿Sustituir sonidos activos?' : 'Replace active sounds?')) {
+                if (
+                  !window.confirm(es ? '¿Sustituir sonidos activos?' : 'Replace active sounds?')
+                ) {
                   return;
                 }
                 runLibraryAction(async () => {
