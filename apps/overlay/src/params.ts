@@ -12,6 +12,7 @@ export const VIEWS = [
   'banner',
   'quiz',
   'leaderboard',
+  'subalerts',
 ] as const;
 export type View = (typeof VIEWS)[number];
 

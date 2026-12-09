@@ -9,6 +9,7 @@ import type { CoinHub } from './coin.js';
 import type { BannerHub } from './banner.js';
 import type { QuizHub } from './quiz.js';
 import type { LeaderboardHub } from './leaderboard.js';
+import type { SubAlertHub } from './sub-alerts.js';
 
 /** Overlay pages served at /overlay/<view>. All are read-only. */
 export const OVERLAY_VIEWS = [
@@ -26,6 +27,8 @@ export const OVERLAY_VIEWS = [
   'quiz',
   // QR-054: leaderboards — names and numbers only (own key).
   'leaderboard',
+  // QR-055: sub / gift alerts — committed, sanitized occurrences (own key).
+  'subalerts',
 ] as const;
 export type OverlayView = (typeof OVERLAY_VIEWS)[number];
 
@@ -47,6 +50,8 @@ export interface OverlayServerOptions {
   quiz?: QuizHub;
   /** QR-054: leaderboard feed. Without it the leaderboard scope is unavailable. */
   leaderboard?: LeaderboardHub;
+  /** QR-055: sub/gift alerts feed. Without it the subalerts scope is unavailable. */
+  subalerts?: SubAlertHub;
   /**
    * One access key per scope (each ≥ 32 random chars). The key alone decides
    * the scope: a HUD key can never open the trusted race scope.
@@ -58,6 +63,7 @@ export interface OverlayServerOptions {
     banner?: string;
     quiz?: string;
     leaderboard?: string;
+    subalerts?: string;
   };
   /** Directory holding the built overlay app (index.html + assets/). */
   staticDir: string;
@@ -151,6 +157,16 @@ export async function startOverlayServer(opts: OverlayServerOptions): Promise<Ov
     )
   )
     throw new Error('the leaderboard token must differ from the other tokens');
+  const alertToken = opts.subalerts ? opts.tokens.subalerts : undefined;
+  if (opts.subalerts && (!alertToken || alertToken.length < 32))
+    throw new Error('subalerts token too short');
+  if (
+    alertToken &&
+    [opts.tokens.race, opts.tokens.hud, coinToken, bannerToken, quizToken, boardToken].some(
+      (k) => k && tokenMatches(k, alertToken),
+    )
+  )
+    throw new Error('the subalerts token must differ from the other tokens');
   const port = opts.port ?? DEFAULT_OVERLAY_PORT;
   const indexFile = join(opts.staticDir, 'index.html');
   if (!existsSync(indexFile)) throw new Error(`overlay build not found in ${opts.staticDir}`);
@@ -235,26 +251,28 @@ export async function startOverlayServer(opts: OverlayServerOptions): Promise<Ov
 
   const authorize = (
     req: FastifyRequest,
-  ): { scope: Scope | 'coin' | 'banner' | 'quiz' | 'leaderboard' } | { error: number } => {
+  ):
+    | { scope: Scope | 'coin' | 'banner' | 'quiz' | 'leaderboard' | 'subalerts' }
+    | { error: number } => {
     const q = req.query as Record<string, unknown>;
     if (!allowedOrigins().has(String(req.headers.origin ?? ''))) return { error: 403 };
     // The key decides the scope; a requested scope must match it.
-    const scope: Scope | 'coin' | 'banner' | 'quiz' | 'leaderboard' | null = tokenMatches(
-      opts.tokens.race,
-      q.token,
-    )
-      ? 'race'
-      : tokenMatches(opts.tokens.hud, q.token)
-        ? 'hud'
-        : coinToken && tokenMatches(coinToken, q.token)
-          ? 'coin'
-          : bannerToken && tokenMatches(bannerToken, q.token)
-            ? 'banner'
-            : quizToken && tokenMatches(quizToken, q.token)
-              ? 'quiz'
-              : boardToken && tokenMatches(boardToken, q.token)
-                ? 'leaderboard'
-                : null;
+    const scope: Scope | 'coin' | 'banner' | 'quiz' | 'leaderboard' | 'subalerts' | null =
+      tokenMatches(opts.tokens.race, q.token)
+        ? 'race'
+        : tokenMatches(opts.tokens.hud, q.token)
+          ? 'hud'
+          : coinToken && tokenMatches(coinToken, q.token)
+            ? 'coin'
+            : bannerToken && tokenMatches(bannerToken, q.token)
+              ? 'banner'
+              : quizToken && tokenMatches(quizToken, q.token)
+                ? 'quiz'
+                : boardToken && tokenMatches(boardToken, q.token)
+                  ? 'leaderboard'
+                  : alertToken && tokenMatches(alertToken, q.token)
+                    ? 'subalerts'
+                    : null;
     if (!scope) return { error: 401 };
     if (q.scope !== undefined && q.scope !== scope) return { error: 403 };
     if (clients >= MAX_CLIENTS) return { error: 429 };
@@ -299,7 +317,9 @@ export async function startOverlayServer(opts: OverlayServerOptions): Promise<Ov
               ? opts.quiz!.subscribe(send)
               : auth.scope === 'leaderboard'
                 ? opts.leaderboard!.subscribe(send)
-                : opts.hub.subscribe(auth.scope, send);
+                : auth.scope === 'subalerts'
+                  ? opts.subalerts!.subscribe(send)
+                  : opts.hub.subscribe(auth.scope, send);
       socket.on('message', (raw: Buffer) => {
         // Read-only channel: the only accepted message is a ping.
         let msg: unknown;

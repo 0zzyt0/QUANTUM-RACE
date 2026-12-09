@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added — 2026-12-09 (QR-055, sub and gift alerts)
+
+- **New OBS source “Avisos de subs”:** a holographic alert when someone subscribes, renews or gifts subs — QUANTUM ENERGY SURGE, COMMUNITY FLEET BOOST (5+ gifted) or LEGENDARY CONTRIBUTION DETECTED (20+ gifted). Gifts launch one ship per gifted sub across the screen. Anonymous gifts are never named. Reloading the source never repeats old alerts. Works with the DEMO simulator.
+
 ### Added — 2026-12-09 (QR-054, Clasificaciones)
 
 - **Leaderboards** in Pilotos › Clasificaciones: most tickets in the open giveaway (with chance), most giveaway QP, most loyalty QP, most QUIZ! wins and most Heads or Tails rounds won. Ties share the place.

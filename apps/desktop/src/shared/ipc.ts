@@ -249,7 +249,7 @@ export const ipcRequests = {
   'overlay.rotateToken': z.object({}),
   // QR-042: open a local preview window of the coin source (read-only page).
   'overlay.preview': z.object({
-    view: z.enum(['coin', 'banner', 'quiz', 'leaderboard']),
+    view: z.enum(['coin', 'banner', 'quiz', 'leaderboard', 'subalerts']),
     lang: z.enum(['es', 'en']),
   }),
   // NOVA AI commentator (QR-018). The pairing key is write-only: it never comes back.
@@ -676,6 +676,9 @@ export interface OverlayInfoDto {
   /** QR-054 leaderboard source. */
   boardToken: string;
   boardClients: number;
+  /** QR-055 sub/gift alerts source. */
+  alertToken: string;
+  alertClients: number;
 }
 
 export interface NovaInfoDto {

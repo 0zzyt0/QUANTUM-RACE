@@ -7,6 +7,7 @@ import {
   BannerHub,
   QuizHub,
   LeaderboardHub,
+  SubAlertHub,
   CoinHub,
   DEFAULT_OVERLAY_PORT,
   SessionHub,
@@ -29,6 +30,8 @@ interface OverlayConfig {
   quizToken: string;
   /** QR-054 leaderboard source: names and numbers only. */
   boardToken: string;
+  /** QR-055 sub/gift alerts source. */
+  alertToken: string;
   port: number;
 }
 
@@ -47,6 +50,7 @@ export class OverlayRuntime {
   /** Quiz times are on the app clock (QR-027 re-review L2). */
   readonly quiz = new QuizHub(appNow);
   readonly leaderboard = new LeaderboardHub(appNow);
+  readonly subalerts = new SubAlertHub(appNow);
   private coinTimer: NodeJS.Timeout | null = null;
   private server: OverlayServer | null = null;
   private error: string | null = null;
@@ -85,6 +89,7 @@ export class OverlayRuntime {
         const bannerToken = keep(c.bannerToken);
         const quizToken = keep(c.quizToken);
         const boardToken = keep(c.boardToken);
+        const alertToken = keep(c.alertToken);
         if (raceToken) {
           const next: OverlayConfig = {
             raceToken,
@@ -93,6 +98,7 @@ export class OverlayRuntime {
             bannerToken: bannerToken ?? newToken(),
             quizToken: quizToken ?? newToken(),
             boardToken: boardToken ?? newToken(),
+            alertToken: alertToken ?? newToken(),
             port,
           };
           const changed =
@@ -101,6 +107,7 @@ export class OverlayRuntime {
             !bannerToken ||
             !quizToken ||
             !boardToken ||
+            !alertToken ||
             raceToken !== c.raceToken;
           return changed ? this.saveConfig(next) : next;
         }
@@ -115,6 +122,7 @@ export class OverlayRuntime {
       bannerToken: newToken(),
       quizToken: newToken(),
       boardToken: newToken(),
+      alertToken: newToken(),
       port: DEFAULT_OVERLAY_PORT,
     });
   }
@@ -150,6 +158,7 @@ export class OverlayRuntime {
         banner: this.banner,
         quiz: this.quiz,
         leaderboard: this.leaderboard,
+        subalerts: this.subalerts,
         tokens: {
           race: this.config.raceToken,
           hud: this.config.hudToken,
@@ -157,6 +166,7 @@ export class OverlayRuntime {
           banner: this.config.bannerToken,
           quiz: this.config.quizToken,
           leaderboard: this.config.boardToken,
+          subalerts: this.config.alertToken,
         },
         staticDir: OverlayRuntime.staticDir(),
         port: this.config.port,
@@ -174,6 +184,7 @@ export class OverlayRuntime {
               .replaceAll(this.config.bannerToken, '***')
               .replaceAll(this.config.quizToken, '***')
               .replaceAll(this.config.boardToken, '***')
+              .replaceAll(this.config.alertToken, '***')
           : 'unknown error';
     }
   }
@@ -196,6 +207,7 @@ export class OverlayRuntime {
       bannerToken: newToken(),
       quizToken: newToken(),
       boardToken: newToken(),
+      alertToken: newToken(),
     });
     await this.server?.close();
     this.server = null;
@@ -220,6 +232,8 @@ export class OverlayRuntime {
       quizClients: this.quiz.clientCount(),
       boardToken: this.config.boardToken,
       boardClients: this.leaderboard.clientCount(),
+      alertToken: this.config.alertToken,
+      alertClients: this.subalerts.clientCount(),
     };
   }
 }

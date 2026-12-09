@@ -77,6 +77,7 @@ import { PresenceTracker, awardPresenceBucket } from './presence.js';
 import { appNow } from './clock.js';
 import * as subs from './sub-rewards.js';
 import * as boards from './leaderboards.js';
+import { SUB_ALERTS_KEPT, type SubAlert } from '@quantum-race/shared';
 import * as quiz from './quiz.js';
 import type { CoinDto } from '../shared/ipc.js';
 import {
@@ -271,6 +272,7 @@ async function openMode(mode: DataEnvironment): Promise<void> {
   overlayRuntime?.banner.update(null);
   overlayRuntime?.quiz.update(null);
   overlayRuntime?.leaderboard.update(null);
+  overlayRuntime?.subalerts.update(null);
   autopilotReport = null;
   current?.close();
   current = null;
@@ -292,6 +294,7 @@ async function openMode(mode: DataEnvironment): Promise<void> {
   }
   pushQuizOverlay();
   pushLeaderboard(true);
+  pushSubAlerts();
 }
 
 function db() {
@@ -734,7 +737,11 @@ const handlers: { [M in IpcMethod]: Handler } = {
     return { status: r.status, awarded: r.awarded };
   },
   'subs.overview': (p: { limit: number }) => subs.subOverview(db(), appNow(), p.limit),
-  'subs.simulate': (p: subs.SimulateInput) => subs.simulateSubEvent(db(), p, appNow()),
+  'subs.simulate': (p: subs.SimulateInput) => {
+    const r = subs.simulateSubEvent(db(), p, appNow());
+    pushSubAlerts();
+    return r;
+  },
   'twitch.info': () => twitch.info(),
   'twitch.configure': (p: TwitchConfigDto) => twitch.configure(p),
   'twitch.start': (p: { role: Role }) => twitch.start(p.role),
@@ -971,8 +978,10 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'overlay.info': () => overlay().info(),
   'overlay.rotateToken': () => overlay().rotateToken(),
   'leaderboards.get': (p: { limit: number }) => boards.leaderboards(db(), appNow(), p.limit),
-  'overlay.preview': (p: { view: 'coin' | 'banner' | 'quiz' | 'leaderboard'; lang: 'es' | 'en' }) =>
-    openOverlayPreview(p.view, p.lang),
+  'overlay.preview': (p: {
+    view: 'coin' | 'banner' | 'quiz' | 'leaderboard' | 'subalerts';
+    lang: 'es' | 'en';
+  }) => openOverlayPreview(p.view, p.lang),
   'nova.get': () => nova().info(),
   'nova.save': async (p: { settings: NovaSettingsDto }) => {
     // Changing where the pairing key is sent needs a trusted confirmation (QR-038).
@@ -1060,6 +1069,39 @@ function pushQuizOverlay(): void {
     overlayRuntime?.quiz.update(q ? quiz.quizPublicState(q) : null);
   } catch {
     overlayRuntime?.quiz.update(null); // never show a half-read quiz
+  }
+}
+
+/**
+ * QR-055: sub/gift alerts. Only rows committed AFTER the database was opened
+ * become alerts (history is never replayed); the last few stay in the public
+ * state so a reconnecting source can skip what it already showed.
+ */
+let alertFeed: { db: unknown; lastId: number; alerts: SubAlert[] } = {
+  db: null,
+  lastId: 0,
+  alerts: [],
+};
+function pushSubAlerts(): void {
+  if (!current) {
+    overlayRuntime?.subalerts.update(null);
+    return;
+  }
+  try {
+    if (alertFeed.db !== current) {
+      alertFeed = { db: current, lastId: subs.lastSubEventId(current.db), alerts: [] };
+    }
+    const next = subs.subAlertsSince(current.db, alertFeed.lastId);
+    if (next.alerts.length > 0) {
+      alertFeed.lastId = next.lastId;
+      alertFeed.alerts = [...alertFeed.alerts, ...next.alerts].slice(-SUB_ALERTS_KEPT);
+    }
+    overlayRuntime?.subalerts.update({
+      mode: current.environment === 'demo' ? 'demo' : 'production',
+      alerts: alertFeed.alerts,
+    });
+  } catch {
+    overlayRuntime?.subalerts.update(null);
   }
 }
 
@@ -1522,7 +1564,7 @@ function createWindow() {
  */
 let previewWindow: BrowserWindow | null = null;
 function openOverlayPreview(
-  view: 'coin' | 'banner' | 'quiz' | 'leaderboard',
+  view: 'coin' | 'banner' | 'quiz' | 'leaderboard' | 'subalerts',
   previewLang: 'es' | 'en',
 ): boolean {
   const info = overlay().info();
@@ -1535,7 +1577,9 @@ function openOverlayPreview(
           ? info.quizToken
           : view === 'leaderboard'
             ? info.boardToken
-            : info.bannerToken,
+            : view === 'subalerts'
+              ? info.alertToken
+              : info.bannerToken,
     lang: previewLang,
   })}`;
   if (previewWindow && !previewWindow.isDestroyed()) previewWindow.close();
@@ -1658,6 +1702,7 @@ app.whenReady().then(async () => {
         if (due) quiz.closeQuizQuestion(db(), due, 'system', appNow());
         pushQuizOverlay();
         pushLeaderboard();
+        pushSubAlerts();
       })
       .catch(() => console.error('[coin] settlement failed'))
       .finally(() => {

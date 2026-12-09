@@ -9,6 +9,7 @@ import { CoinOverlay } from './CoinOverlay';
 import { BannerOverlay } from './BannerOverlay';
 import { QuizOverlay } from './QuizOverlay';
 import { LeaderboardOverlay } from './LeaderboardOverlay';
+import { SubAlertsOverlay } from './SubAlertsOverlay';
 
 const params = readParams(window.location);
 initI18n(params.lang);
@@ -19,6 +20,7 @@ function App() {
   if (params.view === 'banner') return <BannerOverlay params={params} />;
   if (params.view === 'quiz') return <QuizOverlay params={params} />;
   if (params.view === 'leaderboard') return <LeaderboardOverlay params={params} />;
+  if (params.view === 'subalerts') return <SubAlertsOverlay params={params} />;
   return params.view === 'race' ? (
     <RaceOverlay params={params} />
   ) : (

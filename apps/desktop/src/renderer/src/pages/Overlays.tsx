@@ -18,6 +18,7 @@ const VIEWS = [
   'banner',
   'quiz',
   'leaderboard',
+  'subalerts',
 ] as const;
 type View = (typeof VIEWS)[number];
 
@@ -65,7 +66,9 @@ function buildUrl(info: OverlayInfoDto, view: View, o: Options): string {
               ? info.quizToken
               : view === 'leaderboard'
                 ? info.boardToken
-                : info.hudToken,
+                : view === 'subalerts'
+                  ? info.alertToken
+                  : info.hudToken,
     lang: o.lang,
   });
   // QR-042/043: the coin and banner sources have their own fixed 1920×1080 composition.
@@ -73,7 +76,13 @@ function buildUrl(info: OverlayInfoDto, view: View, o: Options): string {
   // The quiz paints a moving space background unless "transparent" is ticked.
   // QR-054: the leaderboard source uses the same composition and background.
   if ((view === 'quiz' || view === 'leaderboard') && o.transparent) q.set('transparent', '1');
-  if (view === 'coin' || view === 'banner' || view === 'quiz' || view === 'leaderboard')
+  if (
+    view === 'coin' ||
+    view === 'banner' ||
+    view === 'quiz' ||
+    view === 'leaderboard' ||
+    view === 'subalerts'
+  )
     return `${info.baseUrl}/overlay/${view}?${q}`;
   if (o.layout !== 'auto') q.set('layout', o.layout);
   if (view === 'race') {
@@ -149,7 +158,8 @@ export function Overlays() {
           .replace(info.coinToken, '•'.repeat(10))
           .replace(info.bannerToken, '•'.repeat(10))
           .replace(info.quizToken, '•'.repeat(10))
-          .replace(info.boardToken, '•'.repeat(10));
+          .replace(info.boardToken, '•'.repeat(10))
+          .replace(info.alertToken, '•'.repeat(10));
 
   const toggleBanner = async () => {
     if (!giveaway?.seasonId) return;
@@ -166,7 +176,7 @@ export function Overlays() {
     }
   };
 
-  const preview = async (view: 'coin' | 'banner' | 'quiz' | 'leaderboard') => {
+  const preview = async (view: 'coin' | 'banner' | 'quiz' | 'leaderboard' | 'subalerts') => {
     try {
       await api('overlay.preview', { view, lang: o.lang });
     } catch (e) {
@@ -235,6 +245,13 @@ export function Overlays() {
                         {t('overlays.coinClients', { count: info.quizClients })}
                       </div>
                     )}
+                    {view === 'subalerts' && info && (
+                      <div
+                        className={`mt-0.5 text-[11.5px] ${info.alertClients > 0 ? 'text-ok' : 'text-ink-faint'}`}
+                      >
+                        {t('overlays.coinClients', { count: info.alertClients })}
+                      </div>
+                    )}
                     {view === 'leaderboard' && info && (
                       <div
                         className={`mt-0.5 text-[11.5px] ${info.boardClients > 0 ? 'text-ok' : 'text-ink-faint'}`}
@@ -268,7 +285,8 @@ export function Overlays() {
                     {(view === 'coin' ||
                       view === 'banner' ||
                       view === 'quiz' ||
-                      view === 'leaderboard') && (
+                      view === 'leaderboard' ||
+                      view === 'subalerts') && (
                       <button
                         type="button"
                         className="qr-btn"
