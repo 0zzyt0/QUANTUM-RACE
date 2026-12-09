@@ -135,8 +135,10 @@ export function AudioSettings() {
             />
             {t('audio.duckNova')}
           </label>
-          {slider(es ? 'Fundido (0–1000 ms)' : 'Fade (0–1000 ms)', (settings.fadeMs ?? 0) / 10, (value) =>
-            setSettings((s) => ({ ...s, fadeMs: value * 10 })),
+          {slider(
+            es ? 'Fundido (0–1000 ms)' : 'Fade (0–1000 ms)',
+            (settings.fadeMs ?? 0) / 10,
+            (value) => setSettings((s) => ({ ...s, fadeMs: value * 10 })),
           )}
           <label className="grid gap-1">
             {es ? 'Dispositivo de salida' : 'Output device'}
@@ -146,11 +148,13 @@ export function AudioSettings() {
               onChange={(e) => setSettings((s) => ({ ...s, outputDevice: e.target.value }))}
             >
               <option value="">{es ? 'Predeterminado del sistema' : 'System default'}</option>
-              {devices.filter((d) => d.deviceId && d.deviceId !== 'default').map((d, i) => (
-                <option key={d.deviceId} value={d.deviceId}>
-                  {d.label || `Audio ${i + 1}`}
-                </option>
-              ))}
+              {devices
+                .filter((d) => d.deviceId && d.deviceId !== 'default')
+                .map((d, i) => (
+                  <option key={d.deviceId} value={d.deviceId}>
+                    {d.label || `Audio ${i + 1}`}
+                  </option>
+                ))}
             </select>
           </label>
           <button type="button" className="qr-btn" onClick={refreshDevices}>
@@ -269,7 +273,9 @@ export function AudioSettings() {
                 void importSoundPack(file)
                   .then(() => {
                     liveAudio.reset();
-                    return Promise.all(AUDIO_CUES.map(async (c) => [c, await soundName(c)] as const));
+                    return Promise.all(
+                      AUDIO_CUES.map(async (c) => [c, await soundName(c)] as const),
+                    );
                   })
                   .then((entries) => setAssets(Object.fromEntries(entries)))
                   .catch(report)
@@ -303,8 +309,11 @@ export function AudioSettings() {
                       : (assets[c] ?? t('audio.original'))}
                   </span>
                 </div>
-                {slider(es ? 'Volumen individual' : 'Individual volume', settings.cueLevels?.[c] ?? 100, (value) =>
-                  setSettings((s) => ({ ...s, cueLevels: { ...s.cueLevels, [c]: value } })),
+                {slider(
+                  es ? 'Volumen individual' : 'Individual volume',
+                  settings.cueLevels?.[c] ?? 100,
+                  (value) =>
+                    setSettings((s) => ({ ...s, cueLevels: { ...s.cueLevels, [c]: value } })),
                 )}
                 <label className="flex items-center gap-2">
                   <input
