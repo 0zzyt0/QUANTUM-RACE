@@ -92,5 +92,4 @@ describe('QR-020 verified SQLite backups', () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
-
 });
