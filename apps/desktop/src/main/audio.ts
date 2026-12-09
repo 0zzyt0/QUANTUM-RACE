@@ -9,6 +9,7 @@ export class AudioFeed {
   private coin: CoinOverlayState | null = null;
   private banner: BannerPublicState | null = null;
   private occurrence = 0;
+  private coinTick: string | null = null;
   private transitions: AudioEvent[] = [];
 
   reset(): void {
@@ -17,6 +18,7 @@ export class AudioFeed {
     this.transitions = [];
     this.coin = null;
     this.banner = null;
+    this.coinTick = null;
   }
 
   released(e: ReleasedEvent): void {
@@ -77,6 +79,18 @@ export class AudioFeed {
       if (coin.phase === 'tie') this.emit('coin.tie', now);
       if (coin.phase === 'no_votes') this.emit('coin.cancel', now);
       if (['cancelled', 'paused', 'failed'].includes(coin.phase)) this.emit('coin.cancel', now);
+    }
+    if (coin?.phase === 'voting' && coin.roundId && coin.closesAt !== null) {
+      const remaining = Math.ceil((coin.closesAt - coin.serverNow) / 1000);
+      if (remaining >= 1 && remaining <= 5) {
+        const key = `${coin.roundId}:${remaining}`;
+        if (key !== this.coinTick) {
+          this.coinTick = key;
+          this.emit('coin.countdown', now);
+        }
+      }
+    } else {
+      this.coinTick = null;
     }
     if (previousBanner && banner) {
       if (previousBanner.visible !== banner.visible) {
