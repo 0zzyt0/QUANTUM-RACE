@@ -177,7 +177,7 @@ const ROCKS = [rock1, rock2, rock3, rock4, rock5, rock6];
 const MAX_RAIDERS = 40;
 
 /** Shared gradients for every ship (one copy per SVG). */
-function Defs() {
+export function Defs() {
   return (
     <defs>
       <linearGradient id="qzHull" x1="0" y1="0" x2="0" y2="1">
@@ -218,7 +218,7 @@ function Defs() {
 }
 
 /** A pilot's ship: metal hull, wings in the pilot's colour, glass canopy, twin engines. */
-function ShipArt({ n }: { n: number }) {
+export function ShipArt({ n }: { n: number }) {
   const h = hue(n);
   return (
     <g transform="scale(1.35)">

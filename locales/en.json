@@ -620,7 +620,8 @@
       "coin": "Heads or Tails",
       "banner": "Monthly giveaway announcement",
       "quiz": "STAR CITIZEN QUIZ!",
-      "leaderboard": "Leaderboards"
+      "leaderboard": "Leaderboards",
+      "subalerts": "Sub alerts"
     },
     "viewHelp": {
       "race": "3D scene with HUD. Receives the full race: use it only in your OBS.",
@@ -632,7 +633,8 @@
       "coin": "Coin vote: live percentages, 10-second spin and the actual result. 1920 × 1080, transparent background.",
       "banner": "Giveaway card with image, prize, date and countdown. Transparent, 1920 × 1080.",
       "quiz": "Question, options, countdown and the fleet flying through space (stars, nebulae and planets); a Vanduul raider attacks whoever fails. 1920 × 1080. Tick “Transparent background” to put it over your own scene.",
-      "leaderboard": "Top 10 of each leaderboard (tickets, giveaway and loyalty QP, QUIZ!, Heads or Tails), rotating every 12 s, over the space background. 1920 × 1080. “Transparent background” removes it."
+      "leaderboard": "Top 10 of each leaderboard (tickets, giveaway and loyalty QP, QUIZ!, Heads or Tails), rotating every 12 s, over the space background. 1920 × 1080. “Transparent background” removes it.",
+      "subalerts": "7-second holographic alert when someone subscribes, renews or gifts subs (QUANTUM ENERGY SURGE · COMMUNITY FLEET BOOST · LEGENDARY CONTRIBUTION DETECTED). Transparent, 1920 × 1080. Reloading never replays old alerts."
     },
     "howto": {
       "1": "In OBS: Add source → Browser → paste the URL.",
@@ -1502,5 +1504,14 @@
     "empty": "Nobody yet",
     "podiums_one": "{{count}} podium",
     "podiums_other": "{{count}} podiums"
+  },
+  "subAlerts": {
+    "anonymous": "An anonymous pilot",
+    "sub": "{{name}} joins the fleet",
+    "resub_one": "{{name}} renews: {{count}} month",
+    "resub_other": "{{name}} renews: {{count}} months",
+    "gift_one": "{{name}} gifts {{count}} sub",
+    "gift_other": "{{name}} gifts {{count}} subs",
+    "tier": "Tier {{tier}}"
   }
 }

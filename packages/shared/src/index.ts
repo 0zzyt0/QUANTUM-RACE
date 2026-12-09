@@ -8,3 +8,4 @@ export * from './banner.js';
 export * from './quiz-overlay.js';
 export * from './audio.js';
 export * from './leaderboard.js';
+export * from './sub-alerts.js';

@@ -5,7 +5,7 @@
  * reward rules in force (`subscriptions.eventBonusQp`, `giftSubscriptions`).
  */
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, gte, isNotNull, lt, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, inArray, isNotNull, lt, ne, sql } from 'drizzle-orm';
 import {
   type Db,
   earningEnabledAt,
@@ -20,7 +20,14 @@ import {
   onSubscription,
   upsertViewer,
 } from '@quantum-race/quantum-economy';
-import { DomainError, type SubTier, localMonthBounds } from '@quantum-race/shared';
+import {
+  DomainError,
+  SUB_ALERTS_KEPT,
+  type SubAlert,
+  type SubTier,
+  localMonthBounds,
+  subAlertLevel,
+} from '@quantum-race/shared';
 
 export type SubEventKind = 'sub' | 'resub' | 'gift' | 'gift_received' | 'end';
 
@@ -260,4 +267,68 @@ export function simulateSubEvent(db: Db, input: SimulateInput, at: number) {
     });
     return { loyaltyQp: r.loyaltyQp };
   });
+}
+
+// ---------------------------------------------------------------- QR-055 OBS alerts
+
+/** Highest history id (alerts only start after it: history is never replayed). */
+export function lastSubEventId(db: Db): number {
+  return (
+    db
+      .select({ id: sql<number | null>`max(${subscriptionEvents.id})` })
+      .from(subscriptionEvents)
+      .get()?.id ?? 0
+  );
+}
+
+const TIER_NUM = { tier1: 1, tier2: 2, tier3: 3 } as const;
+
+/**
+ * New committed subs, renewals and gift bundles after `afterId` (oldest first),
+ * as sanitized alerts: the anonymous purchaser is never named, recipients of a
+ * gift and sub ends are not alerts, and nothing but the display name leaves.
+ */
+export function subAlertsSince(db: Db, afterId: number, limit = SUB_ALERTS_KEPT) {
+  const rows = db
+    .select({
+      id: subscriptionEvents.id,
+      kind: subscriptionEvents.kind,
+      tier: subscriptionEvents.tier,
+      quantity: subscriptionEvents.quantity,
+      months: subscriptionEvents.months,
+      anonymous: subscriptionEvents.anonymous,
+      loyaltyQp: subscriptionEvents.loyaltyQp,
+      at: subscriptionEvents.at,
+      name: users.displayName,
+      login: users.login,
+    })
+    .from(subscriptionEvents)
+    .leftJoin(users, eq(users.id, subscriptionEvents.userId))
+    .where(
+      and(
+        gt(subscriptionEvents.id, afterId),
+        inArray(subscriptionEvents.kind, ['sub', 'resub', 'gift']),
+      ),
+    )
+    .orderBy(subscriptionEvents.id)
+    .limit(limit)
+    .all();
+  return {
+    lastId: rows.at(-1)?.id ?? afterId,
+    alerts: rows.map((r): SubAlert => {
+      const kind = r.kind as SubAlert['kind'];
+      const named = !r.anonymous && (r.name || r.login);
+      return {
+        id: `a${r.id}`,
+        level: subAlertLevel(kind, r.quantity),
+        kind,
+        name: named ? String(r.name || r.login).slice(0, 25) : null,
+        tier: TIER_NUM[(r.tier ?? 'tier1') as keyof typeof TIER_NUM] ?? 1,
+        quantity: kind === 'gift' ? (r.quantity ?? 1) : null,
+        months: kind === 'resub' ? (r.months ?? null) : null,
+        loyaltyQp: r.loyaltyQp,
+        at: r.at,
+      };
+    }),
+  };
 }

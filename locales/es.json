@@ -620,7 +620,8 @@
       "coin": "Cara o Cruz",
       "banner": "Anuncio del sorteo mensual",
       "quiz": "STAR CITIZEN QUIZ!",
-      "leaderboard": "Clasificaciones"
+      "leaderboard": "Clasificaciones",
+      "subalerts": "Avisos de subs"
     },
     "viewHelp": {
       "race": "Escena 3D con HUD. Recibe la carrera completa: úsala solo en tu OBS.",
@@ -632,7 +633,8 @@
       "coin": "Votación de la moneda: porcentajes en vivo, giro de 10 s y resultado real. 1920 × 1080, fondo transparente.",
       "banner": "Tarjeta del sorteo con imagen, premio, fecha y cuenta atrás. Transparente, 1920 × 1080.",
       "quiz": "Pregunta, opciones, cuenta atrás y la flota volando por el espacio (estrellas, nebulosas y planetas); a quien falla lo ataca una nave Vanduul. 1920 × 1080. Marca «Fondo transparente» para ponerla sobre tu propia escena.",
-      "leaderboard": "Top 10 de cada clasificación (tickets, QP de sorteo y de lealtad, QUIZ!, Cara o Cruz), rotando cada 12 s, sobre el fondo espacial. 1920 × 1080. «Fondo transparente» lo quita."
+      "leaderboard": "Top 10 de cada clasificación (tickets, QP de sorteo y de lealtad, QUIZ!, Cara o Cruz), rotando cada 12 s, sobre el fondo espacial. 1920 × 1080. «Fondo transparente» lo quita.",
+      "subalerts": "Aviso holográfico de 7 s cuando alguien se suscribe, renueva o regala subs (QUANTUM ENERGY SURGE · COMMUNITY FLEET BOOST · LEGENDARY CONTRIBUTION DETECTED). Fondo transparente, 1920 × 1080. Al recargar no repite avisos antiguos."
     },
     "howto": {
       "1": "En OBS: Añadir fuente → Navegador → pega la URL.",
@@ -1502,5 +1504,14 @@
     "empty": "Todavía no hay nadie",
     "podiums_one": "{{count}} podio",
     "podiums_other": "{{count}} podios"
+  },
+  "subAlerts": {
+    "anonymous": "Un piloto anónimo",
+    "sub": "{{name}} se une a la flota",
+    "resub_one": "{{name}} renueva: {{count}} mes",
+    "resub_other": "{{name}} renueva: {{count}} meses",
+    "gift_one": "{{name}} regala {{count}} sub",
+    "gift_other": "{{name}} regala {{count}} subs",
+    "tier": "Nivel {{tier}}"
   }
 }
