@@ -127,6 +127,8 @@ export const IPC_CHANNEL = 'qr:invoke';
 export const ipcRequests = {
   'app.info': z.object({}),
   'audio.frame': z.object({}),
+  'backup.create': z.object({}),
+  'backup.inspect': z.object({}),
   'app.setMode': z.object({ mode: z.enum(['production', 'demo']) }),
   'app.setLanguage': z.object({ lang: z.enum(['es', 'en']) }),
   'dashboard.get': z.object({}),
