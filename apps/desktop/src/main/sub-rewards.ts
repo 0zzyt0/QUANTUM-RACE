@@ -368,3 +368,25 @@ export function subAlertAudioEvents(
       at: a.showAt,
     }));
 }
+
+/** Bounded presentation window. The cursor advances only for scheduled rows. */
+export function advanceSubAlertWindow(
+  db: Db,
+  state: { lastId: number; generation: string; alerts: SubAlert[]; nextFree: number },
+  now: number,
+): void {
+  state.alerts = state.alerts.filter((a) => a.showAt + SUB_ALERT_SLOT_MS > now);
+  const capacity = SUB_ALERTS_KEPT - state.alerts.length;
+  if (capacity <= 0) return;
+  const next = subAlertsSince(
+    db,
+    state.lastId,
+    state.generation,
+    { now, nextFree: state.nextFree },
+    capacity,
+  );
+  if (next.alerts.length === 0) return;
+  state.lastId = next.lastId;
+  state.nextFree = next.alerts.at(-1)!.showAt + SUB_ALERT_SLOT_MS;
+  state.alerts = [...state.alerts, ...next.alerts];
+}
