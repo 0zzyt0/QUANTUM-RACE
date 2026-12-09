@@ -13,6 +13,8 @@ import {
   importSound,
   importSoundPack,
   exportSoundPack,
+  exportAudioArchive,
+  importAudioArchive,
   liveAudio,
   loadAudioSettings,
   loadMixerProfiles,
@@ -155,7 +157,7 @@ export function AudioSettings() {
   );
 
   return (
-    <div className="grid gap-5">
+    <fieldset disabled={busy} className="grid min-w-0 gap-5">
       <Panel title={t('audio.title')} subtitle={t('audio.previewOnly')}>
         <div className="grid gap-4">
           {slider(t('audio.master'), settings.master, (master) =>
@@ -541,6 +543,58 @@ export function AudioSettings() {
           </div>
         </div>
       </Panel>
+      <Panel title={t('audio.archiveTitle')}>
+        <p className="text-[12px] text-ink-dim">{t('audio.archiveHelp')}</p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="qr-btn"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              setError(false);
+              void exportAudioArchive()
+                .catch(report)
+                .finally(() => setBusy(false));
+            }}
+          >
+            {t('audio.archiveExport')}
+          </button>
+          <label className="qr-btn cursor-pointer">
+            {t('audio.archiveImport')}
+            <input
+              type="file"
+              className="sr-only"
+              accept=".qraudio"
+              disabled={busy}
+              aria-label={t('audio.archiveImport')}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (!file || busy || !window.confirm(t('audio.archiveConfirm'))) return;
+                setBusy(true);
+                setError(false);
+                audioPreview.stop();
+                liveAudio.disable();
+                void importAudioArchive(file)
+                  .then(async () => {
+                    setSettings(loadAudioSettings());
+                    setProfiles(loadMixerProfiles());
+                    setSelectedProfile('');
+                    setSelectedLibrary('');
+                    setLibraries(await listSoundLibraries());
+                    const entries = await Promise.all(
+                      AUDIO_CUES.map(async (cue) => [cue, await soundName(cue)] as const),
+                    );
+                    setAssets(Object.fromEntries(entries));
+                  })
+                  .catch(report)
+                  .finally(() => setBusy(false));
+              }}
+            />
+          </label>
+        </div>
+      </Panel>
       <Panel title={es ? 'Paquetes de sonidos' : 'Sound packs'}>
         <p className="text-[12px] text-ink-dim">
           {es
@@ -700,6 +754,6 @@ export function AudioSettings() {
           {t('audio.error')} {detail}
         </p>
       )}
-    </div>
+    </fieldset>
   );
 }
