@@ -34,6 +34,18 @@ export function AudioSettings() {
   const [assets, setAssets] = useState<Partial<Record<AudioCue, string | null>>>({});
   const [busy, setBusy] = useState(false);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [meters, setMeters] = useState(() => ({
+    live: liveAudio.diagnostics(),
+    preview: audioPreview.diagnostics(),
+  }));
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setMeters({ live: liveAudio.diagnostics(), preview: audioPreview.diagnostics() });
+    }, 100);
+    return () => clearInterval(timer);
+  }, []);
+
 
   const refreshDevices = () => {
     void navigator.mediaDevices
@@ -188,6 +200,53 @@ export function AudioSettings() {
           <p>{es ? 'Audio pendiente de activación' : 'Audio awaiting activation'}</p>
         )}
       </Panel>
+      <Panel title={es ? 'Monitor de audio' : 'Audio monitor'}>
+        <div className="grid gap-3">
+          {(['live', 'preview'] as const).map((key) => {
+            const meter = meters[key];
+            const db = (n: number) => (n > 0 ? Math.max(-60, 20 * Math.log10(n)) : -60);
+            return (
+              <div key={key} className="grid gap-1">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <span>{key === 'live' ? (es ? 'Juegos' : 'Games') : (es ? 'Prueba' : 'Preview')}</span>
+                  <span className="qr-num">{db(meter.peak).toFixed(1)} dBFS</span>
+                </div>
+                <meter
+                  className="w-full"
+                  aria-label={`${key} RMS dBFS`}
+                  min={-60}
+                  max={0}
+                  low={-36}
+                  high={-3}
+                  optimum={-12}
+                  value={Math.min(0, db(meter.rms))}
+                />
+                <p className="text-[12px] text-ink-dim">
+                  {meter.state} · {meter.sampleRate} Hz · {meter.activeSources}{' '}
+                  {es ? 'fuentes activas' : 'active sources'} ·{' '}
+                  {(meter.cachedBytes / 1048576).toFixed(1)} MB cache
+                </p>
+                {meter.peak >= 1 && <p className="text-warn">CLIP</p>}
+                {meter.lastError && <p className="text-warn">{meter.lastError}</p>}
+              </div>
+            );
+          })}
+          <p className="text-[12px] text-ink-dim">
+            NOVA: {Math.round(meters.live.duck * 100)}% {es ? 'ganancia musical' : 'music gain'}
+          </p>
+          <button
+            type="button"
+            className="qr-btn"
+            onClick={() => {
+              void navigator.clipboard
+                .writeText(JSON.stringify({ audio: meters, muted: settings.muted }, null, 2))
+                .catch(report);
+            }}
+          >
+            {es ? 'Copiar diagnóstico' : 'Copy diagnostics'}
+          </button>
+        </div>
+      </Panel>
       <Panel title={t('audio.preview')}>
         <div className="flex flex-wrap items-center gap-3">
           <button
@@ -219,7 +278,7 @@ export function AudioSettings() {
             }}
             disabled={settings.muted}
           >
-            <Play size={16} /> Test 440–523 Hz (Web Audio)
+            <Play size={16} /> Test 262–523 Hz (Web Audio)
           </button>
           <button type="button" className="qr-btn" onClick={() => audioPreview.stop()}>
             <Square size={16} /> {t('audio.stop')}
