@@ -11,7 +11,7 @@
  * - coin: Heads or Tails rounds won (one reward per winning voter per round,
  *   event id `coin:<round>:<user>` in the QP or ticket ledger).
  */
-import { desc, eq, gt, sql } from 'drizzle-orm';
+import { desc, eq, gt, gte, sql } from 'drizzle-orm';
 import {
   type Db,
   getActiveConfig,
@@ -82,15 +82,26 @@ function ticketsBoard(db: Db, at: number): { season: string | null; entries: Boa
   };
 }
 
-function qpBoard(db: Db, column: 'giveawayQp' | 'loyaltyQp'): BoardEntry[] {
+/**
+ * Review L1: membership of the top `limit` must not depend on row order among
+ * equal balances. Read every balance at or above the `limit`-th value (so a
+ * tie at the cut-off is complete), then `rank` applies its full comparator.
+ */
+function qpBoard(db: Db, column: 'giveawayQp' | 'loyaltyQp', limit: number): BoardEntry[] {
   const col = quantumBalances[column];
+  const cut = db
+    .select({ value: col })
+    .from(quantumBalances)
+    .where(gt(col, 0))
+    .orderBy(desc(col))
+    .limit(1)
+    .offset(Math.max(0, limit - 1))
+    .get();
   return db
     .select({ value: col, displayName: users.displayName, login: users.login })
     .from(quantumBalances)
     .innerJoin(users, eq(users.id, quantumBalances.userId))
-    .where(gt(col, 0))
-    .orderBy(desc(col))
-    .limit(500)
+    .where(gte(col, Math.max(1, cut?.value ?? 1)))
     .all()
     .map((r) => ({ name: name(r.displayName, r.login), value: r.value, extra: null }));
 }
@@ -118,14 +129,18 @@ function quizBoard(db: Db): BoardEntry[] {
 }
 
 function coinBoard(db: Db): BoardEntry[] {
-  // Each winning voter gets exactly one reward per round (unique event id),
-  // in the QP ledger or the ticket ledger depending on the round's prize.
+  // RECORDED coin rewards (review L2): one per winning voter per round (unique
+  // event id) in the QP or ticket ledger. A win whose payout was paused or
+  // failed is not counted. The range on event_id uses the unique index
+  // (LIKE would scan both ledgers on every refresh).
   const rows = db.$client
     .prepare(
       `SELECT u.display_name AS displayName, u.login AS login, count(*) AS wins
-         FROM (SELECT user_id, event_id FROM quantum_transactions WHERE event_id LIKE 'coin:%'
+         FROM (SELECT user_id FROM quantum_transactions
+                WHERE event_id >= 'coin:' AND event_id < 'coin;'
                UNION ALL
-               SELECT user_id, event_id FROM ticket_transactions WHERE event_id LIKE 'coin:%') w
+               SELECT user_id FROM ticket_transactions
+                WHERE event_id >= 'coin:' AND event_id < 'coin;') w
          JOIN users u ON u.id = w.user_id
         GROUP BY w.user_id`,
     )
@@ -144,8 +159,8 @@ export function leaderboards(db: Db, at: number, limit = 50): LeaderboardsView {
   const t = ticketsBoard(db, at);
   const raw: Record<LeaderboardKey, BoardEntry[]> = {
     tickets: t.entries,
-    giveawayQp: qpBoard(db, 'giveawayQp'),
-    loyaltyQp: qpBoard(db, 'loyaltyQp'),
+    giveawayQp: qpBoard(db, 'giveawayQp', limit),
+    loyaltyQp: qpBoard(db, 'loyaltyQp', limit),
     quiz: quizBoard(db),
     coin: coinBoard(db),
   };
