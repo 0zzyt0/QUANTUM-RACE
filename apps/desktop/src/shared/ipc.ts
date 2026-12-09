@@ -130,6 +130,8 @@ export const ipcRequests = {
   'backup.create': z.object({}),
   'backup.inspect': z.object({}),
   'backup.restoreDemo': z.object({}),
+  'backup.history': z.object({}),
+  'backup.schedule': z.object({ enabled: z.boolean() }),
   'app.setMode': z.object({ mode: z.enum(['production', 'demo']) }),
   'app.setLanguage': z.object({ lang: z.enum(['es', 'en']) }),
   'dashboard.get': z.object({}),
