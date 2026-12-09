@@ -80,8 +80,6 @@ import * as subs from './sub-rewards.js';
 import * as boards from './leaderboards.js';
 import {
   type AudioEvent,
-  SUB_ALERTS_KEPT,
-  SUB_ALERT_SLOT_MS,
   type ShipId,
   type SubAlert,
 } from '@quantum-race/shared';
@@ -1155,25 +1153,7 @@ function pushSubAlerts(): void {
         nextFree: 0,
       };
     }
-    // Keep scheduled slots until they finish. Unscheduled rows stay in SQLite
-    // and are picked up when capacity becomes available, not dropped on bursts.
-    const now = appNow();
-    alertFeed.alerts = alertFeed.alerts.filter((a) => a.showAt + SUB_ALERT_SLOT_MS > now);
-    const capacity = SUB_ALERTS_KEPT - alertFeed.alerts.length;
-    if (capacity > 0) {
-      const next = subs.subAlertsSince(
-        current.db,
-        alertFeed.lastId,
-        alertFeed.generation,
-        { now, nextFree: alertFeed.nextFree },
-        capacity,
-      );
-      if (next.alerts.length > 0) {
-        alertFeed.lastId = next.lastId;
-        alertFeed.nextFree = next.alerts.at(-1)!.showAt + SUB_ALERT_SLOT_MS;
-        alertFeed.alerts = [...alertFeed.alerts, ...next.alerts];
-      }
-    }
+    subs.advanceSubAlertWindow(current.db, alertFeed, appNow());
     overlayRuntime?.subalerts.update({
       mode: current.environment === 'demo' ? 'demo' : 'production',
       alerts: alertFeed.alerts,
