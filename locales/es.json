@@ -1621,9 +1621,21 @@
     "verified": "Copia verificada",
     "confirmRestore": "Se sustituirán los datos DEMO actuales. Se creará una copia preventiva. Huella SHA-256: {{hash}}. ¿Continuar?",
     "daily": "Activar copias diarias",
-    "dailyHelp": "Solo mientras la aplicación esté abierta, en el entorno activo. Las copias automáticas se conservan; no se eliminan por ahora.",
+    "dailyHelp": "Solo mientras la aplicación esté abierta, en el entorno activo. La retención es opcional.",
     "scheduleError": "No se pudo completar la última copia automática.",
     "history": "Historial de copias automáticas",
-    "empty": "Todavía no hay copias automáticas."
+    "empty": "Todavía no hay copias automáticas.",
+    "retention": "Número de copias automáticas a conservar",
+    "keepAll": "Conservar todas",
+    "confirmRetention": "Tras crear una nueva copia automática se eliminarán las antiguas hasta conservar {{count}}. Las copias manuales y preventivas no se eliminan. ¿Continuar?",
+    "confirmExport": "El informe contiene datos de espectadores. Guárdalo de forma privada. ¿Continuar?",
+    "export": "Exportar informe",
+    "reportKind": "Tipo de informe",
+    "reportFormat": "Formato",
+    "report": {
+      "viewers": "Espectadores",
+      "balances": "Quantum Points",
+      "tickets": "Tickets"
+    }
   }
 }
