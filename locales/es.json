@@ -1641,6 +1641,10 @@
       "viewers": "Espectadores",
       "balances": "Quantum Points",
       "tickets": "Tickets"
-    }
+    },
+    "exportViewer": "Exportar datos de un espectador",
+    "viewerId": "ID de Twitch",
+    "viewerExportHelp": "Informe privado de datos estructurados. Revisa también textos históricos, publicaciones externas y otras copias de seguridad.",
+    "confirmViewerExport": "Se exportarán datos personales del ID de Twitch {{id}}. Comprueba la identidad del solicitante y guarda el informe de forma privada. ¿Continuar?"
   }
 }
