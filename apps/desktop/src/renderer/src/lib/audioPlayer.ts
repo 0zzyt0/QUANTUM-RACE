@@ -149,6 +149,17 @@ export function loadAudioSettings(): AudioSettings {
     d.muted = raw.muted === true;
     d.duckNova = raw.duckNova !== false;
     if (raw.route === 'desktop' || raw.route === 'obs') d.route = raw.route;
+    d.cueLevels = {};
+    d.cueMuted = {};
+    for (const cue of AUDIO_CUES) {
+      d.cueLevels[cue] = clamp(raw.cueLevels?.[cue], 100);
+      d.cueMuted[cue] = raw.cueMuted?.[cue] === true;
+    }
+    d.fadeMs = 0;
+    if (typeof raw.fadeMs === 'number' && Number.isFinite(raw.fadeMs)) {
+      d.fadeMs = Math.max(0, Math.min(1000, raw.fadeMs));
+    }
+    if (typeof raw.outputDevice === 'string') d.outputDevice = raw.outputDevice;
     for (const k of Object.keys(d.buses) as Array<keyof AudioSettings['buses']>) {
       d.buses[k] = clamp(raw.buses?.[k], d.buses[k]);
     }
@@ -175,6 +186,15 @@ class PreviewPlayer {
   private duck = 1;
   private active = new Set<AudioScheduledSourceNode>();
   private generation = 0;
+  private outputDevice = '';
+
+  private async configureOutput(context: AudioContext, device = ''): Promise<void> {
+    if (device === this.outputDevice) return;
+    const output = context as AudioContext & { setSinkId?: (id: string) => Promise<void> };
+    if (!output.setSinkId) throw new Error('Audio output selection is unavailable');
+    await deadline(output.setSinkId(device), 2500, 'Audio output selection timed out');
+    this.outputDevice = device;
+  }
 
   private destination(context: AudioContext, cue: AudioCue): AudioNode {
     if (cueBus(cue) !== 'music') return context.destination;
@@ -232,6 +252,8 @@ class PreviewPlayer {
     await deadline(context.resume(), 2500, 'AudioContext resume timed out');
     if (generation !== this.generation) return;
     if (context.state !== 'running') throw new Error('Audio unavailable');
+    await this.configureOutput(context, settings.outputDevice);
+    if (generation !== this.generation) return;
     const asset = builtInOnly
       ? undefined
       : ((await assetOperation('readonly', (store) => store.get(cue)).catch((error) => {
@@ -254,7 +276,17 @@ class PreviewPlayer {
         const envelope = context.createGain();
         source.buffer = buffer;
         source.loop = !replace && cueBus(cue) === 'music';
-        envelope.gain.value = gain * 0.6;
+        const fade = Math.min((settings.fadeMs ?? 0) / 1000, buffer.duration / 2);
+        const start = context.currentTime;
+        const level = gain * 0.6;
+        envelope.gain.setValueAtTime(fade > 0 ? 0 : level, start);
+        if (fade > 0) {
+          envelope.gain.linearRampToValueAtTime(level, start + fade);
+          if (!source.loop) {
+            envelope.gain.setValueAtTime(level, start + buffer.duration - fade);
+            envelope.gain.linearRampToValueAtTime(0, start + buffer.duration);
+          }
+        }
         source.connect(envelope);
         envelope.connect(this.destination(context, cue));
         this.active.add(source);
@@ -263,8 +295,7 @@ class PreviewPlayer {
           source.disconnect();
           envelope.disconnect();
         };
-        source.start();
-        if (!source.loop && !replace) source.stop(context.currentTime + buffer.duration);
+        source.start(start);
         return;
       }
     }
