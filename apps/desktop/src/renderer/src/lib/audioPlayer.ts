@@ -264,7 +264,7 @@ class PreviewPlayer {
   private context: AudioContext | null = null;
   private music: GainNode | null = null;
   private duck = 1;
-  private active = new Set<AudioScheduledSourceNode>();
+  private active = new Map<AudioScheduledSourceNode, { envelope: GainNode; music: boolean }>();
   private generation = 0;
   private outputDevice = '';
 
@@ -302,7 +302,7 @@ class PreviewPlayer {
 
   stop(): void {
     this.generation++;
-    for (const source of this.active) {
+    for (const [source] of this.active) {
       try {
         source.stop();
       } catch {
@@ -310,6 +310,28 @@ class PreviewPlayer {
       }
     }
     this.active.clear();
+  }
+
+  stopMusic(fadeMs: number): void {
+    const context = this.context;
+    if (!context) return;
+    const now = context.currentTime;
+    const fade = Math.max(0, Math.min(1000, fadeMs)) / 1000;
+    for (const [source, entry] of this.active) {
+      if (!entry.music) continue;
+      try {
+        entry.envelope.gain.cancelAndHoldAtTime(now);
+        entry.envelope.gain.linearRampToValueAtTime(0, now + fade);
+        source.stop(now + fade);
+      } catch {
+        try {
+          source.stop();
+        } catch {
+          /* Already ended. */
+        }
+      }
+      this.active.delete(source);
+    }
   }
 
   async play(
@@ -369,7 +391,7 @@ class PreviewPlayer {
         }
         source.connect(envelope);
         envelope.connect(this.destination(context, cue));
-        this.active.add(source);
+        this.active.set(source, { envelope, music: cueBus(cue) === 'music' });
         source.onended = () => {
           this.active.delete(source);
           source.disconnect();
@@ -412,7 +434,7 @@ class PreviewPlayer {
       envelope.gain.linearRampToValueAtTime(0, start + duration);
       oscillator.connect(envelope);
       envelope.connect(this.destination(context, cue));
-      this.active.add(oscillator);
+      this.active.set(oscillator, { envelope, music: cueBus(cue) === 'music' });
       oscillator.onended = () => {
         this.active.delete(oscillator);
         oscillator.disconnect();
@@ -487,7 +509,7 @@ class LiveAudio {
       const events = this.gate.accept(frame);
       const loopKey = [...frame.loops].sort().join(',');
       if (loopKey !== this.loopKey) {
-        this.player.stop();
+        this.player.stopMusic(settings.fadeMs ?? 0);
         this.loopAt.clear();
         this.loopKey = loopKey;
       }
