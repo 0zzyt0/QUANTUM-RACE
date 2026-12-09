@@ -32,6 +32,8 @@ import {
 } from '@quantum-race/shared';
 import {
   openDatabase,
+  createBackup,
+  inspectBackup,
   getActiveConfig,
   getLatestConfig,
   getEarningControls,
@@ -532,6 +534,37 @@ async function confirmMessage(message: string): Promise<void> {
 type Handler = (payload: never) => unknown | Promise<unknown>;
 
 const handlers: { [M in IpcMethod]: Handler } = {
+  'backup.create': async () => {
+    const mode = current?.environment;
+    if (!mode) throw new DomainError('INVALID_ARGUMENT', 'Database not open');
+    const opts: Electron.SaveDialogOptions = {
+      title: tr('backup.create'),
+      defaultPath: `quantum-play-${mode}-${Date.now()}.sqlite`,
+      filters: [{ name: 'SQLite', extensions: ['sqlite'] }],
+    };
+    const result = mainWindow
+      ? await dialog.showSaveDialog(mainWindow, opts)
+      : await dialog.showSaveDialog(opts);
+    if (result.canceled || !result.filePath) return { cancelled: true };
+    const info = await createBackup(db(), result.filePath, mode);
+    return { cancelled: false, ...info };
+  },
+  'backup.inspect': async () => {
+    const mode = current?.environment;
+    if (!mode) throw new DomainError('INVALID_ARGUMENT', 'Database not open');
+    const opts: Electron.OpenDialogOptions = {
+      title: tr('backup.inspect'),
+      properties: ['openFile'],
+      filters: [{ name: 'SQLite', extensions: ['sqlite'] }],
+    };
+    const result = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, opts)
+      : await dialog.showOpenDialog(opts);
+    const filename = result.filePaths[0];
+    if (result.canceled || !filename) return { cancelled: true };
+    const info = await inspectBackup(filename, mode);
+    return { cancelled: false, ...info };
+  },
   'audio.frame': () => {
     const now = appNow();
     const q = current ? quiz.currentQuiz(current.db, now) : null;
