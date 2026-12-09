@@ -1,0 +1,17 @@
+{
+  "name": "@quantum-race/quantum-economy",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@quantum-race/database": "workspace:*",
+    "@quantum-race/shared": "workspace:*",
+    "drizzle-orm": "^0.45.4"
+  }
+}
