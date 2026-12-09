@@ -29,7 +29,8 @@ export interface TrustedSnapshot {
   version: number;
   serverNow: number;
   meta: SessionMeta | null;
-  input: RaceInput | null;
+  /** QR-056: `ships` = hangar ship per pilot name (cosmetic). */
+  input: (RaceInput & { ships?: Record<string, string> }) | null;
   clock: Clock | null;
 }
 

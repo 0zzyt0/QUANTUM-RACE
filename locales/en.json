@@ -873,14 +873,19 @@
     "prize": "{{season}}: {{prize}}. Draw: {{when}} (Madrid time).",
     "prizeNone": "prize to be announced",
     "rules": "Free giveaway: every {{rate}} giveaway QP = 1 ticket; every ticket is a real chance. The app picks the winner with a public beacon (drand); records are kept by the organizer and there is no independent verification tool. QP cannot be sold or transferred. Full rules in the channel panel.",
-    "help": "Commands: !qp · !tickets · !redeem [n] · !chance · !ranking · !prize · !rules · !heads / !tails (during a vote) · !join and A/B/C/D (QUIZ!).",
+    "help": "Commands: !qp · !tickets · !redeem [n] · !chance · !ranking · !prize · !rules · !heads / !tails (during a vote) · !join and A/B/C/D (QUIZ!) · !ship / !hangar.",
     "coinOpen": "HEADS OR TAILS! Vote !heads (UEE) or !tails (Vanduul). Every voter on the side with most votes wins {{amount}} {{kind}}. You have {{seconds}} s.",
     "coinWin": "{{side}} wins! ({{heads}} heads · {{tails}} tails). {{count}} voters receive {{amount}} {{kind}}.",
     "coinTie": "Tie ({{heads}} – {{tails}}) or no votes: no prize this time.",
     "coinCancelled": "The Heads or Tails vote was cancelled. No prize.",
     "coinHeads": "HEADS (UEE)",
     "coinTails": "TAILS (Vanduul)",
-    "redeemBadCount": "{{who}} say how many tickets with a number from 1 to {{max}}, e.g. «!redeem 3». With no number, 1 is redeemed."
+    "redeemBadCount": "{{who}} say how many tickets with a number from 1 to {{max}}, e.g. «!redeem 3». With no number, 1 is redeemed.",
+    "shipMine": "{{who}} you fly the {{ship}}. Change with !ship <name> · list: !hangar",
+    "shipChosen": "{{who}} you now fly the {{ship}}! (looks only: your tickets and chance don't change)",
+    "shipUnknown": "{{who}} I don't know that ship. List: !hangar",
+    "shipUnavailable": "{{who}} the {{ship}} is not available now. List: !hangar",
+    "hangar": "Hangar: {{list}} · pick with !ship <name>"
   },
   "coinOverlay": {
     "title": "HEADS OR TAILS",
@@ -1513,5 +1518,67 @@
     "gift_one": "{{name}} gifts {{count}} sub",
     "gift_other": "{{name}} gifts {{count}} subs",
     "tier": "Tier {{tier}}"
+  },
+  "ships": {
+    "falcon": {
+      "name": "Falcon",
+      "class": "Multirole fighter",
+      "desc": "The classic fighter: balanced and reliable. It is the ship of anyone who has not chosen another.",
+      "chat": "Falcon (falcon)"
+    },
+    "lance": {
+      "name": "Lance",
+      "class": "Interceptor",
+      "desc": "A long needle with short forward wings, built for top speed.",
+      "chat": "Lance (lance)"
+    },
+    "manta": {
+      "name": "Manta",
+      "class": "Flying wing",
+      "desc": "A huge, flat wing gliding between the asteroids.",
+      "chat": "Manta (manta)"
+    },
+    "hammer": {
+      "name": "Hammer",
+      "class": "Heavy gunship",
+      "desc": "Armoured hull and two huge engines; looks slow, is truly tough.",
+      "chat": "Hammer (hammer)"
+    },
+    "wasp": {
+      "name": "Wasp",
+      "class": "Light racer",
+      "desc": "Small, with a giant ring engine at the back: pure acceleration.",
+      "chat": "Wasp (wasp)"
+    },
+    "raven": {
+      "name": "Raven",
+      "class": "Stealth",
+      "desc": "Dark, angular facets with lights in the pilot's colour.",
+      "chat": "Raven (raven)"
+    },
+    "trident": {
+      "name": "Trident",
+      "class": "Assault",
+      "desc": "Three forward booms with the cockpit in the middle.",
+      "chat": "Trident (trident)"
+    },
+    "mule": {
+      "name": "Mule",
+      "class": "Light hauler",
+      "desc": "A container with engines: the pilot who brings the cargo home.",
+      "chat": "Mule (mule)"
+    }
+  },
+  "hangar": {
+    "note": "Original ships made for this project. Viewers pick with !ship <name> (list: !hangar). Looks only: tickets and chances never change. Shown in the QUIZ! and in the race.",
+    "pilots_one": "{{count}} pilot",
+    "pilots_other": "{{count}} pilots",
+    "default": "Default",
+    "enabled": "Available",
+    "disabled": "Not available",
+    "chat": "In chat: !ship {{alias}}",
+    "chosen": "{{count}} viewers chose a ship; everyone else flies the Falcon.",
+    "demoRandom": "Hand out random ships (DEMO)",
+    "demoDone": "Ships handed out to {{count}} pilots"
   }
 }

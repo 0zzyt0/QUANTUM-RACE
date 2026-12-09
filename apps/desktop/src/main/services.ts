@@ -2,6 +2,7 @@
  * Application service layer used by the IPC handlers. Pure functions of an open
  * database — no Electron imports — so they can be unit-tested headless.
  */
+import { shipsByLogin } from './hangar.js';
 import { desc, eq } from 'drizzle-orm';
 import {
   DomainError,
@@ -1089,8 +1090,15 @@ export function buildRaceSession(
 } {
   const dto =
     req.kind === 'official' ? officialRaceInput(db, req.seasonId) : demoRaceInput(db, req);
+  // QR-056: the pilots' hangar ships, read now (cosmetic, frozen with this session).
+  const ships = Object.fromEntries(
+    shipsByLogin(
+      db,
+      dto.input.participants.map((p) => p.name),
+    ),
+  );
   return {
-    input: { ...dto.input, durationMs: req.durationMs },
+    input: { ...dto.input, durationMs: req.durationMs, ships },
     meta: {
       kind: dto.kind,
       drawId: dto.drawId,

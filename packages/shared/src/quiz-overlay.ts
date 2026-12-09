@@ -1,3 +1,4 @@
+import type { ShipId } from './ships.js';
 /**
  * QR-027: what the STAR CITIZEN QUIZ! OBS source receives. Sanitized and
  * read-only: Twitch display names, alive/shield flags, the question being
@@ -14,6 +15,8 @@ export interface QuizPublicPilot {
   shields: number;
   /** Question number at which the ship crashed (null = still flying). */
   crashedAt: number | null;
+  /** QR-056: hangar ship (cosmetic only). */
+  ship: ShipId;
 }
 
 export interface QuizPublicState {

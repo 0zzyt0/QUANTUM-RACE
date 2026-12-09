@@ -226,7 +226,7 @@ describe('QR-027 overlay server quiz scope', () => {
       session: 's1',
       mode: 'demo',
       phase: 'LOBBY',
-      pilots: [{ n: 0, name: 'Pilot', alive: true, shields: 0, crashedAt: null }],
+      pilots: [{ n: 0, name: 'Pilot', alive: true, shields: 0, crashedAt: null, ship: 'falcon' }],
       hiddenPilots: 0,
       alive: 1,
       question: null,

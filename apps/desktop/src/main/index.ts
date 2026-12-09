@@ -77,7 +77,8 @@ import { PresenceTracker, awardPresenceBucket } from './presence.js';
 import { appNow } from './clock.js';
 import * as subs from './sub-rewards.js';
 import * as boards from './leaderboards.js';
-import { type AudioEvent, SUB_ALERTS_KEPT, type SubAlert } from '@quantum-race/shared';
+import { type AudioEvent, SUB_ALERTS_KEPT, type ShipId, type SubAlert } from '@quantum-race/shared';
+import * as hangar from './hangar.js';
 import * as quiz from './quiz.js';
 import type { CoinDto } from '../shared/ipc.js';
 import {
@@ -977,6 +978,17 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'race.session': () => overlay().hub.trustedSnapshot(),
   'overlay.info': () => overlay().info(),
   'overlay.rotateToken': () => overlay().rotateToken(),
+  'hangar.overview': () => hangar.hangarOverview(db()),
+  'hangar.toggle': (p: { ship: ShipId; enabled: boolean }) => {
+    hangar.setShipEnabled(db(), p.ship, p.enabled, ADMIN, appNow());
+    pushQuizOverlay();
+    return hangar.hangarOverview(db());
+  },
+  'hangar.demoRandom': () => {
+    const n = hangar.demoRandomShips(db(), appNow());
+    pushQuizOverlay();
+    return n;
+  },
   'leaderboards.get': (p: { limit: number }) => boards.leaderboards(db(), appNow(), p.limit),
   'overlay.preview': (p: {
     view: 'coin' | 'banner' | 'quiz' | 'leaderboard' | 'subalerts';
@@ -1066,7 +1078,11 @@ let coinTickPending = false;
 function pushQuizOverlay(): void {
   try {
     const q = current ? quiz.currentQuiz(current.db, appNow()) : null;
-    overlayRuntime?.quiz.update(q ? quiz.quizPublicState(q) : null);
+    overlayRuntime?.quiz.update(
+      q && current
+        ? quiz.quizPublicState(q, hangar.shipsOf(current.db, [...q.game.players.keys()]))
+        : null,
+    );
   } catch {
     overlayRuntime?.quiz.update(null); // never show a half-read quiz
   }

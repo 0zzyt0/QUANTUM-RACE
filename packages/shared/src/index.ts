@@ -9,3 +9,4 @@ export * from './quiz-overlay.js';
 export * from './audio.js';
 export * from './leaderboard.js';
 export * from './sub-alerts.js';
+export * from './ships.js';

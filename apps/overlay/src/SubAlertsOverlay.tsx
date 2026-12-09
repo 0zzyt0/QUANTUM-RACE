@@ -13,7 +13,8 @@ import { useTranslation } from 'react-i18next';
 import type { SubAlert, SubAlertsPublicState } from '@quantum-race/shared';
 import type { OverlayParams } from './params';
 import { useViewport } from './scale';
-import { Defs, ShipArt } from './QuizOverlay';
+import { SHIP_IDS } from '@quantum-race/shared';
+import { ShipDefs, ShipSvg } from '@quantum-race/ui';
 import './quiz.css';
 import './subalerts.css';
 
@@ -171,7 +172,7 @@ export function SubAlertsOverlay({ params }: { params: OverlayParams }) {
     >
       {!reduced && (
         <svg className="sa-fleet" width="1920" height="1080" viewBox="0 0 1920 1080">
-          <Defs />
+          <ShipDefs />
           {Array.from({ length: ships }, (_, i) => (
             <g
               key={i}
@@ -181,7 +182,11 @@ export function SubAlertsOverlay({ params }: { params: OverlayParams }) {
                 ['--sa-d' as string]: `${0.6 + i * 0.12 + rnd(i + 7) * 0.3}s`,
               }}
             >
-              <ShipArt n={Math.round(hueBase / 137.508) + i * 3} />
+              <ShipSvg
+                ship={SHIP_IDS[i % SHIP_IDS.length]!}
+                hue={(hueBase + i * 47) % 360}
+                flameClass="qz-flame"
+              />
             </g>
           ))}
         </svg>

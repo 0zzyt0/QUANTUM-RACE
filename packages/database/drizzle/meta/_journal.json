@@ -148,6 +148,13 @@
       "when": 1796749430187,
       "tag": "0020_sub_events",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1796807406482,
+      "tag": "0021_ship_preferences",
+      "breakpoints": true
     }
   ]
 }

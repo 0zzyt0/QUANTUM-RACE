@@ -873,14 +873,19 @@
     "prize": "{{season}}: {{prize}}. Sorteo: {{when}} (hora de Madrid).",
     "prizeNone": "premio por anunciar",
     "rules": "Sorteo gratuito: cada {{rate}} QP de sorteo = 1 ticket; cada ticket es una oportunidad real. El ganador lo calcula la app con una baliza pública (drand); los registros los guarda el organizador y no hay herramienta de verificación independiente. Los QP no se venden ni se transfieren. Reglas completas en el panel del canal.",
-    "help": "Comandos: !qp · !tickets · !reclamar [n] · !chance · !ranking · !sorteo · !reglas · !cara / !cruz (cuando hay votación) · !unirse y A/B/C/D (QUIZ!).",
+    "help": "Comandos: !qp · !tickets · !reclamar [n] · !chance · !ranking · !sorteo · !reglas · !cara / !cruz (cuando hay votación) · !unirse y A/B/C/D (QUIZ!) · !nave / !hangar.",
     "coinOpen": "¡CARA O CRUZ! Vota con !cara (UEE) o !cruz (Vanduul). Cada votante del lado con más votos gana {{amount}} {{kind}}. Tienes {{seconds}} s.",
     "coinWin": "¡Gana {{side}}! ({{heads}} cara · {{tails}} cruz). {{count}} votantes reciben {{amount}} {{kind}}.",
     "coinTie": "Empate ({{heads}} – {{tails}}) o sin votos: esta vez no hay premio.",
     "coinCancelled": "La votación de Cara o Cruz se ha cancelado. No hay premio.",
     "coinHeads": "CARA (UEE)",
     "coinTails": "CRUZ (Vanduul)",
-    "redeemBadCount": "{{who}} indica cuántos tickets con un número del 1 al {{max}}, por ejemplo «!reclamar 3». Sin número se canjea 1."
+    "redeemBadCount": "{{who}} indica cuántos tickets con un número del 1 al {{max}}, por ejemplo «!reclamar 3». Sin número se canjea 1.",
+    "shipMine": "{{who}} vuelas en {{ship}}. Cambia con !nave <nombre> · lista: !hangar",
+    "shipChosen": "{{who}} ¡ahora vuelas en {{ship}}! (solo estética: no cambia tus tickets ni tu probabilidad)",
+    "shipUnknown": "{{who}} no conozco esa nave. Lista: !hangar",
+    "shipUnavailable": "{{who}} {{ship}} no está disponible ahora. Lista: !hangar",
+    "hangar": "Hangar: {{list}} · elige con !nave <nombre>"
   },
   "coinOverlay": {
     "title": "CARA O CRUZ",
@@ -1513,5 +1518,67 @@
     "gift_one": "{{name}} regala {{count}} sub",
     "gift_other": "{{name}} regala {{count}} subs",
     "tier": "Nivel {{tier}}"
+  },
+  "ships": {
+    "falcon": {
+      "name": "Halcón",
+      "class": "Caza polivalente",
+      "desc": "El caza de siempre: equilibrado y fiable. Es la nave de quien no ha elegido otra.",
+      "chat": "Halcón (halcon)"
+    },
+    "lance": {
+      "name": "Lanza",
+      "class": "Interceptor",
+      "desc": "Aguja larga con alas cortas hacia delante, hecha para la velocidad punta.",
+      "chat": "Lanza (lanza)"
+    },
+    "manta": {
+      "name": "Manta",
+      "class": "Ala volante",
+      "desc": "Un ala enorme y plana que planea entre los asteroides.",
+      "chat": "Manta (manta)"
+    },
+    "hammer": {
+      "name": "Martillo",
+      "class": "Cañonera pesada",
+      "desc": "Casco blindado y dos motores enormes; lenta de aspecto, dura de verdad.",
+      "chat": "Martillo (martillo)"
+    },
+    "wasp": {
+      "name": "Avispa",
+      "class": "Corredora ligera",
+      "desc": "Pequeña, con un anillo de motor gigante detrás: pura aceleración.",
+      "chat": "Avispa (avispa)"
+    },
+    "raven": {
+      "name": "Cuervo",
+      "class": "Sigilo",
+      "desc": "Facetas oscuras y angulosas con luces del color del piloto.",
+      "chat": "Cuervo (cuervo)"
+    },
+    "trident": {
+      "name": "Tridente",
+      "class": "Asalto",
+      "desc": "Tres brazos hacia delante y la cabina en el centro.",
+      "chat": "Tridente (tridente)"
+    },
+    "mule": {
+      "name": "Mulo",
+      "class": "Carguero ligero",
+      "desc": "Un contenedor con motores: el piloto que trae la carga a casa.",
+      "chat": "Mulo (mulo)"
+    }
+  },
+  "hangar": {
+    "note": "Naves originales hechas para el proyecto. Los espectadores eligen con !nave <nombre> (lista: !hangar). Solo estética: no cambia tickets ni probabilidades. Se ven en el QUIZ! y en la carrera.",
+    "pilots_one": "{{count}} piloto",
+    "pilots_other": "{{count}} pilotos",
+    "default": "Por defecto",
+    "enabled": "Disponible",
+    "disabled": "No disponible",
+    "chat": "En el chat: !nave {{alias}}",
+    "chosen": "{{count}} espectadores han elegido nave; el resto vuela en el Halcón.",
+    "demoRandom": "Repartir naves al azar (DEMO)",
+    "demoDone": "Naves repartidas a {{count}} pilotos"
   }
 }

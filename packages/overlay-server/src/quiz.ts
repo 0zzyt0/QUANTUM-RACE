@@ -5,7 +5,7 @@
  * the desktop has closed the question.
  */
 import { randomUUID } from 'node:crypto';
-import { QUIZ_OVERLAY_MAX_PILOTS, type QuizPublicState } from '@quantum-race/shared';
+import { QUIZ_OVERLAY_MAX_PILOTS, isShipId, type QuizPublicState } from '@quantum-race/shared';
 
 export type QuizInput = Omit<
   QuizPublicState,
@@ -47,7 +47,7 @@ const STATE_KEYS = [
   'crashed',
   'podium',
 ];
-const PILOT_KEYS = ['n', 'name', 'alive', 'shields', 'crashedAt'];
+const PILOT_KEYS = ['n', 'name', 'alive', 'shields', 'crashedAt', 'ship'];
 const QUESTION_KEYS = [
   'number',
   'level',
@@ -82,7 +82,8 @@ function validate(s: QuizInput): void {
         text(p.name, 25) &&
         typeof p.alive === 'boolean' &&
         int(p.shields) &&
-        (p.crashedAt === null || int(p.crashedAt)),
+        (p.crashedAt === null || int(p.crashedAt)) &&
+        isShipId(p.ship),
     ) &&
     int(s.hiddenPilots) &&
     int(s.alive) &&

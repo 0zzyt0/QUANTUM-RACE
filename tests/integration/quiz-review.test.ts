@@ -538,7 +538,9 @@ describe('QR-027 re-review L1–L4', () => {
       session: 's',
       mode: 'demo' as const,
       phase: 'QUESTION' as const,
-      pilots: [{ n: 1, name: 'A', alive: true, shields: 0, crashedAt: null }],
+      pilots: [
+        { n: 1, name: 'A', alive: true, shields: 0, crashedAt: null, ship: 'falcon' as const },
+      ],
       hiddenPilots: 0,
       alive: 1,
       question: {
