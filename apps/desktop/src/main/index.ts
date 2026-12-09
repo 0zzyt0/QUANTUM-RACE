@@ -35,6 +35,10 @@ import {
   openDatabase,
   createBackup,
   inspectBackup,
+  listScheduledBackups,
+  runDailyBackup,
+  getSetting,
+  setSetting,
   stageDemoRestore,
   replaceClosedDemo,
   writeAudit,
@@ -538,6 +542,19 @@ async function confirmMessage(message: string): Promise<void> {
 type Handler = (payload: never) => unknown | Promise<unknown>;
 
 const handlers: { [M in IpcMethod]: Handler } = {
+  'backup.history': async () => {
+    if (!current) throw new DomainError('INVALID_ARGUMENT', 'Database not open');
+    return {
+      enabled: getSetting<boolean>(db(), 'backup_daily_enabled') === true,
+      rows: await listScheduledBackups(join(dataDir, 'backups', 'scheduled'), current.environment),
+      error: backupErrors[current.environment] ?? null,
+    };
+  },
+  'backup.schedule': (p: { enabled: boolean }) => {
+    setSetting(db(), 'backup_daily_enabled', p.enabled, Date.now());
+    if (p.enabled) void tickScheduledBackup();
+    return { enabled: p.enabled };
+  },
   'backup.create': async () => {
     const mode = current?.environment;
     if (!mode) throw new DomainError('INVALID_ARGUMENT', 'Database not open');
@@ -1157,6 +1174,30 @@ function expectedRenderer(): ExpectedRenderer {
 }
 
 const queue = new SerialQueue();
+let backupTimer: ReturnType<typeof setInterval> | null = null;
+let backupPending = false;
+const backupErrors: Partial<Record<DataEnvironment, string>> = {};
+
+async function tickScheduledBackup(): Promise<void> {
+  if (backupPending) return;
+  backupPending = true;
+  try {
+    await queue.run(async () => {
+      if (!current) return;
+      const mode = current.environment;
+      if (getSetting<boolean>(db(), 'backup_daily_enabled') !== true) return;
+      try {
+        await runDailyBackup(db(), join(dataDir, 'backups', 'scheduled'), mode, Date.now());
+        delete backupErrors[mode];
+      } catch {
+        backupErrors[mode] = 'BACKUP_FAILED';
+      }
+    });
+  } finally {
+    backupPending = false;
+  }
+}
+
 let coinTimer: ReturnType<typeof setInterval> | null = null;
 /**
  * Coin clock review (QR-051): the app's own monotonic clock (wall clock at
@@ -1857,6 +1898,8 @@ app.whenReady().then(async () => {
   }, 1000);
   // QR-043: internal giveaway steps (publish, close entries at the cutoff, commit).
   autopilotTimer = setInterval(() => void runAutopilot(), 3000);
+  backupTimer = setInterval(() => void tickScheduledBackup(), 60_000);
+  void tickScheduledBackup();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
@@ -1870,6 +1913,7 @@ app.on('before-quit', () => {
   twitch.stop();
   if (coinTimer) clearInterval(coinTimer);
   if (autopilotTimer) clearInterval(autopilotTimer);
+  if (backupTimer) clearInterval(backupTimer);
 });
 
 app.on('window-all-closed', () => {
