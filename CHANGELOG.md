@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added — 2026-12-09 (QR-056, Hangar de Naves)
+
+- **Ship Hangar** in Pilotos › Hangar de Naves: 8 original ships (Halcón, Lanza, Manta, Martillo, Avispa, Cuervo, Tridente, Mulo), how many pilots fly each one, and a switch to make a ship unavailable.
+- **Viewers choose their ship in chat:** `!nave lanza` (or `!ship lance`), `!nave` shows yours, `!hangar` lists them. Looks only: tickets and chances never change.
+- The chosen ships appear in the STAR CITIZEN QUIZ! source and in the 3D race. In DEMO, “Repartir naves al azar” hands out ships to try it.
+
 ### Added — 2026-12-09 (QR-055, sub and gift alerts)
 
 - **New OBS source “Avisos de subs”:** a holographic alert when someone subscribes, renews or gifts subs — QUANTUM ENERGY SURGE, COMMUNITY FLEET BOOST (5+ gifted) or LEGENDARY CONTRIBUTION DETECTED (20+ gifted). Gifts launch one ship per gifted sub across the screen. Anonymous gifts are never named. Reloading the source never repeats old alerts. Works with the DEMO simulator.

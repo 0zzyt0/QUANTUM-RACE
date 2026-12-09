@@ -124,7 +124,7 @@ export function RaceDirector() {
     viewRef.current = view;
     const p = planRef.current;
     const input = sessionRef.current?.input;
-    if (p && input) view.load(p, input);
+    if (p && input) view.load(p, input, input.ships);
     return () => {
       view.dispose();
       viewRef.current = null;
@@ -135,7 +135,7 @@ export function RaceDirector() {
     planRef.current = plan;
     const input = sessionRef.current?.input;
     if (plan && input) {
-      viewRef.current?.load(plan, input);
+      viewRef.current?.load(plan, input, input.ships);
       viewRef.current?.setCameraMode('auto');
       setCamera('auto');
     }

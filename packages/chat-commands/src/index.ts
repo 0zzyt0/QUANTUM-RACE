@@ -16,6 +16,9 @@ export const COMMANDS = [
   'heads',
   'tails',
   'join',
+  // QR-056: ship hangar (cosmetic).
+  'ship',
+  'hangar',
 ] as const;
 export type Command = (typeof COMMANDS)[number];
 
@@ -32,10 +35,18 @@ export const DEFAULT_ALIASES: Readonly<Record<Command, readonly string[]>> = {
   heads: ['cara', 'heads'],
   tails: ['cruz', 'tails'],
   join: ['unirse', 'join'],
+  ship: ['nave', 'ship'],
+  hangar: ['hangar', 'naves'],
 };
 
 /** Commands that only answer the sender (privately relevant data, short reply). */
-export const PERSONAL: ReadonlySet<Command> = new Set(['qp', 'tickets', 'redeem', 'chance']);
+export const PERSONAL: ReadonlySet<Command> = new Set([
+  'qp',
+  'tickets',
+  'redeem',
+  'chance',
+  'ship',
+]);
 /** Votes are silent: no reply, no cooldown (one vote per viewer is enforced by the round). */
 export const SILENT: ReadonlySet<Command> = new Set(['heads', 'tails', 'join']);
 
@@ -50,6 +61,8 @@ export interface ParsedCommand {
    */
   arg: 'none' | 'count' | 'invalid';
   count: number | null;
+  /** QR-056, `ship` only: the first word after the alias (raw, untrusted), else null. */
+  word?: string | null;
 }
 
 const MAX_TEXT = 500;
@@ -87,6 +100,17 @@ export function parseCommand(
   const command = index.get(alias);
   if (!command) return null;
   const words = (m[2] ?? '').trim().split(/\s+/).filter(Boolean);
+  if (command === 'ship') {
+    // A ship name, not a count: «!nave lanza». Only the first word, max 20 chars.
+    const word = words[0] && words[0].length <= 20 ? words[0] : null;
+    return {
+      command,
+      alias,
+      arg: words.length === 0 ? 'none' : word ? 'count' : 'invalid',
+      count: null,
+      word: words.length === 0 ? null : word,
+    };
+  }
   if (words.length === 0) return { command, alias, arg: 'none', count: null };
   const [first, ...rest] = words;
   if (!/^[0-9]{1,7}$/.test(first!) || rest.some((w) => /[0-9]/.test(w))) {

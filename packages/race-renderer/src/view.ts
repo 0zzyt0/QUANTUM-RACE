@@ -4,6 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createPrng, type Prng } from '@quantum-race/shared/prng';
+import { isShipId, type ShipId } from '@quantum-race/shared';
 import {
   advanceRaceTime,
   assertPlanConsistent,
@@ -167,7 +168,12 @@ export class RaceView {
   private alive: boolean[] = [];
   private phaseOffset = new Float32Array(0);
   private shipColors: THREE.Color[] = [];
-  private ships: THREE.InstancedMesh | null = null;
+  /** QR-056: one instanced mesh per hangar design in use. */
+  private shipMeshes: THREE.InstancedMesh[] = [];
+  /** Per ship: which mesh and which instance in it. */
+  private shipSlot: Array<{ mesh: THREE.InstancedMesh; index: number }> = [];
+  /** Cosmetic ship per pilot name (QR-056); absent → the default design. */
+  private shipChoice: ReadonlyMap<string, ShipId> = new Map();
   private engines: THREE.Points | null = null;
   private asteroids: THREE.InstancedMesh | null = null;
   private asteroidData: Array<{
@@ -258,8 +264,16 @@ export class RaceView {
    * playback, the locked roster with weights); the plan is refused if it does
    * not reproduce it exactly.
    */
-  load(plan: RacePlan, expected: ExpectedResult): void {
+  load(
+    plan: RacePlan,
+    expected: ExpectedResult,
+    /** QR-056: hangar ship per pilot name — cosmetic, never part of the plan. */
+    ships?: Readonly<Record<string, string>>,
+  ): void {
     assertPlanConsistent(plan, expected);
+    this.shipChoice = new Map(
+      Object.entries(ships ?? {}).filter((e): e is [string, ShipId] => isShipId(e[1])),
+    );
     this.clearWorld();
     this.plan = plan;
     this.t = 0;
@@ -601,7 +615,6 @@ export class RaceView {
     world.add(this.gateLight);
 
     // Fleet
-    const shipGeo = this.track(createShipGeometry());
     const shipMat = this.track(
       new THREE.MeshStandardMaterial({
         color: 0xffffff,
@@ -610,12 +623,30 @@ export class RaceView {
         emissive: 0x0a1622,
       }),
     );
-    this.ships = new THREE.InstancedMesh(shipGeo, shipMat, n);
-    this.ships.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.ships.frustumCulled = false;
     this.shipColors = plan.ships.map((s) => new THREE.Color().setHSL(s.hue / 360, 0.8, 0.55));
-    this.shipColors.forEach((c, i) => this.ships?.setColorAt(i, c));
-    world.add(this.ships);
+    // QR-056: group ships by hangar design, one instanced mesh per design.
+    const byDesign = new Map<ShipId, number[]>();
+    plan.ships.forEach((s, i) => {
+      const d = this.shipChoice.get(s.name) ?? 'falcon';
+      byDesign.set(d, [...(byDesign.get(d) ?? []), i]);
+    });
+    this.shipMeshes = [];
+    this.shipSlot = new Array(n);
+    for (const [design, members] of byDesign) {
+      const mesh = new THREE.InstancedMesh(
+        this.track(createShipGeometry(design)),
+        shipMat,
+        members.length,
+      );
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.frustumCulled = false;
+      members.forEach((ship, index) => {
+        this.shipSlot[ship] = { mesh, index };
+        mesh.setColorAt(index, this.shipColors[ship] as THREE.Color);
+      });
+      this.shipMeshes.push(mesh);
+      world.add(mesh);
+    }
 
     const engGeo = this.track(new THREE.BufferGeometry());
     engGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
@@ -964,7 +995,6 @@ export class RaceView {
   }
 
   private updateShips(plan: RacePlan): void {
-    const ships = this.ships as THREE.InstancedMesh;
     const eng = (this.engines as THREE.Points).geometry;
     const ePos = eng.getAttribute('position') as THREE.BufferAttribute;
     const eSize = eng.getAttribute('aSize') as THREE.BufferAttribute;
@@ -991,14 +1021,15 @@ export class RaceView {
       this.tmpQ.setFromEuler(this.tmpE);
       this.tmpS.setScalar(alive ? scale : 0);
       this.tmpM.compose(this.tmpV.set(x, y, z), this.tmpQ, this.tmpS);
-      ships.setMatrixAt(i, this.tmpM);
+      const slot = this.shipSlot[i] as { mesh: THREE.InstancedMesh; index: number };
+      slot.mesh.setMatrixAt(slot.index, this.tmpM);
       const boost = alive ? this.boostLevel(s) : 0;
       ePos.setXYZ(i, x, y - 0.05, z + 2.0 * scale);
       const ignite = moving ? 1 : Math.max(0.15, launchK);
       eSize.setX(i, alive ? (2.5 + s.energy * 3 + boost * 7) * ignite * scale : 0);
       eAlpha.setX(i, alive ? 0.75 + boost * 0.25 : 0);
     });
-    ships.instanceMatrix.needsUpdate = true;
+    for (const m of this.shipMeshes) m.instanceMatrix.needsUpdate = true;
     ePos.needsUpdate = true;
     eSize.needsUpdate = true;
     eAlpha.needsUpdate = true;

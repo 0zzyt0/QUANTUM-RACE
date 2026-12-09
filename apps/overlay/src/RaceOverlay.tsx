@@ -79,7 +79,7 @@ export function RaceOverlay({ params }: { params: OverlayParams }) {
     if (!plan || !input) return;
     try {
       // Refuses any plan that does not reproduce the official winner and roster.
-      viewRef.current?.load(plan, input);
+      viewRef.current?.load(plan, input, input.ships);
       planRef.current = plan;
       setFailed(null);
     } catch (e) {

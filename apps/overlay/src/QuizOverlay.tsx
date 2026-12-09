@@ -9,7 +9,8 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { QuizPublicState } from '@quantum-race/shared';
+import type { QuizPublicState, ShipId } from '@quantum-race/shared';
+import { ShipDefs, ShipSvg } from '@quantum-race/ui';
 import type { OverlayParams } from './params';
 import { useViewport } from './scale';
 import rock1 from './assets/quiz/asteroid-1.png';
@@ -217,43 +218,6 @@ export function Defs() {
   );
 }
 
-/** A pilot's ship: metal hull, wings in the pilot's colour, glass canopy, twin engines. */
-export function ShipArt({ n }: { n: number }) {
-  const h = hue(n);
-  return (
-    <g transform="scale(1.35)">
-      <path d="M-22 -5.5 L-95 -1.5 L-95 1.5 L-22 5.5 Z" fill="url(#qzTrail)" className="qz-trail" />
-      <ellipse cx="-25" cy="-3.6" rx="7" ry="3.2" fill="url(#qzGlow)" className="qz-flame" />
-      <ellipse cx="-25" cy="3.6" rx="7" ry="3.2" fill="url(#qzGlow)" className="qz-flame" />
-      <path d="M3 -5 L-11 -21 L-20 -22 L-17 -5 Z" fill={`hsl(${h} 80% 55%)`} />
-      <path d="M1 -5 L-11 -19.5 L-13.5 -19.5 L-4 -5 Z" fill="rgba(255,255,255,0.35)" />
-      <path d="M3 5 L-11 21 L-20 22 L-17 5 Z" fill={`hsl(${h} 70% 38%)`} />
-      <rect x="-24" y="-7" width="13" height="6.4" rx="2.2" fill="url(#qzHullDark)" />
-      <rect x="-24" y="0.6" width="13" height="6.4" rx="2.2" fill="url(#qzHullDark)" />
-      <path
-        d="M36 0 C28 -2.6 16 -6.6 2 -7.6 L-15 -6.6 L-20 -3 L-20 3 L-15 6.6 L2 7.6 C16 6.6 28 2.6 36 0 Z"
-        fill="url(#qzHull)"
-        stroke="#0b1626"
-        strokeWidth="0.6"
-      />
-      <path d="M31 -0.6 L5 -3.9 L-15 -3.9 L-15 -2.4 L5 -2.4 Z" fill={`hsl(${h} 85% 60%)`} />
-      <path
-        d="M9 -7 L9 7 M-5 -7.4 L-5 7.4 M20 -4 L20 4"
-        stroke="rgba(5,11,20,0.45)"
-        strokeWidth="0.5"
-      />
-      <path d="M25 -1 C21 -4.6 13 -5.4 8 -4.4 L9.5 -0.8 Z" fill="url(#qzGlass)" />
-      <path
-        d="M22 -2.6 C19 -4 15 -4.4 12 -4"
-        stroke="rgba(255,255,255,0.7)"
-        strokeWidth="0.6"
-        fill="none"
-      />
-      <circle cx="-19" cy="-21.4" r="0.9" fill="#ff334f" className="qz-blink" />
-    </g>
-  );
-}
-
 /** The hostile raider (original design): dark claws, red veins and core, pointing left. */
 function RaiderArt() {
   return (
@@ -297,12 +261,14 @@ const DEBRIS = [0, 45, 90, 135, 180, 225, 270, 315];
  */
 function Battle({
   n,
+  ship,
   x,
   name,
   delay,
   raider,
 }: {
   n: number;
+  ship: ShipId;
   x: number;
   name: string | null;
   delay: number;
@@ -329,7 +295,7 @@ function Battle({
       <circle r="44" className="qz-shield" />
       <g className="qz-doomed">
         <g className="qz-ship-body" style={{ ['--qz-delay' as string]: `${(n % 7) * 0.4}s` }}>
-          <ShipArt n={n} />
+          <PilotShip n={n} ship={ship} />
         </g>
         {name && (
           <text x="0" y="40" textAnchor="middle" className="qz-name">
@@ -357,11 +323,16 @@ function Battle({
   );
 }
 
-function Ship({ n, name }: { n: number; name: string | null }) {
+/** QR-056: the pilot's hangar ship in the pilot's colour (overlay flame/trail animation). */
+function PilotShip({ n, ship }: { n: number; ship: ShipId }) {
+  return <ShipSvg ship={ship} hue={hue(n)} flameClass="qz-flame" trailClass="qz-trail" />;
+}
+
+function Ship({ n, ship, name }: { n: number; ship: ShipId; name: string | null }) {
   return (
     <>
       <g className="qz-ship-body" style={{ ['--qz-delay' as string]: `${(n % 7) * 0.4}s` }}>
-        <ShipArt n={n} />
+        <PilotShip n={n} ship={ship} />
       </g>
       {name && (
         <text x="0" y="40" textAnchor="middle" className="qz-name">
@@ -615,6 +586,7 @@ export function QuizOverlay({ params }: { params: OverlayParams }) {
 
       <svg className="qz-field" width="1920" height="1080" viewBox="0 0 1920 1080">
         <Defs />
+        <ShipDefs />
         {!reduced && <Asteroids front={false} />}
         {ships.map((p, i) => {
           const col = i % cols;
@@ -629,13 +601,14 @@ export function QuizOverlay({ params }: { params: OverlayParams }) {
               {fighting ? (
                 <Battle
                   n={p.n}
+                  ship={p.ship}
                   x={x}
                   name={name}
                   delay={Math.min(k * 0.45, 6)}
                   raider={k < MAX_RAIDERS}
                 />
               ) : (
-                <Ship n={p.n} name={name} />
+                <Ship n={p.n} ship={p.ship} name={name} />
               )}
             </g>
           );

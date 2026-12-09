@@ -1,3 +1,4 @@
+import { isShipId } from '@quantum-race/shared';
 import { randomUUID } from 'node:crypto';
 import {
   advanceRaceTime,
@@ -17,6 +18,8 @@ export interface RaceSessionInput {
   winnerName: string;
   seed: number;
   durationMs: number;
+  /** QR-056: hangar ship per pilot name — cosmetic, never part of the plan. */
+  ships?: Readonly<Record<string, string>>;
 }
 
 export interface SessionMeta {
@@ -185,7 +188,21 @@ export class SessionHub {
     this.session = {
       id: randomUUID(),
       meta: { ...meta },
-      input: structuredClone({ ...input, participants: [...input.participants] }),
+      input: structuredClone({
+        ...input,
+        participants: [...input.participants],
+        // Only known ships of pilots in the roster (cosmetic; never affects the plan).
+        ...(input.ships
+          ? {
+              ships: Object.fromEntries(
+                Object.entries(input.ships).filter(
+                  ([name, ship]) =>
+                    isShipId(ship) && input.participants.some((p) => p.name === name),
+                ),
+              ),
+            }
+          : {}),
+      }),
       plan,
       clock: { status: 'ready', anchorRealMs: this.now(), anchorRaceMs: 0 },
       version: ++this.versionCounter,

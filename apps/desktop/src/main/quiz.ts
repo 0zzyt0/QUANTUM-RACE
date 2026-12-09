@@ -41,6 +41,8 @@ import {
 } from '@quantum-race/quiz-engine';
 import { awardQuizPodium, getOpenSeason } from '@quantum-race/ticket-engine';
 import {
+  DEFAULT_SHIP,
+  type ShipId,
   type AudioCue,
   type AudioEvent,
   DomainError,
@@ -1292,7 +1294,11 @@ export function confirmQuizResults(db: Db, intent: ResultsIntent, actor: string,
  * names, flags and the question on screen; the correct letter only once the
  * question is closed; no ids, no individual answers, no bank.
  */
-export function quizPublicState(quiz: LiveQuiz): QuizInput {
+export function quizPublicState(
+  quiz: LiveQuiz,
+  /** QR-056: each pilot's hangar ship (cosmetic); absent → the default ship. */
+  ships: ReadonlyMap<number, ShipId> = new Map(),
+): QuizInput {
   const v = quizView(quiz);
   const order = [...quiz.game.players.values()].sort((a, b) => a.joinOrder - b.joinOrder);
   const pilots = order.slice(0, QUIZ_OVERLAY_MAX_PILOTS).map((p) => ({
@@ -1301,6 +1307,7 @@ export function quizPublicState(quiz: LiveQuiz): QuizInput {
     alive: p.alive,
     shields: p.shields,
     crashedAt: p.eliminatedAt,
+    ship: ships.get(p.userId) ?? DEFAULT_SHIP,
   }));
   const last = v.last;
   const lastNumber = v.question?.number ?? null;

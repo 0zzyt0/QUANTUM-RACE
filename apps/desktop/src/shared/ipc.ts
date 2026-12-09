@@ -145,6 +145,13 @@ export const ipcRequests = {
   'coin.cancel': z.object({ id: z.string().uuid() }),
   // QR-027 / QR-028: STAR CITIZEN QUIZ!
   // QR-053: subscription rewards page.
+  // QR-056: ship hangar.
+  'hangar.overview': z.object({}),
+  'hangar.toggle': z.object({
+    ship: z.enum(['falcon', 'lance', 'manta', 'hammer', 'wasp', 'raven', 'trident', 'mule']),
+    enabled: z.boolean(),
+  }),
+  'hangar.demoRandom': z.object({}),
   // QR-054: leaderboards page.
   'leaderboards.get': z.object({ limit: z.number().int().min(1).max(200) }),
   'subs.overview': z.object({ limit: z.number().int().min(1).max(200) }),
@@ -630,6 +637,8 @@ export interface RaceStartDto {
     participants: Array<{ name: string; displayName: string; weight: number }>;
     winnerName: string;
     seed: number;
+    /** QR-056: hangar ship per pilot name (cosmetic only). */
+    ships?: Record<string, string>;
   };
 }
 
@@ -833,4 +842,15 @@ export interface LeaderboardsDto {
     key: 'tickets' | 'giveawayQp' | 'loyaltyQp' | 'quiz' | 'coin';
     rows: Array<{ rank: number; name: string; value: number; extra: number | null }>;
   }>;
+}
+
+/** QR-056: ship hangar page. */
+export interface HangarDto {
+  ships: Array<{
+    id: 'falcon' | 'lance' | 'manta' | 'hammer' | 'wasp' | 'raven' | 'trident' | 'mule';
+    enabled: boolean;
+    pilots: number;
+    isDefault: boolean;
+  }>;
+  chosen: number;
 }

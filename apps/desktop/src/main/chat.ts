@@ -1,3 +1,4 @@
+import { availableShips, chooseShip, shipsOf } from './hangar.js';
 import { eq } from 'drizzle-orm';
 import {
   getActiveConfig,
@@ -287,6 +288,30 @@ export function handleChatCommand(
             : 'closed';
         return { outcome: r === 'joined' ? 'applied' : 'ignored', reply: null };
       });
+    }
+    case 'ship': {
+      // QR-056: «!nave» shows your ship; «!nave lanza» picks one (cosmetic only).
+      if (!command.word) {
+        const ship = shipsOf(db, [viewer.id]).get(viewer.id)!;
+        return tr('chat.shipMine', { who, ship: tr(`ships.${ship}.name`) });
+      }
+      const word = command.word;
+      return once(db, input, 'chat.ship', at, (t) => {
+        const r = chooseShip(t, viewer.id, word, at);
+        const reply =
+          r.status === 'unknown'
+            ? tr('chat.shipUnknown', { who })
+            : r.status === 'unavailable'
+              ? tr('chat.shipUnavailable', { who, ship: tr(`ships.${r.ship}.name`) })
+              : tr('chat.shipChosen', { who, ship: tr(`ships.${r.ship}.name`) });
+        return { outcome: r.status === 'chosen' ? 'applied' : 'ignored', reply };
+      });
+    }
+    case 'hangar': {
+      const list = availableShips(db)
+        .map((s) => tr(`ships.${s}.chat`))
+        .join(' · ');
+      return tr('chat.hangar', { list });
     }
   }
 }

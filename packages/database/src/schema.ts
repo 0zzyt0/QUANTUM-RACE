@@ -382,6 +382,28 @@ export const twitchEventReceipts = sqliteTable('twitch_event_receipts', {
 });
 
 /**
+ * QR-056: the ship each viewer chose for the hangar (cosmetic only: never a
+ * balance, ticket or chance). One row per viewer; the latest choice wins.
+ */
+export const shipPreferences = sqliteTable(
+  'ship_preferences',
+  {
+    userId: integer('user_id')
+      .primaryKey()
+      .references(() => users.id),
+    shipId: text('ship_id').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    check(
+      'ship_preferences_ship',
+      sql`${t.shipId} IN ('falcon','lance','manta','hammer','wasp','raven','trident','mule')`,
+    ),
+    index('ship_preferences_ship_idx').on(t.shipId),
+  ],
+);
+
+/**
  * QR-053: history of subscription events for the "Recompensas de Sub" page —
  * new subs, resubs, gift bundles (purchaser, or anonymous), subs received as a
  * gift and ends. One row per Twitch message (or demo simulation), written in
