@@ -1621,9 +1621,21 @@
     "verified": "Verified backup",
     "confirmRestore": "Current DEMO data will be replaced. A safety backup will be created. SHA-256: {{hash}}. Continue?",
     "daily": "Enable daily backups",
-    "dailyHelp": "Only while the app is running, for the active environment. Automatic backups are retained; deletion is not enabled yet.",
+    "dailyHelp": "Only while the app is running, for the active environment. Retention is optional.",
     "scheduleError": "The last automatic backup could not be completed.",
     "history": "Automatic backup history",
-    "empty": "No automatic backups yet."
+    "empty": "No automatic backups yet.",
+    "retention": "Number of automatic backups to retain",
+    "keepAll": "Keep all",
+    "confirmRetention": "After creating a new automatic backup, older copies will be deleted until {{count}} remain. Manual and safety backups are not deleted. Continue?",
+    "confirmExport": "This report contains viewer data. Store it privately. Continue?",
+    "export": "Export report",
+    "reportKind": "Report type",
+    "reportFormat": "Format",
+    "report": {
+      "viewers": "Viewers",
+      "balances": "Quantum Points",
+      "tickets": "Tickets"
+    }
   }
 }
