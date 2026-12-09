@@ -131,6 +131,7 @@ export const ipcRequests = {
   'backup.inspect': z.object({}),
   'backup.restoreDemo': z.object({}),
   'backup.history': z.object({}),
+  'backup.exportViewer': z.object({ twitchUserId: z.string().regex(/^[0-9]{1,20}$/) }),
   'backup.schedule': z.object({ enabled: z.boolean() }),
   'backup.retention': z.object({ keep: z.number().int().min(2).max(365).nullable() }),
   'backup.export': z.object({
