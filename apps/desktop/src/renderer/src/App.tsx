@@ -14,6 +14,7 @@ import { SettingsHub } from './pages/sections/SettingsHub';
 import { BackupAudit } from './pages/sections/BackupAudit';
 import { useUi, type Route } from './lib/store';
 import { api } from './lib/api';
+import { liveAudio } from './lib/audioPlayer';
 import type { AppInfo } from '../../shared/ipc';
 import { syncLanguageToMain, type Language } from './i18n';
 
@@ -64,6 +65,44 @@ export function App() {
 
   // Mode switch → reload every view from the other database.
   useEffect(refresh, [mode, refresh]);
+  useEffect(() => {
+    liveAudio.reset();
+  }, [mode]);
+  useEffect(() => {
+    const activate = () => {
+      if (liveAudio.preferred && !liveAudio.active) {
+        void liveAudio.enable(false).catch((error) => console.warn('QR audio activation', error));
+      }
+    };
+    document.addEventListener('pointerdown', activate);
+    document.addEventListener('keydown', activate);
+    return () => {
+      document.removeEventListener('pointerdown', activate);
+      document.removeEventListener('keydown', activate);
+      liveAudio.disable(false);
+    };
+  }, []);
+  useEffect(() => {
+    const click = (event: MouseEvent) => {
+      if (!(event.target instanceof Element)) return;
+      const button = event.target.closest('button');
+      if (button && !button.disabled && button.getAttribute('aria-disabled') !== 'true') {
+        liveAudio.interaction('ui.click');
+      }
+    };
+    document.addEventListener('click', click);
+    const unsubscribe = useUi.subscribe((next, prev) => {
+      if (next.route !== prev.route) liveAudio.interaction('ui.navigate');
+      const toast = next.toasts.at(-1);
+      if (toast && !prev.toasts.some((old) => old.id === toast.id)) {
+        liveAudio.interaction(toast.kind === 'ok' ? 'ui.success' : 'ui.error');
+      }
+    });
+    return () => {
+      document.removeEventListener('click', click);
+      unsubscribe();
+    };
+  }, []);
 
   return (
     <div className="relative flex h-full" data-motion={motion}>
