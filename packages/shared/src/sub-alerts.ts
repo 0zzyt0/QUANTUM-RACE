@@ -18,7 +18,17 @@ export interface SubAlert {
   months: number | null;
   loyaltyQp: number;
   at: number;
+  /**
+   * Review S2: when the card starts on screen (server/app clock). One
+   * authoritative schedule: cards never overlap (≥ SUB_ALERT_SLOT_MS apart) and
+   * the matching `subs.*` cue is stamped with the same time.
+   */
+  showAt: number;
 }
+
+/** Card on screen (ms) and the slot each alert takes (card + gap). */
+export const SUB_ALERT_SHOW_MS = 7_000;
+export const SUB_ALERT_SLOT_MS = 7_600;
 
 /** Alerts kept in the public state (newest last). */
 export const SUB_ALERTS_KEPT = 10;
