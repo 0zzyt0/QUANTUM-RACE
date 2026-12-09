@@ -132,6 +132,11 @@ export const ipcRequests = {
   'backup.restoreDemo': z.object({}),
   'backup.history': z.object({}),
   'backup.schedule': z.object({ enabled: z.boolean() }),
+  'backup.retention': z.object({ keep: z.number().int().min(2).max(365).nullable() }),
+  'backup.export': z.object({
+    kind: z.enum(['viewers', 'balances', 'tickets']),
+    format: z.enum(['csv', 'json']),
+  }),
   'app.setMode': z.object({ mode: z.enum(['production', 'demo']) }),
   'app.setLanguage': z.object({ lang: z.enum(['es', 'en']) }),
   'dashboard.get': z.object({}),
