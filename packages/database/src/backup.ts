@@ -45,7 +45,8 @@ export async function inspectBackup(filename: string, expected: DataEnvironment)
       throw new DomainError('INVALID_ARGUMENT', 'Backup schema does not match this build');
     }
     assertStoredValues(client);
-    if (client.pragma('foreign_key_check').length !== 0) {
+    const violations = client.pragma('foreign_key_check');
+    if (!Array.isArray(violations) || violations.length !== 0) {
       throw new DomainError('INTEGRITY_ERROR', 'Backup has broken foreign keys');
     }
   } finally {
