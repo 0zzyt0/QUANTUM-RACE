@@ -111,8 +111,26 @@ export async function replaceClosedDemo(
     throw new DomainError('INTEGRITY_ERROR', 'Staged backup changed');
   }
   await inspectBackup(safety, 'demo');
-  await inspectBackup(destination, 'demo');
-  // Never remove a nonempty WAL: the caller must close the last connection first.
+  // A read-only connection to a WAL-mode file can leave SHM behind even
+  // after closing. Open exclusively for maintenance, checkpoint and switch
+  // to DELETE mode; SQLite itself refuses if another connection holds a lock.
+  const target = new Database(destination, { fileMustExist: true });
+  try {
+    const mode = target
+      .prepare("SELECT value_json FROM application_settings WHERE key = 'environment'")
+      .pluck()
+      .get();
+    if (mode !== '"demo"') {
+      throw new DomainError('INVALID_ARGUMENT', 'Target is not DEMO');
+    }
+    const journal = target.pragma('journal_mode = DELETE', { simple: true });
+    if (journal !== 'delete') {
+      throw new DomainError('INVALID_ARGUMENT', 'Could not close WAL journal');
+    }
+  } finally {
+    target.close();
+  }
+  // Never remove a nonempty WAL or SHM ourselves.
   for (const suffix of ['-wal', '-shm']) {
     try {
       const stat = await lstat(destination + suffix);
