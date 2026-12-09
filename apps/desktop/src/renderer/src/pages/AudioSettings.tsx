@@ -24,7 +24,10 @@ export function AudioSettings() {
   const [cue, setCue] = useState<AudioCue>('race.victory');
   const [error, setError] = useState(false);
   const [detail, setDetail] = useState('');
-  const report = (error: unknown) => { setError(true); setDetail(error instanceof Error ? error.message : String(error)); };
+  const report = (error: unknown) => {
+    setError(true);
+    setDetail(error instanceof Error ? error.message : String(error));
+  };
   const [enabled, setEnabled] = useState(liveAudio.active);
   const [asset, setAsset] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -153,11 +156,23 @@ export function AudioSettings() {
           >
             <Play size={16} /> {t('audio.play')}
           </button>
-          <button type="button" className="qr-btn" onClick={() => {
-            setError(false);
-            setDetail('');
-            void audioPreview.play('race.victory', { ...structuredClone(DEFAULT_AUDIO_SETTINGS), muted: false, master: 80 }, true, true).catch(report);
-          }} disabled={settings.muted}>
+          <button
+            type="button"
+            className="qr-btn"
+            onClick={() => {
+              setError(false);
+              setDetail('');
+              void audioPreview
+                .play(
+                  'race.victory',
+                  { ...structuredClone(DEFAULT_AUDIO_SETTINGS), muted: false, master: 80 },
+                  true,
+                  true,
+                )
+                .catch(report);
+            }}
+            disabled={settings.muted}
+          >
             <Play size={16} /> Test 440–523 Hz (Web Audio)
           </button>
           <button type="button" className="qr-btn" onClick={() => audioPreview.stop()}>
