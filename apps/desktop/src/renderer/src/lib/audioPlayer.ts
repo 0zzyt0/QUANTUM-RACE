@@ -207,6 +207,63 @@ export async function importSoundPack(file: File): Promise<void> {
   assetRevision++;
 }
 
+const LIBRARY_PREFIX = 'library:';
+const MAX_LIBRARIES = 10;
+
+interface SoundLibrary {
+  name: string;
+  assets: [AudioCue, SoundAsset][];
+}
+
+export async function listSoundLibraries(): Promise<string[]> {
+  const keys = await assetOperation('readonly', (store) => store.getAllKeys());
+  return keys
+    .filter((key): key is string => typeof key === 'string' && key.startsWith(LIBRARY_PREFIX))
+    .map((key) => key.slice(LIBRARY_PREFIX.length))
+    .sort();
+}
+
+export async function saveSoundLibrary(name: string): Promise<void> {
+  const clean = name.trim();
+  if (!clean || clean.length > 60) throw new Error('Invalid library name');
+  const names = await listSoundLibraries();
+  if (!names.includes(clean) && names.length >= MAX_LIBRARIES) {
+    throw new Error('Maximum 10 sound libraries');
+  }
+  const assets: SoundLibrary['assets'] = [];
+  let total = 0;
+  for (const cue of AUDIO_CUES) {
+    const asset = (await assetOperation('readonly', (store) => store.get(cue))) as
+      SoundAsset | undefined;
+    if (!asset) continue;
+    total += asset.bytes.byteLength;
+    if (total > MAX_PACK_BYTES) throw new Error('Sound library exceeds 100 MB');
+    assets.push([cue, asset]);
+  }
+  await assetOperation('readwrite', (store) =>
+    store.put({ name: clean, assets }, LIBRARY_PREFIX + clean),
+  );
+}
+
+export async function loadSoundLibrary(name: string): Promise<void> {
+  const library = (await assetOperation('readonly', (store) =>
+    store.get(LIBRARY_PREFIX + name),
+  )) as SoundLibrary | undefined;
+  if (!library) throw new Error('Sound library not found');
+  // Replace only active cue assignments; keep other saved libraries intact.
+  await assetOperation('readwrite', (store) => {
+    let last: IDBRequest | undefined;
+    for (const cue of AUDIO_CUES) last = store.delete(cue);
+    for (const [cue, asset] of library.assets) last = store.put(asset, cue);
+    return last!;
+  });
+  assetRevision++;
+}
+
+export async function deleteSoundLibrary(name: string): Promise<void> {
+  await assetOperation('readwrite', (store) => store.delete(LIBRARY_PREFIX + name));
+}
+
 export async function removeSound(cue: AudioCue): Promise<void> {
   await assetOperation('readwrite', (store) => store.delete(cue));
   assetRevision++;
