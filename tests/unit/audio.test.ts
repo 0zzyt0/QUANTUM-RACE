@@ -59,3 +59,22 @@ describe('QR-044 NOVA ducking', () => {
     expect(musicDucking({ ...DEFAULT_AUDIO_SETTINGS, duckNova: false }, true)).toBe(1);
   });
 });
+
+describe('QR-044 custom cue controls', () => {
+  it('scales only the assigned cue and preserves other sounds', () => {
+    const settings = { ...DEFAULT_AUDIO_SETTINGS, cueLevels: { 'race.music': 50 } };
+    expect(audioGain(settings, 'race.music', 'obs')).toBeCloseTo(0.144);
+    expect(audioGain(settings, 'race.victory', 'obs')).toBeCloseTo(0.48);
+  });
+
+  it('honors individual mute and zero volume without affecting other cues', () => {
+    const settings = {
+      ...DEFAULT_AUDIO_SETTINGS,
+      cueMuted: { 'race.music': true },
+      cueLevels: { 'coin.spin': 0 },
+    };
+    expect(audioGain(settings, 'race.music', 'obs')).toBe(0);
+    expect(audioGain(settings, 'coin.spin', 'obs')).toBe(0);
+    expect(audioGain(settings, 'race.victory', 'obs')).toBeCloseTo(0.48);
+  });
+});
