@@ -73,7 +73,14 @@ export function Hangar() {
             <span className="qr-num text-ink-faint">
               {t('hangar.chat', { alias: ALIAS[s.id][lang] })}
             </span>
-            <span className="text-cyan">{t('hangar.pilots', { count: s.pilots })}</span>
+            <span className="text-right text-cyan">
+              {t('hangar.pilots', { count: s.pilots })}
+              {s.flying !== s.pilots && (
+                <span className="block text-[11px] text-ink-faint">
+                  {t('hangar.flying', { count: s.flying })}
+                </span>
+              )}
+            </span>
           </div>
           <label className="mt-3 flex items-center gap-2 text-[12.5px]">
             <input
