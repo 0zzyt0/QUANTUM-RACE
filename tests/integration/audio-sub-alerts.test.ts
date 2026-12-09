@@ -4,6 +4,7 @@ import {
   audioGain,
   DEFAULT_AUDIO_SETTINGS,
   isMusicLoop,
+  SUB_ALERT_SLOT_MS,
 } from '@quantum-race/shared';
 import { AudioFeed } from '../../apps/desktop/src/main/audio.js';
 import {
@@ -24,19 +25,22 @@ describe('QR-044/055 combined subscription audio', () => {
     expect(gate.accept(feed.sample(null, null, null, false, [], [], 1000))).toEqual([]);
     simulateSubEvent(db, { kind: 'gift', tier: 'tier1', quantity: 5 }, T0 + 1);
     simulateSubEvent(db, { kind: 'gift', tier: 'tier1', quantity: 20 }, T0 + 2);
-    const { alerts } = subAlertsSince(db, start);
-    const events = subAlertAudioEvents(
-      alerts.map((alert) => ({ alert, at: 1100 })),
-      'demo-db',
-    );
-    const frame = feed.sample(null, null, null, false, events, [], 1100);
-    expect(gate.accept(frame).map((e) => e.cue)).toEqual(['subs.boost', 'subs.legendary']);
+    const generation = 'abcdef123456';
+    const { alerts } = subAlertsSince(db, start, generation, { now: 1100, nextFree: 0 });
+    const sample = (now: number) =>
+      feed.sample(null, null, null, false, subAlertAudioEvents(alerts, generation, now), [], now);
+    const frame = sample(1100);
+    expect(gate.accept(frame).map((e) => e.cue)).toEqual(['subs.boost']);
     expect(frame.loops).toEqual([]);
-    expect(gate.accept(feed.sample(null, null, null, false, events, [], 1200))).toEqual([]);
-    expect(feed.sample(null, null, null, false, events, [], 2700).events).toEqual([]);
+    expect(gate.accept(sample(1200))).toEqual([]);
+    expect(sample(2700).events).toEqual([]);
+    const second = 1100 + SUB_ALERT_SLOT_MS;
+    expect(gate.accept(sample(second - 1))).toEqual([]);
+    expect(gate.accept(sample(second)).map((e) => e.cue)).toEqual(['subs.legendary']);
+    expect(gate.accept(sample(second + 1))).toEqual([]);
     feed.reset();
-    expect(gate.accept(feed.sample(null, null, null, false, [], [], 2800))).toEqual([]);
-    expect(gate.accept(feed.sample(null, null, null, false, events, [], 2801))).toEqual([]);
+    expect(gate.accept(sample(second + 2))).toEqual([]);
+    expect(gate.accept(sample(second + 3))).toEqual([]);
   });
 
   it('subscription cues are one-shots on the independently adjustable notification bus', () => {
