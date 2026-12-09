@@ -167,8 +167,10 @@ export function AudioSettings() {
             ),
           )}
           {(Object.keys(settings.modules) as Array<keyof MixerSettings['modules']>).map((key) =>
-            slider(t(`audio.${key}`), settings.modules[key], (value) =>
-              setSettings((s) => ({ ...s, modules: { ...s.modules, [key]: value } })),
+            slider(
+              key === 'subs' ? (es ? 'Suscripciones' : 'Subscriptions') : t(`audio.${key}`),
+              settings.modules[key],
+              (value) => setSettings((s) => ({ ...s, modules: { ...s.modules, [key]: value } })),
             ),
           )}
           <label className="flex items-center gap-2">
@@ -590,8 +592,11 @@ export function AudioSettings() {
           </label>
         </div>
       </Panel>
-      {(['race', 'quiz', 'coin', 'giveaway', 'ui'] as const).map((module) => (
-        <Panel key={module} title={t(`audio.${module}`)}>
+      {(['race', 'quiz', 'coin', 'giveaway', 'subs', 'ui'] as const).map((module) => (
+        <Panel
+          key={module}
+          title={module === 'subs' ? (es ? 'Suscripciones' : 'Subscriptions') : t(`audio.${module}`)}
+        >
           <div className="grid gap-3">
             {AUDIO_CUES.filter((c) => c.startsWith(`${module}.`)).map((c) => (
               <div
