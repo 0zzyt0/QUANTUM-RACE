@@ -78,11 +78,7 @@ import { appNow } from './clock.js';
 import { AudioFeed } from './audio.js';
 import * as subs from './sub-rewards.js';
 import * as boards from './leaderboards.js';
-import {
-  type AudioEvent,
-  type ShipId,
-  type SubAlert,
-} from '@quantum-race/shared';
+import { type AudioEvent, type ShipId, type SubAlert } from '@quantum-race/shared';
 import * as hangar from './hangar.js';
 import * as quiz from './quiz.js';
 import type { CoinDto } from '../shared/ipc.js';
