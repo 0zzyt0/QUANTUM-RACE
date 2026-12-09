@@ -145,6 +145,8 @@ export const ipcRequests = {
   'coin.cancel': z.object({ id: z.string().uuid() }),
   // QR-027 / QR-028: STAR CITIZEN QUIZ!
   // QR-053: subscription rewards page.
+  // QR-054: leaderboards page.
+  'leaderboards.get': z.object({ limit: z.number().int().min(1).max(200) }),
   'subs.overview': z.object({ limit: z.number().int().min(1).max(200) }),
   'subs.simulate': z.object({
     kind: z.enum(['sub', 'resub', 'gift']),
@@ -247,7 +249,7 @@ export const ipcRequests = {
   'overlay.rotateToken': z.object({}),
   // QR-042: open a local preview window of the coin source (read-only page).
   'overlay.preview': z.object({
-    view: z.enum(['coin', 'banner', 'quiz']),
+    view: z.enum(['coin', 'banner', 'quiz', 'leaderboard']),
     lang: z.enum(['es', 'en']),
   }),
   // NOVA AI commentator (QR-018). The pairing key is write-only: it never comes back.
@@ -671,6 +673,9 @@ export interface OverlayInfoDto {
   /** QR-027: STAR CITIZEN QUIZ! source key and connected sources. */
   quizToken: string;
   quizClients: number;
+  /** QR-054 leaderboard source. */
+  boardToken: string;
+  boardClients: number;
 }
 
 export interface NovaInfoDto {
@@ -814,5 +819,15 @@ export interface SubOverviewDto {
     loyaltyQp: number;
     outcome: string;
     at: number;
+  }>;
+}
+
+/** QR-054: leaderboards page. */
+export interface LeaderboardsDto {
+  mode: 'production' | 'demo';
+  season: string | null;
+  boards: Array<{
+    key: 'tickets' | 'giveawayQp' | 'loyaltyQp' | 'quiz' | 'coin';
+    rows: Array<{ rank: number; name: string; value: number; extra: number | null }>;
   }>;
 }

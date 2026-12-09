@@ -17,6 +17,7 @@ const VIEWS = [
   'coin',
   'banner',
   'quiz',
+  'leaderboard',
 ] as const;
 type View = (typeof VIEWS)[number];
 
@@ -62,14 +63,17 @@ function buildUrl(info: OverlayInfoDto, view: View, o: Options): string {
             ? info.bannerToken
             : view === 'quiz'
               ? info.quizToken
-              : info.hudToken,
+              : view === 'leaderboard'
+                ? info.boardToken
+                : info.hudToken,
     lang: o.lang,
   });
   // QR-042/043: the coin and banner sources have their own fixed 1920×1080 composition.
   // QR-027: the quiz source has its own fixed 1920×1080 composition too.
   // The quiz paints a moving space background unless "transparent" is ticked.
-  if (view === 'quiz' && o.transparent) q.set('transparent', '1');
-  if (view === 'coin' || view === 'banner' || view === 'quiz')
+  // QR-054: the leaderboard source uses the same composition and background.
+  if ((view === 'quiz' || view === 'leaderboard') && o.transparent) q.set('transparent', '1');
+  if (view === 'coin' || view === 'banner' || view === 'quiz' || view === 'leaderboard')
     return `${info.baseUrl}/overlay/${view}?${q}`;
   if (o.layout !== 'auto') q.set('layout', o.layout);
   if (view === 'race') {
@@ -144,7 +148,8 @@ export function Overlays() {
           .replace(info.hudToken, '•'.repeat(10))
           .replace(info.coinToken, '•'.repeat(10))
           .replace(info.bannerToken, '•'.repeat(10))
-          .replace(info.quizToken, '•'.repeat(10));
+          .replace(info.quizToken, '•'.repeat(10))
+          .replace(info.boardToken, '•'.repeat(10));
 
   const toggleBanner = async () => {
     if (!giveaway?.seasonId) return;
@@ -161,7 +166,7 @@ export function Overlays() {
     }
   };
 
-  const preview = async (view: 'coin' | 'banner' | 'quiz') => {
+  const preview = async (view: 'coin' | 'banner' | 'quiz' | 'leaderboard') => {
     try {
       await api('overlay.preview', { view, lang: o.lang });
     } catch (e) {
@@ -230,6 +235,13 @@ export function Overlays() {
                         {t('overlays.coinClients', { count: info.quizClients })}
                       </div>
                     )}
+                    {view === 'leaderboard' && info && (
+                      <div
+                        className={`mt-0.5 text-[11.5px] ${info.boardClients > 0 ? 'text-ok' : 'text-ink-faint'}`}
+                      >
+                        {t('overlays.coinClients', { count: info.boardClients })}
+                      </div>
+                    )}
                     {view === 'banner' && info && (
                       <div className="mt-0.5 text-[11.5px] text-ink-faint">
                         <span className={info.bannerClients > 0 ? 'text-ok' : ''}>
@@ -253,7 +265,10 @@ export function Overlays() {
                         {t(giveaway.bannerVisible ? 'overlays.bannerHide' : 'overlays.bannerShow')}
                       </button>
                     )}
-                    {(view === 'coin' || view === 'banner' || view === 'quiz') && (
+                    {(view === 'coin' ||
+                      view === 'banner' ||
+                      view === 'quiz' ||
+                      view === 'leaderboard') && (
                       <button
                         type="button"
                         className="qr-btn"

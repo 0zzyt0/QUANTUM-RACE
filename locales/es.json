@@ -619,7 +619,8 @@
       "prize": "Premio",
       "coin": "Cara o Cruz",
       "banner": "Anuncio del sorteo mensual",
-      "quiz": "STAR CITIZEN QUIZ!"
+      "quiz": "STAR CITIZEN QUIZ!",
+      "leaderboard": "Clasificaciones"
     },
     "viewHelp": {
       "race": "Escena 3D con HUD. Recibe la carrera completa: úsala solo en tu OBS.",
@@ -630,7 +631,8 @@
       "prize": "Premio y temporada.",
       "coin": "Votación de la moneda: porcentajes en vivo, giro de 10 s y resultado real. 1920 × 1080, fondo transparente.",
       "banner": "Tarjeta del sorteo con imagen, premio, fecha y cuenta atrás. Transparente, 1920 × 1080.",
-      "quiz": "Pregunta, opciones, cuenta atrás y la flota volando por el espacio (estrellas, nebulosas y planetas); a quien falla lo ataca una nave Vanduul. 1920 × 1080. Marca «Fondo transparente» para ponerla sobre tu propia escena."
+      "quiz": "Pregunta, opciones, cuenta atrás y la flota volando por el espacio (estrellas, nebulosas y planetas); a quien falla lo ataca una nave Vanduul. 1920 × 1080. Marca «Fondo transparente» para ponerla sobre tu propia escena.",
+      "leaderboard": "Top 10 de cada clasificación (tickets, QP de sorteo y de lealtad, QUIZ!, Cara o Cruz), rotando cada 12 s, sobre el fondo espacial. 1920 × 1080. «Fondo transparente» lo quita."
     },
     "howto": {
       "1": "En OBS: Añadir fuente → Navegador → pega la URL.",
@@ -1461,5 +1463,44 @@
     "simAnon": "x5 anónimo",
     "simulated": "Simulado: +{{qp}} QP de lealtad",
     "limits": "Los datos salen de los eventos que la app recibe de Twitch mientras está abierta: no es la lista oficial de suscriptores. Las renovaciones solo llegan cuando el espectador comparte su mensaje de renovación en el chat."
+  },
+  "boards": {
+    "note": "Clasificaciones de la base de datos actual (en DEMO, las de prueba). Se actualizan solas cada pocos segundos. En OBS: fuente «Clasificaciones».",
+    "title": {
+      "tickets": "Más tickets",
+      "giveawayQp": "Más QP de sorteo",
+      "loyaltyQp": "Más QP de lealtad",
+      "quiz": "Más QUIZ! ganados",
+      "coin": "Más rondas de Cara o Cruz"
+    },
+    "hint": {
+      "giveawayQp": "Saldo actual",
+      "loyaltyQp": "Saldo actual",
+      "quiz": "Victorias de partidas premiadas · podios",
+      "coin": "Rondas ganadas"
+    },
+    "season": "Sorteo abierto: {{name}} · tickets que cuentan y probabilidad",
+    "noSeason": "No hay ningún sorteo abierto",
+    "empty": "Todavía no hay nadie.",
+    "podiums_one": "{{count}} podio",
+    "podiums_other": "{{count}} podios"
+  },
+  "boardsOverlay": {
+    "title": {
+      "tickets": "Más tickets",
+      "giveawayQp": "Más QP de sorteo",
+      "loyaltyQp": "Más QP de lealtad",
+      "quiz": "Campeones del QUIZ!",
+      "coin": "Cara o Cruz"
+    },
+    "hint": {
+      "giveawayQp": "Quantum Points para el sorteo",
+      "loyaltyQp": "Quantum Points de lealtad",
+      "quiz": "Partidas ganadas",
+      "coin": "Rondas ganadas"
+    },
+    "empty": "Todavía no hay nadie",
+    "podiums_one": "{{count}} podio",
+    "podiums_other": "{{count}} podios"
   }
 }

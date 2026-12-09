@@ -1,0 +1,115 @@
+/* QR-054 leaderboard OBS source — QUIZ! style. */
+.lb-card {
+  position: absolute;
+  left: 50%;
+  top: 84px;
+  width: 980px;
+  transform: translateX(-50%);
+  padding: 26px 44px 24px;
+  border-radius: 18px;
+  background: rgba(5, 11, 20, 0.72);
+  border: 1px solid rgba(0, 217, 255, 0.35);
+  box-shadow:
+    0 0 40px -10px rgba(0, 217, 255, 0.5),
+    inset 0 0 60px -30px rgba(139, 92, 246, 0.6);
+  backdrop-filter: blur(6px);
+  animation: qz-in 0.5s ease-out;
+}
+.lb-title {
+  text-align: center;
+  font-size: 46px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #00d9ff;
+  text-shadow: 0 0 22px rgba(0, 217, 255, 0.6);
+  text-transform: uppercase;
+}
+.lb-sub {
+  margin: 2px 0 12px;
+  text-align: center;
+  font-size: 24px;
+  color: #8b9fb5;
+  min-height: 30px;
+}
+.lb-row {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-top: 8px;
+  padding: 6px 22px;
+  border-radius: 12px;
+  font-size: 27px;
+  background: rgba(11, 22, 38, 0.85);
+  border: 1px solid rgba(0, 217, 255, 0.14);
+  animation: qz-rise 0.5s ease-out both;
+}
+.lb-pos {
+  width: 48px;
+  text-align: center;
+  font-weight: 800;
+  color: #8b9fb5;
+}
+.lb-name {
+  flex: 1;
+  font-weight: 700;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lb-extra {
+  font-size: 22px;
+  color: #8b9fb5;
+}
+.lb-value {
+  min-width: 130px;
+  text-align: right;
+  font-weight: 700;
+  color: #00d9ff;
+  font-variant-numeric: tabular-nums;
+}
+.lb-rank-1 {
+  border: 2px solid #ffd166;
+  font-size: 32px;
+  box-shadow: 0 0 24px -8px #ffd166;
+}
+.lb-rank-1 .lb-pos {
+  color: #ffd166;
+}
+.lb-rank-2 {
+  border: 2px solid #c9d6e3;
+}
+.lb-rank-2 .lb-pos {
+  color: #c9d6e3;
+}
+.lb-rank-3 {
+  border: 2px solid #e0915a;
+}
+.lb-rank-3 .lb-pos {
+  color: #e0915a;
+}
+.lb-empty {
+  padding: 40px 0;
+  text-align: center;
+  font-size: 28px;
+  color: #8b9fb5;
+}
+.lb-dots {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+.lb-dots span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(0, 217, 255, 0.25);
+}
+.lb-dots span.on {
+  background: #00d9ff;
+  box-shadow: 0 0 10px #00d9ff;
+}
+.qz-reduced .lb-card,
+.qz-reduced .lb-row {
+  animation: none;
+}

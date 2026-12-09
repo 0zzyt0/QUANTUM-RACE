@@ -11,6 +11,7 @@ export const VIEWS = [
   'coin',
   'banner',
   'quiz',
+  'leaderboard',
 ] as const;
 export type View = (typeof VIEWS)[number];
 
@@ -32,6 +33,9 @@ export interface OverlayParams {
   exportMode: boolean;
   /** Banner: overlay card (default) or full-frame poster (PNG export). */
   variant: 'overlay' | 'poster';
+  /** Leaderboard (QR-054): pin one board (else they rotate) and seconds per board. */
+  board: string | null;
+  rotate: number;
 }
 
 const num = (v: string | null, def: number, min: number, max: number) => {
@@ -70,5 +74,7 @@ export function readParams(loc: Location): OverlayParams {
       q.get('motion') === 'reduced' ? 'reduced' : q.get('motion') === 'full' ? 'full' : 'auto',
     exportMode: q.get('export') === '1',
     variant: q.get('variant') === 'poster' ? 'poster' : 'overlay',
+    board: q.get('board'),
+    rotate: num(q.get('rotate'), 12, 5, 120),
   };
 }

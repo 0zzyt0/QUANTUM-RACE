@@ -619,7 +619,8 @@
       "prize": "Prize",
       "coin": "Heads or Tails",
       "banner": "Monthly giveaway announcement",
-      "quiz": "STAR CITIZEN QUIZ!"
+      "quiz": "STAR CITIZEN QUIZ!",
+      "leaderboard": "Leaderboards"
     },
     "viewHelp": {
       "race": "3D scene with HUD. Receives the full race: use it only in your OBS.",
@@ -630,7 +631,8 @@
       "prize": "Prize and season.",
       "coin": "Coin vote: live percentages, 10-second spin and the actual result. 1920 × 1080, transparent background.",
       "banner": "Giveaway card with image, prize, date and countdown. Transparent, 1920 × 1080.",
-      "quiz": "Question, options, countdown and the fleet flying through space (stars, nebulae and planets); a Vanduul raider attacks whoever fails. 1920 × 1080. Tick “Transparent background” to put it over your own scene."
+      "quiz": "Question, options, countdown and the fleet flying through space (stars, nebulae and planets); a Vanduul raider attacks whoever fails. 1920 × 1080. Tick “Transparent background” to put it over your own scene.",
+      "leaderboard": "Top 10 of each leaderboard (tickets, giveaway and loyalty QP, QUIZ!, Heads or Tails), rotating every 12 s, over the space background. 1920 × 1080. “Transparent background” removes it."
     },
     "howto": {
       "1": "In OBS: Add source → Browser → paste the URL.",
@@ -1461,5 +1463,44 @@
     "simAnon": "x5 anonymous",
     "simulated": "Simulated: +{{qp}} loyalty QP",
     "limits": "These figures come from the Twitch events the app receives while it is open: it is not Twitch's official subscriber list. Renewals only arrive when the viewer shares their resub message in chat."
+  },
+  "boards": {
+    "note": "Leaderboards of the current database (in DEMO, the test ones). They refresh every few seconds. In OBS: the “Leaderboards” source.",
+    "title": {
+      "tickets": "Most tickets",
+      "giveawayQp": "Most giveaway QP",
+      "loyaltyQp": "Most loyalty QP",
+      "quiz": "Most QUIZ! wins",
+      "coin": "Most Heads or Tails rounds"
+    },
+    "hint": {
+      "giveawayQp": "Current balance",
+      "loyaltyQp": "Current balance",
+      "quiz": "Wins of rewarded games · podiums",
+      "coin": "Rounds won"
+    },
+    "season": "Open giveaway: {{name}} · counting tickets and chance",
+    "noSeason": "No giveaway is open",
+    "empty": "Nobody yet.",
+    "podiums_one": "{{count}} podium",
+    "podiums_other": "{{count}} podiums"
+  },
+  "boardsOverlay": {
+    "title": {
+      "tickets": "Most tickets",
+      "giveawayQp": "Most giveaway QP",
+      "loyaltyQp": "Most loyalty QP",
+      "quiz": "QUIZ! champions",
+      "coin": "Heads or Tails"
+    },
+    "hint": {
+      "giveawayQp": "Quantum Points for the giveaway",
+      "loyaltyQp": "Loyalty Quantum Points",
+      "quiz": "Games won",
+      "coin": "Rounds won"
+    },
+    "empty": "Nobody yet",
+    "podiums_one": "{{count}} podium",
+    "podiums_other": "{{count}} podiums"
   }
 }

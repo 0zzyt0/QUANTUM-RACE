@@ -8,6 +8,7 @@ import type { Scope, SessionHub } from './session.js';
 import type { CoinHub } from './coin.js';
 import type { BannerHub } from './banner.js';
 import type { QuizHub } from './quiz.js';
+import type { LeaderboardHub } from './leaderboard.js';
 
 /** Overlay pages served at /overlay/<view>. All are read-only. */
 export const OVERLAY_VIEWS = [
@@ -23,6 +24,8 @@ export const OVERLAY_VIEWS = [
   'banner',
   // QR-027: STAR CITIZEN QUIZ! — sanitized public quiz state (own key).
   'quiz',
+  // QR-054: leaderboards — names and numbers only (own key).
+  'leaderboard',
 ] as const;
 export type OverlayView = (typeof OVERLAY_VIEWS)[number];
 
@@ -42,11 +45,20 @@ export interface OverlayServerOptions {
   banner?: BannerHub;
   /** QR-027: quiz feed. Without it the quiz scope is unavailable. */
   quiz?: QuizHub;
+  /** QR-054: leaderboard feed. Without it the leaderboard scope is unavailable. */
+  leaderboard?: LeaderboardHub;
   /**
    * One access key per scope (each ≥ 32 random chars). The key alone decides
    * the scope: a HUD key can never open the trusted race scope.
    */
-  tokens: { race: string; hud: string; coin?: string; banner?: string; quiz?: string };
+  tokens: {
+    race: string;
+    hud: string;
+    coin?: string;
+    banner?: string;
+    quiz?: string;
+    leaderboard?: string;
+  };
   /** Directory holding the built overlay app (index.html + assets/). */
   staticDir: string;
   port?: number;
@@ -129,6 +141,16 @@ export async function startOverlayServer(opts: OverlayServerOptions): Promise<Ov
     )
   )
     throw new Error('the quiz token must differ from the other tokens');
+  const boardToken = opts.leaderboard ? opts.tokens.leaderboard : undefined;
+  if (opts.leaderboard && (!boardToken || boardToken.length < 32))
+    throw new Error('leaderboard token too short');
+  if (
+    boardToken &&
+    [opts.tokens.race, opts.tokens.hud, coinToken, bannerToken, quizToken].some(
+      (k) => k && tokenMatches(k, boardToken),
+    )
+  )
+    throw new Error('the leaderboard token must differ from the other tokens');
   const port = opts.port ?? DEFAULT_OVERLAY_PORT;
   const indexFile = join(opts.staticDir, 'index.html');
   if (!existsSync(indexFile)) throw new Error(`overlay build not found in ${opts.staticDir}`);
@@ -213,11 +235,14 @@ export async function startOverlayServer(opts: OverlayServerOptions): Promise<Ov
 
   const authorize = (
     req: FastifyRequest,
-  ): { scope: Scope | 'coin' | 'banner' | 'quiz' } | { error: number } => {
+  ): { scope: Scope | 'coin' | 'banner' | 'quiz' | 'leaderboard' } | { error: number } => {
     const q = req.query as Record<string, unknown>;
     if (!allowedOrigins().has(String(req.headers.origin ?? ''))) return { error: 403 };
     // The key decides the scope; a requested scope must match it.
-    const scope: Scope | 'coin' | 'banner' | 'quiz' | null = tokenMatches(opts.tokens.race, q.token)
+    const scope: Scope | 'coin' | 'banner' | 'quiz' | 'leaderboard' | null = tokenMatches(
+      opts.tokens.race,
+      q.token,
+    )
       ? 'race'
       : tokenMatches(opts.tokens.hud, q.token)
         ? 'hud'
@@ -227,7 +252,9 @@ export async function startOverlayServer(opts: OverlayServerOptions): Promise<Ov
             ? 'banner'
             : quizToken && tokenMatches(quizToken, q.token)
               ? 'quiz'
-              : null;
+              : boardToken && tokenMatches(boardToken, q.token)
+                ? 'leaderboard'
+                : null;
     if (!scope) return { error: 401 };
     if (q.scope !== undefined && q.scope !== scope) return { error: 403 };
     if (clients >= MAX_CLIENTS) return { error: 429 };
@@ -270,7 +297,9 @@ export async function startOverlayServer(opts: OverlayServerOptions): Promise<Ov
             ? opts.banner!.subscribe(send)
             : auth.scope === 'quiz'
               ? opts.quiz!.subscribe(send)
-              : opts.hub.subscribe(auth.scope, send);
+              : auth.scope === 'leaderboard'
+                ? opts.leaderboard!.subscribe(send)
+                : opts.hub.subscribe(auth.scope, send);
       socket.on('message', (raw: Buffer) => {
         // Read-only channel: the only accepted message is a ping.
         let msg: unknown;

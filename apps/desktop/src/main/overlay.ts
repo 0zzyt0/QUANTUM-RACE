@@ -6,6 +6,7 @@ import { app } from 'electron';
 import {
   BannerHub,
   QuizHub,
+  LeaderboardHub,
   CoinHub,
   DEFAULT_OVERLAY_PORT,
   SessionHub,
@@ -26,6 +27,8 @@ interface OverlayConfig {
   bannerToken: string;
   /** QR-027 STAR CITIZEN QUIZ! source: sanitized public quiz state only. */
   quizToken: string;
+  /** QR-054 leaderboard source: names and numbers only. */
+  boardToken: string;
   port: number;
 }
 
@@ -43,6 +46,7 @@ export class OverlayRuntime {
   readonly banner = new BannerHub();
   /** Quiz times are on the app clock (QR-027 re-review L2). */
   readonly quiz = new QuizHub(appNow);
+  readonly leaderboard = new LeaderboardHub(appNow);
   private coinTimer: NodeJS.Timeout | null = null;
   private server: OverlayServer | null = null;
   private error: string | null = null;
@@ -80,6 +84,7 @@ export class OverlayRuntime {
         const coinToken = keep(c.coinToken);
         const bannerToken = keep(c.bannerToken);
         const quizToken = keep(c.quizToken);
+        const boardToken = keep(c.boardToken);
         if (raceToken) {
           const next: OverlayConfig = {
             raceToken,
@@ -87,10 +92,16 @@ export class OverlayRuntime {
             coinToken: coinToken ?? newToken(),
             bannerToken: bannerToken ?? newToken(),
             quizToken: quizToken ?? newToken(),
+            boardToken: boardToken ?? newToken(),
             port,
           };
           const changed =
-            !hudToken || !coinToken || !bannerToken || !quizToken || raceToken !== c.raceToken;
+            !hudToken ||
+            !coinToken ||
+            !bannerToken ||
+            !quizToken ||
+            !boardToken ||
+            raceToken !== c.raceToken;
           return changed ? this.saveConfig(next) : next;
         }
       }
@@ -103,6 +114,7 @@ export class OverlayRuntime {
       coinToken: newToken(),
       bannerToken: newToken(),
       quizToken: newToken(),
+      boardToken: newToken(),
       port: DEFAULT_OVERLAY_PORT,
     });
   }
@@ -137,12 +149,14 @@ export class OverlayRuntime {
         coin: this.coin,
         banner: this.banner,
         quiz: this.quiz,
+        leaderboard: this.leaderboard,
         tokens: {
           race: this.config.raceToken,
           hud: this.config.hudToken,
           coin: this.config.coinToken,
           banner: this.config.bannerToken,
           quiz: this.config.quizToken,
+          leaderboard: this.config.boardToken,
         },
         staticDir: OverlayRuntime.staticDir(),
         port: this.config.port,
@@ -159,6 +173,7 @@ export class OverlayRuntime {
               .replaceAll(this.config.coinToken, '***')
               .replaceAll(this.config.bannerToken, '***')
               .replaceAll(this.config.quizToken, '***')
+              .replaceAll(this.config.boardToken, '***')
           : 'unknown error';
     }
   }
@@ -180,6 +195,7 @@ export class OverlayRuntime {
       coinToken: newToken(),
       bannerToken: newToken(),
       quizToken: newToken(),
+      boardToken: newToken(),
     });
     await this.server?.close();
     this.server = null;
@@ -202,6 +218,8 @@ export class OverlayRuntime {
       bannerClients: this.banner.clientCount(),
       quizToken: this.config.quizToken,
       quizClients: this.quiz.clientCount(),
+      boardToken: this.config.boardToken,
+      boardClients: this.leaderboard.clientCount(),
     };
   }
 }
