@@ -22,7 +22,10 @@ async function digest(filename: string): Promise<string> {
 }
 
 /** Inspect without migrating, repairing or binding an unknown database. */
-export async function inspectBackup(filename: string, expected: DataEnvironment): Promise<BackupInfo> {
+export async function inspectBackup(
+  filename: string,
+  expected: DataEnvironment,
+): Promise<BackupInfo> {
   const stat = await lstat(filename);
   if (!stat.isFile() || stat.size === 0) {
     throw new DomainError('INVALID_ARGUMENT', 'Not a regular database backup');
