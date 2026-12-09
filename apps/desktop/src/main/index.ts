@@ -17,6 +17,7 @@ import {
   type SeedVault,
 } from '@quantum-race/giveaway-engine';
 import { join } from 'node:path';
+import { copyFile, rm } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, statSync } from 'node:fs';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
@@ -34,6 +35,9 @@ import {
   openDatabase,
   createBackup,
   inspectBackup,
+  stageDemoRestore,
+  replaceClosedDemo,
+  writeAudit,
   getActiveConfig,
   getLatestConfig,
   getEarningControls,
@@ -564,6 +568,60 @@ const handlers: { [M in IpcMethod]: Handler } = {
     if (result.canceled || !filename) return { cancelled: true };
     const info = await inspectBackup(filename, mode);
     return { cancelled: false, ...info };
+  },
+  'backup.restoreDemo': async () => {
+    if (current?.environment !== 'demo') throw new DomainError('DEMO_ONLY', 'demo only');
+    const opts: Electron.OpenDialogOptions = {
+      title: tr('backup.restore'),
+      properties: ['openFile'],
+      filters: [{ name: 'SQLite', extensions: ['sqlite'] }],
+    };
+    const result = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, opts)
+      : await dialog.showOpenDialog(opts);
+    const filename = result.filePaths[0];
+    if (result.canceled || !filename) return { cancelled: true };
+    const staged = join(dataDir, '.restore-' + randomUUID() + '.sqlite');
+    const safety = join(dataDir, 'backups', 'demo-before-restore-' + randomUUID() + '.sqlite');
+    let replaced = false;
+    try {
+      const info = await stageDemoRestore(filename, staged);
+      await confirmMessage(tr('backup.confirmRestore', { hash: info.sha256 }));
+      await createBackup(db(), safety, 'demo');
+      audioFeed.reset();
+      overlayRuntime?.hub.unload();
+      overlayRuntime?.coin.update(null);
+      overlayRuntime?.banner.update(null);
+      overlayRuntime?.quiz.update(null);
+      overlayRuntime?.leaderboard.update(null);
+      overlayRuntime?.subalerts.update(null);
+      current.close();
+      current = null;
+      try {
+        await replaceClosedDemo(staged, dbFile('demo'), safety, info.sha256);
+        replaced = true;
+        await openMode('demo');
+        writeAudit(db(), {
+          action: 'backup.demo_restored',
+          actor: ADMIN,
+          payload: { sha256: info.sha256 },
+          at: Date.now(),
+        });
+      } catch (error) {
+        const reopened = current as OpenedDatabase | null;
+        reopened?.close();
+        current = null;
+        if (replaced) {
+          for (const suffix of ['-wal', '-shm']) await rm(dbFile('demo') + suffix, { force: true });
+          await copyFile(safety, dbFile('demo'));
+        }
+        await openMode('demo');
+        throw error;
+      }
+      return { cancelled: false, ...info };
+    } finally {
+      await rm(staged, { force: true });
+    }
   },
   'audio.frame': () => {
     const now = appNow();
