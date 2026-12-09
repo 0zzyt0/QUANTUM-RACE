@@ -16,6 +16,10 @@ import {
   liveAudio,
   loadAudioSettings,
   loadMixerProfiles,
+  listSoundLibraries,
+  saveSoundLibrary,
+  loadSoundLibrary,
+  deleteSoundLibrary,
   saveMixerProfiles,
   removeSound,
   saveAudioSettings,
@@ -29,6 +33,9 @@ export function AudioSettings() {
   const [profiles, setProfiles] = useState(loadMixerProfiles);
   const [profileName, setProfileName] = useState('');
   const [selectedProfile, setSelectedProfile] = useState('');
+  const [libraries, setLibraries] = useState<string[]>([]);
+  const [libraryName, setLibraryName] = useState('');
+  const [selectedLibrary, setSelectedLibrary] = useState('');
   const [error, setError] = useState(false);
   const [detail, setDetail] = useState('');
   const report = (error: unknown) => {
@@ -51,6 +58,33 @@ export function AudioSettings() {
     return () => clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    let current = true;
+    void listSoundLibraries()
+      .then((names) => {
+        if (current) setLibraries(names);
+      })
+      .catch((error: unknown) => {
+        if (current) {
+          setError(true);
+          setDetail(error instanceof Error ? error.message : String(error));
+        }
+      });
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  const runLibraryAction = (action: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    setError(false);
+    void action()
+      .then(() => listSoundLibraries())
+      .then(setLibraries)
+      .catch(report)
+      .finally(() => setBusy(false));
+  };
 
   const refreshDevices = () => {
     void navigator.mediaDevices
@@ -318,7 +352,9 @@ export function AudioSettings() {
             return (
               <div key={key} className="grid gap-1">
                 <div className="flex flex-wrap justify-between gap-2">
-                  <span>{key === 'live' ? (es ? 'Juegos' : 'Games') : (es ? 'Prueba' : 'Preview')}</span>
+                  <span>
+                    {key === 'live' ? (es ? 'Juegos' : 'Games') : es ? 'Prueba' : 'Preview'}
+                  </span>
                   <span className="qr-num">{db(meter.peak).toFixed(1)} dBFS</span>
                 </div>
                 <meter
@@ -406,6 +442,100 @@ export function AudioSettings() {
             {t('audio.error')} {detail}
           </p>
         )}
+      </Panel>
+      <Panel title={es ? 'Bibliotecas de sonidos' : 'Sound library manager'}>
+        <div className="grid gap-2">
+          <p className="text-[12px] text-ink-dim">
+            {es
+              ? 'Guarda primero tus sonidos activos. Cargar una biblioteca sustituye todas las asignaciones.'
+              : 'Save active sounds first. Loading a library replaces every active assignment.'}
+          </p>
+          <input
+            className="qr-input"
+            maxLength={60}
+            value={libraryName}
+            placeholder={es ? 'Nombre de biblioteca' : 'Library name'}
+            onChange={(e) => setLibraryName(e.target.value)}
+          />
+          <button
+            type="button"
+            className="qr-btn"
+            disabled={busy || !libraryName.trim() || libraries.includes(libraryName.trim())}
+            onClick={() =>
+              runLibraryAction(async () => {
+                const name = libraryName.trim();
+                await saveSoundLibrary(name);
+                setSelectedLibrary(name);
+                setLibraryName('');
+              })
+            }
+          >
+            {es ? 'Guardar biblioteca nueva' : 'Save new library'}
+          </button>
+          <select
+            className="qr-input"
+            value={selectedLibrary}
+            disabled={busy}
+            onChange={(e) => setSelectedLibrary(e.target.value)}
+          >
+            <option value="">{es ? 'Seleccionar biblioteca' : 'Select library'}</option>
+            {libraries.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="qr-btn"
+              disabled={busy || !selectedLibrary}
+              onClick={() => {
+                if (!window.confirm(es ? '¿Sustituir sonidos activos?' : 'Replace active sounds?')) {
+                  return;
+                }
+                runLibraryAction(async () => {
+                  audioPreview.stop();
+                  await loadSoundLibrary(selectedLibrary);
+                  liveAudio.reset();
+                  const entries = await Promise.all(
+                    AUDIO_CUES.map(async (c) => [c, await soundName(c)] as const),
+                  );
+                  setAssets(Object.fromEntries(entries));
+                });
+              }}
+            >
+              {es ? 'Cargar biblioteca' : 'Load library'}
+            </button>
+            <button
+              type="button"
+              className="qr-btn"
+              disabled={busy || !selectedLibrary}
+              onClick={() => {
+                if (window.confirm(es ? '¿Sobrescribir biblioteca?' : 'Overwrite library?')) {
+                  runLibraryAction(() => saveSoundLibrary(selectedLibrary));
+                }
+              }}
+            >
+              {es ? 'Actualizar biblioteca' : 'Update library'}
+            </button>
+            <button
+              type="button"
+              className="qr-btn"
+              disabled={busy || !selectedLibrary}
+              onClick={() => {
+                if (window.confirm(es ? '¿Eliminar biblioteca?' : 'Delete library?')) {
+                  runLibraryAction(async () => {
+                    await deleteSoundLibrary(selectedLibrary);
+                    setSelectedLibrary('');
+                  });
+                }
+              }}
+            >
+              {es ? 'Eliminar biblioteca' : 'Delete library'}
+            </button>
+          </div>
+        </div>
       </Panel>
       <Panel title={es ? 'Paquetes de sonidos' : 'Sound packs'}>
         <p className="text-[12px] text-ink-dim">
