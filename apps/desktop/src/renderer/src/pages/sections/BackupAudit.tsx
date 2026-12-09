@@ -20,11 +20,22 @@ export function BackupAudit() {
   const act = useAction();
   const mode = useUi((s) => s.mode);
   const [busy, setBusy] = useState(false);
-  const [info, setInfo] = useState<{ environment: string; bytes: number; sha256: string; migrations: number } | null>(null);
+  const [info, setInfo] = useState<{
+    environment: string;
+    bytes: number;
+    sha256: string;
+    migrations: number;
+  } | null>(null);
   const run = async (method: 'backup.create' | 'backup.inspect' | 'backup.restoreDemo') => {
     setBusy(true);
     try {
-      const result = await act<{ cancelled: boolean; environment: string; bytes: number; sha256: string; migrations: number }>(method, {});
+      const result = await act<{
+        cancelled: boolean;
+        environment: string;
+        bytes: number;
+        sha256: string;
+        migrations: number;
+      }>(method, {});
       if (result && !result.cancelled) setInfo(result);
     } finally {
       setBusy(false);
@@ -46,20 +57,38 @@ export function BackupAudit() {
             <li className="text-warn">{t('backup.scope')}</li>
           </ul>
           <div className="mt-4 flex flex-wrap gap-3">
-            <button type="button" className="qr-btn" disabled={busy} onClick={() => void run('backup.create')}>
+            <button
+              type="button"
+              className="qr-btn"
+              disabled={busy}
+              onClick={() => void run('backup.create')}
+            >
               {t('backup.create')}
             </button>
-            <button type="button" className="qr-btn" disabled={busy} onClick={() => void run('backup.inspect')}>
+            <button
+              type="button"
+              className="qr-btn"
+              disabled={busy}
+              onClick={() => void run('backup.inspect')}
+            >
               {t('backup.inspect')}
             </button>
-            <button type="button" className="qr-btn" disabled={busy || mode !== 'demo'} onClick={() => void run('backup.restoreDemo')}>
+            <button
+              type="button"
+              className="qr-btn"
+              disabled={busy || mode !== 'demo'}
+              onClick={() => void run('backup.restoreDemo')}
+            >
               {t('backup.restore')}
             </button>
           </div>
           {busy && <p className="mt-3 text-ink-dim">{t('backup.busy')}</p>}
           {info && (
             <div className="mt-4 grid gap-2 text-[13px] text-ink-dim">
-              <p>{t('backup.verified')} · {info.environment.toUpperCase()} · {info.bytes.toLocaleString()} B</p>
+              <p>
+                {t('backup.verified')} · {info.environment.toUpperCase()} ·{' '}
+                {info.bytes.toLocaleString()} B
+              </p>
               <p className="break-all font-mono">SHA-256: {info.sha256}</p>
             </div>
           )}
