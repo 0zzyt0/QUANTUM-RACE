@@ -85,6 +85,7 @@ export function AudioSettings() {
   }, [settings]);
 
   useEffect(() => () => audioPreview.stop(), []);
+  useEffect(() => liveAudio.subscribe(() => setEnabled(liveAudio.active)), []);
 
   const slider = (name: string, value: number, change: (n: number) => void) => (
     <label key={name} className="grid gap-1">
@@ -183,6 +184,9 @@ export function AudioSettings() {
           {t(enabled ? 'audio.disable' : 'audio.enable')}
         </button>
         {enabled && <p>{t('audio.enabled')}</p>}
+        {!enabled && liveAudio.preferred && (
+          <p>{es ? 'Audio pendiente de activación' : 'Audio awaiting activation'}</p>
+        )}
       </Panel>
       <Panel title={t('audio.preview')}>
         <div className="flex flex-wrap items-center gap-3">
