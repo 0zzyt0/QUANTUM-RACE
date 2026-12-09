@@ -1484,7 +1484,7 @@
       "giveawayQp": "Current balance",
       "loyaltyQp": "Current balance",
       "quiz": "Wins of rewarded games · podiums",
-      "coin": "Rounds won"
+      "coin": "Rounds won with a recorded prize"
     },
     "season": "Open giveaway: {{name}} · counting tickets and chance",
     "noSeason": "No giveaway is open",
@@ -1571,15 +1571,17 @@
   },
   "hangar": {
     "note": "Original ships made for this project. Viewers pick with !ship <name> (list: !hangar). Looks only: tickets and chances never change. Shown in the QUIZ! and in the race.",
-    "pilots_one": "{{count}} pilot",
-    "pilots_other": "{{count}} pilots",
+    "pilots_one": "{{count}} chose it",
+    "pilots_other": "{{count}} chose it",
     "default": "Default",
     "enabled": "Available",
     "disabled": "Not available",
     "chat": "In chat: !ship {{alias}}",
     "chosen": "{{count}} viewers chose a ship; everyone else flies the Falcon.",
     "demoRandom": "Hand out random ships (DEMO)",
-    "demoDone": "Ships handed out to {{count}} pilots"
+    "demoDone": "Ships handed out to {{count}} pilots",
+    "flying_one": "{{count}} flies it now",
+    "flying_other": "{{count}} fly it now"
   },
   "audio": {
     "tab": "Audio and Sound",
