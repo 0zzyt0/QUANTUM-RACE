@@ -593,7 +593,12 @@ class PreviewPlayer {
                       : cue.includes('countdown')
                         ? [660]
                         : [220, 330, 440];
-    for (const [i, hz] of notes.entries()) {
+    const alertNotes: Partial<Record<AudioCue, number[]>> = {
+      'subs.surge': [330, 440, 523],
+      'subs.boost': [262, 392, 523, 659],
+      'subs.legendary': [196, 294, 392, 523, 784],
+    };
+    for (const [i, hz] of (alertNotes[cue] ?? notes).entries()) {
       const start = context.currentTime + 0.02 + i * 0.16;
       const duration = cue.startsWith('ui.') ? 0.09 : 0.24;
       const oscillator = context.createOscillator();
