@@ -49,6 +49,7 @@ export interface AudioSettings {
   master: number;
   muted: boolean;
   duckNova: boolean;
+  duckNovaLevel?: number;
   route: AudioRoute;
   buses: Record<AudioBus, number>;
   modules: Record<AudioModule, number>;
@@ -196,5 +197,7 @@ export class AudioFrameGate {
 
 /** Only a fresh, positive bridge observation reduces music volume. */
 export function musicDucking(settings: AudioSettings, speaking: boolean): number {
-  return settings.duckNova && speaking ? 0.25 : 1;
+  if (!settings.duckNova || !speaking) return 1;
+  const level = settings.duckNovaLevel ?? 25;
+  return Number.isFinite(level) ? Math.max(0, Math.min(100, level)) / 100 : 0.25;
 }
