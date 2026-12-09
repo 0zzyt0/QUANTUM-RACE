@@ -52,6 +52,10 @@ export interface AudioSettings {
   route: AudioRoute;
   buses: Record<AudioBus, number>;
   modules: Record<AudioModule, number>;
+  cueLevels?: Partial<Record<AudioCue, number>>;
+  cueMuted?: Partial<Record<AudioCue, boolean>>;
+  fadeMs?: number;
+  outputDevice?: string;
 }
 
 export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
@@ -80,12 +84,13 @@ export function cueBus(cue: AudioCue): AudioBus {
 }
 
 export function audioGain(settings: AudioSettings, cue: AudioCue, route: AudioRoute): number {
-  if (settings.muted || settings.route !== route) return 0;
+  if (settings.muted || settings.route !== route || settings.cueMuted?.[cue]) return 0;
   const level = (n: number) => (Number.isFinite(n) ? Math.max(0, Math.min(100, n)) / 100 : 0);
   return (
     level(settings.master) *
     level(settings.buses[cueBus(cue)]) *
-    level(settings.modules[cueModule(cue)])
+    level(settings.modules[cueModule(cue)]) *
+    level(settings.cueLevels?.[cue] ?? 100)
   );
 }
 
