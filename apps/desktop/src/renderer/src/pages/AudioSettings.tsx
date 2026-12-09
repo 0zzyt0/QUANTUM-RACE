@@ -15,6 +15,8 @@ import {
   exportSoundPack,
   liveAudio,
   loadAudioSettings,
+  loadMixerProfiles,
+  saveMixerProfiles,
   removeSound,
   saveAudioSettings,
   soundName,
@@ -24,6 +26,9 @@ export function AudioSettings() {
   const { t, i18n } = useTranslation();
   const es = i18n.language.startsWith('es');
   const [settings, setSettings] = useState(loadAudioSettings);
+  const [profiles, setProfiles] = useState(loadMixerProfiles);
+  const [profileName, setProfileName] = useState('');
+  const [selectedProfile, setSelectedProfile] = useState('');
   const [error, setError] = useState(false);
   const [detail, setDetail] = useState('');
   const report = (error: unknown) => {
@@ -149,6 +154,11 @@ export function AudioSettings() {
             {t('audio.duckNova')}
           </label>
           {slider(
+            es ? 'Música durante NOVA' : 'Music during NOVA',
+            settings.duckNovaLevel ?? 25,
+            (value) => setSettings((s) => ({ ...s, duckNovaLevel: value })),
+          )}
+          {slider(
             es ? 'Fundido (0–1000 ms)' : 'Fade (0–1000 ms)',
             (settings.fadeMs ?? 0) / 10,
             (value) => setSettings((s) => ({ ...s, fadeMs: value * 10 })),
@@ -199,6 +209,106 @@ export function AudioSettings() {
         {!enabled && liveAudio.preferred && (
           <p>{es ? 'Audio pendiente de activación' : 'Audio awaiting activation'}</p>
         )}
+      </Panel>
+      <Panel title={es ? 'Perfiles del mezclador' : 'Mixer profiles'}>
+        <div className="grid gap-2">
+          <input
+            className="qr-input"
+            maxLength={60}
+            value={profileName}
+            placeholder={es ? 'Nombre del perfil' : 'Profile name'}
+            onChange={(e) => setProfileName(e.target.value)}
+          />
+          <button
+            type="button"
+            className="qr-btn"
+            disabled={!profileName.trim() || profiles.some((p) => p.name === profileName.trim())}
+            onClick={() => {
+              try {
+                const name = profileName.trim();
+                const next = [...profiles, { name, settings: structuredClone(settings) }];
+                saveMixerProfiles(next);
+                setProfiles(next);
+                setSelectedProfile(name);
+                setProfileName('');
+              } catch (error) {
+                report(error);
+              }
+            }}
+          >
+            {es ? 'Guardar nuevo perfil' : 'Save new profile'}
+          </button>
+          <select
+            className="qr-input"
+            value={selectedProfile}
+            onChange={(e) => setSelectedProfile(e.target.value)}
+          >
+            <option value="">{es ? 'Seleccionar perfil' : 'Select profile'}</option>
+            {profiles.map((p) => (
+              <option key={p.name} value={p.name}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="qr-btn"
+              disabled={!selectedProfile}
+              onClick={() => {
+                const profile = profiles.find((p) => p.name === selectedProfile);
+                if (profile) {
+                  setSettings((current) => ({
+                    ...structuredClone(profile.settings),
+                    muted: current.muted,
+                  }));
+                }
+              }}
+            >
+              {es ? 'Cargar perfil' : 'Load profile'}
+            </button>
+            <button
+              type="button"
+              className="qr-btn"
+              disabled={!selectedProfile}
+              onClick={() => {
+                try {
+                  const next = profiles.map((p) =>
+                    p.name === selectedProfile ? { ...p, settings: structuredClone(settings) } : p,
+                  );
+                  saveMixerProfiles(next);
+                  setProfiles(next);
+                } catch (error) {
+                  report(error);
+                }
+              }}
+            >
+              {es ? 'Actualizar perfil' : 'Update profile'}
+            </button>
+            <button
+              type="button"
+              className="qr-btn"
+              disabled={!selectedProfile}
+              onClick={() => {
+                try {
+                  const next = profiles.filter((p) => p.name !== selectedProfile);
+                  saveMixerProfiles(next);
+                  setProfiles(next);
+                  setSelectedProfile('');
+                } catch (error) {
+                  report(error);
+                }
+              }}
+            >
+              {es ? 'Eliminar perfil' : 'Delete profile'}
+            </button>
+          </div>
+          <p className="text-[12px] text-ink-dim">
+            {es
+              ? 'Los perfiles guardan ajustes, no archivos de audio. El silencio general se conserva.'
+              : 'Profiles store settings, not audio files. Master mute is preserved.'}
+          </p>
+        </div>
       </Panel>
       <Panel title={es ? 'Monitor de audio' : 'Audio monitor'}>
         <div className="grid gap-3">
