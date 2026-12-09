@@ -1,8 +1,8 @@
-import { mkdir, readdir, lstat } from 'node:fs/promises';
+import { mkdir, readdir, lstat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { DataEnvironment } from '@quantum-race/shared';
-import { createBackup } from './backup.js';
+import { createBackup, inspectBackup } from './backup.js';
 import type { Db } from './connection.js';
 
 const DAY_MS = 86_400_000;
@@ -43,4 +43,27 @@ export async function runDailyBackup(
   const filename = join(root, mode, `auto-${now}-${randomUUID()}.sqlite`);
   await createBackup(db, filename, mode);
   return true;
+}
+
+/** Prune only scheduler-owned copies, after verifying the newest recovery point. */
+export async function pruneScheduledBackups(
+  root: string,
+  mode: DataEnvironment,
+  keep: number,
+): Promise<number> {
+  if (!Number.isInteger(keep) || keep < 2 || keep > 365) {
+    throw new RangeError('Invalid backup retention');
+  }
+  const history = await listScheduledBackups(root, mode);
+  if (history.length <= keep) return 0;
+  const dir = join(root, mode);
+  await inspectBackup(join(dir, history[0]!.name), mode);
+  let removed = 0;
+  for (const entry of history.slice(keep)) {
+    const file = join(dir, entry.name);
+    await inspectBackup(file, mode);
+    await unlink(file);
+    removed += 1;
+  }
+  return removed;
 }
