@@ -132,8 +132,7 @@ export async function exportSoundPack(): Promise<void> {
   let total = 0;
   for (const cue of AUDIO_CUES) {
     const asset = (await assetOperation('readonly', (store) => store.get(cue))) as
-      | SoundAsset
-      | undefined;
+      SoundAsset | undefined;
     if (!asset) continue;
     total += asset.bytes.byteLength;
     if (total > MAX_PACK_BYTES) throw new Error('Sound pack exceeds 100 MB');
@@ -167,7 +166,11 @@ export async function importSoundPack(file: File): Promise<void> {
     version?: unknown;
     entries?: unknown;
   };
-  if (pack?.version !== 1 || !Array.isArray(pack.entries) || pack.entries.length > AUDIO_CUES.length) {
+  if (
+    pack?.version !== 1 ||
+    !Array.isArray(pack.entries) ||
+    pack.entries.length > AUDIO_CUES.length
+  ) {
     throw new Error('Invalid sound pack');
   }
   const assets = new Map<AudioCue, SoundAsset>();
