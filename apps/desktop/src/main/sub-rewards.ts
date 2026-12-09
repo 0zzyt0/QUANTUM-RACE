@@ -21,6 +21,7 @@ import {
   upsertViewer,
 } from '@quantum-race/quantum-economy';
 import {
+  type AudioEvent,
   DomainError,
   SUB_ALERTS_KEPT,
   type SubAlert,
@@ -331,4 +332,22 @@ export function subAlertsSince(db: Db, afterId: number, limit = SUB_ALERTS_KEPT)
       };
     }),
   };
+}
+
+/**
+ * QR-055 × QR-044 (agreed contract e64bdb7): one one-shot cue per alert —
+ * `subs.surge` / `subs.boost` / `subs.legendary` — with the alert's stable id,
+ * stamped when the alert was published (`at`, app clock) under `generation`
+ * (one per opened database). Cues only; playback is QR-044's.
+ */
+export function subAlertAudioEvents(
+  published: Array<{ alert: SubAlert; at: number }>,
+  generation: string,
+): AudioEvent[] {
+  return published.map(({ alert, at }) => ({
+    id: `${generation}:${alert.id}:subs.${alert.level}`,
+    generation,
+    cue: `subs.${alert.level}` as const,
+    at,
+  }));
 }

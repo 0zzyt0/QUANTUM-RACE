@@ -4,11 +4,12 @@
  */
 import { describe, expect, it } from 'vitest';
 import { SubAlertHub } from '@quantum-race/overlay-server';
-import { subAlertLevel } from '@quantum-race/shared';
+import { AUDIO_CUES, AudioEventGate, subAlertLevel } from '@quantum-race/shared';
 import { processTwitchNotice } from '../../apps/desktop/src/main/twitch-events';
 import {
   lastSubEventId,
   simulateSubEvent,
+  subAlertAudioEvents,
   subAlertsSince,
 } from '../../apps/desktop/src/main/sub-rewards';
 import { memoryDb, T0 } from '../helpers/db.js';
@@ -108,5 +109,29 @@ describe('QR-055 sub alerts', () => {
       ['resub', 'surge'],
     ]);
     expect(alerts[1]!.months).toBeGreaterThan(0);
+  });
+});
+
+describe('QR-055 subscription cues (QR-044 contract)', () => {
+  it('one stable one-shot cue per alert, by level, inside the shared contract', async () => {
+    const { db } = await memoryDb('demo');
+    const start = lastSubEventId(db);
+    simulateSubEvent(db, { kind: 'gift', tier: 'tier1', quantity: 20 }, T0);
+    simulateSubEvent(db, { kind: 'sub', tier: 'tier1' }, T0 + 1);
+    const { alerts } = subAlertsSince(db, start);
+    const ev = subAlertAudioEvents(
+      alerts.map((alert) => ({ alert, at: 5_000 })),
+      'gen-1',
+    );
+    expect(ev.map((e) => e.cue)).toEqual(['subs.legendary', 'subs.surge']);
+    for (const e of ev) expect(AUDIO_CUES).toContain(e.cue);
+    expect(new Set(ev.map((e) => e.id)).size).toBe(2);
+    expect(
+      subAlertAudioEvents(
+        alerts.map((alert) => ({ alert, at: 5_000 })),
+        'gen-1',
+      ),
+    ).toEqual(ev);
+    expect(typeof AudioEventGate).toBe('function');
   });
 });

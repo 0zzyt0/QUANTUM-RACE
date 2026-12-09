@@ -19,7 +19,7 @@ import {
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, statSync } from 'node:fs';
-import { createHash, randomInt } from 'node:crypto';
+import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { ZodError } from 'zod';
 import {
   BANNER_IMAGE_ID_RE,
@@ -77,7 +77,7 @@ import { PresenceTracker, awardPresenceBucket } from './presence.js';
 import { appNow } from './clock.js';
 import * as subs from './sub-rewards.js';
 import * as boards from './leaderboards.js';
-import { SUB_ALERTS_KEPT, type SubAlert } from '@quantum-race/shared';
+import { type AudioEvent, SUB_ALERTS_KEPT, type SubAlert } from '@quantum-race/shared';
 import * as quiz from './quiz.js';
 import type { CoinDto } from '../shared/ipc.js';
 import {
@@ -1077,11 +1077,14 @@ function pushQuizOverlay(): void {
  * become alerts (history is never replayed); the last few stay in the public
  * state so a reconnecting source can skip what it already showed.
  */
-let alertFeed: { db: unknown; lastId: number; alerts: SubAlert[] } = {
-  db: null,
-  lastId: 0,
-  alerts: [],
-};
+let alertFeed: {
+  db: unknown;
+  generation: string;
+  lastId: number;
+  alerts: SubAlert[];
+  /** QR-044 cues of the published alerts (app clock), last 10. */
+  audio: AudioEvent[];
+} = { db: null, generation: '', lastId: 0, alerts: [], audio: [] };
 function pushSubAlerts(): void {
   if (!current) {
     overlayRuntime?.subalerts.update(null);
@@ -1089,12 +1092,26 @@ function pushSubAlerts(): void {
   }
   try {
     if (alertFeed.db !== current) {
-      alertFeed = { db: current, lastId: subs.lastSubEventId(current.db), alerts: [] };
+      alertFeed = {
+        db: current,
+        generation: randomUUID(),
+        lastId: subs.lastSubEventId(current.db),
+        alerts: [],
+        audio: [],
+      };
     }
     const next = subs.subAlertsSince(current.db, alertFeed.lastId);
     if (next.alerts.length > 0) {
       alertFeed.lastId = next.lastId;
       alertFeed.alerts = [...alertFeed.alerts, ...next.alerts].slice(-SUB_ALERTS_KEPT);
+      const at = appNow();
+      alertFeed.audio = [
+        ...alertFeed.audio,
+        ...subs.subAlertAudioEvents(
+          next.alerts.map((alert) => ({ alert, at })),
+          alertFeed.generation,
+        ),
+      ].slice(-SUB_ALERTS_KEPT);
     }
     overlayRuntime?.subalerts.update({
       mode: current.environment === 'demo' ? 'demo' : 'production',
