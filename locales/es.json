@@ -1611,5 +1611,14 @@
     "ui": "Interfaz (opcional; también audible en captura de escritorio)",
     "duckNova": "Reducir música al 25 % mientras NOVA AI habla",
     "captureHelp": "OBS: utiliza captura de audio de aplicación para QUANTUM PLAY (Windows), o audio de escritorio, pero no ambos. Las fuentes visuales no reproducen sonido."
+  },
+  "backup": {
+    "create": "Crear copia de seguridad",
+    "inspect": "Verificar copia",
+    "restore": "Restaurar copia DEMO",
+    "scope": "Solo incluye SQLite. No incluye sonidos, imágenes externas ni credenciales. Restauración de producción bloqueada.",
+    "busy": "Operación en curso…",
+    "verified": "Copia verificada",
+    "confirmRestore": "Se sustituirán los datos DEMO actuales. Se creará una copia preventiva. Huella SHA-256: {{hash}}. ¿Continuar?"
   }
 }
