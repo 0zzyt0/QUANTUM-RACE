@@ -37,6 +37,10 @@ import {
   inspectBackup,
   listScheduledBackups,
   runDailyBackup,
+  pruneScheduledBackups,
+  exportReport,
+  type ExportKind,
+  type ExportFormat,
   getSetting,
   setSetting,
   stageDemoRestore,
@@ -546,6 +550,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
     if (!current) throw new DomainError('INVALID_ARGUMENT', 'Database not open');
     return {
       enabled: getSetting<boolean>(db(), 'backup_daily_enabled') === true,
+      keep: getSetting<number | null>(db(), 'backup_retention') ?? null,
       rows: await listScheduledBackups(join(dataDir, 'backups', 'scheduled'), current.environment),
       error: backupErrors[current.environment] ?? null,
     };
@@ -554,6 +559,39 @@ const handlers: { [M in IpcMethod]: Handler } = {
     setSetting(db(), 'backup_daily_enabled', p.enabled, Date.now());
     if (p.enabled) void tickScheduledBackup();
     return { enabled: p.enabled };
+  },
+  'backup.retention': async (p: { keep: number | null }) => {
+    if (p.keep !== null) {
+      await confirmMessage(tr('backup.confirmRetention', { count: p.keep }));
+    }
+    const at = Date.now();
+    db().transaction((tx) => {
+      const t = tx as unknown as Db;
+      setSetting(t, 'backup_retention', p.keep, at);
+      writeAudit(t, {
+        action: 'backup.retention_changed',
+        actor: ADMIN,
+        payload: { keep: p.keep },
+        at,
+      });
+    });
+    return { keep: p.keep };
+  },
+  'backup.export': async (p: { kind: ExportKind; format: ExportFormat }) => {
+    const mode = current?.environment;
+    if (!mode) throw new DomainError('INVALID_ARGUMENT', 'Database not open');
+    await confirmMessage(tr('backup.confirmExport'));
+    const opts: Electron.SaveDialogOptions = {
+      title: tr('backup.export'),
+      defaultPath: `quantum-play-${mode}-${p.kind}-${Date.now()}.${p.format}`,
+      filters: [{ name: p.format.toUpperCase(), extensions: [p.format] }],
+    };
+    const result = mainWindow
+      ? await dialog.showSaveDialog(mainWindow, opts)
+      : await dialog.showSaveDialog(opts);
+    if (result.canceled || !result.filePath) return { saved: false };
+    writeFileSync(result.filePath, exportReport(db(), p.kind, p.format), { flag: 'wx' });
+    return { saved: true };
   },
   'backup.create': async () => {
     const mode = current?.environment;
@@ -1187,7 +1225,12 @@ async function tickScheduledBackup(): Promise<void> {
       const mode = current.environment;
       if (getSetting<boolean>(db(), 'backup_daily_enabled') !== true) return;
       try {
-        await runDailyBackup(db(), join(dataDir, 'backups', 'scheduled'), mode, Date.now());
+        const root = join(dataDir, 'backups', 'scheduled');
+        const created = await runDailyBackup(db(), root, mode, Date.now());
+        const keep = getSetting<number | null>(db(), 'backup_retention');
+        if (created && typeof keep === 'number') {
+          await pruneScheduledBackups(root, mode, keep);
+        }
         delete backupErrors[mode];
       } catch {
         backupErrors[mode] = 'BACKUP_FAILED';
