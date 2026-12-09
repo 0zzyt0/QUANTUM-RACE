@@ -595,7 +595,9 @@ export function AudioSettings() {
       {(['race', 'quiz', 'coin', 'giveaway', 'subs', 'ui'] as const).map((module) => (
         <Panel
           key={module}
-          title={module === 'subs' ? (es ? 'Suscripciones' : 'Subscriptions') : t(`audio.${module}`)}
+          title={
+            module === 'subs' ? (es ? 'Suscripciones' : 'Subscriptions') : t(`audio.${module}`)
+          }
         >
           <div className="grid gap-3">
             {AUDIO_CUES.filter((c) => c.startsWith(`${module}.`)).map((c) => (
