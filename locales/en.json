@@ -1619,6 +1619,11 @@
     "scope": "SQLite only. Does not include audio, external images or credentials. Production restore is disabled.",
     "busy": "Operation in progress…",
     "verified": "Verified backup",
-    "confirmRestore": "Current DEMO data will be replaced. A safety backup will be created. SHA-256: {{hash}}. Continue?"
+    "confirmRestore": "Current DEMO data will be replaced. A safety backup will be created. SHA-256: {{hash}}. Continue?",
+    "daily": "Enable daily backups",
+    "dailyHelp": "Only while the app is running, for the active environment. Automatic backups are retained; deletion is not enabled yet.",
+    "scheduleError": "The last automatic backup could not be completed.",
+    "history": "Automatic backup history",
+    "empty": "No automatic backups yet."
   }
 }
