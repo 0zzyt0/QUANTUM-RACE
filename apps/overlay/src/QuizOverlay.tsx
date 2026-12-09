@@ -490,7 +490,7 @@ function Starfield({ moving }: { moving: boolean }) {
 }
 
 /** Deep space behind the fleet: nebulae, planets and stars, all drifting past. */
-function SpaceBackground({ moving }: { moving: boolean }) {
+export function SpaceBackground({ moving }: { moving: boolean }) {
   return (
     <div className={`qz-space${moving ? '' : ' qz-still'}`}>
       <img src={nebula1} alt="" className="qz-neb qz-neb-1" />

@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added — 2026-12-09 (QR-054, Clasificaciones)
+
+- **Leaderboards** in Pilotos › Clasificaciones: most tickets in the open giveaway (with chance), most giveaway QP, most loyalty QP, most QUIZ! wins and most Heads or Tails rounds won. Ties share the place.
+- **New OBS source “Clasificaciones”:** top 10 of each leaderboard in the QUIZ! style over the space background, rotating every 12 seconds.
+
 ### Added — 2026-12-08 (QR-053, Recompensas de Sub)
 
 - **Resubs now pay too:** when a viewer renews and shares the resub in chat, they get the same loyalty bonus as a new sub (once per message; nothing while QP earning is off).

@@ -76,6 +76,7 @@ import { handleChatCommand, handleQuizAnswer } from './chat.js';
 import { PresenceTracker, awardPresenceBucket } from './presence.js';
 import { appNow } from './clock.js';
 import * as subs from './sub-rewards.js';
+import * as boards from './leaderboards.js';
 import * as quiz from './quiz.js';
 import type { CoinDto } from '../shared/ipc.js';
 import {
@@ -269,6 +270,7 @@ async function openMode(mode: DataEnvironment): Promise<void> {
   overlayRuntime?.coin.update(null);
   overlayRuntime?.banner.update(null);
   overlayRuntime?.quiz.update(null);
+  overlayRuntime?.leaderboard.update(null);
   autopilotReport = null;
   current?.close();
   current = null;
@@ -289,6 +291,7 @@ async function openMode(mode: DataEnvironment): Promise<void> {
     console.error('[quiz] could not void the open question after start');
   }
   pushQuizOverlay();
+  pushLeaderboard(true);
 }
 
 function db() {
@@ -967,7 +970,8 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'race.session': () => overlay().hub.trustedSnapshot(),
   'overlay.info': () => overlay().info(),
   'overlay.rotateToken': () => overlay().rotateToken(),
-  'overlay.preview': (p: { view: 'coin' | 'banner' | 'quiz'; lang: 'es' | 'en' }) =>
+  'leaderboards.get': (p: { limit: number }) => boards.leaderboards(db(), appNow(), p.limit),
+  'overlay.preview': (p: { view: 'coin' | 'banner' | 'quiz' | 'leaderboard'; lang: 'es' | 'en' }) =>
     openOverlayPreview(p.view, p.lang),
   'nova.get': () => nova().info(),
   'nova.save': async (p: { settings: NovaSettingsDto }) => {
@@ -1056,6 +1060,19 @@ function pushQuizOverlay(): void {
     overlayRuntime?.quiz.update(q ? quiz.quizPublicState(q) : null);
   } catch {
     overlayRuntime?.quiz.update(null); // never show a half-read quiz
+  }
+}
+
+/** QR-054: refresh the leaderboard source at most every 5 s (cheap read-only queries). */
+let boardPushedAt = 0;
+function pushLeaderboard(force = false): void {
+  const now = appNow();
+  if (!force && now - boardPushedAt < 5_000) return;
+  boardPushedAt = now;
+  try {
+    overlayRuntime?.leaderboard.update(current ? boards.leaderboardPublic(current.db, now) : null);
+  } catch {
+    overlayRuntime?.leaderboard.update(null);
   }
 }
 
@@ -1504,11 +1521,21 @@ function createWindow() {
  * Node, no navigation away from the local overlay server.
  */
 let previewWindow: BrowserWindow | null = null;
-function openOverlayPreview(view: 'coin' | 'banner' | 'quiz', previewLang: 'es' | 'en'): boolean {
+function openOverlayPreview(
+  view: 'coin' | 'banner' | 'quiz' | 'leaderboard',
+  previewLang: 'es' | 'en',
+): boolean {
   const info = overlay().info();
   if (!info.running) throw new DomainError('INVALID_ARGUMENT', 'the overlay server is not running');
   const url = `${info.baseUrl}/overlay/${view}?${new URLSearchParams({
-    token: view === 'coin' ? info.coinToken : view === 'quiz' ? info.quizToken : info.bannerToken,
+    token:
+      view === 'coin'
+        ? info.coinToken
+        : view === 'quiz'
+          ? info.quizToken
+          : view === 'leaderboard'
+            ? info.boardToken
+            : info.bannerToken,
     lang: previewLang,
   })}`;
   if (previewWindow && !previewWindow.isDestroyed()) previewWindow.close();
@@ -1630,6 +1657,7 @@ app.whenReady().then(async () => {
         const due = quiz.quizDue(db(), appNow());
         if (due) quiz.closeQuizQuestion(db(), due, 'system', appNow());
         pushQuizOverlay();
+        pushLeaderboard();
       })
       .catch(() => console.error('[coin] settlement failed'))
       .finally(() => {
