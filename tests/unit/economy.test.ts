@@ -53,6 +53,7 @@ describe('presence rewards', () => {
     const before = getQpBalance(db, v.id);
     const next = ensurePresencePolicy(db, T0 + 1);
     expect(next.version).toBe(config.version + 1);
+    expect(next.presence.loyaltyQpPerMinute.follower).toBe(10);
     expect(ensurePresencePolicy(db, T0 + 2).version).toBe(next.version);
     expect(getActiveConfig(db, T0)).toEqual(config);
     expect(getQpBalance(db, v.id)).toEqual(before);
@@ -66,9 +67,7 @@ describe('presence rewards', () => {
       });
       expect(r.giveawayQp).toBe(0);
       expect(r.loyaltyQp).toBe(
-        category === 'regular' || category === 'follower'
-          ? 0
-          : next.presence.loyaltyQpPerMinute[category] * 5,
+        category === 'regular' ? 0 : next.presence.loyaltyQpPerMinute[category] * 5,
       );
     }
     expect(verifyAuditChain(db).ok).toBe(true);

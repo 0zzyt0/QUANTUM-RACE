@@ -508,8 +508,7 @@ function parseProposedRules(db: Db, raw: unknown, now: number) {
   const parsed = economyConfigSchema.parse({ ...(raw as object), version: current.version });
   const next =
     current.presence.giveawayQpPerMinute === 0 &&
-    current.presence.loyaltyQpPerMinute.regular === 0 &&
-    current.presence.loyaltyQpPerMinute.follower === 0
+    current.presence.loyaltyQpPerMinute.regular === 0
       ? normalizePresencePolicy(parsed)
       : parsed;
   return { current, next };

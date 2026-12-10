@@ -144,7 +144,7 @@ export function saveConfig(
 
 /**
  * Owner's presence policy: no giveaway QP from time in chat, no automatic
- * loyalty QP for non-subscribers. Keep the legacy fields for historical rules
+ * loyalty QP for non-following regular viewers. Keep the legacy fields for historical rules
  * and backups; append a new rule version rather than rewriting the ledger.
  */
 export function normalizePresencePolicy(config: EconomyConfig): EconomyConfig {
@@ -157,7 +157,7 @@ export function normalizePresencePolicy(config: EconomyConfig): EconomyConfig {
       loyaltyQpPerMinute: {
         ...config.presence.loyaltyQpPerMinute,
         regular: 0,
-        follower: 0,
+        follower: 10,
       },
     },
   };
@@ -168,7 +168,7 @@ export function ensurePresencePolicy(db: Db, at: number): EconomyConfig {
   const next = normalizePresencePolicy(current);
   if (JSON.stringify(current) === JSON.stringify(next)) return current;
   return saveConfig(db, next, 'owner_presence_policy', at, {
-    policy: 'subscriber_only_presence',
+    policy: 'follower_and_subscriber_presence',
     affectsOdds: true,
     previousPresence: current.presence,
     nextPresence: next.presence,

@@ -219,7 +219,7 @@
   "qp": {
     "title": "Quantum Points",
     "separationTitle": "Two separate balances",
-    "separation": "Giveaway QP comes from minigames and events, not presence. Presence loyalty rates apply only to Tier 1, 2 and 3 subscribers. Subscription and gifted-sub bonuses remain.",
+    "separation": "Giveaway QP comes from minigames and events, not presence. Followers and Tier 1, 2 and 3 subscribers earn presence loyalty QP; non-following regular viewers earn no presence points. Subscription and gifted-sub bonuses remain.",
     "rates": "Presence rates (per minute)",
     "giveawayRate": "Giveaway QP (everyone)",
     "interval": "Reward interval: {{n}} min",
