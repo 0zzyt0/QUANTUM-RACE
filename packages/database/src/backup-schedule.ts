@@ -74,3 +74,34 @@ export async function pruneScheduledBackups(
   }
   return removed;
 }
+
+/** Owner-approved ordinary retention: 90 elapsed days, not 90 files.
+ * Preserve the last verified recovery point if no recent copy exists.
+ * Manual and pre-restore safety copies require separate review.
+ */
+export const BACKUP_RETENTION_DAYS = 90;
+
+export async function pruneExpiredScheduledBackups(
+  root: string,
+  mode: DataEnvironment,
+  now: number,
+): Promise<number> {
+  if (!Number.isSafeInteger(now) || now < 1_000_000_000_000 || now > 9_999_999_999_999) {
+    throw new RangeError('Invalid backup timestamp');
+  }
+  const history = await listScheduledBackups(root, mode);
+  const cutoff = now - BACKUP_RETENTION_DAYS * DAY_MS;
+  const recent = history.filter((entry) => entry.createdAt > cutoff && entry.createdAt <= now);
+  const expired = history.filter((entry) => entry.createdAt <= cutoff);
+  if (!expired.length) return 0;
+  if (!recent.length) throw new Error('No recent recovery point; retention suspended');
+  const dir = join(root, mode);
+  await inspectBackup(join(dir, recent[0]!.name), mode);
+  for (const entry of expired) {
+    await inspectBackup(join(dir, entry.name), mode);
+  }
+  for (const entry of expired) {
+    await unlink(join(dir, entry.name));
+  }
+  return expired.length;
+}
