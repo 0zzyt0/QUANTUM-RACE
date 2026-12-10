@@ -1,4 +1,8 @@
-import { buildAliasIndex, DEFAULT_ALIASES, validateCommandAliases } from '@quantum-race/chat-commands';
+import {
+  buildAliasIndex,
+  DEFAULT_ALIASES,
+  validateCommandAliases,
+} from '@quantum-race/chat-commands';
 import { COIN_RESULT_MS, COIN_SPIN_MS } from '@quantum-race/overlay-server';
 import {
   app,

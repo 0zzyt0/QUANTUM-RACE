@@ -1,6 +1,13 @@
 /** QR-049: «Ajustes y Conexiones» — general settings plus Twitch, OBS and NOVA AI. */
 import { useTranslation } from 'react-i18next';
-import { Bot, MessageSquare, MonitorPlay, Settings as SettingsIcon, Tv, Volume2 } from 'lucide-react';
+import {
+  Bot,
+  MessageSquare,
+  MonitorPlay,
+  Settings as SettingsIcon,
+  Tv,
+  Volume2,
+} from 'lucide-react';
 import { TabBar, useSectionTab, type TabDef } from '../../components/TabBar';
 import { Settings } from '../Settings';
 import { Twitch } from '../Twitch';
