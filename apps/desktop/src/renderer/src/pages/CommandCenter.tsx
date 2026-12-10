@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CheckCircle2, AlertTriangle, CircleDashed, Trophy } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, CircleDashed, Trophy, ArrowUp, ArrowDown } from 'lucide-react';
+import type { ReactNode } from 'react';
+import {
+  DASHBOARD_WIDGETS,
+  normalizeDashboardLayout,
+  moveDashboardWidget,
+  type DashboardWidget,
+} from '../lib/dashboardLayout';
 import { Panel, Stat, Empty } from '../components/Panel';
 import { DailyBarChart } from '../components/DailyBarChart';
 import { DemoPanel } from '../components/DemoPanel';
@@ -40,13 +47,28 @@ export function CommandCenter() {
   const { data: overlayInfo } = useApi<OverlayInfoDto>('overlay.info', {}, { pollMs: 10_000 });
   const { data } = useApi<DashboardDto>('dashboard.get', {}, { pollMs: 10_000 });
   const now = useNow();
+  const [layout, setLayout] = useState<DashboardWidget[]>(() => {
+    try {
+      return normalizeDashboardLayout(JSON.parse(localStorage.getItem('qr.dashboard.order') ?? 'null'));
+    } catch {
+      return [...DASHBOARD_WIDGETS];
+    }
+  });
+  const [editing, setEditing] = useState(false);
+  const saveLayout = (next: DashboardWidget[]) => {
+    setLayout(next);
+    try {
+      localStorage.setItem('qr.dashboard.order', JSON.stringify(next));
+    } catch {
+      /* presentation remains usable if local storage is unavailable */
+    }
+  };
 
   if (!data) return <p className="text-ink-faint">{t('app.loading')}</p>;
   const cd = data.season ? countdown(data.season.drawAt - now) : null;
 
-  return (
-    <div className="grid grid-cols-12 gap-5">
-      <EarningControls />
+  const widgets: Record<DashboardWidget, ReactNode> = {
+    statsSummary: (
       <div className="col-span-12 grid grid-cols-4 gap-5">
         <Stat
           label={t('dashboard.participants')}
@@ -73,10 +95,11 @@ export function CommandCenter() {
           accent="warn"
         />
       </div>
-
-      {/* QR-049: the active giveaway's OBS announcement with its show/hide button. */}
+    ),
+    banner: (
       <ActiveBanner className="col-span-8" />
-
+    ),
+    prize: (
       <Panel className="col-span-4" title={t('dashboard.prize')}>
         <div className="flex items-start gap-3">
           <Trophy className="mt-0.5 shrink-0 text-warn" size={22} />
@@ -112,8 +135,8 @@ export function CommandCenter() {
           ))}
         </div>
       </Panel>
-
-      {/* QR-049: «Estadísticas» now lives in the Command Center. */}
+    ),
+    charts: (
       <Panel
         className="col-span-12"
         title={t('dashboard.stats')}
@@ -137,7 +160,8 @@ export function CommandCenter() {
           </div>
         </div>
       </Panel>
-
+    ),
+    topPilots: (
       <Panel className="col-span-5" title={t('dashboard.topPilots')}>
         {data.topPilots.length === 0 ? (
           <Empty>{t('dashboard.empty')}</Empty>
@@ -156,7 +180,8 @@ export function CommandCenter() {
           </ol>
         )}
       </Panel>
-
+    ),
+    health: (
       <Panel className="col-span-4" title={t('dashboard.health')}>
         <ul>
           <HealthRow
@@ -213,11 +238,13 @@ export function CommandCenter() {
           />
         </ul>
       </Panel>
-
+    ),
+    demo: (
       <div className="col-span-3">
         <DemoPanel />
       </div>
-
+    ),
+    latestSubs: (
       <Panel className="col-span-4" title={t('dashboard.latestSubs')}>
         {data.latestSubs.length === 0 ? (
           <Empty>{t('dashboard.empty')}</Empty>
@@ -233,6 +260,8 @@ export function CommandCenter() {
           </ul>
         )}
       </Panel>
+    ),
+    latestGifts: (
       <Panel className="col-span-4" title={t('dashboard.latestGifts')}>
         {data.latestGifts.length === 0 ? (
           <Empty>{t('dashboard.empty')}</Empty>
@@ -250,6 +279,8 @@ export function CommandCenter() {
           </ul>
         )}
       </Panel>
+    ),
+    latestQuiz: (
       <Panel className="col-span-4" title={t('dashboard.latestQuiz')}>
         {data.latestQuiz.length === 0 ? (
           <Empty>{t('dashboard.empty')}</Empty>
@@ -266,6 +297,51 @@ export function CommandCenter() {
           </ul>
         )}
       </Panel>
+    ),
+  };
+  return (
+    <div className="grid grid-cols-12 gap-5">
+      <EarningControls />
+      <div className="col-span-12 flex flex-wrap items-center justify-end gap-2">
+        <button type="button" className="qr-btn" onClick={() => setEditing(!editing)}>
+          {t(editing ? 'dashboard.finishLayout' : 'dashboard.editLayout')}
+        </button>
+        {editing && (
+          <button type="button" className="qr-btn" onClick={() => saveLayout([...DASHBOARD_WIDGETS])}>
+            {t('dashboard.resetLayout')}
+          </button>
+        )}
+      </div>
+      {layout.map((id, index) => (
+        <div key={id} className="contents">
+          {editing && (
+            <div className="col-span-12 flex items-center gap-2 rounded border border-cyan/20 p-2">
+              <span className="mr-auto text-[12px] text-ink-dim">
+                {t(`dashboard.widgets.${id}`)}
+              </span>
+              <button
+                type="button"
+                className="qr-btn"
+                aria-label={t('dashboard.moveUp', { widget: t(`dashboard.widgets.${id}`) })}
+                disabled={index === 0}
+                onClick={() => saveLayout(moveDashboardWidget(layout, id, -1))}
+              >
+                <ArrowUp size={14} />
+              </button>
+              <button
+                type="button"
+                className="qr-btn"
+                aria-label={t('dashboard.moveDown', { widget: t(`dashboard.widgets.${id}`) })}
+                disabled={index === layout.length - 1}
+                onClick={() => saveLayout(moveDashboardWidget(layout, id, 1))}
+              >
+                <ArrowDown size={14} />
+              </button>
+            </div>
+          )}
+          {widgets[id]}
+        </div>
+      ))}
     </div>
   );
 }
