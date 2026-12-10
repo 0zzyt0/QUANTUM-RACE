@@ -1,0 +1,191 @@
+/* QR-055 sub/gift alerts — 7 s holographic card (keep SHOW_MS in sync). */
+.sa-root {
+  --sa: #00d9ff;
+  --sa-glow: rgba(0, 217, 255, 0.55);
+}
+.sa-boost {
+  --sa: #a78bfa;
+  --sa-glow: rgba(139, 92, 246, 0.6);
+}
+.sa-legendary {
+  --sa: #ffd166;
+  --sa-glow: rgba(255, 209, 102, 0.65);
+}
+.sa-card {
+  position: absolute;
+  left: 50%;
+  top: 70px;
+  width: 1180px;
+  padding: 30px 40px 26px;
+  border-radius: 18px;
+  overflow: hidden;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(5, 11, 20, 0.86), rgba(11, 22, 38, 0.8));
+  border: 2px solid var(--sa);
+  box-shadow:
+    0 0 50px -8px var(--sa-glow),
+    inset 0 0 70px -30px var(--sa-glow);
+  animation: sa-card 7s ease-in-out both;
+}
+.sa-head {
+  font-size: 62px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--sa);
+  text-shadow:
+    0 0 24px var(--sa-glow),
+    0 0 4px #fff;
+  animation: sa-flicker 7s linear both;
+}
+.sa-line {
+  margin-top: 10px;
+  font-size: 40px;
+  font-weight: 700;
+  color: #e8f4ff;
+}
+.sa-meta {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  margin-top: 14px;
+  font-size: 28px;
+}
+.sa-chip {
+  padding: 2px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--sa);
+  color: var(--sa);
+}
+.sa-qp {
+  font-weight: 800;
+  color: #ffaa00;
+  text-shadow: 0 0 14px rgba(255, 170, 0, 0.6);
+}
+.sa-demo {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffaa00;
+  border: 1px solid #ffaa00;
+  border-radius: 6px;
+  padding: 0 8px;
+}
+/* Moving scan line across the card. */
+.sa-scan {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 48%,
+    rgba(255, 255, 255, 0.18) 50%,
+    rgba(255, 255, 255, 0.08) 52%,
+    transparent 100%
+  );
+  background-size: 100% 220%;
+  animation: sa-scan 2.2s linear infinite;
+  pointer-events: none;
+}
+/* Energy ring burst behind the card. */
+.sa-ring {
+  position: absolute;
+  left: 960px;
+  top: 190px;
+  width: 200px;
+  height: 200px;
+  margin: -100px 0 0 -100px;
+  border-radius: 50%;
+  border: 4px solid var(--sa);
+  box-shadow: 0 0 40px var(--sa-glow);
+  opacity: 0;
+  animation: sa-ring 1.6s ease-out 0.25s both;
+}
+.sa-fleet {
+  position: absolute;
+  inset: 0;
+}
+.sa-ship {
+  animation: sa-ship 2.4s cubic-bezier(0.5, 0, 0.75, 0.6) var(--sa-d) both;
+}
+@keyframes sa-card {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-40px) scale(0.96);
+    filter: blur(6px);
+  }
+  6% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+    filter: blur(0);
+  }
+  90% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-30px) scale(0.98);
+    filter: blur(4px);
+  }
+}
+@keyframes sa-flicker {
+  0%,
+  4% {
+    opacity: 0;
+  }
+  5%,
+  7% {
+    opacity: 1;
+  }
+  6% {
+    opacity: 0.3;
+  }
+  8%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes sa-scan {
+  from {
+    background-position: 0 100%;
+  }
+  to {
+    background-position: 0 -100%;
+  }
+}
+@keyframes sa-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.3);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(9);
+  }
+}
+@keyframes sa-ship {
+  from {
+    transform: translate(-200px, var(--sa-y)) scale(1.4);
+  }
+  to {
+    transform: translate(2150px, calc(var(--sa-y) - 120px)) scale(1.4);
+  }
+}
+.qz-reduced .sa-card {
+  animation: qz-fade 7s step-end both;
+}
+.qz-reduced .sa-head,
+.qz-reduced .sa-scan,
+.qz-reduced .sa-ring {
+  animation: none;
+}
+.qz-reduced .sa-ring {
+  display: none;
+}
+.sa-legendary .sa-head {
+  font-size: 54px;
+  white-space: nowrap;
+}

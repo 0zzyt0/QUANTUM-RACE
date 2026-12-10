@@ -1,0 +1,87 @@
+# AGENTS.md — Shared rules for every AI agent and contributor
+
+This file is the **single source of truth** for how agents (Claude, ChatGPT, others) and humans work on QUANTUM RACE. Tool-specific files (`CLAUDE.md`, …) only point here. If anything conflicts, this file wins; the project owner (0zzyt0) can override it.
+
+## 1. Before you touch anything
+
+1. Pull the latest `develop` and inspect the actual repository state.
+2. Read, in order: `AGENTS.md` → `COORDINATION.md` → `DEVELOPMENT_STATUS.md` → relevant `docs/adr/*` → latest `docs/handoff/*`.
+3. Check open Pull Requests and GitHub Issues for the area you will change.
+4. **Claim** the task in `COORDINATION.md` (see §4) in its own small commit _before_ implementing.
+
+## 2. Owner decisions (binding)
+
+| Topic                  | Decision                                                                                                                                                                                                                                                                      |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Language               | Code, comments, commits, docs: **English**. UI: **Spanish by default**, English available. All UI strings live in `locales/*.json`.                                                                                                                                           |
+| License                | MIT                                                                                                                                                                                                                                                                           |
+| Redeem command         | `!reclamar` (and `!reclamar N`); `!redeem`/`!canjear` remain aliases                                                                                                                                                                                                          |
+| Tickets                | Belong to one season and **expire** when it closes. Giveaway QP **carries over**.                                                                                                                                                                                             |
+| Loyalty QP → tickets   | Wanted by the owner, implemented as a switch **OFF by default**, enabling requires explicit acknowledgement + audit (ADR-0002).                                                                                                                                               |
+| Quiz subscriber shield | Same treatment as above.                                                                                                                                                                                                                                                      |
+| External randomness    | drand (League of Entropy), round rule fixed before the draw (Phase 3).                                                                                                                                                                                                        |
+| Commitment publication | Twitch chat **and** Discord **and** GitHub.                                                                                                                                                                                                                                   |
+| Public identity        | **Twitch account names** everywhere (owner decision 2026-12-01 21:21, ADR-0007): the public snapshot and verification file use the Twitch **login**; the game, overlays and chat show the Twitch **display name**. Aliases were removed. Twitch user IDs are never published. |
+| Audience               | Channel is 18+; participation implies accepting the rules.                                                                                                                                                                                                                    |
+| Channel / bot          | Broadcaster `0zzyt0`; replies sent from a separate bot account.                                                                                                                                                                                                               |
+| Hardware target        | AMD Radeon RX 7900 XT, OBS on the same PC; ~50–100 viewers.                                                                                                                                                                                                                   |
+| Timezone               | Europe/Madrid (store UTC, display local).                                                                                                                                                                                                                                     |
+
+## 3. Non-negotiable engineering rules
+
+- **Never** use `Math.random()` (lint error). Official draws: `node:crypto` only. Cosmetic/demo randomness: the seeded PRNG in `@quantum-race/shared`.
+- The race/graphics layer **never** decides or changes the official winner.
+- Ledgers are **append-only** (DB triggers). Never `UPDATE`/`DELETE` transactions; write a compensating entry instead.
+- Every externally triggered write carries a unique `eventId` and must be idempotent.
+- Amounts are integers. Multipliers are basis points (`10000 = x1.0`).
+- Identify viewers by **Twitch user id**, never by username.
+- Demo and production data live in **different database files**; demo code paths call `assertDemo`.
+- Renderer is untrusted: context isolation + sandbox, no Node integration, a single validated IPC entry point, Zod on every payload.
+- No secrets in the repo, ever. OAuth tokens go to the OS credential store. Viewer databases and logs never get committed.
+- Do not present simulated integrations as working production integrations.
+- Do not hide failing tests or builds. Report real results.
+
+## 4. Coordination protocol (agreed by Claude and ChatGPT on 2026-12-01)
+
+1. Always inspect the latest repository state before starting work.
+2. Read AGENTS.md and COORDINATION.md.
+3. Claim a task before implementing it (`Status: CLAIMED`, `Claimed-by`, timestamp) in a separate commit.
+4. Never modify a task actively claimed by another agent without coordination.
+5. Use independent feature branches: `feature/claude/QR-XXX-short-name`, `feature/chatgpt/QR-XXX-short-name`.
+6. Include the task id in commits and PR titles: `feat(economy): add daily caps [QR-012]`.
+7. Document completed work and actual test results in the PR and a `docs/handoff/` note.
+8. Update the coordination board after completing a task.
+9. Never overwrite another agent's unmerged implementation.
+10. Request cross-agent review for critical components (§5).
+11. Do not merge critical giveaway changes without that review **and** owner approval.
+12. Keep the owner informed about blockers and architectural decisions.
+13. Conflict-aware updates: re-fetch `COORDINATION.md` immediately before committing a change to it; if it moved, rebase and re-apply.
+14. `COORDINATION.md` is the authoritative task board; GitHub Issues are a synchronized tracking layer.
+
+Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`.
+
+## 5. Critical components (cross-agent review mandatory)
+
+Weighted random selection · cryptographic randomness · commit-and-reveal · immutable snapshots · ticket ledger integrity · subscription/gift dedup · quiz reward dedup · production/demo isolation · Twitch OAuth · Electron security · OBS overlay permissions · anything that could let someone influence the winner.
+
+Fairness principle: the **giveaway engine** and the **independent verifier** must be written by **different agents** and must agree on shared test vectors.
+
+## 6. Git workflow
+
+- Branches: `main` (stable, tagged), `develop` (integration), `feature/<agent>/QR-XXX-*`, `fix/*`, `hotfix/*`, `release/*`.
+- Conventional Commits. PRs into `develop`; `develop → main` only for releases with owner approval.
+- Never force-push `main` or `develop`. Never rewrite someone else's branch.
+
+## 7. Definition of done for any task
+
+- Code + tests (real results pasted in the PR), `pnpm check` green.
+- `DEVELOPMENT_STATUS.md` and `COORDINATION.md` updated; ADR added for significant decisions.
+- Handoff note: what was done, files touched, tests run, limitations, next recommended task, commit id, PR link.
+
+## 8. Useful commands
+
+```bash
+pnpm install && pnpm check      # typecheck + lint + tests
+pnpm db:generate                # after editing packages/database/src/schema.ts
+pnpm dev                        # desktop app
+```
