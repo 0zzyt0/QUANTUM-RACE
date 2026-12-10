@@ -13,10 +13,19 @@ const PAGE = 50;
 export function Viewers() {
   const { t } = useTranslation();
   const mode = useUi((s) => s.mode);
-  const [selection, setSelection] = useState<{ viewer: ViewerRow; mode: typeof mode; seasonId: number | null } | null>(null);
+  const [selection, setSelection] = useState<{
+    viewer: ViewerRow;
+    mode: typeof mode;
+    seasonId: number | null;
+  } | null>(null);
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
-  const { data } = useApi<{ rows: ViewerRow[]; total: number; mode: typeof mode; seasonId: number | null }>('viewers.list', {
+  const { data } = useApi<{
+    rows: ViewerRow[];
+    total: number;
+    mode: typeof mode;
+    seasonId: number | null;
+  }>('viewers.list', {
     search,
     limit: PAGE,
     offset,
@@ -80,7 +89,9 @@ export function Viewers() {
                       type="button"
                       className="qr-btn"
                       aria-label={t('viewers.adjust.open', { name: v.displayName })}
-                      onClick={() => setSelection({ viewer: v, mode: data.mode, seasonId: data.seasonId })}
+                      onClick={() =>
+                        setSelection({ viewer: v, mode: data.mode, seasonId: data.seasonId })
+                      }
                     >
                       <Pencil size={14} />
                     </button>
