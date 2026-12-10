@@ -858,7 +858,12 @@
       "processingErrors": "Errores de procesamiento",
       "lastSend": "Último resultado de envío",
       "feedError": "Error de conexión/procesamiento",
-      "help": "Escribe !qp desde una cuenta distinta del BOT en PRODUCCIÓN. Comprueba qué contadores cambian. No se guardan mensajes ni credenciales."
+      "help": "Escribe !qp desde una cuenta distinta del BOT en PRODUCCIÓN. Comprueba qué contadores cambian. No se guardan mensajes ni credenciales.",
+      "frames": "Tramas WebSocket",
+      "notifications": "Notificaciones aceptadas",
+      "ignored": "Tramas ignoradas",
+      "protocolErrors": "Errores de protocolo",
+      "gaps": "Interrupciones de conexión"
     }
   },
   "earning": {

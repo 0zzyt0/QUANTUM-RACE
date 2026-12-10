@@ -858,7 +858,12 @@
       "processingErrors": "Processing errors",
       "lastSend": "Last send outcome",
       "feedError": "Feed/processing error",
-      "help": "Send !qp from an account other than the bot in PRODUCTION. Observe which counters change. No messages or credentials are stored."
+      "help": "Send !qp from an account other than the bot in PRODUCTION. Observe which counters change. No messages or credentials are stored.",
+      "frames": "WebSocket frames",
+      "notifications": "Accepted notifications",
+      "ignored": "Ignored frames",
+      "protocolErrors": "Protocol errors",
+      "gaps": "Connection gaps"
     }
   },
   "earning": {

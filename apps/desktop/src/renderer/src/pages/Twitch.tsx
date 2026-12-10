@@ -175,7 +175,18 @@ export function Twitch() {
       {info.events.chatDiagnostics && (
         <Panel title={t('twitch.chatDiagnostics.title')}>
           <div className="grid gap-2 text-[13px]">
-            {(['received', 'commands', 'replies', 'dropped', 'processingErrors'] as const).map(
+            {([
+              'frames',
+              'notifications',
+              'ignored',
+              'protocolErrors',
+              'gaps',
+              'received',
+              'commands',
+              'replies',
+              'dropped',
+              'processingErrors',
+            ] as const).map(
               (key) => (
                 <p key={key}>
                   {t(`twitch.chatDiagnostics.${key}`)}: {info.events.chatDiagnostics?.[key]}

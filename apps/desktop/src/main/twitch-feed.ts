@@ -205,8 +205,16 @@ export class TwitchEventFeed {
   }
 
   /** Diagnostics for tests and logs (no identifiers). */
-  stats(): { processed: number; gaps: number; duplicates: number } {
+  stats() {
     const v = this.conn?.view();
-    return { processed: this.processed, gaps: v?.gaps ?? 0, duplicates: v?.duplicates ?? 0 };
+    return {
+      processed: this.processed,
+      gaps: v?.gaps ?? 0,
+      duplicates: v?.duplicates ?? 0,
+      frames: v?.frames ?? 0,
+      notifications: v?.notifications ?? 0,
+      ignored: v?.ignored ?? 0,
+      protocolErrors: v?.protocolErrors ?? 0,
+    };
   }
 }

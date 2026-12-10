@@ -42,6 +42,9 @@ export type ConnectionState =
 export interface ConnectionView {
   state: ConnectionState;
   notifications: number;
+  frames: number;
+  ignored: number;
+  protocolErrors: number;
   duplicates: number;
   gaps: number;
 }
@@ -63,6 +66,9 @@ export class EventSubConnection {
   private retryAt = 0;
   private failures = 0;
   private notifications = 0;
+  private frames = 0;
+  private ignored = 0;
+  private protocolErrors = 0;
   private duplicates = 0;
   private gaps = 0;
 
@@ -81,6 +87,9 @@ export class EventSubConnection {
     return {
       state: this.state,
       notifications: this.notifications,
+      frames: this.frames,
+      ignored: this.ignored,
+      protocolErrors: this.protocolErrors,
       duplicates: this.duplicates,
       gaps: this.gaps,
     };
@@ -185,6 +194,7 @@ export class EventSubConnection {
         slot.buffered.push(raw);
         return;
       }
+      this.frames++;
       const frame = this.inbox.receive(raw, slot.sessionId);
       if (slot.sessionId === null && frame.kind !== 'welcome') {
         throw new Error('welcome required');
@@ -233,9 +243,11 @@ export class EventSubConnection {
           this.fail(true);
           break;
         case 'ignored':
+          this.ignored++;
           break;
       }
     } catch {
+      this.protocolErrors++;
       this.fail();
     }
   }

@@ -98,6 +98,11 @@ export interface TwitchEventsDto {
     processingErrors: number;
     lastSend: string | null;
     feedError: string | null;
+    frames?: number;
+    notifications?: number;
+    ignored?: number;
+    protocolErrors?: number;
+    gaps?: number;
   };
   /** Estimated presence (QR-013): chat snapshots while live. */
   presence: {

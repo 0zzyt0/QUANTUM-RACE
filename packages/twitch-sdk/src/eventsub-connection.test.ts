@@ -94,6 +94,20 @@ describe('EventSub connection supervisor (injected transport)', () => {
     expect(s.connection.view()).toMatchObject({ notifications: 1, duplicates: 1, gaps: 0 });
   });
 
+  it('counts valid, ignored and malformed frames without exposing their contents', async () => {
+    const s = setup();
+    await online(s);
+    s.sockets[0]!.cb.message(chat('message-1'));
+    s.sockets[0]!.cb.message('not-json');
+    expect(s.connection.view()).toMatchObject({
+      frames: 3,
+      notifications: 1,
+      protocolErrors: 1,
+      gaps: 1,
+      state: 'backoff',
+    });
+  });
+
   it('keeps the old socket until directed welcome and does not resubscribe', async () => {
     const s = setup();
     await online(s);
