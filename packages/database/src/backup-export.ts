@@ -6,9 +6,12 @@ export type ExportKind = 'viewers' | 'balances' | 'tickets';
 export type ExportFormat = 'csv' | 'json';
 
 const QUERIES: Record<ExportKind, string> = {
-  viewers: 'SELECT login, display_name, is_follower, created_at, updated_at FROM users WHERE anonymized_at IS NULL ORDER BY id',
-  balances: 'SELECT u.login, q.giveaway_qp, q.loyalty_qp, q.lifetime_giveaway_qp, q.lifetime_loyalty_qp FROM quantum_balances q JOIN users u ON u.id = q.user_id WHERE u.anonymized_at IS NULL ORDER BY u.id',
-  tickets: 'SELECT u.login, s.name AS season, t.tickets, t.loyalty_bonus_tickets FROM ticket_balances t JOIN users u ON u.id = t.user_id JOIN giveaway_seasons s ON s.id = t.season_id WHERE u.anonymized_at IS NULL ORDER BY s.id, u.id',
+  viewers:
+    'SELECT login, display_name, is_follower, created_at, updated_at FROM users WHERE anonymized_at IS NULL ORDER BY id',
+  balances:
+    'SELECT u.login, q.giveaway_qp, q.loyalty_qp, q.lifetime_giveaway_qp, q.lifetime_loyalty_qp FROM quantum_balances q JOIN users u ON u.id = q.user_id WHERE u.anonymized_at IS NULL ORDER BY u.id',
+  tickets:
+    'SELECT u.login, s.name AS season, t.tickets, t.loyalty_bonus_tickets FROM ticket_balances t JOIN users u ON u.id = t.user_id JOIN giveaway_seasons s ON s.id = t.season_id WHERE u.anonymized_at IS NULL ORDER BY s.id, u.id',
 };
 
 function csvCell(value: unknown): string {
@@ -26,10 +29,12 @@ export function exportReport(db: Db, kind: ExportKind, format: ExportFormat): st
   if (format === 'json') {
     return JSON.stringify({ version: 1, environment: getEnvironment(db), kind, rows }, null, 2);
   }
-  return [
-    columns.map(csvCell).join(','),
-    ...rows.map((row) => columns.map((column) => csvCell(row[column])).join(',')),
-  ].join('\r\n') + '\r\n';
+  return (
+    [
+      columns.map(csvCell).join(','),
+      ...rows.map((row) => columns.map((column) => csvCell(row[column])).join(',')),
+    ].join('\r\n') + '\r\n'
+  );
 }
 
 /** Individual structured access report, not a complete GDPR discovery or deletion.
@@ -55,7 +60,9 @@ export function exportViewerData(db: Db, twitchUserId: string): string {
       scope: 'structured_viewer_data',
       limitations: ['historical_free_text', 'external_publications', 'other_backups'],
       viewer,
-      subscription: rows('SELECT tier, is_gift, updated_at FROM subscription_status WHERE user_id = ?'),
+      subscription: rows(
+        'SELECT tier, is_gift, updated_at FROM subscription_status WHERE user_id = ?',
+      ),
       subscriptionEvents: rows(
         'SELECT kind, tier, quantity, months, loyalty_qp, outcome, at FROM subscription_events WHERE user_id = ?',
       ),
