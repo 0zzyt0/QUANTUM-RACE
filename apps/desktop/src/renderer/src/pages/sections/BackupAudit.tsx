@@ -141,7 +141,10 @@ export function BackupAudit() {
               <p className="text-[12px] text-ink-dim">{t('backup.empty')}</p>
             )}
             {history?.rows.map((entry) => (
-              <div key={entry.name} className="grid gap-1 border-b border-white/10 pb-2 text-[12px]">
+              <div
+                key={entry.name}
+                className="grid gap-1 border-b border-white/10 pb-2 text-[12px]"
+              >
                 <p>{new Date(entry.createdAt).toLocaleString()}</p>
                 <p className="break-all text-ink-dim">
                   {entry.name} · {entry.bytes.toLocaleString()} B
