@@ -804,7 +804,10 @@
       "weak_removed": "A key stored without the OS secure storage was found and removed. Create a new key in NOVA and paste it here.",
       "rotate": "An older version stored the key unencrypted. It is protected now, but to be safe create a new key in NOVA and paste it here.",
       "plain_left_on_disk": "The old unencrypted key could not be removed from disk: it is used for this session only. Create a new key in NOVA and paste it here."
-    }
+    },
+    "commentaryVolume": "Commentary volume: {{volume}}%",
+    "commentaryVolumeHelp": "Multiplies NOVA's master volume for new commentary lines only. Save to apply.",
+    "commentaryVolumeUnsupported": "The connected version has not confirmed support. Lines with volume other than 100% will be rejected until NOVA is updated."
   },
   "twitch": {
     "title": "Twitch Connection Center",
