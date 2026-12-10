@@ -1383,6 +1383,17 @@
       "claimLate": "Su plazo ha terminado. Si contestó a tiempo, indica cuándo contestó y cómo (en la nota).",
       "answeredAt": "Contestó el (si lo apuntas más tarde):",
       "answeredAtRequired": "Contestó a tiempo el:"
+    },
+    "schedule": {
+      "title": "Gestionar sorteo programado",
+      "help": "Puedes cambiar las fechas antes de abrir las participaciones. Zona horaria: {{tz}}. Una vez publicado el compromiso no se alteran sus fechas.",
+      "reason": "Motivo (obligatorio)",
+      "reschedule": "Reprogramar sorteo",
+      "cancel": "Anular sorteo programado",
+      "saved": "Sorteo reprogramado",
+      "cancelled": "Sorteo programado anulado",
+      "confirmDates": "¿Reprogramar el sorteo #{{id}}?\\nApertura: {{opening}}\\nCierre: {{cutoff}}\\nSorteo: {{draw}}\\nMotivo: {{reason}}",
+      "confirmCancel": "¿Anular el sorteo programado #{{id}}? Motivo: {{reason}}"
     }
   },
   "quiz": {

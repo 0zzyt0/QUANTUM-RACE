@@ -52,7 +52,7 @@ import {
   recordChatPublication,
   roundReleaseUnixMs,
 } from '@quantum-race/giveaway-engine';
-import { createSeason, getSeason, openSeasonWithCarryOver } from '@quantum-race/ticket-engine';
+import { cancelSeason, createSeason, getSeason, openSeasonWithCarryOver } from '@quantum-race/ticket-engine';
 import type { BannerInput } from '@quantum-race/overlay-server';
 import type { PublishResult } from './chatbot.js';
 
@@ -256,6 +256,58 @@ function openNow(db: Db, vault: SeedVault, seasonId: number, actor: string, at: 
   db.$client.transaction(() => {
     openSeasonWithCarryOver(db, seasonId, actor, at);
     precommitDraw(db, vault, { seasonId, actor, at });
+  })();
+}
+
+/** Only unpublished DRAFT dates may change in place. Committed draws are immutable. */
+export function rescheduleScheduled(
+  db: Db,
+  seasonId: number,
+  dates: { opensAt: number; cutoffAt: number; drawAt: number },
+  reason: string,
+  now: number,
+) {
+  return db.$client.transaction(() => {
+    const s = getSeason(db, seasonId);
+    if (!getSimple(db, seasonId) || s.state !== 'DRAFT' || getCommitment(db, seasonId)) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'only scheduled drafts can be rescheduled');
+    }
+    const note = checkLength('reason', reason, 3, 500);
+    if (dates.opensAt <= now + 60_000) {
+      throw new DomainError('INVALID_DATE', 'opening must be in the future');
+    }
+    validateDates(now, dates.opensAt, dates.cutoffAt, dates.drawAt);
+    const changed = db.$client
+      .prepare(
+        "UPDATE giveaway_seasons SET opens_at = ?, closes_at = ?, draw_at = ?, updated_at = ? WHERE id = ? AND state = 'DRAFT'",
+      )
+      .run(dates.opensAt, dates.cutoffAt, dates.drawAt, now, seasonId);
+    if (changed.changes !== 1) throw new DomainError('CONFLICT', 'season changed');
+    writeAudit(db, {
+      action: 'giveaway.rescheduled',
+      actor: OWNER,
+      targetType: 'season',
+      targetId: String(seasonId),
+      payload: {
+        before: { opensAt: s.opensAt, cutoffAt: s.closesAt, drawAt: s.drawAt },
+        after: dates,
+        reason: note,
+      },
+      at: now,
+    });
+    return getSeason(db, seasonId);
+  })();
+}
+
+export function cancelScheduled(db: Db, seasonId: number, reason: string, now: number) {
+  return db.$client.transaction(() => {
+    const s = getSeason(db, seasonId);
+    if (!getSimple(db, seasonId) || s.state !== 'DRAFT' || getCommitment(db, seasonId)) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'only scheduled drafts can be cancelled here');
+    }
+    const cancelled = cancelSeason(db, seasonId, OWNER, checkLength('reason', reason, 3, 500), now);
+    updateBanner(db, seasonId, { visible: false }, now);
+    return cancelled;
   })();
 }
 

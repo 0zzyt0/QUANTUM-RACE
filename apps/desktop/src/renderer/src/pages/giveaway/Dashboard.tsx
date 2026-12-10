@@ -31,6 +31,7 @@ import type { SimpleGiveawayDto } from '../../../../shared/ipc';
 import { BannerEditor, BannerPreview, PreviewModeSwitch, type PreviewMode } from './BannerEditor';
 import { DisplayControls } from './DisplayControls';
 import { PhaseBadge, errorText, rememberImage, useImage, useNow } from './common';
+import { ScheduleControls } from './ScheduleControls';
 import { PrizeDelivery } from './PrizeDelivery';
 
 export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
@@ -252,6 +253,8 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
           )}
         </Panel>
       )}
+
+      {phase === 'scheduled' && <ScheduleControls key={seasonId} dto={dto} />}
 
       {/* ---------------------------------------------------------- podium */}
       {phase === 'drawn' && (

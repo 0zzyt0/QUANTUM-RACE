@@ -363,6 +363,19 @@ export const ipcRequests = {
     imageId: z.string().regex(BANNER_IMAGE_ID_RE).nullable(),
     logoId: z.string().regex(BANNER_IMAGE_ID_RE).nullable(),
   }),
+  'giveaway.reschedule': z.object({
+    seasonId: z.number().int().positive(),
+    mode: z.enum(['production', 'demo']),
+    openingLocal: z.string().length(16),
+    cutoffLocal: z.string().length(16),
+    drawLocal: z.string().length(16),
+    reason: z.string().trim().min(3).max(500),
+  }),
+  'giveaway.cancelScheduled': z.object({
+    seasonId: z.number().int().positive(),
+    mode: z.enum(['production', 'demo']),
+    reason: z.string().trim().min(3).max(500),
+  }),
   'giveaway.banner': z.object({
     seasonId: z.number().int().positive(),
     template: bannerTemplateSchema.optional(),

@@ -1013,6 +1013,47 @@ const handlers: { [M in IpcMethod]: Handler } = {
     void runAutopilot(); // publish right away
     return simpleView();
   },
+  'giveaway.reschedule': async (p: {
+    seasonId: number;
+    mode: DataEnvironment;
+    openingLocal: string;
+    cutoffLocal: string;
+    drawLocal: string;
+    reason: string;
+  }) => {
+    if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
+    const d = db();
+    const tz = simpleView().timezone;
+    const dates = {
+      opensAt: parseLocal(p.openingLocal, 'opening', tz),
+      cutoffAt: parseLocal(p.cutoffLocal, 'cutoff', tz),
+      drawAt: parseLocal(p.drawLocal, 'draw', tz),
+    };
+    simple.validateDates(Date.now(), dates.opensAt, dates.cutoffAt, dates.drawAt);
+    await confirmMessage(tr('gw.schedule.confirmDates', {
+      id: p.seasonId,
+      opening: formatWhen(dates.opensAt, tz),
+      cutoff: formatWhen(dates.cutoffAt, tz),
+      draw: formatWhen(dates.drawAt, tz),
+      reason: p.reason,
+    }));
+    if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
+    simple.rescheduleScheduled(d, p.seasonId, dates, p.reason, Date.now());
+    pushBanner();
+    return simpleView();
+  },
+  'giveaway.cancelScheduled': async (p: {
+    seasonId: number;
+    mode: DataEnvironment;
+    reason: string;
+  }) => {
+    if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
+    await confirmMessage(tr('gw.schedule.confirmCancel', { id: p.seasonId, reason: p.reason }));
+    if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
+    simple.cancelScheduled(db(), p.seasonId, p.reason, Date.now());
+    pushBanner();
+    return simpleView();
+  },
   'giveaway.banner': (p: {
     seasonId: number;
     template?: simple.SimpleRecord['template'];

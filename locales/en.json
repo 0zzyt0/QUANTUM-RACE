@@ -1383,6 +1383,17 @@
       "claimLate": "Their window has ended. If they answered in time, enter when they answered and how (in the note).",
       "answeredAt": "Answered on (if you record it later):",
       "answeredAtRequired": "Answered in time on:"
+    },
+    "schedule": {
+      "title": "Manage scheduled giveaway",
+      "help": "Dates can change before entries open. Time zone: {{tz}}. Committed draw dates cannot be changed.",
+      "reason": "Reason (required)",
+      "reschedule": "Reschedule giveaway",
+      "cancel": "Cancel scheduled giveaway",
+      "saved": "Giveaway rescheduled",
+      "cancelled": "Scheduled giveaway cancelled",
+      "confirmDates": "Reschedule giveaway #{{id}}?\\nOpening: {{opening}}\\nCutoff: {{cutoff}}\\nDraw: {{draw}}\\nReason: {{reason}}",
+      "confirmCancel": "Cancel scheduled giveaway #{{id}}? Reason: {{reason}}"
     }
   },
   "quiz": {
