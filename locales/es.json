@@ -203,7 +203,16 @@
       "tier2": "Sub T2",
       "tier3": "Sub T3"
     },
-    "adjust": "Ajustar",
+    "adjust": {
+      "title": "Administrar saldo",
+      "open": "Administrar a {{name}}",
+      "help": "El ajuste requiere confirmación y queda registrado en auditoría. El saldo mostrado es estimado.",
+      "kind": "Tipo de saldo",
+      "amount": "Cantidad (+ añadir / − retirar)",
+      "reason": "Motivo obligatorio",
+      "cancel": "Cancelar",
+      "submit": "Confirmar ajuste"
+    },
     "prev": "Anterior",
     "next": "Siguiente"
   },
