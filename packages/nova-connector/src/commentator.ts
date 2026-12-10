@@ -284,7 +284,8 @@ export class RaceCommentator {
   }
 
   private onEvent(m: EventMsg): void {
-    if (!this.settings.enabled || this.settings.muted || this.settings.volume === 0 || !this.client) return;
+    if (!this.settings.enabled || this.settings.muted || this.settings.volume === 0 || !this.client)
+      return;
     if (m.v !== 1 || typeof m.event?.id !== 'string') return;
     // QR-038 N2: only events of the CURRENT session and run, checked before the
     // id is marked as seen or the queue is touched (a late event from another
@@ -361,7 +362,14 @@ export class RaceCommentator {
 
   /** Send at most one line. Call it often (e.g. every 200 ms). */
   async tick(): Promise<void> {
-    if (this.sending || !this.client || !this.settings.enabled || this.settings.muted || this.settings.volume === 0) return;
+    if (
+      this.sending ||
+      !this.client ||
+      !this.settings.enabled ||
+      this.settings.muted ||
+      this.settings.volume === 0
+    )
+      return;
     const now = this.now();
     const before = this.queue.length;
     this.queue = this.queue.filter((i) => i.expiresAt > now && i.sessionId === this.session.id);
@@ -395,7 +403,12 @@ export class RaceCommentator {
           await client.silence();
           if (next.generation !== this.generation || epoch !== this.epoch) return;
         }
-        const outcome = await client.say({ id: next.id, kind: next.event, text: next.text, ...(this.settings.volume !== 100 ? { volume: this.settings.volume } : {}) });
+        const outcome = await client.say({
+          id: next.id,
+          kind: next.event,
+          text: next.text,
+          ...(this.settings.volume !== 100 ? { volume: this.settings.volume } : {}),
+        });
         this.after(outcome, next, epoch);
       });
     } finally {
