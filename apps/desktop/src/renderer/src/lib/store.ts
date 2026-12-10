@@ -16,6 +16,7 @@ export type Route =
   | 'backup';
 
 export type Motion = 'full' | 'reduced';
+export type Theme = 'dark' | 'light';
 
 interface Toast {
   id: number;
@@ -29,6 +30,7 @@ interface UiState {
   tabs: Partial<Record<Route, string>>;
   collapsed: boolean;
   motion: Motion;
+  theme: Theme;
   mode: 'production' | 'demo';
   version: string;
   refreshKey: number;
@@ -37,6 +39,7 @@ interface UiState {
   setTab(route: Route, tab: string): void;
   toggleCollapsed(): void;
   setMotion(m: Motion): void;
+  setTheme(theme: Theme): void;
   setMode(m: 'production' | 'demo'): void;
   setVersion(v: string): void;
   refresh(): void;
@@ -52,6 +55,14 @@ function savedMotion(): Motion {
   }
 }
 
+function savedTheme(): Theme {
+  try {
+    return localStorage.getItem('qr.theme') === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
 let toastId = 0;
 
 export const useUi = create<UiState>((set) => ({
@@ -59,6 +70,7 @@ export const useUi = create<UiState>((set) => ({
   tabs: {},
   collapsed: false,
   motion: savedMotion(),
+  theme: savedTheme(),
   mode: 'production',
   version: '',
   refreshKey: 0,
@@ -73,6 +85,14 @@ export const useUi = create<UiState>((set) => ({
       /* ignore */
     }
     set({ motion });
+  },
+  setTheme: (theme) => {
+    try {
+      localStorage.setItem('qr.theme', theme);
+    } catch {
+      /* ignore */
+    }
+    set({ theme });
   },
   setMode: (mode) => set({ mode }),
   setVersion: (version) => set({ version }),
