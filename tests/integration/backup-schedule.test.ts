@@ -6,6 +6,7 @@ import {
   createBackup,
   listScheduledBackups,
   pruneScheduledBackups,
+  pruneExpiredScheduledBackups,
   runDailyBackup,
 } from '@quantum-race/database';
 import { memoryDb, T0 } from '../helpers/db.js';
@@ -63,6 +64,28 @@ describe('QR-020 scheduled backup retention', () => {
       expect(await runDailyBackup(db, dir, 'demo', T0 + DAY)).toBe(true);
       expect(await runDailyBackup(db, dir, 'demo', T0)).toBe(true);
       expect(await runDailyBackup(db, dir, 'demo', T0 + 1)).toBe(false);
+    } finally {
+      opened.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('90-day scheduled retention', () => {
+  it('expires by elapsed days rather than count and retains a recent recovery point', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'qr-retention-days-'));
+    const { opened, db } = await memoryDb('demo');
+    try {
+      await runDailyBackup(db, dir, 'demo', T0);
+      await runDailyBackup(db, dir, 'demo', T0 + DAY);
+      await expect(pruneExpiredScheduledBackups(dir, 'demo', T0 + 92 * DAY)).rejects.toThrow();
+      expect(await listScheduledBackups(dir, 'demo')).toHaveLength(2);
+      await runDailyBackup(db, dir, 'demo', T0 + 90 * DAY);
+      expect(await pruneExpiredScheduledBackups(dir, 'demo', T0 + 90 * DAY)).toBe(1);
+      expect((await listScheduledBackups(dir, 'demo')).map((row) => row.createdAt)).toEqual([
+        T0 + 90 * DAY,
+        T0 + DAY,
+      ]);
     } finally {
       opened.close();
       await rm(dir, { recursive: true, force: true });
