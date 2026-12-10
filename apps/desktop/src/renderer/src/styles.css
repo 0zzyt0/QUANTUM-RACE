@@ -208,3 +208,57 @@ body {
 [data-motion='reduced'] .qr-scan {
   display: none;
 }
+
+/* Desktop-only appearance. OBS uses the unchanged shared theme. */
+:root {
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-void: #edf3f9;
+  --color-deck: #e3edf6;
+  --color-hull: #d7e5f1;
+  --color-cyan: #006d91;
+  --color-violet: #6440b5;
+  --color-ok: #006e4b;
+  --color-warn: #855100;
+  --color-crit: #b51c38;
+  --color-ink: #12263d;
+  --color-ink-dim: #3b536b;
+  --color-ink-faint: #52677e;
+}
+
+[data-theme='light'] .qr-backdrop {
+  background:
+    radial-gradient(1200px 600px at 85% -10%, rgb(100 64 181 / 0.1), transparent 60%),
+    radial-gradient(900px 500px at 10% 110%, rgb(0 109 145 / 0.1), transparent 60%),
+    linear-gradient(180deg, #edf3f9, #dce8f4);
+}
+
+[data-theme='light'] .qr-panel {
+  background: linear-gradient(180deg, #ffffffed, #f3f8fceb);
+  border-color: #b8cfdf;
+  box-shadow: 0 8px 24px -16px #416783;
+}
+
+[data-theme='light'] .qr-input {
+  background: #fff;
+  border-color: #a4bfd3;
+}
+
+[data-theme='light'] .qr-table td {
+  border-bottom-color: #d7e3ed;
+}
+
+[data-theme='light'] .qr-glow {
+  text-shadow: none;
+}
+
+[data-theme='light'] .qr-btn {
+  border-color: #8db4c9;
+}
+
+[data-theme='light'] .qr-btn-danger {
+  border-color: var(--color-crit);
+}
