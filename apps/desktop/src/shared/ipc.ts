@@ -135,7 +135,6 @@ export const ipcRequests = {
   'backup.exportViewer': z.object({ twitchUserId: z.string().regex(/^[0-9]{1,20}$/) }),
   'backup.maskViewer': z.object({ twitchUserId: z.string().regex(/^[0-9]{1,20}$/) }),
   'backup.schedule': z.object({ enabled: z.boolean() }),
-  'backup.retention': z.object({ keep: z.number().int().min(2).max(365).nullable() }),
   'backup.export': z.object({
     kind: z.enum(['viewers', 'balances', 'tickets']),
     format: z.enum(['csv', 'json']),
