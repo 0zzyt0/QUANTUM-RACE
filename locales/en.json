@@ -144,7 +144,24 @@
     "statsSubtitle": "Last month",
     "ticketsChart": "New tickets per day",
     "ticketsUnit": "tickets",
-    "ticketsChartNote": "New tickets: redemption, QUIZ!, Heads or Tails and positive corrections. Tickets moved between seasons are not counted and negative corrections are not subtracted. Days in {{tz}} time."
+    "ticketsChartNote": "New tickets: redemption, QUIZ!, Heads or Tails and positive corrections. Tickets moved between seasons are not counted and negative corrections are not subtracted. Days in {{tz}} time.",
+    "editLayout": "Edit layout",
+    "finishLayout": "Finish editing",
+    "resetLayout": "Reset layout",
+    "moveUp": "Move {{widget}} up",
+    "moveDown": "Move {{widget}} down",
+    "widgets": {
+      "statsSummary": "Summary statistics",
+      "banner": "Giveaway announcement",
+      "prize": "Prize and countdown",
+      "charts": "QP and ticket charts",
+      "topPilots": "Top pilots",
+      "health": "Service health",
+      "demo": "DEMO panel",
+      "latestSubs": "Latest subscriptions",
+      "latestGifts": "Latest gifts",
+      "latestQuiz": "Latest quiz results"
+    }
   },
   "demo": {
     "title": "Demo simulator",
