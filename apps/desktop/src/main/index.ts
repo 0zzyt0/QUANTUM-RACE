@@ -40,6 +40,7 @@ import {
   pruneScheduledBackups,
   exportReport,
   exportViewerData,
+  pseudonymizeDemoViewer,
   type ExportKind,
   type ExportFormat,
   getSetting,
@@ -577,6 +578,13 @@ const handlers: { [M in IpcMethod]: Handler } = {
       });
     });
     return { keep: p.keep };
+  },
+  'backup.maskViewer': async (p: { twitchUserId: string }) => {
+    assertDemo(db());
+    await confirmMessage(tr('backup.confirmMaskViewer', { id: p.twitchUserId }));
+    const alias = pseudonymizeDemoViewer(db(), p.twitchUserId, Date.now());
+    pushLeaderboard(true);
+    return { alias };
   },
   'backup.exportViewer': async (p: { twitchUserId: string }) => {
     const mode = current?.environment;
