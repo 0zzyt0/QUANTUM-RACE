@@ -37,7 +37,8 @@ import {
   inspectBackup,
   listScheduledBackups,
   runDailyBackup,
-  pruneScheduledBackups,
+  pruneExpiredScheduledBackups,
+  BACKUP_RETENTION_DAYS,
   exportReport,
   exportViewerData,
   pseudonymizeDemoViewer,
@@ -552,7 +553,8 @@ const handlers: { [M in IpcMethod]: Handler } = {
     if (!current) throw new DomainError('INVALID_ARGUMENT', 'Database not open');
     return {
       enabled: getSetting<boolean>(db(), 'backup_daily_enabled') === true,
-      keep: getSetting<number | null>(db(), 'backup_retention') ?? null,
+      retentionDays: BACKUP_RETENTION_DAYS,
+      mode: current.environment,
       rows: await listScheduledBackups(join(dataDir, 'backups', 'scheduled'), current.environment),
       error: backupErrors[current.environment] ?? null,
     };
@@ -561,23 +563,6 @@ const handlers: { [M in IpcMethod]: Handler } = {
     setSetting(db(), 'backup_daily_enabled', p.enabled, Date.now());
     if (p.enabled) void tickScheduledBackup();
     return { enabled: p.enabled };
-  },
-  'backup.retention': async (p: { keep: number | null }) => {
-    if (p.keep !== null) {
-      await confirmMessage(tr('backup.confirmRetention', { count: p.keep }));
-    }
-    const at = Date.now();
-    db().transaction((tx) => {
-      const t = tx as unknown as Db;
-      setSetting(t, 'backup_retention', p.keep, at);
-      writeAudit(t, {
-        action: 'backup.retention_changed',
-        actor: ADMIN,
-        payload: { keep: p.keep },
-        at,
-      });
-    });
-    return { keep: p.keep };
   },
   'backup.maskViewer': async (p: { twitchUserId: string }) => {
     assertDemo(db());
@@ -1257,11 +1242,9 @@ async function tickScheduledBackup(): Promise<void> {
       if (getSetting<boolean>(db(), 'backup_daily_enabled') !== true) return;
       try {
         const root = join(dataDir, 'backups', 'scheduled');
-        const created = await runDailyBackup(db(), root, mode, Date.now());
-        const keep = getSetting<number | null>(db(), 'backup_retention');
-        if (created && typeof keep === 'number') {
-          await pruneScheduledBackups(root, mode, keep);
-        }
+        const now = Date.now();
+        await runDailyBackup(db(), root, mode, now);
+        await pruneExpiredScheduledBackups(root, mode, now);
         delete backupErrors[mode];
       } catch {
         backupErrors[mode] = 'BACKUP_FAILED';
