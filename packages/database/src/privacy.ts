@@ -28,7 +28,10 @@ export function pseudonymizeDemoViewer(db: Db, twitchUserId: string, at: number)
       .prepare("SELECT 1 FROM quiz_live_sessions WHERE status IN ('lobby', 'running') LIMIT 1")
       .get();
     if (frozen || activeQuiz) {
-      throw new DomainError('INVALID_ARGUMENT', 'Historical draw or active quiz prevents rehearsal');
+      throw new DomainError(
+        'INVALID_ARGUMENT',
+        'Historical draw or active quiz prevents rehearsal',
+      );
     }
     const alias = 'private_' + randomBytes(8).toString('hex');
     tx.update(users)
