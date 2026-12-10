@@ -36,6 +36,9 @@ import {
 import { DEFAULT_BANNER_TEMPLATE, parseZonedLocal } from '@quantum-race/shared';
 import {
   autopilotStep,
+  cancelOrPostponeActive,
+  cancelScheduled,
+  rescheduleScheduled,
   bannerInput,
   latestSimpleSeasonId,
   openSimpleGiveaway,
@@ -254,6 +257,42 @@ describe('QR-043 prize image checks', () => {
     expect(reason(pngHeader(100_000, 10))).toBe('dimensions');
     expect(reason(pngHeader(8, 8))).toBe('dimensions');
     expect(reason(jpegHeader(800, 600).subarray(0, 12))).toBe('format'); // truncated
+  });
+});
+
+describe('QR-058 schedule management', () => {
+  it('reschedules an unpublished draft and cancels without a commitment', async () => {
+    const { db } = await memoryDb('demo');
+    const s = openSimpleGiveaway(db, vault, {
+      name: 'Scheduled',
+      prize: { name: 'Prize', description: '', value: '', instructions: '' },
+      opensAt: OPENS + 3_600_000,
+      cutoffAt: CUTOFF,
+      drawAt: DRAW,
+      template: DEFAULT_BANNER_TEMPLATE,
+      image: null,
+    }, OPENS);
+    const dates = { opensAt: OPENS + 7_200_000, cutoffAt: CUTOFF, drawAt: DRAW };
+    expect(rescheduleScheduled(db, s.id, dates, 'new date', OPENS + 1).opensAt).toBe(dates.opensAt);
+    expect(cancelScheduled(db, s.id, 'cancel draft', OPENS + 2).state).toBe('CANCELLED');
+    expect(getCommitment(db, s.id)).toBeNull();
+    expect(bannerInput(db, OPENS + 3)?.visible).toBe(false);
+  });
+
+  it('postpones a committed giveaway without changing its original commitment', async () => {
+    const { db } = await memoryDb('demo');
+    const s = open(db);
+    const c = getCommitment(db, s.id);
+    entries(db, s.id, [3, 1]);
+    const now = DURING;
+    const dates = { opensAt: now + 3_600_000, cutoffAt: CUTOFF, drawAt: DRAW };
+    const r = cancelOrPostponeActive(db, vault, s.id, 'postpone', dates, now);
+    expect(getSeason(db, s.id).state).toBe('CANCELLED');
+    expect(getCommitment(db, s.id)).toEqual(c);
+    expect(getSeason(db, r.replacementId!).state).toBe('DRAFT');
+    expect(getCommitment(db, r.replacementId!)).toBeNull();
+    await autopilotStep(deps(db, { t: dates.opensAt }));
+    expect(roster(db, r.replacementId!, dates.opensAt).totalDrawTickets).toBe('4');
   });
 });
 

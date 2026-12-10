@@ -1392,8 +1392,10 @@
       "cancel": "Anular sorteo programado",
       "saved": "Sorteo reprogramado",
       "cancelled": "Sorteo programado anulado",
-      "confirmDates": "¿Reprogramar el sorteo #{{id}}?\\nApertura: {{opening}}\\nCierre: {{cutoff}}\\nSorteo: {{draw}}\\nMotivo: {{reason}}",
-      "confirmCancel": "¿Anular el sorteo programado #{{id}}? Motivo: {{reason}}"
+      "confirmDates": "¿Reprogramar el sorteo #{{id}}? Si ya está abierto, se anula el compromiso, se conserva el historial y se crea otro sorteo con los tickets pendientes.\nApertura: {{opening}}\nCierre: {{cutoff}}\nSorteo: {{draw}}\nMotivo: {{reason}}",
+      "confirmCancel": "¿Anular el sorteo #{{id}}? Los tickets de un sorteo abierto se conservan para el siguiente. Motivo: {{reason}}",
+      "activeHelp": "Para aplazar un sorteo abierto se anula el compromiso anterior y se crea otro sorteo programado. Todos los tickets pasan al siguiente sorteo. Publica el registro de cancelación desde Historial. Zona horaria: {{tz}}.",
+      "cancelActive": "Anular sorteo y conservar tickets"
     }
   },
   "quiz": {

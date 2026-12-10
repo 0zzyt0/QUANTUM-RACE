@@ -40,6 +40,7 @@ import {
   MIN_CUTOFF_TO_BEACON_MS,
   type SeedVault,
   commitWithChatEvidence,
+  cancelDraw,
   committedRules,
   getChatPublications,
   listCancellations,
@@ -316,6 +317,64 @@ export function cancelScheduled(db: Db, seasonId: number, reason: string, now: n
     const cancelled = cancelSeason(db, seasonId, OWNER, checkLength('reason', reason, 3, 500), now);
     updateBanner(db, seasonId, { visible: false }, now);
     return cancelled;
+  })();
+}
+
+/** A published commitment is cancelled, never edited. Replacement waits as a new draft. */
+export function cancelOrPostponeActive(
+  db: Db,
+  vault: SeedVault,
+  seasonId: number,
+  reason: string,
+  dates: { opensAt: number; cutoffAt: number; drawAt: number } | null,
+  now: number,
+) {
+  return db.$client.transaction(() => {
+    const s = getSeason(db, seasonId);
+    const rec = getSimple(db, seasonId);
+    if (!rec || !getCommitment(db, seasonId) || !['OPEN', 'ENTRIES_LOCKED', 'DRAW_COMMITTED'].includes(s.state)) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'no cancellable active giveaway');
+    }
+    const note = checkLength('reason', reason, 3, 500);
+    if (dates) {
+      if (dates.opensAt <= now + 60_000 || dates.opensAt <= s.opensAt) {
+        throw new DomainError('INVALID_DATE', 'replacement opening must be in the future');
+      }
+      validateDates(now, dates.opensAt, dates.cutoffAt, dates.drawAt);
+    }
+    const cancellation = cancelDraw(db, vault, {
+      seasonId,
+      reason: 'operator',
+      note,
+      actor: OWNER,
+      at: now,
+    });
+    updateBanner(db, seasonId, { visible: false }, now);
+    if (!dates) return { cancellation, replacementId: null };
+    if (busyGiveaway(db)) throw new DomainError('GIVEAWAY_RUNNING', 'another giveaway is running');
+    const replacement = createSeason(db, {
+      name: s.name,
+      prizeSummary: s.prizeSummary ?? undefined,
+      rulesText: s.rulesText ?? undefined,
+      opensAt: dates.opensAt,
+      closesAt: dates.cutoffAt,
+      drawAt: dates.drawAt,
+      timezone: s.timezone,
+      actor: OWNER,
+      at: now,
+    });
+    setSetting(db, key(replacement.id), {
+      ...rec, openedAt: now, shownAt: now, bannerVisible: true,
+    }, now);
+    writeAudit(db, {
+      action: 'giveaway.postponed',
+      actor: OWNER,
+      targetType: 'season',
+      targetId: String(seasonId),
+      payload: { replacementId: replacement.id, dates, reason: note },
+      at: now,
+    });
+    return { cancellation, replacementId: replacement.id };
   })();
 }
 
@@ -616,7 +675,7 @@ export function bannerInput(db: Db, now: number): BannerInput | null {
     instructions: '',
   };
   return {
-    visible: bannerSchedule(r, now).showing,
+    visible: s.state !== 'CANCELLED' && bannerSchedule(r, now).showing,
     mode: getEnvironment(db),
     phase: phaseOf(s.state),
     name: r.template.headline || s.name,

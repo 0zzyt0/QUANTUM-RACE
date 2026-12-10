@@ -24,9 +24,10 @@ function local(at: number | null, timezone: string): string {
 export function ScheduleControls({ dto }: { dto: SimpleGiveawayDto }) {
   const { t } = useTranslation();
   const act = useAction();
-  const [openingLocal, setOpening] = useState(local(dto.opensAt, dto.timezone));
-  const [cutoffLocal, setCutoff] = useState(local(dto.cutoffAt, dto.timezone));
-  const [drawLocal, setDraw] = useState(local(dto.drawAt, dto.timezone));
+  const scheduled = dto.phase === 'scheduled';
+  const [openingLocal, setOpening] = useState(scheduled ? local(dto.opensAt, dto.timezone) : dto.suggest.openingLocal);
+  const [cutoffLocal, setCutoff] = useState(scheduled ? local(dto.cutoffAt, dto.timezone) : dto.suggest.cutoffLocal);
+  const [drawLocal, setDraw] = useState(scheduled ? local(dto.drawAt, dto.timezone) : dto.suggest.drawLocal);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const run = async (cancel: boolean) => {
@@ -45,7 +46,7 @@ export function ScheduleControls({ dto }: { dto: SimpleGiveawayDto }) {
   };
   return (
     <Panel title={t('gw.schedule.title')}>
-      <p className="text-ink-dim">{t('gw.schedule.help', { tz: dto.timezone })}</p>
+      <p className="text-ink-dim">{t(scheduled ? 'gw.schedule.help' : 'gw.schedule.activeHelp', { tz: dto.timezone })}</p>
       <fieldset disabled={busy} className="mt-3 grid gap-3">
         <div className="grid gap-3 md:grid-cols-3">
           {(
@@ -88,7 +89,7 @@ export function ScheduleControls({ dto }: { dto: SimpleGiveawayDto }) {
             disabled={reason.trim().length < 3}
             onClick={() => void run(true)}
           >
-            {t('gw.schedule.cancel')}
+            {t(scheduled ? 'gw.schedule.cancel' : 'gw.schedule.cancelActive')}
           </button>
         </div>
       </fieldset>

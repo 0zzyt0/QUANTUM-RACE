@@ -5,6 +5,7 @@ import {
   OutboundQueue,
   buildAliasIndex,
   parseCommand,
+  validateCommandAliases,
 } from '@quantum-race/chat-commands';
 import { chatText } from '@quantum-race/twitch-sdk';
 
@@ -32,6 +33,14 @@ describe('QR-012 chat command parsing', () => {
   it('refuses duplicated or invalid aliases', () => {
     expect(() => buildAliasIndex({ ...DEFAULT_ALIASES, qp: ['qp', 'tickets'] })).toThrow(/twice/);
     expect(() => buildAliasIndex({ ...DEFAULT_ALIASES, qp: ['q p'] })).toThrow(/invalid/);
+  });
+
+  it('validates custom aliases and reserves quiz answers', () => {
+    const custom = validateCommandAliases({ ...DEFAULT_ALIASES, qp: ['!SALDO'] });
+    expect(parseCommand('!saldo', buildAliasIndex(custom))?.command).toBe('qp');
+    expect(parseCommand('!qp', buildAliasIndex(custom))).toBeNull();
+    expect(() => validateCommandAliases({ ...DEFAULT_ALIASES, qp: ['a'] })).toThrow();
+    expect(() => validateCommandAliases({ ...DEFAULT_ALIASES, qp: ['tickets'] })).toThrow();
   });
 
   it('cooldowns: per viewer for personal commands, shared for public ones, none for votes', () => {

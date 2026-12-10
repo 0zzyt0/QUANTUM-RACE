@@ -65,7 +65,7 @@ import {
   type OpenedDatabase,
 } from '@quantum-race/database';
 import { upsertViewer } from '@quantum-race/quantum-economy';
-import { getOpenSeason } from '@quantum-race/ticket-engine';
+import { getOpenSeason, getSeason } from '@quantum-race/ticket-engine';
 
 /** Actor recorded for owner actions taken from the panel. */
 const ADMIN = 'owner';
@@ -1023,7 +1023,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
   }) => {
     if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
     const d = db();
-    const tz = simpleView().timezone;
+    const tz = getSeason(d, p.seasonId).timezone;
     const dates = {
       opensAt: parseLocal(p.openingLocal, 'opening', tz),
       cutoffAt: parseLocal(p.cutoffLocal, 'cutoff', tz),
@@ -1040,7 +1040,12 @@ const handlers: { [M in IpcMethod]: Handler } = {
       }),
     );
     if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
-    simple.rescheduleScheduled(d, p.seasonId, dates, p.reason, Date.now());
+    const at = Date.now();
+    if (getSeason(d, p.seasonId).state === 'DRAFT') {
+      simple.rescheduleScheduled(d, p.seasonId, dates, p.reason, at);
+    } else {
+      simple.cancelOrPostponeActive(d, vault, p.seasonId, p.reason, dates, at);
+    }
     pushBanner();
     return simpleView();
   },
@@ -1052,7 +1057,13 @@ const handlers: { [M in IpcMethod]: Handler } = {
     if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
     await confirmMessage(tr('gw.schedule.confirmCancel', { id: p.seasonId, reason: p.reason }));
     if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
-    simple.cancelScheduled(db(), p.seasonId, p.reason, Date.now());
+    const d = db();
+    const at = Date.now();
+    if (getSeason(d, p.seasonId).state === 'DRAFT') {
+      simple.cancelScheduled(d, p.seasonId, p.reason, at);
+    } else {
+      simple.cancelOrPostponeActive(d, vault, p.seasonId, p.reason, null, at);
+    }
     pushBanner();
     return simpleView();
   },
@@ -1648,8 +1659,8 @@ function simpleView(): SimpleGiveawayDto {
   return {
     now,
     mode: current!.environment,
-    timezone: tz,
-    suggest: suggestDates(now, tz),
+    timezone: season?.timezone ?? tz,
+    suggest: suggestDates(now, season?.timezone ?? tz),
     seasonId: id,
     phase,
     name: season?.name ?? null,

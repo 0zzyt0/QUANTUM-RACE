@@ -20,7 +20,7 @@ import {
   Ticket,
   Users,
 } from 'lucide-react';
-import { DEFAULT_BANNER_TEMPLATE, type BannerTemplate } from '@quantum-race/shared';
+import { bannerTemplateSchema, DEFAULT_BANNER_TEMPLATE, type BannerTemplate } from '@quantum-race/shared';
 import { formatCountdown } from '@quantum-race/ui';
 import { Panel } from '../../components/Panel';
 import { api, ApiError } from '../../lib/api';
@@ -44,7 +44,25 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
   const phase = dto.phase!;
   const imageUrl = useImage(dto.image?.id);
   const logoUrl = useImage(dto.logo?.id);
-  const [edit, setEdit] = useState<BannerTemplate | null>(null);
+  const draftKey = 'qr.banner.draft.v1.' + dto.mode + '.' + seasonId + '.' + dto.opensAt;
+  const [edit, setEditState] = useState<BannerTemplate | null>(() => {
+    try {
+      const raw = localStorage.getItem(draftKey);
+      return raw ? bannerTemplateSchema.parse(JSON.parse(raw)) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [savingBanner, setSavingBanner] = useState(false);
+  const setEdit = (next: BannerTemplate | null) => {
+    setEditState(next);
+    try {
+      if (next) localStorage.setItem(draftKey, JSON.stringify(next));
+      else localStorage.removeItem(draftKey);
+    } catch {
+      // The in-memory editor remains usable if local storage is unavailable.
+    }
+  };
   const [mode, setMode] = useState<PreviewMode>('overlay');
   const [hideBanner, setHideBanner] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -254,7 +272,9 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
         </Panel>
       )}
 
-      {phase === 'scheduled' && <ScheduleControls key={seasonId} dto={dto} />}
+      {['scheduled', 'open', 'closed', 'ready'].includes(phase) && !dto.launching && (
+        <ScheduleControls key={seasonId} dto={dto} />
+      )}
 
       {/* ---------------------------------------------------------- podium */}
       {phase === 'drawn' && (
@@ -394,20 +414,29 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
           </button>
         ) : (
           <div className="mt-4">
-            <BannerEditor value={edit} onChange={setEdit} />
+            <fieldset disabled={savingBanner}>
+              <BannerEditor value={edit} onChange={setEdit} />
+            </fieldset>
             <div className="mt-3 flex gap-2">
               <button
                 type="button"
                 className="qr-btn qr-btn-violet"
-                onClick={() =>
-                  void act('giveaway.banner', { seasonId, template: edit }, () =>
-                    t('gw.banner.saved'),
-                  ).then((r) => r && setEdit(null))
+                disabled={savingBanner}
+                onClick={async () => {
+                  setSavingBanner(true);
+                  try {
+                    const r = await act<SimpleGiveawayDto>(
+                      'giveaway.banner', { seasonId, template: edit }, () => t('gw.banner.saved'),
+                    );
+                    if (r?.seasonId === seasonId && r.mode === dto.mode) setEdit(null);
+                  } finally {
+                    setSavingBanner(false);
+                  }
                 }
               >
                 {t('gw.banner.save')}
               </button>
-              <button type="button" className="qr-btn" onClick={() => setEdit(null)}>
+              <button type="button" className="qr-btn" disabled={savingBanner} onClick={() => setEdit(null)}>
                 {t('gw.banner.cancel')}
               </button>
             </div>
@@ -435,7 +464,7 @@ function Stat({
       <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.12em] text-ink-faint">
         <Icon size={12} /> {label}
       </div>
-      <div className={`mt-0.5 truncate text-[13px] ${tone === 'ok' ? 'text-ok' : 'text-ink'}`}>
+      <div className={`mt-0.5 break-words text-[13px] ${tone === 'ok' ? 'text-ok' : 'text-ink'}`}>
         {value}
       </div>
     </div>

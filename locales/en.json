@@ -1392,8 +1392,10 @@
       "cancel": "Cancel scheduled giveaway",
       "saved": "Giveaway rescheduled",
       "cancelled": "Scheduled giveaway cancelled",
-      "confirmDates": "Reschedule giveaway #{{id}}?\\nOpening: {{opening}}\\nCutoff: {{cutoff}}\\nDraw: {{draw}}\\nReason: {{reason}}",
-      "confirmCancel": "Cancel scheduled giveaway #{{id}}? Reason: {{reason}}"
+      "confirmDates": "Reschedule giveaway #{{id}}? If active, cancel its commitment, preserve the history and create a replacement with carried tickets.\nOpening: {{opening}}\nCutoff: {{cutoff}}\nDraw: {{draw}}\nReason: {{reason}}",
+      "confirmCancel": "Cancel giveaway #{{id}}? Active giveaway tickets carry forward. Reason: {{reason}}",
+      "activeHelp": "Postponing an active giveaway cancels its commitment and creates a new scheduled giveaway. All tickets carry forward. Publish the cancellation record from History. Time zone: {{tz}}.",
+      "cancelActive": "Cancel giveaway and preserve tickets"
     }
   },
   "quiz": {

@@ -4,7 +4,7 @@
  * three look the same. Presentation only: every value comes from the sanitized
  * public state; the template only changes the look.
  */
-import type { CSSProperties, ReactNode } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BannerPhase, BannerTemplate } from '@quantum-race/shared';
 
@@ -74,6 +74,31 @@ const KEYFRAMES = `
 export function GiveawayBanner(p: GiveawayBannerProps) {
   const { t, i18n } = useTranslation();
   const tpl = p.template;
+  const textBox = useRef<HTMLDivElement>(null);
+  const contentBox = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const outer = textBox.current;
+    const inner = contentBox.current;
+    if (!outer || !inner) return;
+    let active = true;
+    const fit = () => {
+      if (!active) return;
+      inner.style.zoom = '1';
+      const available = outer.clientHeight;
+      if (available <= 0) return;
+      // Chromium (OBS and Electron): zoom changes layout as well as paint.
+      // Re-measure after each step because line wrapping also changes.
+      for (let scale = 1; scale >= 0.1; scale -= 0.05) {
+        inner.style.zoom = String(scale);
+        if (inner.offsetHeight * scale <= available + 1 && inner.scrollWidth <= inner.clientWidth + 1) break;
+      }
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(outer);
+    void document.fonts.ready.then(fit);
+    return () => { active = false; observer.disconnect(); };
+  }, [p, tpl]);
   const poster = p.variant === 'poster';
   const compact = tpl.layout === 'compact' && !poster;
   const font = bannerFontStack(tpl);
@@ -271,21 +296,24 @@ export function GiveawayBanner(p: GiveawayBannerProps) {
         )}
         {!bgImage && (tpl.imageSide === 'left' || tpl.imageSide === 'top') && img(sideBox)}
         <div
+          ref={textBox}
           style={{
             position: 'relative',
             zIndex: 4,
             flex: 1,
             minWidth: 0,
+            minHeight: 0,
+            overflow: 'hidden',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: justify,
-            gap: compact ? 4 : 16,
             textAlign,
-            alignItems: crossAlign,
+            alignItems: 'stretch',
             // Leave room for the QUANTUM PLAY mark in the corner.
             paddingBottom: tpl.showBranding && !compact ? 26 : 0,
           }}
         >
+          <div ref={contentBox} style={{ display: 'flex', flexDirection: 'column', flexShrink: 0, gap: compact ? 4 : 16, alignItems: crossAlign, overflowWrap: 'anywhere', minWidth: 0 }}>
           <div
             style={{
               fontSize: Math.round(small * 0.62),
@@ -339,10 +367,7 @@ export function GiveawayBanner(p: GiveawayBannerProps) {
                 opacity: 0.88,
                 overflowWrap: 'anywhere',
                 maxWidth: '100%',
-                display: '-webkit-box',
-                WebkitLineClamp: poster ? 4 : 2,
-                WebkitBoxOrient: 'vertical',
-                overflow: 'hidden',
+                whiteSpace: 'pre-wrap',
               }}
             >
               {p.description}
@@ -375,6 +400,7 @@ export function GiveawayBanner(p: GiveawayBannerProps) {
           {!compact && tpl.showInstructions && p.phase === 'open' && (
             <div style={{ fontSize: Math.round(small * 0.6), opacity: 0.75 }}>{instructions}</div>
           )}
+          </div>
         </div>
         {!bgImage && tpl.imageSide === 'right' && img(sideBox)}
         {tpl.showLogo && p.logoSrc && (
