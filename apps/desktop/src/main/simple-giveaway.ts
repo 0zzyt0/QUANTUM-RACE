@@ -52,7 +52,12 @@ import {
   recordChatPublication,
   roundReleaseUnixMs,
 } from '@quantum-race/giveaway-engine';
-import { cancelSeason, createSeason, getSeason, openSeasonWithCarryOver } from '@quantum-race/ticket-engine';
+import {
+  cancelSeason,
+  createSeason,
+  getSeason,
+  openSeasonWithCarryOver,
+} from '@quantum-race/ticket-engine';
 import type { BannerInput } from '@quantum-race/overlay-server';
 import type { PublishResult } from './chatbot.js';
 
@@ -303,7 +308,10 @@ export function cancelScheduled(db: Db, seasonId: number, reason: string, now: n
   return db.$client.transaction(() => {
     const s = getSeason(db, seasonId);
     if (!getSimple(db, seasonId) || s.state !== 'DRAFT' || getCommitment(db, seasonId)) {
-      throw new DomainError('INVALID_STATE_TRANSITION', 'only scheduled drafts can be cancelled here');
+      throw new DomainError(
+        'INVALID_STATE_TRANSITION',
+        'only scheduled drafts can be cancelled here',
+      );
     }
     const cancelled = cancelSeason(db, seasonId, OWNER, checkLength('reason', reason, 3, 500), now);
     updateBanner(db, seasonId, { visible: false }, now);

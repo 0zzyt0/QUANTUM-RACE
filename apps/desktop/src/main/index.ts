@@ -1030,13 +1030,15 @@ const handlers: { [M in IpcMethod]: Handler } = {
       drawAt: parseLocal(p.drawLocal, 'draw', tz),
     };
     simple.validateDates(Date.now(), dates.opensAt, dates.cutoffAt, dates.drawAt);
-    await confirmMessage(tr('gw.schedule.confirmDates', {
-      id: p.seasonId,
-      opening: formatWhen(dates.opensAt, tz),
-      cutoff: formatWhen(dates.cutoffAt, tz),
-      draw: formatWhen(dates.drawAt, tz),
-      reason: p.reason,
-    }));
+    await confirmMessage(
+      tr('gw.schedule.confirmDates', {
+        id: p.seasonId,
+        opening: formatWhen(dates.opensAt, tz),
+        cutoff: formatWhen(dates.cutoffAt, tz),
+        draw: formatWhen(dates.drawAt, tz),
+        reason: p.reason,
+      }),
+    );
     if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
     simple.rescheduleScheduled(d, p.seasonId, dates, p.reason, Date.now());
     pushBanner();
