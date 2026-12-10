@@ -21,6 +21,7 @@ export function BackupAudit() {
   const mode = useUi((s) => s.mode);
   const [busy, setBusy] = useState(false);
   const [viewerId, setViewerId] = useState('');
+  const [maskedAlias, setMaskedAlias] = useState('');
   const [kind, setKind] = useState<'viewers' | 'balances' | 'tickets'>('viewers');
   const [format, setFormat] = useState<'csv' | 'json'>('csv');
   const { data: history, reload } = useApi<{
@@ -226,6 +227,10 @@ export function BackupAudit() {
               </button>
             </div>
           </div>
+          <p className="text-[12px] text-ink-dim">{t('backup.maskHelp')}</p>
+          {mode === 'demo' && maskedAlias && (
+            <p className="text-[12px] text-ink-dim">{t('backup.maskedAlias')}: {maskedAlias}</p>
+          )}
           {busy && <p className="mt-3 text-ink-dim">{t('backup.busy')}</p>}
           {info && (
             <div className="mt-4 grid gap-2 text-[13px] text-ink-dim">
