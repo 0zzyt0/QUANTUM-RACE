@@ -144,7 +144,24 @@
     "statsSubtitle": "Último mes",
     "ticketsChart": "Tickets nuevos por día",
     "ticketsUnit": "tickets",
-    "ticketsChartNote": "Tickets nuevos: canje, QUIZ!, Cara o Cruz y correcciones a favor. No cuenta los tickets que pasan de una temporada a otra ni resta las correcciones en contra. Días en hora de {{tz}}."
+    "ticketsChartNote": "Tickets nuevos: canje, QUIZ!, Cara o Cruz y correcciones a favor. No cuenta los tickets que pasan de una temporada a otra ni resta las correcciones en contra. Días en hora de {{tz}}.",
+    "editLayout": "Editar distribución",
+    "finishLayout": "Finalizar edición",
+    "resetLayout": "Restablecer distribución",
+    "moveUp": "Subir {{widget}}",
+    "moveDown": "Bajar {{widget}}",
+    "widgets": {
+      "statsSummary": "Estadísticas generales",
+      "banner": "Anuncio del sorteo",
+      "prize": "Premio y cuenta atrás",
+      "charts": "Gráficas de QP y Tickets",
+      "topPilots": "Clasificación de pilotos",
+      "health": "Estado de los servicios",
+      "demo": "Panel DEMO",
+      "latestSubs": "Últimas suscripciones",
+      "latestGifts": "Últimos regalos",
+      "latestQuiz": "Últimos resultados del QUIZ"
+    }
   },
   "demo": {
     "title": "Simulador de demo",
