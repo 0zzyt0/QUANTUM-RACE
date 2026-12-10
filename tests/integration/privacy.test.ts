@@ -45,6 +45,21 @@ describe('QR-020 viewer privacy', () => {
     }
   });
 
+  it('rejects invalid identifiers and leaves the database unchanged', async () => {
+    const { opened, db } = await memoryDb('demo');
+    try {
+      const first = viewer(db, 1);
+      for (const id of ['', 'not-a-number', '1'.repeat(21), '999999']) {
+        expect(() => pseudonymizeDemoViewer(db, id, T0 + 1)).toThrow();
+        expect(() => exportViewerData(db, id)).toThrow();
+      }
+      expect(JSON.parse(exportViewerData(db, first.twitchUserId)).viewer.login).toBe('pilot1');
+      expect(verifyAuditChain(db).ok).toBe(true);
+    } finally {
+      opened.close();
+    }
+  });
+
   it('refuses production masking without changing the viewer', async () => {
     const { opened, db } = await memoryDb('production');
     try {
