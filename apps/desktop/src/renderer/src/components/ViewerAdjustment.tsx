@@ -7,9 +7,11 @@ import { num } from '../lib/format';
 
 export function ViewerAdjustment({
   viewer,
+  seasonId,
   onClose,
 }: {
   viewer: ViewerRow;
+  seasonId: number | null;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -29,6 +31,7 @@ export function ViewerAdjustment({
   const balance =
     kind === 'giveaway' ? viewer.giveawayQp : kind === 'loyalty' ? viewer.loyaltyQp : viewer.tickets;
   const valid =
+    (kind !== 'tickets' || seasonId !== null) &&
     /^-?\d+$/.test(amount) &&
     Number.isSafeInteger(delta) &&
     delta !== 0 &&
@@ -53,9 +56,15 @@ export function ViewerAdjustment({
           if (!valid || busy) return;
           setBusy(true);
           try {
-            const payload = { userId: viewer.id, amount: delta, reason: reason.trim() };
+            const payload = {
+              userId: viewer.id,
+              twitchUserId: viewer.twitchUserId,
+              mode,
+              amount: delta,
+              reason: reason.trim(),
+            };
             const result = await (kind === 'tickets'
-              ? act('tickets.adjust', payload)
+              ? act('tickets.adjust', { ...payload, seasonId: seasonId! })
               : act('qp.adjust', { ...payload, kind }));
             if (result !== null) onClose();
           } finally {
@@ -78,7 +87,7 @@ export function ViewerAdjustment({
             >
               <option value="giveaway">{t('viewers.col.giveawayQp')}</option>
               <option value="loyalty">{t('viewers.col.loyaltyQp')}</option>
-              <option value="tickets">{t('viewers.col.tickets')}</option>
+              <option value="tickets" disabled={seasonId === null}>{t('viewers.col.tickets')}</option>
             </select>
           </label>
           <label className="text-xs text-ink-dim">
