@@ -10,7 +10,7 @@ import type { EconomyConfig } from '@quantum-race/shared/config';
 export function Settings() {
   const { t, i18n } = useTranslation();
   const act = useAction();
-  const { motion, setMotion, mode, setMode } = useUi();
+  const { motion, setMotion, theme, setTheme, mode, setMode } = useUi();
   const { data: cfg } = useApi<EconomyConfig>('config.get');
   const [draft, setDraft] = useState<EconomyConfig | null>(null);
 
@@ -43,6 +43,17 @@ export function Settings() {
                 {l === 'es' ? 'Español' : 'English'}
               </option>
             ))}
+          </select>
+        </label>
+        <label className="mt-4 block text-[12px] text-ink-dim">
+          {t('settings.theme')}
+          <select
+            className="qr-input mt-1"
+            value={theme}
+            onChange={(e) => setTheme(e.target.value === 'light' ? 'light' : 'dark')}
+          >
+            <option value="dark">{t('settings.themeDark')}</option>
+            <option value="light">{t('settings.themeLight')}</option>
           </select>
         </label>
         <label className="mt-4 block text-[12px] text-ink-dim">
