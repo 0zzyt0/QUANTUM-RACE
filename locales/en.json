@@ -863,7 +863,13 @@
       "notifications": "Accepted notifications",
       "ignored": "Ignored frames",
       "protocolErrors": "Protocol errors",
-      "gaps": "Connection gaps"
+      "gaps": "Connection gaps",
+      "ownMessages": "Bot's own messages (ignored)",
+      "noContext": "Messages without valid context",
+      "unknownCommands": "Unknown commands",
+      "ordinaryMessages": "Ordinary messages",
+      "cooldowns": "Rate-limited commands",
+      "quizAnswers": "Quiz answers received"
     }
   },
   "earning": {

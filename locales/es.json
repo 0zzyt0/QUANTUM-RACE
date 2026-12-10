@@ -863,7 +863,13 @@
       "notifications": "Notificaciones aceptadas",
       "ignored": "Tramas ignoradas",
       "protocolErrors": "Errores de protocolo",
-      "gaps": "Interrupciones de conexión"
+      "gaps": "Interrupciones de conexión",
+      "ownMessages": "Mensajes de la propia cuenta BOT (ignorados)",
+      "noContext": "Mensajes sin contexto válido",
+      "unknownCommands": "Comandos desconocidos",
+      "ordinaryMessages": "Mensajes sin comando",
+      "cooldowns": "Comandos limitados por frecuencia",
+      "quizAnswers": "Respuestas de quiz recibidas"
     }
   },
   "earning": {

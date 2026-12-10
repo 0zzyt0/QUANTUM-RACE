@@ -55,6 +55,12 @@ export type PublishResult =
 
 export interface ChatBotStats {
   received: number;
+  ownMessages: number;
+  noContext: number;
+  unknownCommands: number;
+  ordinaryMessages: number;
+  cooldowns: number;
+  quizAnswers: number;
   commands: number;
   replies: number;
   dropped: number;
@@ -76,6 +82,12 @@ export class ChatBot {
   private sending = false;
   private stat: ChatBotStats = {
     received: 0,
+    ownMessages: 0,
+    noContext: 0,
+    unknownCommands: 0,
+    ordinaryMessages: 0,
+    cooldowns: 0,
+    quizAnswers: 0,
     commands: 0,
     replies: 0,
     dropped: 0,
@@ -109,12 +121,20 @@ export class ChatBot {
     this.stat.received++;
     const ctx = this.deps.context();
     const scope = this.deps.scope();
-    if (!ctx || !scope || e.userId === ctx.userId) return; // never react to itself
+    if (!ctx || !scope || !stillCurrent()) {
+      this.stat.noContext++;
+      return;
+    }
+    if (e.userId === ctx.userId) {
+      this.stat.ownMessages++;
+      return; // never react to itself
+    }
     const command: ParsedCommand | null = parseCommand(e.text);
     if (!command) {
       // QR-027: `A`–`D` / `!a`–`!d` answer the open quiz question (silent).
       const label = parseQuizAnswer(e.text);
       if (label && this.deps.quizAnswer) {
+        this.stat.quizAnswers++;
         await this.deps.quizAnswer(
           {
             messageId: e.chatId,
@@ -125,10 +145,17 @@ export class ChatBot {
           },
           () => stillCurrent() && this.deps.scope() === scope,
         );
+      } else if (e.text.trimStart().startsWith('!')) {
+        this.stat.unknownCommands++;
+      } else {
+        this.stat.ordinaryMessages++;
       }
       return;
     }
-    if (!this.cooldowns.allow(e.userId, command.command)) return;
+    if (!this.cooldowns.allow(e.userId, command.command)) {
+      this.stat.cooldowns++;
+      return;
+    }
     this.stat.commands++;
     const reply = await this.deps
       .handle(

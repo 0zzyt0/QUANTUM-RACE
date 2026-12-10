@@ -92,6 +92,12 @@ export interface TwitchEventsDto {
   /** Session-only counters; no chat text, user IDs or secrets. */
   chatDiagnostics?: {
     received: number;
+    ownMessages?: number;
+    noContext?: number;
+    unknownCommands?: number;
+    ordinaryMessages?: number;
+    cooldowns?: number;
+    quizAnswers?: number;
     commands: number;
     replies: number;
     dropped: number;
