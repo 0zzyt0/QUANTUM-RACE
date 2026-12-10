@@ -203,7 +203,16 @@
       "tier2": "Sub T2",
       "tier3": "Sub T3"
     },
-    "adjust": "Adjust",
+    "adjust": {
+      "title": "Manage balance",
+      "open": "Manage {{name}}",
+      "help": "Adjustments require confirmation and are audited. Displayed balance is an estimate.",
+      "kind": "Balance type",
+      "amount": "Amount (+ add / − remove)",
+      "reason": "Required reason",
+      "cancel": "Cancel",
+      "submit": "Confirm adjustment"
+    },
     "prev": "Previous",
     "next": "Next"
   },
