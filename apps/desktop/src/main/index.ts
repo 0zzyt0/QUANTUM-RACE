@@ -1711,7 +1711,12 @@ async function exportBannerPng(variant: 'overlay' | 'poster'): Promise<{ saved: 
 
 async function dispatch(m: IpcMethod, payload: unknown): Promise<unknown> {
   const input = ipcRequests[m].parse(payload ?? {}) as Record<string, unknown>;
-  if (SENSITIVE_METHODS.has(m)) {
+  if (m === 'qp.adjust' || m === 'tickets.adjust') {
+    const context = input as unknown as Parameters<typeof svc.assertAdjustmentContext>[1];
+    svc.assertAdjustmentContext(db(), context, m === 'tickets.adjust');
+    await confirmInMain(m, input);
+    svc.assertAdjustmentContext(db(), context, m === 'tickets.adjust');
+  } else if (SENSITIVE_METHODS.has(m)) {
     await confirmInMain(m, input);
   }
   if (PLANNED_CONFIRMATION.has(m)) {
