@@ -29,7 +29,11 @@ export function ViewerAdjustment({
   }, []);
   const delta = Number(amount);
   const balance =
-    kind === 'giveaway' ? viewer.giveawayQp : kind === 'loyalty' ? viewer.loyaltyQp : viewer.tickets;
+    kind === 'giveaway'
+      ? viewer.giveawayQp
+      : kind === 'loyalty'
+        ? viewer.loyaltyQp
+        : viewer.tickets;
   const valid =
     (kind !== 'tickets' || seasonId !== null) &&
     /^-?\d+$/.test(amount) &&
@@ -73,7 +77,9 @@ export function ViewerAdjustment({
         }}
       >
         <h2 className="qr-title text-cyan">{t('viewers.adjust.title')}</h2>
-        <p className="text-sm">{viewer.displayName} · @{viewer.login}</p>
+        <p className="text-sm">
+          {viewer.displayName} · @{viewer.login}
+        </p>
         <p className="text-xs text-warn">
           {t(`status.mode.${mode}`)} · {t('viewers.adjust.help')}
         </p>
@@ -87,7 +93,9 @@ export function ViewerAdjustment({
             >
               <option value="giveaway">{t('viewers.col.giveawayQp')}</option>
               <option value="loyalty">{t('viewers.col.loyaltyQp')}</option>
-              <option value="tickets" disabled={seasonId === null}>{t('viewers.col.tickets')}</option>
+              <option value="tickets" disabled={seasonId === null}>
+                {t('viewers.col.tickets')}
+              </option>
             </select>
           </label>
           <label className="text-xs text-ink-dim">
