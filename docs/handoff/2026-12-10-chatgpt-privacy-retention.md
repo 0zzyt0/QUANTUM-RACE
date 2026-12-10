@@ -21,3 +21,12 @@ Pseudonymisation is reversible through retained identifiers and historical recor
 - Test referential integrity, ledger reconciliation, draw verification and prevention of accidental re-identification.
 - Keep production erasure disabled until the policy and implementation are reviewed.
 - No official draw activation or release authorization inferred from functional acceptance.
+
+## Owner decisions — 2026-12-10
+
+- Returning viewers start from zero, without restoring prior QP or tickets.
+- A pending prize must be settled or explicitly declined before erasure. Winner declines → second candidate; second declines → third; third declines → retain prize for a later draw.
+- Ordinary backup retention: 90 days (age-based, not merely 90 files). Restore must not resurrect previously erased personal data. Existing manual copies need separate inventory and review.
+- Requests arrive privately to the owner; identity verification, approval and execution are manual administrator operations, not chat commands or viewer self-service.
+- Preserve historical draw verification and required accounting records. Assess lawful retention of any remaining identifiable records, and review external copies and publications. The 90-day policy does not itself establish a legal basis for keeping all personal data.
+- No production erasure until implementation passes integrity, re-entry, prize handling and restore regression tests. This approval defines product policy, not permission to erase any actual viewer now.
