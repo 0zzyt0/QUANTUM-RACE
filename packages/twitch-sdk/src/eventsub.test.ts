@@ -146,6 +146,17 @@ describe('EventSub protocol boundary', () => {
     expect(inbox.receive(frame(), 'session-2')).toEqual({ kind: 'ignored' });
   });
 
+  it('accepts padded EventSub message identifiers and deduplicates the exact value', () => {
+    const inbox = setup();
+    const id = 'example-opaque_1234567890=';
+    expect(inbox.receive(frame(plan, {}, id), 'session-1')).toMatchObject({
+      kind: 'notification',
+      messageId: id,
+    });
+    expect(inbox.receive(frame(plan, {}, id), 'session-1')).toEqual({ kind: 'duplicate' });
+    expect(() => inbox.receive(frame(plan, {}, 'bad=id'), 'session-1')).toThrow();
+  });
+
   it('accepts only local-channel chat messages', () => {
     const chatPlan = subscriptionPlan('bot', '123', '456')[0]!;
     const inbox = new EventSubInbox(() => NOW);

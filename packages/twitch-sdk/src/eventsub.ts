@@ -301,7 +301,12 @@ export class EventSubInbox {
     const root = object(JSON.parse(raw));
     const meta = object(root.metadata);
     const payload = object(root.payload);
-    const messageId = opaque(meta.message_id);
+    // Twitch notification IDs can be padded base64/base64url, not just UUIDs.
+    // Preserve the exact opaque value for replay filtering and durable receipts.
+    const messageId = str(meta.message_id, 256);
+    if (!/^[a-zA-Z0-9_+/-]+={0,2}$/.test(messageId)) {
+      throw new Error('invalid message identifier');
+    }
     const sentAt = date(meta.message_timestamp);
     const now = this.now();
     if (sentAt < now - MAX_AGE_MS || sentAt > now + FUTURE_SKEW_MS) {

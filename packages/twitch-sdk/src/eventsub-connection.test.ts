@@ -88,8 +88,8 @@ describe('EventSub connection supervisor (injected transport)', () => {
     await online(s);
     expect(s.sockets[0]!.url).toBe(EVENTSUB_URL);
     expect(s.subscribe).toHaveBeenCalledTimes(1);
-    s.sockets[0]!.cb.message(chat('message-1'));
-    s.sockets[0]!.cb.message(chat('message-1'));
+    s.sockets[0]!.cb.message(chat('example-opaque_1234567890='));
+    s.sockets[0]!.cb.message(chat('example-opaque_1234567890='));
     expect(s.sink).toHaveBeenCalledTimes(1);
     expect(s.connection.view()).toMatchObject({ notifications: 1, duplicates: 1, gaps: 0 });
   });
