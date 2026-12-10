@@ -225,6 +225,25 @@ export function BackupAudit() {
               >
                 {t('backup.exportViewer')}
               </button>
+              <button
+                type="button"
+                className="qr-btn"
+                disabled={busy || mode !== 'demo' || !/^[0-9]{1,20}$/.test(viewerId)}
+                onClick={async () => {
+                  setBusy(true);
+                  setMaskedAlias('');
+                  try {
+                    const result = await act<{ alias: string }>('backup.maskViewer', {
+                      twitchUserId: viewerId,
+                    });
+                    if (result) setMaskedAlias(result.alias);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                {t('backup.maskViewer')}
+              </button>
             </div>
           </div>
           <p className="text-[12px] text-ink-dim">{t('backup.maskHelp')}</p>
