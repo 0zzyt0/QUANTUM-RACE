@@ -25,6 +25,8 @@ export function upsertViewer(db: Db, input: ViewerInput, at: number) {
 
   const existing = db.select().from(users).where(eq(users.twitchUserId, input.twitchUserId)).get();
   if (existing) {
+    // Do not repopulate a profile deliberately pseudonymised by the owner.
+    if (existing.anonymizedAt !== null) return existing;
     // A late, older event never overwrites newer names (review E2).
     if (existing.updatedAt > at) return existing;
     db.update(users)
