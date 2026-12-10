@@ -19,11 +19,7 @@ export function QuantumPoints() {
             <h3 className="qr-title mt-5 mb-2 text-[11px] text-ink-dim">{t('qp.rates')}</h3>
             <table className="qr-table">
               <tbody>
-                <tr>
-                  <td className="text-ok">{t('qp.giveawayRate')}</td>
-                  <td className="qr-num text-right text-ok">{cfg.presence.giveawayQpPerMinute}</td>
-                </tr>
-                {(['regular', 'follower', 'tier1', 'tier2', 'tier3'] as const).map((c) => (
+                {(['tier1', 'tier2', 'tier3'] as const).map((c) => (
                   <tr key={c}>
                     <td className="text-warn">
                       {t('qp.kind.loyalty')} · {t(`viewers.category.${c}`)}

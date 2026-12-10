@@ -51,6 +51,7 @@ import {
   writeAudit,
   getActiveConfig,
   getLatestConfig,
+  ensurePresencePolicy,
   getEarningControls,
   setEarningControl,
   type Db,
@@ -305,6 +306,7 @@ async function openMode(mode: DataEnvironment): Promise<void> {
     environment: mode,
     backupDir: join(dataDir, 'backups'),
   });
+  ensurePresencePolicy(current.db, Date.now());
   writeFileSync(modeFile, JSON.stringify({ mode }));
   // QR-027 re-review L2: a question left open across a restart or mode switch
   // is voided (audited) — its answer window cannot be trusted any more.

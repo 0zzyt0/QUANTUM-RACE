@@ -142,6 +142,39 @@ export function saveConfig(
   });
 }
 
+/**
+ * Owner's presence policy: no giveaway QP from time in chat, no automatic
+ * loyalty QP for non-subscribers. Keep the legacy fields for historical rules
+ * and backups; append a new rule version rather than rewriting the ledger.
+ */
+export function normalizePresencePolicy(config: EconomyConfig): EconomyConfig {
+  return {
+    ...config,
+    presence: {
+      ...config.presence,
+      giveawayQpPerMinute: 0,
+      dailyGiveawayQpCap: null,
+      loyaltyQpPerMinute: {
+        ...config.presence.loyaltyQpPerMinute,
+        regular: 0,
+        follower: 0,
+      },
+    },
+  };
+}
+
+export function ensurePresencePolicy(db: Db, at: number): EconomyConfig {
+  const current = getLatestConfig(db, at);
+  const next = normalizePresencePolicy(current);
+  if (JSON.stringify(current) === JSON.stringify(next)) return current;
+  return saveConfig(db, next, 'owner_presence_policy', at, {
+    policy: 'subscriber_only_presence',
+    affectsOdds: true,
+    previousPresence: current.presence,
+    nextPresence: next.presence,
+  });
+}
+
 /** Runtime switches are separate per isolated DB, not renderer state. */
 export interface EarningControls {
   qp: boolean;

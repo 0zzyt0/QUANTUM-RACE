@@ -17,6 +17,7 @@ import {
   auditLogs,
   getActiveConfig,
   getLatestConfig,
+  normalizePresencePolicy,
   getEnvironment,
   giftSubscriptionEvents,
   quantumTransactions,
@@ -504,7 +505,13 @@ export function diffRules(before: EconomyConfig, after: EconomyConfig): RuleChan
 function parseProposedRules(db: Db, raw: unknown, now: number) {
   // Review T3: a change is always relative to the LATEST saved version.
   const current = getLatestConfig(db, now);
-  const next = economyConfigSchema.parse({ ...(raw as object), version: current.version });
+  const parsed = economyConfigSchema.parse({ ...(raw as object), version: current.version });
+  const next =
+    current.presence.giveawayQpPerMinute === 0 &&
+    current.presence.loyaltyQpPerMinute.regular === 0 &&
+    current.presence.loyaltyQpPerMinute.follower === 0
+      ? normalizePresencePolicy(parsed)
+      : parsed;
   return { current, next };
 }
 

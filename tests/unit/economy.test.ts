@@ -9,7 +9,7 @@ import {
   reconcileBalances,
   recordQp,
 } from '@quantum-race/quantum-economy';
-import { verifyAuditChain } from '@quantum-race/database';
+import { ensurePresencePolicy, getActiveConfig, verifyAuditChain } from '@quantum-race/database';
 import { DEFAULT_ECONOMY_CONFIG } from '@quantum-race/shared';
 import { memoryDb, T0, viewer, withConfig } from '../helpers/db.js';
 
@@ -40,6 +40,40 @@ describe('gift subscription loyalty table (spec §10 defaults)', () => {
 });
 
 describe('presence rewards', () => {
+  it('owner presence policy appends a version and preserves existing balances', async () => {
+    const { db, config } = await memoryDb();
+    const v = viewer(db, 1);
+    const input = {
+      userId: v.id,
+      startedAt: T0 - FIVE_MIN,
+      endedAt: T0,
+      method: 'demo' as const,
+    };
+    awardPresence(db, config, { ...input, eventId: 'old' });
+    const before = getQpBalance(db, v.id);
+    const next = ensurePresencePolicy(db, T0 + 1);
+    expect(next.version).toBe(config.version + 1);
+    expect(ensurePresencePolicy(db, T0 + 2).version).toBe(next.version);
+    expect(getActiveConfig(db, T0)).toEqual(config);
+    expect(getQpBalance(db, v.id)).toEqual(before);
+    for (const category of ['regular', 'follower', 'tier1', 'tier2', 'tier3'] as const) {
+      const r = awardPresence(db, next, {
+        ...input,
+        startedAt: T0 + FIVE_MIN,
+        endedAt: T0 + 2 * FIVE_MIN,
+        eventId: 'new-' + category,
+        category,
+      });
+      expect(r.giveawayQp).toBe(0);
+      expect(r.loyaltyQp).toBe(
+        category === 'regular' || category === 'follower'
+          ? 0
+          : next.presence.loyaltyQpPerMinute[category] * 5,
+      );
+    }
+    expect(verifyAuditChain(db).ok).toBe(true);
+  });
+
   it('giveaway QP is identical for every category; multipliers only affect loyalty', async () => {
     const { db, config } = await memoryDb();
     const expected = { regular: 50, follower: 50, tier1: 75, tier2: 100, tier3: 150 } as const;

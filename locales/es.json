@@ -219,7 +219,7 @@
   "qp": {
     "title": "Quantum Points",
     "separationTitle": "Dos saldos separados",
-    "separation": "Los QP de sorteo se ganan gratis y son iguales para todos. Los QP de lealtad incluyen los bonus de suscripción y de subs regaladas.",
+    "separation": "Los QP de sorteo se consiguen en minijuegos y eventos, no por presencia. Las tarifas de lealtad por presencia son exclusivas de Sub T1, T2 y T3. Se mantienen los bonus por suscripción y subs regaladas.",
     "rates": "Tarifas de presencia (por minuto)",
     "giveawayRate": "QP de sorteo (todos)",
     "interval": "Intervalo de recompensa: {{n}} min",
