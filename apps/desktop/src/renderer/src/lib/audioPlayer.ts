@@ -401,8 +401,7 @@ export async function exportAudioArchive(): Promise<void> {
   const active: [AudioCue, SoundAsset][] = [];
   for (const cue of AUDIO_CUES) {
     const asset = (await assetOperation('readonly', (store) => store.get(cue))) as
-      | SoundAsset
-      | undefined;
+      SoundAsset | undefined;
     if (asset) active.push([cue, asset]);
   }
   await addGroup(null, active);
