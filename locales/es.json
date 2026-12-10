@@ -301,7 +301,10 @@
     "paidFrozen": "Las ventajas de pago no se pueden cambiar: la temporada abierta ya tiene el sorteo comprometido.",
     "paidMidSeason": "Las ventajas ligadas a pagos solo pueden activarse entre temporadas, no con una temporada abierta.",
     "drawCapFrozen": "El tope de tickets del sorteo no se puede cambiar: la temporada abierta ya tiene un sorteo comprometido. Cámbialo antes del compromiso o para la próxima temporada.",
-    "drawRateFrozen": "Los QP por ticket no se pueden cambiar: la temporada abierta ya tiene un sorteo comprometido y ese valor está publicado en su manifiesto. Cámbialo para la próxima temporada."
+    "drawRateFrozen": "Los QP por ticket no se pueden cambiar: la temporada abierta ya tiene un sorteo comprometido y ese valor está publicado en su manifiesto. Cámbialo para la próxima temporada.",
+    "theme": "Apariencia",
+    "themeDark": "Oscuro holográfico",
+    "themeLight": "Claro holográfico"
   },
   "errors": {
     "INVALID_ARGUMENT": "Datos no válidos",
