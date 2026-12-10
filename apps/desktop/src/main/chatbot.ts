@@ -54,10 +54,12 @@ export type PublishResult =
   | { ok: false; reason: ChatSendOutcome | 'no_bot' | 'busy' | 'stale' };
 
 export interface ChatBotStats {
+  received: number;
   commands: number;
   replies: number;
   dropped: number;
   lastSend: ChatSendOutcome | null;
+  processingErrors: number;
 }
 
 /**
@@ -72,7 +74,14 @@ export class ChatBot {
   private readonly outbox: OutboundQueue;
   private timer: ReturnType<typeof setInterval> | null = null;
   private sending = false;
-  private stat: ChatBotStats = { commands: 0, replies: 0, dropped: 0, lastSend: null };
+  private stat: ChatBotStats = {
+    received: 0,
+    commands: 0,
+    replies: 0,
+    dropped: 0,
+    lastSend: null,
+    processingErrors: 0,
+  };
 
   constructor(private readonly deps: ChatBotDeps) {
     this.now = deps.now ?? (() => performance.now());
@@ -97,6 +106,7 @@ export class ChatBot {
   async onNotice(n: TwitchNotice, stillCurrent: () => boolean = () => true): Promise<void> {
     const e = n.event;
     if (e.type !== 'channel.chat.message' || !this.deps.production()) return;
+    this.stat.received++;
     const ctx = this.deps.context();
     const scope = this.deps.scope();
     if (!ctx || !scope || e.userId === ctx.userId) return; // never react to itself
@@ -134,7 +144,10 @@ export class ChatBot {
         at: Date.now(),
       },
       () => stillCurrent() && this.deps.scope() === scope,
-    );
+    ).catch((error: unknown) => {
+      this.stat.processingErrors++;
+      throw error;
+    });
     // B3: a reply computed for an older account/database is never sent.
     if (reply && !SILENT.has(command.command) && this.deps.scope() === scope) {
       this.outbox.push({ text: reply, replyTo: e.chatId, priority: 'reply', scope });
