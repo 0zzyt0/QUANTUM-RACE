@@ -102,16 +102,41 @@ export function Overlays() {
   const [info, setInfo] = useState<OverlayInfoDto | null>(null);
   const [giveaway, setGiveaway] = useState<SimpleGiveawayDto | null>(null);
   const [reveal, setReveal] = useState(false);
-  const [preset, setPreset] = useState('p1080');
-  const [o, setO] = useState<Options>({
-    layout: 'landscape',
-    transparent: false,
-    quality: 'auto',
-    fps: 60,
-    scale: 1,
-    lang: i18n.language === 'en' ? 'en' : 'es',
-    hud: [...ALL_HUD_PARTS],
+  const [saved] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('qr.overlay.options.v1') ?? 'null') as {
+        preset?: string;
+        options?: Partial<Options>;
+      } | null;
+    } catch {
+      return null;
+    }
   });
+  const [preset, setPreset] = useState(
+    saved?.preset && Object.hasOwn(PRESETS, saved.preset) ? saved.preset : 'p1080',
+  );
+  const [o, setO] = useState<Options>(() => {
+    const v = saved?.options;
+    return {
+      layout: v?.layout === 'auto' || v?.layout === 'portrait' ? v.layout : 'landscape',
+      transparent: v?.transparent === true,
+      quality: v?.quality === 'high' || v?.quality === 'medium' || v?.quality === 'low'
+        ? v.quality
+        : 'auto',
+      fps: v?.fps === 30 ? 30 : 60,
+      scale: v?.scale === 0.75 || v?.scale === 0.5 ? v.scale : 1,
+      lang: v?.lang === 'en' || v?.lang === 'es' ? v.lang : i18n.language === 'en' ? 'en' : 'es',
+      hud: Array.isArray(v?.hud) ? ALL_HUD_PARTS.filter((p) => v.hud!.includes(p)) : [...ALL_HUD_PARTS],
+    };
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('qr.overlay.options.v1', JSON.stringify({ preset, options: o }));
+    } catch {
+      // The current configuration remains usable if local storage is unavailable.
+    }
+  }, [preset, o]);
 
   useEffect(() => {
     const load = () => {
