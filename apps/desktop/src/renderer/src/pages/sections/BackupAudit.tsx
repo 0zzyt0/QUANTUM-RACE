@@ -248,7 +248,9 @@ export function BackupAudit() {
           </div>
           <p className="text-[12px] text-ink-dim">{t('backup.maskHelp')}</p>
           {mode === 'demo' && maskedAlias && (
-            <p className="text-[12px] text-ink-dim">{t('backup.maskedAlias')}: {maskedAlias}</p>
+            <p className="text-[12px] text-ink-dim">
+              {t('backup.maskedAlias')}: {maskedAlias}
+            </p>
           )}
           {busy && <p className="mt-3 text-ink-dim">{t('backup.busy')}</p>}
           {info && (
