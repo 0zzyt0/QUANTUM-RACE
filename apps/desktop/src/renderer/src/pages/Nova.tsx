@@ -276,7 +276,24 @@ export function Nova() {
             {dirty && <span className="text-[12px] text-warn">{t('nova.unsaved')}</span>}
           </div>
           <p className="mt-2 text-[11.5px] text-ink-faint">{t('nova.interruptHelp')}</p>
-          <p className="mt-3 text-[11.5px] text-ink-faint">{t('nova.volumeNote')}</p>
+          <label className="mt-4 block text-[12px] text-ink-dim">
+            {t('nova.commentaryVolume', { volume: draft.volume })}
+            <input
+              type="range"
+              className="mt-2 w-full"
+              min={0}
+              max={100}
+              step={1}
+              value={draft.volume}
+              onChange={(e) => set('volume', Number(e.target.value))}
+            />
+          </label>
+          <p className="mt-2 text-[11.5px] text-ink-faint">{t('nova.commentaryVolumeHelp')}</p>
+          {!s.phraseVolume && draft.volume !== 100 && (
+            <p role="alert" className="mt-2 text-[12px] text-warn">
+              {t('nova.commentaryVolumeUnsupported')}
+            </p>
+          )}
         </Panel>
 
         <Panel title={t('nova.pairing')}>
