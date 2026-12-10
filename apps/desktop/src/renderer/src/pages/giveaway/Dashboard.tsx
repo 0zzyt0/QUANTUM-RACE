@@ -432,7 +432,7 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
                   } finally {
                     setSavingBanner(false);
                   }
-                }
+                }}
               >
                 {t('gw.banner.save')}
               </button>
