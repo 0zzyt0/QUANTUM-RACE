@@ -89,6 +89,16 @@ export interface TwitchEventsDto {
   error: string | null;
   /** Bot chat connection (QR-012): commands and votes. */
   chat: 'off' | 'connecting' | 'connected' | 'reconnecting' | 'error';
+  /** Session-only counters; no chat text, user IDs or secrets. */
+  chatDiagnostics?: {
+    received: number;
+    commands: number;
+    replies: number;
+    dropped: number;
+    processingErrors: number;
+    lastSend: string | null;
+    feedError: string | null;
+  };
   /** Estimated presence (QR-013): chat snapshots while live. */
   presence: {
     state: 'off' | 'waiting' | 'counting' | 'offline' | 'error';
