@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Search } from 'lucide-react';
+import { Search, Pencil } from 'lucide-react';
+import { ViewerAdjustment } from '../components/ViewerAdjustment';
+import { useUi } from '../lib/store';
 import { Panel, Empty } from '../components/Panel';
 import { useApi } from '../lib/useApi';
 import { num } from '../lib/format';
@@ -10,6 +12,8 @@ const PAGE = 50;
 
 export function Viewers() {
   const { t } = useTranslation();
+  const mode = useUi((s) => s.mode);
+  const [selection, setSelection] = useState<{ viewer: ViewerRow; mode: typeof mode } | null>(null);
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
   const { data } = useApi<{ rows: ViewerRow[]; total: number }>('viewers.list', {
@@ -52,6 +56,7 @@ export function Viewers() {
                 <th className="text-right">{t('viewers.col.giveawayQp')}</th>
                 <th className="text-right">{t('viewers.col.loyaltyQp')}</th>
                 <th className="text-right">{t('viewers.col.tickets')}</th>
+                <th>{t('viewers.adjust.title')}</th>
               </tr>
             </thead>
             <tbody>
@@ -70,6 +75,16 @@ export function Viewers() {
                   <td className="qr-num text-right text-ok">{num(v.giveawayQp)}</td>
                   <td className="qr-num text-right text-warn">{num(v.loyaltyQp)}</td>
                   <td className="qr-num text-right text-cyan">{num(v.tickets)}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className="qr-btn"
+                      aria-label={t('viewers.adjust.open', { name: v.displayName })}
+                      onClick={() => setSelection({ viewer: v, mode })}
+                    >
+                      <Pencil size={14} />
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -93,6 +108,9 @@ export function Viewers() {
             </button>
           </div>
         </>
+      )}
+      {selection?.mode === mode && (
+        <ViewerAdjustment viewer={selection.viewer} onClose={() => setSelection(null)} />
       )}
     </Panel>
   );
