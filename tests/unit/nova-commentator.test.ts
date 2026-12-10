@@ -473,3 +473,29 @@ describe('QR-018 phrases: names are text, never instructions', () => {
     );
   });
 });
+
+describe('NOVA commentary gain', () => {
+  it('passes the configured volume to released commentary and voice tests', async () => {
+    const { c, nova, ev, run } = rig({ volume: 35 });
+    ev('launch', { n: 10 });
+    await run(400);
+    expect(nova.said[0]?.volume).toBe(35);
+    await c.testVoice('Test');
+    expect(nova.said.at(-1)?.volume).toBe(35);
+  });
+
+  it('does not queue race commentary at zero volume', async () => {
+    const { c, nova, ev, run } = rig({ volume: 0 });
+    ev('winner_revealed', { displayName: 'Winner', tickets: 1, total: 10 });
+    expect(c.pending()).toHaveLength(0);
+    await run(1000);
+    expect(nova.said).toHaveLength(0);
+  });
+
+  it('preserves the original wire line at default volume', async () => {
+    const { nova, ev, run } = rig();
+    ev('launch', { n: 10 });
+    await run(400);
+    expect(nova.said[0]).not.toHaveProperty('volume');
+  });
+});
