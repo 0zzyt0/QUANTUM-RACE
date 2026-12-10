@@ -52,7 +52,11 @@ function Page({ route }: { route: Route }) {
 
 export function App() {
   const { t, i18n } = useTranslation();
-  const { route, mode, motion, setMode, setVersion, refresh } = useUi();
+  const { route, mode, motion, theme, setMode, setVersion, refresh } = useUi();
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
 
   useEffect(() => {
     document.documentElement.lang = i18n.language;
