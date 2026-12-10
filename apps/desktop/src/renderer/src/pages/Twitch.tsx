@@ -172,6 +172,26 @@ export function Twitch() {
         {rolePanel('broadcaster', info.broadcaster, info.channel)}
         {rolePanel('bot', info.bot, info.config?.botLogin ?? '—')}
       </div>
+      {info.events.chatDiagnostics && (
+        <Panel title={t('twitch.chatDiagnostics.title')}>
+          <div className="grid gap-2 text-[13px]">
+            {(['received', 'commands', 'replies', 'dropped', 'processingErrors'] as const).map(
+              (key) => (
+                <p key={key}>
+                  {t(`twitch.chatDiagnostics.${key}`)}: {info.events.chatDiagnostics?.[key]}
+                </p>
+              ),
+            )}
+            <p>
+              {t('twitch.chatDiagnostics.lastSend')}: {info.events.chatDiagnostics.lastSend ?? '—'}
+            </p>
+            <p>
+              {t('twitch.chatDiagnostics.feedError')}: {info.events.chatDiagnostics.feedError ?? '—'}
+            </p>
+          </div>
+          <p className="mt-3 text-[12px] text-ink-dim">{t('twitch.chatDiagnostics.help')}</p>
+        </Panel>
+      )}
       <p className="rounded-lg border border-warn/30 p-4 text-[13px] text-warn">
         {t('twitch.previewWarning')}
       </p>
