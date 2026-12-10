@@ -1681,6 +1681,8 @@
     "maskViewer": "Pseudonymize DEMO profile",
     "maskHelp": "DEMO only. Replaces the visible name but retains the Twitch ID and history. This does not erase personal data.",
     "maskedAlias": "New alias",
-    "confirmMaskViewer": "The visible name of DEMO profile {{id}} will be replaced. Historical records and the identifier are retained. Continue?"
+    "confirmMaskViewer": "The visible name of DEMO profile {{id}} will be replaced. Historical records and the identifier are retained. Continue?",
+    "retentionDays": "Automatic backup retention: {{days}} days",
+    "retentionDaysHelp": "Automatic copies are reviewed while scheduling is enabled. Manual and pre-restore safety copies require separate review. Deletion is suspended when no recent valid copy exists."
   }
 }
