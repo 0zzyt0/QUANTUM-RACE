@@ -1645,6 +1645,10 @@
     "exportViewer": "Export individual viewer data",
     "viewerId": "Twitch user ID",
     "viewerExportHelp": "Private structured data report. Also review historical free text, external publications and other backups.",
-    "confirmViewerExport": "Personal data for Twitch ID {{id}} will be exported. Verify the requester's identity and store the report privately. Continue?"
+    "confirmViewerExport": "Personal data for Twitch ID {{id}} will be exported. Verify the requester's identity and store the report privately. Continue?",
+    "maskViewer": "Pseudonymize DEMO profile",
+    "maskHelp": "DEMO only. Replaces the visible name but retains the Twitch ID and history. This does not erase personal data.",
+    "maskedAlias": "New alias",
+    "confirmMaskViewer": "The visible name of DEMO profile {{id}} will be replaced. Historical records and the identifier are retained. Continue?"
   }
 }
