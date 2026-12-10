@@ -16,6 +16,11 @@ const KEYS = ['backup', 'audit'] as const;
 type Key = (typeof KEYS)[number];
 
 export function BackupAudit() {
+  const mode = useUi((s) => s.mode);
+  return <BackupAuditMode key={mode} />;
+}
+
+function BackupAuditMode() {
   const { t } = useTranslation();
   const act = useAction();
   const mode = useUi((s) => s.mode);
@@ -26,7 +31,8 @@ export function BackupAudit() {
   const [format, setFormat] = useState<'csv' | 'json'>('csv');
   const { data: history, reload } = useApi<{
     enabled: boolean;
-    keep: number | null;
+    retentionDays: number;
+    mode: 'demo' | 'production';
     rows: Array<{ name: string; createdAt: number; bytes: number }>;
     error: string | null;
   }>('backup.history', {}, { pollMs: 30_000 });
@@ -111,31 +117,10 @@ export function BackupAudit() {
               {t('backup.daily')}
             </label>
             <p className="text-[12px] text-ink-dim">{t('backup.dailyHelp')}</p>
-            <label className="text-[12px] text-ink-dim">
-              {t('backup.retention')}
-              <select
-                className="qr-input mt-1"
-                value={history?.keep ?? ''}
-                disabled={busy || !history}
-                onChange={async (event) => {
-                  const keep = event.target.value === '' ? null : Number(event.target.value);
-                  setBusy(true);
-                  try {
-                    await act('backup.retention', { keep });
-                    reload();
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              >
-                <option value="">{t('backup.keepAll')}</option>
-                {[7, 14, 30, 60, 90, 180, 365].map((count) => (
-                  <option key={count} value={count}>
-                    {count}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <p className="text-[12px] text-ink-dim">
+              {t('backup.retentionDays', { days: history?.retentionDays ?? 90 })}
+            </p>
+            <p className="text-[12px] text-ink-faint">{t('backup.retentionDaysHelp')}</p>
             {history?.error && <p className="text-warn">{t('backup.scheduleError')}</p>}
             <h3 className="qr-title text-[13px]">{t('backup.history')}</h3>
             {history?.rows.length === 0 && (
