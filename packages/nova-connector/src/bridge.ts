@@ -35,12 +35,14 @@ export interface NovaStatus {
   outcome: SayOutcome;
   version?: string;
   speaking?: boolean;
+  phraseVolume?: boolean;
 }
 
 export interface NovaLine {
   id: string;
   kind: string;
   text: string;
+  volume?: number;
 }
 
 export interface NovaClient {
@@ -169,6 +171,7 @@ export class NovaBridgeClient implements NovaClient {
               ? json.version
               : undefined,
           speaking: json.hablando === true,
+          phraseVolume: json.volumen_frase === true,
         };
       }
       const outcome = code === 200 ? 'rejected' : outcomeOf(code, json);
@@ -180,6 +183,13 @@ export class NovaBridgeClient implements NovaClient {
 
   async say(line: NovaLine): Promise<SayOutcome> {
     if (!NOVA_ID_RE.test(line.id) || !NOVA_KIND_RE.test(line.kind)) return 'rejected';
+    const volume = line.volume ?? 100;
+    if (!Number.isInteger(volume) || volume < 0 || volume > 100) return 'rejected';
+    if (volume !== 100) {
+      const status = await this.status();
+      if (!status.ok) return status.outcome;
+      if (!status.phraseVolume) return 'rejected';
+    }
     const text = line.text.slice(0, NOVA_MAX_TEXT);
     try {
       const { code, json } = await this.call('POST', '/quiz/v1/decir', {
@@ -187,6 +197,7 @@ export class NovaBridgeClient implements NovaClient {
         id: line.id,
         tipo: line.kind,
         texto: text,
+        ...(volume !== 100 ? { volumen: volume } : {}),
       });
       return outcomeOf(code, json);
     } catch {
