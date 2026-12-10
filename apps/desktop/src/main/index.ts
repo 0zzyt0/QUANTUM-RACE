@@ -1,3 +1,4 @@
+import { buildAliasIndex, DEFAULT_ALIASES, validateCommandAliases } from '@quantum-race/chat-commands';
 import { COIN_RESULT_MS, COIN_SPIN_MS } from '@quantum-race/overlay-server';
 import {
   app,
@@ -184,7 +185,13 @@ const twitchFeed = new TwitchEventFeed({
   live: (c) => getStreamLive(c.clientId, c.token(), c.channelId),
 });
 // Chat bot (QR-012): its own EventSub connection with the bot account.
+function commandAliases() {
+  const saved = getSetting<unknown>(db(), 'chat_command_aliases_v1');
+  return validateCommandAliases(saved ?? DEFAULT_ALIASES);
+}
+
 const chatBot = new ChatBot({
+  commandIndex: () => buildAliasIndex(commandAliases()),
   context: () => twitch.eventsContext('bot'),
   production: () => current?.environment === 'production',
   scope: () => scopeOf('bot'),
@@ -1115,6 +1122,32 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'tickets.standings': (p: { seasonId?: number }) => svc.getStandings(db(), p.seasonId),
   'tickets.adjust': (p: { userId: number; amount: number; reason: string }) =>
     svc.manualTicketAdjust(db(), p, Date.now()),
+  'commands.get': () => commandAliases(),
+  'commands.save': async (p: { aliases: unknown; mode: DataEnvironment }) => {
+    if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
+    let aliases;
+    try {
+      aliases = validateCommandAliases(p.aliases);
+    } catch {
+      throw new DomainError('INVALID_ARGUMENT', 'invalid or duplicate command alias');
+    }
+    const before = commandAliases();
+    await confirmMessage(tr('commands.confirm'));
+    const at = Date.now();
+    db().transaction((tx) => {
+      const d = tx as unknown as ReturnType<typeof db>;
+      setSetting(d, 'chat_command_aliases_v1', aliases, at);
+      writeAudit(d, {
+        action: 'chat.commands_updated',
+        actor: 'admin',
+        targetType: 'application_settings',
+        targetId: 'chat_command_aliases_v1',
+        payload: { before, after: aliases },
+        at,
+      });
+    });
+    return aliases;
+  },
   'config.get': () => getLatestConfig(db()),
   // Reached only through dispatch(), after the native before → after dialog.
   'config.save': (p: { config: unknown; confirmedBaseVersion: number }) =>

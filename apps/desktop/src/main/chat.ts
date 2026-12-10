@@ -6,6 +6,7 @@ import {
   twitchEventReceipts,
   users,
   type Db,
+  getSetting,
 } from '@quantum-race/database';
 import { getQpBalance, upsertViewer } from '@quantum-race/quantum-economy';
 import {
@@ -17,7 +18,7 @@ import {
   seasonStandings,
 } from '@quantum-race/ticket-engine';
 import { isDomainError } from '@quantum-race/shared';
-import type { ParsedCommand } from '@quantum-race/chat-commands';
+import { COMMANDS, DEFAULT_ALIASES, validateCommandAliases, type ParsedCommand } from '@quantum-race/chat-commands';
 import { voteCoin } from './coin.js';
 import { activeQuizId, answerQuiz, joinQuiz } from './quiz.js';
 
@@ -257,7 +258,11 @@ export function handleChatCommand(
     case 'rules':
       return tr('chat.rules', { rate: config.tickets.giveawayQpPerTicket.toLocaleString('es-ES') });
     case 'help':
-      return tr('chat.help');
+      return tr('commands.chatHelp', {
+        aliases: COMMANDS.map((c) => '!' + validateCommandAliases(
+          getSetting<unknown>(db, 'chat_command_aliases_v1') ?? DEFAULT_ALIASES,
+        )[c][0]).join(' · '),
+      });
     case 'heads':
     case 'tails': {
       const side = command.command;

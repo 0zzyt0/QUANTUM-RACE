@@ -82,6 +82,32 @@ export function buildAliasIndex(
   return index;
 }
 
+export type CommandAliases = Record<Command, readonly string[]>;
+
+/** Full replacement, validated before storage; quiz answer aliases stay reserved. */
+export function validateCommandAliases(raw: unknown): CommandAliases {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('invalid aliases');
+  const obj = raw as Record<string, unknown>;
+  if (Object.keys(obj).length !== COMMANDS.length) throw new Error('invalid command keys');
+  const result = {} as Record<Command, string[]>;
+  for (const command of COMMANDS) {
+    const list = obj[command];
+    if (!Array.isArray(list) || list.length < 1 || list.length > 8) {
+      throw new Error('invalid alias count');
+    }
+    result[command] = list.map((value: unknown) => {
+      if (typeof value !== 'string') throw new Error('invalid alias');
+      const alias = value.trim().toLowerCase().replace(/^!/, '');
+      if (!/^[a-z0-9_]{1,25}$/.test(alias) || /^[abcd]$/.test(alias)) {
+        throw new Error('invalid or reserved alias');
+      }
+      return alias;
+    });
+  }
+  buildAliasIndex(result);
+  return result;
+}
+
 const DEFAULT_INDEX = buildAliasIndex();
 
 /**

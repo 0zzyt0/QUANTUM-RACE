@@ -1706,5 +1706,30 @@
     "confirmMaskViewer": "The visible name of DEMO profile {{id}} will be replaced. Historical records and the identifier are retained. Continue?",
     "retentionDays": "Automatic backup retention: {{days}} days",
     "retentionDaysHelp": "Automatic copies are reviewed while scheduling is enabled. Manual and pre-restore safety copies require separate review. Deletion is suspended when no recent valid copy exists."
+  },
+  "commands": {
+    "title": "Commands",
+    "description": "Edit comma-separated aliases. Use ASCII letters, numbers or underscores; up to 8 aliases per command. Aliases must be unique.",
+    "quiz": "QUIZ: A, B, C, D and their ! variants are reserved.",
+    "invalid": "Invalid, duplicate or reserved aliases.",
+    "reset": "Restore defaults",
+    "saved": "Commands saved",
+    "confirm": "Save the new chat command aliases?",
+    "chatHelp": "Available commands: {{aliases}} · QUIZ: A/B/C/D",
+    "names": {
+      "qp": "Check Quantum Points",
+      "tickets": "Check tickets",
+      "redeem": "Redeem QP for tickets",
+      "chance": "Winning chance",
+      "ranking": "Leaderboard",
+      "prize": "Giveaway prize",
+      "rules": "Rules",
+      "help": "Help",
+      "heads": "Vote heads",
+      "tails": "Vote tails",
+      "join": "Join QUIZ",
+      "ship": "Choose ship",
+      "hangar": "View hangar"
+    }
   }
 }

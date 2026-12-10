@@ -5,6 +5,7 @@ import {
   parseCommand,
   parseQuizAnswer,
   type ParsedCommand,
+  type Command,
 } from '@quantum-race/chat-commands';
 import {
   sendChatMessage,
@@ -21,6 +22,7 @@ export interface ChatBotDeps {
   context: () => FeedContext | null;
   /** True only while the REAL database is open. */
   production: () => boolean;
+  commandIndex?: () => ReadonlyMap<string, Command>;
   /**
    * Identity of the current bot account + open database (review B3), or null.
    * Replies and announcements are only sent within the scope they were made
@@ -129,7 +131,7 @@ export class ChatBot {
       this.stat.ownMessages++;
       return; // never react to itself
     }
-    const command: ParsedCommand | null = parseCommand(e.text);
+    const command: ParsedCommand | null = parseCommand(e.text, this.deps.commandIndex?.());
     if (!command) {
       // QR-027: `A`–`D` / `!a`–`!d` answer the open quiz question (silent).
       const label = parseQuizAnswer(e.text);

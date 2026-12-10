@@ -258,6 +258,8 @@ export const ipcRequests = {
       .refine((n) => n !== 0, 'non-zero'),
     reason: z.string().min(3).max(500),
   }),
+  'commands.get': z.object({}),
+  'commands.save': z.object({ aliases: z.unknown(), mode: z.enum(['production', 'demo']) }),
   'config.get': z.object({}),
   // Only the proposed rules: confirmation happens in the main process (QR-031).
   'config.save': z.object({ config: z.unknown() }),

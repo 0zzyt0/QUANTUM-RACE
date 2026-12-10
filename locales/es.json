@@ -1706,5 +1706,30 @@
     "confirmMaskViewer": "Se sustituirá el nombre visible del perfil DEMO con ID {{id}}. Los registros históricos y el identificador se conservan. ¿Continuar?",
     "retentionDays": "Conservación de copias automáticas: {{days}} días",
     "retentionDaysHelp": "Se revisan las copias automáticas cuando el programador está activo. Las copias manuales y de seguridad previas a restaurar requieren revisión separada. Si no hay una copia reciente válida, se suspende la eliminación."
+  },
+  "commands": {
+    "title": "Comandos",
+    "description": "Edita los alias separados por comas. Usa letras ASCII, números o guion bajo; máximo 8 alias por comando. No repitas alias.",
+    "quiz": "QUIZ: A, B, C, D y sus variantes con ! están reservados.",
+    "invalid": "Alias inválidos, duplicados o reservados.",
+    "reset": "Restaurar valores originales",
+    "saved": "Comandos guardados",
+    "confirm": "¿Guardar los nuevos alias de comandos de chat?",
+    "chatHelp": "Comandos disponibles: {{aliases}} · QUIZ: A/B/C/D",
+    "names": {
+      "qp": "Consultar Quantum Points",
+      "tickets": "Consultar tickets",
+      "redeem": "Canjear QP por tickets",
+      "chance": "Probabilidad de ganar",
+      "ranking": "Clasificación",
+      "prize": "Premio del sorteo",
+      "rules": "Reglas",
+      "help": "Ayuda",
+      "heads": "Votar cara",
+      "tails": "Votar cruz",
+      "join": "Unirse al QUIZ",
+      "ship": "Elegir nave",
+      "hangar": "Consultar hangar"
+    }
   }
 }
