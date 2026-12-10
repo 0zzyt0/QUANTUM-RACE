@@ -266,7 +266,7 @@ export function listViewers(
   search: string,
   limit: number,
   offset: number,
-): { rows: ViewerRow[]; total: number } {
+): { rows: ViewerRow[]; total: number; mode: 'demo' | 'production'; seasonId: number | null } {
   const season = currentSeason(db);
   const like = `%${search.replace(/[%_\\]/g, (m) => `\\${m}`).toLowerCase()}%`;
   const where =
@@ -291,7 +291,7 @@ export function listViewers(
          LIMIT ? OFFSET ?`,
     )
     .all(season?.id ?? -1, like, like, search, limit, offset) as ViewerRow[];
-  return { rows, total };
+  return { rows, total, mode: getEnvironment(db), seasonId: getOpenSeason(db)?.id ?? null };
 }
 
 export function recentQp(db: Db, limit: number): QpTxRow[] {
@@ -310,6 +310,29 @@ export function recentQp(db: Db, limit: number): QpTxRow[] {
     .orderBy(desc(quantumTransactions.id))
     .limit(limit)
     .all();
+}
+
+/** Refuse an adjustment drafted against a different database, viewer or season. */
+export function assertAdjustmentContext(
+  db: Db,
+  input: {
+    userId: number;
+    twitchUserId: string;
+    mode: 'demo' | 'production';
+    seasonId?: number;
+  },
+  tickets: boolean,
+): void {
+  if (getEnvironment(db) !== input.mode) {
+    throw new DomainError('CONFLICT', 'Adjustment environment changed');
+  }
+  const viewer = db.select().from(users).where(eq(users.id, input.userId)).get();
+  if (!viewer || viewer.twitchUserId !== input.twitchUserId || viewer.anonymizedAt !== null) {
+    throw new DomainError('CONFLICT', 'Adjustment viewer changed');
+  }
+  if (tickets && (!input.seasonId || getOpenSeason(db)?.id !== input.seasonId)) {
+    throw new DomainError('CONFLICT', 'Adjustment season changed');
+  }
 }
 
 export function manualQpAdjust(
