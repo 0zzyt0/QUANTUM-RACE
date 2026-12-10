@@ -207,6 +207,8 @@ export const ipcRequests = {
   }),
   'qp.adjust': z.object({
     userId: z.number().int().positive(),
+    twitchUserId: z.string().regex(/^[0-9]{1,20}$/),
+    mode: z.enum(['demo', 'production']),
     kind: z.enum(['giveaway', 'loyalty']),
     amount: z
       .number()
@@ -226,6 +228,9 @@ export const ipcRequests = {
   'tickets.standings': z.object({ seasonId: z.number().int().positive().optional() }),
   'tickets.adjust': z.object({
     userId: z.number().int().positive(),
+    twitchUserId: z.string().regex(/^[0-9]{1,20}$/),
+    mode: z.enum(['demo', 'production']),
+    seasonId: z.number().int().positive(),
     amount: z
       .number()
       .int()
