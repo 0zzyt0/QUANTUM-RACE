@@ -49,6 +49,7 @@ export const novaSettingsSchema = z.object({
   frequency: z.enum(['low', 'normal', 'high']),
   delayMs: z.number().int().min(0).max(10_000),
   muted: z.boolean(),
+  volume: z.number().int().min(0).max(100).default(100),
   commentDemo: z.boolean(),
   commentReplay: z.boolean(),
   interruptForWinner: z.boolean(),
@@ -721,6 +722,7 @@ export interface NovaInfoDto {
   status: {
     connection: 'disabled' | 'online' | 'offline' | 'unauthorized' | 'error';
     novaVersion: string | null;
+    phraseVolume: boolean;
     sent: number;
     dropped: number;
     lastLine: string | null;
