@@ -20,6 +20,7 @@ export interface NovaSettings {
   /** Hold every line this long so the voice matches a delayed broadcast (0–10 s). */
   delayMs: number;
   muted: boolean;
+  volume: number;
   /** Comment demo previews and rehearsals. */
   commentDemo: boolean;
   /** Comment REPLAYS (a race already shown, or restarted). */
@@ -42,6 +43,7 @@ export const DEFAULT_NOVA_SETTINGS: NovaSettings = {
   frequency: 'normal',
   delayMs: 0,
   muted: false,
+  volume: 100,
   commentDemo: true,
   commentReplay: false,
   interruptForWinner: false,
@@ -125,6 +127,7 @@ const SPEECH_WINDOW_MS = 20_000;
 export interface CommentatorStatus {
   connection: 'disabled' | 'online' | 'offline' | 'unauthorized' | 'error';
   novaVersion: string | null;
+  phraseVolume: boolean;
   sent: number;
   dropped: number;
   lastLine: string | null;
@@ -189,6 +192,7 @@ export class RaceCommentator {
   private stat: CommentatorStatus = {
     connection: 'disabled',
     novaVersion: null,
+    phraseVolume: false,
     sent: 0,
     dropped: 0,
     lastLine: null,
@@ -222,6 +226,7 @@ export class RaceCommentator {
     this.epoch++;
     this.reset();
     this.stat.connection = client && this.settings.enabled ? 'offline' : 'disabled';
+    this.stat.phraseVolume = false;
   }
 
   updateSettings(s: NovaSettings): void {
@@ -279,7 +284,7 @@ export class RaceCommentator {
   }
 
   private onEvent(m: EventMsg): void {
-    if (!this.settings.enabled || this.settings.muted || !this.client) return;
+    if (!this.settings.enabled || this.settings.muted || this.settings.volume === 0 || !this.client) return;
     if (m.v !== 1 || typeof m.event?.id !== 'string') return;
     // QR-038 N2: only events of the CURRENT session and run, checked before the
     // id is marked as seen or the queue is touched (a late event from another
@@ -356,7 +361,7 @@ export class RaceCommentator {
 
   /** Send at most one line. Call it often (e.g. every 200 ms). */
   async tick(): Promise<void> {
-    if (this.sending || !this.client || !this.settings.enabled || this.settings.muted) return;
+    if (this.sending || !this.client || !this.settings.enabled || this.settings.muted || this.settings.volume === 0) return;
     const now = this.now();
     const before = this.queue.length;
     this.queue = this.queue.filter((i) => i.expiresAt > now && i.sessionId === this.session.id);
@@ -390,7 +395,7 @@ export class RaceCommentator {
           await client.silence();
           if (next.generation !== this.generation || epoch !== this.epoch) return;
         }
-        const outcome = await client.say({ id: next.id, kind: next.event, text: next.text });
+        const outcome = await client.say({ id: next.id, kind: next.event, text: next.text, ...(this.settings.volume !== 100 ? { volume: this.settings.volume } : {}) });
         this.after(outcome, next, epoch);
       });
     } finally {
@@ -457,6 +462,7 @@ export class RaceCommentator {
     if (epoch !== this.epoch || client !== this.client || !this.settings.enabled) return;
     this.stat.connection = s.ok ? 'online' : this.connectionOf(s.outcome);
     this.stat.novaVersion = s.version ?? this.stat.novaVersion;
+    this.stat.phraseVolume = s.ok && s.phraseVolume === true;
   }
 
   /** «Probar voz»: one line through the same bridge. Owner-initiated only. */
@@ -471,6 +477,7 @@ export class RaceCommentator {
         id: `qr:test:${Math.floor(this.now())}`,
         kind: 'prueba',
         text: text.slice(0, 200),
+        ...(this.settings.volume !== 100 ? { volume: this.settings.volume } : {}),
       });
       this.spend(outcome);
       if (epoch === this.epoch && this.settings.enabled) {
