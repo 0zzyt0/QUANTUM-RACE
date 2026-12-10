@@ -130,24 +130,26 @@ export class ChatBot {
     }
     if (!this.cooldowns.allow(e.userId, command.command)) return;
     this.stat.commands++;
-    const reply = await this.deps.handle(
-      {
-        messageId: e.chatId,
-        chatter: {
-          twitchUserId: e.userId,
-          login: e.login,
-          displayName: e.displayName,
-          subscriber: e.subscriber === true,
+    const reply = await this.deps
+      .handle(
+        {
+          messageId: e.chatId,
+          chatter: {
+            twitchUserId: e.userId,
+            login: e.login,
+            displayName: e.displayName,
+            subscriber: e.subscriber === true,
+          },
+          command,
+          sentAt: n.sentAt,
+          at: Date.now(),
         },
-        command,
-        sentAt: n.sentAt,
-        at: Date.now(),
-      },
-      () => stillCurrent() && this.deps.scope() === scope,
-    ).catch((error: unknown) => {
-      this.stat.processingErrors++;
-      throw error;
-    });
+        () => stillCurrent() && this.deps.scope() === scope,
+      )
+      .catch((error: unknown) => {
+        this.stat.processingErrors++;
+        throw error;
+      });
     // B3: a reply computed for an older account/database is never sent.
     if (reply && !SILENT.has(command.command) && this.deps.scope() === scope) {
       this.outbox.push({ text: reply, replyTo: e.chatId, priority: 'reply', scope });

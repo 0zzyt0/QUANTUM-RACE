@@ -120,13 +120,16 @@ export function Overlays() {
     return {
       layout: v?.layout === 'auto' || v?.layout === 'portrait' ? v.layout : 'landscape',
       transparent: v?.transparent === true,
-      quality: v?.quality === 'high' || v?.quality === 'medium' || v?.quality === 'low'
-        ? v.quality
-        : 'auto',
+      quality:
+        v?.quality === 'high' || v?.quality === 'medium' || v?.quality === 'low'
+          ? v.quality
+          : 'auto',
       fps: v?.fps === 30 ? 30 : 60,
       scale: v?.scale === 0.75 || v?.scale === 0.5 ? v.scale : 1,
       lang: v?.lang === 'en' || v?.lang === 'es' ? v.lang : i18n.language === 'en' ? 'en' : 'es',
-      hud: Array.isArray(v?.hud) ? ALL_HUD_PARTS.filter((p) => v.hud!.includes(p)) : [...ALL_HUD_PARTS],
+      hud: Array.isArray(v?.hud)
+        ? ALL_HUD_PARTS.filter((p) => v.hud!.includes(p))
+        : [...ALL_HUD_PARTS],
     };
   });
 

@@ -186,7 +186,8 @@ export function Twitch() {
               {t('twitch.chatDiagnostics.lastSend')}: {info.events.chatDiagnostics.lastSend ?? '—'}
             </p>
             <p>
-              {t('twitch.chatDiagnostics.feedError')}: {info.events.chatDiagnostics.feedError ?? '—'}
+              {t('twitch.chatDiagnostics.feedError')}:{' '}
+              {info.events.chatDiagnostics.feedError ?? '—'}
             </p>
           </div>
           <p className="mt-3 text-[12px] text-ink-dim">{t('twitch.chatDiagnostics.help')}</p>
