@@ -21,6 +21,20 @@ async function digest(filename: string): Promise<string> {
   return hash.digest('hex');
 }
 
+/** A portable backup cannot depend on uncheckpointed journal contents. */
+async function assertNoJournal(filename: string): Promise<void> {
+  for (const suffix of ['-wal', '-journal']) {
+    try {
+      const stat = await lstat(filename + suffix);
+      if (!stat.isFile() || stat.size > 0) {
+        throw new DomainError('INVALID_ARGUMENT', 'Backup depends on an external journal');
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+  }
+}
+
 /** Inspect without migrating, repairing or binding an unknown database. */
 export async function inspectBackup(
   filename: string,
@@ -30,6 +44,7 @@ export async function inspectBackup(
   if (!stat.isFile() || stat.size === 0) {
     throw new DomainError('INVALID_ARGUMENT', 'Not a regular database backup');
   }
+  await assertNoJournal(filename);
   const client = new Database(filename, { readonly: true, fileMustExist: true });
   try {
     client.pragma('query_only = ON');
@@ -72,6 +87,14 @@ export async function createBackup(
   const temp = join(dirname(destination), '.qr-backup-' + randomUUID() + '.sqlite');
   try {
     await backupTo(db, temp);
+    const snapshot = new Database(temp, { fileMustExist: true });
+    try {
+      if (snapshot.pragma('journal_mode = DELETE', { simple: true }) !== 'delete') {
+        throw new DomainError('INTEGRITY_ERROR', 'Could not make backup self-contained');
+      }
+    } finally {
+      snapshot.close();
+    }
     const info = await inspectBackup(temp, environment);
     // Atomic no-clobber publication in the same directory.
     await link(temp, destination);
@@ -87,6 +110,7 @@ export async function stageDemoRestore(source: string, staged: string): Promise<
   if (!stat.isFile() || stat.size === 0 || stat.size > 2 * 1024 ** 3) {
     throw new DomainError('INVALID_ARGUMENT', 'Invalid backup file');
   }
+  await assertNoJournal(source);
   await copyFile(source, staged, constants.COPYFILE_EXCL);
   try {
     return await inspectBackup(staged, 'demo');
