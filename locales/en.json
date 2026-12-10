@@ -301,7 +301,10 @@
     "paidFrozen": "Payment-linked advantages can not change: the open season already has a committed draw.",
     "paidMidSeason": "Payment-linked advantages can only be enabled between seasons, not while a season is open.",
     "drawCapFrozen": "The draw ticket cap cannot change: the open season already has a committed draw. Change it before the commitment or for the next season.",
-    "drawRateFrozen": "QP per ticket cannot change: the open season already has a committed draw and this value is published in its manifest. Change it for the next season."
+    "drawRateFrozen": "QP per ticket cannot change: the open season already has a committed draw and this value is published in its manifest. Change it for the next season.",
+    "theme": "Appearance",
+    "themeDark": "Holographic dark",
+    "themeLight": "Holographic light"
   },
   "errors": {
     "INVALID_ARGUMENT": "Invalid data",
