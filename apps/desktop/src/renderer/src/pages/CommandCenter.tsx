@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CheckCircle2, AlertTriangle, CircleDashed, Trophy, ArrowUp, ArrowDown } from 'lucide-react';
+import {
+  CheckCircle2,
+  AlertTriangle,
+  CircleDashed,
+  Trophy,
+  ArrowUp,
+  ArrowDown,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import {
   DASHBOARD_WIDGETS,
@@ -49,7 +56,9 @@ export function CommandCenter() {
   const now = useNow();
   const [layout, setLayout] = useState<DashboardWidget[]>(() => {
     try {
-      return normalizeDashboardLayout(JSON.parse(localStorage.getItem('qr.dashboard.order') ?? 'null'));
+      return normalizeDashboardLayout(
+        JSON.parse(localStorage.getItem('qr.dashboard.order') ?? 'null'),
+      );
     } catch {
       return [...DASHBOARD_WIDGETS];
     }
@@ -96,9 +105,7 @@ export function CommandCenter() {
         />
       </div>
     ),
-    banner: (
-      <ActiveBanner className="col-span-8" />
-    ),
+    banner: <ActiveBanner className="col-span-8" />,
     prize: (
       <Panel className="col-span-4" title={t('dashboard.prize')}>
         <div className="flex items-start gap-3">
@@ -307,7 +314,11 @@ export function CommandCenter() {
           {t(editing ? 'dashboard.finishLayout' : 'dashboard.editLayout')}
         </button>
         {editing && (
-          <button type="button" className="qr-btn" onClick={() => saveLayout([...DASHBOARD_WIDGETS])}>
+          <button
+            type="button"
+            className="qr-btn"
+            onClick={() => saveLayout([...DASHBOARD_WIDGETS])}
+          >
             {t('dashboard.resetLayout')}
           </button>
         )}
