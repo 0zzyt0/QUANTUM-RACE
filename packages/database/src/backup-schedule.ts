@@ -31,7 +31,7 @@ export async function listScheduledBackups(
   return result.sort((a, b) => b.createdAt - a.createdAt);
 }
 
-/** At most one daily backup for the open environment; no automatic deletion yet. */
+/** At most one daily backup for the open environment; tolerate wall clock rollback. */
 export async function runDailyBackup(
   db: Db,
   root: string,
@@ -39,7 +39,12 @@ export async function runDailyBackup(
   now: number,
 ): Promise<boolean> {
   const history = await listScheduledBackups(root, mode);
-  if (history.some((entry) => now - entry.createdAt < DAY_MS)) return false;
+  if (!Number.isSafeInteger(now) || now < 1_000_000_000_000 || now > 9_999_999_999_999) {
+    throw new RangeError('Invalid backup timestamp');
+  }
+  if (history.some((entry) => entry.createdAt <= now && now - entry.createdAt < DAY_MS)) {
+    return false;
+  }
   const filename = join(root, mode, `auto-${now}-${randomUUID()}.sqlite`);
   await createBackup(db, filename, mode);
   return true;
@@ -57,7 +62,9 @@ export async function pruneScheduledBackups(
   const history = await listScheduledBackups(root, mode);
   if (history.length <= keep) return 0;
   const dir = join(root, mode);
-  await inspectBackup(join(dir, history[0]!.name), mode);
+  for (const entry of history.slice(0, keep)) {
+    await inspectBackup(join(dir, entry.name), mode);
+  }
   let removed = 0;
   for (const entry of history.slice(keep)) {
     const file = join(dir, entry.name);
