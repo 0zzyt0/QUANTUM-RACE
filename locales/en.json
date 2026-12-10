@@ -848,6 +848,17 @@
       "start": "Start Twitch authorization for {{role}}?",
       "disconnect": "Disconnect {{role}} and revoke access?",
       "reset": "Clear Twitch configuration, credentials and both permanent account bindings? Only do this if you intend to authorize the accounts from scratch. If revocation fails, also remove access in Twitch."
+    },
+    "chatDiagnostics": {
+      "title": "Bot chat diagnostics",
+      "received": "Messages received",
+      "commands": "Commands processed",
+      "replies": "Replies sent",
+      "dropped": "Replies discarded",
+      "processingErrors": "Processing errors",
+      "lastSend": "Last send outcome",
+      "feedError": "Feed/processing error",
+      "help": "Send !qp from an account other than the bot in PRODUCTION. Observe which counters change. No messages or credentials are stored."
     }
   },
   "earning": {
