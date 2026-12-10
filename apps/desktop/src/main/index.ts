@@ -227,6 +227,7 @@ const presence = new PresenceTracker({
 twitch.attachEvents(() => ({
   ...twitchFeed.info(),
   chat: botFeed.info().state,
+  chatDiagnostics: { ...chatBot.stats, feedError: botFeed.info().error },
   presence: presence.info(),
 }));
 
