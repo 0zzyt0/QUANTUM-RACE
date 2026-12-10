@@ -13,10 +13,10 @@ const PAGE = 50;
 export function Viewers() {
   const { t } = useTranslation();
   const mode = useUi((s) => s.mode);
-  const [selection, setSelection] = useState<{ viewer: ViewerRow; mode: typeof mode } | null>(null);
+  const [selection, setSelection] = useState<{ viewer: ViewerRow; mode: typeof mode; seasonId: number | null } | null>(null);
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
-  const { data } = useApi<{ rows: ViewerRow[]; total: number }>('viewers.list', {
+  const { data } = useApi<{ rows: ViewerRow[]; total: number; mode: typeof mode; seasonId: number | null }>('viewers.list', {
     search,
     limit: PAGE,
     offset,
@@ -42,7 +42,7 @@ export function Viewers() {
         </label>
       }
     >
-      {!data || data.rows.length === 0 ? (
+      {!data || data.mode !== mode || data.rows.length === 0 ? (
         <Empty>{t('dashboard.empty')}</Empty>
       ) : (
         <>
@@ -80,7 +80,7 @@ export function Viewers() {
                       type="button"
                       className="qr-btn"
                       aria-label={t('viewers.adjust.open', { name: v.displayName })}
-                      onClick={() => setSelection({ viewer: v, mode })}
+                      onClick={() => setSelection({ viewer: v, mode: data.mode, seasonId: data.seasonId })}
                     >
                       <Pencil size={14} />
                     </button>
@@ -110,7 +110,11 @@ export function Viewers() {
         </>
       )}
       {selection?.mode === mode && (
-        <ViewerAdjustment viewer={selection.viewer} onClose={() => setSelection(null)} />
+        <ViewerAdjustment
+          viewer={selection.viewer}
+          seasonId={selection.seasonId}
+          onClose={() => setSelection(null)}
+        />
       )}
     </Panel>
   );
