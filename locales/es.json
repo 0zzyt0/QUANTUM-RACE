@@ -804,7 +804,10 @@
       "weak_removed": "Había una clave guardada sin almacenamiento seguro del sistema y se ha borrado. Crea una clave nueva en NOVA y pégala aquí.",
       "rotate": "Una versión anterior guardó la clave sin cifrar. Ya está protegida, pero por seguridad crea una clave nueva en NOVA y pégala aquí.",
       "plain_left_on_disk": "No se pudo borrar del disco la clave antigua sin cifrar: solo se usa durante esta sesión. Crea una clave nueva en NOVA y pégala aquí."
-    }
+    },
+    "commentaryVolume": "Volumen del comentarista: {{volume}} %",
+    "commentaryVolumeHelp": "Multiplica el volumen general de NOVA solo para las frases nuevas del comentarista. Guarda los cambios para aplicarlos.",
+    "commentaryVolumeUnsupported": "La versión conectada no ha confirmado compatibilidad. Las frases con volumen distinto del 100 % se rechazarán hasta actualizar NOVA."
   },
   "twitch": {
     "title": "Centro de conexión Twitch",
