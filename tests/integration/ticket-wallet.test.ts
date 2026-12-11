@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   adjustTickets,
+  cancelDemoSeasonToWallet,
+  setWalletParticipationPaused,
   cancelSeasonKeepingTickets,
   createSeason,
   getWalletBalance,
@@ -178,6 +180,43 @@ describe('QR-065 demo wallet participation', () => {
     expect(() =>
       moveWalletParticipation(db, { ...input, eventId: 'late', at: JAN_OPEN }),
     ).toThrow();
+    expect(getWalletBalance(db, userId)).toBe(100);
+  });
+});
+
+describe('QR-065 demo wallet controls', () => {
+  it('pauses and refunds wallet reservations once, then allows fresh reservations', async () => {
+    const { db } = await memoryDb('demo');
+    const userId = viewer(db, 5).id;
+    const season = openDecemberSeason(db);
+    recordWalletMovement(db, {
+      eventId: 'pause-credit',
+      userId,
+      amount: 100,
+      source: 'test',
+      actor: 'test',
+      at: T0,
+    });
+    const reserve = {
+      eventId: 'pause-reserve',
+      userId,
+      seasonId: season.id,
+      count: 30,
+      direction: 'reserve' as const,
+      actor: 'test',
+      at: T0,
+    };
+    moveWalletParticipation(db, reserve);
+    const pause = { seasonId: season.id, paused: true, eventId: 'pause-1', actor: 'test', at: T0 + 1 };
+    expect(setWalletParticipationPaused(db, pause)).toEqual({ status: 'applied', refunded: 30 });
+    expect(setWalletParticipationPaused(db, pause).status).toBe('duplicate');
+    expect(getWalletBalance(db, userId)).toBe(100);
+    expect(() => moveWalletParticipation(db, { ...reserve, eventId: 'blocked' })).toThrow();
+    setWalletParticipationPaused(db, { ...pause, paused: false, eventId: 'resume-1', at: T0 + 2 });
+    moveWalletParticipation(db, { ...reserve, eventId: 'reserve-again', at: T0 + 3 });
+    expect(getWalletBalance(db, userId)).toBe(70);
+    expect(cancelDemoSeasonToWallet(db, season.id, 'test', 'test cancellation', T0 + 4).recovered.tickets).toBe(30);
+    expect(cancelDemoSeasonToWallet(db, season.id, 'test', 'test cancellation', T0 + 5).recovered.tickets).toBe(0);
     expect(getWalletBalance(db, userId)).toBe(100);
   });
 });

@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065 demo pause and cancellation controls
+
+- Added persistent per-season wallet participation pause, atomic batch refund of net wallet reservations before cutoff, audited idempotent control events and resume. Legacy season credits remain untouched during pause.
+- Added DEMO-only draft/open cancellation with immediate wallet recovery, refusing committed and finalized draws. Added regression scenario for pause, retry, resume and cancellation.
+- No UI/IPC route or production activation; official commitment cancellation integration, complete pause semantics and review pending. Tests and formatter not executed.
+
 ## 2026-12-11 — ChatGPT — QR-065 demo reservation primitive
 
 - Added DEMO-only paired wallet/season reservation and pre-cutoff release, atomic transaction, paired idempotency verification and net wallet reservation refund limit. Added regression cases for retries, conflict, excess release and cutoff.

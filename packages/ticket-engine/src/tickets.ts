@@ -9,6 +9,8 @@ import {
 import {
   type Db,
   assertDemo,
+  getSetting,
+  setSetting,
   ticketWalletTransactions,
   ticketBalances,
   ticketTransactions,
@@ -27,7 +29,7 @@ import {
 } from '@quantum-race/database';
 import { getQpBalance, recordQp } from '@quantum-race/quantum-economy';
 import { cancelSeason, getSeason, openSeason, reconcileSeasonTickets } from './seasons.js';
-import { previewCancelledTicketRecovery } from './wallet-recovery.js';
+import { previewCancelledTicketRecovery, recoverCancelledTicketsToWallet } from './wallet-recovery.js';
 import { getWalletBalance, recordWalletMovement } from './wallet.js';
 
 export const MAX_TICKETS_PER_REQUEST = 1000;
@@ -1027,6 +1029,9 @@ export function moveWalletParticipation(
       };
     }
     assertOpen(t, input.seasonId, input.at);
+    if (amount > 0 && walletParticipationPaused(t, input.seasonId)) {
+      throw new DomainError('EARNING_PAUSED', 'wallet participation is paused');
+    }
     if (amount < 0) {
       const movements = t
         .select({ amount: ticketTransactions.amount })
@@ -1064,5 +1069,143 @@ export function moveWalletParticipation(
       reference,
     });
     return { status: 'applied' as const, wallet: result.balance, reserved };
+  });
+}
+
+/** Separate from the launch-pause control. Only the DEMO wallet path uses it. */
+export function walletParticipationPaused(db: Db, seasonId: number): boolean {
+  const value = getSetting<unknown>(db, `wallet_participation_pause:${seasonId}`);
+  if (value !== undefined && typeof value !== 'boolean') {
+    throw new DomainError('INTEGRITY_ERROR', 'invalid participation pause state');
+  }
+  return value === true;
+}
+
+/**
+ * Pause new wallet reservations and return existing net wallet reservations.
+ * Legacy season credits are deliberately untouched by this isolated pilot.
+ * The entire batch, setting and audit entry succeed or roll back together.
+ */
+export function setWalletParticipationPaused(
+  db: Db,
+  input: { seasonId: number; paused: boolean; eventId: string; actor: string; at: number },
+) {
+  assertDemo(db);
+  if (!input.eventId.trim() || !input.actor.trim() || typeof input.paused !== 'boolean') {
+    throw new DomainError('INVALID_ARGUMENT', 'invalid participation control');
+  }
+  assertExactInt(input.at, 'participation control time');
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    const previous = t
+      .select({ payload: auditLogs.payloadJson })
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.action, 'wallet.participation_control'),
+          sql`json_extract(${auditLogs.payloadJson}, '$.eventId') = ${input.eventId}`,
+        ),
+      )
+      .get();
+    if (previous) {
+      const p = JSON.parse(previous.payload) as {
+        seasonId: number;
+        paused: boolean;
+        actor: string;
+        refunded: number;
+      };
+      if (p.seasonId !== input.seasonId || p.paused !== input.paused || p.actor !== input.actor) {
+        throw new DomainError('CONFLICT', 'participation control event reused');
+      }
+      return { status: 'duplicate' as const, refunded: p.refunded };
+    }
+    assertOpen(t, input.seasonId, input.at);
+    if (reconcileSeasonTickets(db, input.seasonId).length) {
+      throw new DomainError('INTEGRITY_ERROR', 'season ledger mismatch');
+    }
+    let refunded = 0;
+    setSetting(t, `wallet_participation_pause:${input.seasonId}`, input.paused, input.at);
+    if (input.paused) {
+      const rows = t
+        .select({ userId: ticketTransactions.userId, amount: ticketTransactions.amount })
+        .from(ticketTransactions)
+        .where(
+          and(
+            eq(ticketTransactions.seasonId, input.seasonId),
+            eq(ticketTransactions.source, 'wallet_participation'),
+          ),
+        )
+        .all();
+      const net = new Map<number, number>();
+      for (const row of rows) {
+        net.set(row.userId, exactSum([net.get(row.userId) ?? 0, row.amount], 'net reservation'));
+      }
+      for (const [userId, count] of net) {
+        if (count < 0) throw new DomainError('INTEGRITY_ERROR', 'negative net reservation');
+        if (count === 0) continue;
+        const result = moveWalletParticipation(db, {
+          eventId: `pause:${input.eventId}:${userId}`,
+          userId,
+          seasonId: input.seasonId,
+          count,
+          direction: 'release',
+          actor: input.actor,
+          at: input.at,
+        });
+        if (result.status !== 'applied') {
+          throw new DomainError('INTEGRITY_ERROR', 'unexpected duplicate pause refund');
+        }
+        refunded = exactSum([refunded, count], 'pause refunds');
+      }
+    }
+    writeAudit(t, {
+      action: 'wallet.participation_control',
+      actor: input.actor,
+      targetType: 'season',
+      targetId: String(input.seasonId),
+      payload: {
+        eventId: input.eventId,
+        seasonId: input.seasonId,
+        paused: input.paused,
+        actor: input.actor,
+        refunded,
+      },
+      at: input.at,
+    });
+    return { status: 'applied' as const, refunded };
+  });
+}
+
+/**
+ * DEMO-only cancellation with immediate wallet recovery.
+ * Refuse committed draws: their cancellation must go through the giveaway
+ * engine to preserve published commitments, seed evidence and failure policy.
+ */
+export function cancelDemoSeasonToWallet(
+  db: Db,
+  seasonId: number,
+  actor: string,
+  reason: string,
+  at: number,
+) {
+  assertDemo(db);
+  return db.transaction(() => {
+    const current = getSeason(db, seasonId);
+    if (current.state === 'CANCELLED') {
+      return { season: current, recovered: { viewers: 0, tickets: 0 } };
+    }
+    if (current.state !== 'OPEN' && current.state !== 'DRAFT') {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'use the official draw cancellation path');
+    }
+    // A precommit may exist while state is still OPEN. Refuse rather than bypass it.
+    const committed = db.$client
+      .prepare('SELECT 1 FROM giveaway_commitments WHERE season_id = ?')
+      .get(seasonId);
+    if (committed) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'use the official draw cancellation path');
+    }
+    const season = cancelSeason(db, seasonId, actor, reason, at);
+    const recovered = recoverCancelledTicketsToWallet(db, seasonId, at);
+    return { season, recovered };
   });
 }
