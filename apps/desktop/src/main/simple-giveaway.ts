@@ -332,7 +332,11 @@ export function cancelOrPostponeActive(
   return db.$client.transaction(() => {
     const s = getSeason(db, seasonId);
     const rec = getSimple(db, seasonId);
-    if (!rec || !getCommitment(db, seasonId) || !['OPEN', 'ENTRIES_LOCKED', 'DRAW_COMMITTED'].includes(s.state)) {
+    if (
+      !rec ||
+      !getCommitment(db, seasonId) ||
+      !['OPEN', 'ENTRIES_LOCKED', 'DRAW_COMMITTED'].includes(s.state)
+    ) {
       throw new DomainError('INVALID_STATE_TRANSITION', 'no cancellable active giveaway');
     }
     const note = checkLength('reason', reason, 3, 500);
@@ -363,9 +367,17 @@ export function cancelOrPostponeActive(
       actor: OWNER,
       at: now,
     });
-    setSetting(db, key(replacement.id), {
-      ...rec, openedAt: now, shownAt: now, bannerVisible: true,
-    }, now);
+    setSetting(
+      db,
+      key(replacement.id),
+      {
+        ...rec,
+        openedAt: now,
+        shownAt: now,
+        bannerVisible: true,
+      },
+      now,
+    );
     writeAudit(db, {
       action: 'giveaway.postponed',
       actor: OWNER,

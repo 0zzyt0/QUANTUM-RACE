@@ -113,7 +113,9 @@ export function SimpleGiveaway() {
             />
           )}
           {!showWizard && dto.seasonId !== null && <FailurePanel seasonId={dto.seasonId} />}
-          {!showWizard && dto.seasonId !== null && <Dashboard key={dto.mode + ':' + dto.seasonId + ':' + dto.opensAt} dto={dto} />}
+          {!showWizard && dto.seasonId !== null && (
+            <Dashboard key={dto.mode + ':' + dto.seasonId + ':' + dto.opensAt} dto={dto} />
+          )}
           {!showWizard && dto.seasonId !== null && phase !== 'scheduled' && (
             <Roster seasonId={dto.seasonId} />
           )}

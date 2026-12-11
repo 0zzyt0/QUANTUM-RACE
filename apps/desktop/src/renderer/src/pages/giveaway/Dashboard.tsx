@@ -20,7 +20,11 @@ import {
   Ticket,
   Users,
 } from 'lucide-react';
-import { bannerTemplateSchema, DEFAULT_BANNER_TEMPLATE, type BannerTemplate } from '@quantum-race/shared';
+import {
+  bannerTemplateSchema,
+  DEFAULT_BANNER_TEMPLATE,
+  type BannerTemplate,
+} from '@quantum-race/shared';
 import { formatCountdown } from '@quantum-race/ui';
 import { Panel } from '../../components/Panel';
 import { api, ApiError } from '../../lib/api';
@@ -426,7 +430,9 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
                   setSavingBanner(true);
                   try {
                     const r = await act<SimpleGiveawayDto>(
-                      'giveaway.banner', { seasonId, template: edit }, () => t('gw.banner.saved'),
+                      'giveaway.banner',
+                      { seasonId, template: edit },
+                      () => t('gw.banner.saved'),
                     );
                     if (r?.seasonId === seasonId && r.mode === dto.mode) setEdit(null);
                   } finally {
@@ -436,7 +442,12 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
               >
                 {t('gw.banner.save')}
               </button>
-              <button type="button" className="qr-btn" disabled={savingBanner} onClick={() => setEdit(null)}>
+              <button
+                type="button"
+                className="qr-btn"
+                disabled={savingBanner}
+                onClick={() => setEdit(null)}
+              >
                 {t('gw.banner.cancel')}
               </button>
             </div>

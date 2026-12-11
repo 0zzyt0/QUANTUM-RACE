@@ -90,14 +90,21 @@ export function GiveawayBanner(p: GiveawayBannerProps) {
       // Re-measure after each step because line wrapping also changes.
       for (let scale = 1; scale >= 0.1; scale -= 0.05) {
         inner.style.zoom = String(scale);
-        if (inner.offsetHeight * scale <= available + 1 && inner.scrollWidth <= inner.clientWidth + 1) break;
+        if (
+          inner.offsetHeight * scale <= available + 1 &&
+          inner.scrollWidth <= inner.clientWidth + 1
+        )
+          break;
       }
     };
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(outer);
     void document.fonts.ready.then(fit);
-    return () => { active = false; observer.disconnect(); };
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
   }, [p, tpl]);
   const poster = p.variant === 'poster';
   const compact = tpl.layout === 'compact' && !poster;
@@ -313,93 +320,106 @@ export function GiveawayBanner(p: GiveawayBannerProps) {
             paddingBottom: tpl.showBranding && !compact ? 26 : 0,
           }}
         >
-          <div ref={contentBox} style={{ display: 'flex', flexDirection: 'column', flexShrink: 0, gap: compact ? 4 : 16, alignItems: crossAlign, overflowWrap: 'anywhere', minWidth: 0 }}>
           <div
+            ref={contentBox}
             style={{
-              fontSize: Math.round(small * 0.62),
-              letterSpacing: `calc(0.3em + ${ls(0.5)})`,
-              textTransform: 'uppercase',
-              color: tpl.accent,
-              fontWeight: 600,
               display: 'flex',
-              gap: 14,
-              alignItems: 'center',
+              flexDirection: 'column',
+              flexShrink: 0,
+              gap: compact ? 4 : 16,
+              alignItems: crossAlign,
+              overflowWrap: 'anywhere',
+              minWidth: 0,
             }}
           >
-            <span>{t('banner.kicker')}</span>
-            {p.mode === 'demo' && (
-              <span
+            <div
+              style={{
+                fontSize: Math.round(small * 0.62),
+                letterSpacing: `calc(0.3em + ${ls(0.5)})`,
+                textTransform: 'uppercase',
+                color: tpl.accent,
+                fontWeight: 600,
+                display: 'flex',
+                gap: 14,
+                alignItems: 'center',
+              }}
+            >
+              <span>{t('banner.kicker')}</span>
+              {p.mode === 'demo' && (
+                <span
+                  style={{
+                    padding: '2px 10px',
+                    border: `2px solid ${tpl.accent}`,
+                    borderRadius: 4,
+                    letterSpacing: '0.15em',
+                  }}
+                >
+                  DEMO
+                </span>
+              )}
+            </div>
+            {tpl.showTitle && (
+              <div
                 style={{
-                  padding: '2px 10px',
-                  border: `2px solid ${tpl.accent}`,
-                  borderRadius: 4,
-                  letterSpacing: '0.15em',
+                  fontSize: titleSize,
+                  fontWeight: tpl.weight,
+                  lineHeight: 1.05,
+                  letterSpacing: ls(1),
+                  overflowWrap: 'anywhere',
+                  WebkitTextStroke: tpl.outline
+                    ? `${tpl.outline}px ${tpl.outlineColor}`
+                    : undefined,
+                  textShadow: shadows.join(', ') || undefined,
                 }}
               >
-                DEMO
-              </span>
+                {p.name}
+              </div>
             )}
-          </div>
-          {tpl.showTitle && (
+            {tpl.showPrize && p.prize && (
+              <div style={{ fontSize: small, letterSpacing: ls(0.4), overflowWrap: 'anywhere' }}>
+                {t('banner.prize')}: <b>{p.prize}</b>
+              </div>
+            )}
+            {!compact && tpl.showDescription && p.description && (
+              <div
+                style={{
+                  fontSize: Math.round(small * 0.72),
+                  opacity: 0.88,
+                  overflowWrap: 'anywhere',
+                  maxWidth: '100%',
+                  whiteSpace: 'pre-wrap',
+                }}
+              >
+                {p.description}
+              </div>
+            )}
+            {!compact && tpl.showValue && p.value && (
+              <div style={{ fontSize: Math.round(small * 0.7), color: tpl.accent }}>
+                {t('banner.value', { value: p.value })}
+              </div>
+            )}
+            {!compact && when && (
+              <div style={{ fontSize: Math.round(small * 0.78), opacity: 0.9 }}>
+                {t('banner.drawDate', { when })}
+              </div>
+            )}
             <div
               style={{
-                fontSize: titleSize,
-                fontWeight: tpl.weight,
-                lineHeight: 1.05,
-                letterSpacing: ls(1),
-                overflowWrap: 'anywhere',
-                WebkitTextStroke: tpl.outline ? `${tpl.outline}px ${tpl.outlineColor}` : undefined,
-                textShadow: shadows.join(', ') || undefined,
+                fontSize: Math.round(small * 0.85),
+                color: tpl.accent,
+                fontWeight: 600,
+                fontVariantNumeric: 'tabular-nums',
+                textShadow: tpl.lightEffects ? `0 0 12px ${rgba(tpl.accent, 0.6)}` : undefined,
               }}
             >
-              {p.name}
+              {status}
             </div>
-          )}
-          {tpl.showPrize && p.prize && (
-            <div style={{ fontSize: small, letterSpacing: ls(0.4), overflowWrap: 'anywhere' }}>
-              {t('banner.prize')}: <b>{p.prize}</b>
-            </div>
-          )}
-          {!compact && tpl.showDescription && p.description && (
-            <div
-              style={{
-                fontSize: Math.round(small * 0.72),
-                opacity: 0.88,
-                overflowWrap: 'anywhere',
-                maxWidth: '100%',
-                whiteSpace: 'pre-wrap',
-              }}
-            >
-              {p.description}
-            </div>
-          )}
-          {!compact && tpl.showValue && p.value && (
-            <div style={{ fontSize: Math.round(small * 0.7), color: tpl.accent }}>
-              {t('banner.value', { value: p.value })}
-            </div>
-          )}
-          {!compact && when && (
-            <div style={{ fontSize: Math.round(small * 0.78), opacity: 0.9 }}>
-              {t('banner.drawDate', { when })}
-            </div>
-          )}
-          <div
-            style={{
-              fontSize: Math.round(small * 0.85),
-              color: tpl.accent,
-              fontWeight: 600,
-              fontVariantNumeric: 'tabular-nums',
-              textShadow: tpl.lightEffects ? `0 0 12px ${rgba(tpl.accent, 0.6)}` : undefined,
-            }}
-          >
-            {status}
-          </div>
-          {totals && (
-            <div style={{ fontSize: Math.round(small * 0.68), opacity: 0.82 }}>{totals}</div>
-          )}
-          {!compact && tpl.showInstructions && p.phase === 'open' && (
-            <div style={{ fontSize: Math.round(small * 0.6), opacity: 0.75 }}>{instructions}</div>
-          )}
+            {totals && (
+              <div style={{ fontSize: Math.round(small * 0.68), opacity: 0.82 }}>{totals}</div>
+            )}
+            {!compact && tpl.showInstructions && p.phase === 'open' && (
+              <div style={{ fontSize: Math.round(small * 0.6), opacity: 0.75 }}>{instructions}</div>
+            )}
           </div>
         </div>
         {!bgImage && tpl.imageSide === 'right' && img(sideBox)}

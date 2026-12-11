@@ -263,15 +263,20 @@ describe('QR-043 prize image checks', () => {
 describe('QR-058 schedule management', () => {
   it('reschedules an unpublished draft and cancels without a commitment', async () => {
     const { db } = await memoryDb('demo');
-    const s = openSimpleGiveaway(db, vault, {
-      name: 'Scheduled',
-      prize: { name: 'Prize', description: '', value: '', instructions: '' },
-      opensAt: OPENS + 3_600_000,
-      cutoffAt: CUTOFF,
-      drawAt: DRAW,
-      template: DEFAULT_BANNER_TEMPLATE,
-      image: null,
-    }, OPENS);
+    const s = openSimpleGiveaway(
+      db,
+      vault,
+      {
+        name: 'Scheduled',
+        prize: { name: 'Prize', description: '', value: '', instructions: '' },
+        opensAt: OPENS + 3_600_000,
+        cutoffAt: CUTOFF,
+        drawAt: DRAW,
+        template: DEFAULT_BANNER_TEMPLATE,
+        image: null,
+      },
+      OPENS,
+    );
     const dates = { opensAt: OPENS + 7_200_000, cutoffAt: CUTOFF, drawAt: DRAW };
     expect(rescheduleScheduled(db, s.id, dates, 'new date', OPENS + 1).opensAt).toBe(dates.opensAt);
     expect(cancelScheduled(db, s.id, 'cancel draft', OPENS + 2).state).toBe('CANCELLED');
