@@ -206,6 +206,7 @@
       "tier3": "Sub T3"
     },
     "adjust": {
+      "exact": "Establecer saldo exacto",
       "title": "Administrar saldo",
       "open": "Administrar a {{name}}",
       "help": "El ajuste requiere confirmación y queda registrado en auditoría. El saldo mostrado es estimado.",
@@ -392,6 +393,7 @@
     "qpAdjust": "¿Ajustar {{amount}} QP de {{kind}} al piloto #{{userId}}? Motivo: «{{reason}}».",
     "ticketsAdjust": "¿Ajustar {{amount}} tickets al piloto #{{userId}}? Motivo: «{{reason}}».",
     "walletAdjust": "Modificar cartera DEMO del usuario {{userId}} en {{amount}} Tickets. Motivo: {{reason}}",
+    "balanceSet": "Establecer saldo DEMO de {{kind}} del usuario {{userId}} en {{target}}. Motivo: {{reason}}",
     "demoReset": "¿Borrar todos los datos de la demo?",
     "demoQuickSeason": "Modo DEMO: se cancelará la temporada abierta y se creará un ensayo rápido con 50 pilotos (entradas cierran en 90 s, sorteo en unos 4 minutos con una baliza drand real). ¿Continuar?",
     "giveawayPrecommit": "Se generará la semilla secreta y su compromiso SHA-256, y se fijará la ronda de drand. Esto NO se puede repetir ni cambiar. Publica el compromiso en el chat, Discord y GitHub ANTES del cierre de entradas. ¿Continuar?",
