@@ -2,6 +2,7 @@ import {
   buildAliasIndex,
   DEFAULT_ALIASES,
   validateCommandAliases,
+  upgradeCommandAliases,
 } from '@quantum-race/chat-commands';
 import { COIN_RESULT_MS, COIN_SPIN_MS } from '@quantum-race/overlay-server';
 import {
@@ -197,7 +198,7 @@ const twitchFeed = new TwitchEventFeed({
 // Chat bot (QR-012): its own EventSub connection with the bot account.
 function commandAliases() {
   const saved = getSetting<unknown>(db(), 'chat_command_aliases_v1');
-  return validateCommandAliases(saved ?? DEFAULT_ALIASES);
+  return upgradeCommandAliases(saved ?? DEFAULT_ALIASES);
 }
 
 const chatBot = new ChatBot({
