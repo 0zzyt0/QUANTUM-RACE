@@ -250,7 +250,7 @@ export const ipcRequests = {
     userId: z.number().int().positive(),
     twitchUserId: z.string().regex(/^[0-9]{1,20}$/),
     mode: z.enum(['demo', 'production']),
-    kind: z.enum(['giveaway', 'loyalty']),
+    kind: z.enum(['giveaway', 'loyalty', 'unified']),
     amount: z
       .number()
       .int()
