@@ -1,0 +1,221 @@
+# Quantum Play — shared activity log
+
+Append-only coordination history for Owner (0zzyt0), Claude and ChatGPT.
+The newest entry goes first. This log supplements COORDINATION.md, not the
+economic audit ledger. Never include credentials or viewer data.
+
+For each meaningful change, decision, test, failure or handoff, record:
+date (Europe/Madrid), actor, task, action, result, commit/PR or evidence,
+and remaining work. Distinguish reported results from independently verified
+results. Do not mark a task DONE without its required tests and review.
+Re-fetch this file before editing; preserve concurrent entries. Every agent
+must read it at the start of a session and update it with each work checkpoint.
+Owner feedback is attributed to Owner; agents must not invent owner approval.
+
+## 2026-12-11 — Owner / ChatGPT — stable baseline and QR-065 chat routing
+
+- Owner reported the tested version works 100%; exact installed build not supplied. Independently verified CI #355 (48775662573), head 37223d4, success and unsigned Windows artifact 16518736981. This is not approval of unintegrated wallet functionality.
+- Added opt-in DEMO unified-QP wallet chat redemption and available-ticket replies, with bilingual messages. Legacy routes remain default; wallet_pilot_enabled is not yet exposed to owner. No production activation. New tests/CI pending.
+
+## 2026-12-11 — ChatGPT — CI #353 formatting repair
+
+- CI 48770402531 (fd6c787): TypeScript and ESLint passed; Prettier rejected only oauth.test.ts. Tests and Windows build skipped.
+- b95706a: applied exact formatter hunk from job 149932767462; resulting blob matches the CI diff (3c5e04c). No functional change.
+- New CI pending; no installer verified. Wallet remains DEMO-only until activation, migration and review are completed.
+
+## 2026-12-11 — ChatGPT — CI #352 Twitch scope fixtures
+
+- CI 48769443559 confirmed TypeScript, lint and Prettier green; 278 unit tests passed, eight OAuth tests failed, one skipped. All eight failed at required scope validation because the mocked broadcaster identity lacked the current follower permission. Updated both positive fixtures to match the required broadcaster scopes without weakening validation or changing the negative scope test. New CI pending; integration and Windows build not yet executed.
+
+## 2026-12-11 — ChatGPT — QR-065 CI #351 format correction
+
+- Applied exact Prettier diff emitted by CI run 48767844040 (checks job 149924029462) to its verified head: 17 files. Typecheck and lint passed on that run; tests/build skipped after format failure. New CI still required; QR-065 not complete.
+
+## 2026-12-11 — ChatGPT — QR-065 unified QP wallet redemption adapter
+
+- Added explicit DEMO unified-QP redemption without a season or auto-enrolment. Atomic QP debits and wallet credit; shared event keys and cross-ledger replay protection. Added regression for unchanged season balance and retries.
+- Existing callers remain on legacy routing. Tests and formatter not executed; service/IPC/Twitch/UI integration and production migration remain pending.
+
+## 2026-12-11 — ChatGPT — QR-065 DEMO reward adapters
+
+- Added explicit DEMO-only free-wallet reward adapter and opt-in QUIZ/community engine routing; shared quiz receipt and cross-ledger community dedup protect retries. Rewards do not auto-enrol viewers. Added regression covering retries through legacy routes.
+- Existing callers retain legacy behavior until explicitly wired. QP redemption, actual UI/IPC/Twitch routing, migration and production activation pending. Tests and formatter not executed.
+
+## 2026-12-11 — ChatGPT — QR-065 committed DEMO wallet lifecycle
+
+- Bound wallet pilot policy in new DEMO manifest rules v5 before cutoff. Finalization now reads committed policy rather than mutable participation history. Official cancellation reveals seed and credits remaining entitlement atomically under v5; old manifests retain legacy policy. Suppressed automatic legacy surplus carry for v5 predecessors. Added official cancellation regression.
+- Production rules remain v4; v5 is DEMO only. Tests and formatter not executed. Earning routes, UI, reset and migration remain incomplete.
+
+## 2026-12-11 — ChatGPT — QR-065 automatic DEMO settlement
+
+- Connected wallet surplus recovery to finalizeDraw inside its existing transaction, only in DEMO seasons with wallet participation history. Legacy demo and production paths remain unchanged. Extended real-beacon fixture scenario to assert automatic refund and replay safety.
+- Committed cancellation still follows its published next-season policy; changing it requires versioned manifest/cancellation semantics, not silently replacing carry-over. No test or formatter execution; review pending.
+
+## 2026-12-11 — ChatGPT — QR-065 finalized surplus recovery pilot
+
+- Added explicit DEMO-only surplus wallet recovery using finalized snapshot entitlement, global legacy transfers and prior wallet credits. Deterministic event IDs, atomic credit batch and finalized carry-over subtraction prevent duplicate credits.
+- Added real-beacon fixture integration scenario for both participant weights, surplus, retries and next-season carry. Not executed or formatted. No automatic finalization hook or production policy change: published carry-over rules remain binding; official cancellation integration pending.
+
+## 2026-12-11 — ChatGPT — QR-065 finalized settlement preview and cutoff regression
+
+- Added read-only finalized ticket settlement based on official result, snapshot weights, reconciled ledger and global legacy surplus transfers; every participant consumes their weight regardless of winner. Refuses locked-but-not-finalized draws and inconsistent totals.
+- Added regression cases for refusing premature consumption and post-cutoff DEMO cancellation compensation without altering historical season balances. Tests and formatter not executed. No automatic wallet surplus credit, committed cancellation policy change or UI activation yet; existing published carry-over policy remains binding.
+
+## 2026-12-11 — ChatGPT — QR-065 reset preflight and accounting projection
+
+- Added explicit reset preflight for individual/global active wallet reservations before any QP or ticket debit. Fail closed; do not silently refund as part of a zero reset. Added read-only breakdown separating available, open reserved, frozen commitments, historical recovery and historical season balances (audit counters overlap, never additive).
+- Adapted Gemini projection regression for frozen vs free tickets. Tests and formatter not executed. No production activation, no cutoff change. Full wallet reset, UI projection, finalization settlement and review remain pending.
+
+## 2026-12-11 — ChatGPT — QR-065 Gemini regression subset
+
+- Added adapted independent review regression cases for reservation debit floor, previously cancelled recovery and normalized reference retry. Three tests, not the complete submitted suite; not executed. Remaining cases require signature and policy review.
+
+## 2026-12-11 — Gemini / ChatGPT — QR-065 first security corrections
+
+- Owner supplied Gemini's independent report, proposed diff and unexecuted Vitest suite. Reviewed proposed changes against current source. Integrated adapted P0-01 debit/release protection, P1-01 cancelled-season recovery retry, P1-03 guarded JSON extraction and P2-01 reference normalization including historical retries.
+- Deliberately retain legacy negative-balance behavior when no reservations exist. Global and individual resets currently fail closed if they would erase reservations; do not silently return funds as part of a zero-balance reset. Explicit reset policy and end-to-end regression remain pending.
+- P0-02 patch only documents existing cutoff refusal; not a functional resolution. Preserve cutoff and frozen snapshots. Covering index postponed: changing SUM scan order may introduce intermediate SQLite integer overflow; historical breakdown and supplied test suite need adaptation to actual signatures/error messages.
+- Tests and formatter not executed; no production activation. Gemini findings remain REVIEW_REQUIRED.
+
+## 2026-12-11 — ChatGPT / Gemini — QR-065 independent review handoff
+
+- Gemini offered independent security review and Vitest support; ChatGPT assigned read-only review of snapshot 82b1816 (wallet, recovery, ticket/season lifecycle, SQLite migration and desktop cancellation routes).
+- Requested P0–P3 evidence, supplementary `tests/integration/ticket-wallet-security.test.ts`, proposed unified diffs and handoff `docs/handoff/2026-12-11-gemini-QR-065-security-review.md`.
+- Priorities: conservation of tickets, duplicate refunds, pause/resume, mixed legacy/wallet credits, atomic rollback, cutoff, commitment integrity, DEMO isolation and finalization semantics. Unimplemented functionality must remain marked pending.
+- Owner mediates snapshot and deliverables; Gemini has no direct write or CI access. No Gemini code integrated or tests executed at this checkpoint. ChatGPT retains implementation ownership. Formal AGENTS/board update remains pending.
+
+## 2026-12-11 — ChatGPT — QR-065 demo pause and cancellation controls
+
+- Added persistent per-season wallet participation pause, atomic batch refund of net wallet reservations before cutoff, audited idempotent control events and resume. Legacy season credits remain untouched during pause.
+- Added DEMO-only draft/open cancellation with immediate wallet recovery, refusing committed and finalized draws. Added regression scenario for pause, retry, resume and cancellation.
+- No UI/IPC route or production activation; official commitment cancellation integration, complete pause semantics and review pending. Tests and formatter not executed.
+
+## 2026-12-11 — ChatGPT — QR-065 demo reservation primitive
+
+- Added DEMO-only paired wallet/season reservation and pre-cutoff release, atomic transaction, paired idempotency verification and net wallet reservation refund limit. Added regression cases for retries, conflict, excess release and cutoff.
+- Existing earning routes unchanged; no UI or production activation. Tests and formatter not executed. Pending cancellation orchestration, pause, finalization and review.
+
+## 2026-12-11 — ChatGPT — QR-065 demo recovery pilot
+
+- Implemented atomic cancelled-ticket wallet credits with deterministic provenance and DEMO-only guard. Recovery preview and direct/deferred legacy carry-over subtract prior wallet credits; viewer recoverable projection does likewise.
+- Added regression cases for retries, later season opening and production refusal. Tests and formatter not executed. No desktop or Twitch route invokes pilot; production migration, reservations and review remain pending.
+
+## 2026-12-11 — ChatGPT — QR-065 legacy entitlement preview
+
+- Added read-only recovery preview for cancelled seasons, ledger reconciliation and global carry-over subtraction (including deferred transfers), exact integer conversion and rejection of over-transferred entitlements.
+- Added regression test for cancellation before and after automatic carry-over; no wallet credits issued. Tests and formatter not executed.
+- Actual migration activation, provenance writes and reservation integration remain pending. Existing production behavior unchanged.
+
+## 2026-12-11 — ChatGPT — QR-065 wallet movement engine
+
+- Added internal ledger balance and atomic movement/audit primitive, strict retry identity, overdraft and exact integer checks. Added regression tests for duplicate events, conflicts, overdrafts, overflow and rollback.
+- No production earning or IPC route uses the primitive yet. Business authorization, provenance, migration and reservations remain pending. Tests and formatter not executed.
+
+## 2026-12-11 — ChatGPT — QR-065 inactive wallet storage
+
+- Added independent append-only wallet ledger, SQL guards, schema, migration metadata, embedded migration, stored-value checks and individual viewer export in one commit.
+- Existing season flows unchanged; no wallet credits, legacy migration or refund activation. Tests and formatter not executed. Pending provenance, service, integration and review.
+
+## 2026-12-11 — ChatGPT — QR-065 wallet migration design
+
+- 0ebb304: documented migration boundary, provenance, immutable legacy records, reservations and activation gates in `docs/handoff/2026-12-11-chatgpt-QR-065-wallet-migration.md`.
+- Reviewed schema, runtime migration loader, cutoff trigger and viewer export. Existing ticket rows require a season ID; the migration must update runtime embedded SQL and export together.
+- Design only: no tables, wallet credits, runtime changes or tests executed. Implementation, review and CI pending.
+
+## 2026-12-11 — ChatGPT — QR-065 wallet review and Gemini handoff
+
+- Reviewed ADR-0011 and the existing season carry-over implementation. Independent spendable wallet must not duplicate automatic carry-over; frozen season ledgers must remain immutable.
+- 291cd83: explicit exact-integer bound before converting recoverable ticket total from BigInt to number. Tests not executed; no claim of validated repair.
+- Owner reports Gemini is auditing independently; no changes from Gemini integrated yet. Audit snapshot previously shared: 18922c0. Formal coordination registration pending.
+- CI #329 log confirms Prettier rejected ten files; checks failed and Windows build skipped. Formatting and functional wallet/refund implementation remain open.
+
+## 2026-12-11 — Owner / ChatGPT — QR-065 wallet projection and CI
+
+- Owner approved adding the wallet and requested continuing QR-065 to completion.
+- 48cb485: read-only recoverable ticket entitlement from cancelled seasons, net of carry-over credits.
+- 8b101e0 / 4cee49c / 9570dcf: service, IPC and viewer-list integration.
+- f178c17 / 3b5c517: Spanish and English labels.
+- 2dcd4b7: regression covering two cancellations and duplicate carry-over; not yet executed.
+- 4bff87f: exclude completed draws from active viewer balances.
+- CI #324 (48746266666) and #329 (48750407347): dependency installation, typecheck and lint passed; Prettier rejected ten files; tests and installer skipped.
+- Wallet is still a projection, not an independently spendable ledger. Entry pause/refund semantics and full regression validation remain open. No installer verified.
+
+## 2026-12-11 — Owner / ChatGPT — QR-065 first implementation
+
+- Owner approved the proposed administration interface and requested implementation.
+- 8a0abf0: persistent launch pause/resume and logical archive of cancelled giveaways; audit and ledger evidence retained.
+- 3749b20 / 5c27c66 / b41f8cf: IPC, native confirmation, launch guard and desktop control panel; existing cancel route reused.
+- f2be3d0 / 41ce6cb: Spanish and English translations; JSON parse verified.
+- 404806e: regression tests written for pause/resume and archive; not executed.
+- Scope limitation: pause blocks launch only, not entry accrual; cancellation preserves tickets for the next season through the existing carry-over policy. Immediate wallet refunds, pausing participation with refunds, and finalized-draw deletion are not implemented. Published deadlines and official results remain protected.
+- Pending: cross-agent review, audit of alternative launch routes, tests, formatting and installer. Do not mark QR-065 DONE.
+
+## 2026-12-11 — ChatGPT — CI #315 repair
+
+- CI #315 (48745152516, 613466e) failed TypeScript on missing `qp` renderer DTO key and redundant narrowed boolean in Settings. Earlier SQL errors no longer reported. Windows build skipped.
+- 3a4522f and 4e07a3f address both reported errors; validation pending.
+- No verified installer yet; QR-065 still pending.
+
+## 2026-12-11 — ChatGPT — CI #313 failure and repair
+
+- Owner requested CI and a Windows installer for final functional tests.
+- CI #313 (run 48744755444, db1faf2): dependency installation passed; TypeScript failed with TS2769 in leaderboards.ts lines 102 and 111. Remaining checks and Windows build skipped.
+- 1717203: normalize both branches of the ranking expression to SQL<number> to remove the incompatible overload union.
+- Repair not yet validated. QR-065 remains unimplemented; no release or official draw approval.
+
+## 2026-12-11 — ChatGPT — QR-064 settings and OBS checkpoint
+
+- 6b55721: OBS legacy pinned giveaway/loyalty board URLs resolve to the unified QP board when available.
+- d8d25d9 / 3aef983: Spanish and English OBS labels; locale JSON parsed.
+- a430b46: hide obsolete loyalty exchange controls in unified mode.
+- 9bef77d: main-process rules validation rejects simultaneous unified and legacy bonus exchange.
+- ccc9118: regression test written for combined ranking before cutoff and OBS projection; not executed.
+- Unified mode remains opt-in between seasons; historical ledgers retained. Activation, manual-adjustment regressions, other consumers and formatter/typecheck remain unverified. QR-065 and QR-061–063 tests pending.
+- No CI, installer or merge requested.
+
+## 2026-12-11 — ChatGPT — QR-064 leaderboard and dashboard checkpoint
+
+- 3666371 / 9742e48: rank combined historical QP balances before cutoff and expose a shared qp board key; preserve legacy boards in split mode.
+- 3aad78a / 5373246 / 0f4781e: desktop leaderboard icon and Spanish/English labels.
+- 091b8b6 / 15eaf5f: dashboard daily credits and lifetime distributed totals combine both buckets in unified mode.
+- JSON locale files parsed successfully before upload. No repository tests, typecheck or formatter executed. OBS consumer compatibility and other exhaustive key mappings remain unverified; inspect before CI. Dashboard mode and totals consistency also needs regression coverage.
+- QR-064 remains IN_PROGRESS; settings, OBS, tests and QR-065 pending. No new installer, merge or CI requested.
+
+## 2026-12-11 — ChatGPT — QR-064 manual adjustment checkpoint
+
+- 91dbe4d: unified manual QP adjustment uses atomic debits across historical buckets, validates exact totals and rejects negative balances or stale mode.
+- de04245 / 41b6ba7: validated IPC and main handler accept unified kind.
+- 835f16e / 5f68ad1: viewer adjustment dialog exposes QP and Tickets in unified mode, and is remounted when the mode changes.
+- No tests executed; formatting and typecheck remain unverified. Next: settings, dashboard and shared leaderboard/OBS contract, regression tests and QR-065.
+- CI deferred until the consolidated block is complete. No installer or merge.
+
+## 2026-12-11 — ChatGPT — QR-064 UI checkpoint
+
+- Coordination protocol updated in AGENTS.md at a65dad9, following creation of WORK_LOG.md at bfa033c.
+- f952a24: Viewers shows one combined QP column when unified mode is enabled.
+- 4579ce8: QuantumPoints shows common QP labels and combined configured presence rates in unified mode. Historical ledger buckets remain intact.
+- No local typecheck, lint, formatting or regression tests executed; consolidated CI deferred per owner instruction.
+- Remaining: unified administrative adjustments, settings, dashboard, leaderboards and OBS presentation; confirm activation and legacy rule compatibility. QR-065 and QR-061–063 regression tests remain pending.
+- No merge, installer or production approval.
+
+## 2026-12-11 — ChatGPT — QR-061–065
+
+- Verified branch `feature/chatgpt/QR-019-customization` is exactly
+  `c61c2abff86976b027b9f3388bfdd7016f5bd4b0` before this logging change.
+- Verified that commit contains 15 changed files and is a formatter correction.
+  CI #293 failure and earlier typecheck/lint success are reported in the
+  previous conversation; not independently rerun in this session.
+- QR-061 detection, QR-062 blacklist, QR-063 resets: regression tests pending.
+- QR-064 unified QP: interface incomplete; Settings and Viewers still expose
+  separate balances/options. ChatGPT continuing implementation.
+- QR-065 giveaway controls: implementation pending.
+- Owner requested shared movement tracking for all three contributors and a
+  single consolidated CI validation after the block. No new installer verified.
+- Coordination and development status documents on this branch are stale;
+  reconcile them without discarding other agents' changes.
+
+## 2026-12-11 — Owner — coordination decision
+
+- Record every meaningful change and completion by Claude, ChatGPT or Owner
+  in a shared, up-to-date activity history.
+- Continue QR-061–065 from c61c2ab, with CI validation grouped at the end.
