@@ -230,6 +230,7 @@ export const ipcRequests = {
     mode: z.enum(['demo', 'production']),
     reason: z.string().trim().min(3).max(500),
     tickets: z.boolean(),
+    wallet: z.boolean().optional(),
   }),
   'blacklist.get': z.object({}),
   'blacklist.set': z.object({
