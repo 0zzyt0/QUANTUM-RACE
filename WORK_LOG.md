@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-H wallet-first giveaway opening
+
+- d1a1c25: DEMO simple-giveaway opening recovers cancelled historical entitlements and finalized unused surplus into permanent wallets before opening, in the same transaction. New giveaway no longer automatically receives historical entries. Production retains legacy carry-over.
+- Pending: regression tests and review of historical invalid states, explicit legacy active giveaway transition, production gating, format/typecheck/CI. No installer generated; owner baseline unchanged.
+
 ## 2026-12-11 — ChatGPT — QR-065-D atomic lobby loading
 
 - 1f54aa9: wrap lobby consumption, race preparation, overlay loading and durable session binding in a single synchronous SQLite transaction. Failed loading/binding rolls back lobby consumption; unload failed overlay session.
