@@ -629,6 +629,38 @@ export function getStandings(db: Db, seasonId?: number): StandingsDto {
 }
 
 /** Owner-only DEMO wallet adjustment, independent of giveaway state. */
+export function setFreeBalance(
+  db: Db,
+  input: {
+    userId: number;
+    twitchUserId: string;
+    mode: 'demo';
+    kind: 'giveaway' | 'loyalty' | 'unified' | 'wallet';
+    target: number;
+    reason: string;
+  },
+  now: number,
+) {
+  assertDemo(db);
+  assertAdjustmentContext(db, input, false);
+  if (!Number.isSafeInteger(input.target) || input.target < 0 || input.reason.trim().length < 3 || input.reason.trim().length > 500) {
+    throw new DomainError('INVALID_ARGUMENT', 'invalid target balance or reason');
+  }
+  return db.$client.transaction(() => {
+    const b = getQpBalance(db, input.userId);
+    if (input.kind !== 'wallet' && (input.kind === 'unified') !== (getActiveConfig(db, now).tickets.unifiedQp === true)) {
+      throw new DomainError('CONFLICT', 'QP mode changed');
+    }
+    const balance = input.kind === 'wallet' ? getWalletBalance(db, input.userId) : input.kind === 'unified' ? b.giveawayQp + b.loyaltyQp : input.kind === 'giveaway' ? b.giveawayQp : b.loyaltyQp;
+    if (!Number.isSafeInteger(balance)) throw new DomainError('INTEGRITY_ERROR', 'invalid balance');
+    const amount = input.target - balance;
+    if (amount === 0) return { status: 'unchanged' as const, balance };
+    if (input.kind === 'wallet') return manualWalletAdjust(db, { ...input, amount }, now);
+    manualQpAdjust(db, { ...input, kind: input.kind, amount }, now);
+    return { status: 'applied' as const, balance: input.target };
+  })();
+}
+
 export function manualWalletAdjust(
   db: Db,
   input: { userId: number; twitchUserId: string; mode: 'demo' | 'production'; amount: number; reason: string },
