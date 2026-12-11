@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — CI #315 repair
+
+- CI #315 (48745152516, 613466e) failed TypeScript on missing `qp` renderer DTO key and redundant narrowed boolean in Settings. Earlier SQL errors no longer reported. Windows build skipped.
+- 3a4522f and 4e07a3f address both reported errors; validation pending.
+- No verified installer yet; QR-065 still pending.
+
 ## 2026-12-11 — ChatGPT — CI #313 failure and repair
 
 - Owner requested CI and a Windows installer for final functional tests.
