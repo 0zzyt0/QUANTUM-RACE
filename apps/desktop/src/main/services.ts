@@ -449,17 +449,43 @@ export function resetViewerBalances(
 
 export function manualQpAdjust(
   db: Db,
-  input: { userId: number; kind: 'giveaway' | 'loyalty'; amount: number; reason: string },
+  input: { userId: number; kind: 'giveaway' | 'loyalty' | 'unified'; amount: number; reason: string },
   now: number,
 ) {
   const config = getActiveConfig(db, now);
-  return adjustQp(db, {
-    ...input,
-    eventId: `admin-qp-${randomUUID()}`,
+  const eventId = `admin-qp-${randomUUID()}`;
+  const base = {
+    userId: input.userId,
+    reason: input.reason,
     ruleVersion: config.version,
     actor: ADMIN,
     at: now,
-  });
+  };
+  if ((input.kind === 'unified') !== (config.tickets.unifiedQp === true)) {
+    throw new DomainError('CONFLICT', 'QP mode changed');
+  }
+  if (input.kind !== 'unified') {
+    return adjustQp(db, { ...base, eventId, kind: input.kind, amount: input.amount });
+  }
+  return db.$client.transaction(() => {
+    const b = getQpBalance(db, input.userId);
+    const total = b.giveawayQp + b.loyaltyQp;
+    const next = total + input.amount;
+    if (!Number.isSafeInteger(input.amount) || !Number.isSafeInteger(total) ||
+        !Number.isSafeInteger(next) || input.amount === 0) {
+      throw new DomainError('INVALID_ARGUMENT', 'invalid unified QP amount');
+    }
+    if (next < 0) throw new DomainError('INSUFFICIENT_QP', 'insufficient unified QP');
+    const giveaway = input.amount > 0 ? input.amount : -Math.min(b.giveawayQp, -input.amount);
+    const loyalty = input.amount - giveaway;
+    if (giveaway !== 0) {
+      adjustQp(db, { ...base, eventId: eventId + ':g', kind: 'giveaway', amount: giveaway });
+    }
+    if (loyalty !== 0) {
+      adjustQp(db, { ...base, eventId: eventId + ':l', kind: 'loyalty', amount: loyalty });
+    }
+    return { status: 'applied' as const, balance: next };
+  })();
 }
 
 export function getCurrentSeason(db: Db): SeasonDto | null {
