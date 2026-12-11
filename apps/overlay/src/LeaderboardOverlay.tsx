@@ -141,8 +141,14 @@ export function LeaderboardOverlay({ params }: { params: OverlayParams }) {
 
   if (!state || !state.mode) return null;
   const withRows = state.boards.filter((b) => b.rows.length > 0);
-  const board = pinned
-    ? state.boards.find((b) => b.key === pinned)
+  // Existing OBS URLs pinned to either historical QP board remain usable.
+  const effectivePinned =
+    (pinned === 'giveawayQp' || pinned === 'loyaltyQp') &&
+    state.boards.some((b) => b.key === 'qp')
+      ? 'qp'
+      : pinned;
+  const board = effectivePinned
+    ? state.boards.find((b) => b.key === effectivePinned)
     : withRows[index % Math.max(1, withRows.length)];
   if (!board) return null;
   const scale = Math.min(w / 1920, h / 1080);
