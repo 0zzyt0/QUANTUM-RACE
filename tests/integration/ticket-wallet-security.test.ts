@@ -1,0 +1,86 @@
+/**
+ * QR-065: adapted from Gemini independent review (2026-12-11).
+ * Initial regression subset. Not executed at integration time.
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  adjustTickets,
+  cancelDemoSeasonToWallet,
+  cancelSeasonKeepingTickets,
+  getTicketBalance,
+  getWalletBalance,
+  moveWalletParticipation,
+  recordWalletMovement,
+  setWalletParticipationPaused,
+} from '@quantum-race/ticket-engine';
+import { memoryDb, openDecemberSeason, viewer, T0 } from '../helpers/db.js';
+
+describe('QR-065 independent security review regressions', () => {
+  it('protects reserved wallet tickets from negative administrative adjustments', async () => {
+    const { db } = await memoryDb('demo');
+    const userId = viewer(db, 101).id;
+    const season = openDecemberSeason(db);
+    const base = { userId, actor: 'test', at: T0 };
+    recordWalletMovement(db, { ...base, eventId: 'grant', amount: 50, source: 'test' });
+    moveWalletParticipation(db, {
+      ...base,
+      eventId: 'reserve',
+      seasonId: season.id,
+      count: 50,
+      direction: 'reserve',
+    });
+    const adjustment = { ...base, seasonId: season.id, reason: 'test adjustment' };
+    adjustTickets(db, { ...adjustment, eventId: 'legacy', amount: 15 });
+    expect(() => adjustTickets(db, { ...adjustment, eventId: 'bad', amount: -16 })).toThrow(
+      'cannot debit below wallet reservations',
+    );
+    adjustTickets(db, { ...adjustment, eventId: 'valid', amount: -15 });
+    expect(getTicketBalance(db, userId, season.id).tickets).toBe(50);
+    expect(setWalletParticipationPaused(db, {
+      seasonId: season.id,
+      paused: true,
+      eventId: 'pause',
+      actor: 'test',
+      at: T0 + 1,
+    }).refunded).toBe(50);
+    expect(getWalletBalance(db, userId)).toBe(50);
+    expect(getTicketBalance(db, userId, season.id).tickets).toBe(0);
+  });
+
+  it('recovers a previously cancelled season once', async () => {
+    const { db } = await memoryDb('demo');
+    const userId = viewer(db, 102).id;
+    const season = openDecemberSeason(db);
+    adjustTickets(db, {
+      userId,
+      seasonId: season.id,
+      eventId: 'legacy',
+      amount: 75,
+      reason: 'test grant',
+      actor: 'test',
+      at: T0,
+    });
+    cancelSeasonKeepingTickets(db, season.id, 'test', 'test cancellation', T0 + 1);
+    expect(cancelDemoSeasonToWallet(db, season.id, 'test', 'recovery', T0 + 2).recovered)
+      .toEqual({ viewers: 1, tickets: 75 });
+    expect(cancelDemoSeasonToWallet(db, season.id, 'test', 'retry', T0 + 3).recovered)
+      .toEqual({ viewers: 0, tickets: 0 });
+    expect(getWalletBalance(db, userId)).toBe(75);
+  });
+
+  it('normalizes empty references without duplicating credits', async () => {
+    const { db } = await memoryDb('demo');
+    const userId = viewer(db, 103).id;
+    const movement = {
+      userId,
+      eventId: 'reference',
+      amount: 25,
+      source: 'test',
+      actor: 'test',
+      at: T0,
+    };
+    expect(recordWalletMovement(db, { ...movement, reference: '  ' }).status).toBe('applied');
+    expect(recordWalletMovement(db, movement).status).toBe('duplicate');
+    expect(getWalletBalance(db, userId)).toBe(25);
+  });
+});

@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065 Gemini regression subset
+
+- Added adapted independent review regression cases for reservation debit floor, previously cancelled recovery and normalized reference retry. Three tests, not the complete submitted suite; not executed. Remaining cases require signature and policy review.
+
 ## 2026-12-11 — Gemini / ChatGPT — QR-065 first security corrections
 
 - Owner supplied Gemini's independent report, proposed diff and unexecuted Vitest suite. Reviewed proposed changes against current source. Integrated adapted P0-01 debit/release protection, P1-01 cancelled-season recovery retry, P1-03 guarded JSON extraction and P2-01 reference normalization including historical retries.
