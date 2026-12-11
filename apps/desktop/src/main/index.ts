@@ -1227,7 +1227,10 @@ const handlers: { [M in IpcMethod]: Handler } = {
         target:
           p.userId === undefined ? tr('balanceReset.all') : String(p.twitchUserId ?? p.userId),
         mode: p.mode,
-        currency: tr(p.tickets ? 'balanceReset.both' : 'balanceReset.qp'),
+        currency: [
+          tr(p.tickets ? 'balanceReset.both' : 'balanceReset.qp'),
+          ...(p.wallet ? [tr('balanceReset.wallet')] : []),
+        ].join(' + '),
         reason: p.reason,
       }),
     );
