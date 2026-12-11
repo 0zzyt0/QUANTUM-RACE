@@ -21,6 +21,11 @@ import {
 } from '@quantum-race/shared';
 import {
   autopilotStep,
+  archiveCancelledGiveaway,
+  cancelScheduled,
+  isGiveawayLaunchPaused,
+  latestSimpleSeasonId,
+  setGiveawayLaunchPaused,
   bannerInput,
   bannerSchedule,
   busyGiveaway,
@@ -644,5 +649,30 @@ describe('owner 2026-12-08: no «Transparencia» — failures surface on the pan
     });
     expect(sent).toEqual([]);
     expect(getChatPublications(db, s.id)).toEqual([]);
+  });
+});
+
+describe('QR-065 administrative controls', () => {
+  it('persists launch pause and resume without changing the published entry window', async () => {
+    const { db } = await memoryDb('demo');
+    const s = open(db);
+    setGiveawayLaunchPaused(db, s.id, true, 'maintenance', NOW + 1);
+    setGiveawayLaunchPaused(db, s.id, true, 'repeat request', NOW + 2);
+    expect(isGiveawayLaunchPaused(db, s.id)).toBe(true);
+    expect(getSeason(db, s.id)).toMatchObject({ state: 'OPEN', closesAt: CUTOFF });
+    setGiveawayLaunchPaused(db, s.id, false, 'maintenance complete', NOW + 3);
+    expect(isGiveawayLaunchPaused(db, s.id)).toBe(false);
+  });
+
+  it('archives only cancelled giveaways, keeping the underlying season', async () => {
+    const { db } = await memoryDb('demo');
+    const s = open(db, LATER);
+    expect(() => archiveCancelledGiveaway(db, s.id, 'cleanup', NOW + 1)).toThrow();
+    cancelScheduled(db, s.id, 'cancel scheduled', NOW + 2);
+    archiveCancelledGiveaway(db, s.id, 'cleanup', NOW + 3);
+    archiveCancelledGiveaway(db, s.id, 'repeat cleanup', NOW + 4);
+    expect(latestSimpleSeasonId(db)).toBeNull();
+    expect(history(db, NOW + 5)).toEqual([]);
+    expect(getSeason(db, s.id).state).toBe('CANCELLED');
   });
 });
