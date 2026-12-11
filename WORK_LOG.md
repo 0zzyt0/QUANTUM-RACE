@@ -12,6 +12,16 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — Owner / ChatGPT — QR-065 first implementation
+
+- Owner approved the proposed administration interface and requested implementation.
+- 8a0abf0: persistent launch pause/resume and logical archive of cancelled giveaways; audit and ledger evidence retained.
+- 3749b20 / 5c27c66 / b41f8cf: IPC, native confirmation, launch guard and desktop control panel; existing cancel route reused.
+- f2be3d0 / 41ce6cb: Spanish and English translations; JSON parse verified.
+- 404806e: regression tests written for pause/resume and archive; not executed.
+- Scope limitation: pause blocks launch only, not entry accrual; cancellation preserves tickets for the next season through the existing carry-over policy. Immediate wallet refunds, pausing participation with refunds, and finalized-draw deletion are not implemented. Published deadlines and official results remain protected.
+- Pending: cross-agent review, audit of alternative launch routes, tests, formatting and installer. Do not mark QR-065 DONE.
+
 ## 2026-12-11 — ChatGPT — CI #315 repair
 
 - CI #315 (48745152516, 613466e) failed TypeScript on missing `qp` renderer DTO key and redundant narrowed boolean in Settings. Earlier SQL errors no longer reported. Windows build skipped.
