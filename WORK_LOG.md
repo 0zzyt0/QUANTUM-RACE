@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-H explicit legacy active giveaway transition
+
+- 9992199: DEMO-only atomic cancellation and wallet recovery for uncommitted DRAFT/OPEN giveaways. Committed or frozen giveaways cannot bypass verified cancellation.
+- e9f6411 / ab53724 / f48c443: legacy giveaway projection, validated IPC, native confirmation with reason and database-handle fence.
+- 737539b / 5613c93 / eafff63: recovery panel identifies legacy active giveaways and offers explicit migration only for eligible states; bilingual labels and JSON parsing.
+- Pending: regression tests, verify confirmation against exact recipient balances, committed legacy transition through existing verified cancellation then recovery, production activation and CI. Owner baseline untouched. No installer generated.
+
 ## 2026-12-11 — ChatGPT — QR-065-H wallet-first giveaway opening
 
 - d1a1c25: DEMO simple-giveaway opening recovers cancelled historical entitlements and finalized unused surplus into permanent wallets before opening, in the same transaction. New giveaway no longer automatically receives historical entries. Production retains legacy carry-over.
