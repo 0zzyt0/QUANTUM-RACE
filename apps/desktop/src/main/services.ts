@@ -368,10 +368,14 @@ export function resetViewerBalances(
     reason: string;
     tickets: boolean;
     wallet?: boolean;
+    qp?: boolean;
   },
   now: number,
 ) {
-  if (input.wallet) assertDemo(db);
+  if (input.wallet || input.qp === false) assertDemo(db);
+  if (input.qp === false && !input.wallet && !input.tickets) {
+    throw new DomainError('INVALID_ARGUMENT', 'select at least one balance');
+  }
   if (getEnvironment(db) !== input.mode) throw new DomainError('CONFLICT', 'mode changed');
   const reason = input.reason.trim();
   if (reason.length < 3 || reason.length > 500)
@@ -434,7 +438,7 @@ export function resetViewerBalances(
         ['giveaway', b.giveawayQp],
         ['loyalty', b.loyaltyQp],
       ] as const) {
-        if (amount <= 0) continue;
+        if (input.qp === false || amount <= 0) continue;
         adjustQp(db, {
           eventId: 'reset:' + operation + ':' + id + ':' + kind,
           userId: id,
@@ -488,6 +492,7 @@ export function resetViewerBalances(
         reason,
         tickets: input.tickets,
         wallet: input.wallet === true,
+        qp: input.qp !== false,
         users: ids.length,
         changed,
         seasonId: season?.id ?? null,
