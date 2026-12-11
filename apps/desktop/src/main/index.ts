@@ -1253,6 +1253,15 @@ const handlers: { [M in IpcMethod]: Handler } = {
     return svc.manualWalletRedeem(d, p, Date.now());
   },
   'wallet.recoveryPreview': () => svc.walletRecoveryPreview(db()),
+  'wallet.legacyGiveaways': () => svc.legacyGiveawayMigrationView(db()),
+  'wallet.migrateLegacy': async (p: { seasonId: number; reason: string }) => {
+    const d = db();
+    assertDemo(d);
+    const season = getSeason(d, p.seasonId);
+    await confirmMessage(tr('walletRecovery.confirmLegacy', { name: season.name, seasonId: p.seasonId, reason: p.reason }));
+    if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
+    return svc.migrateUncommittedGiveaway(d, p.seasonId, p.reason, Date.now());
+  },
   'wallet.recoveryApply': async (p: { seasonId: number; expectedTickets: number; expectedDigest: string }) => {
     const d = db();
     assertDemo(d);
