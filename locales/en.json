@@ -642,7 +642,12 @@
       "historyEmpty": "No races recorded.",
       "retryReward": "Retry reward",
       "retryConfirm": "Retry the pending reward for the recorded winner?",
-      "recreationState": {"ready":"Ready","running":"Running","settled":"Settled","cancelled":"Cancelled"},
+      "recreationState": {
+        "ready": "Ready",
+        "running": "Running",
+        "settled": "Settled",
+        "cancelled": "Cancelled"
+      },
       "fromSynthetic": "Synthetic fleet",
       "winner": "Preview winner",
       "wWeighted": "Random by tickets",
@@ -1849,8 +1854,8 @@
     "chatHelp": "Available commands: {{aliases}} · QUIZ: A/B/C/D",
     "names": {
       "raceJoin": "Quantum Race enrolment",
-    "reserve": "Reserve tickets",
-    "release": "Release tickets",
+      "reserve": "Reserve tickets",
+      "release": "Release tickets",
       "qp": "Check Quantum Points",
       "tickets": "Check tickets",
       "redeem": "Redeem QP for tickets",
