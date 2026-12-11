@@ -40,7 +40,11 @@ import {
   questionSchema,
   validateBank,
 } from '@quantum-race/quiz-engine';
-import { awardQuizPodium, awardStandaloneQuizPodium, getOpenSeason } from '@quantum-race/ticket-engine';
+import {
+  awardQuizPodium,
+  awardStandaloneQuizPodium,
+  getOpenSeason,
+} from '@quantum-race/ticket-engine';
 import {
   DEFAULT_SHIP,
   type ShipId,
@@ -676,15 +680,33 @@ function existingWalletReward(
   eventId: string,
   podium: Array<{ userId: number; position: number; score: number }>,
 ) {
-  const receipt = db.select().from(quizWalletRewards).where(eq(quizWalletRewards.quizId, quizId)).get();
-  const byEvent = db.select().from(quizWalletRewards).where(eq(quizWalletRewards.eventId, eventId)).get();
+  const receipt = db
+    .select()
+    .from(quizWalletRewards)
+    .where(eq(quizWalletRewards.quizId, quizId))
+    .get();
+  const byEvent = db
+    .select()
+    .from(quizWalletRewards)
+    .where(eq(quizWalletRewards.eventId, eventId))
+    .get();
   if (!receipt && !byEvent) return null;
   const signature = (rows: Array<{ userId: number; position: number; score: number }>) =>
-    rows.filter((r) => r.position >= 1 && r.position <= 3)
-      .map((r) => `${r.position}:${r.userId}:${r.score}`).sort().join();
-  if (!receipt || byEvent?.id !== receipt.id || receipt.eventId !== eventId ||
-      signature(JSON.parse(receipt.resultsJson)) !== signature(podium)) {
-    throw new DomainError('INTEGRITY_ERROR', 'this quiz was already rewarded with different results');
+    rows
+      .filter((r) => r.position >= 1 && r.position <= 3)
+      .map((r) => `${r.position}:${r.userId}:${r.score}`)
+      .sort()
+      .join();
+  if (
+    !receipt ||
+    byEvent?.id !== receipt.id ||
+    receipt.eventId !== eventId ||
+    signature(JSON.parse(receipt.resultsJson)) !== signature(podium)
+  ) {
+    throw new DomainError(
+      'INTEGRITY_ERROR',
+      'this quiz was already rewarded with different results',
+    );
   }
   return receipt;
 }
@@ -764,7 +786,7 @@ function rewardKey(
   const name = (uid: number) => quiz.game.players.get(uid)?.displayName ?? '';
   const podium = quiz.game.podium();
   const config = getActiveConfig(t, at);
-  const seasonId = getEnvironment(t) === 'demo' ? null : getOpenSeason(t)?.id ?? null;
+  const seasonId = getEnvironment(t) === 'demo' ? null : (getOpenSeason(t)?.id ?? null);
   const tickets = { ...config.quiz.podiumTickets };
   const key = sha256(
     JSON.stringify({
@@ -834,16 +856,36 @@ export function rewardQuiz(
     } else if (getEnvironment(t) === 'demo') {
       const existing = existingWalletReward(t, quizId, eventId, podium);
       const result = existing
-        ? { status: 'duplicate' as const, awarded: [] as Array<{ userId: number; tickets: number }> }
+        ? {
+            status: 'duplicate' as const,
+            awarded: [] as Array<{ userId: number; tickets: number }>,
+          }
         : awardStandaloneQuizPodium(t, getActiveConfig(t, at), {
-            quizId, eventId, completedAt: quiz.session.finishedAt ?? at, results: podium, at,
+            quizId,
+            eventId,
+            completedAt: quiz.session.finishedAt ?? at,
+            results: podium,
+            at,
           });
-      if (!existing && result.status !== 'applied') throw new DomainError('INTEGRITY_ERROR', 'standalone podium already rewarded');
+      if (!existing && result.status !== 'applied')
+        throw new DomainError('INTEGRITY_ERROR', 'standalone podium already rewarded');
       t.update(quizLiveSessions)
         .set({ status: 'rewarded', seasonId: null, rewardSessionId: null, updatedAt: at })
-        .where(and(eq(quizLiveSessions.id, id), eq(quizLiveSessions.status, 'finished'))).run();
-      writeAudit(t, { action: 'quiz.rewarded', actor, targetType: 'quiz', targetId: id,
-        payload: { seasonId: null, destination: 'wallet', status: result.status, awarded: result.awarded }, at });
+        .where(and(eq(quizLiveSessions.id, id), eq(quizLiveSessions.status, 'finished')))
+        .run();
+      writeAudit(t, {
+        action: 'quiz.rewarded',
+        actor,
+        targetType: 'quiz',
+        targetId: id,
+        payload: {
+          seasonId: null,
+          destination: 'wallet',
+          status: result.status,
+          awarded: result.awarded,
+        },
+        at,
+      });
       return result;
     } else {
       if (!earningEnabledAt(t, 'tickets', at)) {
@@ -1224,7 +1266,7 @@ function intentDigest(db: Db, preview: ResultsPreview, at: number): string {
   return sha256(
     JSON.stringify({
       mode: getEnvironment(db),
-      seasonId: getEnvironment(db) === 'demo' ? null : getOpenSeason(db)?.id ?? null,
+      seasonId: getEnvironment(db) === 'demo' ? null : (getOpenSeason(db)?.id ?? null),
       ruleVersion: getActiveConfig(db, at).version,
       quizId: preview.quizId,
       completedAt: preview.completedAt,
@@ -1286,7 +1328,10 @@ export function confirmQuizResults(db: Db, intent: ResultsIntent, actor: string,
       position: r.position,
       score: r.score,
     }));
-    if (existingReward(t, quizId, eventId, podium) || existingWalletReward(t, quizId, eventId, podium)) {
+    if (
+      existingReward(t, quizId, eventId, podium) ||
+      existingWalletReward(t, quizId, eventId, podium)
+    ) {
       return {
         status: 'duplicate' as const,
         awarded: [] as Array<{ userId: number; tickets: number }>,
@@ -1297,11 +1342,21 @@ export function confirmQuizResults(db: Db, intent: ResultsIntent, actor: string,
     }
     if (getEnvironment(t) === 'demo') {
       const result = awardStandaloneQuizPodium(t, getActiveConfig(t, at), {
-        quizId, eventId, completedAt: preview.completedAt, results: podium, at,
+        quizId,
+        eventId,
+        completedAt: preview.completedAt,
+        results: podium,
+        at,
       });
       if (result.status === 'applied') {
-        writeAudit(t, { action: 'quiz.results_imported', actor, targetType: 'quiz',
-          targetId: preview.quizId, payload: { seasonId: null, destination: 'wallet', ...result }, at });
+        writeAudit(t, {
+          action: 'quiz.results_imported',
+          actor,
+          targetType: 'quiz',
+          targetId: preview.quizId,
+          payload: { seasonId: null, destination: 'wallet', ...result },
+          at,
+        });
       }
       return result;
     }
