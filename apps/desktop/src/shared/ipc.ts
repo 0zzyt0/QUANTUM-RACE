@@ -278,23 +278,46 @@ export const ipcRequests = {
   }),
   'economy.enablePermanentQp': z.object({}),
   'wallet.redemptionView': z.object({}),
-  'wallet.redeem': z.object({ mode: z.literal('demo'), userId: z.number().int().positive(), twitchUserId: z.string().regex(/^[0-9]{1,20}$/), count: z.number().int().min(1).max(1000), ruleVersion: z.number().int().positive(), rate: z.number().int().positive() }),
+  'wallet.redeem': z.object({
+    mode: z.literal('demo'),
+    userId: z.number().int().positive(),
+    twitchUserId: z.string().regex(/^[0-9]{1,20}$/),
+    count: z.number().int().min(1).max(1000),
+    ruleVersion: z.number().int().positive(),
+    rate: z.number().int().positive(),
+  }),
   'wallet.recoveryPreview': z.object({}),
   'wallet.legacyGiveaways': z.object({}),
-  'wallet.migrateLegacy': z.object({ seasonId: z.number().int().positive(), reason: z.string().trim().min(3).max(500) }),
-  'wallet.recoveryApply': z.object({ seasonId: z.number().int().positive(), expectedTickets: z.number().int().positive().max(Number.MAX_SAFE_INTEGER), expectedDigest: z.string().regex(/^[a-f0-9]{64}$/) }),
+  'wallet.migrateLegacy': z.object({
+    seasonId: z.number().int().positive(),
+    reason: z.string().trim().min(3).max(500),
+  }),
+  'wallet.recoveryApply': z.object({
+    seasonId: z.number().int().positive(),
+    expectedTickets: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    expectedDigest: z.string().regex(/^[a-f0-9]{64}$/),
+  }),
   'wallet.participationView': z.object({ seasonId: z.number().int().positive() }),
   'wallet.participationMove': z.object({
-    mode: z.literal('demo'), userId: z.number().int().positive(), twitchUserId: z.string().regex(/^[0-9]{1,20}$/),
-    seasonId: z.number().int().positive(), count: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+    mode: z.literal('demo'),
+    userId: z.number().int().positive(),
+    twitchUserId: z.string().regex(/^[0-9]{1,20}$/),
+    seasonId: z.number().int().positive(),
+    count: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
     direction: z.enum(['reserve', 'release']),
   }),
-  'wallet.participationControl': z.object({ seasonId: z.number().int().positive(), paused: z.boolean() }),
+  'wallet.participationControl': z.object({
+    seasonId: z.number().int().positive(),
+    paused: z.boolean(),
+  }),
   'wallet.adjust': z.object({
     userId: z.number().int().positive(),
     twitchUserId: z.string().regex(/^[0-9]{1,20}$/),
     mode: z.literal('demo'),
-    amount: z.number().int().refine((n) => n !== 0, 'non-zero'),
+    amount: z
+      .number()
+      .int()
+      .refine((n) => n !== 0, 'non-zero'),
     reason: z.string().min(3).max(500),
   }),
   'tickets.standings': z.object({ seasonId: z.number().int().positive().optional() }),
@@ -311,7 +334,11 @@ export const ipcRequests = {
   }),
   'commands.get': z.object({}),
   'commands.demoViewers': z.object({}),
-  'commands.demoSend': z.object({ userId: z.number().int().positive(), twitchUserId: z.string().regex(/^[0-9]{1,20}$/), message: z.string().trim().min(1).max(500) }),
+  'commands.demoSend': z.object({
+    userId: z.number().int().positive(),
+    twitchUserId: z.string().regex(/^[0-9]{1,20}$/),
+    message: z.string().trim().min(1).max(500),
+  }),
   'commands.save': z.object({ aliases: z.unknown(), mode: z.enum(['production', 'demo']) }),
   'config.get': z.object({}),
   // Only the proposed rules: confirmation happens in the main process (QR-031).
@@ -342,9 +369,15 @@ export const ipcRequests = {
     }),
   ]),
   'race.lobbyInfo': z.object({}),
-  'race.lobbyOpen': z.object({ capacity: z.number().int().min(2).max(1000), seconds: z.number().int().min(10).max(600) }),
+  'race.lobbyOpen': z.object({
+    capacity: z.number().int().min(2).max(1000),
+    seconds: z.number().int().min(10).max(600),
+  }),
   'race.lobbyClose': z.object({ id: z.string().uuid(), cancel: z.boolean() }),
-  'race.lobbyDemoJoin': z.object({ id: z.string().uuid(), count: z.number().int().min(1).max(1000) }),
+  'race.lobbyDemoJoin': z.object({
+    id: z.string().uuid(),
+    count: z.number().int().min(1).max(1000),
+  }),
   'race.recreation': z.object({
     lobbyId: z.string().uuid().optional(),
     durationMs: z.number().int().min(90000).max(120000),
