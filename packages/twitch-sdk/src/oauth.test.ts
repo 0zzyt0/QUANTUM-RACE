@@ -20,11 +20,7 @@ const identity = {
   client_id: CLIENT,
   login: 'test_broadcaster',
   user_id: '12345',
-  scopes: [
-    'channel:read:subscriptions',
-    'moderator:read:chatters',
-    'moderator:read:followers',
-  ],
+  scopes: ['channel:read:subscriptions', 'moderator:read:chatters', 'moderator:read:followers'],
   expires_in: 14400,
 };
 
