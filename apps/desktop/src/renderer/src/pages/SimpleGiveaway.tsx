@@ -26,6 +26,7 @@ import { Dashboard } from './giveaway/Dashboard';
 import { Roster } from './giveaway/Roster';
 import { WalletParticipation } from './giveaway/WalletParticipation';
 import { WalletRecovery } from './giveaway/WalletRecovery';
+import { WalletRedemption } from './giveaway/WalletRedemption';
 import { CalendarView } from './giveaway/CalendarView';
 import { History } from './giveaway/History';
 import { FailurePanel } from './giveaway/FailurePanel';
@@ -82,7 +83,7 @@ export function SimpleGiveaway() {
       {tab === 'quantumPoints' && <QuantumPoints />}
       {tab === 'tickets' && <>
         <Tickets />
-        {dto.mode === 'demo' && <WalletRecovery />}
+        {dto.mode === 'demo' && <><WalletRedemption /><WalletRecovery /></>}
       </>}
       {tab === 'calendar' && <CalendarView timezone={dto.timezone} />}
       {tab === 'history' && (
