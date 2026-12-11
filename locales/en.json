@@ -1523,6 +1523,8 @@
     "confirmReward": "Give the STAR CITIZEN QUIZ! podium tickets?\n\n1st {{first}}: {{a}} · 2nd {{second}}: {{b}} · 3rd {{third}}: {{c}}\n\nGiven once, to the giveaway open now.",
     "confirmAbandon": "Abandon the STAR CITIZEN QUIZ! game? Nobody receives tickets.\n\nReason: {{reason}}",
     "confirmImport": "Give the tickets of the external QUIZ! «{{quizId}}»?\n\n{{rows}}\n\nOnly once per QUIZ!.",
+    "confirmWalletReward": "Award podium tickets to permanent wallets?\n\n1st {{first}}: {{a}} · 2nd {{second}}: {{b}} · 3rd {{third}}: {{c}}\n\nOnce only, without entering a giveaway.",
+    "confirmWalletImport": "Award external QUIZ! «{{quizId}}» tickets to permanent wallets?\n\n{{rows}}\n\nOnce only, without entering a giveaway.",
     "chatOpen": "🚀 STAR CITIZEN QUIZ! Type !join to enter the fleet. Answer with A, B, C or D. Miss and your ship crashes.",
     "chatPodium": "🏆 STAR CITIZEN QUIZ! Podium: {{podium}}. Tickets given!"
   },
