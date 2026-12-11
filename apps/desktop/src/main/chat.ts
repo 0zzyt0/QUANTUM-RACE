@@ -21,7 +21,7 @@ import { isDomainError } from '@quantum-race/shared';
 import {
   COMMANDS,
   DEFAULT_ALIASES,
-  validateCommandAliases,
+  upgradeCommandAliases,
   type ParsedCommand,
 } from '@quantum-race/chat-commands';
 import { voteCoin } from './coin.js';
@@ -273,7 +273,7 @@ export function handleChatCommand(
         aliases: COMMANDS.map(
           (c) =>
             '!' +
-            validateCommandAliases(
+            upgradeCommandAliases(
               getSetting<unknown>(db, 'chat_command_aliases_v1') ?? DEFAULT_ALIASES,
             )[c][0],
         ).join(' · '),
@@ -288,6 +288,10 @@ export function handleChatCommand(
         reply: null,
       }));
     }
+    case 'raceJoin':
+      // QR-065: production recreational economy is not enabled yet.
+      // Do not route real Twitch messages into the isolated DEMO lobby.
+      return null;
     case 'join': {
       // QR-027: join the STAR CITIZEN QUIZ! lobby. Silent: the OBS source shows the fleet.
       const sent = quizChatTime(input);
