@@ -10,6 +10,7 @@ export function BalanceReset({ viewer, onClose }: { viewer?: ViewerRow; onClose:
   const act = useAction();
   const [reason, setReason] = useState('');
   const [tickets, setTickets] = useState(false);
+  const [wallet, setWallet] = useState(false);
   const [busy, setBusy] = useState(false);
   return (
     <div className="rounded border border-crit/50 p-4 grid gap-3">
@@ -22,6 +23,12 @@ export function BalanceReset({ viewer, onClose }: { viewer?: ViewerRow; onClose:
           <input type="checkbox" checked={tickets} onChange={(e) => setTickets(e.target.checked)} />{' '}
           {t('balanceReset.includeTickets')}
         </label>
+        {mode === 'demo' && (
+          <label>
+            <input type="checkbox" checked={wallet} onChange={(e) => setWallet(e.target.checked)} />{' '}
+            {t('balanceReset.wallet')}
+          </label>
+        )}
         <textarea
           className="qr-input"
           value={reason}
@@ -43,6 +50,7 @@ export function BalanceReset({ viewer, onClose }: { viewer?: ViewerRow; onClose:
                   mode,
                   reason: reason.trim(),
                   tickets,
+                  wallet: mode === 'demo' && wallet,
                 });
                 if (r) onClose();
               } finally {
