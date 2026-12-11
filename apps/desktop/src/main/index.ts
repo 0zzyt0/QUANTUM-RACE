@@ -1243,6 +1243,14 @@ const handlers: { [M in IpcMethod]: Handler } = {
     if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
     return svc.enablePermanentQp(d, Date.now());
   },
+  'wallet.redemptionView': () => svc.walletRedemptionView(db(), Date.now()),
+  'wallet.redeem': async (p: Parameters<typeof svc.manualWalletRedeem>[1]) => {
+    const d = db();
+    assertDemo(d);
+    await confirmMessage(tr('walletRedeem.confirm', { userId: p.userId, tickets: p.count, qp: p.count * p.rate }));
+    if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
+    return svc.manualWalletRedeem(d, p, Date.now());
+  },
   'wallet.recoveryPreview': () => svc.walletRecoveryPreview(db()),
   'wallet.recoveryApply': async (p: { seasonId: number; expectedTickets: number; expectedDigest: string }) => {
     const d = db();
