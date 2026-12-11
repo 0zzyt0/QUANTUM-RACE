@@ -325,7 +325,12 @@ export const ipcRequests = {
       winner: z.enum(['weighted', 'oneTicket', 'favorite']).default('weighted'),
     }),
   ]),
+  'race.lobbyInfo': z.object({}),
+  'race.lobbyOpen': z.object({ capacity: z.number().int().min(2).max(1000), seconds: z.number().int().min(10).max(600) }),
+  'race.lobbyClose': z.object({ id: z.string().uuid(), cancel: z.boolean() }),
+  'race.lobbyDemoJoin': z.object({ id: z.string().uuid(), count: z.number().int().min(1).max(1000) }),
   'race.recreation': z.object({
+    lobbyId: z.string().uuid().optional(),
     durationMs: z.number().int().min(90000).max(120000),
     size: z.number().int().min(2).max(1000),
     reward: z.enum(['none', 'qp', 'tickets']),
