@@ -178,8 +178,8 @@ export function RaceDirector() {
       toast('ok', t('race.loaded', { n: sessionRef.current?.input?.participants.length ?? 0 }));
   };
 
-  const loadRecreation = () => void run(() => api<RaceSessionDto>('race.recreation', {
-    durationMs: duration, size, reward, amount: reward === 'none' ? 0 : rewardAmount,
+  const loadRecreation = (lobbyId?: string) => void run(() => api<RaceSessionDto>('race.recreation', {
+    durationMs: duration, size, reward, amount: reward === 'none' ? 0 : rewardAmount, lobbyId,
   }));
   const pendingRecreation = !!session?.meta?.recreationId && !session.meta.revealed;
   const recreationId = session?.meta?.recreationId;
@@ -361,7 +361,7 @@ export function RaceDirector() {
                   </select>
                 </label>
                 {reward !== 'none' && <input className="qr-input" type="number" min={1} max={1000} value={rewardAmount} onChange={(e) => setRewardAmount(Number(e.target.value))} aria-label={t('coin.amount')} />}
-                <button type="button" className="qr-btn" disabled={busy || pendingRecreation || (reward !== 'none' && (!Number.isSafeInteger(rewardAmount) || rewardAmount < 1 || rewardAmount > 1000))} onClick={loadRecreation}>{t('race.source.recreationTitle')}</button>
+                <button type="button" className="qr-btn" disabled={busy || pendingRecreation || (reward !== 'none' && (!Number.isSafeInteger(rewardAmount) || rewardAmount < 1 || rewardAmount > 1000))} onClick={() => loadRecreation()}>{t('race.source.recreationTitle')}</button>
               </div>
             )}
             {mode === 'demo' && (
@@ -424,6 +424,7 @@ export function RaceDirector() {
             )}
           </Panel>
 
+          {mode === 'demo' && <RecreationLobby busy={busy || pendingRecreation || (reward !== 'none' && (!Number.isSafeInteger(rewardAmount) || rewardAmount < 1 || rewardAmount > 1000))} onPrepare={loadRecreation} />}
           {mode === 'demo' && <RecreationHistory />}
 
           <Panel title={t('race.camera.title')}>
@@ -521,6 +522,57 @@ function RecreationHistory() {
         ))}
         {data?.length === 0 && <p>{t('race.source.historyEmpty')}</p>}
       </div>
+    </Panel>
+  );
+}
+
+function RecreationLobby({ busy, onPrepare }: { busy: boolean; onPrepare: (id: string) => void }) {
+  const { t } = useTranslation();
+  const act = useAction();
+  const [capacity, setCapacity] = useState(50);
+  const [seconds, setSeconds] = useState(60);
+  const [simulated, setSimulated] = useState(10);
+  const [working, setWorking] = useState(false);
+  const { data: lobby, error, reload } = useApi<{
+    id: string;
+    state: 'open' | 'closed' | 'consumed' | 'cancelled';
+    opensAt: number;
+    closesAt: number;
+    capacity: number;
+    count: number;
+  } | null>('race.lobbyInfo', {}, { pollMs: 1000 });
+  const pending = lobby?.state === 'open' || lobby?.state === 'closed';
+  const open = lobby?.state === 'open' && Date.now() < lobby.closesAt;
+  const disabled = busy || working || !!error;
+  const execute = async (fn: () => Promise<unknown>) => {
+    setWorking(true);
+    try { await fn(); reload(); } finally { setWorking(false); }
+  };
+  return (
+    <Panel title={t('race.lobby.title')}>
+      {error && <p role="alert">{t('earning.unavailable')}</p>}
+      <fieldset disabled={disabled} className="grid gap-2">
+        {!pending && <>
+          <label>{t('race.lobby.capacity')}
+            <input className="qr-input" type="number" min={2} max={1000} value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} />
+          </label>
+          <label>{t('race.lobby.seconds')}
+            <input className="qr-input" type="number" min={10} max={600} value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} />
+          </label>
+          <button type="button" className="qr-btn" disabled={!Number.isSafeInteger(capacity) || capacity < 2 || capacity > 1000 || !Number.isSafeInteger(seconds) || seconds < 10 || seconds > 600} onClick={() => void execute(() => act('race.lobbyOpen', { capacity, seconds }))}>{t('race.lobby.open')}</button>
+        </>}
+        {lobby && pending && <>
+          <p role="status">{t('race.lobby.count', { count: lobby.count, capacity: lobby.capacity })}</p>
+          <p>{t('race.lobby.remaining', { seconds: open ? Math.max(0, Math.ceil((lobby.closesAt - Date.now()) / 1000)) : 0 })}</p>
+          {open && <>
+            <input className="qr-input" type="number" min={1} max={1000} value={simulated} onChange={(e) => setSimulated(Number(e.target.value))} aria-label={t('race.lobby.simulate')} />
+            <button type="button" className="qr-btn" disabled={!Number.isSafeInteger(simulated) || simulated < 1 || simulated > 1000} onClick={() => void execute(() => act('race.lobbyDemoJoin', { id: lobby.id, count: simulated }))}>{t('race.lobby.simulate')}</button>
+          </>}
+          {lobby.state === 'open' && <button type="button" className="qr-btn" onClick={() => void execute(() => act('race.lobbyClose', { id: lobby.id, cancel: false }))}>{t('race.lobby.close')}</button>}
+          <button type="button" className="qr-btn" onClick={() => void execute(() => act('race.lobbyClose', { id: lobby.id, cancel: true }))}>{t('coin.cancel')}</button>
+          <button type="button" className="qr-btn" disabled={open || lobby.count < 2} onClick={() => onPrepare(lobby.id)}>{t('race.lobby.prepare')}</button>
+        </>}
+      </fieldset>
     </Panel>
   );
 }
