@@ -7,6 +7,7 @@ import {
   writeAudit,
   requireReason,
   assertEarningEnabled,
+  isEarningBlocked,
 } from '@quantum-race/database';
 
 export interface QpTransactionInput {
@@ -47,6 +48,7 @@ export function recordQp(db: Db, input: QpTransactionInput): QpWriteResult {
     // Audited manual corrections are not earnings: allowed while paused (owner decision 2026-12-07).
     if (input.amount > 0 && input.source !== 'admin_adjustment') {
       // Judged at the time of the earning (event time), not of processing (review E1).
+      if (isEarningBlocked(tx as unknown as Db, input.userId)) throw new DomainError('EARNING_PAUSED', 'viewer is blocked');
       assertEarningEnabled(tx as unknown as Db, 'qp', input.at);
     }
 

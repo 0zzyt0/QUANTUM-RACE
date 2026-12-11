@@ -221,6 +221,13 @@ export const ipcRequests = {
   'twitch.cancel': z.object({ role: twitchRoleSchema }),
   'twitch.disconnect': z.object({ role: twitchRoleSchema }),
   'twitch.reset': z.object({}),
+  'blacklist.get': z.object({}),
+  'blacklist.set': z.object({
+    login: z.string().trim().min(1).max(26),
+    twitchUserId: z.string().regex(/^[0-9]{1,20}$/).optional(),
+    blocked: z.boolean(),
+    mode: z.enum(['production', 'demo']),
+  }),
   'viewers.list': z.object({
     search: z.string().max(64).default(''),
     limit: z.number().int().min(1).max(200).default(50),

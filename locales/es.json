@@ -1744,5 +1744,14 @@
       "ship": "Elegir nave",
       "hangar": "Consultar hangar"
     }
+  },
+  "blacklist": {
+    "title": "Lista negra",
+    "help": "Bloquea nuevas ganancias de QP y tickets, incluidos minijuegos y canjes. No borra saldos existentes ni altera sorteos comprometidos.",
+    "login": "Nombre de usuario de Twitch",
+    "block": "Bloquear ganancias",
+    "unblock": "Desbloquear",
+    "confirmBlock": "¿Bloquear las ganancias de {{login}}?",
+    "confirmUnblock": "¿Restaurar las ganancias de {{login}}?"
   }
 }

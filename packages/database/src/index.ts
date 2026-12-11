@@ -8,3 +8,4 @@ export * from './backup.js';
 export * from './backup-schedule.js';
 export * from './backup-export.js';
 export * from './privacy.js';
+export * from './blacklist.js';

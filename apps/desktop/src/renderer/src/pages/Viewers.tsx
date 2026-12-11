@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Search, Pencil } from 'lucide-react';
+import { Search, Pencil, Ban } from 'lucide-react';
 import { ViewerAdjustment } from '../components/ViewerAdjustment';
 import { useUi } from '../lib/store';
 import { Panel, Empty } from '../components/Panel';
-import { useApi } from '../lib/useApi';
+import { useApi, useAction } from '../lib/useApi';
 import { num } from '../lib/format';
 import type { ViewerRow } from '../../../shared/ipc';
 
@@ -13,6 +13,7 @@ const PAGE = 50;
 export function Viewers() {
   const { t } = useTranslation();
   const mode = useUi((s) => s.mode);
+  const act = useAction();
   const [selection, setSelection] = useState<{
     viewer: ViewerRow;
     mode: typeof mode;
@@ -94,6 +95,10 @@ export function Viewers() {
                       }
                     >
                       <Pencil size={14} />
+                    </button>
+                    <button type="button" className="qr-btn qr-btn-danger" title={t('blacklist.block')}
+                      onClick={() => void act('blacklist.set', { login: v.login, twitchUserId: v.twitchUserId, mode, blocked: true })}>
+                      <Ban size={14} />
                     </button>
                   </td>
                 </tr>

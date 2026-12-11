@@ -1744,5 +1744,14 @@
       "ship": "Choose ship",
       "hangar": "View hangar"
     }
+  },
+  "blacklist": {
+    "title": "Blacklist",
+    "help": "Block new QP and ticket earnings, including minigames and redemptions. Existing balances and committed draws remain intact.",
+    "login": "Twitch username",
+    "block": "Block earnings",
+    "unblock": "Unblock",
+    "confirmBlock": "Block earnings for {{login}}?",
+    "confirmUnblock": "Restore earnings for {{login}}?"
   }
 }

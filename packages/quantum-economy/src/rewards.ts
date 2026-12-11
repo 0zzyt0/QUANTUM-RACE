@@ -11,6 +11,7 @@ import {
   presenceIntervals,
   giftSubscriptionEvents,
   earningEnabledAt,
+  isEarningBlocked,
   earningEnabledThroughout,
 } from '@quantum-race/database';
 import { eq } from 'drizzle-orm';
@@ -82,7 +83,7 @@ export function awardPresence(db: Db, config: EconomyConfig, input: PresenceInpu
 
     const day = localDayBounds(input.endedAt, config.timezone);
     // ON for the whole interval, not just now (QR-036 review E1).
-    const enabled = earningEnabledThroughout(t, 'qp', input.startedAt, input.endedAt);
+    const enabled = !isEarningBlocked(t, input.userId) && earningEnabledThroughout(t, 'qp', input.startedAt, input.endedAt);
     const g = enabled
       ? capped(
           minutes * config.presence.giveawayQpPerMinute,
@@ -156,7 +157,7 @@ export function awardGiftSubscriptions(db: Db, config: EconomyConfig, input: Gif
 
     const anonymous = input.isAnonymous || input.gifterUserId === null;
     const qp =
-      anonymous || !earningEnabledAt(t, 'qp', input.at) ? 0 : giftLoyaltyQp(config, input.quantity);
+      anonymous || isEarningBlocked(t, input.gifterUserId!) || !earningEnabledAt(t, 'qp', input.at) ? 0 : giftLoyaltyQp(config, input.quantity);
     t.insert(giftSubscriptionEvents)
       .values({
         eventId: input.eventId,
@@ -199,7 +200,7 @@ export function onSubscription(db: Db, config: EconomyConfig, input: Subscriptio
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
     setSubscription(t, input.userId, input.tier, input.isGift, input.at);
-    if (input.isGift || !earningEnabledAt(t, 'qp', input.at)) {
+    if (input.isGift || isEarningBlocked(t, input.userId) || !earningEnabledAt(t, 'qp', input.at)) {
       return { status: 'applied' as const, loyaltyQp: 0 };
     }
     const amount = config.subscriptions.eventBonusQp[input.tier];

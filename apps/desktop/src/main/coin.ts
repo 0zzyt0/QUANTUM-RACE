@@ -5,6 +5,7 @@ import {
   type Db,
   assertDemo,
   assertEarningEnabled,
+  isEarningBlocked,
   getActiveConfig,
   getEarningControls,
   getEnvironment,
@@ -231,6 +232,7 @@ export function settleCoin(db: Db, id: string, at: number): CoinDto {
         const userId = Number(user);
         if (!Number.isSafeInteger(userId))
           throw new DomainError('INTEGRITY_ERROR', 'invalid voter');
+        if (isEarningBlocked(t, userId)) continue;
         const eventId = `coin:${id}:${user}`;
         const result =
           round.kind === 'qp'
@@ -320,6 +322,7 @@ export function voteCoin(db: Db, userId: number, side: 'heads' | 'tails', at: nu
     const round = read(t);
     if (!round || round.state !== 'open') return 'no_round';
     if (round.opensAt === undefined || at < round.opensAt || at >= round.closesAt) return 'closed';
+    if (isEarningBlocked(t, userId)) return 'closed';
     const key = String(userId);
     if (Object.hasOwn(round.votes, key)) return 'already_voted';
     if (Object.keys(round.votes).length >= 10_000) return 'closed';

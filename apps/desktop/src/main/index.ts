@@ -50,6 +50,8 @@ import {
   type ExportKind,
   type ExportFormat,
   getSetting,
+  listBlockedViewers,
+  setViewerBlocked,
   setSetting,
   stageDemoRestore,
   replaceClosedDemo,
@@ -1180,6 +1182,18 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'tickets.standings': (p: { seasonId?: number }) => svc.getStandings(db(), p.seasonId),
   'tickets.adjust': (p: { userId: number; amount: number; reason: string }) =>
     svc.manualTicketAdjust(db(), p, Date.now()),
+  'blacklist.get': () => ({ mode: current!.environment, rows: listBlockedViewers(db()) }),
+  'blacklist.set': async (p: {
+    login: string;
+    twitchUserId?: string;
+    blocked: boolean;
+    mode: DataEnvironment;
+  }) => {
+    if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
+    await confirmMessage(tr(p.blocked ? 'blacklist.confirmBlock' : 'blacklist.confirmUnblock', { login: p.login }));
+    if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
+    return setViewerBlocked(db(), p.login, p.blocked, Date.now(), p.twitchUserId);
+  },
   'commands.get': () => commandAliases(),
   'commands.save': async (p: { aliases: unknown; mode: DataEnvironment }) => {
     if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
