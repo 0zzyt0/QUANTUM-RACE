@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-I first CI and typecheck correction
+
+- Draft PR #76 targets develop for isolated validation; no merge.
+- CI #357 (run 48851712599): dependencies installed successfully; typecheck failed with TS2322 at chat.ts:190, remaining checks and Windows build skipped.
+- 9a3f422: explicitly narrow reservation direction inside receipt transaction.
+- Pending: rerun CI, address lint/format/test failures, review production rollout and obtain cross-agent review. No validated installer yet. Owner baseline unchanged.
+
 ## 2026-12-11 — ChatGPT — QR-065-H explicit legacy active giveaway transition
 
 - 9992199: DEMO-only atomic cancellation and wallet recovery for uncommitted DRAFT/OPEN giveaways. Committed or frozen giveaways cannot bypass verified cancellation.
