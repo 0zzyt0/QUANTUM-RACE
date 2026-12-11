@@ -194,7 +194,7 @@ describe('QR-042 stored round facts', () => {
     const { db } = await memoryDb('production');
     const u = viewer(db, 1);
     const season = openDecemberSeason(db);
-    const r = openCoin(db, 'tickets', 2, 10, T0);
+    openCoin(db, 'tickets', 2, 10, T0);
     voteCoin(db, u.id, 'heads', T0 + 1);
     lockEntries(db, season.id, 'owner', T0 + 5); // tickets can no longer be credited
     tickCoin(db, T0 + 10_000);
