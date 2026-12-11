@@ -87,8 +87,15 @@ function ticketsBoard(db: Db, at: number): { season: string | null; entries: Boa
  * equal balances. Read every balance at or above the `limit`-th value (so a
  * tie at the cut-off is complete), then `rank` applies its full comparator.
  */
-function qpBoard(db: Db, column: 'giveawayQp' | 'loyaltyQp', limit: number): BoardEntry[] {
-  const col = quantumBalances[column];
+function qpBoard(
+  db: Db,
+  column: 'giveawayQp' | 'loyaltyQp' | 'unified',
+  limit: number,
+): BoardEntry[] {
+  const col =
+    column === 'unified'
+      ? sql<number>`(${quantumBalances.giveawayQp} + ${quantumBalances.loyaltyQp})`
+      : quantumBalances[column];
   const cut = db
     .select({ value: col })
     .from(quantumBalances)
@@ -157,17 +164,21 @@ export interface LeaderboardsView {
 /** Every board, `limit` rows each (the page shows more than OBS). */
 export function leaderboards(db: Db, at: number, limit = 50): LeaderboardsView {
   const t = ticketsBoard(db, at);
+  const unified = getActiveConfig(db, at).tickets.unifiedQp === true;
   const raw: Record<LeaderboardKey, BoardEntry[]> = {
     tickets: t.entries,
     giveawayQp: qpBoard(db, 'giveawayQp', limit),
     loyaltyQp: qpBoard(db, 'loyaltyQp', limit),
+    qp: unified ? qpBoard(db, 'unified', limit) : [],
     quiz: quizBoard(db),
     coin: coinBoard(db),
   };
   return {
     mode: getEnvironment(db),
     season: t.season,
-    boards: LEADERBOARD_KEYS.map((key) => ({ key, rows: rank(raw[key], limit) })),
+    boards: LEADERBOARD_KEYS.filter((key) =>
+      unified ? key !== 'giveawayQp' && key !== 'loyaltyQp' : key !== 'qp',
+    ).map((key) => ({ key, rows: rank(raw[key], limit) })),
   };
 }
 
