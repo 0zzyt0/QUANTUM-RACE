@@ -642,7 +642,12 @@
       "historyEmpty": "No hay carreras registradas.",
       "retryReward": "Reintentar recompensa",
       "retryConfirm": "¿Reintentar la recompensa pendiente del ganador registrado?",
-      "recreationState": {"ready":"Preparada","running":"En ejecución","settled":"Liquidada","cancelled":"Cancelada"},
+      "recreationState": {
+        "ready": "Preparada",
+        "running": "En ejecución",
+        "settled": "Liquidada",
+        "cancelled": "Cancelada"
+      },
       "fromSynthetic": "Flota inventada",
       "winner": "Ganador de la vista previa",
       "wWeighted": "Al azar según tickets",
@@ -1849,8 +1854,8 @@
     "chatHelp": "Comandos disponibles: {{aliases}} · QUIZ: A/B/C/D",
     "names": {
       "raceJoin": "Inscripción Quantum Race",
-    "reserve": "Reservar Tickets",
-    "release": "Retirar Tickets",
+      "reserve": "Reservar Tickets",
+      "release": "Retirar Tickets",
       "qp": "Consultar Quantum Points",
       "tickets": "Consultar tickets",
       "redeem": "Canjear QP por tickets",
