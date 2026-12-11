@@ -1052,6 +1052,21 @@ const handlers: { [M in IpcMethod]: Handler } = {
     pushBanner();
     return simpleView();
   },
+  'giveaway.control': async (p: {
+    seasonId: number;
+    mode: DataEnvironment;
+    action: 'pause' | 'resume' | 'archive';
+    reason: string;
+  }) => {
+    const d = db();
+    if (current?.environment !== p.mode || launching) throw new DomainError('CONFLICT', 'giveaway context changed');
+    await confirmMessage(tr('gw.control.confirm', { action: tr('gw.control.' + p.action), id: p.seasonId, reason: p.reason, mode: p.mode }));
+    if (db() !== d || current?.environment !== p.mode || launching) throw new DomainError('CONFLICT', 'giveaway context changed');
+    if (p.action === 'archive') simple.archiveCancelledGiveaway(d, p.seasonId, p.reason, Date.now());
+    else simple.setGiveawayLaunchPaused(d, p.seasonId, p.action === 'pause', p.reason, Date.now());
+    pushBanner();
+    return simpleView();
+  },
   'giveaway.cancelScheduled': async (p: {
     seasonId: number;
     mode: DataEnvironment;
@@ -1158,6 +1173,9 @@ const handlers: { [M in IpcMethod]: Handler } = {
     const d = db();
     if (simple.latestSimpleSeasonId(d) !== p.seasonId) {
       throw new DomainError('INVALID_STATE_TRANSITION', 'not the current giveaway');
+    }
+    if (simple.isGiveawayLaunchPaused(d, p.seasonId)) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'giveaway launch is paused');
     }
     launching = true;
     try {
@@ -1695,6 +1713,7 @@ function simpleView(): SimpleGiveawayDto {
     timezone: season?.timezone ?? tz,
     suggest: suggestDates(now, season?.timezone ?? tz),
     seasonId: id,
+    launchPaused: id !== null && simple.isGiveawayLaunchPaused(d, id),
     phase,
     name: season?.name ?? null,
     prize:
