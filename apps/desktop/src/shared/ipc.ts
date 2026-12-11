@@ -336,6 +336,8 @@ export const ipcRequests = {
     t: z.number().int().min(0).max(300_000).optional(),
   }),
   'race.session': z.object({}),
+  'race.recreationCancel': z.object({ id: z.string().uuid(), sessionId: z.string().uuid() }),
+  'race.recreationStatus': z.object({ id: z.string().uuid() }),
   'overlay.info': z.object({}),
   'overlay.rotateToken': z.object({}),
   // QR-042: open a local preview window of the coin source (read-only page).
