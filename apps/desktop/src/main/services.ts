@@ -652,15 +652,30 @@ export function setFreeBalance(
 ) {
   assertDemo(db);
   assertAdjustmentContext(db, input, false);
-  if (!Number.isSafeInteger(input.target) || input.target < 0 || input.reason.trim().length < 3 || input.reason.trim().length > 500) {
+  if (
+    !Number.isSafeInteger(input.target) ||
+    input.target < 0 ||
+    input.reason.trim().length < 3 ||
+    input.reason.trim().length > 500
+  ) {
     throw new DomainError('INVALID_ARGUMENT', 'invalid target balance or reason');
   }
   return db.$client.transaction(() => {
     const b = getQpBalance(db, input.userId);
-    if (input.kind !== 'wallet' && (input.kind === 'unified') !== (getActiveConfig(db, now).tickets.unifiedQp === true)) {
+    if (
+      input.kind !== 'wallet' &&
+      (input.kind === 'unified') !== (getActiveConfig(db, now).tickets.unifiedQp === true)
+    ) {
       throw new DomainError('CONFLICT', 'QP mode changed');
     }
-    const balance = input.kind === 'wallet' ? getWalletBalance(db, input.userId) : input.kind === 'unified' ? b.giveawayQp + b.loyaltyQp : input.kind === 'giveaway' ? b.giveawayQp : b.loyaltyQp;
+    const balance =
+      input.kind === 'wallet'
+        ? getWalletBalance(db, input.userId)
+        : input.kind === 'unified'
+          ? b.giveawayQp + b.loyaltyQp
+          : input.kind === 'giveaway'
+            ? b.giveawayQp
+            : b.loyaltyQp;
     if (!Number.isSafeInteger(balance)) throw new DomainError('INTEGRITY_ERROR', 'invalid balance');
     const amount = input.target - balance;
     if (amount === 0) return { status: 'unchanged' as const, balance };
@@ -675,9 +690,20 @@ export function setFreeBalance(
 /** Explicit transition for uncommitted legacy giveaways; committed draws use cancelDraw. */
 export function legacyGiveawayMigrationView(db: Db) {
   assertDemo(db);
-  return (db.$client.prepare("SELECT id, name, state FROM giveaway_seasons WHERE state IN ('DRAFT', 'OPEN', 'ENTRIES_LOCKED', 'DRAW_COMMITTED') ORDER BY id").all() as Array<{ id: number; name: string; state: string }>).map((s) => {
+  return (
+    db.$client
+      .prepare(
+        "SELECT id, name, state FROM giveaway_seasons WHERE state IN ('DRAFT', 'OPEN', 'ENTRIES_LOCKED', 'DRAW_COMMITTED') ORDER BY id",
+      )
+      .all() as Array<{ id: number; name: string; state: string }>
+  ).map((s) => {
     const commitment = getCommitment(db, s.id);
-    return { ...s, committed: !!commitment, canMigrate: !commitment && ['DRAFT', 'OPEN'].includes(s.state), walletRules: commitment ? committedRules(commitment.manifestJson)?.version === '5' : false };
+    return {
+      ...s,
+      committed: !!commitment,
+      canMigrate: !commitment && ['DRAFT', 'OPEN'].includes(s.state),
+      walletRules: commitment ? committedRules(commitment.manifestJson)?.version === '5' : false,
+    };
   });
 }
 
@@ -686,30 +712,51 @@ export function migrateUncommittedGiveaway(db: Db, seasonId: number, reason: str
   return db.$client.transaction(() => {
     const season = getSeason(db, seasonId);
     if (!['DRAFT', 'OPEN'].includes(season.state) || getCommitment(db, seasonId)) {
-      throw new DomainError('INVALID_STATE_TRANSITION', 'use verified cancellation for committed giveaways');
+      throw new DomainError(
+        'INVALID_STATE_TRANSITION',
+        'use verified cancellation for committed giveaways',
+      );
     }
     cancelSeason(db, seasonId, ADMIN, reason, now);
     const result = recoverCancelledTicketsToWallet(db, seasonId, now);
-    writeAudit(db, { action: 'wallet.legacy_giveaway_migrated', actor: ADMIN,
-      targetType: 'season', targetId: String(seasonId), payload: { reason, ...result }, at: now });
+    writeAudit(db, {
+      action: 'wallet.legacy_giveaway_migrated',
+      actor: ADMIN,
+      targetType: 'season',
+      targetId: String(seasonId),
+      payload: { reason, ...result },
+      at: now,
+    });
     return result;
   })();
 }
 
 export function walletRecoveryPreview(db: Db) {
   assertDemo(db);
-  const seasons = db.$client.prepare(
-    "SELECT id, name, state FROM giveaway_seasons WHERE state IN ('CANCELLED', 'DRAW_FINALIZED', 'RACING', 'WINNER_REVEALED', 'PRIZE_PENDING', 'COMPLETED') ORDER BY id",
-  ).all() as Array<{ id: number; name: string; state: string }>;
+  const seasons = db.$client
+    .prepare(
+      "SELECT id, name, state FROM giveaway_seasons WHERE state IN ('CANCELLED', 'DRAW_FINALIZED', 'RACING', 'WINNER_REVEALED', 'PRIZE_PENDING', 'COMPLETED') ORDER BY id",
+    )
+    .all() as Array<{ id: number; name: string; state: string }>;
   return seasons.map((s) => {
     try {
-      const rows = s.state === 'CANCELLED'
-        ? previewCancelledTicketRecovery(db, s.id)
-        : previewFinalizedTicketSettlement(db, s.id);
+      const rows =
+        s.state === 'CANCELLED'
+          ? previewCancelledTicketRecovery(db, s.id)
+          : previewFinalizedTicketSettlement(db, s.id);
       const pending = rows.filter((r) => r.remaining > 0);
       const tickets = pending.reduce((sum, r) => sum + BigInt(r.remaining), 0n);
-      if (tickets > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('recovery total outside exact range');
-      const digest = createHash('sha256').update(JSON.stringify({ id: s.id, state: s.state, rows: pending.map((r) => [r.userId, r.remaining]).sort((a, b) => a[0]! - b[0]!) })).digest('hex');
+      if (tickets > BigInt(Number.MAX_SAFE_INTEGER))
+        throw new Error('recovery total outside exact range');
+      const digest = createHash('sha256')
+        .update(
+          JSON.stringify({
+            id: s.id,
+            state: s.state,
+            rows: pending.map((r) => [r.userId, r.remaining]).sort((a, b) => a[0]! - b[0]!),
+          }),
+        )
+        .digest('hex');
       return { ...s, viewers: pending.length, tickets: Number(tickets), digest, blocked: false };
     } catch {
       return { ...s, viewers: 0, tickets: 0, digest: '', blocked: true };
@@ -717,19 +764,39 @@ export function walletRecoveryPreview(db: Db) {
   });
 }
 
-export function applyWalletRecovery(db: Db, seasonId: number, expectedTickets: number, expectedDigest: string, now: number) {
+export function applyWalletRecovery(
+  db: Db,
+  seasonId: number,
+  expectedTickets: number,
+  expectedDigest: string,
+  now: number,
+) {
   assertDemo(db);
   return db.$client.transaction(() => {
     const row = walletRecoveryPreview(db).find((s) => s.id === seasonId);
-    if (!row || row.blocked || row.tickets !== expectedTickets || row.digest !== expectedDigest || row.tickets <= 0) {
+    if (
+      !row ||
+      row.blocked ||
+      row.tickets !== expectedTickets ||
+      row.digest !== expectedDigest ||
+      row.tickets <= 0
+    ) {
       throw new DomainError('CONFLICT', 'recovery preview changed or unavailable');
     }
-    const result = row.state === 'CANCELLED'
-      ? recoverCancelledTicketsToWallet(db, seasonId, now)
-      : recoverFinalizedSurplusToWallet(db, seasonId, now);
-    if (result.tickets !== expectedTickets) throw new DomainError('INTEGRITY_ERROR', 'recovery total changed');
-    writeAudit(db, { action: 'wallet.history_recovered', actor: ADMIN,
-      targetType: 'season', targetId: String(seasonId), payload: { ...result, digest: expectedDigest }, at: now });
+    const result =
+      row.state === 'CANCELLED'
+        ? recoverCancelledTicketsToWallet(db, seasonId, now)
+        : recoverFinalizedSurplusToWallet(db, seasonId, now);
+    if (result.tickets !== expectedTickets)
+      throw new DomainError('INTEGRITY_ERROR', 'recovery total changed');
+    writeAudit(db, {
+      action: 'wallet.history_recovered',
+      actor: ADMIN,
+      targetType: 'season',
+      targetId: String(seasonId),
+      payload: { ...result, digest: expectedDigest },
+      at: now,
+    });
     return result;
   })();
 }
@@ -737,16 +804,44 @@ export function applyWalletRecovery(db: Db, seasonId: number, expectedTickets: n
 export function walletRedemptionView(db: Db, now: number) {
   assertDemo(db);
   const config = getActiveConfig(db, now);
-  return { version: config.version, rate: config.tickets.giveawayQpPerTicket, unified: config.tickets.unifiedQp === true,
-    rows: db.select().from(users).all().filter((u) => u.anonymizedAt === null).map((u) => {
-      const b = getQpBalance(db, u.id);
-      const qp = b.giveawayQp + b.loyaltyQp;
-      if (!Number.isSafeInteger(qp)) throw new DomainError('INTEGRITY_ERROR', 'combined QP exceeds exact range');
-      return { userId: u.id, twitchUserId: u.twitchUserId, login: u.login, qp, tickets: getWalletBalance(db, u.id), blocked: isEarningBlocked(db, u.id) };
-    }) };
+  return {
+    version: config.version,
+    rate: config.tickets.giveawayQpPerTicket,
+    unified: config.tickets.unifiedQp === true,
+    rows: db
+      .select()
+      .from(users)
+      .all()
+      .filter((u) => u.anonymizedAt === null)
+      .map((u) => {
+        const b = getQpBalance(db, u.id);
+        const qp = b.giveawayQp + b.loyaltyQp;
+        if (!Number.isSafeInteger(qp))
+          throw new DomainError('INTEGRITY_ERROR', 'combined QP exceeds exact range');
+        return {
+          userId: u.id,
+          twitchUserId: u.twitchUserId,
+          login: u.login,
+          qp,
+          tickets: getWalletBalance(db, u.id),
+          blocked: isEarningBlocked(db, u.id),
+        };
+      }),
+  };
 }
 
-export function manualWalletRedeem(db: Db, input: { userId: number; twitchUserId: string; mode: 'demo'; count: number; ruleVersion: number; rate: number }, now: number) {
+export function manualWalletRedeem(
+  db: Db,
+  input: {
+    userId: number;
+    twitchUserId: string;
+    mode: 'demo';
+    count: number;
+    ruleVersion: number;
+    rate: number;
+  },
+  now: number,
+) {
   assertDemo(db);
   assertAdjustmentContext(db, input, false);
   const config = getActiveConfig(db, now);
@@ -754,8 +849,21 @@ export function manualWalletRedeem(db: Db, input: { userId: number; twitchUserId
     throw new DomainError('CONFLICT', 'redemption price changed');
   }
   return db.$client.transaction(() => {
-    const result = redeemWalletTickets(db, config, { eventId: randomUUID(), userId: input.userId, count: input.count, actor: ADMIN, at: now });
-    writeAudit(db, { action: 'wallet.admin_redeem', actor: ADMIN, targetType: 'user', targetId: String(input.userId), payload: { count: input.count, rate: input.rate, ruleVersion: input.ruleVersion, result }, at: now });
+    const result = redeemWalletTickets(db, config, {
+      eventId: randomUUID(),
+      userId: input.userId,
+      count: input.count,
+      actor: ADMIN,
+      at: now,
+    });
+    writeAudit(db, {
+      action: 'wallet.admin_redeem',
+      actor: ADMIN,
+      targetType: 'user',
+      targetId: String(input.userId),
+      payload: { count: input.count, rate: input.rate, ruleVersion: input.ruleVersion, result },
+      at: now,
+    });
     return result;
   })();
 }
@@ -763,40 +871,86 @@ export function manualWalletRedeem(db: Db, input: { userId: number; twitchUserId
 export function walletParticipationView(db: Db, seasonId: number) {
   assertDemo(db);
   const season = getSeason(db, seasonId);
-  const rows = db.select().from(users).all().filter((u) => u.anonymizedAt === null)
-    .map((u) => ({ userId: u.id, twitchUserId: u.twitchUserId, login: u.login,
+  const rows = db
+    .select()
+    .from(users)
+    .all()
+    .filter((u) => u.anonymizedAt === null)
+    .map((u) => ({
+      userId: u.id,
+      twitchUserId: u.twitchUserId,
+      login: u.login,
       available: getWalletBalance(db, u.id),
       reserved: ['OPEN', 'ENTRIES_LOCKED', 'DRAW_COMMITTED'].includes(season.state)
-        ? netWalletParticipation(db, u.id, seasonId) : 0,
+        ? netWalletParticipation(db, u.id, seasonId)
+        : 0,
       blocked: isEarningBlocked(db, u.id),
-    })).filter((u) => u.available > 0 || u.reserved > 0);
-  return { seasonId, state: season.state, closesAt: season.closesAt, paused: walletParticipationPaused(db, seasonId), rows };
+    }))
+    .filter((u) => u.available > 0 || u.reserved > 0);
+  return {
+    seasonId,
+    state: season.state,
+    closesAt: season.closesAt,
+    paused: walletParticipationPaused(db, seasonId),
+    rows,
+  };
 }
 
-export function manualWalletParticipation(db: Db, input: {
-  userId: number; twitchUserId: string; mode: 'demo'; seasonId: number;
-  count: number; direction: 'reserve' | 'release';
-}, now: number) {
+export function manualWalletParticipation(
+  db: Db,
+  input: {
+    userId: number;
+    twitchUserId: string;
+    mode: 'demo';
+    seasonId: number;
+    count: number;
+    direction: 'reserve' | 'release';
+  },
+  now: number,
+) {
   assertDemo(db);
   assertAdjustmentContext(db, input, false);
   const commitment = getCommitment(db, input.seasonId);
-  if (input.direction === 'reserve' && (!commitment || committedRules(commitment.manifestJson)?.version !== '5')) {
-    throw new DomainError('INVALID_STATE_TRANSITION', 'wallet reservations require committed wallet rules');
+  if (
+    input.direction === 'reserve' &&
+    (!commitment || committedRules(commitment.manifestJson)?.version !== '5')
+  ) {
+    throw new DomainError(
+      'INVALID_STATE_TRANSITION',
+      'wallet reservations require committed wallet rules',
+    );
   }
   return moveWalletParticipation(db, {
-    eventId: randomUUID(), userId: input.userId, seasonId: input.seasonId,
-    count: input.count, direction: input.direction, actor: ADMIN, at: now,
+    eventId: randomUUID(),
+    userId: input.userId,
+    seasonId: input.seasonId,
+    count: input.count,
+    direction: input.direction,
+    actor: ADMIN,
+    at: now,
   });
 }
 
 export function controlWalletParticipation(db: Db, seasonId: number, paused: boolean, now: number) {
   assertDemo(db);
-  return setWalletParticipationPaused(db, { seasonId, paused, eventId: randomUUID(), actor: ADMIN, at: now });
+  return setWalletParticipationPaused(db, {
+    seasonId,
+    paused,
+    eventId: randomUUID(),
+    actor: ADMIN,
+    at: now,
+  });
 }
 
 export function manualWalletAdjust(
   db: Db,
-  input: { userId: number; twitchUserId: string; mode: 'demo' | 'production'; amount: number; reason: string },
+  input: {
+    userId: number;
+    twitchUserId: string;
+    mode: 'demo' | 'production';
+    amount: number;
+    reason: string;
+  },
   now: number,
 ) {
   assertDemo(db);
@@ -909,17 +1063,27 @@ export function enablePermanentQp(db: Db, now: number) {
   return db.$client.transaction(() => {
     const current = getLatestConfig(db, now);
     if (current.tickets.unifiedQp && !current.tickets.loyaltyBonus.enabled) return current;
-    const active = db.$client.prepare(
-      "SELECT id FROM giveaway_seasons WHERE state IN ('OPEN', 'ENTRIES_LOCKED', 'DRAW_COMMITTED') LIMIT 1",
-    ).get();
-    if (active) throw new DomainError('RULES_FROZEN', 'resolve active giveaway before enabling permanent QP');
-    const invalid = db.$client.prepare(
-      'SELECT user_id FROM quantum_balances WHERE giveaway_qp > 9007199254740991 - loyalty_qp LIMIT 1',
-    ).get();
-    if (invalid) throw new DomainError('INTEGRITY_ERROR', 'combined QP exceeds exact integer range');
+    const active = db.$client
+      .prepare(
+        "SELECT id FROM giveaway_seasons WHERE state IN ('OPEN', 'ENTRIES_LOCKED', 'DRAW_COMMITTED') LIMIT 1",
+      )
+      .get();
+    if (active)
+      throw new DomainError('RULES_FROZEN', 'resolve active giveaway before enabling permanent QP');
+    const invalid = db.$client
+      .prepare(
+        'SELECT user_id FROM quantum_balances WHERE giveaway_qp > 9007199254740991 - loyalty_qp LIMIT 1',
+      )
+      .get();
+    if (invalid)
+      throw new DomainError('INTEGRITY_ERROR', 'combined QP exceeds exact integer range');
     const next = {
       ...current,
-      tickets: { ...current.tickets, unifiedQp: true, loyaltyBonus: { ...current.tickets.loyaltyBonus, enabled: false } },
+      tickets: {
+        ...current.tickets,
+        unifiedQp: true,
+        loyaltyBonus: { ...current.tickets.loyaltyBonus, enabled: false },
+      },
     };
     return applyRulesChange(db, next, current.version, now);
   })();
@@ -1429,9 +1593,11 @@ export function demoRaceInput(
   const season = p.source === 'season' ? resolveSeason(db) : null;
   let participants: RaceStartDto['input']['participants'] = [];
   if (p.source === 'viewers') {
-    const eligible = db.select().from(users).all().filter((u) =>
-      u.anonymizedAt === null && u.isFollower && !isEarningBlocked(db, u.id),
-    );
+    const eligible = db
+      .select()
+      .from(users)
+      .all()
+      .filter((u) => u.anonymizedAt === null && u.isFollower && !isEarningBlocked(db, u.id));
     if (eligible.length < 2) {
       throw new DomainError('RACE_NOT_READY', 'at least two eligible viewers required');
     }
