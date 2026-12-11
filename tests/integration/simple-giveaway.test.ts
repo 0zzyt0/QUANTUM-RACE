@@ -297,7 +297,10 @@ describe('QR-058 schedule management', () => {
     expect(getSeason(db, r.replacementId!).state).toBe('DRAFT');
     expect(getCommitment(db, r.replacementId!)).toBeNull();
     await autopilotStep(deps(db, { t: dates.opensAt }));
-    expect(roster(db, r.replacementId!, dates.opensAt).totalDrawTickets).toBe('4');
+    expect(roster(db, r.replacementId!, dates.opensAt).totalDrawTickets).toBe('0');
+    expect(
+      db.$client.prepare('SELECT SUM(amount) AS total FROM ticket_wallet_transactions').get(),
+    ).toEqual({ total: 4 });
   });
 });
 
