@@ -1545,12 +1545,14 @@
     "note": "Leaderboards of the current database (in DEMO, the test ones). They refresh every few seconds. In OBS: the “Leaderboards” source.",
     "title": {
       "tickets": "Most tickets",
+      "qp": "Most QP",
       "giveawayQp": "Most giveaway QP",
       "loyaltyQp": "Most loyalty QP",
       "quiz": "Most QUIZ! wins",
       "coin": "Most Heads or Tails rounds"
     },
     "hint": {
+      "qp": "Current total balance",
       "giveawayQp": "Current balance",
       "loyaltyQp": "Current balance",
       "quiz": "Wins of rewarded games · podiums",
