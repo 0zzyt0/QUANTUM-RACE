@@ -554,6 +554,8 @@
       "noReward": "No reward",
       "recreationConfirm": "Prepare DEMO race with reward {{amount}} ({{reward}}) for the winner.",
       "recreationCancelConfirm": "Cancel the recreational race without awarding a reward?",
+      "payoutFailed": "Reward settlement failed",
+      "recreationState": {"ready":"Ready","running":"Running","settled":"Settled","cancelled":"Cancelled"},
       "fromSynthetic": "Synthetic fleet",
       "winner": "Preview winner",
       "wWeighted": "Random by tickets",
