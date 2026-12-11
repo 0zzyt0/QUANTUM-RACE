@@ -553,6 +553,7 @@
       "recreationTitle": "Prepare recreational race",
       "noReward": "No reward",
       "recreationConfirm": "Prepare DEMO race with reward {{amount}} ({{reward}}) for the winner.",
+      "recreationCancelConfirm": "Cancel the recreational race without awarding a reward?",
       "fromSynthetic": "Synthetic fleet",
       "winner": "Preview winner",
       "wWeighted": "Random by tickets",
