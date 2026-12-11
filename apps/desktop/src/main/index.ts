@@ -51,6 +51,8 @@ import {
   type ExportFormat,
   getSetting,
   listBlockedViewers,
+  users,
+  isEarningBlocked,
   setViewerBlocked,
   setSetting,
   stageDemoRestore,
@@ -91,6 +93,7 @@ import {
   type ExpectedRenderer,
 } from './ipc-security.js';
 import * as svc from './services.js';
+import * as recreation from './recreational-race.js';
 import { OverlayRuntime } from './overlay.js';
 import { NovaRuntime } from './nova.js';
 import { TwitchRuntime } from './twitch.js';
@@ -1303,7 +1306,36 @@ const handlers: { [M in IpcMethod]: Handler } = {
     revealError,
   }),
   // ---- shared race session (QR-017): one clock for the desktop and every OBS source
+  'race.recreation': async (p: { durationMs: number; size: number; reward: 'none' | 'qp' | 'tickets'; amount: number }) => {
+    const d = db();
+    assertDemo(d);
+    const hub = overlay().hub;
+    if (hub.current?.meta.recreationId && !hub.current.meta.revealed) {
+      throw new DomainError('CONFLICT', 'recreational race already pending');
+    }
+    await confirmMessage(tr('race.source.recreationConfirm', { amount: p.amount, reward: p.reward }));
+    if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
+    const roster = d.select().from(users).all().filter((u) => u.anonymizedAt === null && u.isFollower && !isEarningBlocked(d, u.id));
+    for (let i = roster.length - 1; i > 0; i--) {
+      const j = randomInt(i + 1);
+      [roster[i], roster[j]] = [roster[j]!, roster[i]!];
+    }
+    const race = recreation.prepareRecreationalRace(d, { userIds: roster.slice(0, p.size).map((u) => u.id), reward: p.reward, amount: p.amount }, Date.now());
+    const winner = race.participants.find((u) => u.userId === race.winnerId)!;
+    const sessionId = hub.load({ participants: race.participants.map(({ name, displayName, weight }) => ({ name, displayName, weight })), winnerName: winner.name, seed: race.seed, durationMs: p.durationMs }, { kind: 'demo', drawId: null, seasonName: null, prize: null, replay: false, recreationId: race.id });
+    try {
+      recreation.bindRecreationalRace(d, race.id, sessionId, Date.now());
+    } catch (error) {
+      hub.unload();
+      throw error;
+    }
+    return hub.trustedSnapshot();
+  },
   'race.load': (p: svc.RaceLoadRequest) => {
+    const currentRace = overlay().hub.current;
+    if (currentRace?.meta.recreationId && !currentRace.meta.revealed) {
+      throw new DomainError('CONFLICT', 'recreational race already pending');
+    }
     const { input, meta } = svc.buildRaceSession(db(), p);
     overlay().hub.load(input, meta);
     return overlay().hub.trustedSnapshot();
@@ -2047,6 +2079,14 @@ app.whenReady().then(async () => {
   // moves to PRIZE_PENDING (idempotent; unknown draws in this database are ignored).
   overlayRuntime = new OverlayRuntime(dataDir, (e) => {
     audioFeed.released(e);
+    if (e.event.type === 'winner_revealed' && e.meta.recreationId) {
+      const id = e.meta.recreationId;
+      const dbAt = current;
+      void queue.run(() => {
+        if (dbAt && current === dbAt) recreation.settleRecreationalRace(dbAt.db, id, e.sessionId, Date.now());
+      }).catch((error: unknown) => console.error('Recreational reward settlement failed', error));
+      return;
+    }
     if (e.event.type !== 'winner_revealed' || e.meta.kind === 'demo' || !e.meta.drawId) return;
     const drawId = e.meta.drawId;
     const dbAt = current;
