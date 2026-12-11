@@ -15,6 +15,10 @@ import {
   getOpenSeason,
   getTicketBalance,
   redeemTickets,
+  redeemWalletTickets,
+  getWalletBalance,
+  getUserTicketBreakdown,
+  moveWalletParticipation,
   seasonStandings,
 } from '@quantum-race/ticket-engine';
 import { isDomainError } from '@quantum-race/shared';
@@ -24,6 +28,7 @@ import {
   upgradeCommandAliases,
   type ParsedCommand,
 } from '@quantum-race/chat-commands';
+import { getCommitment, committedRules } from '@quantum-race/giveaway-engine';
 import { voteCoin } from './coin.js';
 import { activeQuizId, answerQuiz, joinQuiz } from './quiz.js';
 
@@ -135,6 +140,48 @@ function name(c: Chatter): string {
  * redelivered message can never apply twice. Replies only show the sender's own
  * balances, public Twitch logins and public season data.
  */
+/** Isolated simulation of the permanent economy chat route. Never handles live Twitch. */
+export function handleWalletDemoChat(db: Db, input: ChatInput, tr: Translate): ChatReply {
+  if (getEnvironment(db) !== 'demo') return null;
+  const { command, chatter } = input;
+  const who = name(chatter);
+  if (!Number.isSafeInteger(input.at) || !Number.isSafeInteger(input.sentAt) ||
+      input.sentAt > input.at || input.at - input.sentAt > MAX_CHAT_DELAY_MS) return null;
+  const viewer = db.select().from(users).where(eq(users.twitchUserId, chatter.twitchUserId)).get();
+  if (!viewer || viewer.anonymizedAt !== null) return null;
+  const config = getActiveConfig(db, input.at);
+  if (command.command === 'qp') {
+    const b = getQpBalance(db, viewer.id);
+    return tr('chat.unifiedQp', { who, balance: (b.giveawayQp + b.loyaltyQp).toLocaleString('es-ES'), rate: config.tickets.giveawayQpPerTicket });
+  }
+  if (command.command === 'tickets') {
+    const b = getUserTicketBreakdown(db, viewer.id);
+    return tr('walletChat.balance', { who, available: b.available, reserved: b.reserved, frozen: b.frozen });
+  }
+  if (command.command !== 'redeem' && command.command !== 'reserve' && command.command !== 'release') return null;
+  const count = command.arg === 'none' ? 1 : command.arg === 'count' ? command.count : null;
+  if (count === null || !Number.isSafeInteger(count) || count < 1 || count > MAX_REDEEM) return tr('chat.redeemBadCount', { who, max: MAX_REDEEM });
+  return once(db, input, 'chat.wallet.' + command.command, input.sentAt, () => {
+    try {
+      if (command.command === 'redeem') {
+        const r = redeemWalletTickets(db, config, { eventId: 'chat:' + input.messageId, userId: viewer.id, count, actor: 'chat', at: input.at });
+        return { outcome: 'applied', reply: r.status === 'duplicate' ? null : tr('walletChat.redeemed', { who, count, available: r.ticketBalance }) };
+      }
+      const season = getOpenSeason(db);
+      const commitment = season ? getCommitment(db, season.id) : null;
+      if (!season || !commitment || committedRules(commitment.manifestJson)?.version !== '5' || input.sentAt < season.opensAt) {
+        return { outcome: 'ignored', reply: tr('chat.noSeason', { who }) };
+      }
+      const r = moveWalletParticipation(db, { eventId: 'chat:' + input.messageId, userId: viewer.id,
+        seasonId: season.id, count, direction: command.command, actor: 'chat', at: input.at });
+      return { outcome: 'applied', reply: r.status === 'duplicate' ? null : tr('walletChat.' + command.command, { who, count, available: getWalletBalance(db, viewer.id) }) };
+    } catch (e) {
+      if (!isDomainError(e)) throw e;
+      return { outcome: e.code === 'EARNING_PAUSED' ? 'paused' : 'ignored', reply: tr('walletChat.refused', { who, code: e.code }) };
+    }
+  });
+}
+
 export function handleChatCommand(
   db: Db,
   input: ChatInput,
@@ -270,7 +317,7 @@ export function handleChatCommand(
       return tr('chat.rules', { rate: config.tickets.giveawayQpPerTicket.toLocaleString('es-ES') });
     case 'help':
       return tr('commands.chatHelp', {
-        aliases: COMMANDS.map(
+        aliases: COMMANDS.filter((c) => !['raceJoin', 'reserve', 'release'].includes(c)).map(
           (c) =>
             '!' +
             upgradeCommandAliases(
@@ -288,6 +335,8 @@ export function handleChatCommand(
         reply: null,
       }));
     }
+    case 'reserve':
+    case 'release':
     case 'raceJoin':
       // QR-065: production recreational economy is not enabled yet.
       // Do not route real Twitch messages into the isolated DEMO lobby.
