@@ -46,6 +46,7 @@ import {
   recordWalletMovement,
   getWalletBalance,
   netWalletParticipation,
+  redeemWalletTickets,
   previewCancelledTicketRecovery,
   previewFinalizedTicketSettlement,
   recoverCancelledTicketsToWallet,
@@ -705,6 +706,32 @@ export function applyWalletRecovery(db: Db, seasonId: number, expectedTickets: n
     if (result.tickets !== expectedTickets) throw new DomainError('INTEGRITY_ERROR', 'recovery total changed');
     writeAudit(db, { action: 'wallet.history_recovered', actor: ADMIN,
       targetType: 'season', targetId: String(seasonId), payload: { ...result, digest: expectedDigest }, at: now });
+    return result;
+  })();
+}
+
+export function walletRedemptionView(db: Db, now: number) {
+  assertDemo(db);
+  const config = getActiveConfig(db, now);
+  return { version: config.version, rate: config.tickets.giveawayQpPerTicket, unified: config.tickets.unifiedQp === true,
+    rows: db.select().from(users).all().filter((u) => u.anonymizedAt === null).map((u) => {
+      const b = getQpBalance(db, u.id);
+      const qp = b.giveawayQp + b.loyaltyQp;
+      if (!Number.isSafeInteger(qp)) throw new DomainError('INTEGRITY_ERROR', 'combined QP exceeds exact range');
+      return { userId: u.id, twitchUserId: u.twitchUserId, login: u.login, qp, tickets: getWalletBalance(db, u.id), blocked: isEarningBlocked(db, u.id) };
+    }) };
+}
+
+export function manualWalletRedeem(db: Db, input: { userId: number; twitchUserId: string; mode: 'demo'; count: number; ruleVersion: number; rate: number }, now: number) {
+  assertDemo(db);
+  assertAdjustmentContext(db, input, false);
+  const config = getActiveConfig(db, now);
+  if (config.version !== input.ruleVersion || config.tickets.giveawayQpPerTicket !== input.rate) {
+    throw new DomainError('CONFLICT', 'redemption price changed');
+  }
+  return db.$client.transaction(() => {
+    const result = redeemWalletTickets(db, config, { eventId: randomUUID(), userId: input.userId, count: input.count, actor: ADMIN, at: now });
+    writeAudit(db, { action: 'wallet.admin_redeem', actor: ADMIN, targetType: 'user', targetId: String(input.userId), payload: { count: input.count, rate: input.rate, ruleVersion: input.ruleVersion, result }, at: now });
     return result;
   })();
 }
