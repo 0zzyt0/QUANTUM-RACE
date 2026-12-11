@@ -24,6 +24,7 @@ import type { SimpleGiveawayDto } from '../../../shared/ipc';
 import { Wizard } from './giveaway/Wizard';
 import { Dashboard } from './giveaway/Dashboard';
 import { Roster } from './giveaway/Roster';
+import { WalletParticipation } from './giveaway/WalletParticipation';
 import { CalendarView } from './giveaway/CalendarView';
 import { History } from './giveaway/History';
 import { FailurePanel } from './giveaway/FailurePanel';
@@ -115,6 +116,9 @@ export function SimpleGiveaway() {
           {!showWizard && dto.seasonId !== null && <FailurePanel seasonId={dto.seasonId} />}
           {!showWizard && dto.seasonId !== null && (
             <Dashboard key={dto.mode + ':' + dto.seasonId + ':' + dto.opensAt} dto={dto} />
+          )}
+          {!showWizard && dto.mode === 'demo' && dto.seasonId !== null && phase !== 'scheduled' && (
+            <WalletParticipation key={dto.seasonId} seasonId={dto.seasonId} />
           )}
           {!showWizard && dto.seasonId !== null && phase !== 'scheduled' && (
             <Roster seasonId={dto.seasonId} />
