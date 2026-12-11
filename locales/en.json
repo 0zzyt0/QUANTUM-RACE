@@ -189,6 +189,7 @@
     "total": "{{count}} pilots",
     "col": {
       "recoverableTickets": "Recoverable tickets",
+      "walletAvailable": "Available tickets (wallet)",
       "pilot": "Pilot",
       "login": "Twitch account",
       "twitchId": "Twitch ID",
@@ -390,6 +391,7 @@
     "seasonCancel": "Cancel the season? Reason: “{{reason}}”. This is recorded in the audit log. Nobody loses tickets: all of them move to the next season (now if it is already open, or when it opens).",
     "qpAdjust": "Adjust {{amount}} {{kind}} QP for pilot #{{userId}}? Reason: “{{reason}}”.",
     "ticketsAdjust": "Adjust {{amount}} tickets for pilot #{{userId}}? Reason: “{{reason}}”.",
+    "walletAdjust": "Adjust DEMO wallet for user {{userId}} by {{amount}} tickets. Reason: {{reason}}",
     "demoReset": "Delete all demo data?",
     "demoQuickSeason": "DEMO mode: the open season will be cancelled and a quick rehearsal with 50 pilots will be created (entries close in 90 s, draw in about 4 minutes with a real drand beacon). Continue?",
     "giveawayPrecommit": "The secret seed and its SHA-256 commitment will be generated and the drand round fixed. This can NOT be repeated or changed. Publish the commitment in chat, Discord and GitHub BEFORE entries close. Continue?",
