@@ -23,6 +23,8 @@ export function ViewerAdjustment({
     unified ? 'unified' : 'giveaway',
   );
   const [amount, setAmount] = useState('');
+  const [exact, setExact] = useState(false);
+  const setExactBalance = exact && mode === 'demo' && kind !== 'tickets';
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -47,9 +49,7 @@ export function ViewerAdjustment({
     (kind !== 'wallet' || (mode === 'demo' && viewer.wallet !== undefined)) &&
     /^-?\d+$/.test(amount) &&
     Number.isSafeInteger(delta) &&
-    delta !== 0 &&
-    Number.isSafeInteger(balance + delta) &&
-    balance + delta >= 0 &&
+    (setExactBalance ? delta >= 0 : delta !== 0 && Number.isSafeInteger(balance + delta) && balance + delta >= 0) &&
     reason.trim().length >= 3 &&
     reason.trim().length <= 500;
 
@@ -76,7 +76,9 @@ export function ViewerAdjustment({
               amount: delta,
               reason: reason.trim(),
             };
-            const result = await (kind === 'tickets'
+            const result = await (setExactBalance && kind !== 'tickets'
+              ? act('balances.set', { ...payload, mode: 'demo', kind, target: delta })
+              : kind === 'tickets'
               ? act('tickets.adjust', { ...payload, seasonId: seasonId! })
               : kind === 'wallet'
                 ? act('wallet.adjust', { ...payload, mode: 'demo' })
@@ -118,8 +120,14 @@ export function ViewerAdjustment({
               </option>
             </select>
           </label>
+          {mode === 'demo' && kind !== 'tickets' && (
+            <label>
+              <input type="checkbox" checked={exact} onChange={(e) => setExact(e.target.checked)} />{' '}
+              {t('viewers.adjust.exact')}
+            </label>
+          )}
           <label className="text-xs text-ink-dim">
-            {t('viewers.adjust.amount')}
+            {t(setExactBalance ? 'viewers.adjust.exact' : 'viewers.adjust.amount')}
             <input
               className="qr-input mt-1"
               type="number"
@@ -130,7 +138,7 @@ export function ViewerAdjustment({
             />
           </label>
           <p className="qr-num text-sm">
-            {num(balance)} → {valid ? num(balance + delta) : '—'}
+            {num(balance)} → {valid ? num(setExactBalance ? delta : balance + delta) : '—'}
           </p>
           <label className="text-xs text-ink-dim">
             {t('viewers.adjust.reason')}
