@@ -69,6 +69,7 @@ export const SENSITIVE_METHODS: ReadonlySet<IpcMethod> = new Set<IpcMethod>([
   'qp.adjust',
   'tickets.adjust',
   'wallet.adjust',
+  'balances.set',
   'demo.reset',
   'demo.quickSeason',
   'giveaway.precommit',
