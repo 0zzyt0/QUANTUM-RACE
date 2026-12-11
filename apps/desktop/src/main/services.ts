@@ -661,6 +661,9 @@ export function planRulesChange(db: Db, raw: unknown, now: number): RulesChangeP
   if (Boolean(next.tickets.unifiedQp) !== Boolean(current.tickets.unifiedQp) && getOpenSeason(db)) {
     throw new DomainError('RULES_FROZEN', 'QP unification requires a new season');
   }
+  if (next.tickets.unifiedQp === true && next.tickets.loyaltyBonus.enabled) {
+    throw new DomainError('INVALID_ARGUMENT', 'unified QP cannot use legacy loyalty exchange');
+  }
   const changes = diffRules(current, next);
   const open = getOpenSeason(db);
   return {
