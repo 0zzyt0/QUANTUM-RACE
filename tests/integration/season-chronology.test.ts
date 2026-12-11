@@ -14,6 +14,9 @@ import {
   createSeason,
   getSeason,
   redeemTickets,
+  recoverableTickets,
+  getTicketBalance,
+  carryOverInto,
   openSeasonWithCarryOver,
 } from '@quantum-race/ticket-engine';
 import { getActiveConfig, type Db } from '@quantum-race/database';
@@ -140,5 +143,46 @@ describe('legacy ties (QR-046 review)', () => {
       .run(b.id, c.id);
     const d = season(db, 'D', T0 + 3 * DAY, T0 + 20 * DAY);
     expect(() => openSeasonWithCarryOver(db, d.id, 'owner', T0 + 3 * DAY)).toThrow(/ambiguous/);
+  });
+});
+
+describe('QR-065 recoverable tickets', () => {
+  it('credits the entitlement once and removes it from the wallet after carry-over', async () => {
+    const { db } = await memoryDb('demo');
+    const a = season(db, 'Wallet A', T0, T0 + 10 * DAY);
+    openSeasonWithCarryOver(db, a.id, 'owner', T0);
+    const v = upsertViewer(
+      db,
+      { twitchUserId: '901', login: 'walletpilot', displayName: 'Wallet Pilot', isFollower: true },
+      T0,
+    );
+    recordQp(db, {
+      eventId: 'wallet:qp',
+      userId: v.id,
+      kind: 'giveaway',
+      amount: 5000,
+      source: 'demo',
+      ruleVersion: 1,
+      actor: 't',
+      at: T0 + 1,
+    });
+    redeemTickets(db, getActiveConfig(db, T0 + 2), {
+      eventId: 'wallet:redeem',
+      userId: v.id,
+      seasonId: a.id,
+      count: 5,
+      actor: 'chat',
+      at: T0 + 2,
+    });
+    expect(recoverableTickets(db, v.id)).toBe(0);
+    cancelSeasonKeepingTickets(db, a.id, 'owner', 'wallet cancellation', T0 + DAY);
+    expect(recoverableTickets(db, v.id)).toBe(5);
+    const b = season(db, 'Wallet B', T0 + 2 * DAY, T0 + 20 * DAY);
+    openSeasonWithCarryOver(db, b.id, 'owner', T0 + 2 * DAY);
+    expect(recoverableTickets(db, v.id)).toBe(0);
+    expect(getTicketBalance(db, v.id, b.id).tickets).toBe(5);
+    expect(carryOverInto(db, b.id, T0 + 2 * DAY + 1).tickets).toBe(0);
+    cancelSeasonKeepingTickets(db, b.id, 'owner', 'second cancellation', T0 + 3 * DAY);
+    expect(recoverableTickets(db, v.id)).toBe(5);
   });
 });
