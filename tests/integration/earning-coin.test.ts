@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { auditLogs, getEarningControls, setEarningControl } from '@quantum-race/database';
 import { adjustQp, awardPresence, getQpBalance, recordQp } from '@quantum-race/quantum-economy';
-import { adjustTickets, getTicketBalance, redeemTickets } from '@quantum-race/ticket-engine';
+import { adjustTickets, getTicketBalance, getWalletBalance, redeemTickets } from '@quantum-race/ticket-engine';
 import {
   coinInfo,
   demoCoinVotes,
@@ -111,7 +111,7 @@ describe('majority coin demo', () => {
     expect(voters.map((u) => getQpBalance(db, u.id).giveawayQp)).toEqual([100, 100, 100, 0, 0]);
   });
 
-  it('pays tickets to the winning tails side', async () => {
+  it('pays wallet tickets to the winning tails side without enrolling them', async () => {
     const { db } = await memoryDb('demo');
     const voters = Array.from({ length: 3 }, (_, i) => viewer(db, i + 1));
     const season = openDecemberSeason(db);
@@ -119,7 +119,8 @@ describe('majority coin demo', () => {
     demoCoinVotes(db, round.id, 1, 2, T0 + 1);
     const result = settleCoin(db, round.id, T0 + 10000);
     expect(result).toMatchObject({ winner: 'tails', awarded: 2 });
-    expect(voters.map((u) => getTicketBalance(db, u.id, season.id).tickets)).toEqual([0, 2, 2]);
+    expect(voters.map((u) => getWalletBalance(db, u.id))).toEqual([0, 2, 2]);
+    expect(voters.map((u) => getTicketBalance(db, u.id, season.id).tickets)).toEqual([0, 0, 0]);
   });
 
   it('QR-051 review C2: fractional monotonic times open, vote, settle and pay with integer times', async () => {
@@ -135,7 +136,7 @@ describe('majority coin demo', () => {
     expect(ended).toMatchObject({ state: 'settled', winner: 'heads', awarded: 2 });
     const times = db.$client
       .prepare(
-        'SELECT created_at AS t FROM ticket_transactions UNION ALL SELECT created_at FROM audit_logs',
+        'SELECT created_at AS t FROM ticket_wallet_transactions UNION ALL SELECT created_at FROM audit_logs',
       )
       .all() as Array<{ t: number }>;
     expect(times.every((r) => Number.isInteger(r.t))).toBe(true);
@@ -152,10 +153,30 @@ describe('majority coin demo', () => {
     settleCoin(db, round.id, T0 + 3_600_000); // e.g. after a restart an hour later
     const at = db.$client
       .prepare(
-        "SELECT DISTINCT created_at AS at FROM ticket_transactions WHERE source = 'community_event'",
+        "SELECT DISTINCT created_at AS at FROM ticket_wallet_transactions WHERE source = 'community_event'",
       )
       .all() as Array<{ at: number }>;
     expect(at).toEqual([{ at: round.closesAt }]);
+  });
+
+  it('QR-065: ticket rewards work with no giveaway and repeated settlement is harmless', async () => {
+    const { db } = await memoryDb('demo');
+    const voters = Array.from({ length: 3 }, (_, i) => viewer(db, i + 1));
+    const round = openCoin(db, 'tickets', 5, 10, T0);
+    demoCoinVotes(db, round.id, 2, 1, T0 + 1);
+    expect(settleCoin(db, round.id, T0 + 10_000)).toMatchObject({
+      winner: 'heads',
+      awarded: 2,
+    });
+    settleCoin(db, round.id, T0 + 10_001);
+    expect(voters.map((u) => getWalletBalance(db, u.id))).toEqual([5, 5, 0]);
+  });
+
+  it('QR-065: production ticket rounds retain the legacy season requirement', async () => {
+    const { db } = await memoryDb('production');
+    expect(() => openCoin(db, 'tickets', 5, 10, T0)).toThrow(
+      expect.objectContaining({ code: 'SEASON_NOT_OPEN' }),
+    );
   });
 
   it('does not reward ties or empty votes', async () => {
