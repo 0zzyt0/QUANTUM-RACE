@@ -325,9 +325,11 @@ function openNow(db: Db, vault: SeedVault, seasonId: number, actor: string, at: 
     if (getEnvironment(db) === 'demo') {
       // Recover historical entitlements into free wallets, not into the new
       // draw. Existing legacy transfers are deducted by the recovery engine.
-      const histories = db.$client.prepare(
-        "SELECT id, state FROM giveaway_seasons WHERE id <> ? AND state IN ('CANCELLED', 'DRAW_FINALIZED', 'RACING', 'WINNER_REVEALED', 'PRIZE_PENDING', 'COMPLETED') ORDER BY id",
-      ).all(seasonId) as Array<{ id: number; state: string }>;
+      const histories = db.$client
+        .prepare(
+          "SELECT id, state FROM giveaway_seasons WHERE id <> ? AND state IN ('CANCELLED', 'DRAW_FINALIZED', 'RACING', 'WINNER_REVEALED', 'PRIZE_PENDING', 'COMPLETED') ORDER BY id",
+        )
+        .all(seasonId) as Array<{ id: number; state: string }>;
       for (const history of histories) {
         if (history.state === 'CANCELLED') recoverCancelledTicketsToWallet(db, history.id, at);
         else recoverFinalizedSurplusToWallet(db, history.id, at);
@@ -864,7 +866,12 @@ export async function autopilotStep(deps: AutopilotDeps): Promise<AutopilotRepor
     if (view.state === 'OPEN' && view.drawId === null) {
       if (now >= view.cutoff) return { seasonId, note: 'commitment_late' };
       await deps.run((db) =>
-        precommitDraw(db, deps.vault, { seasonId: view.id, actor: SYSTEM, at: deps.now(), walletPilot: view.env === 'demo' }),
+        precommitDraw(db, deps.vault, {
+          seasonId: view.id,
+          actor: SYSTEM,
+          at: deps.now(),
+          walletPilot: view.env === 'demo',
+        }),
       );
       continue;
     }
