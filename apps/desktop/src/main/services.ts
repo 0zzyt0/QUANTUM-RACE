@@ -43,6 +43,7 @@ import {
   recoverableTickets,
   getUserTicketBreakdown,
   recordWalletMovement,
+  getWalletBalance,
   netWalletParticipation,
   getSeason,
 } from '@quantum-race/ticket-engine';
@@ -366,9 +367,11 @@ export function resetViewerBalances(
     mode: 'demo' | 'production';
     reason: string;
     tickets: boolean;
+    wallet?: boolean;
   },
   now: number,
 ) {
+  if (input.wallet) assertDemo(db);
   if (getEnvironment(db) !== input.mode) throw new DomainError('CONFLICT', 'mode changed');
   const reason = input.reason.trim();
   if (reason.length < 3 || reason.length > 500)
@@ -444,6 +447,21 @@ export function resetViewerBalances(
         });
         changed++;
       }
+      if (input.wallet) {
+        const amount = getWalletBalance(db, id);
+        if (amount > 0) {
+          recordWalletMovement(db, {
+            eventId: 'reset:' + operation + ':' + id + ':wallet',
+            userId: id,
+            amount: -amount,
+            source: 'admin_reset',
+            reference: reason,
+            actor: ADMIN,
+            at: now,
+          });
+          changed++;
+        }
+      }
       if (input.tickets && season) {
         const amount = getTicketBalance(db, id, season.id).tickets;
         if (amount > 0) {
@@ -469,6 +487,7 @@ export function resetViewerBalances(
         operation,
         reason,
         tickets: input.tickets,
+        wallet: input.wallet === true,
         users: ids.length,
         changed,
         seasonId: season?.id ?? null,
