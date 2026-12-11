@@ -41,6 +41,7 @@ import {
   cancelSeasonKeepingTickets,
   seasonStandings,
   recoverableTickets,
+  getUserTicketBreakdown,
   netWalletParticipation,
   getSeason,
 } from '@quantum-race/ticket-engine';
@@ -303,7 +304,11 @@ export function listViewers(
     )
     .all(season?.id ?? -1, like, like, search, limit, offset) as ViewerRow[];
   return {
-    rows: rows.map((row) => ({ ...row, recoverableTickets: recoverableTickets(db, row.id) })),
+    rows: rows.map((row) => ({
+      ...row,
+      recoverableTickets: recoverableTickets(db, row.id),
+      wallet: getEnvironment(db) === 'demo' ? getUserTicketBreakdown(db, row.id) : undefined,
+    })),
     total,
     mode: getEnvironment(db),
     seasonId: getOpenSeason(db)?.id ?? null,
