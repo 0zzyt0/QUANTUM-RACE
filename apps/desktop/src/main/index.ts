@@ -1372,6 +1372,29 @@ const handlers: { [M in IpcMethod]: Handler } = {
     else hub.seek(p.t ?? 0);
     return hub.trustedSnapshot();
   },
+  'race.recreationStatus': (p: { id: string }) => recreation.recreationalStatus(db(), p.id),
+  'race.recreationCancel': async (p: { id: string; sessionId: string }) => {
+    const d = db();
+    assertDemo(d);
+    const hub = overlay().hub;
+    const verify = () => {
+      const s = hub.current;
+      if (db() !== d || !s || s.id !== p.sessionId || s.meta.recreationId !== p.id || s.meta.revealed) {
+        throw new DomainError('CONFLICT', 'race changed or winner revealed');
+      }
+    };
+    verify();
+    await confirmMessage(tr('race.source.recreationCancelConfirm'));
+    verify();
+    hub.pause();
+    if (hub.seekWouldReveal(hub.current!.t)) {
+      hub.play();
+      throw new DomainError('CONFLICT', 'race already reached finish');
+    }
+    recreation.cancelRecreationalRace(d, p.id, p.sessionId, Date.now());
+    hub.unload();
+    return hub.trustedSnapshot();
+  },
   'race.session': () => overlay().hub.trustedSnapshot(),
   'overlay.info': () => overlay().info(),
   'overlay.rotateToken': () => overlay().rotateToken(),
@@ -2083,7 +2106,13 @@ app.whenReady().then(async () => {
       const id = e.meta.recreationId;
       const dbAt = current;
       void queue.run(() => {
-        if (dbAt && current === dbAt) recreation.settleRecreationalRace(dbAt.db, id, e.sessionId, Date.now());
+        if (!dbAt || current !== dbAt) return;
+        try {
+          recreation.settleRecreationalRace(dbAt.db, id, e.sessionId, Date.now());
+        } catch (error) {
+          recreation.markRecreationalSettlementFailure(dbAt.db, id, e.sessionId, Date.now());
+          throw error;
+        }
       }).catch((error: unknown) => console.error('Recreational reward settlement failed', error));
       return;
     }
