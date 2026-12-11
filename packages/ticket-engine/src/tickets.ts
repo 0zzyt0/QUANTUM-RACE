@@ -334,6 +334,24 @@ export interface AdminTicketInput {
   at: number;
 }
 
+/** Net wallet reservation; a negative net indicates inconsistent provenance. */
+export function netWalletParticipation(db: Db, userId: number, seasonId: number): number {
+  const rows = db
+    .select({ amount: ticketTransactions.amount })
+    .from(ticketTransactions)
+    .where(
+      and(
+        eq(ticketTransactions.userId, userId),
+        eq(ticketTransactions.seasonId, seasonId),
+        eq(ticketTransactions.source, 'wallet_participation'),
+      ),
+    )
+    .all();
+  const net = exactSum(rows.map((row) => row.amount), 'wallet participation');
+  if (net < 0) throw new DomainError('INTEGRITY_ERROR', 'negative wallet reservation');
+  return net;
+}
+
 /** Audited manual ticket adjustment (positive or negative), only while OPEN. */
 export function adjustTickets(db: Db, input: AdminTicketInput) {
   const reason = requireReason(input.reason);
@@ -344,6 +362,16 @@ export function adjustTickets(db: Db, input: AdminTicketInput) {
     const t = tx as unknown as Db;
     if (ticketEventExists(t, [input.eventId])) return { status: 'duplicate' as const };
     assertOpen(t, input.seasonId, input.at);
+    if (input.amount < 0) {
+      const current = getTicketBalance(t, input.userId, input.seasonId).tickets;
+      const reserved = netWalletParticipation(t, input.userId, input.seasonId);
+      if (reserved > 0 && exactSum([current, input.amount], 'ticket balance') < reserved) {
+        throw new DomainError(
+          'INVALID_STATE_TRANSITION',
+          'cannot debit below wallet reservations; release reservations first',
+        );
+      }
+    }
     const balance = writeTickets(t, { ...input, reason, source: 'admin_adjustment' });
     writeAudit(t, {
       action: 'tickets.manual_adjustment',
@@ -1033,18 +1061,10 @@ export function moveWalletParticipation(
       throw new DomainError('EARNING_PAUSED', 'wallet participation is paused');
     }
     if (amount < 0) {
-      const movements = t
-        .select({ amount: ticketTransactions.amount })
-        .from(ticketTransactions)
-        .where(
-          and(
-            eq(ticketTransactions.userId, input.userId),
-            eq(ticketTransactions.seasonId, input.seasonId),
-            eq(ticketTransactions.source, 'wallet_participation'),
-          ),
-        )
-        .all();
-      const net = exactSum(movements.map((m) => m.amount), 'wallet participation');
+      const net = netWalletParticipation(t, input.userId, input.seasonId);
+      if (getTicketBalance(t, input.userId, input.seasonId).tickets < net) {
+        throw new DomainError('INTEGRITY_ERROR', 'season balance below wallet reservations');
+      }
       if (net < input.count) {
         throw new DomainError('NEGATIVE_BALANCE', 'cannot release more than wallet reservations');
       }
@@ -1103,7 +1123,7 @@ export function setWalletParticipationPaused(
       .where(
         and(
           eq(auditLogs.action, 'wallet.participation_control'),
-          sql`json_extract(${auditLogs.payloadJson}, '$.eventId') = ${input.eventId}`,
+          sql`CASE WHEN json_valid(${auditLogs.payloadJson}) THEN json_extract(${auditLogs.payloadJson}, '$.eventId') END = ${input.eventId}`,
         ),
       )
       .get();
@@ -1192,7 +1212,7 @@ export function cancelDemoSeasonToWallet(
   return db.transaction(() => {
     const current = getSeason(db, seasonId);
     if (current.state === 'CANCELLED') {
-      return { season: current, recovered: { viewers: 0, tickets: 0 } };
+      return { season: current, recovered: recoverCancelledTicketsToWallet(db, seasonId, at) };
     }
     if (current.state !== 'OPEN' && current.state !== 'DRAFT') {
       throw new DomainError('INVALID_STATE_TRANSITION', 'use the official draw cancellation path');

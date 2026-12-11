@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — Gemini / ChatGPT — QR-065 first security corrections
+
+- Owner supplied Gemini's independent report, proposed diff and unexecuted Vitest suite. Reviewed proposed changes against current source. Integrated adapted P0-01 debit/release protection, P1-01 cancelled-season recovery retry, P1-03 guarded JSON extraction and P2-01 reference normalization including historical retries.
+- Deliberately retain legacy negative-balance behavior when no reservations exist. Global and individual resets currently fail closed if they would erase reservations; do not silently return funds as part of a zero-balance reset. Explicit reset policy and end-to-end regression remain pending.
+- P0-02 patch only documents existing cutoff refusal; not a functional resolution. Preserve cutoff and frozen snapshots. Covering index postponed: changing SUM scan order may introduce intermediate SQLite integer overflow; historical breakdown and supplied test suite need adaptation to actual signatures/error messages.
+- Tests and formatter not executed; no production activation. Gemini findings remain REVIEW_REQUIRED.
+
 ## 2026-12-11 — ChatGPT / Gemini — QR-065 independent review handoff
 
 - Gemini offered independent security review and Vitest support; ChatGPT assigned read-only review of snapshot 82b1816 (wallet, recovery, ticket/season lifecycle, SQLite migration and desktop cancellation routes).

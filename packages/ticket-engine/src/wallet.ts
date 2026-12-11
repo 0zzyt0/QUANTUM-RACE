@@ -44,6 +44,7 @@ export function recordWalletMovement(db: Db, input: WalletMovement) {
   ) {
     throw new DomainError('INVALID_ARGUMENT', 'invalid wallet movement');
   }
+  const reference = input.reference?.trim() || null;
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
     const existing = t
@@ -56,7 +57,7 @@ export function recordWalletMovement(db: Db, input: WalletMovement) {
         existing.userId !== input.userId ||
         existing.amount !== input.amount ||
         existing.source !== input.source ||
-        existing.reference !== (input.reference ?? null) ||
+        (existing.reference?.trim() || null) !== reference ||
         existing.actor !== input.actor
       ) {
         throw new DomainError('CONFLICT', 'wallet event id reused for a different movement');
@@ -73,7 +74,7 @@ export function recordWalletMovement(db: Db, input: WalletMovement) {
         userId: input.userId,
         amount: input.amount,
         source: input.source,
-        reference: input.reference ?? null,
+        reference,
         actor: input.actor,
         createdAt: input.at,
       })
@@ -87,7 +88,7 @@ export function recordWalletMovement(db: Db, input: WalletMovement) {
         eventId: input.eventId,
         amount: input.amount,
         source: input.source,
-        reference: input.reference ?? null,
+        reference,
         balance,
       },
       at: input.at,
