@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — CI #353 formatting repair
+
+- CI 48770402531 (fd6c787): TypeScript and ESLint passed; Prettier rejected only oauth.test.ts. Tests and Windows build skipped.
+- b95706a: applied exact formatter hunk from job 149932767462; resulting blob matches the CI diff (3c5e04c). No functional change.
+- New CI pending; no installer verified. Wallet remains DEMO-only until activation, migration and review are completed.
+
 ## 2026-12-11 — ChatGPT — CI #352 Twitch scope fixtures
 
 - CI 48769443559 confirmed TypeScript, lint and Prettier green; 278 unit tests passed, eight OAuth tests failed, one skipped. All eight failed at required scope validation because the mocked broadcaster identity lacked the current follower permission. Updated both positive fixtures to match the required broadcaster scopes without weakening validation or changing the negative scope test. New CI pending; integration and Windows build not yet executed.
