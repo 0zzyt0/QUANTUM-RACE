@@ -151,7 +151,6 @@ export function Settings() {
                 <label className="mt-4 flex items-center gap-3 text-[13px]">
                   <input
                     type="checkbox"
-                    disabled={draft.tickets.unifiedQp === true}
                     checked={draft.tickets.loyaltyBonus.enabled}
                     onChange={(e) =>
                       patch((c) => void (c.tickets.loyaltyBonus.enabled = e.target.checked))
