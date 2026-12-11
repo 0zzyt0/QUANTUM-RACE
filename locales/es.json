@@ -1,4 +1,17 @@
 {
+  "walletRecovery": {
+    "title": "Recuperación de Tickets históricos",
+    "help": "Traslada a la cartera los Tickets pendientes de sorteos cancelados y los excedentes no consumidos. No modifica participaciones congeladas.",
+    "empty": "No hay sorteos históricos.",
+    "giveaway": "Sorteo",
+    "viewers": "Espectadores",
+    "tickets": "Tickets recuperables",
+    "action": "Acción",
+    "blocked": "Requiere revisión",
+    "none": "Sin pendientes",
+    "apply": "Recuperar",
+    "confirm": "¿Recuperar {{tickets}} Tickets del sorteo {{seasonId}} y abonarlos a las carteras correspondientes?"
+  },
   "walletParticipation": {
     "title": "Gestión de participaciones",
     "unavailable": "No se pudieron consultar las participaciones.",
