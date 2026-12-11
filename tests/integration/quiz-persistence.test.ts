@@ -170,9 +170,7 @@ describe('QR-028 live session', () => {
     // Podium tickets 6/4/2 from the server config, once.
     const r = rewardQuiz(db, id, 'owner', at + W + 1);
     expect(r.status).toBe('applied');
-    expect(ids.slice(0, 3).map((u) => getWalletBalance(db, u))).toEqual([
-      6, 4, 2,
-    ]);
+    expect(ids.slice(0, 3).map((u) => getWalletBalance(db, u))).toEqual([6, 4, 2]);
     expect(() => rewardQuiz(db, id, 'owner', at + W + 2)).toThrow(/has not finished/);
     expect(loadQuiz(db, id).session.status).toBe('rewarded');
     expect(verifyAuditChain(db).ok).toBe(true);
