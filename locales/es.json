@@ -1523,6 +1523,8 @@
     "confirmReward": "¿Dar los tickets del podio del STAR CITIZEN QUIZ!?\n\n1.º {{first}}: {{a}} · 2.º {{second}}: {{b}} · 3.º {{third}}: {{c}}\n\nSe dan una sola vez, al sorteo abierto ahora.",
     "confirmAbandon": "¿Abandonar la partida del STAR CITIZEN QUIZ!? Nadie recibe tickets.\n\nMotivo: {{reason}}",
     "confirmImport": "¿Dar los tickets del QUIZ! externo «{{quizId}}»?\n\n{{rows}}\n\nSolo una vez por QUIZ!.",
+    "confirmWalletReward": "¿Entregar los Tickets del podio a las carteras permanentes?\n\n1.º {{first}}: {{a}} · 2.º {{second}}: {{b}} · 3.º {{third}}: {{c}}\n\nUna sola vez, sin inscribirlos en ningún sorteo.",
+    "confirmWalletImport": "¿Entregar los Tickets del QUIZ! externo «{{quizId}}» a las carteras permanentes?\n\n{{rows}}\n\nSolo una vez, sin inscribirlos en ningún sorteo.",
     "chatOpen": "🚀 STAR CITIZEN QUIZ! Escribe !unirse para entrar en la flota. Responde con A, B, C o D. Si fallas, tu nave se estrella.",
     "chatPodium": "🏆 STAR CITIZEN QUIZ! Podio: {{podium}}. ¡Tickets entregados!"
   },
