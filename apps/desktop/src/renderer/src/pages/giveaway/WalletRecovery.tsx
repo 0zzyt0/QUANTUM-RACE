@@ -18,6 +18,11 @@ export function WalletRecovery() {
   const act = useAction();
   const { data, reload } = useApi<RecoveryRow[]>('wallet.recoveryPreview', {}, { pollMs: 5000 });
   const [busy, setBusy] = useState(false);
+  const { data: config, reload: reloadConfig } = useApi<{ tickets: { unifiedQp?: boolean } }>('config.get');
+  const unify = async () => {
+    setBusy(true);
+    try { await act('economy.enablePermanentQp', {}); reloadConfig(); } finally { setBusy(false); }
+  };
   const recover = async (row: RecoveryRow) => {
     setBusy(true);
     try {
@@ -29,6 +34,10 @@ export function WalletRecovery() {
   };
   return (
     <Panel title={t('walletRecovery.title')}>
+      {config && <div className="mb-4 flex flex-wrap items-center gap-3">
+        <span>{t(config.tickets.unifiedQp ? 'walletRecovery.unified' : 'walletRecovery.unifyHelp')}</span>
+        {!config.tickets.unifiedQp && <button type="button" className="qr-btn" disabled={busy} onClick={() => void unify()}>{t('walletRecovery.unify')}</button>}
+      </div>}
       <p className="mb-3 text-ink-dim">{t('walletRecovery.help')}</p>
       {!data ? <p>{t('app.loading')}</p> : data.length === 0 ? <p>{t('walletRecovery.empty')}</p> : (
         <div className="max-h-96 overflow-auto">
