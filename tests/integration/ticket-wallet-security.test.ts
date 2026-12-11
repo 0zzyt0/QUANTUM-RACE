@@ -10,6 +10,7 @@ import {
   getTicketBalance,
   getWalletBalance,
   getUserTicketBreakdown,
+  previewFinalizedTicketSettlement,
   lockEntries,
   moveWalletParticipation,
   recordWalletMovement,
@@ -104,5 +105,34 @@ describe('QR-065 wallet accounting projection', () => {
     expect(getUserTicketBreakdown(db, userId)).toEqual({
       available: 70, reserved: 0, frozen: 30, recovered: 0, historical: 30,
     });
+  });
+});
+
+describe('QR-065 final settlement boundary', () => {
+  it('does not classify a merely locked season as consumed', async () => {
+    const { db } = await memoryDb('demo');
+    const season = openDecemberSeason(db);
+    lockEntries(db, season.id, 'test', season.closesAt);
+    expect(() => previewFinalizedTicketSettlement(db, season.id)).toThrow(
+      'settlement requires a finalized draw',
+    );
+  });
+
+  it('recovers after cutoff by cancellation without editing the season ledger', async () => {
+    const { db } = await memoryDb('demo');
+    const userId = viewer(db, 105).id;
+    const season = openDecemberSeason(db);
+    const base = { userId, actor: 'test', at: T0 };
+    recordWalletMovement(db, { ...base, eventId: 'grant', amount: 100, source: 'test' });
+    moveWalletParticipation(db, {
+      ...base, eventId: 'reserve', seasonId: season.id, count: 30, direction: 'reserve',
+    });
+    expect(() => setWalletParticipationPaused(db, {
+      seasonId: season.id, paused: true, eventId: 'late-pause', actor: 'test', at: season.closesAt,
+    })).toThrow();
+    expect(getWalletBalance(db, userId)).toBe(70);
+    expect(cancelDemoSeasonToWallet(db, season.id, 'test', 'late cancellation', season.closesAt + 1).recovered.tickets).toBe(30);
+    expect(getTicketBalance(db, userId, season.id).tickets).toBe(30);
+    expect(getWalletBalance(db, userId)).toBe(100);
   });
 });

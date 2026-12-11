@@ -172,3 +172,92 @@ export function getUserTicketBreakdown(db: Db, userId: number): UserTicketBreakd
     };
   });
 }
+
+export interface FinalizedTicketSettlement {
+  userId: number;
+  held: number;
+  consumed: number;
+  surplus: number;
+  transferred: number;
+  remaining: number;
+}
+
+/**
+ * Read-only settlement from the official finalized result and immutable snapshot.
+ * The winning user has no special treatment: every snapshot weight is consumed.
+ * Legacy carry-over of surplus is deducted globally. No historical row is edited.
+ */
+export function previewFinalizedTicketSettlement(
+  db: Db,
+  seasonId: number,
+): FinalizedTicketSettlement[] {
+  return db.transaction(() => {
+    const season = getSeason(db, seasonId);
+    if (!['DRAW_FINALIZED', 'RACING', 'WINNER_REVEALED', 'PRIZE_PENDING', 'COMPLETED'].includes(season.state)) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'settlement requires a finalized draw');
+    }
+    if (reconcileSeasonTickets(db, seasonId).length) {
+      throw new DomainError('INTEGRITY_ERROR', 'finalized season ledger mismatch');
+    }
+    const result = db.$client
+      .prepare(
+        `SELECT d.draw_id AS drawId, s.total_tickets AS total
+           FROM giveaway_draws d JOIN giveaway_snapshots s
+             ON s.season_id = d.season_id AND s.draw_id = d.draw_id
+          WHERE d.season_id = ?`,
+      )
+      .get(seasonId) as { drawId: string; total: string } | undefined;
+    if (!result) throw new DomainError('INTEGRITY_ERROR', 'missing official result or snapshot');
+    const rows = db.$client
+      .prepare(
+        `WITH carried AS (
+           SELECT user_id, SUM(amount) AS transferred FROM ticket_transactions
+            WHERE source = 'carry_over' AND reference = ? GROUP BY user_id
+         ), holders AS (
+           SELECT user_id FROM ticket_balances WHERE season_id = ? AND tickets > 0
+           UNION SELECT user_id FROM giveaway_snapshot_entries WHERE draw_id = ?
+           UNION SELECT user_id FROM carried
+         )
+         SELECT h.user_id AS userId, COALESCE(b.tickets, 0) AS held,
+                e.weight AS consumed, COALESCE(c.transferred, 0) AS transferred
+           FROM holders h
+           LEFT JOIN ticket_balances b ON b.user_id = h.user_id AND b.season_id = ?
+           LEFT JOIN giveaway_snapshot_entries e ON e.user_id = h.user_id AND e.draw_id = ?
+           LEFT JOIN carried c ON c.user_id = h.user_id
+          ORDER BY h.user_id`,
+      )
+      .safeIntegers(true)
+      .all(`season:${seasonId}`, seasonId, result.drawId, seasonId, result.drawId) as Array<{
+      userId: bigint;
+      held: bigint;
+      consumed: bigint | null;
+      transferred: bigint;
+    }>;
+    let total = 0n;
+    const settlement = rows.map((row) => {
+      if (
+        row.consumed === null ||
+        row.consumed <= 0n ||
+        row.held < row.consumed ||
+        row.transferred < 0n ||
+        row.transferred > row.held - row.consumed
+      ) {
+        throw new DomainError('INTEGRITY_ERROR', 'invalid finalized ticket settlement');
+      }
+      total += row.consumed;
+      const surplus = row.held - row.consumed;
+      return {
+        userId: exactSum([row.userId], 'viewer id'),
+        held: exactSum([row.held], 'held tickets'),
+        consumed: exactSum([row.consumed], 'consumed tickets'),
+        surplus: exactSum([surplus], 'surplus tickets'),
+        transferred: exactSum([row.transferred], 'transferred tickets'),
+        remaining: exactSum([surplus - row.transferred], 'remaining surplus'),
+      };
+    });
+    if (total <= 0n || total.toString() !== result.total) {
+      throw new DomainError('INTEGRITY_ERROR', 'finalized snapshot total mismatch');
+    }
+    return settlement;
+  });
+}

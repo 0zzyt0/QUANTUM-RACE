@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065 finalized settlement preview and cutoff regression
+
+- Added read-only finalized ticket settlement based on official result, snapshot weights, reconciled ledger and global legacy surplus transfers; every participant consumes their weight regardless of winner. Refuses locked-but-not-finalized draws and inconsistent totals.
+- Added regression cases for refusing premature consumption and post-cutoff DEMO cancellation compensation without altering historical season balances. Tests and formatter not executed. No automatic wallet surplus credit, committed cancellation policy change or UI activation yet; existing published carry-over policy remains binding.
+
 ## 2026-12-11 — ChatGPT — QR-065 reset preflight and accounting projection
 
 - Added explicit reset preflight for individual/global active wallet reservations before any QP or ticket debit. Fail closed; do not silently refund as part of a zero reset. Added read-only breakdown separating available, open reserved, frozen commitments, historical recovery and historical season balances (audit counters overlap, never additive).
