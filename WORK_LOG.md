@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-D independent DEMO viewer race
+
+- 5c06169: independent DEMO roster source from eligible non-anonymized followers, excluding blocked viewers; cryptographic random sampling and equal weights; winner chosen uniformly, ignoring forced-winner preview options. No giveaway ID or prize metadata; reject fewer than two eligible viewers.
+- 7cfe7e5 / fbbef7c: IPC source and Race Director selector; disable forced-winner selection for viewer races.
+- 6c48f94 / 849b6b3: Spanish and English labels; JSON parsing verified.
+- This is a reward-free DEMO preview using the shared playback engine, not yet a persistent recreational competition. Chat enrolment, active-presence selection, reward settlement, dedicated session identity, production activation and tests remain pending. No new CI; owner baseline unchanged.
+
 ## 2026-12-11 — ChatGPT — QR-065-C standalone coin regression coverage
 
 - Reviewed CoinGame.tsx and the coin.open IPC handler: no additional renderer-side or handler-side season restriction exists.
