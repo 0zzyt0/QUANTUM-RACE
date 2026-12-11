@@ -997,6 +997,16 @@
     "now": "ahora mismo"
   },
   "gw": {
+    "control": {
+      "title": "Control del sorteo",
+      "help": "La pausa bloquea el lanzamiento, no modifica el cierre publicado. Cancelar conserva los Tickets para la siguiente temporada.",
+      "paused": "Lanzamiento pausado. Las fechas publicadas siguen vigentes.",
+      "pause": "Pausar lanzamiento",
+      "resume": "Reanudar lanzamiento",
+      "cancel": "Cancelar sorteo",
+      "archive": "Eliminar sorteo cancelado",
+      "confirm": "{{action}} · Sorteo #{{id}} · {{mode}}\nMotivo: {{reason}}\nSe conservarán los registros de auditoría."
+    },
     "tabs": {
       "giveaway": "Sorteo",
       "calendar": "Calendario",
