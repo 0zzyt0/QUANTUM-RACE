@@ -914,7 +914,7 @@ export interface LeaderboardsDto {
   mode: 'production' | 'demo';
   season: string | null;
   boards: Array<{
-    key: 'tickets' | 'giveawayQp' | 'loyaltyQp' | 'quiz' | 'coin';
+    key: 'tickets' | 'qp' | 'giveawayQp' | 'loyaltyQp' | 'quiz' | 'coin';
     rows: Array<{ rank: number; name: string; value: number; extra: number | null }>;
   }>;
 }
