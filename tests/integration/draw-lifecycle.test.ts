@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import beacons from '../fixtures/quicknet-beacons.json';
 import {
   QUICKNET,
+  cancelDraw,
   cinematicSeed,
   confirmPublications,
   finalizeDraw,
@@ -474,5 +475,26 @@ describe('QR-065 finalized wallet surplus pilot', () => {
       timezone: 'Europe/Madrid', actor: 'test', at: RELEASE + 8000,
     });
     expect(openSeasonWithCarryOver(db, next.id, 'owner', nextAt).carried.tickets).toBe(0);
+  });
+});
+
+describe('QR-065 committed DEMO wallet cancellation', () => {
+  it('binds wallet recovery before cutoff and returns tickets through official cancellation', async () => {
+    const { db } = await memoryDb('demo');
+    const season = createSeason(db, {
+      name: 'Wallet cancellation', opensAt: OPENS, closesAt: CUTOFF, drawAt: SCHEDULED,
+      timezone: 'Europe/Madrid', actor: 'test', at: OPENS,
+    });
+    openSeason(db, season.id, 'owner', OPENS);
+    const userId = viewer(db, 203).id;
+    recordWalletMovement(db, { eventId: 'grant', userId, amount: 100, source: 'test', actor: 'test', at: DURING });
+    moveWalletParticipation(db, { eventId: 'reserve', userId, seasonId: season.id, count: 30, direction: 'reserve', actor: 'test', at: DURING });
+    const commitment = precommitDraw(db, vault, { seasonId: season.id, actor: 'owner', at: DURING });
+    expect(commitment.manifest.rules?.version).toBe('5');
+    lockWithSnapshot(db, { seasonId: season.id, actor: 'owner', at: CUTOFF });
+    const cancelled = cancelDraw(db, vault, { seasonId: season.id, reason: 'operator', note: 'test cancellation', actor: 'owner', at: CUTOFF + 1 });
+    expect(cancelled.record.ticketPolicy).toBe('all-remaining-tickets-return-to-wallet');
+    expect(getWalletBalance(db, userId)).toBe(100);
+    expect(getSeason(db, season.id).state).toBe('CANCELLED');
   });
 });

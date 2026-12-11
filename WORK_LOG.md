@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065 committed DEMO wallet lifecycle
+
+- Bound wallet pilot policy in new DEMO manifest rules v5 before cutoff. Finalization now reads committed policy rather than mutable participation history. Official cancellation reveals seed and credits remaining entitlement atomically under v5; old manifests retain legacy policy. Suppressed automatic legacy surplus carry for v5 predecessors. Added official cancellation regression.
+- Production rules remain v4; v5 is DEMO only. Tests and formatter not executed. Earning routes, UI, reset and migration remain incomplete.
+
 ## 2026-12-11 — ChatGPT — QR-065 automatic DEMO settlement
 
 - Connected wallet surplus recovery to finalizeDraw inside its existing transaction, only in DEMO seasons with wallet participation history. Legacy demo and production paths remain unchanged. Extended real-beacon fixture scenario to assert automatic refund and replay safety.

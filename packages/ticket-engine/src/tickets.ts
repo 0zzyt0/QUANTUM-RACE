@@ -755,6 +755,9 @@ export function carryOverInto(
         throw new DomainError('INTEGRITY_ERROR', 'carry-over exceeds what was owed', { userId });
       }
     }
+    const pilot = !cancelled && !!db.$client.prepare(
+      "SELECT 1 FROM giveaway_commitments WHERE season_id = ? AND environment = 'demo' AND json_extract(manifest_json, '$.rules.version') = '5'",
+    ).get(prev.id);
     const cancelledRemaining = cancelled
       ? new Map(previewCancelledTicketRecovery(db, prev.id).map((r) => [r.userId, r.remaining]))
       : null;
@@ -778,7 +781,7 @@ export function carryOverInto(
         : finalizedRemaining
           ? (finalizedRemaining.get(b.userId) ?? 0)
           : owed - done;
-      if (amount <= 0) continue;
+      if (pilot || amount <= 0) continue;
       // First transfer keeps the historical id; a later top-up (season cancelled
       // after its surplus was carried) gets its own, still deterministic, id.
       const eventId =
