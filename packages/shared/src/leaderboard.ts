@@ -3,7 +3,7 @@
  * receives: display names and numbers only — never ids, balances of anyone
  * outside the top, or anything private.
  */
-export const LEADERBOARD_KEYS = ['tickets', 'giveawayQp', 'loyaltyQp', 'quiz', 'coin'] as const;
+export const LEADERBOARD_KEYS = ['tickets', 'qp', 'giveawayQp', 'loyaltyQp', 'quiz', 'coin'] as const;
 export type LeaderboardKey = (typeof LEADERBOARD_KEYS)[number];
 
 /** Rows per board sent to OBS. */
