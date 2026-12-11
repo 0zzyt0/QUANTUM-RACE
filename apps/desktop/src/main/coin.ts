@@ -28,6 +28,7 @@ const roundSchema = z.object({
   kind: z.enum(['qp', 'tickets']),
   amount: z.number().int().min(1).max(1000),
   seasonId: z.number().int().positive().nullable(),
+  walletReward: z.boolean().optional(),
   /** When voting opened (review V1). Absent in rounds stored by older builds. */
   opensAt: z.number().int().positive().optional(),
   closesAt: z.number().int().positive(),
@@ -118,9 +119,14 @@ export function openCoin(
       throw new DomainError('COIN_PRESENTING', 'previous coin presentation still on screen');
     }
     assertEarningEnabled(t, kind);
-    const season = kind === 'tickets' ? getOpenSeason(t) : null;
+    const walletReward = kind === 'tickets' && getEnvironment(t) === 'demo';
+    const season = kind === 'tickets' && !walletReward ? getOpenSeason(t) : null;
     const closesAt = at + seconds * 1000;
-    if (kind === 'tickets' && (!season || at < season.opensAt || closesAt >= season.closesAt)) {
+    if (
+      kind === 'tickets' &&
+      !walletReward &&
+      (!season || at < season.opensAt || closesAt >= season.closesAt)
+    ) {
       throw new DomainError('SEASON_NOT_OPEN', 'ticket round requires an open season');
     }
     const round = roundSchema.parse({
@@ -129,6 +135,7 @@ export function openCoin(
       kind,
       amount,
       seasonId: season?.id ?? null,
+      walletReward,
       opensAt: Math.trunc(at),
       closesAt,
       votes: {},
@@ -141,7 +148,7 @@ export function openCoin(
       actor: 'owner',
       targetType: 'coin',
       targetId: round.id,
-      payload: { kind, amount, closesAt, seasonId: round.seasonId },
+      payload: { kind, amount, closesAt, seasonId: round.seasonId, walletReward },
       at,
     });
     return view(round)!;
@@ -246,15 +253,20 @@ export function settleCoin(db: Db, id: string, at: number): CoinDto {
                 ruleVersion: config.version,
                 at: creditAt,
               })
-            : awardCommunityTickets(t, config, {
-                eventId,
-                userId,
-                seasonId: round.seasonId!,
-                amount: round.amount,
-                reference: id,
-                actor: 'system',
-                at: creditAt,
-              });
+            : awardCommunityTickets(
+                t,
+                config,
+                {
+                  eventId,
+                  userId,
+                  seasonId: round.seasonId,
+                  amount: round.amount,
+                  reference: id,
+                  actor: 'system',
+                  at: creditAt,
+                },
+                { toWallet: round.walletReward === true },
+              );
         if (result.status !== 'applied') {
           throw new DomainError('INTEGRITY_ERROR', 'unexpected prior coin reward');
         }
