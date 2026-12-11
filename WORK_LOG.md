@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-F owner reservation controls
+
+- 9387a58: DEMO service projections and owner reserve/release and participation pause/resume wrappers using existing paired wallet transfer engine. User identity checked before mutation.
+- 975f5d0 / ee01470: typed IPC and native confirmations with database-handle fences; operations remain pre-cutoff only.
+- Bilingual native confirmation labels included. JSON parsing checked.
+- Pending: renderer controls, security regression tests, explicit post-cutoff cancellation/refund policy using commitment-preserving cancellation, wallet-based Twitch redemption and entry, migration/production review. No CI or tests executed; owner baseline unchanged.
+
 ## 2026-12-11 — ChatGPT — QR-065-E import, migration metadata and UI
 
 - 0d9199e: route confirmed DEMO JSON/CSV imports to standalone wallets; digest no longer depends on a giveaway in DEMO.
