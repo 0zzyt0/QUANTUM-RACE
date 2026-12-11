@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — CI #313 failure and repair
+
+- Owner requested CI and a Windows installer for final functional tests.
+- CI #313 (run 48744755444, db1faf2): dependency installation passed; TypeScript failed with TS2769 in leaderboards.ts lines 102 and 111. Remaining checks and Windows build skipped.
+- 1717203: normalize both branches of the ranking expression to SQL<number> to remove the incompatible overload union.
+- Repair not yet validated. QR-065 remains unimplemented; no release or official draw approval.
+
 ## 2026-12-11 — ChatGPT — QR-064 settings and OBS checkpoint
 
 - 6b55721: OBS legacy pinned giveaway/loyalty board URLs resolve to the unified QP board when available.
