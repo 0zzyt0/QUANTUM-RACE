@@ -945,6 +945,9 @@ export function recoverableTickets(db: Db, userId: number): number {
     }
     total += row.held - row.transferred;
   }
+  if (total > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new DomainError('INTEGRITY_ERROR', 'recoverable ticket total exceeds exact integer range');
+  }
   return assertExactInt(Number(total), 'recoverable tickets');
 }
 
