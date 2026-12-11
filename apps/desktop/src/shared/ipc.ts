@@ -276,6 +276,7 @@ export const ipcRequests = {
     target: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
     reason: z.string().trim().min(3).max(500),
   }),
+  'economy.enablePermanentQp': z.object({}),
   'wallet.recoveryPreview': z.object({}),
   'wallet.recoveryApply': z.object({ seasonId: z.number().int().positive(), expectedTickets: z.number().int().positive().max(Number.MAX_SAFE_INTEGER), expectedDigest: z.string().regex(/^[a-f0-9]{64}$/) }),
   'wallet.participationView': z.object({ seasonId: z.number().int().positive() }),
