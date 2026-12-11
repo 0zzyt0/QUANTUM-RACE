@@ -10,6 +10,7 @@ interface RecoveryRow {
   viewers: number;
   tickets: number;
   blocked: boolean;
+  digest: string;
 }
 
 export function WalletRecovery() {
@@ -20,7 +21,7 @@ export function WalletRecovery() {
   const recover = async (row: RecoveryRow) => {
     setBusy(true);
     try {
-      await act('wallet.recoveryApply', { seasonId: row.id, expectedTickets: row.tickets });
+      await act('wallet.recoveryApply', { seasonId: row.id, expectedTickets: row.tickets, expectedDigest: row.digest });
       reload();
     } finally {
       setBusy(false);
