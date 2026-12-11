@@ -391,6 +391,12 @@ export const ipcRequests = {
     drawLocal: z.string().length(16),
     reason: z.string().trim().min(3).max(500),
   }),
+  'giveaway.control': z.object({
+    seasonId: z.number().int().positive(),
+    mode: z.enum(['production', 'demo']),
+    action: z.enum(['pause', 'resume', 'archive']),
+    reason: z.string().trim().min(3).max(500),
+  }),
   'giveaway.cancelScheduled': z.object({
     seasonId: z.number().int().positive(),
     mode: z.enum(['production', 'demo']),
@@ -528,6 +534,7 @@ export interface SimpleGiveawayDto {
   /** Default calendar values for a new giveaway (configured timezone). */
   suggest: { openingLocal: string; cutoffLocal: string; drawLocal: string };
   seasonId: number | null;
+  launchPaused?: boolean;
   phase: BannerPhase | null;
   name: string | null;
   prize: { name: string; description: string; value: string; instructions: string } | null;
