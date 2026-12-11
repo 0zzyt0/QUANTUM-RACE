@@ -1,4 +1,17 @@
 {
+  "walletRecovery": {
+    "title": "Historical ticket recovery",
+    "help": "Move outstanding cancelled giveaway tickets and unused surplus to permanent wallets. Frozen entries remain unchanged.",
+    "empty": "No historical giveaways.",
+    "giveaway": "Giveaway",
+    "viewers": "Viewers",
+    "tickets": "Recoverable tickets",
+    "action": "Action",
+    "blocked": "Review required",
+    "none": "Nothing pending",
+    "apply": "Recover",
+    "confirm": "Recover {{tickets}} tickets from giveaway {{seasonId}} and credit the corresponding wallets?"
+  },
   "walletParticipation": {
     "title": "Participation management",
     "unavailable": "Unable to load participation.",
