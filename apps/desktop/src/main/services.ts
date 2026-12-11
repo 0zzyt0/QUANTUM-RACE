@@ -272,7 +272,12 @@ export function listViewers(
   limit: number,
   offset: number,
 ): { rows: ViewerRow[]; total: number; mode: 'demo' | 'production'; seasonId: number | null } {
-  const season = currentSeason(db);
+  // Only active entries count as assigned tickets; completed seasons are history.
+  const season = db.$client
+    .prepare(
+      "SELECT id FROM giveaway_seasons WHERE state IN ('OPEN', 'ENTRIES_LOCKED', 'DRAW_COMMITTED') ORDER BY id DESC LIMIT 1",
+    )
+    .get() as { id: number } | undefined;
   const like = `%${search.replace(/[%_\\]/g, (m) => `\\${m}`).toLowerCase()}%`;
   const where =
     "WHERE u.anonymized_at IS NULL AND (lower(u.login) LIKE ? ESCAPE '\\' OR lower(u.display_name) LIKE ? ESCAPE '\\' OR u.twitch_user_id = ?)";
