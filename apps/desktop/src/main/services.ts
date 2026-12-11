@@ -671,7 +671,9 @@ export function walletParticipationView(db: Db, seasonId: number) {
   const season = getSeason(db, seasonId);
   const rows = db.select().from(users).all().filter((u) => u.anonymizedAt === null)
     .map((u) => ({ userId: u.id, twitchUserId: u.twitchUserId, login: u.login,
-      available: getWalletBalance(db, u.id), reserved: netWalletParticipation(db, u.id, seasonId),
+      available: getWalletBalance(db, u.id),
+      reserved: ['OPEN', 'ENTRIES_LOCKED', 'DRAW_COMMITTED'].includes(season.state)
+        ? netWalletParticipation(db, u.id, seasonId) : 0,
       blocked: isEarningBlocked(db, u.id),
     })).filter((u) => u.available > 0 || u.reserved > 0);
   return { seasonId, state: season.state, closesAt: season.closesAt, paused: walletParticipationPaused(db, seasonId), rows };
