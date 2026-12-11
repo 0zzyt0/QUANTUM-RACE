@@ -549,6 +549,7 @@
       "size": "Pilotos",
       "from": "Origen",
       "fromSeason": "Temporada de demo",
+      "fromViewers": "Seguidores elegibles (sin sorteo)",
       "fromSynthetic": "Flota inventada",
       "winner": "Ganador de la vista previa",
       "wWeighted": "Al azar según tickets",
