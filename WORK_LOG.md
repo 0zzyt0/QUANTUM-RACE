@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-D atomic lobby loading
+
+- 1f54aa9: wrap lobby consumption, race preparation, overlay loading and durable session binding in a single synchronous SQLite transaction. Failed loading/binding rolls back lobby consumption; unload failed overlay session.
+- Existing durable finish recovery and reward retry retained.
+- Pending: regression tests, verify SessionHub.load return type and overlay side-effect boundaries, crash recovery tests, legacy active balance migration, production gating, format/typecheck/CI. No installer generated; owner baseline unchanged.
+
 ## 2026-12-11 — ChatGPT — QR-065-G/D isolated chat simulator
 
 - bb5a740: raceJoin routes through DEMO lobby with trusted viewer identity, app-clock timestamps, message receipts and duplicate/eligibility/capacity checks.
