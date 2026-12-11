@@ -960,7 +960,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
     svc.listViewers(db(), p.search, p.limit, p.offset),
   'qp.adjust': (p: {
     userId: number;
-    kind: 'giveaway' | 'loyalty';
+    kind: 'giveaway' | 'loyalty' | 'unified';
     amount: number;
     reason: string;
   }) => svc.manualQpAdjust(db(), p, Date.now()),
