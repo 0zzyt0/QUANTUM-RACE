@@ -188,6 +188,7 @@
     "search": "Buscar por nombre o ID de Twitch",
     "total": "{{count}} pilotos",
     "col": {
+      "recoverableTickets": "Tickets recuperables",
       "pilot": "Piloto",
       "login": "Cuenta de Twitch",
       "twitchId": "ID de Twitch",
