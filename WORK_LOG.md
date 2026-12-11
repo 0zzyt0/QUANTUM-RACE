@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-D enrolment controls
+
+- 3181638: DEMO Race Director lobby controls, bounded capacity and duration, simulated joins, count and remaining time, close/cancel and prepare using the enrolled roster.
+- 6a82225 / 6c99b08: ES/EN lobby labels, JSON parsing verified.
+- Reviewed command catalogue: adding a command requires backwards-compatible migration of stored aliases and a production gate. Deferred actual command registration until that migration is implemented; no live Twitch routing enabled.
+- No CI or tests executed; owner baseline unchanged.
+
 ## 2026-12-11 — ChatGPT — QR-065-D independent enrolment foundation
 
 - d03bcd6: persisted DEMO lobby with bounded entry window, unique eligible entrants, capacity, close/cancel and transactional consumption.
