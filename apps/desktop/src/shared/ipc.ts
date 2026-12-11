@@ -321,7 +321,7 @@ export const ipcRequests = {
       kind: z.literal('demo'),
       durationMs: z.number().int().min(30_000).max(300_000),
       size: z.number().int().min(2).max(5000).default(50),
-      source: z.enum(['season', 'synthetic']).default('season'),
+      source: z.enum(['season', 'synthetic', 'viewers']).default('season'),
       winner: z.enum(['weighted', 'oneTicket', 'favorite']).default('weighted'),
     }),
   ]),
