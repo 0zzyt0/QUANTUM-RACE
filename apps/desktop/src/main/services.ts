@@ -471,8 +471,12 @@ export function manualQpAdjust(
     const b = getQpBalance(db, input.userId);
     const total = b.giveawayQp + b.loyaltyQp;
     const next = total + input.amount;
-    if (!Number.isSafeInteger(input.amount) || !Number.isSafeInteger(total) ||
-        !Number.isSafeInteger(next) || input.amount === 0) {
+    if (
+      !Number.isSafeInteger(input.amount) ||
+      !Number.isSafeInteger(total) ||
+      !Number.isSafeInteger(next) ||
+      input.amount === 0
+    ) {
       throw new DomainError('INVALID_ARGUMENT', 'invalid unified QP amount');
     }
     if (next < 0) throw new DomainError('INSUFFICIENT_QP', 'insufficient unified QP');
