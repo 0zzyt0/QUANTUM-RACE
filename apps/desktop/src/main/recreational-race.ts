@@ -1,8 +1,9 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
+import { eq, like } from 'drizzle-orm';
 import {
   type Db,
+  applicationSettings,
   assertDemo,
   assertEarningEnabled,
   getActiveConfig,
@@ -21,6 +22,7 @@ const schema = z.object({
   state: z.enum(['ready', 'running', 'settled', 'cancelled']),
   sessionId: z.string().uuid().optional(),
   settlementError: z.boolean().optional(),
+  revealedAt: z.number().int().nonnegative().optional(),
   participants: z.array(z.object({
     userId: z.number().int().positive(),
     name: z.string(),
@@ -102,7 +104,7 @@ export function cancelRecreationalRace(db: Db, id: string, sessionId: string, at
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
     const race = schema.parse(getSetting<unknown>(t, key(id)));
-    if (race.id !== id || race.sessionId !== sessionId || race.state !== 'running' || race.settlementError) {
+    if (race.id !== id || race.sessionId !== sessionId || race.state !== 'running' || race.revealedAt !== undefined || race.settlementError) {
       throw new DomainError('CONFLICT', 'race cannot be cancelled');
     }
     race.state = 'cancelled';
@@ -124,6 +126,26 @@ export function markRecreationalSettlementFailure(db: Db, id: string, sessionId:
   });
 }
 
+/** Persist trusted finish evidence before any payout attempt. */
+export function recordRecreationalFinish(db: Db, id: string, sessionId: string, at: number) {
+  assertDemo(db);
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    const race = schema.parse(getSetting<unknown>(t, key(id)));
+    if (race.id !== id || race.sessionId !== sessionId || race.state === 'cancelled') {
+      throw new DomainError('CONFLICT', 'race finish identity mismatch');
+    }
+    if (race.revealedAt !== undefined) return;
+    if (race.state !== 'running') throw new DomainError('CONFLICT', 'race not running');
+    race.revealedAt = Math.trunc(at);
+    setSetting(t, key(id), race, race.revealedAt);
+    writeAudit(t, {
+      action: 'recreation.finished', actor: 'system', targetType: 'recreation',
+      targetId: id, payload: { sessionId }, at: race.revealedAt,
+    });
+  });
+}
+
 /** Trusted main-process completion only; never use a renderer-supplied winner. */
 export function settleRecreationalRace(db: Db, id: string, sessionId: string, at: number): Recreation {
   assertDemo(db);
@@ -133,26 +155,29 @@ export function settleRecreationalRace(db: Db, id: string, sessionId: string, at
     if (race.id !== id) throw new DomainError('INTEGRITY_ERROR', 'race identity mismatch');
     if (race.sessionId !== sessionId) throw new DomainError('CONFLICT', 'race session mismatch');
     if (race.state === 'settled' || race.state === 'cancelled') return race;
-    if (race.state !== 'running') throw new DomainError('CONFLICT', 'race not running');
+    if (race.state !== 'running' || race.revealedAt === undefined) {
+      throw new DomainError('CONFLICT', 'trusted race finish required');
+    }
+    const creditAt = race.revealedAt;
     const winner = race.participants.find((p) => p.userId === race.winnerId);
     if (!winner) throw new DomainError('INTEGRITY_ERROR', 'race winner missing');
     const u = t.select().from(users).where(eq(users.id, winner.userId)).get();
     if (!u || u.anonymizedAt !== null || isEarningBlocked(t, winner.userId)) {
       throw new DomainError('INVALID_ARGUMENT', 'winner no longer eligible');
     }
-    const config = getActiveConfig(t, at);
+    const config = getActiveConfig(t, creditAt);
     if (race.reward === 'qp') {
-      assertEarningEnabled(t, 'qp', at);
+      assertEarningEnabled(t, 'qp', creditAt);
       const result = recordQp(t, {
         eventId: `recreation:${id}`, userId: winner.userId, kind: 'giveaway',
         amount: race.amount, source: 'community_event', actor: 'system',
-        ruleVersion: config.version, at,
+        ruleVersion: config.version, at: creditAt,
       });
       if (result.status !== 'applied') throw new DomainError('INTEGRITY_ERROR', 'prior QP reward');
     } else if (race.reward === 'tickets') {
       const result = awardCommunityTickets(t, config, {
         eventId: `recreation:${id}`, userId: winner.userId, seasonId: null,
-        amount: race.amount, reference: id, actor: 'system', at,
+        amount: race.amount, reference: id, actor: 'system', at: creditAt,
       }, { toWallet: true });
       if (result.status !== 'applied') throw new DomainError('INTEGRITY_ERROR', 'prior ticket reward');
     }
@@ -165,4 +190,39 @@ export function settleRecreationalRace(db: Db, id: string, sessionId: string, at
     });
     return race;
   });
+}
+
+/** Recover only durable finishes; never infer a winner from a lost playback clock. */
+export function recoverRecreationalRaces(db: Db, at: number) {
+  assertDemo(db);
+  const rows = db.select({ key: applicationSettings.key, value: applicationSettings.valueJson })
+    .from(applicationSettings).where(like(applicationSettings.key, 'race.recreation.%')).all();
+  let settled = 0;
+  let interrupted = 0;
+  let failed = 0;
+  for (const row of rows) {
+    const race = schema.parse(JSON.parse(row.value));
+    if (row.key !== key(race.id)) throw new DomainError('INTEGRITY_ERROR', 'race key mismatch');
+    if (race.state !== 'ready' && race.state !== 'running') continue;
+    if (race.revealedAt !== undefined && race.sessionId) {
+      try {
+        settleRecreationalRace(db, race.id, race.sessionId, at);
+        settled++;
+      } catch {
+        markRecreationalSettlementFailure(db, race.id, race.sessionId, at);
+        failed++;
+      }
+    } else if (race.settlementError) {
+      failed++;
+    } else {
+      db.transaction((tx) => {
+        const t = tx as unknown as Db;
+        race.state = 'cancelled';
+        setSetting(t, row.key, race, at);
+        writeAudit(t, { action: 'recreation.interrupted', actor: 'system', targetType: 'recreation', targetId: race.id, payload: {}, at });
+      });
+      interrupted++;
+    }
+  }
+  return { settled, interrupted, failed };
 }
