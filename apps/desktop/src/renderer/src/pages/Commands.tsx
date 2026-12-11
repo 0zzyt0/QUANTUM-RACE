@@ -12,7 +12,7 @@ import { useUi } from '../lib/store';
 
 export function Commands() {
   const mode = useUi((s) => s.mode);
-  return <CommandEditor key={mode} />;
+  return <div className="grid gap-5"><CommandEditor key={mode} />{mode === 'demo' && <DemoChat />}</div>;
 }
 
 function CommandEditor() {
@@ -83,4 +83,40 @@ function CommandEditor() {
       </fieldset>
     </Panel>
   );
+}
+
+function DemoChat() {
+  const { t } = useTranslation();
+  const act = useAction();
+  const { data } = useApi<Array<{ userId: number; twitchUserId: string; login: string }>>('commands.demoViewers', {}, { pollMs: 3000 });
+  const [selected, setSelected] = useState('');
+  const [message, setMessage] = useState('!qp');
+  const [busy, setBusy] = useState(false);
+  const [lines, setLines] = useState<Array<{ message: string; reply: string }>>([]);
+  const viewer = data?.find((u) => String(u.userId) === selected);
+  const send = async () => {
+    if (!viewer || !message.trim() || busy) return;
+    setBusy(true);
+    try {
+      const result = await act<{ reply: string | null }>('commands.demoSend', { userId: viewer.userId, twitchUserId: viewer.twitchUserId, message });
+      if (result) setLines((old) => [...old, { message: viewer.login + ': ' + message, reply: result.reply ?? t('walletChat.silent') }].slice(-30));
+    } finally { setBusy(false); }
+  };
+  return <Panel title={t('walletChat.simulator')}>
+    <p className="mb-3 text-ink-dim">{t('walletChat.simulatorHelp')}</p>
+    <fieldset disabled={busy} className="grid gap-3">
+      <select className="qr-input" value={selected} onChange={(e) => setSelected(e.target.value)}>
+        <option value="">{t('walletChat.selectViewer')}</option>
+        {data?.map((u) => <option key={u.userId} value={String(u.userId)}>{u.login}</option>)}
+      </select>
+      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+        <input aria-label={t('walletChat.message')} className="qr-input flex-1" value={message} maxLength={500} onChange={(e) => setMessage(e.target.value)} />
+        <button type="submit" className="qr-btn" disabled={!viewer || !message.trim()}>{t('walletChat.send')}</button>
+      </form>
+    </fieldset>
+    <div role="log" className="mt-4 max-h-80 overflow-auto">
+      {lines.map((line, i) => <div key={i} className="border-b border-ink/10 py-2"><p>{line.message}</p><p className="text-cyan">{line.reply}</p></div>)}
+    </div>
+    <button type="button" className="qr-btn mt-2" onClick={() => setLines([])}>{t('walletChat.clear')}</button>
+  </Panel>;
 }
