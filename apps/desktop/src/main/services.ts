@@ -852,8 +852,33 @@ function parseProposedRules(db: Db, raw: unknown, now: number) {
   return { current, next };
 }
 
+/** Permanently enable the combined-QP policy without rewriting ledger history. */
+export function enablePermanentQp(db: Db, now: number) {
+  assertDemo(db);
+  return db.$client.transaction(() => {
+    const current = getLatestConfig(db, now);
+    if (current.tickets.unifiedQp && !current.tickets.loyaltyBonus.enabled) return current;
+    const active = db.$client.prepare(
+      "SELECT id FROM giveaway_seasons WHERE state IN ('OPEN', 'ENTRIES_LOCKED', 'DRAW_COMMITTED') LIMIT 1",
+    ).get();
+    if (active) throw new DomainError('RULES_FROZEN', 'resolve active giveaway before enabling permanent QP');
+    const invalid = db.$client.prepare(
+      'SELECT user_id FROM quantum_balances WHERE giveaway_qp > 9007199254740991 - loyalty_qp LIMIT 1',
+    ).get();
+    if (invalid) throw new DomainError('INTEGRITY_ERROR', 'combined QP exceeds exact integer range');
+    const next = {
+      ...current,
+      tickets: { ...current.tickets, unifiedQp: true, loyaltyBonus: { ...current.tickets.loyaltyBonus, enabled: false } },
+    };
+    return applyRulesChange(db, next, current.version, now);
+  })();
+}
+
 export function planRulesChange(db: Db, raw: unknown, now: number): RulesChangePlan {
   const { current, next } = parseProposedRules(db, raw, now);
+  if (getEnvironment(db) === 'demo' && current.tickets.unifiedQp && !next.tickets.unifiedQp) {
+    throw new DomainError('INVALID_STATE_TRANSITION', 'permanent QP cannot be split again in DEMO');
+  }
   if (Boolean(next.tickets.unifiedQp) !== Boolean(current.tickets.unifiedQp) && getOpenSeason(db)) {
     throw new DomainError('RULES_FROZEN', 'QP unification requires a new season');
   }
