@@ -1,4 +1,13 @@
 {
+  "walletRedeem": {
+    "title": "Redeem Quantum Points",
+    "help": "Convert QP into available wallet tickets without automatically entering a giveaway.",
+    "unifyFirst": "Enable permanent Quantum Points first.",
+    "quantity": "Tickets to redeem",
+    "cost": "Cost: {{qp}} QP",
+    "apply": "Confirm redemption",
+    "confirm": "Redeem {{qp}} QP for {{tickets}} tickets for viewer {{userId}}?"
+  },
   "walletRecovery": {
     "unified": "Unified Quantum Points",
     "unifyHelp": "Combine QP without losing balances or history. No giveaway may be active.",
