@@ -166,7 +166,9 @@ export function Viewers() {
       )}
       {selection?.mode === mode && (
         <ViewerAdjustment
+          key={`${selection.viewer.id}:${unified}`}
           viewer={selection.viewer}
+          unified={unified}
           seasonId={selection.seasonId}
           onClose={() => setSelection(null)}
         />
