@@ -322,7 +322,7 @@ export function assertOfficialRules(manifestJson: string): ManifestRules {
 export function precommitDraw(
   db: Db,
   vault: SeedVault,
-  input: { seasonId: number; actor: string; at: number },
+  input: { seasonId: number; actor: string; at: number; walletPilot?: boolean },
 ) {
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
@@ -345,11 +345,11 @@ export function precommitDraw(
     const switches = getEarningControls(t);
     const walletPilot =
       getEnvironment(t) === 'demo' &&
-      !!db.$client
+      (input.walletPilot === true || !!db.$client
         .prepare(
           "SELECT 1 FROM ticket_transactions WHERE season_id = ? AND source = 'wallet_participation' LIMIT 1",
         )
-        .get(season.id);
+        .get(season.id));
     const rules: ManifestRules = {
       version: walletPilot ? '5' : '4',
       rulesHash: season.rulesText === null ? null : sha256(season.rulesText).toString('hex'),
