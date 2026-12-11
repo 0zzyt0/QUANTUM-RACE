@@ -250,7 +250,8 @@ export class SessionHub {
    */
   seek(ms: number): void {
     const s = this.require();
-    if (s.meta.recreationId && !s.revealed) throw new Error('cannot seek before recreational reveal');
+    if (s.meta.recreationId && !s.revealed)
+      throw new Error('cannot seek before recreational reveal');
     const t = Math.min(Math.max(0, Math.round(ms)), s.plan.durationMs);
     const playing = this.status(s) === 'playing';
     s.clock = { status: playing ? 'playing' : 'paused', anchorRealMs: this.now(), anchorRaceMs: t };
@@ -265,7 +266,8 @@ export class SessionHub {
    */
   restart(): void {
     const s = this.require();
-    if (s.meta.recreationId && !s.revealed) throw new Error('cannot restart before recreational reveal');
+    if (s.meta.recreationId && !s.revealed)
+      throw new Error('cannot restart before recreational reveal');
     if (s.meta.kind !== 'demo' || s.meta.recreationId) s.meta.replay = true;
     s.clock = { status: 'playing', anchorRealMs: this.now(), anchorRaceMs: 0 };
     s.run += 1;
