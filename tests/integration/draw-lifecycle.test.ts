@@ -458,10 +458,16 @@ describe('QR-065 finalized wallet surplus pilot', () => {
     }
     fullRun(db, season.id);
     expect(previewFinalizedTicketSettlement(db, season.id).map((r) => r.consumed)).toEqual([10, 4]);
-    expect(recoverFinalizedSurplusToWallet(db, season.id, RELEASE + 6000)).toEqual({ viewers: 1, tickets: 15 });
+    expect(getWalletBalance(db, a)).toBe(90); // automatic settlement in finalization
+    expect(recoverFinalizedSurplusToWallet(db, season.id, RELEASE + 6000)).toEqual({ viewers: 0, tickets: 0 });
     expect(recoverFinalizedSurplusToWallet(db, season.id, RELEASE + 7000)).toEqual({ viewers: 0, tickets: 0 });
     expect(getWalletBalance(db, a)).toBe(90);
     expect(getWalletBalance(db, b)).toBe(96);
+    const replay = finalizeDraw(db, vault, {
+      seasonId: season.id, beacon: beacon(), actor: 'owner', at: RELEASE + 7500,
+    });
+    expect(replay.replayed).toBe(true);
+    expect(getWalletBalance(db, a)).toBe(90);
     const nextAt = RELEASE + 86_400_000;
     const next = createSeason(db, {
       name: 'Next', opensAt: nextAt, closesAt: nextAt + 86_400_000, drawAt: nextAt + 86_400_000,

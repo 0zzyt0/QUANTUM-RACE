@@ -27,7 +27,12 @@ import {
   rewardRules,
   writeAudit,
 } from '@quantum-race/database';
-import { cancelSeasonKeepingTickets, getSeason, lockEntries } from '@quantum-race/ticket-engine';
+import {
+  cancelSeasonKeepingTickets,
+  getSeason,
+  lockEntries,
+  recoverFinalizedSurplusToWallet,
+} from '@quantum-race/ticket-engine';
 import { ALGORITHM, QUICKNET, SCHEMA_VERSION } from './constants.js';
 import { TWITCH_LOGIN_RE, assertDrawId, buildSnapshot, sha256 } from './canonical.js';
 import { roundReleaseUnixMs, targetRound, verifyBeacon, type VerifiedBeacon } from './beacon.js';
@@ -802,6 +807,16 @@ export function finalizeDraw(
         },
         at: input.at,
       });
+      // Only the isolated wallet pilot opts in. Do not change legacy demo draws
+      // or the published carry-over contract for production.
+      if (
+        getEnvironment(t) === 'demo' &&
+        db.$client.prepare(
+          "SELECT 1 FROM ticket_transactions WHERE season_id = ? AND source = 'wallet_participation' LIMIT 1",
+        ).get(input.seasonId)
+      ) {
+        recoverFinalizedSurplusToWallet(db, input.seasonId, input.at);
+      }
       return {
         drawId: c.drawId,
         winnerName: r.winner.name,

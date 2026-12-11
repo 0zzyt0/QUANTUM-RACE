@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065 automatic DEMO settlement
+
+- Connected wallet surplus recovery to finalizeDraw inside its existing transaction, only in DEMO seasons with wallet participation history. Legacy demo and production paths remain unchanged. Extended real-beacon fixture scenario to assert automatic refund and replay safety.
+- Committed cancellation still follows its published next-season policy; changing it requires versioned manifest/cancellation semantics, not silently replacing carry-over. No test or formatter execution; review pending.
+
 ## 2026-12-11 — ChatGPT — QR-065 finalized surplus recovery pilot
 
 - Added explicit DEMO-only surplus wallet recovery using finalized snapshot entitlement, global legacy transfers and prior wallet credits. Deterministic event IDs, atomic credit batch and finalized carry-over subtraction prevent duplicate credits.

@@ -272,7 +272,7 @@ export function previewFinalizedTicketSettlement(
   });
 }
 
-/** Explicit DEMO pilot only; never invoked automatically by official finalization. */
+/** DEMO-only settlement; also called atomically by wallet-pilot finalization. */
 export function recoverFinalizedSurplusToWallet(db: Db, seasonId: number, at: number) {
   assertDemo(db);
   return db.transaction(() => {
