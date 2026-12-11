@@ -20,6 +20,7 @@ const schema = z.object({
   id: z.string().uuid(),
   state: z.enum(['ready', 'running', 'settled', 'cancelled']),
   sessionId: z.string().uuid().optional(),
+  settlementError: z.boolean().optional(),
   participants: z.array(z.object({
     userId: z.number().int().positive(),
     name: z.string(),
@@ -89,6 +90,40 @@ export function bindRecreationalRace(db: Db, id: string, sessionId: string, at: 
   });
 }
 
+export function recreationalStatus(db: Db, id: string) {
+  assertDemo(db);
+  const race = schema.parse(getSetting<unknown>(db, key(id)));
+  if (race.id !== id) throw new DomainError('INTEGRITY_ERROR', 'race identity mismatch');
+  return { id, state: race.state, reward: race.reward, amount: race.amount, settlementError: race.settlementError === true };
+}
+
+export function cancelRecreationalRace(db: Db, id: string, sessionId: string, at: number) {
+  assertDemo(db);
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    const race = schema.parse(getSetting<unknown>(t, key(id)));
+    if (race.id !== id || race.sessionId !== sessionId || race.state !== 'running' || race.settlementError) {
+      throw new DomainError('CONFLICT', 'race cannot be cancelled');
+    }
+    race.state = 'cancelled';
+    setSetting(t, key(id), race, at);
+    writeAudit(t, { action: 'recreation.cancelled', actor: 'owner', targetType: 'recreation', targetId: id, payload: { sessionId }, at });
+    return recreationalStatus(t, id);
+  });
+}
+
+export function markRecreationalSettlementFailure(db: Db, id: string, sessionId: string, at: number) {
+  assertDemo(db);
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    const race = schema.parse(getSetting<unknown>(t, key(id)));
+    if (race.id !== id || race.sessionId !== sessionId || race.state !== 'running' || race.settlementError) return;
+    race.settlementError = true;
+    setSetting(t, key(id), race, at);
+    writeAudit(t, { action: 'recreation.payout_failed', actor: 'system', targetType: 'recreation', targetId: id, payload: { sessionId }, at });
+  });
+}
+
 /** Trusted main-process completion only; never use a renderer-supplied winner. */
 export function settleRecreationalRace(db: Db, id: string, sessionId: string, at: number): Recreation {
   assertDemo(db);
@@ -122,6 +157,7 @@ export function settleRecreationalRace(db: Db, id: string, sessionId: string, at
       if (result.status !== 'applied') throw new DomainError('INTEGRITY_ERROR', 'prior ticket reward');
     }
     race.state = 'settled';
+    race.settlementError = false;
     setSetting(t, key(id), race, at);
     writeAudit(t, {
       action: 'recreation.settled', actor: 'system', targetType: 'recreation',
