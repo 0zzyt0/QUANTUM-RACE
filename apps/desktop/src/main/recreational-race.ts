@@ -18,7 +18,8 @@ import { DomainError } from '@quantum-race/shared';
 
 const schema = z.object({
   id: z.string().uuid(),
-  state: z.enum(['ready', 'settled', 'cancelled']),
+  state: z.enum(['ready', 'running', 'settled', 'cancelled']),
+  sessionId: z.string().uuid().optional(),
   participants: z.array(z.object({
     userId: z.number().int().positive(),
     name: z.string(),
@@ -69,14 +70,35 @@ export function prepareRecreationalRace(
   });
 }
 
+export function bindRecreationalRace(db: Db, id: string, sessionId: string, at: number) {
+  assertDemo(db);
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    const race = schema.parse(getSetting<unknown>(t, key(id)));
+    if (race.id !== id || race.state !== 'ready') {
+      throw new DomainError('CONFLICT', 'race cannot be bound');
+    }
+    race.state = 'running';
+    race.sessionId = sessionId;
+    setSetting(t, key(id), race, at);
+    writeAudit(t, {
+      action: 'recreation.bound', actor: 'system', targetType: 'recreation',
+      targetId: id, payload: { sessionId }, at,
+    });
+    return race;
+  });
+}
+
 /** Trusted main-process completion only; never use a renderer-supplied winner. */
-export function settleRecreationalRace(db: Db, id: string, at: number): Recreation {
+export function settleRecreationalRace(db: Db, id: string, sessionId: string, at: number): Recreation {
   assertDemo(db);
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
     const race = schema.parse(getSetting<unknown>(t, key(id)));
     if (race.id !== id) throw new DomainError('INTEGRITY_ERROR', 'race identity mismatch');
-    if (race.state !== 'ready') return race;
+    if (race.sessionId !== sessionId) throw new DomainError('CONFLICT', 'race session mismatch');
+    if (race.state === 'settled' || race.state === 'cancelled') return race;
+    if (race.state !== 'running') throw new DomainError('CONFLICT', 'race not running');
     const winner = race.participants.find((p) => p.userId === race.winnerId);
     if (!winner) throw new DomainError('INTEGRITY_ERROR', 'race winner missing');
     const u = t.select().from(users).where(eq(users.id, winner.userId)).get();
@@ -86,16 +108,18 @@ export function settleRecreationalRace(db: Db, id: string, at: number): Recreati
     const config = getActiveConfig(t, at);
     if (race.reward === 'qp') {
       assertEarningEnabled(t, 'qp', at);
-      recordQp(t, {
+      const result = recordQp(t, {
         eventId: `recreation:${id}`, userId: winner.userId, kind: 'giveaway',
         amount: race.amount, source: 'community_event', actor: 'system',
         ruleVersion: config.version, at,
       });
+      if (result.status !== 'applied') throw new DomainError('INTEGRITY_ERROR', 'prior QP reward');
     } else if (race.reward === 'tickets') {
-      awardCommunityTickets(t, config, {
+      const result = awardCommunityTickets(t, config, {
         eventId: `recreation:${id}`, userId: winner.userId, seasonId: null,
         amount: race.amount, reference: id, actor: 'system', at,
       }, { toWallet: true });
+      if (result.status !== 'applied') throw new DomainError('INTEGRITY_ERROR', 'prior ticket reward');
     }
     race.state = 'settled';
     setSetting(t, key(id), race, at);
