@@ -17,6 +17,8 @@ export const COMMANDS = [
   'tails',
   'join',
   'raceJoin',
+  'reserve',
+  'release',
   // QR-056: ship hangar (cosmetic).
   'ship',
   'hangar',
@@ -37,6 +39,8 @@ export const DEFAULT_ALIASES: Readonly<Record<Command, readonly string[]>> = {
   tails: ['cruz', 'tails'],
   join: ['unirse', 'join'],
   raceJoin: ['carrera', 'race'],
+  reserve: ['participar', 'reserve'],
+  release: ['retirar', 'release'],
   ship: ['nave', 'ship'],
   hangar: ['hangar', 'naves'],
 };
@@ -46,6 +50,8 @@ export const PERSONAL: ReadonlySet<Command> = new Set([
   'qp',
   'tickets',
   'redeem',
+  'reserve',
+  'release',
   'chance',
   'ship',
 ]);
@@ -114,12 +120,13 @@ export function validateCommandAliases(raw: unknown): CommandAliases {
 export function upgradeCommandAliases(raw: unknown): CommandAliases {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return validateCommandAliases(raw);
   const old = raw as Record<string, unknown>;
-  if (Object.hasOwn(old, 'raceJoin') || Object.keys(old).length !== COMMANDS.length - 1) {
-    return validateCommandAliases(raw);
-  }
+  const additions = ['raceJoin', 'reserve', 'release'] as const;
+  const missing = additions.filter((key) => !Object.prototype.hasOwnProperty.call(old, key));
+  if (missing.length === 0) return validateCommandAliases(raw);
+  const upgraded = { ...old };
   const occupied = new Set<string>();
   for (const command of COMMANDS) {
-    if (command === 'raceJoin') continue;
+    if (missing.some((key) => key === command)) continue;
     const values = old[command];
     if (!Array.isArray(values)) throw new Error('invalid legacy aliases');
     for (const value of values) {
@@ -127,13 +134,18 @@ export function upgradeCommandAliases(raw: unknown): CommandAliases {
       occupied.add(value.trim().toLowerCase().replace(/^!/, ''));
     }
   }
-  const free = DEFAULT_ALIASES.raceJoin.filter((alias) => !occupied.has(alias));
-  if (free.length === 0) {
-    let n = 0;
-    while (occupied.has('quantumrace' + (n || ''))) n++;
-    free.push('quantumrace' + (n || ''));
+  const fallback = { raceJoin: 'quantumrace', reserve: 'qrreserve', release: 'qrrelease' };
+  for (const command of missing) {
+    const free = DEFAULT_ALIASES[command].filter((alias) => !occupied.has(alias));
+    if (free.length === 0) {
+      let n = 0;
+      while (occupied.has(fallback[command] + (n || ''))) n++;
+      free.push(fallback[command] + (n || ''));
+    }
+    upgraded[command] = free;
+    free.forEach((alias) => occupied.add(alias));
   }
-  return validateCommandAliases({ ...old, raceJoin: free });
+  return validateCommandAliases(upgraded);
 }
 
 const DEFAULT_INDEX = buildAliasIndex();
