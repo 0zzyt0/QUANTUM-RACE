@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-D history and manual payout retry
+
+- ce4ead8: bounded history projection, hidden unrevealed winner, retry restricted to failed durable finishes with recorded session ID. Audit owner retry request and reuse atomic settlement; no winner reroll or reward modification.
+- 73f8325 / 0389460: history and retry IPC, native confirmation and database fence.
+- 00a4b74: DEMO Race Director history panel and retry button; Spanish and English labels added in the checkpoint.
+- No CI or tests run. Chat enrolment, further security review, UI validation and production activation remain pending. Owner baseline unchanged.
+
 ## 2026-12-11 — ChatGPT — QR-065-D durable finish and recovery
 
 - 0ec1e45: persist trusted finish timestamp and session provenance before payout; require durable finish evidence for settlement, preserve event-time rules, prevent cancellation after recorded finish. Recover unfinished records on database reopen: cancel interrupted playback without finish evidence, retry durable pending rewards, preserve older failed records for review.
