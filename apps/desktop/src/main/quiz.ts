@@ -39,7 +39,7 @@ import {
   questionSchema,
   validateBank,
 } from '@quantum-race/quiz-engine';
-import { awardQuizPodium, getOpenSeason } from '@quantum-race/ticket-engine';
+import { awardQuizPodium, awardStandaloneQuizPodium, getOpenSeason } from '@quantum-race/ticket-engine';
 import {
   DEFAULT_SHIP,
   type ShipId,
@@ -743,7 +743,7 @@ function rewardKey(
   const name = (uid: number) => quiz.game.players.get(uid)?.displayName ?? '';
   const podium = quiz.game.podium();
   const config = getActiveConfig(t, at);
-  const seasonId = getOpenSeason(t)?.id ?? null;
+  const seasonId = getEnvironment(t) === 'demo' ? null : getOpenSeason(t)?.id ?? null;
   const tickets = { ...config.quiz.podiumTickets };
   const key = sha256(
     JSON.stringify({
@@ -810,6 +810,17 @@ export function rewardQuiz(
     if (prior) {
       status = 'duplicate';
       link = prior;
+    } else if (getEnvironment(t) === 'demo') {
+      const result = awardStandaloneQuizPodium(t, getActiveConfig(t, at), {
+        quizId, eventId, completedAt: quiz.session.finishedAt ?? at, results: podium, at,
+      });
+      if (result.status !== 'applied') throw new DomainError('INTEGRITY_ERROR', 'standalone podium already rewarded');
+      t.update(quizLiveSessions)
+        .set({ status: 'rewarded', seasonId: null, rewardSessionId: null, updatedAt: at })
+        .where(and(eq(quizLiveSessions.id, id), eq(quizLiveSessions.status, 'finished'))).run();
+      writeAudit(t, { action: 'quiz.rewarded', actor, targetType: 'quiz', targetId: id,
+        payload: { seasonId: null, destination: 'wallet', status: result.status, awarded: result.awarded }, at });
+      return result;
     } else {
       if (!earningEnabledAt(t, 'tickets', at)) {
         throw new DomainError('SEASON_LOCKED', 'ticket earning is paused; reward the podium later');
