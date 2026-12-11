@@ -1,4 +1,11 @@
 {
+  "walletChat": {
+    "balance": "{{who}} Available tickets: {{available}} · Reserved: {{reserved}} · Frozen: {{frozen}}.",
+    "redeemed": "{{who}} redeemed {{count}} tickets. Available: {{available}}.",
+    "reserve": "{{who}} reserved {{count}} tickets. Available: {{available}}.",
+    "release": "{{who}} released {{count}} tickets. Available: {{available}}.",
+    "refused": "{{who}} operation refused ({{code}})."
+  },
   "walletRedeem": {
     "title": "Redeem Quantum Points",
     "help": "Convert QP into available wallet tickets without automatically entering a giveaway.",
@@ -1824,6 +1831,8 @@
     "chatHelp": "Available commands: {{aliases}} · QUIZ: A/B/C/D",
     "names": {
       "raceJoin": "Quantum Race enrolment",
+    "reserve": "Reserve tickets",
+    "release": "Release tickets",
       "qp": "Check Quantum Points",
       "tickets": "Check tickets",
       "redeem": "Redeem QP for tickets",
