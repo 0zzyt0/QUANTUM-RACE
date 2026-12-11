@@ -191,11 +191,11 @@ describe('QR-042 stored round facts', () => {
   });
 
   it('payout failure is recorded as such, never as a win', async () => {
-    const { db } = await memoryDb('demo');
-    viewer(db, 1);
+    const { db } = await memoryDb('production');
+    const u = viewer(db, 1);
     const season = openDecemberSeason(db);
     const r = openCoin(db, 'tickets', 2, 10, T0);
-    demoCoinVotes(db, r.id, 1, 0, T0 + 1);
+    voteCoin(db, u.id, 'heads', T0 + 1);
     lockEntries(db, season.id, 'owner', T0 + 5); // tickets can no longer be credited
     tickCoin(db, T0 + 10_000);
     const input = coinOverlayInput(db)!;
