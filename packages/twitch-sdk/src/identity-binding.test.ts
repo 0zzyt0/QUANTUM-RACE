@@ -5,7 +5,11 @@ import { TwitchOAuth, type Identity } from './oauth.js';
 
 const CLIENT = 'testpublicclient123';
 const EXPECTED = { broadcaster: 'owner_test', bot: 'bot_test' };
-const SCOPES = ['channel:read:subscriptions', 'moderator:read:chatters'];
+const SCOPES = [
+  'channel:read:subscriptions',
+  'moderator:read:chatters',
+  'moderator:read:followers',
+];
 
 function identity(login: string, userId: string): Identity {
   return { login, userId, scopes: SCOPES, expiresIn: 14400 };

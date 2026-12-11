@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — CI #352 Twitch scope fixtures
+
+- CI 48769443559 confirmed TypeScript, lint and Prettier green; 278 unit tests passed, eight OAuth tests failed, one skipped. All eight failed at required scope validation because the mocked broadcaster identity lacked the current follower permission. Updated both positive fixtures to match the required broadcaster scopes without weakening validation or changing the negative scope test. New CI pending; integration and Windows build not yet executed.
+
 ## 2026-12-11 — ChatGPT — QR-065 CI #351 format correction
 
 - Applied exact Prettier diff emitted by CI run 48767844040 (checks job 149924029462) to its verified head: 17 files. Typecheck and lint passed on that run; tests/build skipped after format failure. New CI still required; QR-065 not complete.
