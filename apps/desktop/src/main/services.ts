@@ -46,6 +46,10 @@ import {
   recordWalletMovement,
   getWalletBalance,
   netWalletParticipation,
+  previewCancelledTicketRecovery,
+  previewFinalizedTicketSettlement,
+  recoverCancelledTicketsToWallet,
+  recoverFinalizedSurplusToWallet,
   moveWalletParticipation,
   walletParticipationPaused,
   setWalletParticipationPaused,
@@ -666,6 +670,44 @@ export function setFreeBalance(
 }
 
 /** Owner-managed transfers never mint tickets or change frozen draw entries. */
+/** Historical entitlements only; never moves live or frozen entries. */
+export function walletRecoveryPreview(db: Db) {
+  assertDemo(db);
+  const seasons = db.$client.prepare(
+    "SELECT id, name, state FROM giveaway_seasons WHERE state IN ('CANCELLED', 'DRAW_FINALIZED', 'RACING', 'WINNER_REVEALED', 'PRIZE_PENDING', 'COMPLETED') ORDER BY id",
+  ).all() as Array<{ id: number; name: string; state: string }>;
+  return seasons.map((s) => {
+    try {
+      const rows = s.state === 'CANCELLED'
+        ? previewCancelledTicketRecovery(db, s.id)
+        : previewFinalizedTicketSettlement(db, s.id);
+      const pending = rows.filter((r) => r.remaining > 0);
+      const tickets = pending.reduce((sum, r) => sum + BigInt(r.remaining), 0n);
+      if (tickets > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('recovery total outside exact range');
+      return { ...s, viewers: pending.length, tickets: Number(tickets), blocked: false };
+    } catch {
+      return { ...s, viewers: 0, tickets: 0, blocked: true };
+    }
+  });
+}
+
+export function applyWalletRecovery(db: Db, seasonId: number, expectedTickets: number, now: number) {
+  assertDemo(db);
+  return db.$client.transaction(() => {
+    const row = walletRecoveryPreview(db).find((s) => s.id === seasonId);
+    if (!row || row.blocked || row.tickets !== expectedTickets || row.tickets <= 0) {
+      throw new DomainError('CONFLICT', 'recovery preview changed or unavailable');
+    }
+    const result = row.state === 'CANCELLED'
+      ? recoverCancelledTicketsToWallet(db, seasonId, now)
+      : recoverFinalizedSurplusToWallet(db, seasonId, now);
+    if (result.tickets !== expectedTickets) throw new DomainError('INTEGRITY_ERROR', 'recovery total changed');
+    writeAudit(db, { action: 'wallet.history_recovered', actor: ADMIN,
+      targetType: 'season', targetId: String(seasonId), payload: result, at: now });
+    return result;
+  })();
+}
+
 export function walletParticipationView(db: Db, seasonId: number) {
   assertDemo(db);
   const season = getSeason(db, seasonId);
