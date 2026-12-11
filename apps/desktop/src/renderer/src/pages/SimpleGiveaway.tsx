@@ -81,10 +81,17 @@ export function SimpleGiveaway() {
       )}
 
       {tab === 'quantumPoints' && <QuantumPoints />}
-      {tab === 'tickets' && <>
-        <Tickets />
-        {dto.mode === 'demo' && <><WalletRedemption /><WalletRecovery /></>}
-      </>}
+      {tab === 'tickets' && (
+        <>
+          <Tickets />
+          {dto.mode === 'demo' && (
+            <>
+              <WalletRedemption />
+              <WalletRecovery />
+            </>
+          )}
+        </>
+      )}
       {tab === 'calendar' && <CalendarView timezone={dto.timezone} />}
       {tab === 'history' && (
         <History
