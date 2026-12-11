@@ -18,6 +18,17 @@ export function WalletRecovery() {
   const act = useAction();
   const { data, reload } = useApi<RecoveryRow[]>('wallet.recoveryPreview', {}, { pollMs: 5000 });
   const [busy, setBusy] = useState(false);
+  const { data: legacy, reload: reloadLegacy } = useApi<Array<{ id: number; name: string; state: string; committed: boolean; canMigrate: boolean; walletRules: boolean }>>('wallet.legacyGiveaways', {}, { pollMs: 5000 });
+  const [reason, setReason] = useState('');
+  const migrate = async (id: number) => {
+    setBusy(true);
+    try {
+      const result = await act('wallet.migrateLegacy', { seasonId: id, reason: reason.trim() });
+      if (result) setReason('');
+      reloadLegacy();
+      reload();
+    } finally { setBusy(false); }
+  };
   const { data: config, reload: reloadConfig } = useApi<{ tickets: { unifiedQp?: boolean } }>('config.get');
   const unify = async () => {
     setBusy(true);
@@ -39,6 +50,16 @@ export function WalletRecovery() {
         {!config.tickets.unifiedQp && <button type="button" className="qr-btn" disabled={busy} onClick={() => void unify()}>{t('walletRecovery.unify')}</button>}
       </div>}
       <p className="mb-3 text-ink-dim">{t('walletRecovery.help')}</p>
+      {legacy && legacy.some((row) => !row.walletRules) && <div className="mb-4 grid gap-2">
+        <h3 className="font-medium">{t('walletRecovery.legacyTitle')}</h3>
+        <label>{t('walletRecovery.legacyReason')}
+          <input className="qr-input" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+        </label>
+        {legacy.filter((row) => !row.walletRules).map((row) => <div key={row.id} className="flex flex-wrap items-center gap-3">
+          <span>{row.name} · #{row.id}</span>
+          {row.canMigrate ? <button type="button" className="qr-btn qr-btn-danger" disabled={busy || reason.trim().length < 3} onClick={() => void migrate(row.id)}>{t('walletRecovery.migrateLegacy')}</button> : <span className="text-warn">{t('walletRecovery.legacyProtected')}</span>}
+        </div>)}
+      </div>}
       {!data ? <p>{t('app.loading')}</p> : data.length === 0 ? <p>{t('walletRecovery.empty')}</p> : (
         <div className="max-h-96 overflow-auto">
           <table className="qr-table">
