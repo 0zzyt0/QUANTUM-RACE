@@ -1,5 +1,6 @@
 import {
   buildAliasIndex,
+  parseCommand,
   DEFAULT_ALIASES,
   validateCommandAliases,
   upgradeCommandAliases,
@@ -102,7 +103,7 @@ import { TwitchRuntime } from './twitch.js';
 import { TwitchEventFeed } from './twitch-feed.js';
 import { processTwitchNotice } from './twitch-events.js';
 import { ChatBot } from './chatbot.js';
-import { handleChatCommand, handleQuizAnswer } from './chat.js';
+import { handleChatCommand, handleQuizAnswer, handleWalletDemoChat } from './chat.js';
 import { PresenceTracker, awardPresenceBucket } from './presence.js';
 import { appNow } from './clock.js';
 import { AudioFeed } from './audio.js';
@@ -1313,6 +1314,28 @@ const handlers: { [M in IpcMethod]: Handler } = {
     return setViewerBlocked(db(), p.login, p.blocked, Date.now(), p.twitchUserId);
   },
   'commands.get': () => commandAliases(),
+  'commands.demoViewers': () => {
+    const d = db();
+    assertDemo(d);
+    return d.select().from(users).all().filter((u) => u.anonymizedAt === null)
+      .map((u) => ({ userId: u.id, twitchUserId: u.twitchUserId, login: u.login }));
+  },
+  'commands.demoSend': (p: { userId: number; twitchUserId: string; message: string }) => {
+    const d = db();
+    assertDemo(d);
+    const viewer = d.select().from(users).all().find((u) => u.id === p.userId && u.twitchUserId === p.twitchUserId && u.anonymizedAt === null);
+    if (!viewer) throw new DomainError('CONFLICT', 'viewer changed');
+    const command = parseCommand(p.message, buildAliasIndex(commandAliases()));
+    if (!command || !['qp', 'tickets', 'redeem', 'reserve', 'release', 'raceJoin'].includes(command.command)) {
+      return { reply: tr('walletChat.unsupported') };
+    }
+    const at = Date.now();
+    const reply = handleWalletDemoChat(d, {
+      messageId: 'demo:' + randomUUID(), chatter: { twitchUserId: viewer.twitchUserId, login: viewer.login, displayName: viewer.displayName },
+      command, sentAt: at, at, appAt: Math.trunc(appNow()),
+    }, tr);
+    return { reply };
+  },
   'commands.save': async (p: { aliases: unknown; mode: DataEnvironment }) => {
     if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
     let aliases;
