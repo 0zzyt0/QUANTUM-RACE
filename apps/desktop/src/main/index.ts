@@ -1236,6 +1236,13 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'tickets.standings': (p: { seasonId?: number }) => svc.getStandings(db(), p.seasonId),
   'balances.set': (p: Parameters<typeof svc.setFreeBalance>[1]) =>
     svc.setFreeBalance(db(), p, Date.now()),
+  'economy.enablePermanentQp': async () => {
+    const d = db();
+    assertDemo(d);
+    await confirmMessage(tr('walletRecovery.confirmUnify'));
+    if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
+    return svc.enablePermanentQp(d, Date.now());
+  },
   'wallet.recoveryPreview': () => svc.walletRecoveryPreview(db()),
   'wallet.recoveryApply': async (p: { seasonId: number; expectedTickets: number; expectedDigest: string }) => {
     const d = db();
