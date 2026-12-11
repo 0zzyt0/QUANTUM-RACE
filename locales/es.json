@@ -1,4 +1,11 @@
 {
+  "walletParticipation": {
+    "reserve": "Reservar",
+    "release": "Devolver",
+    "confirmMove": "¿{{direction}} {{count}} Tickets del usuario {{userId}} para el sorteo {{seasonId}}?",
+    "confirmPause": "¿Pausar las participaciones del sorteo {{seasonId}} y devolver los Tickets reservados?",
+    "confirmResume": "¿Reanudar las participaciones del sorteo {{seasonId}}?"
+  },
   "app": {
     "title": "QUANTUM PLAY",
     "subtitle": "Mira. Gana. Sobrevive. Vence.",
