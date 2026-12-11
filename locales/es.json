@@ -1,5 +1,9 @@
 {
   "walletRecovery": {
+    "unified": "Quantum Points unificados",
+    "unifyHelp": "Unifica los QP sin perder saldo ni historial. No debe haber un sorteo activo.",
+    "unify": "Activar QP permanentes",
+    "confirmUnify": "¿Unificar definitivamente los Quantum Points en DEMO? Se conservarán ambos saldos y se desactivará el canje de lealtad antiguo.",
     "title": "Recuperación de Tickets históricos",
     "help": "Traslada a la cartera los Tickets pendientes de sorteos cancelados y los excedentes no consumidos. No modifica participaciones congeladas.",
     "empty": "No hay sorteos históricos.",
