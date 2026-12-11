@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065-I quiz test formatting correction
+
+- CI #381 (run 48890303099): dependencies, TypeScript and ESLint passed. Prettier reported one file, quiz-persistence.test.ts; subsequent tests and Windows build skipped.
+- eb42b62: applied the exact CI-generated formatting patch without changing test assertions.
+- Pending: verify migration 0024 and integration tests in the next CI; production activation and validated installer remain pending. Draft PR #76 remains unmerged.
+
 ## 2026-12-11 — ChatGPT — QR-065-I lint regression correction
 
 - CI #379 (run 48890013130): dependencies and TypeScript passed; ESLint failed due to unused round variable in coin-overlay.test.ts:197. Remaining checks skipped.
