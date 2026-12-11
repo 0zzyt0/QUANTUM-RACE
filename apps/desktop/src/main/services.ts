@@ -40,6 +40,7 @@ import {
   openSeasonWithCarryOver,
   cancelSeasonKeepingTickets,
   seasonStandings,
+  recoverableTickets,
   getSeason,
 } from '@quantum-race/ticket-engine';
 import { demoPilots, seedDemoFleet, simulateTick } from '@quantum-race/simulator';
@@ -295,7 +296,12 @@ export function listViewers(
          LIMIT ? OFFSET ?`,
     )
     .all(season?.id ?? -1, like, like, search, limit, offset) as ViewerRow[];
-  return { rows, total, mode: getEnvironment(db), seasonId: getOpenSeason(db)?.id ?? null };
+  return {
+    rows: rows.map((row) => ({ ...row, recoverableTickets: recoverableTickets(db, row.id) })),
+    total,
+    mode: getEnvironment(db),
+    seasonId: getOpenSeason(db)?.id ?? null,
+  };
 }
 
 export function recentQp(db: Db, limit: number): QpTxRow[] {
