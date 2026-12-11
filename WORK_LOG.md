@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-G/D isolated chat simulator
+
+- bb5a740: raceJoin routes through DEMO lobby with trusted viewer identity, app-clock timestamps, message receipts and duplicate/eligibility/capacity checks.
+- 8afd84f / 584e254: DEMO-only IPC lists existing viewers and parses saved command aliases; server-generated message IDs/timestamps; no live Twitch send.
+- 68faa99: Commands page DEMO console with viewer selector, text entry and bounded local response history.
+- 67f5f11 / 03ff916: ES/EN simulator and race entry outcomes; locale JSON parsed.
+- Pending: regression tests, lobby consume/load failure recovery, legacy active balance migration, production gating, formatting/typecheck/CI. No installer generated; owner baseline unchanged.
+
 ## 2026-12-11 — ChatGPT — QR-065-G wallet chat command foundation
 
 - 48108f0: reserve/release command catalogue and collision-safe alias migration for older configurations.
