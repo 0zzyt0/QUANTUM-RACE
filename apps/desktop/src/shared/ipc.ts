@@ -308,6 +308,8 @@ export const ipcRequests = {
     reason: z.string().min(3).max(500),
   }),
   'commands.get': z.object({}),
+  'commands.demoViewers': z.object({}),
+  'commands.demoSend': z.object({ userId: z.number().int().positive(), twitchUserId: z.string().regex(/^[0-9]{1,20}$/), message: z.string().trim().min(1).max(500) }),
   'commands.save': z.object({ aliases: z.unknown(), mode: z.enum(['production', 'demo']) }),
   'config.get': z.object({}),
   // Only the proposed rules: confirmation happens in the main process (QR-031).
