@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-D/G race command catalogue
+
+- 06c6cfa: add raceJoin command with ES/EN defaults, silent cooldown policy and backwards-compatible alias migration preserving existing aliases, including collision fallback.
+- b1f84d9 / 8c7bea2: read upgraded saved aliases in main and chat help; explicitly ignore live raceJoin until production recreational economy is approved.
+- 19afd02: regression cases for legacy configuration and alias collisions, distinct quiz and race commands.
+- b537d35 / 65cd3a6: bilingual command editor labels; JSON parsing verified.
+- No live Twitch enrolment enabled; no tests or CI executed. Bot announcement routing and activation remain pending. Owner baseline unchanged.
+
 ## 2026-12-11 — ChatGPT — QR-065-D enrolment controls
 
 - 3181638: DEMO Race Director lobby controls, bounded capacity and duration, simulated joins, count and remaining time, close/cancel and prepare using the enrolled roster.
