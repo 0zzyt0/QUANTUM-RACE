@@ -29,6 +29,7 @@ import {
   type ParsedCommand,
 } from '@quantum-race/chat-commands';
 import { getCommitment, committedRules } from '@quantum-race/giveaway-engine';
+import { joinLobby } from './recreation-lobby.js';
 import { voteCoin } from './coin.js';
 import { activeQuizId, answerQuiz, joinQuiz } from './quiz.js';
 
@@ -157,6 +158,19 @@ export function handleWalletDemoChat(db: Db, input: ChatInput, tr: Translate): C
   if (command.command === 'tickets') {
     const b = getUserTicketBreakdown(db, viewer.id);
     return tr('walletChat.balance', { who, available: b.available, reserved: b.reserved, frozen: b.frozen });
+  }
+  if (command.command === 'raceJoin') {
+    if (command.arg !== 'none') return null;
+    const sent = quizChatTime(input);
+    if (sent === null) return null;
+    const received = Math.trunc(input.appAt ?? input.at);
+    return once(db, input, 'chat.recreation_join', input.sentAt, () => {
+      const status = joinLobby(db, viewer.id, sent, received);
+      return {
+        outcome: status === 'joined' ? 'applied' : 'ignored',
+        reply: tr('walletChat.race_' + status, { who }),
+      };
+    });
   }
   if (command.command !== 'redeem' && command.command !== 'reserve' && command.command !== 'release') return null;
   const count = command.arg === 'none' ? 1 : command.arg === 'count' ? command.count : null;
