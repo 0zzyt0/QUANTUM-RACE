@@ -189,6 +189,7 @@
     "total": "{{count}} pilotos",
     "col": {
       "recoverableTickets": "Tickets recuperables",
+      "walletAvailable": "Tickets disponibles (cartera)",
       "pilot": "Piloto",
       "login": "Cuenta de Twitch",
       "twitchId": "ID de Twitch",
@@ -390,6 +391,7 @@
     "seasonCancel": "¿Cancelar la temporada? Motivo: «{{reason}}». Quedará registrado en la auditoría. Nadie pierde tickets: pasan todos a la siguiente temporada (ahora si ya está abierta, o cuando se abra).",
     "qpAdjust": "¿Ajustar {{amount}} QP de {{kind}} al piloto #{{userId}}? Motivo: «{{reason}}».",
     "ticketsAdjust": "¿Ajustar {{amount}} tickets al piloto #{{userId}}? Motivo: «{{reason}}».",
+    "walletAdjust": "Modificar cartera DEMO del usuario {{userId}} en {{amount}} Tickets. Motivo: {{reason}}",
     "demoReset": "¿Borrar todos los datos de la demo?",
     "demoQuickSeason": "Modo DEMO: se cancelará la temporada abierta y se creará un ensayo rápido con 50 pilotos (entradas cierran en 90 s, sorteo en unos 4 minutos con una baliza drand real). ¿Continuar?",
     "giveawayPrecommit": "Se generará la semilla secreta y su compromiso SHA-256, y se fijará la ronda de drand. Esto NO se puede repetir ni cambiar. Publica el compromiso en el chat, Discord y GitHub ANTES del cierre de entradas. ¿Continuar?",
