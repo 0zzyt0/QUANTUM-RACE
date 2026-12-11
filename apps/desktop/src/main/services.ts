@@ -581,6 +581,9 @@ function parseProposedRules(db: Db, raw: unknown, now: number) {
 
 export function planRulesChange(db: Db, raw: unknown, now: number): RulesChangePlan {
   const { current, next } = parseProposedRules(db, raw, now);
+  if (Boolean(next.tickets.unifiedQp) !== Boolean(current.tickets.unifiedQp) && getOpenSeason(db)) {
+    throw new DomainError('RULES_FROZEN', 'QP unification requires a new season');
+  }
   const changes = diffRules(current, next);
   const open = getOpenSeason(db);
   return {
@@ -588,9 +591,11 @@ export function planRulesChange(db: Db, raw: unknown, now: number): RulesChangeP
     changes,
     affectsOdds: changes.some((c) => ODDS_PREFIXES.some((p) => c.path.startsWith(p))),
     enablesPaidAdvantage:
+      (next.tickets.unifiedQp === true && current.tickets.unifiedQp !== true) ||
       (next.tickets.loyaltyBonus.enabled && !current.tickets.loyaltyBonus.enabled) ||
       (next.quiz.subscriberShieldEnabled && !current.quiz.subscriberShieldEnabled),
     togglesPaidSwitch:
+      Boolean(next.tickets.unifiedQp) !== Boolean(current.tickets.unifiedQp) ||
       next.tickets.loyaltyBonus.enabled !== current.tickets.loyaltyBonus.enabled ||
       next.quiz.subscriberShieldEnabled !== current.quiz.subscriberShieldEnabled,
     changesDrawCap: next.tickets.maxTicketsPerSeason !== current.tickets.maxTicketsPerSeason,

@@ -330,7 +330,9 @@
     "drawRateFrozen": "QP per ticket cannot change: the open season already has a committed draw and this value is published in its manifest. Change it for the next season.",
     "theme": "Appearance",
     "themeDark": "Holographic dark",
-    "themeLight": "Holographic light"
+    "themeLight": "Holographic light",
+    "unifiedQp": "Unify Quantum Points",
+    "unifiedQpHelp": "Enable between seasons. All QP can fund tickets at the same rate, including subscription rewards. Review public rules and compliance before enabling real-prize draws."
   },
   "errors": {
     "INVALID_ARGUMENT": "Invalid data",
@@ -939,7 +941,8 @@
     "shipChosen": "{{who}} you now fly the {{ship}}! (looks only: your tickets and chance don't change)",
     "shipUnknown": "{{who}} I don't know that ship. List: !hangar",
     "shipUnavailable": "{{who}} the {{ship}} is not available now. List: !hangar",
-    "hangar": "Hangar: {{list}} · pick with !ship <name>"
+    "hangar": "Hangar: {{list}} · pick with !ship <name>",
+    "unifiedQp": "{{who}}, you have {{balance}} QP. 1 ticket = {{rate}} QP."
   },
   "coinOverlay": {
     "title": "HEADS OR TAILS",

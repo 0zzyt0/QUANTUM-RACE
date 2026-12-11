@@ -188,6 +188,34 @@ export function redeemTickets(db: Db, config: EconomyConfig, input: RedeemInput)
 
     const qp = getQpBalance(t, input.userId);
     const gRate = config.tickets.giveawayQpPerTicket;
+    if (config.tickets.unifiedQp) {
+      const cost = assertExactInt(input.count * gRate, 'ticket cost');
+      const available = assertExactInt(qp.giveawayQp + qp.loyaltyQp, 'combined QP');
+      if (available < cost) throw new DomainError('INSUFFICIENT_QP', 'not enough QP');
+      const gSpent = Math.min(qp.giveawayQp, cost);
+      const lSpent = cost - gSpent;
+      for (const [kind, amount, eventId] of [
+        ['giveaway', gSpent, gKey],
+        ['loyalty', lSpent, lKey],
+      ] as const) {
+        if (amount > 0) recordQp(t, {
+          eventId, userId: input.userId, kind, amount: -amount,
+          source: 'ticket_redemption', ruleVersion: config.version,
+          actor: input.actor, at: input.at,
+        });
+      }
+      const balance = writeTickets(t, {
+        eventId: gKey, userId: input.userId, seasonId: input.seasonId,
+        amount: input.count, source: 'redeem_giveaway_qp',
+        reference: gKey, actor: input.actor, at: input.at,
+      });
+      return {
+        status: 'applied', tickets: input.count,
+        fromGiveawayQp: Math.floor(gSpent / gRate),
+        fromLoyaltyQp: input.count - Math.floor(gSpent / gRate),
+        giveawayQpSpent: gSpent, loyaltyQpSpent: lSpent, ticketBalance: balance,
+      };
+    }
     const affordableG = Math.floor(qp.giveawayQp / gRate);
     const fromG = Math.min(input.count, affordableG);
     const fromL = input.count - fromG;

@@ -50,6 +50,8 @@ export const economyConfigSchema = z.object({
 
   tickets: z.object({
     giveawayQpPerTicket: posInt,
+    /** QR-064: both historical QP buckets fund the same ticket price. */
+    unifiedQp: z.boolean().optional(),
     /** Max tickets per viewer per season from ALL sources. null = unlimited. */
     maxTicketsPerSeason: posInt.nullable(),
     /**

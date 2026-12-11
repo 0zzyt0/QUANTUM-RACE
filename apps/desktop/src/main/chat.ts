@@ -160,6 +160,11 @@ export function handleChatCommand(
   switch (command.command) {
     case 'qp': {
       const b = getQpBalance(db, viewer.id);
+      if (config.tickets.unifiedQp) return tr('chat.unifiedQp', {
+        who,
+        balance: (b.giveawayQp + b.loyaltyQp).toLocaleString('es-ES'),
+        rate: config.tickets.giveawayQpPerTicket.toLocaleString('es-ES'),
+      });
       return tr('chat.qp', {
         who,
         giveaway: b.giveawayQp.toLocaleString('es-ES'),

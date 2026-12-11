@@ -330,7 +330,9 @@
     "drawRateFrozen": "Los QP por ticket no se pueden cambiar: la temporada abierta ya tiene un sorteo comprometido y ese valor está publicado en su manifiesto. Cámbialo para la próxima temporada.",
     "theme": "Apariencia",
     "themeDark": "Oscuro holográfico",
-    "themeLight": "Claro holográfico"
+    "themeLight": "Claro holográfico",
+    "unifiedQp": "Unificar Quantum Points",
+    "unifiedQpHelp": "Activa entre temporadas. Todos los QP podrán canjearse a la misma tarifa, incluidos los obtenidos por suscripciones. Revisa las reglas públicas y la normativa antes de habilitar sorteos con premios reales."
   },
   "errors": {
     "INVALID_ARGUMENT": "Datos no válidos",
@@ -939,7 +941,8 @@
     "shipChosen": "{{who}} ¡ahora vuelas en {{ship}}! (solo estética: no cambia tus tickets ni tu probabilidad)",
     "shipUnknown": "{{who}} no conozco esa nave. Lista: !hangar",
     "shipUnavailable": "{{who}} {{ship}} no está disponible ahora. Lista: !hangar",
-    "hangar": "Hangar: {{list}} · elige con !nave <nombre>"
+    "hangar": "Hangar: {{list}} · elige con !nave <nombre>",
+    "unifiedQp": "{{who}}, tienes {{balance}} QP. 1 ticket = {{rate}} QP."
   },
   "coinOverlay": {
     "title": "CARA O CRUZ",
