@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-C standalone coin regression coverage
+
+- Reviewed CoinGame.tsx and the coin.open IPC handler: no additional renderer-side or handler-side season restriction exists.
+- b30aeb1: adapted existing DEMO coin reward and event-time assertions to wallet storage; added no-giveaway repeated-settlement regression and production legacy boundary regression. Existing season balance remains unchanged during DEMO wallet rewards.
+- Tests written but not executed; formatter, typecheck, CI and production activation remain pending. Owner CI #355 baseline unchanged.
+
 ## 2026-12-11 — ChatGPT — QR-065-C independent coin rewards
 
 - 0a666bc: community reward adapter accepts a null giveaway ID for wallet routing; legacy rewards still require a valid open giveaway and retain cross-ledger deduplication.
