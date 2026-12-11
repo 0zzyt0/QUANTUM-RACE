@@ -29,6 +29,8 @@ export interface SessionMeta {
   prize: string | null;
   /** True when this official/rehearsal race was already shown before. */
   replay: boolean;
+  /** Independent recreation identifier; never an official draw ID. */
+  recreationId?: string;
   /** Run of this session: 1 on load, +1 on every restart. */
   run?: number;
   /** The winner has been revealed in this run (see ADR-0009 «Reveal semantics»). */
@@ -248,6 +250,7 @@ export class SessionHub {
    */
   seek(ms: number): void {
     const s = this.require();
+    if (s.meta.recreationId && !s.revealed) throw new Error('cannot seek before recreational reveal');
     const t = Math.min(Math.max(0, Math.round(ms)), s.plan.durationMs);
     const playing = this.status(s) === 'playing';
     s.clock = { status: playing ? 'playing' : 'paused', anchorRealMs: this.now(), anchorRaceMs: t };
@@ -262,7 +265,8 @@ export class SessionHub {
    */
   restart(): void {
     const s = this.require();
-    if (s.meta.kind !== 'demo') s.meta.replay = true;
+    if (s.meta.recreationId && !s.revealed) throw new Error('cannot restart before recreational reveal');
+    if (s.meta.kind !== 'demo' || s.meta.recreationId) s.meta.replay = true;
     s.clock = { status: 'playing', anchorRealMs: this.now(), anchorRaceMs: 0 };
     s.run += 1;
     s.releasedUpTo = -1;
