@@ -1,4 +1,11 @@
 {
+  "walletChat": {
+    "balance": "{{who}} Tickets disponibles: {{available}} · Reservados: {{reserved}} · Congelados: {{frozen}}.",
+    "redeemed": "{{who}} has canjeado {{count}} Tickets. Disponibles: {{available}}.",
+    "reserve": "{{who}} has reservado {{count}} Tickets. Disponibles: {{available}}.",
+    "release": "{{who}} has recuperado {{count}} Tickets. Disponibles: {{available}}.",
+    "refused": "{{who}} operación rechazada ({{code}})."
+  },
   "walletRedeem": {
     "title": "Canjear Quantum Points",
     "help": "Convierte QP en Tickets disponibles en la cartera, sin entrar automáticamente en ningún sorteo.",
@@ -1824,6 +1831,8 @@
     "chatHelp": "Comandos disponibles: {{aliases}} · QUIZ: A/B/C/D",
     "names": {
       "raceJoin": "Inscripción Quantum Race",
+    "reserve": "Reservar Tickets",
+    "release": "Retirar Tickets",
       "qp": "Consultar Quantum Points",
       "tickets": "Consultar tickets",
       "redeem": "Canjear QP por tickets",
