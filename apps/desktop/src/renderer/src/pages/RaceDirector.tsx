@@ -64,7 +64,7 @@ export function RaceDirector() {
   const [labels, setLabels] = useState(true);
   const [duration, setDuration] = useState(100_000);
   const [size, setSize] = useState(50);
-  const [source, setSource] = useState<'season' | 'synthetic'>('season');
+  const [source, setSource] = useState<'season' | 'synthetic' | 'viewers'>('viewers');
   const [winner, setWinner] = useState<'weighted' | 'oneTicket' | 'favorite'>('weighted');
   const [busy, setBusy] = useState(false);
   const [noWebgl, setNoWebgl] = useState(false);
@@ -360,8 +360,9 @@ export function RaceDirector() {
                     <select
                       className="qr-input mt-1"
                       value={source}
-                      onChange={(e) => setSource(e.target.value as 'season' | 'synthetic')}
+                      onChange={(e) => setSource(e.target.value as 'season' | 'synthetic' | 'viewers')}
                     >
+                      <option value="viewers">{t('race.source.fromViewers')}</option>
                       <option value="season">{t('race.source.fromSeason')}</option>
                       <option value="synthetic">{t('race.source.fromSynthetic')}</option>
                     </select>
@@ -371,7 +372,8 @@ export function RaceDirector() {
                   {t('race.source.winner')}
                   <select
                     className="qr-input mt-1"
-                    value={winner}
+                    value={source === 'viewers' ? 'weighted' : winner}
+                    disabled={source === 'viewers'}
                     onChange={(e) =>
                       setWinner(e.target.value as 'weighted' | 'oneTicket' | 'favorite')
                     }
