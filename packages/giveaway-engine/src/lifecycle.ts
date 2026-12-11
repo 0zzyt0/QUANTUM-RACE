@@ -343,10 +343,13 @@ export function precommitDraw(
     const config = getActiveConfig(t, input.at);
     const cap = config.tickets.maxTicketsPerSeason;
     const switches = getEarningControls(t);
-    const walletPilot = getEnvironment(t) === 'demo' &&
-      !!db.$client.prepare(
-        "SELECT 1 FROM ticket_transactions WHERE season_id = ? AND source = 'wallet_participation' LIMIT 1",
-      ).get(season.id);
+    const walletPilot =
+      getEnvironment(t) === 'demo' &&
+      !!db.$client
+        .prepare(
+          "SELECT 1 FROM ticket_transactions WHERE season_id = ? AND source = 'wallet_participation' LIMIT 1",
+        )
+        .get(season.id);
     const rules: ManifestRules = {
       version: walletPilot ? '5' : '4',
       rulesHash: season.rulesText === null ? null : sha256(season.rulesText).toString('hex'),
@@ -820,9 +823,7 @@ export function finalizeDraw(
       });
       // Only the isolated wallet pilot opts in. Do not change legacy demo draws
       // or the published carry-over contract for production.
-      if (
-        getEnvironment(t) === 'demo' && committedRules(c.manifestJson)?.version === '5'
-      ) {
+      if (getEnvironment(t) === 'demo' && committedRules(c.manifestJson)?.version === '5') {
         recoverFinalizedSurplusToWallet(db, input.seasonId, input.at);
       }
       return {
@@ -958,7 +959,8 @@ export function cancelDraw(
         throw new DomainError('INTEGRITY_ERROR', 'stored seed does not match the commitment');
       }
       const snap = getSnapshot(t, input.seasonId);
-      const walletPilot = getEnvironment(t) === 'demo' && committedRules(c.manifestJson)?.version === '5';
+      const walletPilot =
+        getEnvironment(t) === 'demo' && committedRules(c.manifestJson)?.version === '5';
       const record: CancellationRecord = {
         schemaVersion: '2',
         kind: 'QR-DRAW-V1-CANCELLED',
@@ -970,7 +972,9 @@ export function cancelDraw(
         totalTickets: snap?.totalTickets ?? null,
         reason: input.reason,
         cancelledAtUnixMs: String(Math.trunc(input.at)),
-        ticketPolicy: walletPilot ? 'all-remaining-tickets-return-to-wallet' : 'all-tickets-move-to-next-season',
+        ticketPolicy: walletPilot
+          ? 'all-remaining-tickets-return-to-wallet'
+          : 'all-tickets-move-to-next-season',
         manifestHash: c.manifestHash,
         cutoffUnixMs: String(c.cutoffUnixMs),
         roundReleaseUnixMs: String(release),

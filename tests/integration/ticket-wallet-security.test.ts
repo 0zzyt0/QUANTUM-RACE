@@ -44,13 +44,15 @@ describe('QR-065 independent security review regressions', () => {
     );
     adjustTickets(db, { ...adjustment, eventId: 'valid', amount: -15 });
     expect(getTicketBalance(db, userId, season.id).tickets).toBe(50);
-    expect(setWalletParticipationPaused(db, {
-      seasonId: season.id,
-      paused: true,
-      eventId: 'pause',
-      actor: 'test',
-      at: T0 + 1,
-    }).refunded).toBe(50);
+    expect(
+      setWalletParticipationPaused(db, {
+        seasonId: season.id,
+        paused: true,
+        eventId: 'pause',
+        actor: 'test',
+        at: T0 + 1,
+      }).refunded,
+    ).toBe(50);
     expect(getWalletBalance(db, userId)).toBe(50);
     expect(getTicketBalance(db, userId, season.id).tickets).toBe(0);
   });
@@ -69,10 +71,14 @@ describe('QR-065 independent security review regressions', () => {
       at: T0,
     });
     cancelSeasonKeepingTickets(db, season.id, 'test', 'test cancellation', T0 + 1);
-    expect(cancelDemoSeasonToWallet(db, season.id, 'test', 'recovery', T0 + 2).recovered)
-      .toEqual({ viewers: 1, tickets: 75 });
-    expect(cancelDemoSeasonToWallet(db, season.id, 'test', 'retry', T0 + 3).recovered)
-      .toEqual({ viewers: 0, tickets: 0 });
+    expect(cancelDemoSeasonToWallet(db, season.id, 'test', 'recovery', T0 + 2).recovered).toEqual({
+      viewers: 1,
+      tickets: 75,
+    });
+    expect(cancelDemoSeasonToWallet(db, season.id, 'test', 'retry', T0 + 3).recovered).toEqual({
+      viewers: 0,
+      tickets: 0,
+    });
     expect(getWalletBalance(db, userId)).toBe(75);
   });
 
@@ -101,14 +107,26 @@ describe('QR-065 wallet accounting projection', () => {
     const base = { userId, actor: 'test', at: T0 };
     recordWalletMovement(db, { ...base, eventId: 'grant', amount: 100, source: 'test' });
     moveWalletParticipation(db, {
-      ...base, eventId: 'reserve', seasonId: season.id, count: 30, direction: 'reserve',
+      ...base,
+      eventId: 'reserve',
+      seasonId: season.id,
+      count: 30,
+      direction: 'reserve',
     });
     expect(getUserTicketBreakdown(db, userId)).toEqual({
-      available: 70, reserved: 30, frozen: 0, recovered: 0, historical: 0,
+      available: 70,
+      reserved: 30,
+      frozen: 0,
+      recovered: 0,
+      historical: 0,
     });
     lockEntries(db, season.id, 'test', season.closesAt);
     expect(getUserTicketBreakdown(db, userId)).toEqual({
-      available: 70, reserved: 0, frozen: 30, recovered: 0, historical: 30,
+      available: 70,
+      reserved: 0,
+      frozen: 30,
+      recovered: 0,
+      historical: 30,
     });
   });
 });
@@ -130,13 +148,26 @@ describe('QR-065 final settlement boundary', () => {
     const base = { userId, actor: 'test', at: T0 };
     recordWalletMovement(db, { ...base, eventId: 'grant', amount: 100, source: 'test' });
     moveWalletParticipation(db, {
-      ...base, eventId: 'reserve', seasonId: season.id, count: 30, direction: 'reserve',
+      ...base,
+      eventId: 'reserve',
+      seasonId: season.id,
+      count: 30,
+      direction: 'reserve',
     });
-    expect(() => setWalletParticipationPaused(db, {
-      seasonId: season.id, paused: true, eventId: 'late-pause', actor: 'test', at: season.closesAt,
-    })).toThrow();
+    expect(() =>
+      setWalletParticipationPaused(db, {
+        seasonId: season.id,
+        paused: true,
+        eventId: 'late-pause',
+        actor: 'test',
+        at: season.closesAt,
+      }),
+    ).toThrow();
     expect(getWalletBalance(db, userId)).toBe(70);
-    expect(cancelDemoSeasonToWallet(db, season.id, 'test', 'late cancellation', season.closesAt + 1).recovered.tickets).toBe(30);
+    expect(
+      cancelDemoSeasonToWallet(db, season.id, 'test', 'late cancellation', season.closesAt + 1)
+        .recovered.tickets,
+    ).toBe(30);
     expect(getTicketBalance(db, userId, season.id).tickets).toBe(30);
     expect(getWalletBalance(db, userId)).toBe(100);
   });
@@ -147,12 +178,25 @@ describe('QR-065 wallet reward routing', () => {
     const { db, config } = await memoryDb('demo');
     const userId = viewer(db, 106).id;
     const season = openDecemberSeason(db);
-    const quiz = { eventId: 'quiz-wallet', quizId: 'quiz-wallet', seasonId: season.id,
-      completedAt: T0, results: [{ userId, position: 1, score: 1 }], at: T0 };
+    const quiz = {
+      eventId: 'quiz-wallet',
+      quizId: 'quiz-wallet',
+      seasonId: season.id,
+      completedAt: T0,
+      results: [{ userId, position: 1, score: 1 }],
+      at: T0,
+    };
     awardQuizPodium(db, config, quiz, { toWallet: true });
     awardQuizPodium(db, config, quiz);
-    const community = { eventId: 'community-wallet', userId, seasonId: season.id,
-      amount: 7, reference: 'test', actor: 'test', at: T0 };
+    const community = {
+      eventId: 'community-wallet',
+      userId,
+      seasonId: season.id,
+      amount: 7,
+      reference: 'test',
+      actor: 'test',
+      at: T0,
+    };
     awardCommunityTickets(db, config, community, { toWallet: true });
     awardCommunityTickets(db, config, community);
     expect(getWalletBalance(db, userId)).toBe(config.quiz.podiumTickets.first + 7);
@@ -168,8 +212,14 @@ describe('QR-065 unified QP wallet redemption', () => {
     const rules = { ...config, tickets: { ...config.tickets, unifiedQp: true } };
     const rate = rules.tickets.giveawayQpPerTicket;
     recordQp(db, {
-      eventId: 'qp-grant', userId, kind: 'giveaway', amount: rate * 10,
-      source: 'demo', ruleVersion: config.version, actor: 'test', at: T0,
+      eventId: 'qp-grant',
+      userId,
+      kind: 'giveaway',
+      amount: rate * 10,
+      source: 'demo',
+      ruleVersion: config.version,
+      actor: 'test',
+      at: T0,
     });
     const input = { eventId: 'wallet-redeem', userId, count: 4, actor: 'test', at: T0 };
     expect(redeemWalletTickets(db, rules, input).status).toBe('applied');

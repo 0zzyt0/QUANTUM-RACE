@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065 CI #351 format correction
+
+- Applied exact Prettier diff emitted by CI run 48767844040 (checks job 149924029462) to its verified head: 17 files. Typecheck and lint passed on that run; tests/build skipped after format failure. New CI still required; QR-065 not complete.
+
 ## 2026-12-11 — ChatGPT — QR-065 unified QP wallet redemption adapter
 
 - Added explicit DEMO unified-QP redemption without a season or auto-enrolment. Atomic QP debits and wallet credit; shared event keys and cross-ledger replay protection. Added regression for unchanged season balance and retries.

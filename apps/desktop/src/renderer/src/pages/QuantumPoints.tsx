@@ -13,7 +13,10 @@ export function QuantumPoints() {
 
   return (
     <div className="grid grid-cols-12 gap-5">
-      <Panel className="col-span-5" title={unified ? 'Quantum Points (QP)' : t('qp.separationTitle')}>
+      <Panel
+        className="col-span-5"
+        title={unified ? 'Quantum Points (QP)' : t('qp.separationTitle')}
+      >
         <p className="text-[13.5px] leading-relaxed text-ink-dim">
           {t(unified ? 'settings.unifiedQpHelp' : 'qp.separation')}
         </p>

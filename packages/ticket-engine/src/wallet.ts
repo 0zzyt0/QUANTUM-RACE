@@ -1,6 +1,13 @@
 import { eq } from 'drizzle-orm';
 import { assertExactInt, DomainError, exactSum } from '@quantum-race/shared';
-import { type Db, assertDemo, assertEarningEnabled, isEarningBlocked, ticketWalletTransactions, writeAudit } from '@quantum-race/database';
+import {
+  type Db,
+  assertDemo,
+  assertEarningEnabled,
+  isEarningBlocked,
+  ticketWalletTransactions,
+  writeAudit,
+} from '@quantum-race/database';
 
 /** Internal primitive only. Do not expose directly to IPC or earning routes. */
 export interface WalletMovement {
@@ -110,16 +117,23 @@ export interface WalletRewardInput {
 /** DEMO reward adapter: credits free tickets without entering a giveaway. */
 export function awardWalletReward(db: Db, input: WalletRewardInput) {
   assertDemo(db);
-  if (!Number.isSafeInteger(input.amount) || input.amount <= 0 ||
-      !input.eventId.trim() || !input.reference.trim() ||
-      !['quiz', 'community_event'].includes(input.source)) {
+  if (
+    !Number.isSafeInteger(input.amount) ||
+    input.amount <= 0 ||
+    !input.eventId.trim() ||
+    !input.reference.trim() ||
+    !['quiz', 'community_event'].includes(input.source)
+  ) {
     throw new DomainError('INVALID_ARGUMENT', 'invalid wallet reward');
   }
   const movement = { ...input, eventId: `wallet:reward:${input.eventId}` };
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
-    const existing = t.select().from(ticketWalletTransactions)
-      .where(eq(ticketWalletTransactions.eventId, movement.eventId)).get();
+    const existing = t
+      .select()
+      .from(ticketWalletTransactions)
+      .where(eq(ticketWalletTransactions.eventId, movement.eventId))
+      .get();
     if (!existing) {
       if (isEarningBlocked(t, input.userId)) {
         throw new DomainError('EARNING_PAUSED', 'viewer is blocked');

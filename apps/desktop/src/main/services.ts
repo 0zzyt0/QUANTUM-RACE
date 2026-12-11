@@ -475,7 +475,12 @@ export function resetViewerBalances(
 
 export function manualQpAdjust(
   db: Db,
-  input: { userId: number; kind: 'giveaway' | 'loyalty' | 'unified'; amount: number; reason: string },
+  input: {
+    userId: number;
+    kind: 'giveaway' | 'loyalty' | 'unified';
+    amount: number;
+    reason: string;
+  },
   now: number,
 ) {
   const config = getActiveConfig(db, now);

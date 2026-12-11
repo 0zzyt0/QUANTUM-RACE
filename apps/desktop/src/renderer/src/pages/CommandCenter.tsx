@@ -156,7 +156,9 @@ export function CommandCenter() {
       >
         <div className="grid gap-5 lg:grid-cols-2">
           <div>
-            <div className="mb-2 text-[12px] text-ink-dim">{unified ? 'QP' : t('dashboard.chartTitle')}</div>
+            <div className="mb-2 text-[12px] text-ink-dim">
+              {unified ? 'QP' : t('dashboard.chartTitle')}
+            </div>
             <DailyBarChart data={data.dailyGiveawayQp} />
           </div>
           <div>

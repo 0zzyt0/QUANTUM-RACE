@@ -1059,10 +1059,20 @@ const handlers: { [M in IpcMethod]: Handler } = {
     reason: string;
   }) => {
     const d = db();
-    if (current?.environment !== p.mode || launching) throw new DomainError('CONFLICT', 'giveaway context changed');
-    await confirmMessage(tr('gw.control.confirm', { action: tr('gw.control.' + p.action), id: p.seasonId, reason: p.reason, mode: p.mode }));
-    if (db() !== d || current?.environment !== p.mode || launching) throw new DomainError('CONFLICT', 'giveaway context changed');
-    if (p.action === 'archive') simple.archiveCancelledGiveaway(d, p.seasonId, p.reason, Date.now());
+    if (current?.environment !== p.mode || launching)
+      throw new DomainError('CONFLICT', 'giveaway context changed');
+    await confirmMessage(
+      tr('gw.control.confirm', {
+        action: tr('gw.control.' + p.action),
+        id: p.seasonId,
+        reason: p.reason,
+        mode: p.mode,
+      }),
+    );
+    if (db() !== d || current?.environment !== p.mode || launching)
+      throw new DomainError('CONFLICT', 'giveaway context changed');
+    if (p.action === 'archive')
+      simple.archiveCancelledGiveaway(d, p.seasonId, p.reason, Date.now());
     else simple.setGiveawayLaunchPaused(d, p.seasonId, p.action === 'pause', p.reason, Date.now());
     pushBanner();
     return simpleView();

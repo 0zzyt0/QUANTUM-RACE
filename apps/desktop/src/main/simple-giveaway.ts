@@ -111,7 +111,13 @@ export function isGiveawayLaunchPaused(db: Db, id: number): boolean {
 }
 
 /** Pause launch only: published entry deadlines and commitments remain immutable. */
-export function setGiveawayLaunchPaused(db: Db, id: number, paused: boolean, reason: string, now: number) {
+export function setGiveawayLaunchPaused(
+  db: Db,
+  id: number,
+  paused: boolean,
+  reason: string,
+  now: number,
+) {
   return db.$client.transaction(() => {
     const s = getSeason(db, id);
     const note = checkLength('reason', reason, 3, 500);
@@ -936,7 +942,9 @@ function seasonsForHistory(db: Db) {
     db.$client
       .prepare('SELECT id, state FROM giveaway_seasons ORDER BY id DESC LIMIT 120')
       .all() as Array<{ id: number; state: string }>
-  ).filter((r) => !isGiveawayArchived(db, r.id) && (r.state !== 'DRAFT' || getSimple(db, r.id) !== null));
+  ).filter(
+    (r) => !isGiveawayArchived(db, r.id) && (r.state !== 'DRAFT' || getSimple(db, r.id) !== null),
+  );
 }
 
 export function history(db: Db, now: number) {

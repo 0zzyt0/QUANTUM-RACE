@@ -103,9 +103,7 @@ export function Viewers() {
                   <td className="qr-num text-right text-ok">
                     {num(v.giveawayQp + (unified ? v.loyaltyQp : 0))}
                   </td>
-                  {!unified && (
-                    <td className="qr-num text-right text-warn">{num(v.loyaltyQp)}</td>
-                  )}
+                  {!unified && <td className="qr-num text-right text-warn">{num(v.loyaltyQp)}</td>}
                   <td className="qr-num text-right text-cyan">{num(v.tickets)}</td>
                   <td className="qr-num text-right text-ok">{num(v.recoverableTickets ?? 0)}</td>
                   <td>

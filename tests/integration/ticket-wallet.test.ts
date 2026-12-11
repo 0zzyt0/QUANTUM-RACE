@@ -164,16 +164,25 @@ describe('QR-065 demo wallet participation', () => {
       at: T0,
     };
     expect(moveWalletParticipation(db, input)).toEqual({
-      status: 'applied', wallet: 70, reserved: 30,
+      status: 'applied',
+      wallet: 70,
+      reserved: 30,
     });
     expect(moveWalletParticipation(db, input).status).toBe('duplicate');
     expect(() => moveWalletParticipation(db, { ...input, count: 31 })).toThrow();
     expect(() =>
-      moveWalletParticipation(db, { ...input, eventId: 'over-release', direction: 'release', count: 31 }),
+      moveWalletParticipation(db, {
+        ...input,
+        eventId: 'over-release',
+        direction: 'release',
+        count: 31,
+      }),
     ).toThrow();
     const release = { ...input, eventId: 'release-1', direction: 'release' as const };
     expect(moveWalletParticipation(db, release)).toEqual({
-      status: 'applied', wallet: 100, reserved: 0,
+      status: 'applied',
+      wallet: 100,
+      reserved: 0,
     });
     expect(moveWalletParticipation(db, release).status).toBe('duplicate');
     expect(getTicketBalance(db, userId, season.id).tickets).toBe(0);
@@ -207,7 +216,13 @@ describe('QR-065 demo wallet controls', () => {
       at: T0,
     };
     moveWalletParticipation(db, reserve);
-    const pause = { seasonId: season.id, paused: true, eventId: 'pause-1', actor: 'test', at: T0 + 1 };
+    const pause = {
+      seasonId: season.id,
+      paused: true,
+      eventId: 'pause-1',
+      actor: 'test',
+      at: T0 + 1,
+    };
     expect(setWalletParticipationPaused(db, pause)).toEqual({ status: 'applied', refunded: 30 });
     expect(setWalletParticipationPaused(db, pause).status).toBe('duplicate');
     expect(getWalletBalance(db, userId)).toBe(100);
@@ -215,8 +230,14 @@ describe('QR-065 demo wallet controls', () => {
     setWalletParticipationPaused(db, { ...pause, paused: false, eventId: 'resume-1', at: T0 + 2 });
     moveWalletParticipation(db, { ...reserve, eventId: 'reserve-again', at: T0 + 3 });
     expect(getWalletBalance(db, userId)).toBe(70);
-    expect(cancelDemoSeasonToWallet(db, season.id, 'test', 'test cancellation', T0 + 4).recovered.tickets).toBe(30);
-    expect(cancelDemoSeasonToWallet(db, season.id, 'test', 'test cancellation', T0 + 5).recovered.tickets).toBe(0);
+    expect(
+      cancelDemoSeasonToWallet(db, season.id, 'test', 'test cancellation', T0 + 4).recovered
+        .tickets,
+    ).toBe(30);
+    expect(
+      cancelDemoSeasonToWallet(db, season.id, 'test', 'test cancellation', T0 + 5).recovered
+        .tickets,
+    ).toBe(0);
     expect(getWalletBalance(db, userId)).toBe(100);
   });
 });

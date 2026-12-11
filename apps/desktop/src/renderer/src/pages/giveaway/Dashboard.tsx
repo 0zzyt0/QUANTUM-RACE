@@ -76,9 +76,10 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
     setControlBusy(true);
     try {
       const base = { seasonId, mode: dto.mode, reason: controlReason.trim() };
-      const result = action === 'cancel'
-        ? await act('giveaway.cancelScheduled', base)
-        : await act('giveaway.control', { ...base, action });
+      const result =
+        action === 'cancel'
+          ? await act('giveaway.cancelScheduled', base)
+          : await act('giveaway.control', { ...base, action });
       if (result) setControlReason('');
     } finally {
       setControlBusy(false);
@@ -89,7 +90,11 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
   const left = (at: number | null) => (at === null ? 0 : Math.max(0, at - now));
   const canClose = phase === 'open' && dto.cutoffAt !== null && now >= dto.cutoffAt;
   const canLaunch =
-    phase === 'ready' && dto.launchAt !== null && now >= dto.launchAt && !dto.launching && !dto.launchPaused;
+    phase === 'ready' &&
+    dto.launchAt !== null &&
+    now >= dto.launchAt &&
+    !dto.launching &&
+    !dto.launchPaused;
 
   const run = async (method: 'giveaway.closeEntries' | 'giveaway.launch', okKey: string) => {
     setBusy(true);

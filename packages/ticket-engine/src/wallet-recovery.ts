@@ -62,7 +62,12 @@ export function previewCancelledTicketRecovery(
   }>;
 
   return rows.map((row) => {
-    if (row.held < 0n || row.transferred < 0n || row.credited < 0n || row.transferred + row.credited > row.held) {
+    if (
+      row.held < 0n ||
+      row.transferred < 0n ||
+      row.credited < 0n ||
+      row.transferred + row.credited > row.held
+    ) {
       throw new DomainError('INTEGRITY_ERROR', 'invalid cancelled ticket entitlement');
     }
     return {
@@ -130,7 +135,12 @@ export function getUserTicketBreakdown(db: Db, userId: number): UserTicketBreakd
            AND s.state IN ('OPEN', 'ENTRIES_LOCKED', 'DRAW_COMMITTED')`,
       )
       .safeIntegers(true)
-      .all(userId) as Array<{ state: string; seasonId: bigint; amount: bigint; held: bigint | null }>;
+      .all(userId) as Array<{
+      state: string;
+      seasonId: bigint;
+      amount: bigint;
+      held: bigint | null;
+    }>;
     const groups = new Map<bigint, { state: string; net: bigint; held: bigint | null }>();
     for (const row of reservations) {
       const group = groups.get(row.seasonId);
@@ -150,7 +160,9 @@ export function getUserTicketBreakdown(db: Db, userId: number): UserTicketBreakd
       else frozen += group.net;
     }
     const recovered = db.$client
-      .prepare("SELECT amount FROM ticket_wallet_transactions WHERE user_id = ? AND source = 'cancelled_recovery'")
+      .prepare(
+        "SELECT amount FROM ticket_wallet_transactions WHERE user_id = ? AND source = 'cancelled_recovery'",
+      )
       .safeIntegers(true)
       .all(userId) as Array<{ amount: bigint }>;
     const historical = db.$client
@@ -167,8 +179,14 @@ export function getUserTicketBreakdown(db: Db, userId: number): UserTicketBreakd
       available,
       reserved: exactSum([reserved], 'reserved wallet tickets'),
       frozen: exactSum([frozen], 'frozen wallet tickets'),
-      recovered: exactSum(recovered.map((row) => row.amount), 'recovered wallet tickets'),
-      historical: exactSum(historical.map((row) => row.tickets), 'historical tickets'),
+      recovered: exactSum(
+        recovered.map((row) => row.amount),
+        'recovered wallet tickets',
+      ),
+      historical: exactSum(
+        historical.map((row) => row.tickets),
+        'historical tickets',
+      ),
     };
   });
 }
@@ -194,7 +212,11 @@ export function previewFinalizedTicketSettlement(
 ): FinalizedTicketSettlement[] {
   return db.transaction(() => {
     const season = getSeason(db, seasonId);
-    if (!['DRAW_FINALIZED', 'RACING', 'WINNER_REVEALED', 'PRIZE_PENDING', 'COMPLETED'].includes(season.state)) {
+    if (
+      !['DRAW_FINALIZED', 'RACING', 'WINNER_REVEALED', 'PRIZE_PENDING', 'COMPLETED'].includes(
+        season.state,
+      )
+    ) {
       throw new DomainError('INVALID_STATE_TRANSITION', 'settlement requires a finalized draw');
     }
     if (reconcileSeasonTickets(db, seasonId).length) {
@@ -234,7 +256,14 @@ export function previewFinalizedTicketSettlement(
           ORDER BY h.user_id`,
       )
       .safeIntegers(true)
-      .all(`season:${seasonId}`, `season:${seasonId}`, seasonId, result.drawId, seasonId, result.drawId) as Array<{
+      .all(
+        `season:${seasonId}`,
+        `season:${seasonId}`,
+        seasonId,
+        result.drawId,
+        seasonId,
+        result.drawId,
+      ) as Array<{
       userId: bigint;
       held: bigint;
       consumed: bigint | null;

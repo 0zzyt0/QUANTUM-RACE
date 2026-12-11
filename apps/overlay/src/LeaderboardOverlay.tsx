@@ -143,8 +143,7 @@ export function LeaderboardOverlay({ params }: { params: OverlayParams }) {
   const withRows = state.boards.filter((b) => b.rows.length > 0);
   // Existing OBS URLs pinned to either historical QP board remain usable.
   const effectivePinned =
-    (pinned === 'giveawayQp' || pinned === 'loyaltyQp') &&
-    state.boards.some((b) => b.key === 'qp')
+    (pinned === 'giveawayQp' || pinned === 'loyaltyQp') && state.boards.some((b) => b.key === 'qp')
       ? 'qp'
       : pinned;
   const board = effectivePinned

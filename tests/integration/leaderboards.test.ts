@@ -54,12 +54,7 @@ describe('QR-054 leaderboards', () => {
     qp(ids[1]!, 'giveaway', 100, 'unified:other-g');
     qp(ids[2]!, 'loyalty', 110, 'unified:other-l');
     const { version: _version, ...rules } = cfg;
-    saveConfig(
-      db,
-      { ...rules, tickets: { ...rules.tickets, unifiedQp: true } },
-      'owner',
-      T0 + 20,
-    );
+    saveConfig(db, { ...rules, tickets: { ...rules.tickets, unifiedQp: true } }, 'owner', T0 + 20);
     const view = leaderboards(db, T0 + 100, 1);
     expect(view.boards.map((b) => b.key)).toEqual(['tickets', 'qp', 'quiz', 'coin']);
     expect(view.boards.find((b) => b.key === 'qp')?.rows[0]).toMatchObject({

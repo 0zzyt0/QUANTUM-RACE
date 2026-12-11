@@ -20,7 +20,18 @@ import {
   verifyBeacon,
   type SeedVault,
 } from '@quantum-race/giveaway-engine';
-import { createSeason, openSeason, redeemTickets, getSeason, openSeasonWithCarryOver, moveWalletParticipation, recordWalletMovement, getWalletBalance, previewFinalizedTicketSettlement, recoverFinalizedSurplusToWallet } from '@quantum-race/ticket-engine';
+import {
+  createSeason,
+  openSeason,
+  redeemTickets,
+  getSeason,
+  openSeasonWithCarryOver,
+  moveWalletParticipation,
+  recordWalletMovement,
+  getWalletBalance,
+  previewFinalizedTicketSettlement,
+  recoverFinalizedSurplusToWallet,
+} from '@quantum-race/ticket-engine';
 import { recordQp } from '@quantum-race/quantum-economy';
 import { getActiveConfig, saveConfig, type Db } from '@quantum-race/database';
 import { assertPlanConsistent, planRace } from '@quantum-race/race-engine';
@@ -440,39 +451,76 @@ describe('QR-065 finalized wallet surplus pilot', () => {
   it('consumes both participants weights and recovers surplus only once', async () => {
     const { db } = await memoryDb('demo');
     const config = getActiveConfig(db, OPENS);
-    saveConfig(db, { ...config, tickets: { ...config.tickets, maxTicketsPerSeason: 10 } }, 'owner', OPENS - 1);
+    saveConfig(
+      db,
+      { ...config, tickets: { ...config.tickets, maxTicketsPerSeason: 10 } },
+      'owner',
+      OPENS - 1,
+    );
     const season = createSeason(db, {
-      name: 'Wallet settlement', opensAt: OPENS, closesAt: CUTOFF, drawAt: SCHEDULED,
-      timezone: 'Europe/Madrid', actor: 'test', at: OPENS,
+      name: 'Wallet settlement',
+      opensAt: OPENS,
+      closesAt: CUTOFF,
+      drawAt: SCHEDULED,
+      timezone: 'Europe/Madrid',
+      actor: 'test',
+      at: OPENS,
     });
     openSeason(db, season.id, 'owner', OPENS);
     const a = viewer(db, 201).id;
     const b = viewer(db, 202).id;
-    for (const [userId, count] of [[a, 25], [b, 4]] as const) {
+    for (const [userId, count] of [
+      [a, 25],
+      [b, 4],
+    ] as const) {
       recordWalletMovement(db, {
-        eventId: `grant:${userId}`, userId, amount: 100, source: 'test', actor: 'test', at: DURING,
+        eventId: `grant:${userId}`,
+        userId,
+        amount: 100,
+        source: 'test',
+        actor: 'test',
+        at: DURING,
       });
       moveWalletParticipation(db, {
-        eventId: `reserve:${userId}`, userId, seasonId: season.id, count,
-        direction: 'reserve', actor: 'test', at: DURING,
+        eventId: `reserve:${userId}`,
+        userId,
+        seasonId: season.id,
+        count,
+        direction: 'reserve',
+        actor: 'test',
+        at: DURING,
       });
     }
     fullRun(db, season.id);
     expect(previewFinalizedTicketSettlement(db, season.id).map((r) => r.consumed)).toEqual([10, 4]);
     expect(getWalletBalance(db, a)).toBe(90); // automatic settlement in finalization
-    expect(recoverFinalizedSurplusToWallet(db, season.id, RELEASE + 6000)).toEqual({ viewers: 0, tickets: 0 });
-    expect(recoverFinalizedSurplusToWallet(db, season.id, RELEASE + 7000)).toEqual({ viewers: 0, tickets: 0 });
+    expect(recoverFinalizedSurplusToWallet(db, season.id, RELEASE + 6000)).toEqual({
+      viewers: 0,
+      tickets: 0,
+    });
+    expect(recoverFinalizedSurplusToWallet(db, season.id, RELEASE + 7000)).toEqual({
+      viewers: 0,
+      tickets: 0,
+    });
     expect(getWalletBalance(db, a)).toBe(90);
     expect(getWalletBalance(db, b)).toBe(96);
     const replay = finalizeDraw(db, vault, {
-      seasonId: season.id, beacon: beacon(), actor: 'owner', at: RELEASE + 7500,
+      seasonId: season.id,
+      beacon: beacon(),
+      actor: 'owner',
+      at: RELEASE + 7500,
     });
     expect(replay.replayed).toBe(true);
     expect(getWalletBalance(db, a)).toBe(90);
     const nextAt = RELEASE + 86_400_000;
     const next = createSeason(db, {
-      name: 'Next', opensAt: nextAt, closesAt: nextAt + 86_400_000, drawAt: nextAt + 86_400_000,
-      timezone: 'Europe/Madrid', actor: 'test', at: RELEASE + 8000,
+      name: 'Next',
+      opensAt: nextAt,
+      closesAt: nextAt + 86_400_000,
+      drawAt: nextAt + 86_400_000,
+      timezone: 'Europe/Madrid',
+      actor: 'test',
+      at: RELEASE + 8000,
     });
     expect(openSeasonWithCarryOver(db, next.id, 'owner', nextAt).carried.tickets).toBe(0);
   });
@@ -482,17 +530,47 @@ describe('QR-065 committed DEMO wallet cancellation', () => {
   it('binds wallet recovery before cutoff and returns tickets through official cancellation', async () => {
     const { db } = await memoryDb('demo');
     const season = createSeason(db, {
-      name: 'Wallet cancellation', opensAt: OPENS, closesAt: CUTOFF, drawAt: SCHEDULED,
-      timezone: 'Europe/Madrid', actor: 'test', at: OPENS,
+      name: 'Wallet cancellation',
+      opensAt: OPENS,
+      closesAt: CUTOFF,
+      drawAt: SCHEDULED,
+      timezone: 'Europe/Madrid',
+      actor: 'test',
+      at: OPENS,
     });
     openSeason(db, season.id, 'owner', OPENS);
     const userId = viewer(db, 203).id;
-    recordWalletMovement(db, { eventId: 'grant', userId, amount: 100, source: 'test', actor: 'test', at: DURING });
-    moveWalletParticipation(db, { eventId: 'reserve', userId, seasonId: season.id, count: 30, direction: 'reserve', actor: 'test', at: DURING });
-    const commitment = precommitDraw(db, vault, { seasonId: season.id, actor: 'owner', at: DURING });
+    recordWalletMovement(db, {
+      eventId: 'grant',
+      userId,
+      amount: 100,
+      source: 'test',
+      actor: 'test',
+      at: DURING,
+    });
+    moveWalletParticipation(db, {
+      eventId: 'reserve',
+      userId,
+      seasonId: season.id,
+      count: 30,
+      direction: 'reserve',
+      actor: 'test',
+      at: DURING,
+    });
+    const commitment = precommitDraw(db, vault, {
+      seasonId: season.id,
+      actor: 'owner',
+      at: DURING,
+    });
     expect(commitment.manifest.rules?.version).toBe('5');
     lockWithSnapshot(db, { seasonId: season.id, actor: 'owner', at: CUTOFF });
-    const cancelled = cancelDraw(db, vault, { seasonId: season.id, reason: 'operator', note: 'test cancellation', actor: 'owner', at: CUTOFF + 1 });
+    const cancelled = cancelDraw(db, vault, {
+      seasonId: season.id,
+      reason: 'operator',
+      note: 'test cancellation',
+      actor: 'owner',
+      at: CUTOFF + 1,
+    });
     expect(cancelled.record.ticketPolicy).toBe('all-remaining-tickets-return-to-wallet');
     expect(getWalletBalance(db, userId)).toBe(100);
     expect(getSeason(db, season.id).state).toBe('CANCELLED');
