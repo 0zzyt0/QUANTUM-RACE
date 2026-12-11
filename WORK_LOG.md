@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065 wallet migration design
+
+- 0ebb304: documented migration boundary, provenance, immutable legacy records, reservations and activation gates in `docs/handoff/2026-12-11-chatgpt-QR-065-wallet-migration.md`.
+- Reviewed schema, runtime migration loader, cutoff trigger and viewer export. Existing ticket rows require a season ID; the migration must update runtime embedded SQL and export together.
+- Design only: no tables, wallet credits, runtime changes or tests executed. Implementation, review and CI pending.
+
 ## 2026-12-11 — ChatGPT — QR-065 wallet review and Gemini handoff
 
 - Reviewed ADR-0011 and the existing season carry-over implementation. Independent spendable wallet must not duplicate automatic carry-over; frozen season ledgers must remain immutable.
