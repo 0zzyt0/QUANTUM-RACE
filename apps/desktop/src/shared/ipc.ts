@@ -766,6 +766,7 @@ export interface RaceSessionDto {
     prize: string | null;
     replay: boolean;
     recreationId?: string;
+    revealed?: boolean;
   } | null;
   input: (RaceStartDto['input'] & { durationMs: number }) | null;
   clock: {
