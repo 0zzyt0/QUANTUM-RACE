@@ -1780,6 +1780,7 @@
     "allButton": "Reiniciar saldos de todos",
     "help": "Pone a cero los QP mediante movimientos auditados. Opcionalmente reinicia tickets de una temporada abierta sin compromiso. No borra el historial ni los tickets históricos pendientes de traslado.",
     "includeTickets": "Incluir tickets de temporada editable",
+    "wallet": "Tickets libres de cartera (no modifica participaciones)",
     "reason": "Motivo obligatorio",
     "qp": "QP",
     "both": "QP y tickets",
