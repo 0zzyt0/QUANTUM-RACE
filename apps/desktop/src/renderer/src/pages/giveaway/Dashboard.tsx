@@ -70,12 +70,26 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
   const [mode, setMode] = useState<PreviewMode>('overlay');
   const [hideBanner, setHideBanner] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [controlReason, setControlReason] = useState('');
+  const [controlBusy, setControlBusy] = useState(false);
+  const control = async (action: 'pause' | 'resume' | 'archive' | 'cancel') => {
+    setControlBusy(true);
+    try {
+      const base = { seasonId, mode: dto.mode, reason: controlReason.trim() };
+      const result = action === 'cancel'
+        ? await act('giveaway.cancelScheduled', base)
+        : await act('giveaway.control', { ...base, action });
+      if (result) setControlReason('');
+    } finally {
+      setControlBusy(false);
+    }
+  };
   const tpl = edit ?? dto.template ?? DEFAULT_BANNER_TEMPLATE;
 
   const left = (at: number | null) => (at === null ? 0 : Math.max(0, at - now));
   const canClose = phase === 'open' && dto.cutoffAt !== null && now >= dto.cutoffAt;
   const canLaunch =
-    phase === 'ready' && dto.launchAt !== null && now >= dto.launchAt && !dto.launching;
+    phase === 'ready' && dto.launchAt !== null && now >= dto.launchAt && !dto.launching && !dto.launchPaused;
 
   const run = async (method: 'giveaway.closeEntries' | 'giveaway.launch', okKey: string) => {
     setBusy(true);
@@ -273,6 +287,54 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
               {t(`gw.note.${note}`, { detail: dto.autopilot?.detail ?? '' })}
             </p>
           )}
+        </Panel>
+      )}
+
+      {phase !== 'drawn' && !dto.launching && (
+        <Panel title={t('gw.control.title')}>
+          <p className="text-[12.5px] text-ink-dim">
+            {t(dto.launchPaused ? 'gw.control.paused' : 'gw.control.help')}
+          </p>
+          <fieldset disabled={controlBusy} className="mt-3 grid gap-3">
+            <input
+              className="qr-input"
+              placeholder={t('gw.schedule.reason')}
+              value={controlReason}
+              maxLength={500}
+              onChange={(e) => setControlReason(e.target.value)}
+            />
+            <div className="flex flex-wrap gap-2">
+              {phase !== 'scheduled' && phase !== 'cancelled' && (
+                <button
+                  type="button"
+                  className="qr-btn"
+                  disabled={controlReason.trim().length < 3}
+                  onClick={() => void control(dto.launchPaused ? 'resume' : 'pause')}
+                >
+                  {t(dto.launchPaused ? 'gw.control.resume' : 'gw.control.pause')}
+                </button>
+              )}
+              {phase !== 'cancelled' ? (
+                <button
+                  type="button"
+                  className="qr-btn qr-btn-danger"
+                  disabled={controlReason.trim().length < 3}
+                  onClick={() => void control('cancel')}
+                >
+                  {t('gw.control.cancel')}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="qr-btn qr-btn-danger"
+                  disabled={controlReason.trim().length < 3}
+                  onClick={() => void control('archive')}
+                >
+                  {t('gw.control.archive')}
+                </button>
+              )}
+            </div>
+          </fieldset>
         </Panel>
       )}
 
