@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { LEVEL_IDS, type QuizQuestion } from '@quantum-race/quiz-engine';
-import { getTicketBalance } from '@quantum-race/ticket-engine';
+import { getWalletBalance } from '@quantum-race/ticket-engine';
 import { verifyAuditChain } from '@quantum-race/database';
 import {
   abandonQuiz,
@@ -27,7 +27,7 @@ import {
   rewardQuiz,
   voidQuizQuestion,
 } from '../../apps/desktop/src/main/quiz';
-import { memoryDb, openDecemberSeason, T0, viewer } from '../helpers/db.js';
+import { memoryDb, T0, viewer } from '../helpers/db.js';
 
 const POINTS = { FACIL: 100, MEDIA: 200, DIFICIL: 350, MUY_DIFICIL: 500 } as const;
 const W = 20_000;
@@ -118,7 +118,7 @@ describe('QR-028 question bank', () => {
 describe('QR-028 live session', () => {
   it('plays a game, hides the answer until the close, crashes ships, finishes and rewards once', async () => {
     const { db, ids } = await setup(4);
-    const season = openDecemberSeason(db);
+    // Standalone quiz rewards need no open giveaway.
     const q = createQuiz(db, 'owner', T0);
     expect(activeQuizId(db)).toBe(q.session.id);
     const id = q.session.id;
@@ -170,7 +170,7 @@ describe('QR-028 live session', () => {
     // Podium tickets 6/4/2 from the server config, once.
     const r = rewardQuiz(db, id, 'owner', at + W + 1);
     expect(r.status).toBe('applied');
-    expect(ids.slice(0, 3).map((u) => getTicketBalance(db, u, season.id).tickets)).toEqual([
+    expect(ids.slice(0, 3).map((u) => getWalletBalance(db, u))).toEqual([
       6, 4, 2,
     ]);
     expect(() => rewardQuiz(db, id, 'owner', at + W + 2)).toThrow(/has not finished/);
@@ -291,7 +291,7 @@ describe('QR-028 live session', () => {
 describe('QR-028 external results import', () => {
   it('previews, refuses problems and awards once with server amounts', async () => {
     const { db, ids } = await setup(3);
-    const season = openDecemberSeason(db);
+    // Standalone quiz rewards need no open giveaway.
     const twitch = (u: number) =>
       (
         db.$client.prepare('SELECT twitch_user_id AS t FROM users WHERE id = ?').get(u) as {
@@ -320,7 +320,7 @@ describe('QR-028 external results import', () => {
     expect(preview.ok).toBe(true);
     expect(preview.rows.map((r) => r.tickets)).toEqual([6, 4, 2]); // never the file's 999
     expect(confirmQuizResults(db, intent, 'owner', T0 + 2).status).toBe('applied');
-    expect(getTicketBalance(db, ids[0]!, season.id).tickets).toBe(6);
+    expect(getWalletBalance(db, ids[0]!)).toBe(6);
     const again = prepareQuizResults(db, json, 'json', undefined, T0 + 3);
     expect(confirmQuizResults(db, again, 'owner', T0 + 3).status).toBe('duplicate');
 
