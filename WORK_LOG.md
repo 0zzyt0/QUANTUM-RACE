@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-064 leaderboard and dashboard checkpoint
+
+- 3666371 / 9742e48: rank combined historical QP balances before cutoff and expose a shared qp board key; preserve legacy boards in split mode.
+- 3aad78a / 5373246 / 0f4781e: desktop leaderboard icon and Spanish/English labels.
+- 091b8b6 / 15eaf5f: dashboard daily credits and lifetime distributed totals combine both buckets in unified mode.
+- JSON locale files parsed successfully before upload. No repository tests, typecheck or formatter executed. OBS consumer compatibility and other exhaustive key mappings remain unverified; inspect before CI. Dashboard mode and totals consistency also needs regression coverage.
+- QR-064 remains IN_PROGRESS; settings, OBS, tests and QR-065 pending. No new installer, merge or CI requested.
+
 ## 2026-12-11 — ChatGPT — QR-064 manual adjustment checkpoint
 
 - 91dbe4d: unified manual QP adjustment uses atomic debits across historical buckets, validates exact totals and rejects negative balances or stale mode.
