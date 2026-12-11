@@ -1,5 +1,18 @@
 {
   "walletParticipation": {
+    "title": "Participation management",
+    "unavailable": "Unable to load participation.",
+    "help": "Reserve or release permanent wallet tickets. Frozen entries cannot be changed.",
+    "paused": "Participation paused",
+    "open": "Entries open",
+    "frozen": "Entries closed or unavailable",
+    "resume": "Resume participation",
+    "pause": "Pause and refund reservations",
+    "search": "Find viewer",
+    "viewer": "Viewer",
+    "available": "Available",
+    "reserved": "Reserved",
+    "amount": "Amount",
     "reserve": "Reserve",
     "release": "Release",
     "confirmMove": "{{direction}} {{count}} tickets for viewer {{userId}} in giveaway {{seasonId}}?",
