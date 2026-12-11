@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-D independent enrolment foundation
+
+- d03bcd6: persisted DEMO lobby with bounded entry window, unique eligible entrants, capacity, close/cancel and transactional consumption.
+- 9c20a88 / c95df55: typed IPC for lobby status/open/close, DEMO simulated joining and optional lobby roster when preparing a recreation.
+- Reviewed chat.ts: real Twitch commands are production-only; did not bypass that boundary. Actual Twitch alias, bot routing, announcements, renderer controls and regression tests remain pending. No CI executed or production activation.
+
 ## 2026-12-11 — ChatGPT — QR-065-D history and manual payout retry
 
 - ce4ead8: bounded history projection, hidden unrevealed winner, retry restricted to failed durable finishes with recorded session ID. Audit owner retry request and reuse atomic settlement; no winner reroll or reward modification.
