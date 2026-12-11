@@ -81,6 +81,8 @@
       },
       "eventsShort": "Eventos",
       "chat": {
+    "walletTickets": "{{who}}, tienes {{tickets}} Tickets disponibles en tu cartera.",
+    "walletRedeemed": "{{who}}, canjeados {{count}} Tickets. Cartera: {{balance}}.",
         "off": "Chat: apagado",
         "connecting": "Chat: conectando…",
         "connected": "Chat: conectado",

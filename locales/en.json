@@ -81,6 +81,8 @@
       },
       "eventsShort": "Events",
       "chat": {
+    "walletTickets": "{{who}}, you have {{tickets}} available wallet tickets.",
+    "walletRedeemed": "{{who}}, redeemed {{count}} tickets. Wallet: {{balance}}.",
         "off": "Chat: off",
         "connecting": "Chat: connecting…",
         "connected": "Chat: connected",

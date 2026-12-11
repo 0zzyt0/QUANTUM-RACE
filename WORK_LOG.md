@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — Owner / ChatGPT — stable baseline and QR-065 chat routing
+
+- Owner reported the tested version works 100%; exact installed build not supplied. Independently verified CI #355 (48775662573), head 37223d4, success and unsigned Windows artifact 16518736981. This is not approval of unintegrated wallet functionality.
+- Added opt-in DEMO unified-QP wallet chat redemption and available-ticket replies, with bilingual messages. Legacy routes remain default; wallet_pilot_enabled is not yet exposed to owner. No production activation. New tests/CI pending.
+
 ## 2026-12-11 — ChatGPT — CI #353 formatting repair
 
 - CI 48770402531 (fd6c787): TypeScript and ESLint passed; Prettier rejected only oauth.test.ts. Tests and Windows build skipped.

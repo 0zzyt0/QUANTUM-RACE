@@ -15,6 +15,8 @@ import {
   getOpenSeason,
   getTicketBalance,
   redeemTickets,
+  redeemWalletTickets,
+  getWalletBalance,
   seasonStandings,
 } from '@quantum-race/ticket-engine';
 import { isDomainError } from '@quantum-race/shared';
@@ -174,6 +176,13 @@ export function handleChatCommand(
       });
     }
     case 'tickets': {
+      if (
+        getEnvironment(db) === 'demo' &&
+        getSetting<boolean>(db, 'wallet_pilot_enabled') === true &&
+        config.tickets.unifiedQp
+      ) {
+        return tr('chat.walletTickets', { who, tickets: getWalletBalance(db, viewer.id) });
+      }
       if (!season) return tr('chat.noSeason', { who });
       const t = getTicketBalance(db, viewer.id, season.id).tickets;
       const counted = drawTickets(config, t);
@@ -188,21 +197,31 @@ export function handleChatCommand(
         return tr('chat.redeemBadCount', { who, max: MAX_REDEEM });
       }
       return once(db, input, 'chat.redeem', at, () => {
-        if (!season) return { outcome: 'ignored', reply: tr('chat.noSeason', { who }) };
+        const wallet =
+          getEnvironment(db) === 'demo' &&
+          getSetting<boolean>(db, 'wallet_pilot_enabled') === true &&
+          config.tickets.unifiedQp;
+        if (!season && !wallet) return { outcome: 'ignored', reply: tr('chat.noSeason', { who }) };
         try {
           // Outer handle: nested transaction = savepoint, rolled back on refusal.
-          const r = redeemTickets(db, config, {
+          const redeem = {
             eventId: `chat:${input.messageId}`,
             userId: viewer.id,
-            seasonId: season.id,
             count,
             actor: 'chat',
             at,
-          });
+          };
+          const r = wallet
+            ? redeemWalletTickets(db, config, redeem)
+            : redeemTickets(db, config, { ...redeem, seasonId: season!.id });
           if (r.status === 'duplicate') return { outcome: 'applied', reply: null };
           return {
             outcome: 'applied',
-            reply: tr('chat.redeemed', { who, count, balance: r.ticketBalance }),
+            reply: tr(wallet ? 'chat.walletRedeemed' : 'chat.redeemed', {
+              who,
+              count,
+              balance: r.ticketBalance,
+            }),
           };
         } catch (e) {
           if (!isDomainError(e)) throw e; // unexpected: nothing is recorded
