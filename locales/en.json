@@ -532,6 +532,17 @@
     }
   },
   "race": {
+    "lobby": {
+      "title": "Race enrolment",
+      "capacity": "Maximum pilots",
+      "seconds": "Enrolment duration (seconds)",
+      "open": "Open enrolment",
+      "count": "{{count}} / {{capacity}} pilots registered",
+      "remaining": "Time remaining: {{seconds}} s",
+      "simulate": "Simulate entries",
+      "close": "Close enrolment",
+      "prepare": "Prepare race with entrants"
+    },
     "title": "Quantum Race",
     "subtitle": "Escape the Solar Storm — animation of the already-decided weighted draw",
     "disclaimer": "The race is an animation of the official result, computed before it starts by the ticket-weighted draw. Ships do not really compete: restarting, pausing or replaying never changes the winner.",
