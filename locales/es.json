@@ -1,5 +1,18 @@
 {
   "walletParticipation": {
+    "title": "Gestión de participaciones",
+    "unavailable": "No se pudieron consultar las participaciones.",
+    "help": "Reserva o devuelve Tickets de la cartera permanente. Las entradas congeladas no pueden modificarse.",
+    "paused": "Participaciones pausadas",
+    "open": "Inscripciones abiertas",
+    "frozen": "Participaciones cerradas o no disponibles",
+    "resume": "Reanudar participaciones",
+    "pause": "Pausar y devolver reservas",
+    "search": "Buscar espectador",
+    "viewer": "Espectador",
+    "available": "Disponibles",
+    "reserved": "Reservados",
+    "amount": "Cantidad",
     "reserve": "Reservar",
     "release": "Devolver",
     "confirmMove": "¿{{direction}} {{count}} Tickets del usuario {{userId}} para el sorteo {{seasonId}}?",
