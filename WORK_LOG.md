@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065 demo recovery pilot
+
+- Implemented atomic cancelled-ticket wallet credits with deterministic provenance and DEMO-only guard. Recovery preview and direct/deferred legacy carry-over subtract prior wallet credits; viewer recoverable projection does likewise.
+- Added regression cases for retries, later season opening and production refusal. Tests and formatter not executed. No desktop or Twitch route invokes pilot; production migration, reservations and review remain pending.
+
 ## 2026-12-11 — ChatGPT — QR-065 legacy entitlement preview
 
 - Added read-only recovery preview for cancelled seasons, ledger reconciliation and global carry-over subtraction (including deferred transfers), exact integer conversion and rejection of over-transferred entitlements.

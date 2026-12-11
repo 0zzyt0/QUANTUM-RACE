@@ -7,6 +7,7 @@ import {
   openSeasonWithCarryOver,
   previewCancelledTicketRecovery,
   recordWalletMovement,
+  recoverCancelledTicketsToWallet,
 } from '@quantum-race/ticket-engine';
 import { memoryDb, openDecemberSeason, viewer, T0, JAN_OPEN } from '../helpers/db.js';
 
@@ -91,5 +92,47 @@ describe('QR-065 cancelled ticket migration preview', () => {
       { seasonId: source.id, userId, held: 100, transferred: 100, remaining: 0 },
     ]);
     expect(getWalletBalance(db, userId)).toBe(0);
+  });
+});
+
+describe('QR-065 demo recovery activation', () => {
+  it('credits once and prevents the legacy next-season carry from duplicating it', async () => {
+    const { db } = await memoryDb('demo');
+    const userId = viewer(db, 3).id;
+    const source = openDecemberSeason(db);
+    adjustTickets(db, {
+      eventId: 'demo-recovery-credit',
+      userId,
+      seasonId: source.id,
+      amount: 100,
+      actor: 'test',
+      reason: 'test fixture',
+      at: T0,
+    });
+    cancelSeasonKeepingTickets(db, source.id, 'test', 'test cancellation', T0 + 1);
+    expect(recoverCancelledTicketsToWallet(db, source.id, T0 + 2)).toEqual({
+      viewers: 1,
+      tickets: 100,
+    });
+    expect(recoverCancelledTicketsToWallet(db, source.id, T0 + 3)).toEqual({
+      viewers: 0,
+      tickets: 0,
+    });
+    const next = createSeason(db, {
+      name: 'January',
+      opensAt: JAN_OPEN,
+      closesAt: JAN_OPEN + 86400000,
+      drawAt: JAN_OPEN + 86400000,
+      timezone: 'Europe/Madrid',
+      actor: 'test',
+      at: T0 + 4,
+    });
+    expect(openSeasonWithCarryOver(db, next.id, 'test', JAN_OPEN).carried.tickets).toBe(0);
+    expect(getWalletBalance(db, userId)).toBe(100);
+  });
+
+  it('refuses production migration', async () => {
+    const { db } = await memoryDb();
+    expect(() => recoverCancelledTicketsToWallet(db, 1, T0)).toThrow();
   });
 });

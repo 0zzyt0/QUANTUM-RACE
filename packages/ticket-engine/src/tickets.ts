@@ -25,6 +25,7 @@ import {
 } from '@quantum-race/database';
 import { getQpBalance, recordQp } from '@quantum-race/quantum-economy';
 import { cancelSeason, getSeason, openSeason, reconcileSeasonTickets } from './seasons.js';
+import { previewCancelledTicketRecovery } from './wallet-recovery.js';
 
 export const MAX_TICKETS_PER_REQUEST = 1000;
 
@@ -721,6 +722,9 @@ export function carryOverInto(
         throw new DomainError('INTEGRITY_ERROR', 'carry-over exceeds what was owed', { userId });
       }
     }
+    const cancelledRemaining = cancelled
+      ? new Map(previewCancelledTicketRecovery(db, prev.id).map((r) => [r.userId, r.remaining]))
+      : null;
     let viewers = 0;
     let tickets = 0;
     for (const b of holders) {
@@ -733,7 +737,7 @@ export function carryOverInto(
           userId: b.userId,
         });
       }
-      const amount = owed - done;
+      const amount = cancelledRemaining ? (cancelledRemaining.get(b.userId) ?? 0) : owed - done;
       if (amount <= 0) continue;
       // First transfer keeps the historical id; a later top-up (season cancelled
       // after its surplus was carried) gets its own, still deterministic, id.
@@ -771,37 +775,13 @@ export function carryOverInto(
     // its own cutoff could not credit `prev`; its tickets move here, in full,
     // once (reference `season:<cancelled id>`, deterministic ids).
     for (const deferred of deferredFrom(t, prev.id)) {
-      const owedRows = t
-        .select({ userId: ticketBalances.userId, tickets: ticketBalances.tickets })
-        .from(ticketBalances)
-        .where(and(eq(ticketBalances.seasonId, deferred), sql`${ticketBalances.tickets} > 0`))
-        .all();
+      const owedRows = previewCancelledTicketRecovery(db, deferred);
       let dv = 0;
       let dt = 0;
-      // What already reached the skipped season from it (its surplus carried at
-      // that season's opening) is not owed twice.
-      const reachedSkipped = new Map<number, number>();
-      for (const r of t
-        .select({
-          userId: ticketTransactions.userId,
-          total: sql<number>`SUM(${ticketTransactions.amount})`,
-        })
-        .from(ticketTransactions)
-        .where(
-          and(
-            eq(ticketTransactions.seasonId, prev.id),
-            eq(ticketTransactions.source, 'carry_over'),
-            eq(ticketTransactions.reference, `season:${deferred}`),
-          ),
-        )
-        .groupBy(ticketTransactions.userId)
-        .all()) {
-        reachedSkipped.set(r.userId, r.total);
-      }
       for (const b of owedRows) {
         const eventId = `carry:${deferred}:${b.userId}:deferred`;
         if (ticketEventExists(t, [eventId])) continue; // already moved here
-        const amount = b.tickets - (reachedSkipped.get(b.userId) ?? 0);
+        const amount = b.remaining;
         if (amount <= 0) continue;
         writeTickets(t, {
           eventId,
@@ -931,6 +911,10 @@ export function recoverableTickets(db: Db, userId: number): number {
          SELECT SUM(t.amount) FROM ticket_transactions t
           WHERE t.user_id = b.user_id AND t.source = 'carry_over'
             AND t.reference = 'season:' || b.season_id
+       ), 0) + COALESCE((
+         SELECT SUM(w.amount) FROM ticket_wallet_transactions w
+          WHERE w.user_id = b.user_id AND w.source = 'cancelled_recovery'
+            AND w.reference = 'season:' || b.season_id
        ), 0) AS transferred
        FROM ticket_balances b
        JOIN giveaway_seasons s ON s.id = b.season_id
