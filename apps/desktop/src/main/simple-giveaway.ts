@@ -58,6 +58,9 @@ import {
   createSeason,
   getSeason,
   openSeasonWithCarryOver,
+  openSeason,
+  recoverCancelledTicketsToWallet,
+  recoverFinalizedSurplusToWallet,
 } from '@quantum-race/ticket-engine';
 import type { BannerInput } from '@quantum-race/overlay-server';
 import type { PublishResult } from './chatbot.js';
@@ -319,7 +322,20 @@ export function openSimpleGiveaway(db: Db, vault: SeedVault, input: OpenSimpleIn
 function openNow(db: Db, vault: SeedVault, seasonId: number, actor: string, at: number) {
   // Atomic: never an OPEN season whose commitment failed (review S4).
   db.$client.transaction(() => {
-    openSeasonWithCarryOver(db, seasonId, actor, at);
+    if (getEnvironment(db) === 'demo') {
+      // Recover historical entitlements into free wallets, not into the new
+      // draw. Existing legacy transfers are deducted by the recovery engine.
+      const histories = db.$client.prepare(
+        "SELECT id, state FROM giveaway_seasons WHERE id <> ? AND state IN ('CANCELLED', 'DRAW_FINALIZED', 'RACING', 'WINNER_REVEALED', 'PRIZE_PENDING', 'COMPLETED') ORDER BY id",
+      ).all(seasonId) as Array<{ id: number; state: string }>;
+      for (const history of histories) {
+        if (history.state === 'CANCELLED') recoverCancelledTicketsToWallet(db, history.id, at);
+        else recoverFinalizedSurplusToWallet(db, history.id, at);
+      }
+      openSeason(db, seasonId, actor, at);
+    } else {
+      openSeasonWithCarryOver(db, seasonId, actor, at);
+    }
     precommitDraw(db, vault, { seasonId, actor, at, walletPilot: getEnvironment(db) === 'demo' });
   })();
 }
