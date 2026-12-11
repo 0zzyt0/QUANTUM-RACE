@@ -320,7 +320,7 @@ function openNow(db: Db, vault: SeedVault, seasonId: number, actor: string, at: 
   // Atomic: never an OPEN season whose commitment failed (review S4).
   db.$client.transaction(() => {
     openSeasonWithCarryOver(db, seasonId, actor, at);
-    precommitDraw(db, vault, { seasonId, actor, at });
+    precommitDraw(db, vault, { seasonId, actor, at, walletPilot: getEnvironment(db) === 'demo' });
   })();
 }
 
@@ -848,7 +848,7 @@ export async function autopilotStep(deps: AutopilotDeps): Promise<AutopilotRepor
     if (view.state === 'OPEN' && view.drawId === null) {
       if (now >= view.cutoff) return { seasonId, note: 'commitment_late' };
       await deps.run((db) =>
-        precommitDraw(db, deps.vault, { seasonId: view.id, actor: SYSTEM, at: deps.now() }),
+        precommitDraw(db, deps.vault, { seasonId: view.id, actor: SYSTEM, at: deps.now(), walletPilot: view.env === 'demo' }),
       );
       continue;
     }
