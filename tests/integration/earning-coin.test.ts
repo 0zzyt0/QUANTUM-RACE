@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { auditLogs, getEarningControls, setEarningControl } from '@quantum-race/database';
 import { adjustQp, awardPresence, getQpBalance, recordQp } from '@quantum-race/quantum-economy';
-import { adjustTickets, getTicketBalance, getWalletBalance, redeemTickets } from '@quantum-race/ticket-engine';
+import {
+  adjustTickets,
+  getTicketBalance,
+  getWalletBalance,
+  redeemTickets,
+} from '@quantum-race/ticket-engine';
 import {
   coinInfo,
   demoCoinVotes,
