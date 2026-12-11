@@ -432,42 +432,89 @@ export function awardStandaloneQuizPodium(
 ) {
   assertDemo(db);
   const podium = input.results.filter((r) => r.position >= 1 && r.position <= 3);
-  if (new Set(podium.map((r) => r.position)).size !== podium.length ||
-      new Set(podium.map((r) => r.userId)).size !== podium.length ||
-      input.results.some((r) => !Number.isSafeInteger(r.position) || r.position < 1 ||
-        !Number.isSafeInteger(r.userId) || r.userId < 1 || !Number.isSafeInteger(r.score)) ||
-      input.completedAt > input.at + 300000) {
+  if (
+    new Set(podium.map((r) => r.position)).size !== podium.length ||
+    new Set(podium.map((r) => r.userId)).size !== podium.length ||
+    input.results.some(
+      (r) =>
+        !Number.isSafeInteger(r.position) ||
+        r.position < 1 ||
+        !Number.isSafeInteger(r.userId) ||
+        r.userId < 1 ||
+        !Number.isSafeInteger(r.score),
+    ) ||
+    input.completedAt > input.at + 300000
+  ) {
     throw new DomainError('INVALID_ARGUMENT', 'invalid quiz podium');
   }
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
-    const legacy = t.select({ id: quizSessions.id }).from(quizSessions)
-      .where(sql`${quizSessions.quizId} = ${input.quizId} OR ${quizSessions.eventId} = ${input.eventId}`).get();
-    const previous = t.select({ id: quizWalletRewards.id }).from(quizWalletRewards)
-      .where(sql`${quizWalletRewards.quizId} = ${input.quizId} OR ${quizWalletRewards.eventId} = ${input.eventId}`).get();
-    if (legacy || previous) return { status: 'duplicate' as const, awarded: [] as Array<{ userId: number; tickets: number }> };
+    const legacy = t
+      .select({ id: quizSessions.id })
+      .from(quizSessions)
+      .where(
+        sql`${quizSessions.quizId} = ${input.quizId} OR ${quizSessions.eventId} = ${input.eventId}`,
+      )
+      .get();
+    const previous = t
+      .select({ id: quizWalletRewards.id })
+      .from(quizWalletRewards)
+      .where(
+        sql`${quizWalletRewards.quizId} = ${input.quizId} OR ${quizWalletRewards.eventId} = ${input.eventId}`,
+      )
+      .get();
+    if (legacy || previous)
+      return {
+        status: 'duplicate' as const,
+        awarded: [] as Array<{ userId: number; tickets: number }>,
+      };
     assertEarningEnabled(t, 'tickets', input.at);
     const table = config.quiz.podiumTickets;
-    const results = [...podium].sort((a, b) => a.position - b.position).map((r) => ({
-      ...r,
-      tickets: isEarningBlocked(t, r.userId) ? 0 : r.position === 1 ? table.first : r.position === 2 ? table.second : table.third,
-    }));
-    t.insert(quizWalletRewards).values({
-      quizId: input.quizId, eventId: input.eventId, completedAt: input.completedAt,
-      rewardedAt: input.at, ruleVersion: config.version, resultsJson: JSON.stringify(results),
-    }).run();
+    const results = [...podium]
+      .sort((a, b) => a.position - b.position)
+      .map((r) => ({
+        ...r,
+        tickets: isEarningBlocked(t, r.userId)
+          ? 0
+          : r.position === 1
+            ? table.first
+            : r.position === 2
+              ? table.second
+              : table.third,
+      }));
+    t.insert(quizWalletRewards)
+      .values({
+        quizId: input.quizId,
+        eventId: input.eventId,
+        completedAt: input.completedAt,
+        rewardedAt: input.at,
+        ruleVersion: config.version,
+        resultsJson: JSON.stringify(results),
+      })
+      .run();
     for (const r of results) {
       if (r.tickets > 0) {
         const movement = awardWalletReward(t, {
-          eventId: `quiz:${input.quizId}:${r.position}`, userId: r.userId, amount: r.tickets,
-          source: 'quiz', reference: `quiz:${input.quizId}`, actor: 'system', at: input.at,
+          eventId: `quiz:${input.quizId}:${r.position}`,
+          userId: r.userId,
+          amount: r.tickets,
+          source: 'quiz',
+          reference: `quiz:${input.quizId}`,
+          actor: 'system',
+          at: input.at,
         });
         if (movement.status !== 'applied') {
-          throw new DomainError('INTEGRITY_ERROR', 'wallet reward exists without matching quiz receipt');
+          throw new DomainError(
+            'INTEGRITY_ERROR',
+            'wallet reward exists without matching quiz receipt',
+          );
         }
       }
     }
-    return { status: 'applied' as const, awarded: results.map(({ userId, tickets }) => ({ userId, tickets })) };
+    return {
+      status: 'applied' as const,
+      awarded: results.map(({ userId, tickets }) => ({ userId, tickets })),
+    };
   });
 }
 
@@ -1097,7 +1144,10 @@ export function formatProbability(tickets: number, total: number, decimals = 2):
 export function awardCommunityTickets(
   db: Db,
   config: EconomyConfig,
-  input: Omit<AdminTicketInput, 'reason' | 'seasonId'> & { reference: string; seasonId: number | null },
+  input: Omit<AdminTicketInput, 'reason' | 'seasonId'> & {
+    reference: string;
+    seasonId: number | null;
+  },
   options: { toWallet?: boolean } = {},
 ) {
   if (options.toWallet) assertDemo(db);
@@ -1124,7 +1174,11 @@ export function awardCommunityTickets(
     }
     assertOpen(t, input.seasonId, input.at);
     assertEarningEnabled(t, 'tickets', input.at);
-    const balance = writeTickets(t, { ...input, seasonId: input.seasonId, source: 'community_event' });
+    const balance = writeTickets(t, {
+      ...input,
+      seasonId: input.seasonId,
+      source: 'community_event',
+    });
     return { status: 'applied' as const, ticketBalance: balance };
   });
 }
