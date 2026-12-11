@@ -8,16 +8,20 @@ import { num } from '../lib/format';
 export function ViewerAdjustment({
   viewer,
   seasonId,
+  unified,
   onClose,
 }: {
   viewer: ViewerRow;
   seasonId: number | null;
+  unified: boolean;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const act = useAction();
   const mode = useUi((s) => s.mode);
-  const [kind, setKind] = useState<'giveaway' | 'loyalty' | 'tickets'>('giveaway');
+  const [kind, setKind] = useState<'giveaway' | 'loyalty' | 'unified' | 'tickets'>(
+    unified ? 'unified' : 'giveaway',
+  );
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -33,7 +37,9 @@ export function ViewerAdjustment({
       ? viewer.giveawayQp
       : kind === 'loyalty'
         ? viewer.loyaltyQp
-        : viewer.tickets;
+        : kind === 'unified'
+          ? viewer.giveawayQp + viewer.loyaltyQp
+          : viewer.tickets;
   const valid =
     (kind !== 'tickets' || seasonId !== null) &&
     /^-?\d+$/.test(amount) &&
@@ -91,8 +97,14 @@ export function ViewerAdjustment({
               value={kind}
               onChange={(event) => setKind(event.target.value as typeof kind)}
             >
-              <option value="giveaway">{t('viewers.col.giveawayQp')}</option>
-              <option value="loyalty">{t('viewers.col.loyaltyQp')}</option>
+              {unified ? (
+                <option value="unified">QP</option>
+              ) : (
+                <>
+                  <option value="giveaway">{t('viewers.col.giveawayQp')}</option>
+                  <option value="loyalty">{t('viewers.col.loyaltyQp')}</option>
+                </>
+              )}
               <option value="tickets" disabled={seasonId === null}>
                 {t('viewers.col.tickets')}
               </option>
