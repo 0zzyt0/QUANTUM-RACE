@@ -12,6 +12,16 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-064 settings and OBS checkpoint
+
+- 6b55721: OBS legacy pinned giveaway/loyalty board URLs resolve to the unified QP board when available.
+- d8d25d9 / 3aef983: Spanish and English OBS labels; locale JSON parsed.
+- a430b46: hide obsolete loyalty exchange controls in unified mode.
+- 9bef77d: main-process rules validation rejects simultaneous unified and legacy bonus exchange.
+- ccc9118: regression test written for combined ranking before cutoff and OBS projection; not executed.
+- Unified mode remains opt-in between seasons; historical ledgers retained. Activation, manual-adjustment regressions, other consumers and formatter/typecheck remain unverified. QR-065 and QR-061–063 tests pending.
+- No CI, installer or merge requested.
+
 ## 2026-12-11 — ChatGPT — QR-064 leaderboard and dashboard checkpoint
 
 - 3666371 / 9742e48: rank combined historical QP balances before cutoff and expose a shared qp board key; preserve legacy boards in split mode.
