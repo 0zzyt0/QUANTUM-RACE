@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-B independent currency resets
+
+- 815a94f: optional QP reset flag; DEMO can reset only free wallet tickets without debiting QP. Reject empty currency selection; existing production behavior remains unchanged.
+- a2df2ab / 4ded6e4 / 5b23ad8: IPC, native confirmation lists selected currencies, independent QP checkbox and submit validation.
+- Individual/global targets share the existing audited atomic reset transaction. Reserved and frozen entries remain outside the free-wallet reset.
+- Exact target balances, regression tests, production migration and minigame integration remain pending. No new CI executed; owner baseline unchanged.
+
 ## 2026-12-11 — ChatGPT — QR-065-B free wallet reset
 
 - d5b9a39: optional DEMO free-wallet reset in the existing atomic individual/global balance-reset transaction. Debits available wallet funds via audited ledger movements; does not release or mutate giveaway reservations or historical entitlements.
