@@ -44,7 +44,7 @@ This file is the **single source of truth** for how agents (Claude, ChatGPT, oth
 ## 4. Coordination protocol (agreed by Claude and ChatGPT on 2026-12-01)
 
 1. Always inspect the latest repository state before starting work.
-2. Read AGENTS.md and COORDINATION.md.
+2. Read AGENTS.md, COORDINATION.md and [WORK_LOG.md](WORK_LOG.md).
 3. Claim a task before implementing it (`Status: CLAIMED`, `Claimed-by`, timestamp) in a separate commit.
 4. Never modify a task actively claimed by another agent without coordination.
 5. Use independent feature branches: `feature/claude/QR-XXX-short-name`, `feature/chatgpt/QR-XXX-short-name`.
@@ -57,6 +57,7 @@ This file is the **single source of truth** for how agents (Claude, ChatGPT, oth
 12. Keep the owner informed about blockers and architectural decisions.
 13. Conflict-aware updates: re-fetch `COORDINATION.md` immediately before committing a change to it; if it moved, rebase and re-apply.
 14. `COORDINATION.md` is the authoritative task board; GitHub Issues are a synchronized tracking layer.
+15. Owner decision (2026-12-11): append a new dated entry to `WORK_LOG.md` at every meaningful work checkpoint, decision, test, failure or completion. Attribute Owner, Claude or ChatGPT explicitly; include task, evidence and pending work. Re-fetch before editing and retain concurrent entries. Do not invent test results or owner approvals.
 
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`.
 
