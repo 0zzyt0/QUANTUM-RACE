@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-E standalone quiz rewards
+
+- f7f894e / 40e6b6e / b68f5f2: additive append-only quiz wallet reward receipts, cross-namespace SQL duplicate guards, embedded runtime migration and Drizzle schema. Historical season-linked quiz rows are unchanged. Drizzle journal/snapshot metadata still pending.
+- 9ba4e7a: standalone DEMO podium reward transaction using server-configured amounts, earning controls, blacklist and permanent ticket wallet.
+- 4492f23: route finished live DEMO quiz podium to standalone wallet without an open giveaway; atomic status update and audit. Legacy and production paths remain unchanged.
+- Pending: exact duplicate receipt validation/relink, wallet movement result checks, imported result routing, native confirmation wording, metadata, history/export support, tests and CI. No production activation; owner baseline unchanged.
+
 ## 2026-12-11 — ChatGPT — QR-065-D/G race command catalogue
 
 - 06c6cfa: add raceJoin command with ES/EN defaults, silent cooldown policy and backwards-compatible alias migration preserving existing aliases, including collision fallback.
