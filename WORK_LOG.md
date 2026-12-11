@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-F committed wallet cancellation routing
+
+- f543aa4: terminal giveaways no longer display historical wallet reservations as active.
+- a80b409 / 8603f3e: opt into wallet v5 at DEMO simple-giveaway precommit, including scheduled opening and autopilot recovery. Preserve legacy default and production v4.
+- Owner reserve route refuses missing or legacy commitments; existing releases remain available before cutoff. Existing v5 lifecycle returns remaining tickets atomically on cancellation and returns surplus on finalization, retaining immutable evidence.
+- Pending: review legacy carry-over at new openings, cancellation/refund integration regression tests, UI policy projection, Twitch entry, formatting/typecheck/CI. No installer or CI run; owner baseline unchanged.
+
 ## 2026-12-11 — ChatGPT — QR-065-F participation management UI
 
 - 55dab95 / 7048b64: DEMO wallet participation panel mounted in giveaway page, searchable viewer list, available/reserved balance, selection, bounded reserve/release controls and pause/refund/resume action. Server remains authoritative at cutoff.
