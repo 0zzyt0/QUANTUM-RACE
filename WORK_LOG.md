@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-D durable finish and recovery
+
+- 0ec1e45: persist trusted finish timestamp and session provenance before payout; require durable finish evidence for settlement, preserve event-time rules, prevent cancellation after recorded finish. Recover unfinished records on database reopen: cancel interrupted playback without finish evidence, retry durable pending rewards, preserve older failed records for review.
+- 0de1e41: main-process reveal callback records finish synchronously before queued payout; invoke recovery on DEMO database reopen. Errors currently logged; persistent user-facing history and explicit retry controls remain pending.
+- No tests or CI executed. Recovery does not resume interrupted animations; production remains disabled and owner baseline unchanged.
+
 ## 2026-12-11 — ChatGPT — QR-065-D cancellation and payout status
 
 - 7c44c18 / 2159c4e / c4b0d90: persisted cancellation and payout-failure audit, sanitized status IPC, native-confirmed cancellation fenced by current database and playback session, refusal after finish/reveal.
