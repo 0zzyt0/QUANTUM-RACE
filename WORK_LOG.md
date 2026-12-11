@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065 reset preflight and accounting projection
+
+- Added explicit reset preflight for individual/global active wallet reservations before any QP or ticket debit. Fail closed; do not silently refund as part of a zero reset. Added read-only breakdown separating available, open reserved, frozen commitments, historical recovery and historical season balances (audit counters overlap, never additive).
+- Adapted Gemini projection regression for frozen vs free tickets. Tests and formatter not executed. No production activation, no cutoff change. Full wallet reset, UI projection, finalization settlement and review remain pending.
+
 ## 2026-12-11 — ChatGPT — QR-065 Gemini regression subset
 
 - Added adapted independent review regression cases for reservation debit floor, previously cancelled recovery and normalized reference retry. Three tests, not the complete submitted suite; not executed. Remaining cases require signature and policy review.

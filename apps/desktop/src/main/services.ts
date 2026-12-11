@@ -41,6 +41,7 @@ import {
   cancelSeasonKeepingTickets,
   seasonStandings,
   recoverableTickets,
+  netWalletParticipation,
   getSeason,
 } from '@quantum-race/ticket-engine';
 import { demoPilots, seedDemoFleet, simulateTick } from '@quantum-race/simulator';
@@ -403,6 +404,18 @@ export function resetViewerBalances(
             }>
           ).map((u) => u.id)
         : [input.userId];
+    // Do not partially reset QP or silently return reserved tickets into a free wallet.
+    // The operator must resolve participation explicitly before a destructive reset.
+    if (input.tickets && season) {
+      for (const id of ids) {
+        if (netWalletParticipation(db, id, season.id) > 0) {
+          throw new DomainError(
+            'INVALID_STATE_TRANSITION',
+            'release wallet reservations before resetting balances',
+          );
+        }
+      }
+    }
     const config = getActiveConfig(db, now);
     const operation = randomUUID();
     let changed = 0;

@@ -1,6 +1,6 @@
 import { DomainError, exactSum } from '@quantum-race/shared';
 import { assertDemo, type Db } from '@quantum-race/database';
-import { recordWalletMovement } from './wallet.js';
+import { getWalletBalance, recordWalletMovement } from './wallet.js';
 import { getSeason, reconcileSeasonTickets } from './seasons.js';
 
 export interface CancelledTicketEntitlement {
@@ -104,5 +104,71 @@ export function recoverCancelledTicketsToWallet(db: Db, seasonId: number, at: nu
       viewers++;
     }
     return { viewers, tickets };
+  });
+}
+
+/** Historical and recovered are audit counters, never additive to available. */
+export interface UserTicketBreakdown {
+  available: number;
+  reserved: number;
+  frozen: number;
+  recovered: number;
+  historical: number;
+}
+
+/** Read-only projection. Frozen commitments are not spendable or consumed yet. */
+export function getUserTicketBreakdown(db: Db, userId: number): UserTicketBreakdown {
+  return db.transaction(() => {
+    const available = getWalletBalance(db, userId);
+    const reservations = db.$client
+      .prepare(
+        `SELECT s.state, t.season_id AS seasonId, t.amount, b.tickets AS held
+         FROM ticket_transactions t
+         JOIN giveaway_seasons s ON s.id = t.season_id
+         LEFT JOIN ticket_balances b ON b.user_id = t.user_id AND b.season_id = t.season_id
+         WHERE t.user_id = ? AND t.source = 'wallet_participation'
+           AND s.state IN ('OPEN', 'ENTRIES_LOCKED', 'DRAW_COMMITTED')`,
+      )
+      .safeIntegers(true)
+      .all(userId) as Array<{ state: string; seasonId: bigint; amount: bigint; held: bigint | null }>;
+    const groups = new Map<bigint, { state: string; net: bigint; held: bigint | null }>();
+    for (const row of reservations) {
+      const group = groups.get(row.seasonId);
+      groups.set(row.seasonId, {
+        state: row.state,
+        held: row.held,
+        net: (group?.net ?? 0n) + row.amount,
+      });
+    }
+    let reserved = 0n;
+    let frozen = 0n;
+    for (const group of groups.values()) {
+      if (group.held === null || group.net < 0n || group.net > group.held) {
+        throw new DomainError('INTEGRITY_ERROR', 'wallet reservation exceeds season balance');
+      }
+      if (group.state === 'OPEN') reserved += group.net;
+      else frozen += group.net;
+    }
+    const recovered = db.$client
+      .prepare("SELECT amount FROM ticket_wallet_transactions WHERE user_id = ? AND source = 'cancelled_recovery'")
+      .safeIntegers(true)
+      .all(userId) as Array<{ amount: bigint }>;
+    const historical = db.$client
+      .prepare(
+        `SELECT b.tickets FROM ticket_balances b JOIN giveaway_seasons s ON s.id = b.season_id
+         WHERE b.user_id = ? AND s.state NOT IN ('DRAFT', 'OPEN')`,
+      )
+      .safeIntegers(true)
+      .all(userId) as Array<{ tickets: bigint }>;
+    if (recovered.some((row) => row.amount <= 0n) || historical.some((row) => row.tickets < 0n)) {
+      throw new DomainError('INTEGRITY_ERROR', 'invalid historical ticket balance');
+    }
+    return {
+      available,
+      reserved: exactSum([reserved], 'reserved wallet tickets'),
+      frozen: exactSum([frozen], 'frozen wallet tickets'),
+      recovered: exactSum(recovered.map((row) => row.amount), 'recovered wallet tickets'),
+      historical: exactSum(historical.map((row) => row.tickets), 'historical tickets'),
+    };
   });
 }

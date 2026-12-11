@@ -9,6 +9,8 @@ import {
   cancelSeasonKeepingTickets,
   getTicketBalance,
   getWalletBalance,
+  getUserTicketBreakdown,
+  lockEntries,
   moveWalletParticipation,
   recordWalletMovement,
   setWalletParticipationPaused,
@@ -82,5 +84,25 @@ describe('QR-065 independent security review regressions', () => {
     expect(recordWalletMovement(db, { ...movement, reference: '  ' }).status).toBe('applied');
     expect(recordWalletMovement(db, movement).status).toBe('duplicate');
     expect(getWalletBalance(db, userId)).toBe(25);
+  });
+});
+
+describe('QR-065 wallet accounting projection', () => {
+  it('distinguishes frozen commitments from available and historical tickets', async () => {
+    const { db } = await memoryDb('demo');
+    const userId = viewer(db, 104).id;
+    const season = openDecemberSeason(db);
+    const base = { userId, actor: 'test', at: T0 };
+    recordWalletMovement(db, { ...base, eventId: 'grant', amount: 100, source: 'test' });
+    moveWalletParticipation(db, {
+      ...base, eventId: 'reserve', seasonId: season.id, count: 30, direction: 'reserve',
+    });
+    expect(getUserTicketBreakdown(db, userId)).toEqual({
+      available: 70, reserved: 30, frozen: 0, recovered: 0, historical: 0,
+    });
+    lockEntries(db, season.id, 'test', season.closesAt);
+    expect(getUserTicketBreakdown(db, userId)).toEqual({
+      available: 70, reserved: 0, frozen: 30, recovered: 0, historical: 30,
+    });
   });
 });
