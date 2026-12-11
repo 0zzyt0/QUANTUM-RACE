@@ -84,6 +84,9 @@ export function Viewers() {
                 {!unified && <th className="text-right">{t('viewers.col.loyaltyQp')}</th>}
                 <th className="text-right">{t('viewers.col.tickets')}</th>
                 <th className="text-right">{t('viewers.col.recoverableTickets')}</th>
+                {mode === 'demo' && (
+                  <th className="text-right">{t('viewers.col.walletAvailable')}</th>
+                )}
                 <th>{t('viewers.adjust.title')}</th>
               </tr>
             </thead>
@@ -106,6 +109,11 @@ export function Viewers() {
                   {!unified && <td className="qr-num text-right text-warn">{num(v.loyaltyQp)}</td>}
                   <td className="qr-num text-right text-cyan">{num(v.tickets)}</td>
                   <td className="qr-num text-right text-ok">{num(v.recoverableTickets ?? 0)}</td>
+                  {mode === 'demo' && (
+                    <td className="qr-num text-right text-ok">
+                      {v.wallet ? num(v.wallet.available) : '—'}
+                    </td>
+                  )}
                   <td>
                     <button
                       type="button"
