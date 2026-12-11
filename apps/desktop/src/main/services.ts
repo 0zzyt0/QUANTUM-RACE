@@ -98,7 +98,7 @@ import type {
   StandingsDto,
   ViewerRow,
 } from '../shared/ipc.js';
-import { randomInt, randomUUID } from 'node:crypto';
+import { createHash, randomInt, randomUUID } from 'node:crypto';
 
 const ADMIN = 'owner';
 
@@ -684,18 +684,19 @@ export function walletRecoveryPreview(db: Db) {
       const pending = rows.filter((r) => r.remaining > 0);
       const tickets = pending.reduce((sum, r) => sum + BigInt(r.remaining), 0n);
       if (tickets > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('recovery total outside exact range');
-      return { ...s, viewers: pending.length, tickets: Number(tickets), blocked: false };
+      const digest = createHash('sha256').update(JSON.stringify({ id: s.id, state: s.state, rows: pending.map((r) => [r.userId, r.remaining]).sort((a, b) => a[0]! - b[0]!) })).digest('hex');
+      return { ...s, viewers: pending.length, tickets: Number(tickets), digest, blocked: false };
     } catch {
-      return { ...s, viewers: 0, tickets: 0, blocked: true };
+      return { ...s, viewers: 0, tickets: 0, digest: '', blocked: true };
     }
   });
 }
 
-export function applyWalletRecovery(db: Db, seasonId: number, expectedTickets: number, now: number) {
+export function applyWalletRecovery(db: Db, seasonId: number, expectedTickets: number, expectedDigest: string, now: number) {
   assertDemo(db);
   return db.$client.transaction(() => {
     const row = walletRecoveryPreview(db).find((s) => s.id === seasonId);
-    if (!row || row.blocked || row.tickets !== expectedTickets || row.tickets <= 0) {
+    if (!row || row.blocked || row.tickets !== expectedTickets || row.digest !== expectedDigest || row.tickets <= 0) {
       throw new DomainError('CONFLICT', 'recovery preview changed or unavailable');
     }
     const result = row.state === 'CANCELLED'
@@ -703,7 +704,7 @@ export function applyWalletRecovery(db: Db, seasonId: number, expectedTickets: n
       : recoverFinalizedSurplusToWallet(db, seasonId, now);
     if (result.tickets !== expectedTickets) throw new DomainError('INTEGRITY_ERROR', 'recovery total changed');
     writeAudit(db, { action: 'wallet.history_recovered', actor: ADMIN,
-      targetType: 'season', targetId: String(seasonId), payload: result, at: now });
+      targetType: 'season', targetId: String(seasonId), payload: { ...result, digest: expectedDigest }, at: now });
     return result;
   })();
 }
