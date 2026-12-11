@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { LEVEL_IDS, type QuizQuestion } from '@quantum-race/quiz-engine';
-import { awardQuizPodium, getTicketBalance } from '@quantum-race/ticket-engine';
+import { awardQuizPodium, getTicketBalance, getWalletBalance } from '@quantum-race/ticket-engine';
 import { getActiveConfig, saveConfig, setEarningControl, type Db } from '@quantum-race/database';
 import { QuizHub } from '@quantum-race/overlay-server';
 import {
@@ -97,7 +97,6 @@ const status = (db: Db, id: string) =>
 describe('Q1 podium reward is atomic', () => {
   it('refuses while ticket earning is paused, then awards and links in one step', async () => {
     const { db, ids } = await setup();
-    const season = openDecemberSeason(db);
     const id = finishedQuiz(db, ids);
     setEarningControl(db, 'tickets', false, 'owner', T0 + 30_000);
     expect(() => rewardQuiz(db, id, 'owner', T0 + 31_000)).toThrow(/paused/);
@@ -105,9 +104,11 @@ describe('Q1 podium reward is atomic', () => {
     setEarningControl(db, 'tickets', true, 'owner', T0 + 32_000);
     expect(rewardQuiz(db, id, 'owner', T0 + 33_000).status).toBe('applied');
     const st = status(db, id);
-    expect(st).toMatchObject({ status: 'rewarded', s: season.id });
-    expect(st.r).not.toBeNull();
-    expect(getTicketBalance(db, ids[0]!, season.id).tickets).toBe(6);
+    expect(st).toMatchObject({ status: 'rewarded', s: null, r: null });
+    expect(getWalletBalance(db, ids[0]!)).toBe(6);
+    expect(db.$client.prepare('SELECT quiz_id FROM quiz_wallet_rewards').all()).toEqual([
+      { quiz_id: `live:${id}` },
+    ]);
   });
 
   it('after a crash between award and status, links the existing award without paying twice', async () => {
