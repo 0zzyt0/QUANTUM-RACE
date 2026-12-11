@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-D cancellation and payout status
+
+- 7c44c18 / 2159c4e / c4b0d90: persisted cancellation and payout-failure audit, sanitized status IPC, native-confirmed cancellation fenced by current database and playback session, refusal after finish/reveal.
+- 38ac96f / c71e803: bilingual cancellation confirmation; retried after transient GitHub write failure.
+- 2d2d7a5: Race Director cancellation and polling status panel; bilingual status labels added in the same checkpoint.
+- No CI or tests run. Restart recovery, retry policy for failed payouts, mode-switch safety, history and chat entry remain pending; DEMO only.
+
 ## 2026-12-11 — ChatGPT — QR-065-D recreational race playback and rewards
 
 - 66a12ad / 94fa5a3 / 0307e71: bind persisted race to a trusted playback session ID; enforce running state and reward provenance; prevent seek/restart before first reveal; separate recreation ID from official draw ID.
