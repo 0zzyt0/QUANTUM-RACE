@@ -6,6 +6,7 @@ import { RaceView, type CameraMode, type Quality } from '@quantum-race/race-rend
 import { RaceHud, type HudMeta } from '@quantum-race/ui';
 import { Panel } from '../components/Panel';
 import { api, ApiError } from '../lib/api';
+import { useApi } from '../lib/useApi';
 import { useUi } from '../lib/store';
 import type { RaceSessionDto } from '../../../shared/ipc';
 
@@ -181,6 +182,11 @@ export function RaceDirector() {
     durationMs: duration, size, reward, amount: reward === 'none' ? 0 : rewardAmount,
   }));
   const pendingRecreation = !!session?.meta?.recreationId && !session.meta.revealed;
+  const recreationId = session?.meta?.recreationId;
+  const cancelRecreation = () => {
+    if (!recreationId || !sessionId) return;
+    void run(() => api<RaceSessionDto>('race.recreationCancel', { id: recreationId, sessionId }));
+  };
   const control = (action: 'play' | 'pause' | 'restart' | 'seek', at?: number) =>
     void run(() =>
       api<RaceSessionDto>('race.control', {
@@ -314,6 +320,8 @@ export function RaceDirector() {
         </div>
 
         <div className="flex flex-col gap-4">
+          {recreationId && <RecreationStatus key={recreationId} id={recreationId} />}
+          {pendingRecreation && <button type="button" className="qr-btn qr-btn-danger" disabled={busy} onClick={cancelRecreation}>{t('coin.cancel')}</button>}
           <Panel title={t('race.source.title')}>
             <button
               type="button"
@@ -467,4 +475,13 @@ export function RaceDirector() {
       </div>
     </div>
   );
+}
+
+function RecreationStatus({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const { data } = useApi<{ id: string; state: 'ready' | 'running' | 'settled' | 'cancelled'; reward: 'none' | 'qp' | 'tickets'; amount: number; settlementError: boolean }>('race.recreationStatus', { id }, { pollMs: 1000 });
+  if (!data || data.id !== id) return null;
+  return <Panel title={t('race.source.recreationTitle')}>
+    <p role="status" className={data.settlementError ? 'text-crit' : 'text-ink-dim'}>{t(data.settlementError ? 'race.source.payoutFailed' : `race.source.recreationState.${data.state}`)}</p>
+  </Panel>;
 }
