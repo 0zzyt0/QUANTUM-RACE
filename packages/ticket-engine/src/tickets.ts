@@ -15,6 +15,7 @@ import {
   ticketBalances,
   ticketTransactions,
   quizSessions,
+  quizWalletRewards,
   quizResults,
   users,
   writeAudit,
@@ -421,6 +422,50 @@ export interface QuizPodiumEntry {
   userId: number;
   position: number;
   score: number;
+}
+
+/** Independent quiz payout, sharing the historical quiz identity namespace. */
+export function awardStandaloneQuizPodium(
+  db: Db,
+  config: EconomyConfig,
+  input: Omit<QuizPodiumInput, 'seasonId'>,
+) {
+  assertDemo(db);
+  const podium = input.results.filter((r) => r.position >= 1 && r.position <= 3);
+  if (new Set(podium.map((r) => r.position)).size !== podium.length ||
+      new Set(podium.map((r) => r.userId)).size !== podium.length ||
+      input.results.some((r) => !Number.isSafeInteger(r.position) || r.position < 1 ||
+        !Number.isSafeInteger(r.userId) || r.userId < 1 || !Number.isSafeInteger(r.score)) ||
+      input.completedAt > input.at + 300000) {
+    throw new DomainError('INVALID_ARGUMENT', 'invalid quiz podium');
+  }
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    const legacy = t.select({ id: quizSessions.id }).from(quizSessions)
+      .where(sql`${quizSessions.quizId} = ${input.quizId} OR ${quizSessions.eventId} = ${input.eventId}`).get();
+    const previous = t.select({ id: quizWalletRewards.id }).from(quizWalletRewards)
+      .where(sql`${quizWalletRewards.quizId} = ${input.quizId} OR ${quizWalletRewards.eventId} = ${input.eventId}`).get();
+    if (legacy || previous) return { status: 'duplicate' as const, awarded: [] as Array<{ userId: number; tickets: number }> };
+    assertEarningEnabled(t, 'tickets', input.at);
+    const table = config.quiz.podiumTickets;
+    const results = [...podium].sort((a, b) => a.position - b.position).map((r) => ({
+      ...r,
+      tickets: isEarningBlocked(t, r.userId) ? 0 : r.position === 1 ? table.first : r.position === 2 ? table.second : table.third,
+    }));
+    t.insert(quizWalletRewards).values({
+      quizId: input.quizId, eventId: input.eventId, completedAt: input.completedAt,
+      rewardedAt: input.at, ruleVersion: config.version, resultsJson: JSON.stringify(results),
+    }).run();
+    for (const r of results) {
+      if (r.tickets > 0) {
+        awardWalletReward(t, {
+          eventId: `quiz:${input.quizId}:${r.position}`, userId: r.userId, amount: r.tickets,
+          source: 'quiz', reference: `quiz:${input.quizId}`, actor: 'system', at: input.at,
+        });
+      }
+    }
+    return { status: 'applied' as const, awarded: results.map(({ userId, tickets }) => ({ userId, tickets })) };
+  });
 }
 
 export interface QuizPodiumInput {
