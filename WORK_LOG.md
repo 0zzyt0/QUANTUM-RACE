@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065-I DEMO validation passed
+
+- CI #383 (run 48894598291, tested commit fe3c82a): all checks and Windows build succeeded, including TypeScript, lint, formatting, unit and integration tests, production build, empty database migration smoke test, Chromium OBS smoke test and dependency audit.
+- Windows artifact 16578089664 (quantum-race-windows-unsigned, 262068921 bytes) uploaded successfully; archive expires 2026-12-25 23:10 UTC.
+- This is the DEMO integration validation milestone, not production activation. Draft PR #76 remains unmerged; owner acceptance, cross-agent review, legacy database migration rehearsal and production rollout remain pending.
+
 ## 2026-12-12 — ChatGPT — QR-065-I quiz test formatting correction
 
 - CI #381 (run 48890303099): dependencies, TypeScript and ESLint passed. Prettier reported one file, quiz-persistence.test.ts; subsequent tests and Windows build skipped.
