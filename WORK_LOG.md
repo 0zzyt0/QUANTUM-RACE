@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-D recreational race playback and rewards
+
+- 66a12ad / 94fa5a3 / 0307e71: bind persisted race to a trusted playback session ID; enforce running state and reward provenance; prevent seek/restart before first reveal; separate recreation ID from official draw ID.
+- ca18a73: DEMO-only preparation handler with native confirmation, eligible follower sampling, shared hub load, session binding and queued settlement on winner reveal. Guard against replacing an unrevealed recreation. Settlement failure currently logged to console; visible recovery status and cancellation still needed.
+- ed10e10 / 2906871 / 20a1684 / c08421b: Race Director reward configuration and localized controls, with first-run seek/restart disabled; locale JSON parsing verified.
+- No production activation, no CI or automated tests executed. Review runtime mode-switch/recovery, cancellation, visible settlement status, participant controls, OBS/NOVA compatibility and format/typecheck. Owner baseline unchanged.
+
 ## 2026-12-11 — ChatGPT — QR-065-D persistent recreational race service
 
 - 48def66: added independent DEMO recreational race preparation and settlement service. Persisted unique race ID, eligible roster, uniform random winner, seed, reward currency and amount. Atomic settlement uses existing QP and wallet community reward engines, with persisted settled state and audit trail.
