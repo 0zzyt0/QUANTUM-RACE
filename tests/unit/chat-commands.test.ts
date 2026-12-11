@@ -45,7 +45,9 @@ describe('QR-012 chat command parsing', () => {
   });
 
   it('upgrades legacy aliases without stealing custom commands', () => {
-    const legacy = Object.fromEntries(Object.entries(DEFAULT_ALIASES).filter(([key]) => key !== 'raceJoin'));
+    const legacy = Object.fromEntries(
+      Object.entries(DEFAULT_ALIASES).filter(([key]) => key !== 'raceJoin'),
+    );
     const migrated = upgradeCommandAliases({ ...legacy, qp: ['carrera', 'race'] });
     expect(migrated.qp).toEqual(['carrera', 'race']);
     expect(migrated.raceJoin).toEqual(['quantumrace']);
