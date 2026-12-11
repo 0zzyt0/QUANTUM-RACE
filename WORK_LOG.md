@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-H historical recovery controls
+
+- 79506b4: DEMO historical recovery preview, per-giveaway pending entitlement totals, blocked inconsistent histories and atomic recovery with total recheck and audit.
+- 5bc5ac6 / 2cf2e83: IPC and native confirmation with DB-handle fence.
+- edafe01 / b3762da: recovery panel in Tickets tab; per-giveaway preview and confirmed action; bilingual labels added and JSON parsed.
+- Pending: bind confirmation to exact recipient entitlement digest (not just total), legacy open-season migration, unified QP policy, regression tests and CI. No production activation; owner baseline unchanged.
+
 ## 2026-12-11 — ChatGPT — QR-065-F committed wallet cancellation routing
 
 - f543aa4: terminal giveaways no longer display historical wallet reservations as active.
