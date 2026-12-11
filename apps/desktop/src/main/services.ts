@@ -685,6 +685,10 @@ export function manualWalletParticipation(db: Db, input: {
 }, now: number) {
   assertDemo(db);
   assertAdjustmentContext(db, input, false);
+  const commitment = getCommitment(db, input.seasonId);
+  if (input.direction === 'reserve' && (!commitment || committedRules(commitment.manifestJson)?.version !== '5')) {
+    throw new DomainError('INVALID_STATE_TRANSITION', 'wallet reservations require committed wallet rules');
+  }
   return moveWalletParticipation(db, {
     eventId: randomUUID(), userId: input.userId, seasonId: input.seasonId,
     count: input.count, direction: input.direction, actor: ADMIN, at: now,
