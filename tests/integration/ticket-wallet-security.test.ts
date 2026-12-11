@@ -5,6 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   adjustTickets,
+  redeemTickets,
+  redeemWalletTickets,
   awardCommunityTickets,
   awardQuizPodium,
   cancelDemoSeasonToWallet,
@@ -18,6 +20,7 @@ import {
   recordWalletMovement,
   setWalletParticipationPaused,
 } from '@quantum-race/ticket-engine';
+import { getQpBalance, recordQp } from '@quantum-race/quantum-economy';
 import { memoryDb, openDecemberSeason, viewer, T0 } from '../helpers/db.js';
 
 describe('QR-065 independent security review regressions', () => {
@@ -153,6 +156,27 @@ describe('QR-065 wallet reward routing', () => {
     awardCommunityTickets(db, config, community, { toWallet: true });
     awardCommunityTickets(db, config, community);
     expect(getWalletBalance(db, userId)).toBe(config.quiz.podiumTickets.first + 7);
+    expect(getTicketBalance(db, userId, season.id).tickets).toBe(0);
+  });
+});
+
+describe('QR-065 unified QP wallet redemption', () => {
+  it('converts QP without automatic participation and prevents legacy replay', async () => {
+    const { db, config } = await memoryDb('demo');
+    const userId = viewer(db, 107).id;
+    const season = openDecemberSeason(db);
+    const rules = { ...config, tickets: { ...config.tickets, unifiedQp: true } };
+    const rate = rules.tickets.giveawayQpPerTicket;
+    recordQp(db, {
+      eventId: 'qp-grant', userId, kind: 'giveaway', amount: rate * 10,
+      source: 'demo', ruleVersion: config.version, actor: 'test', at: T0,
+    });
+    const input = { eventId: 'wallet-redeem', userId, count: 4, actor: 'test', at: T0 };
+    expect(redeemWalletTickets(db, rules, input).status).toBe('applied');
+    expect(redeemWalletTickets(db, rules, input).status).toBe('duplicate');
+    expect(redeemTickets(db, rules, { ...input, seasonId: season.id }).status).toBe('duplicate');
+    expect(getQpBalance(db, userId).giveawayQp).toBe(rate * 6);
+    expect(getWalletBalance(db, userId)).toBe(4);
     expect(getTicketBalance(db, userId, season.id).tickets).toBe(0);
   });
 });

@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065 unified QP wallet redemption adapter
+
+- Added explicit DEMO unified-QP redemption without a season or auto-enrolment. Atomic QP debits and wallet credit; shared event keys and cross-ledger replay protection. Added regression for unchanged season balance and retries.
+- Existing callers remain on legacy routing. Tests and formatter not executed; service/IPC/Twitch/UI integration and production migration remain pending.
+
 ## 2026-12-11 — ChatGPT — QR-065 DEMO reward adapters
 
 - Added explicit DEMO-only free-wallet reward adapter and opt-in QUIZ/community engine routing; shared quiz receipt and cross-ledger community dedup protect retries. Rewards do not auto-enrol viewers. Added regression covering retries through legacy routes.

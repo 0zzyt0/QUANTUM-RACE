@@ -174,6 +174,19 @@ export function redeemTickets(db: Db, config: EconomyConfig, input: RedeemInput)
 
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
+    const walletReceipt = t.select().from(ticketWalletTransactions)
+      .where(eq(ticketWalletTransactions.eventId, `wallet:redeem:${input.eventId}`)).get();
+    if (walletReceipt) {
+      if (ticketEventExists(t, [gKey, lKey]) ||
+          walletReceipt.userId !== input.userId || walletReceipt.amount !== input.count ||
+          walletReceipt.actor !== input.actor || walletReceipt.source !== 'redeem_qp') {
+        throw new DomainError('CONFLICT', 'wallet redemption provenance mismatch');
+      }
+      return {
+        status: 'duplicate', tickets: 0, fromGiveawayQp: 0, fromLoyaltyQp: 0,
+        giveawayQpSpent: 0, loyaltyQpSpent: 0, ticketBalance: getWalletBalance(t, input.userId),
+      };
+    }
     if (ticketEventExists(t, [gKey, lKey])) {
       const bal = getTicketBalance(t, input.userId, input.seasonId);
       return {
@@ -1264,5 +1277,80 @@ export function cancelDemoSeasonToWallet(
     const season = cancelSeason(db, seasonId, actor, reason, at);
     const recovered = recoverCancelledTicketsToWallet(db, seasonId, at);
     return { season, recovered };
+  });
+}
+
+/** Convert unified QP into free wallet tickets without entering a season.
+ * Explicit DEMO adapter. Legacy split-QP bonus rules remain on the old route.
+ */
+export function redeemWalletTickets(
+  db: Db,
+  config: EconomyConfig,
+  input: Omit<RedeemInput, 'seasonId'>,
+): RedeemResult {
+  assertDemo(db);
+  if (!config.tickets.unifiedQp) {
+    throw new DomainError('INVALID_STATE_TRANSITION', 'wallet redemption requires unified QP');
+  }
+  if (!Number.isSafeInteger(input.count) || input.count < 1 ||
+      input.count > MAX_TICKETS_PER_REQUEST || !input.eventId.trim()) {
+    throw new DomainError('INVALID_ARGUMENT', 'invalid wallet redemption');
+  }
+  const gKey = `redeem:${input.eventId}:g`;
+  const lKey = `redeem:${input.eventId}:l`;
+  const eventId = `wallet:redeem:${input.eventId}`;
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    const existing = t.select().from(ticketWalletTransactions)
+      .where(eq(ticketWalletTransactions.eventId, eventId)).get();
+    const legacy = ticketEventExists(t, [gKey, lKey]);
+    if (existing && legacy) {
+      throw new DomainError('INTEGRITY_ERROR', 'redemption exists in both ticket ledgers');
+    }
+    if (existing || legacy) {
+      if (existing && (existing.userId !== input.userId || existing.amount !== input.count ||
+          existing.actor !== input.actor || existing.source !== 'redeem_qp')) {
+        throw new DomainError('CONFLICT', 'wallet redemption event reused');
+      }
+      return {
+        status: 'duplicate', tickets: 0, fromGiveawayQp: 0, fromLoyaltyQp: 0,
+        giveawayQpSpent: 0, loyaltyQpSpent: 0, ticketBalance: getWalletBalance(t, input.userId),
+      };
+    }
+    if (isEarningBlocked(t, input.userId)) {
+      throw new DomainError('EARNING_PAUSED', 'viewer is blocked');
+    }
+    assertEarningEnabled(t, 'tickets', input.at);
+    const rate = config.tickets.giveawayQpPerTicket;
+    const cost = assertExactInt(input.count * rate, 'ticket cost');
+    const qp = getQpBalance(t, input.userId);
+    if (exactSum([qp.giveawayQp, qp.loyaltyQp], 'combined QP') < cost) {
+      throw new DomainError('INSUFFICIENT_QP', 'not enough QP');
+    }
+    const gSpent = Math.min(qp.giveawayQp, cost);
+    const lSpent = cost - gSpent;
+    for (const [kind, amount, key] of [
+      ['giveaway', gSpent, gKey],
+      ['loyalty', lSpent, lKey],
+    ] as const) {
+      if (!amount) continue;
+      const debit = recordQp(t, {
+        eventId: key, userId: input.userId, kind, amount: -amount,
+        source: 'ticket_redemption', ruleVersion: config.version, actor: input.actor, at: input.at,
+      });
+      if (debit.status !== 'applied') {
+        throw new DomainError('INTEGRITY_ERROR', 'QP redemption already recorded');
+      }
+    }
+    const credit = recordWalletMovement(t, {
+      eventId, userId: input.userId, amount: input.count, source: 'redeem_qp',
+      reference: input.eventId, actor: input.actor, at: input.at,
+    });
+    return {
+      status: 'applied', tickets: input.count,
+      fromGiveawayQp: Math.floor(gSpent / rate),
+      fromLoyaltyQp: input.count - Math.floor(gSpent / rate),
+      giveawayQpSpent: gSpent, loyaltyQpSpent: lSpent, ticketBalance: credit.balance,
+    };
   });
 }
