@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065 wallet review and Gemini handoff
+
+- Reviewed ADR-0011 and the existing season carry-over implementation. Independent spendable wallet must not duplicate automatic carry-over; frozen season ledgers must remain immutable.
+- 291cd83: explicit exact-integer bound before converting recoverable ticket total from BigInt to number. Tests not executed; no claim of validated repair.
+- Owner reports Gemini is auditing independently; no changes from Gemini integrated yet. Audit snapshot previously shared: 18922c0. Formal coordination registration pending.
+- CI #329 log confirms Prettier rejected ten files; checks failed and Windows build skipped. Formatting and functional wallet/refund implementation remain open.
+
 ## 2026-12-11 — Owner / ChatGPT — QR-065 wallet projection and CI
 
 - Owner approved adding the wallet and requested continuing QR-065 to completion.
