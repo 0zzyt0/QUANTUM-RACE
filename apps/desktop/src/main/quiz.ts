@@ -1200,7 +1200,7 @@ function intentDigest(db: Db, preview: ResultsPreview, at: number): string {
   return sha256(
     JSON.stringify({
       mode: getEnvironment(db),
-      seasonId: getOpenSeason(db)?.id ?? null,
+      seasonId: getEnvironment(db) === 'demo' ? null : getOpenSeason(db)?.id ?? null,
       ruleVersion: getActiveConfig(db, at).version,
       quizId: preview.quizId,
       completedAt: preview.completedAt,
@@ -1270,6 +1270,16 @@ export function confirmQuizResults(db: Db, intent: ResultsIntent, actor: string,
     }
     if (!earningEnabledAt(t, 'tickets', at)) {
       throw new DomainError('SEASON_LOCKED', 'ticket earning is paused; import the results later');
+    }
+    if (getEnvironment(t) === 'demo') {
+      const result = awardStandaloneQuizPodium(t, getActiveConfig(t, at), {
+        quizId, eventId, completedAt: preview.completedAt, results: podium, at,
+      });
+      if (result.status === 'applied') {
+        writeAudit(t, { action: 'quiz.results_imported', actor, targetType: 'quiz',
+          targetId: preview.quizId, payload: { seasonId: null, destination: 'wallet', ...result }, at });
+      }
+      return result;
     }
     const season = getOpenSeason(t);
     if (!season) {
