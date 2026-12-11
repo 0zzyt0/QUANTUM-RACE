@@ -1780,6 +1780,7 @@
     "allButton": "Reset all viewer balances",
     "help": "Zero QP through audited transactions. Optionally reset tickets in an open, uncommitted season. Historical transactions and pending historical carry-over remain intact.",
     "includeTickets": "Include editable season tickets",
+    "wallet": "Free wallet tickets (does not change entries)",
     "reason": "Required reason",
     "qp": "QP",
     "both": "QP and tickets",
