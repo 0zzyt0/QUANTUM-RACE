@@ -431,6 +431,13 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
         userId: Number(p.userId),
         reason: String(p.reason),
       });
+    case 'balances.set':
+      return tr('confirm.balanceSet', {
+        target: Number(p.target),
+        kind: String(p.kind),
+        userId: Number(p.userId),
+        reason: String(p.reason),
+      });
     case 'wallet.adjust':
       return tr('confirm.walletAdjust', {
         amount: Number(p.amount),
@@ -1215,6 +1222,8 @@ const handlers: { [M in IpcMethod]: Handler } = {
     }
   },
   'tickets.standings': (p: { seasonId?: number }) => svc.getStandings(db(), p.seasonId),
+  'balances.set': (p: Parameters<typeof svc.setFreeBalance>[1]) =>
+    svc.setFreeBalance(db(), p, Date.now()),
   'wallet.adjust': (p: Parameters<typeof svc.manualWalletAdjust>[1]) =>
     svc.manualWalletAdjust(db(), p, Date.now()),
   'tickets.adjust': (p: { userId: number; amount: number; reason: string }) =>
@@ -1862,7 +1871,7 @@ async function exportBannerPng(variant: 'overlay' | 'poster'): Promise<{ saved: 
 
 async function dispatch(m: IpcMethod, payload: unknown): Promise<unknown> {
   const input = ipcRequests[m].parse(payload ?? {}) as Record<string, unknown>;
-  if (m === 'qp.adjust' || m === 'tickets.adjust' || m === 'wallet.adjust') {
+  if (m === 'qp.adjust' || m === 'tickets.adjust' || m === 'wallet.adjust' || m === 'balances.set') {
     const d = db();
     const context = input as unknown as Parameters<typeof svc.assertAdjustmentContext>[1];
     svc.assertAdjustmentContext(db(), context, m === 'tickets.adjust');
