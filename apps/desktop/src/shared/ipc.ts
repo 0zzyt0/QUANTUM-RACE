@@ -276,6 +276,8 @@ export const ipcRequests = {
     target: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
     reason: z.string().trim().min(3).max(500),
   }),
+  'wallet.recoveryPreview': z.object({}),
+  'wallet.recoveryApply': z.object({ seasonId: z.number().int().positive(), expectedTickets: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) }),
   'wallet.participationView': z.object({ seasonId: z.number().int().positive() }),
   'wallet.participationMove': z.object({
     mode: z.literal('demo'), userId: z.number().int().positive(), twitchUserId: z.string().regex(/^[0-9]{1,20}$/),
