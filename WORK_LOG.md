@@ -12,6 +12,17 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — Owner / ChatGPT — QR-065 wallet projection and CI
+
+- Owner approved adding the wallet and requested continuing QR-065 to completion.
+- 48cb485: read-only recoverable ticket entitlement from cancelled seasons, net of carry-over credits.
+- 8b101e0 / 4cee49c / 9570dcf: service, IPC and viewer-list integration.
+- f178c17 / 3b5c517: Spanish and English labels.
+- 2dcd4b7: regression covering two cancellations and duplicate carry-over; not yet executed.
+- 4bff87f: exclude completed draws from active viewer balances.
+- CI #324 (48746266666) and #329 (48750407347): dependency installation, typecheck and lint passed; Prettier rejected ten files; tests and installer skipped.
+- Wallet is still a projection, not an independently spendable ledger. Entry pause/refund semantics and full regression validation remain open. No installer verified.
+
 ## 2026-12-11 — Owner / ChatGPT — QR-065 first implementation
 
 - Owner approved the proposed administration interface and requested implementation.
