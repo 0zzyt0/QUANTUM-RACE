@@ -16,6 +16,7 @@ export const COMMANDS = [
   'heads',
   'tails',
   'join',
+  'raceJoin',
   // QR-056: ship hangar (cosmetic).
   'ship',
   'hangar',
@@ -35,6 +36,7 @@ export const DEFAULT_ALIASES: Readonly<Record<Command, readonly string[]>> = {
   heads: ['cara', 'heads'],
   tails: ['cruz', 'tails'],
   join: ['unirse', 'join'],
+  raceJoin: ['carrera', 'race'],
   ship: ['nave', 'ship'],
   hangar: ['hangar', 'naves'],
 };
@@ -48,7 +50,7 @@ export const PERSONAL: ReadonlySet<Command> = new Set([
   'ship',
 ]);
 /** Votes are silent: no reply, no cooldown (one vote per viewer is enforced by the round). */
-export const SILENT: ReadonlySet<Command> = new Set(['heads', 'tails', 'join']);
+export const SILENT: ReadonlySet<Command> = new Set(['heads', 'tails', 'join', 'raceJoin']);
 
 export interface ParsedCommand {
   command: Command;
@@ -106,6 +108,32 @@ export function validateCommandAliases(raw: unknown): CommandAliases {
   }
   buildAliasIndex(result);
   return result;
+}
+
+/** Upgrade persisted pre-race aliases without taking an existing custom alias. */
+export function upgradeCommandAliases(raw: unknown): CommandAliases {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return validateCommandAliases(raw);
+  const old = raw as Record<string, unknown>;
+  if (Object.hasOwn(old, 'raceJoin') || Object.keys(old).length !== COMMANDS.length - 1) {
+    return validateCommandAliases(raw);
+  }
+  const occupied = new Set<string>();
+  for (const command of COMMANDS) {
+    if (command === 'raceJoin') continue;
+    const values = old[command];
+    if (!Array.isArray(values)) throw new Error('invalid legacy aliases');
+    for (const value of values) {
+      if (typeof value !== 'string') throw new Error('invalid legacy alias');
+      occupied.add(value.trim().toLowerCase().replace(/^!/, ''));
+    }
+  }
+  const free = DEFAULT_ALIASES.raceJoin.filter((alias) => !occupied.has(alias));
+  if (free.length === 0) {
+    let n = 0;
+    while (occupied.has('quantumrace' + (n || ''))) n++;
+    free.push('quantumrace' + (n || ''));
+  }
+  return validateCommandAliases({ ...old, raceJoin: free });
 }
 
 const DEFAULT_INDEX = buildAliasIndex();
