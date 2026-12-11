@@ -491,6 +491,7 @@ export interface ViewerRow {
   giveawayQp: number;
   loyaltyQp: number;
   tickets: number;
+  recoverableTickets?: number;
 }
 
 export interface StandingsDto {
