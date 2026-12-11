@@ -345,11 +345,12 @@ export function precommitDraw(
     const switches = getEarningControls(t);
     const walletPilot =
       getEnvironment(t) === 'demo' &&
-      (input.walletPilot === true || !!db.$client
-        .prepare(
-          "SELECT 1 FROM ticket_transactions WHERE season_id = ? AND source = 'wallet_participation' LIMIT 1",
-        )
-        .get(season.id));
+      (input.walletPilot === true ||
+        !!db.$client
+          .prepare(
+            "SELECT 1 FROM ticket_transactions WHERE season_id = ? AND source = 'wallet_participation' LIMIT 1",
+          )
+          .get(season.id));
     const rules: ManifestRules = {
       version: walletPilot ? '5' : '4',
       rulesHash: season.rulesText === null ? null : sha256(season.rulesText).toString('hex'),
