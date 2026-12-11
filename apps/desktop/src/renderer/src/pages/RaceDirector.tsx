@@ -67,6 +67,8 @@ export function RaceDirector() {
   const [source, setSource] = useState<'season' | 'synthetic' | 'viewers'>('viewers');
   const [winner, setWinner] = useState<'weighted' | 'oneTicket' | 'favorite'>('weighted');
   const [busy, setBusy] = useState(false);
+  const [reward, setReward] = useState<'none' | 'qp' | 'tickets'>('none');
+  const [rewardAmount, setRewardAmount] = useState(100);
   const [noWebgl, setNoWebgl] = useState(false);
 
   // The plan is rebuilt locally from the session input (deterministic, same as OBS).
@@ -175,6 +177,10 @@ export function RaceDirector() {
       toast('ok', t('race.loaded', { n: sessionRef.current?.input?.participants.length ?? 0 }));
   };
 
+  const loadRecreation = () => void run(() => api<RaceSessionDto>('race.recreation', {
+    durationMs: duration, size, reward, amount: reward === 'none' ? 0 : rewardAmount,
+  }));
+  const pendingRecreation = !!session?.meta?.recreationId && !session.meta.revealed;
   const control = (action: 'play' | 'pause' | 'restart' | 'seek', at?: number) =>
     void run(() =>
       api<RaceSessionDto>('race.control', {
@@ -279,7 +285,7 @@ export function RaceDirector() {
                 <Play size={15} /> {t('race.play')}
               </button>
             )}
-            <button type="button" className="qr-btn" onClick={restart} disabled={!plan || busy}>
+            <button type="button" className="qr-btn" onClick={restart} disabled={!plan || busy || pendingRecreation}>
               <RotateCcw size={15} /> {t('race.restart')}
             </button>
             <button type="button" className="qr-btn" onClick={fullscreen} disabled={!plan || busy}>
@@ -293,6 +299,7 @@ export function RaceDirector() {
                 max={plan.durationMs}
                 step={100}
                 value={Math.round(now)}
+                disabled={pendingRecreation}
                 aria-label="timeline"
                 onChange={(e) => void seek(Number(e.target.value))}
               />
@@ -335,6 +342,20 @@ export function RaceDirector() {
               </select>
             </label>
 
+            {mode === 'demo' && (
+              <div className="mt-4 border-t border-cyan/25 pt-4 grid gap-2">
+                <div className="font-semibold">{t('race.source.recreationTitle')}</div>
+                <label>{t('coin.reward')}
+                  <select className="qr-input" value={reward} onChange={(e) => setReward(e.target.value as typeof reward)}>
+                    <option value="none">{t('race.source.noReward')}</option>
+                    <option value="qp">QP</option>
+                    <option value="tickets">{t('earning.tickets')}</option>
+                  </select>
+                </label>
+                {reward !== 'none' && <input className="qr-input" type="number" min={1} max={1000} value={rewardAmount} onChange={(e) => setRewardAmount(Number(e.target.value))} aria-label={t('coin.amount')} />}
+                <button type="button" className="qr-btn" disabled={busy || pendingRecreation || (reward !== 'none' && (!Number.isSafeInteger(rewardAmount) || rewardAmount < 1 || rewardAmount > 1000))} onClick={loadRecreation}>{t('race.source.recreationTitle')}</button>
+              </div>
+            )}
             {mode === 'demo' && (
               <div className="mt-4 border-t border-warn/25 pt-4">
                 <div className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-warn">
