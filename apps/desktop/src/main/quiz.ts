@@ -26,6 +26,7 @@ import {
   quizQuestionUsage,
   quizResults,
   quizSessions,
+  quizWalletRewards,
   users,
   writeAudit,
 } from '@quantum-race/database';
@@ -668,6 +669,26 @@ export function abandonQuiz(db: Db, id: string, actor: string, reason: string, a
  * An earlier reward record for `quizId`: it must be exactly this podium
  * (same event id, players, places and scores), else the data is inconsistent.
  */
+/** Standalone receipt comparison: a reused identifier must represent the same podium. */
+function existingWalletReward(
+  db: Db,
+  quizId: string,
+  eventId: string,
+  podium: Array<{ userId: number; position: number; score: number }>,
+) {
+  const receipt = db.select().from(quizWalletRewards).where(eq(quizWalletRewards.quizId, quizId)).get();
+  const byEvent = db.select().from(quizWalletRewards).where(eq(quizWalletRewards.eventId, eventId)).get();
+  if (!receipt && !byEvent) return null;
+  const signature = (rows: Array<{ userId: number; position: number; score: number }>) =>
+    rows.filter((r) => r.position >= 1 && r.position <= 3)
+      .map((r) => `${r.position}:${r.userId}:${r.score}`).sort().join();
+  if (!receipt || byEvent?.id !== receipt.id || receipt.eventId !== eventId ||
+      signature(JSON.parse(receipt.resultsJson)) !== signature(podium)) {
+    throw new DomainError('INTEGRITY_ERROR', 'this quiz was already rewarded with different results');
+  }
+  return receipt;
+}
+
 function existingReward(
   t: Db,
   quizId: string,
@@ -811,10 +832,13 @@ export function rewardQuiz(
       status = 'duplicate';
       link = prior;
     } else if (getEnvironment(t) === 'demo') {
-      const result = awardStandaloneQuizPodium(t, getActiveConfig(t, at), {
-        quizId, eventId, completedAt: quiz.session.finishedAt ?? at, results: podium, at,
-      });
-      if (result.status !== 'applied') throw new DomainError('INTEGRITY_ERROR', 'standalone podium already rewarded');
+      const existing = existingWalletReward(t, quizId, eventId, podium);
+      const result = existing
+        ? { status: 'duplicate' as const, awarded: [] as Array<{ userId: number; tickets: number }> }
+        : awardStandaloneQuizPodium(t, getActiveConfig(t, at), {
+            quizId, eventId, completedAt: quiz.session.finishedAt ?? at, results: podium, at,
+          });
+      if (!existing && result.status !== 'applied') throw new DomainError('INTEGRITY_ERROR', 'standalone podium already rewarded');
       t.update(quizLiveSessions)
         .set({ status: 'rewarded', seasonId: null, rewardSessionId: null, updatedAt: at })
         .where(and(eq(quizLiveSessions.id, id), eq(quizLiveSessions.status, 'finished'))).run();
@@ -1262,7 +1286,7 @@ export function confirmQuizResults(db: Db, intent: ResultsIntent, actor: string,
       position: r.position,
       score: r.score,
     }));
-    if (existingReward(t, quizId, eventId, podium)) {
+    if (existingReward(t, quizId, eventId, podium) || existingWalletReward(t, quizId, eventId, podium)) {
       return {
         status: 'duplicate' as const,
         awarded: [] as Array<{ userId: number; tickets: number }>,
