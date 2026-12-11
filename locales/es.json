@@ -1545,12 +1545,14 @@
     "note": "Clasificaciones de la base de datos actual (en DEMO, las de prueba). Se actualizan solas cada pocos segundos. En OBS: fuente «Clasificaciones».",
     "title": {
       "tickets": "Más tickets",
+      "qp": "Más QP",
       "giveawayQp": "Más QP de sorteo",
       "loyaltyQp": "Más QP de lealtad",
       "quiz": "Más QUIZ! ganados",
       "coin": "Más rondas de Cara o Cruz"
     },
     "hint": {
+      "qp": "Saldo total actual",
       "giveawayQp": "Saldo actual",
       "loyaltyQp": "Saldo actual",
       "quiz": "Victorias de partidas premiadas · podios",
