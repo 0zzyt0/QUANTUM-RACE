@@ -8,12 +8,15 @@ import type { EconomyConfig } from '@quantum-race/shared/config';
 export function QuantumPoints() {
   const { t } = useTranslation();
   const { data: cfg } = useApi<EconomyConfig>('config.get');
+  const unified = cfg?.tickets.unifiedQp === true;
   const { data: recent } = useApi<QpTxRow[]>('qp.recent', { limit: 60 });
 
   return (
     <div className="grid grid-cols-12 gap-5">
-      <Panel className="col-span-5" title={t('qp.separationTitle')}>
-        <p className="text-[13.5px] leading-relaxed text-ink-dim">{t('qp.separation')}</p>
+      <Panel className="col-span-5" title={unified ? 'Quantum Points (QP)' : t('qp.separationTitle')}>
+        <p className="text-[13.5px] leading-relaxed text-ink-dim">
+          {t(unified ? 'settings.unifiedQpHelp' : 'qp.separation')}
+        </p>
         {cfg && (
           <>
             <h3 className="qr-title mt-5 mb-2 text-[11px] text-ink-dim">{t('qp.rates')}</h3>
@@ -22,10 +25,11 @@ export function QuantumPoints() {
                 {(['follower', 'tier1', 'tier2', 'tier3'] as const).map((c) => (
                   <tr key={c}>
                     <td className="text-warn">
-                      {t('qp.kind.loyalty')} · {t(`viewers.category.${c}`)}
+                      {unified ? 'QP' : t('qp.kind.loyalty')} · {t(`viewers.category.${c}`)}
                     </td>
                     <td className="qr-num text-right text-warn">
-                      {cfg.presence.loyaltyQpPerMinute[c]}
+                      {cfg.presence.loyaltyQpPerMinute[c] +
+                        (unified ? cfg.presence.giveawayQpPerMinute : 0)}
                     </td>
                   </tr>
                 ))}
@@ -83,7 +87,7 @@ export function QuantumPoints() {
                       {t(`qp.source.${r.source}`, { defaultValue: r.source })}
                     </td>
                     <td className={r.kind === 'giveaway' ? 'text-ok' : 'text-warn'}>
-                      {t(`qp.kind.${r.kind}`)}
+                      {unified ? 'QP' : t(`qp.kind.${r.kind}`)}
                     </td>
                     <td className={`qr-num text-right ${r.amount < 0 ? 'text-crit' : ''}`}>
                       {r.amount > 0 ? '+' : ''}
