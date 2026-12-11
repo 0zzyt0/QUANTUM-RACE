@@ -1775,6 +1775,7 @@
     "confirm": "¿Guardar los nuevos alias de comandos de chat?",
     "chatHelp": "Comandos disponibles: {{aliases}} · QUIZ: A/B/C/D",
     "names": {
+      "raceJoin": "Inscripción Quantum Race",
       "qp": "Consultar Quantum Points",
       "tickets": "Consultar tickets",
       "redeem": "Canjear QP por tickets",
