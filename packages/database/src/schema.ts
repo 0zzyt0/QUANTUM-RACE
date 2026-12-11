@@ -258,6 +258,25 @@ export const quizSessions = sqliteTable(
   ],
 );
 
+/** Standalone quiz payout receipts; historical season-linked rewards remain intact. */
+export const quizWalletRewards = sqliteTable(
+  'quiz_wallet_rewards',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    quizId: text('quiz_id').notNull(),
+    eventId: text('event_id').notNull(),
+    completedAt: integer('completed_at').notNull(),
+    rewardedAt: integer('rewarded_at').notNull(),
+    ruleVersion: integer('rule_version').notNull(),
+    resultsJson: text('results_json').notNull(),
+  },
+  (t) => [
+    uniqueIndex('quiz_wallet_rewards_quiz_id_uq').on(t.quizId),
+    uniqueIndex('quiz_wallet_rewards_event_id_uq').on(t.eventId),
+    check('quiz_wallet_rewards_json_valid', sql`json_valid(${t.resultsJson})`),
+  ],
+);
+
 export const quizResults = sqliteTable(
   'quiz_results',
   {
