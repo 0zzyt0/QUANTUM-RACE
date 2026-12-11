@@ -99,6 +99,58 @@ export interface SimpleRecord {
 }
 
 const key = (seasonId: number) => `giveaway.simple.${seasonId}`;
+const archivedKey = (id: number) => `giveaway.archived.${id}`;
+const pausedKey = (id: number) => `giveaway.launchPaused.${id}`;
+
+export function isGiveawayArchived(db: Db, id: number): boolean {
+  return getSetting<boolean>(db, archivedKey(id)) === true;
+}
+
+export function isGiveawayLaunchPaused(db: Db, id: number): boolean {
+  return getSetting<boolean>(db, pausedKey(id)) === true;
+}
+
+/** Pause launch only: published entry deadlines and commitments remain immutable. */
+export function setGiveawayLaunchPaused(db: Db, id: number, paused: boolean, reason: string, now: number) {
+  return db.$client.transaction(() => {
+    const s = getSeason(db, id);
+    const note = checkLength('reason', reason, 3, 500);
+    if (!getSimple(db, id) || !['OPEN', 'ENTRIES_LOCKED', 'DRAW_COMMITTED'].includes(s.state)) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'giveaway cannot be paused');
+    }
+    if (isGiveawayLaunchPaused(db, id) === paused) return;
+    setSetting(db, pausedKey(id), paused, now);
+    writeAudit(db, {
+      action: paused ? 'giveaway.launch_paused' : 'giveaway.launch_resumed',
+      actor: OWNER,
+      targetType: 'season',
+      targetId: String(id),
+      payload: { reason: note },
+      at: now,
+    });
+  })();
+}
+
+/** Remove from operational views, never erase the financial or public evidence. */
+export function archiveCancelledGiveaway(db: Db, id: number, reason: string, now: number) {
+  return db.$client.transaction(() => {
+    const s = getSeason(db, id);
+    const note = checkLength('reason', reason, 3, 500);
+    if (s.state !== 'CANCELLED' || !getSimple(db, id)) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'only cancelled giveaways can be archived');
+    }
+    if (isGiveawayArchived(db, id)) return;
+    setSetting(db, archivedKey(id), true, now);
+    writeAudit(db, {
+      action: 'giveaway.archived',
+      actor: OWNER,
+      targetType: 'season',
+      targetId: String(id),
+      payload: { reason: note },
+      at: now,
+    });
+  })();
+}
 
 export function getSimple(db: Db, seasonId: number): SimpleRecord | null {
   const r = getSetting<Partial<SimpleRecord> & { v?: number }>(db, key(seasonId));
@@ -118,11 +170,12 @@ export function getSimple(db: Db, seasonId: number): SimpleRecord | null {
 
 /** Latest season opened with the simple workflow (any state), or null. */
 export function latestSimpleSeasonId(db: Db): number | null {
-  const row = db.$client
+  const rows = db.$client
     .prepare(
-      "SELECT CAST(substr(key, 17) AS INTEGER) AS id FROM application_settings WHERE key LIKE 'giveaway.simple.%' ORDER BY id DESC LIMIT 1",
+      "SELECT CAST(substr(key, 17) AS INTEGER) AS id FROM application_settings WHERE key LIKE 'giveaway.simple.%' ORDER BY id DESC",
     )
-    .get() as { id: number } | undefined;
+    .all() as Array<{ id: number }>;
+  const row = rows.find((r) => !isGiveawayArchived(db, r.id));
   return row ? row.id : null;
 }
 
@@ -883,7 +936,7 @@ function seasonsForHistory(db: Db) {
     db.$client
       .prepare('SELECT id, state FROM giveaway_seasons ORDER BY id DESC LIMIT 120')
       .all() as Array<{ id: number; state: string }>
-  ).filter((r) => r.state !== 'DRAFT' || getSimple(db, r.id) !== null);
+  ).filter((r) => !isGiveawayArchived(db, r.id) && (r.state !== 'DRAFT' || getSimple(db, r.id) !== null));
 }
 
 export function history(db: Db, now: number) {
