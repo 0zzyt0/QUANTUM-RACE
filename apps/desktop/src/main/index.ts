@@ -94,6 +94,7 @@ import {
 } from './ipc-security.js';
 import * as svc from './services.js';
 import * as recreation from './recreational-race.js';
+import * as recreationLobby from './recreation-lobby.js';
 import { OverlayRuntime } from './overlay.js';
 import { NovaRuntime } from './nova.js';
 import { TwitchRuntime } from './twitch.js';
@@ -1313,7 +1314,22 @@ const handlers: { [M in IpcMethod]: Handler } = {
     revealError,
   }),
   // ---- shared race session (QR-017): one clock for the desktop and every OBS source
-  'race.recreation': async (p: { durationMs: number; size: number; reward: 'none' | 'qp' | 'tickets'; amount: number }) => {
+  'race.lobbyInfo': () => recreationLobby.lobbyInfo(db()),
+  'race.lobbyOpen': (p: { capacity: number; seconds: number }) => recreationLobby.openLobby(db(), p.capacity, p.seconds, appNow()),
+  'race.lobbyClose': (p: { id: string; cancel: boolean }) => recreationLobby.closeLobby(db(), p.id, p.cancel, Math.trunc(appNow())),
+  'race.lobbyDemoJoin': (p: { id: string; count: number }) => {
+    const d = db();
+    assertDemo(d);
+    if (recreationLobby.lobbyInfo(d)?.id !== p.id) throw new DomainError('CONFLICT', 'lobby changed');
+    const at = Math.trunc(appNow());
+    let joined = 0;
+    for (const u of d.select().from(users).all()) {
+      if (joined >= p.count) break;
+      if (recreationLobby.joinLobby(d, u.id, at, at) === 'joined') joined++;
+    }
+    return recreationLobby.lobbyInfo(d);
+  },
+  'race.recreation': async (p: { durationMs: number; size: number; reward: 'none' | 'qp' | 'tickets'; amount: number; lobbyId?: string }) => {
     const d = db();
     assertDemo(d);
     const hub = overlay().hub;
@@ -1327,7 +1343,8 @@ const handlers: { [M in IpcMethod]: Handler } = {
       const j = randomInt(i + 1);
       [roster[i], roster[j]] = [roster[j]!, roster[i]!];
     }
-    const race = recreation.prepareRecreationalRace(d, { userIds: roster.slice(0, p.size).map((u) => u.id), reward: p.reward, amount: p.amount }, Date.now());
+    const prepare = (target: Db, ids: number[]) => recreation.prepareRecreationalRace(target, { userIds: ids, reward: p.reward, amount: p.amount }, Math.trunc(appNow()));
+    const race = p.lobbyId ? recreationLobby.consumeLobby(d, p.lobbyId, Math.trunc(appNow()), prepare) : prepare(d, roster.slice(0, p.size).map((u) => u.id));
     const winner = race.participants.find((u) => u.userId === race.winnerId)!;
     const sessionId = hub.load({ participants: race.participants.map(({ name, displayName, weight }) => ({ name, displayName, weight })), winnerName: winner.name, seed: race.seed, durationMs: p.durationMs }, { kind: 'demo', drawId: null, seasonName: null, prize: null, replay: false, recreationId: race.id });
     try {
