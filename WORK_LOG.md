@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-G wallet chat command foundation
+
+- 48108f0: reserve/release command catalogue and collision-safe alias migration for older configurations.
+- bd78d63: isolated DEMO wallet command handler, combined QP and wallet balance queries, redemption and v5 reservation/release; receipt deduplication and timestamp checks. New unavailable commands hidden from production help.
+- ES/EN response and command labels added; JSON parsed.
+- Pending: DEMO simulation IPC/UI, race lobby command routing, integration regression tests, production gate review, formatting/typecheck/CI. Real Twitch routing remains unchanged; no installer generated.
+
 ## 2026-12-11 — ChatGPT — QR-065-A standalone owner redemption
 
 - cd330eb / 2734799 / 33c9ccc: DEMO redemption projection and native-confirmed QP-to-wallet exchange, viewer identity and rule version/rate checks, atomic debit/credit and audit.
