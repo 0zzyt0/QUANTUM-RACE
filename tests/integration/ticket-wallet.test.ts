@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { getWalletBalance, recordWalletMovement } from '@quantum-race/ticket-engine';
-import { memoryDb, viewer } from '../helpers/db.js';
+import {
+  adjustTickets,
+  cancelSeasonKeepingTickets,
+  createSeason,
+  getWalletBalance,
+  openSeasonWithCarryOver,
+  previewCancelledTicketRecovery,
+  recordWalletMovement,
+} from '@quantum-race/ticket-engine';
+import { memoryDb, openDecemberSeason, viewer, T0, JAN_OPEN } from '../helpers/db.js';
 
 describe('QR-065 inactive wallet ledger', () => {
   it('credits and debits exactly once, refusing mismatched retries and overdrafts', async () => {
@@ -47,5 +55,41 @@ describe('QR-065 inactive wallet ledger', () => {
       }),
     ).toThrow('rollback');
     expect(getWalletBalance(db, userId)).toBe(Number.MAX_SAFE_INTEGER);
+  });
+});
+
+describe('QR-065 cancelled ticket migration preview', () => {
+  it('subtracts legacy carry-over without issuing any wallet credit', async () => {
+    const { db } = await memoryDb();
+    const userId = viewer(db, 2).id;
+    const source = openDecemberSeason(db);
+    adjustTickets(db, {
+      eventId: 'legacy-credit',
+      userId,
+      seasonId: source.id,
+      amount: 100,
+      actor: 'test',
+      reason: 'test fixture',
+      at: T0,
+    });
+    expect(() => previewCancelledTicketRecovery(db, source.id)).toThrow();
+    cancelSeasonKeepingTickets(db, source.id, 'test', 'test cancellation', T0 + 1);
+    expect(previewCancelledTicketRecovery(db, source.id)).toEqual([
+      { seasonId: source.id, userId, held: 100, transferred: 0, remaining: 100 },
+    ]);
+    const next = createSeason(db, {
+      name: 'January',
+      opensAt: JAN_OPEN,
+      closesAt: JAN_OPEN + 86400000,
+      drawAt: JAN_OPEN + 86400000,
+      timezone: 'Europe/Madrid',
+      actor: 'test',
+      at: T0 + 2,
+    });
+    openSeasonWithCarryOver(db, next.id, 'test', JAN_OPEN);
+    expect(previewCancelledTicketRecovery(db, source.id)).toEqual([
+      { seasonId: source.id, userId, held: 100, transferred: 100, remaining: 0 },
+    ]);
+    expect(getWalletBalance(db, userId)).toBe(0);
   });
 });

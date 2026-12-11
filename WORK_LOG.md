@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065 legacy entitlement preview
+
+- Added read-only recovery preview for cancelled seasons, ledger reconciliation and global carry-over subtraction (including deferred transfers), exact integer conversion and rejection of over-transferred entitlements.
+- Added regression test for cancellation before and after automatic carry-over; no wallet credits issued. Tests and formatter not executed.
+- Actual migration activation, provenance writes and reservation integration remain pending. Existing production behavior unchanged.
+
 ## 2026-12-11 — ChatGPT — QR-065 wallet movement engine
 
 - Added internal ledger balance and atomic movement/audit primitive, strict retry identity, overdraft and exact integer checks. Added regression tests for duplicate events, conflicts, overdrafts, overflow and rollback.
