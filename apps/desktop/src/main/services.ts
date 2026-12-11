@@ -19,6 +19,7 @@ import {
   getLatestConfig,
   normalizePresencePolicy,
   getEnvironment,
+  isEarningBlocked,
   giftSubscriptionEvents,
   quantumTransactions,
   quizResults,
@@ -1262,14 +1263,31 @@ export function demoRaceInput(
   db: Db,
   p: {
     size: number;
-    source: 'season' | 'synthetic';
+    source: 'season' | 'synthetic' | 'viewers';
     winner: 'weighted' | 'oneTicket' | 'favorite';
     seed?: number;
   },
 ): RaceStartDto {
   assertDemo(db);
-  const season = resolveSeason(db);
+  const season = p.source === 'season' ? resolveSeason(db) : null;
   let participants: RaceStartDto['input']['participants'] = [];
+  if (p.source === 'viewers') {
+    const eligible = db.select().from(users).all().filter((u) =>
+      u.anonymizedAt === null && u.isFollower && !isEarningBlocked(db, u.id),
+    );
+    if (eligible.length < 2) {
+      throw new DomainError('RACE_NOT_READY', 'at least two eligible viewers required');
+    }
+    for (let i = eligible.length - 1; i > 0; i--) {
+      const j = randomInt(i + 1);
+      [eligible[i], eligible[j]] = [eligible[j]!, eligible[i]!];
+    }
+    participants = eligible.slice(0, p.size).map((u) => ({
+      name: u.login,
+      displayName: u.displayName,
+      weight: 1,
+    }));
+  }
   if (p.source === 'season' && season) {
     participants = seasonStandings(db, season.id, getActiveConfig(db, Date.now()))
       .standings.filter((s) => s.drawTickets > 0)
@@ -1279,7 +1297,9 @@ export function demoRaceInput(
     participants = demoPilots(p.seed ?? randomInt(0, 0x7fffffff), p.size);
   }
   let winner: { name: string; weight: number };
-  if (p.winner === 'oneTicket') {
+  if (p.source === 'viewers') {
+    winner = participants[randomInt(participants.length)]!;
+  } else if (p.winner === 'oneTicket') {
     winner =
       participants.find((x) => x.weight === 1) ??
       participants.reduce((a, b) => (b.weight < a.weight ? b : a));
@@ -1313,7 +1333,7 @@ export type RaceLoadRequest =
       kind: 'demo';
       durationMs: number;
       size: number;
-      source: 'season' | 'synthetic';
+      source: 'season' | 'synthetic' | 'viewers';
       winner: 'weighted' | 'oneTicket' | 'favorite';
     };
 
