@@ -1753,5 +1753,16 @@
     "unblock": "Unblock",
     "confirmBlock": "Block earnings for {{login}}?",
     "confirmUnblock": "Restore earnings for {{login}}?"
+  },
+  "balanceReset": {
+    "title": "Start from zero",
+    "all": "All viewers",
+    "allButton": "Reset all viewer balances",
+    "help": "Zero QP through audited transactions. Optionally reset tickets in an open, uncommitted season. Historical transactions and pending historical carry-over remain intact.",
+    "includeTickets": "Include editable season tickets",
+    "reason": "Required reason",
+    "qp": "QP",
+    "both": "QP and tickets",
+    "confirm": "Reset {{currency}} for {{target}} in {{mode}}? This operation cannot be undone with this button. Reason: {{reason}}"
   }
 }

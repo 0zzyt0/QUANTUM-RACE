@@ -1182,6 +1182,18 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'tickets.standings': (p: { seasonId?: number }) => svc.getStandings(db(), p.seasonId),
   'tickets.adjust': (p: { userId: number; amount: number; reason: string }) =>
     svc.manualTicketAdjust(db(), p, Date.now()),
+  'balances.reset': async (p: Parameters<typeof svc.resetViewerBalances>[1]) => {
+    if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
+    const d = db();
+    await confirmMessage(tr('balanceReset.confirm', {
+      target: p.userId === undefined ? tr('balanceReset.all') : String(p.twitchUserId ?? p.userId),
+      mode: p.mode,
+      currency: tr(p.tickets ? 'balanceReset.both' : 'balanceReset.qp'),
+      reason: p.reason,
+    }));
+    if (current?.environment !== p.mode || db() !== d) throw new DomainError('CONFLICT', 'database changed');
+    return svc.resetViewerBalances(d, p, Date.now());
+  },
   'blacklist.get': () => ({ mode: current!.environment, rows: listBlockedViewers(db()) }),
   'blacklist.set': async (p: {
     login: string;

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Search, Pencil, Ban } from 'lucide-react';
+import { BalanceReset } from '../components/BalanceReset';
 import { ViewerAdjustment } from '../components/ViewerAdjustment';
 import { useUi } from '../lib/store';
 import { Panel, Empty } from '../components/Panel';
@@ -19,6 +20,7 @@ export function Viewers() {
     mode: typeof mode;
     seasonId: number | null;
   } | null>(null);
+  const [reset, setReset] = useState<{ viewer?: ViewerRow; mode: typeof mode } | null>(null);
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
   const { data } = useApi<{
@@ -52,6 +54,8 @@ export function Viewers() {
         </label>
       }
     >
+      <div className="mb-3"><button type="button" className="qr-btn qr-btn-danger" onClick={() => setReset({ mode })}>{t('balanceReset.allButton')}</button></div>
+      {reset?.mode === mode && <BalanceReset key={reset.viewer?.id ?? 'all'} viewer={reset.viewer} onClose={() => setReset(null)} />}
       {!data || data.mode !== mode || data.rows.length === 0 ? (
         <Empty>{t('dashboard.empty')}</Empty>
       ) : (
@@ -96,6 +100,7 @@ export function Viewers() {
                     >
                       <Pencil size={14} />
                     </button>
+                    <button type="button" className="qr-btn qr-btn-danger" onClick={() => setReset({ viewer: v, mode })}>{t('balanceReset.title')}</button>
                     <button type="button" className="qr-btn qr-btn-danger" title={t('blacklist.block')}
                       onClick={() => void act('blacklist.set', { login: v.login, twitchUserId: v.twitchUserId, mode, blocked: true })}>
                       <Ban size={14} />

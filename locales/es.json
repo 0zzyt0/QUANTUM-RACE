@@ -1753,5 +1753,16 @@
     "unblock": "Desbloquear",
     "confirmBlock": "¿Bloquear las ganancias de {{login}}?",
     "confirmUnblock": "¿Restaurar las ganancias de {{login}}?"
+  },
+  "balanceReset": {
+    "title": "Empezar de 0",
+    "all": "Todos los usuarios",
+    "allButton": "Reiniciar saldos de todos",
+    "help": "Pone a cero los QP mediante movimientos auditados. Opcionalmente reinicia tickets de una temporada abierta sin compromiso. No borra el historial ni los tickets históricos pendientes de traslado.",
+    "includeTickets": "Incluir tickets de temporada editable",
+    "reason": "Motivo obligatorio",
+    "qp": "QP",
+    "both": "QP y tickets",
+    "confirm": "¿Poner a cero {{currency}} de {{target}} en {{mode}}? Esta operación es irreversible mediante este botón. Motivo: {{reason}}"
   }
 }

@@ -28,9 +28,10 @@ import {
   verifyAuditChain,
   writeAudit,
 } from '@quantum-race/database';
-import { adjustQp, reconcileBalances } from '@quantum-race/quantum-economy';
+import { adjustQp, getQpBalance, reconcileBalances } from '@quantum-race/quantum-economy';
 import {
   adjustTickets,
+  getTicketBalance,
   cancelSeason,
   createSeason,
   formatProbability,
@@ -334,6 +335,71 @@ export function assertAdjustmentContext(
   if (tickets && (!input.seasonId || getOpenSeason(db)?.id !== input.seasonId)) {
     throw new DomainError('CONFLICT', 'Adjustment season changed');
   }
+}
+
+/** Reset balances through append-only, audited debits, never by deleting history. */
+export function resetViewerBalances(
+  db: Db,
+  input: { userId?: number; twitchUserId?: string; mode: 'demo' | 'production'; reason: string; tickets: boolean },
+  now: number,
+) {
+  if (getEnvironment(db) !== input.mode) throw new DomainError('CONFLICT', 'mode changed');
+  const reason = input.reason.trim();
+  if (reason.length < 3 || reason.length > 500) throw new DomainError('INVALID_ARGUMENT', 'reason required');
+  if (input.userId !== undefined) {
+    if (!input.twitchUserId) throw new DomainError('INVALID_ARGUMENT', 'viewer identity required');
+    assertAdjustmentContext(db, { userId: input.userId, twitchUserId: input.twitchUserId, mode: input.mode }, false);
+  }
+  return db.$client.transaction(() => {
+    const season = getOpenSeason(db);
+    if (input.tickets && db.$client.prepare(
+      "SELECT id FROM giveaway_seasons WHERE state IN ('ENTRIES_LOCKED','DRAW_COMMITTED','DRAW_FINALIZED','RACING','WINNER_REVEALED','PRIZE_PENDING') LIMIT 1",
+    ).get()) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'a draw or prize is protected');
+    }
+    if (input.tickets && season && getCommitment(db, season.id)) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'cancel the committed giveaway before resetting ticket balances');
+    }
+    // Cancelled/locked balances are historical; their carry-over is not erased.
+    if (input.tickets && !season) throw new DomainError('SEASON_NOT_OPEN', 'no editable ticket season');
+    const ids = input.userId === undefined
+      ? (db.$client.prepare('SELECT id FROM users WHERE anonymized_at IS NULL').all() as Array<{id: number}>).map((u) => u.id)
+      : [input.userId];
+    const config = getActiveConfig(db, now);
+    const operation = randomUUID();
+    let changed = 0;
+    for (const id of ids) {
+      const b = getQpBalance(db, id);
+      for (const [kind, amount] of [['giveaway', b.giveawayQp], ['loyalty', b.loyaltyQp]] as const) {
+        if (amount <= 0) continue;
+        adjustQp(db, {
+          eventId: 'reset:' + operation + ':' + id + ':' + kind,
+          userId: id, kind, amount: -amount, reason,
+          actor: ADMIN, ruleVersion: config.version, at: now,
+        });
+        changed++;
+      }
+      if (input.tickets && season) {
+        const amount = getTicketBalance(db, id, season.id).tickets;
+        if (amount > 0) {
+          adjustTickets(db, {
+            eventId: 'reset:' + operation + ':' + id + ':tickets',
+            userId: id, seasonId: season.id, amount: -amount, reason, actor: ADMIN, at: now,
+          });
+          changed++;
+        }
+      }
+    }
+    writeAudit(db, {
+      action: 'balances.reset',
+      actor: ADMIN,
+      targetType: input.userId === undefined ? 'economy' : 'user',
+      targetId: String(input.userId ?? 'all'),
+      payload: { operation, reason, tickets: input.tickets, users: ids.length, changed, seasonId: season?.id ?? null },
+      at: now,
+    });
+    return { users: ids.length, changed };
+  })();
 }
 
 export function manualQpAdjust(
