@@ -29,6 +29,11 @@
     "confirm": "Redeem {{qp}} QP for {{tickets}} tickets for viewer {{userId}}?"
   },
   "walletRecovery": {
+    "legacyTitle": "Active legacy giveaways",
+    "legacyReason": "Cancellation reason",
+    "migrateLegacy": "Cancel and recover tickets",
+    "legacyProtected": "Verified cancellation or review required",
+    "confirmLegacy": "Cancel giveaway {{name}} (#{{seasonId}}) and return outstanding tickets to wallets? Reason: {{reason}}",
     "unified": "Unified Quantum Points",
     "unifyHelp": "Combine QP without losing balances or history. No giveaway may be active.",
     "unify": "Enable permanent QP",
