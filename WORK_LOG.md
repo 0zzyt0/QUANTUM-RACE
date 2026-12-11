@@ -12,6 +12,15 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-064 UI checkpoint
+
+- Coordination protocol updated in AGENTS.md at a65dad9, following creation of WORK_LOG.md at bfa033c.
+- f952a24: Viewers shows one combined QP column when unified mode is enabled.
+- 4579ce8: QuantumPoints shows common QP labels and combined configured presence rates in unified mode. Historical ledger buckets remain intact.
+- No local typecheck, lint, formatting or regression tests executed; consolidated CI deferred per owner instruction.
+- Remaining: unified administrative adjustments, settings, dashboard, leaderboards and OBS presentation; confirm activation and legacy rule compatibility. QR-065 and QR-061–063 regression tests remain pending.
+- No merge, installer or production approval.
+
 ## 2026-12-11 — ChatGPT — QR-061–065
 
 - Verified branch `feature/chatgpt/QR-019-customization` is exactly
