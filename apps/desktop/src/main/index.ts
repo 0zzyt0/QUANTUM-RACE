@@ -518,26 +518,32 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
       // Re-review L1: the dialog names the EXACT session that will be rewarded.
       const e = quiz.rewardExpectation(db(), String(p.id), appNow());
       pendingQuizReward = e;
-      return tr(current?.environment === 'demo' ? 'quiz.confirmWalletReward' : 'quiz.confirmReward', {
-        first: e.podium[0]?.name ?? '—',
-        second: e.podium[1]?.name ?? '—',
-        third: e.podium[2]?.name ?? '—',
-        a: e.tickets.first,
-        b: e.tickets.second,
-        c: e.tickets.third,
-      });
+      return tr(
+        current?.environment === 'demo' ? 'quiz.confirmWalletReward' : 'quiz.confirmReward',
+        {
+          first: e.podium[0]?.name ?? '—',
+          second: e.podium[1]?.name ?? '—',
+          third: e.podium[2]?.name ?? '—',
+          a: e.tickets.first,
+          b: e.tickets.second,
+          c: e.tickets.third,
+        },
+      );
     }
     case 'quiz.abandon':
       return tr('quiz.confirmAbandon', { reason: String(p.reason) });
     case 'quiz.confirmResults': {
       const prev = quizResultsIntent?.preview;
-      return tr(current?.environment === 'demo' ? 'quiz.confirmWalletImport' : 'quiz.confirmImport', {
-        quizId: prev?.quizId ?? '—',
-        rows: (prev?.rows ?? [])
-          .filter((r) => r.position <= 3)
-          .map((r) => `${r.position}. ${r.username} (+${r.tickets})`)
-          .join(' · '),
-      });
+      return tr(
+        current?.environment === 'demo' ? 'quiz.confirmWalletImport' : 'quiz.confirmImport',
+        {
+          quizId: prev?.quizId ?? '—',
+          rows: (prev?.rows ?? [])
+            .filter((r) => r.position <= 3)
+            .map((r) => `${r.position}. ${r.username} (+${r.tickets})`)
+            .join(' · '),
+        },
+      );
     }
     default:
       return tr('confirm.title');
@@ -1248,7 +1254,9 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'wallet.redeem': async (p: Parameters<typeof svc.manualWalletRedeem>[1]) => {
     const d = db();
     assertDemo(d);
-    await confirmMessage(tr('walletRedeem.confirm', { userId: p.userId, tickets: p.count, qp: p.count * p.rate }));
+    await confirmMessage(
+      tr('walletRedeem.confirm', { userId: p.userId, tickets: p.count, qp: p.count * p.rate }),
+    );
     if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
     return svc.manualWalletRedeem(d, p, Date.now());
   },
@@ -1258,29 +1266,53 @@ const handlers: { [M in IpcMethod]: Handler } = {
     const d = db();
     assertDemo(d);
     const season = getSeason(d, p.seasonId);
-    await confirmMessage(tr('walletRecovery.confirmLegacy', { name: season.name, seasonId: p.seasonId, reason: p.reason }));
+    await confirmMessage(
+      tr('walletRecovery.confirmLegacy', {
+        name: season.name,
+        seasonId: p.seasonId,
+        reason: p.reason,
+      }),
+    );
     if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
     return svc.migrateUncommittedGiveaway(d, p.seasonId, p.reason, Date.now());
   },
-  'wallet.recoveryApply': async (p: { seasonId: number; expectedTickets: number; expectedDigest: string }) => {
+  'wallet.recoveryApply': async (p: {
+    seasonId: number;
+    expectedTickets: number;
+    expectedDigest: string;
+  }) => {
     const d = db();
     assertDemo(d);
-    await confirmMessage(tr('walletRecovery.confirm', { seasonId: p.seasonId, tickets: p.expectedTickets }));
+    await confirmMessage(
+      tr('walletRecovery.confirm', { seasonId: p.seasonId, tickets: p.expectedTickets }),
+    );
     if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
     return svc.applyWalletRecovery(d, p.seasonId, p.expectedTickets, p.expectedDigest, Date.now());
   },
-  'wallet.participationView': (p: { seasonId: number }) => svc.walletParticipationView(db(), p.seasonId),
+  'wallet.participationView': (p: { seasonId: number }) =>
+    svc.walletParticipationView(db(), p.seasonId),
   'wallet.participationMove': async (p: Parameters<typeof svc.manualWalletParticipation>[1]) => {
     const d = db();
     assertDemo(d);
-    await confirmMessage(tr('walletParticipation.confirmMove', { userId: p.userId, seasonId: p.seasonId, count: p.count, direction: tr('walletParticipation.' + p.direction) }));
+    await confirmMessage(
+      tr('walletParticipation.confirmMove', {
+        userId: p.userId,
+        seasonId: p.seasonId,
+        count: p.count,
+        direction: tr('walletParticipation.' + p.direction),
+      }),
+    );
     if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
     return svc.manualWalletParticipation(d, p, Date.now());
   },
   'wallet.participationControl': async (p: { seasonId: number; paused: boolean }) => {
     const d = db();
     assertDemo(d);
-    await confirmMessage(tr(p.paused ? 'walletParticipation.confirmPause' : 'walletParticipation.confirmResume', { seasonId: p.seasonId }));
+    await confirmMessage(
+      tr(p.paused ? 'walletParticipation.confirmPause' : 'walletParticipation.confirmResume', {
+        seasonId: p.seasonId,
+      }),
+    );
     if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
     return svc.controlWalletParticipation(d, p.seasonId, p.paused, Date.now());
   },
@@ -1326,23 +1358,48 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'commands.demoViewers': () => {
     const d = db();
     assertDemo(d);
-    return d.select().from(users).all().filter((u) => u.anonymizedAt === null)
+    return d
+      .select()
+      .from(users)
+      .all()
+      .filter((u) => u.anonymizedAt === null)
       .map((u) => ({ userId: u.id, twitchUserId: u.twitchUserId, login: u.login }));
   },
   'commands.demoSend': (p: { userId: number; twitchUserId: string; message: string }) => {
     const d = db();
     assertDemo(d);
-    const viewer = d.select().from(users).all().find((u) => u.id === p.userId && u.twitchUserId === p.twitchUserId && u.anonymizedAt === null);
+    const viewer = d
+      .select()
+      .from(users)
+      .all()
+      .find(
+        (u) => u.id === p.userId && u.twitchUserId === p.twitchUserId && u.anonymizedAt === null,
+      );
     if (!viewer) throw new DomainError('CONFLICT', 'viewer changed');
     const command = parseCommand(p.message, buildAliasIndex(commandAliases()));
-    if (!command || !['qp', 'tickets', 'redeem', 'reserve', 'release', 'raceJoin'].includes(command.command)) {
+    if (
+      !command ||
+      !['qp', 'tickets', 'redeem', 'reserve', 'release', 'raceJoin'].includes(command.command)
+    ) {
       return { reply: tr('walletChat.unsupported') };
     }
     const at = Date.now();
-    const reply = handleWalletDemoChat(d, {
-      messageId: 'demo:' + randomUUID(), chatter: { twitchUserId: viewer.twitchUserId, login: viewer.login, displayName: viewer.displayName },
-      command, sentAt: at, at, appAt: Math.trunc(appNow()),
-    }, tr);
+    const reply = handleWalletDemoChat(
+      d,
+      {
+        messageId: 'demo:' + randomUUID(),
+        chatter: {
+          twitchUserId: viewer.twitchUserId,
+          login: viewer.login,
+          displayName: viewer.displayName,
+        },
+        command,
+        sentAt: at,
+        at,
+        appAt: Math.trunc(appNow()),
+      },
+      tr,
+    );
     return { reply };
   },
   'commands.save': async (p: { aliases: unknown; mode: DataEnvironment }) => {
@@ -1386,12 +1443,15 @@ const handlers: { [M in IpcMethod]: Handler } = {
   }),
   // ---- shared race session (QR-017): one clock for the desktop and every OBS source
   'race.lobbyInfo': () => recreationLobby.lobbyInfo(db()),
-  'race.lobbyOpen': (p: { capacity: number; seconds: number }) => recreationLobby.openLobby(db(), p.capacity, p.seconds, appNow()),
-  'race.lobbyClose': (p: { id: string; cancel: boolean }) => recreationLobby.closeLobby(db(), p.id, p.cancel, Math.trunc(appNow())),
+  'race.lobbyOpen': (p: { capacity: number; seconds: number }) =>
+    recreationLobby.openLobby(db(), p.capacity, p.seconds, appNow()),
+  'race.lobbyClose': (p: { id: string; cancel: boolean }) =>
+    recreationLobby.closeLobby(db(), p.id, p.cancel, Math.trunc(appNow())),
   'race.lobbyDemoJoin': (p: { id: string; count: number }) => {
     const d = db();
     assertDemo(d);
-    if (recreationLobby.lobbyInfo(d)?.id !== p.id) throw new DomainError('CONFLICT', 'lobby changed');
+    if (recreationLobby.lobbyInfo(d)?.id !== p.id)
+      throw new DomainError('CONFLICT', 'lobby changed');
     const at = Math.trunc(appNow());
     let joined = 0;
     for (const u of d.select().from(users).all()) {
@@ -1400,21 +1460,38 @@ const handlers: { [M in IpcMethod]: Handler } = {
     }
     return recreationLobby.lobbyInfo(d);
   },
-  'race.recreation': async (p: { durationMs: number; size: number; reward: 'none' | 'qp' | 'tickets'; amount: number; lobbyId?: string }) => {
+  'race.recreation': async (p: {
+    durationMs: number;
+    size: number;
+    reward: 'none' | 'qp' | 'tickets';
+    amount: number;
+    lobbyId?: string;
+  }) => {
     const d = db();
     assertDemo(d);
     const hub = overlay().hub;
     if (hub.current?.meta.recreationId && !hub.current.meta.revealed) {
       throw new DomainError('CONFLICT', 'recreational race already pending');
     }
-    await confirmMessage(tr('race.source.recreationConfirm', { amount: p.amount, reward: p.reward }));
+    await confirmMessage(
+      tr('race.source.recreationConfirm', { amount: p.amount, reward: p.reward }),
+    );
     if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
-    const roster = d.select().from(users).all().filter((u) => u.anonymizedAt === null && u.isFollower && !isEarningBlocked(d, u.id));
+    const roster = d
+      .select()
+      .from(users)
+      .all()
+      .filter((u) => u.anonymizedAt === null && u.isFollower && !isEarningBlocked(d, u.id));
     for (let i = roster.length - 1; i > 0; i--) {
       const j = randomInt(i + 1);
       [roster[i], roster[j]] = [roster[j]!, roster[i]!];
     }
-    const prepare = (target: Db, ids: number[]) => recreation.prepareRecreationalRace(target, { userIds: ids, reward: p.reward, amount: p.amount }, Math.trunc(appNow()));
+    const prepare = (target: Db, ids: number[]) =>
+      recreation.prepareRecreationalRace(
+        target,
+        { userIds: ids, reward: p.reward, amount: p.amount },
+        Math.trunc(appNow()),
+      );
     let loaded = false;
     try {
       // The lobby, prepared race and session binding commit together. A failed
@@ -1422,18 +1499,36 @@ const handlers: { [M in IpcMethod]: Handler } = {
       d.$client.transaction(() => {
         const race = p.lobbyId
           ? recreationLobby.consumeLobby(d, p.lobbyId, Math.trunc(appNow()), prepare)
-          : prepare(d, roster.slice(0, p.size).map((u) => u.id));
+          : prepare(
+              d,
+              roster.slice(0, p.size).map((u) => u.id),
+            );
         const winner = race.participants.find((u) => u.userId === race.winnerId)!;
         const sessionId = hub.load(
-          { participants: race.participants.map(({ name, displayName, weight }) => ({ name, displayName, weight })),
-            winnerName: winner.name, seed: race.seed, durationMs: p.durationMs },
-          { kind: 'demo', drawId: null, seasonName: null, prize: null, replay: false, recreationId: race.id },
+          {
+            participants: race.participants.map(({ name, displayName, weight }) => ({
+              name,
+              displayName,
+              weight,
+            })),
+            winnerName: winner.name,
+            seed: race.seed,
+            durationMs: p.durationMs,
+          },
+          {
+            kind: 'demo',
+            drawId: null,
+            seasonName: null,
+            prize: null,
+            replay: false,
+            recreationId: race.id,
+          },
         );
         loaded = true;
         recreation.bindRecreationalRace(d, race.id, sessionId, Date.now());
       })();
     } catch (error) {
-      if (loaded || hub.current?.meta.recreationId && !hub.current.meta.revealed) hub.unload();
+      if (loaded || (hub.current?.meta.recreationId && !hub.current.meta.revealed)) hub.unload();
       throw error;
     }
     return hub.trustedSnapshot();
@@ -1494,7 +1589,13 @@ const handlers: { [M in IpcMethod]: Handler } = {
     const hub = overlay().hub;
     const verify = () => {
       const s = hub.current;
-      if (db() !== d || !s || s.id !== p.sessionId || s.meta.recreationId !== p.id || s.meta.revealed) {
+      if (
+        db() !== d ||
+        !s ||
+        s.id !== p.sessionId ||
+        s.meta.recreationId !== p.id ||
+        s.meta.revealed
+      ) {
         throw new DomainError('CONFLICT', 'race changed or winner revealed');
       }
     };
@@ -2041,7 +2142,12 @@ async function exportBannerPng(variant: 'overlay' | 'poster'): Promise<{ saved: 
 
 async function dispatch(m: IpcMethod, payload: unknown): Promise<unknown> {
   const input = ipcRequests[m].parse(payload ?? {}) as Record<string, unknown>;
-  if (m === 'qp.adjust' || m === 'tickets.adjust' || m === 'wallet.adjust' || m === 'balances.set') {
+  if (
+    m === 'qp.adjust' ||
+    m === 'tickets.adjust' ||
+    m === 'wallet.adjust' ||
+    m === 'balances.set'
+  ) {
     const d = db();
     const context = input as unknown as Parameters<typeof svc.assertAdjustmentContext>[1];
     svc.assertAdjustmentContext(db(), context, m === 'tickets.adjust');
@@ -2222,20 +2328,27 @@ app.whenReady().then(async () => {
       const dbAt = current;
       if (!dbAt || dbAt.environment !== 'demo') return;
       try {
-        recreation.recordRecreationalFinish(dbAt.db, id, e.sessionId, Math.trunc(e.event.releasedAt));
+        recreation.recordRecreationalFinish(
+          dbAt.db,
+          id,
+          e.sessionId,
+          Math.trunc(e.event.releasedAt),
+        );
       } catch (error) {
         console.error('Recreational finish persistence failed', error);
         return;
       }
-      void queue.run(() => {
-        if (current !== dbAt) return;
-        try {
-          recreation.settleRecreationalRace(dbAt.db, id, e.sessionId, Date.now());
-        } catch (error) {
-          recreation.markRecreationalSettlementFailure(dbAt.db, id, e.sessionId, Date.now());
-          throw error;
-        }
-      }).catch((error: unknown) => console.error('Recreational reward settlement failed', error));
+      void queue
+        .run(() => {
+          if (current !== dbAt) return;
+          try {
+            recreation.settleRecreationalRace(dbAt.db, id, e.sessionId, Date.now());
+          } catch (error) {
+            recreation.markRecreationalSettlementFailure(dbAt.db, id, e.sessionId, Date.now());
+            throw error;
+          }
+        })
+        .catch((error: unknown) => console.error('Recreational reward settlement failed', error));
       return;
     }
     if (e.event.type !== 'winner_revealed' || e.meta.kind === 'demo' || !e.meta.drawId) return;
