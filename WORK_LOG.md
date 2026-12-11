@@ -12,6 +12,16 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — Owner — QR-065 permanent economy and independent games
+
+- Owner explicitly removes seasons as a prerequisite for earning, redemption, administration and minigames. QP and Tickets are permanent balances, independent of any monthly giveaway.
+- Owner requires administrative QP and Ticket manipulation at any time, including when no giveaway is open. No automatic monthly balance reset.
+- Cara o Cruz, Quantum Race and Star Citizen QUIZ! must be independently launchable without an active monthly giveaway.
+- Implementation interpretation: retain historical season IDs internally as giveaway event identifiers until a safe migration; do not rewrite immutable commitments or historical ledgers. Free balances and game rewards must not depend on these IDs. Standalone race sessions must not finalize or consume an official giveaway; official draw reservations retain their cutoff and integrity protections.
+- This supersedes conflicting season-bound economy requirements for future activation. Version the new rules, migrate outstanding entitlements exactly once, and preserve legacy published commitments. Production activation remains gated by tests and review.
+- Isolated integration branch created from CI #355 baseline 37223d4. d20fc3c exposes DEMO wallet breakdown in viewer service; ad48a98 claims QR-065 in coordination board. IPC/UI integration pending.
+- No functional implementation of this new owner decision or CI performed in this checkpoint.
+
 ## 2026-12-11 — ChatGPT — CI #353 formatting repair
 
 - CI 48770402531 (fd6c787): TypeScript and ESLint passed; Prettier rejected only oauth.test.ts. Tests and Windows build skipped.
