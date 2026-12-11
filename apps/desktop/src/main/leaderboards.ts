@@ -95,7 +95,7 @@ function qpBoard(
   const col =
     column === 'unified'
       ? sql<number>`(${quantumBalances.giveawayQp} + ${quantumBalances.loyaltyQp})`
-      : quantumBalances[column];
+      : sql<number>`${quantumBalances[column]}`;
   const cut = db
     .select({ value: col })
     .from(quantumBalances)
