@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-I lint regression correction
+
+- CI #379 (run 48890013130): dependencies and TypeScript passed; ESLint failed due to unused round variable in coin-overlay.test.ts:197. Remaining checks skipped.
+- a84c53c: remove unused variable without changing the production-mode payout-failure regression.
+- Pending: confirm lint, formatting, migration 0024 and integration tests on the next CI. No installer or production activation; PR #76 remains unmerged.
+
 ## 2026-12-11 — ChatGPT — QR-065-I integration regression corrections
 
 - CI #375 (run 48860699832): TypeScript, ESLint, Prettier and unit tests passed; 287 unit tests passed, one skipped; integration 330 passed, six failed.
