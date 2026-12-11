@@ -29,6 +29,11 @@
     "confirm": "¿Canjear {{qp}} QP por {{tickets}} Tickets para el usuario {{userId}}?"
   },
   "walletRecovery": {
+    "legacyTitle": "Sorteos antiguos activos",
+    "legacyReason": "Motivo de cancelación",
+    "migrateLegacy": "Cancelar y recuperar Tickets",
+    "legacyProtected": "Requiere cancelación verificable o revisión",
+    "confirmLegacy": "¿Cancelar el sorteo {{name}} (#{{seasonId}}) y devolver los Tickets pendientes a sus carteras? Motivo: {{reason}}",
     "unified": "Quantum Points unificados",
     "unifyHelp": "Unifica los QP sin perder saldo ni historial. No debe haber un sorteo activo.",
     "unify": "Activar QP permanentes",
