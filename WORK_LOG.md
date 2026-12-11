@@ -12,6 +12,15 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-I integration regression corrections
+
+- CI #375 (run 48860699832): TypeScript, ESLint, Prettier and unit tests passed; 287 unit tests passed, one skipped; integration 330 passed, six failed.
+- 6764ce8 / 78d58f6 / 9479ada: migration 0024 replaces the live quiz coherence trigger to accept an exact standalone DEMO wallet receipt while retaining legacy linkage and terminal-state guards.
+- 531f574 / 98ff0c3: standalone quiz tests now require wallet credits without an open giveaway and a matching reward receipt.
+- 7cb7dfa: retain legacy coin payout-failure regression in production-mode fixture.
+- 51e6649: postponed giveaway must have zero automatic entries and four recovered wallet tickets.
+- Pending: verify migration and all tests in CI, correct any new failures, review production activation and installer. Draft PR #76 remains unmerged.
+
 ## 2026-12-11 — ChatGPT — QR-065-I formatting corrections
 
 - CI #361 (run 48856286348): dependencies, TypeScript and ESLint passed. Prettier reported 23 files; subsequent tests and Windows build skipped.
