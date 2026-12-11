@@ -1380,6 +1380,14 @@ const handlers: { [M in IpcMethod]: Handler } = {
     return hub.trustedSnapshot();
   },
   'race.recreationStatus': (p: { id: string }) => recreation.recreationalStatus(db(), p.id),
+  'race.recreationHistory': (p: { limit: number }) => recreation.recreationalHistory(db(), p.limit),
+  'race.recreationRetry': async (p: { id: string }) => {
+    const d = db();
+    assertDemo(d);
+    await confirmMessage(tr('race.source.retryConfirm'));
+    if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
+    return recreation.retryRecreationalReward(d, p.id, Date.now());
+  },
   'race.recreationCancel': async (p: { id: string; sessionId: string }) => {
     const d = db();
     assertDemo(d);
