@@ -1236,6 +1236,21 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'tickets.standings': (p: { seasonId?: number }) => svc.getStandings(db(), p.seasonId),
   'balances.set': (p: Parameters<typeof svc.setFreeBalance>[1]) =>
     svc.setFreeBalance(db(), p, Date.now()),
+  'wallet.participationView': (p: { seasonId: number }) => svc.walletParticipationView(db(), p.seasonId),
+  'wallet.participationMove': async (p: Parameters<typeof svc.manualWalletParticipation>[1]) => {
+    const d = db();
+    assertDemo(d);
+    await confirmMessage(tr('walletParticipation.confirmMove', { userId: p.userId, seasonId: p.seasonId, count: p.count, direction: tr('walletParticipation.' + p.direction) }));
+    if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
+    return svc.manualWalletParticipation(d, p, Date.now());
+  },
+  'wallet.participationControl': async (p: { seasonId: number; paused: boolean }) => {
+    const d = db();
+    assertDemo(d);
+    await confirmMessage(tr(p.paused ? 'walletParticipation.confirmPause' : 'walletParticipation.confirmResume', { seasonId: p.seasonId }));
+    if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
+    return svc.controlWalletParticipation(d, p.seasonId, p.paused, Date.now());
+  },
   'wallet.adjust': (p: Parameters<typeof svc.manualWalletAdjust>[1]) =>
     svc.manualWalletAdjust(db(), p, Date.now()),
   'tickets.adjust': (p: { userId: number; amount: number; reason: string }) =>
