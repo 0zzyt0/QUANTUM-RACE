@@ -30,7 +30,7 @@ import {
 import { getQpBalance, recordQp } from '@quantum-race/quantum-economy';
 import { cancelSeason, getSeason, openSeason, reconcileSeasonTickets } from './seasons.js';
 import { previewCancelledTicketRecovery, previewFinalizedTicketSettlement, recoverCancelledTicketsToWallet } from './wallet-recovery.js';
-import { getWalletBalance, recordWalletMovement } from './wallet.js';
+import { awardWalletReward, getWalletBalance, recordWalletMovement } from './wallet.js';
 
 export const MAX_TICKETS_PER_REQUEST = 1000;
 
@@ -405,7 +405,13 @@ export interface QuizPodiumInput {
  * the server's own config — never from the client payload. A quiz session can be
  * rewarded exactly once (unique quizId and eventId).
  */
-export function awardQuizPodium(db: Db, config: EconomyConfig, input: QuizPodiumInput) {
+export function awardQuizPodium(
+  db: Db,
+  config: EconomyConfig,
+  input: QuizPodiumInput,
+  options: { toWallet?: boolean } = {},
+) {
+  if (options.toWallet) assertDemo(db);
   const podium = input.results.filter((r) => r.position >= 1 && r.position <= 3);
   const positions = new Set(podium.map((r) => r.position));
   const usersSeen = new Set(podium.map((r) => r.userId));
@@ -470,7 +476,17 @@ export function awardQuizPodium(db: Db, config: EconomyConfig, input: QuizPodium
           ticketsAwarded: tickets,
         })
         .run();
-      if (tickets > 0) {
+      if (tickets > 0 && options.toWallet) {
+        awardWalletReward(t, {
+          eventId: `quiz:${input.quizId}:${r.position}`,
+          userId: r.userId,
+          amount: tickets,
+          source: 'quiz',
+          reference: `quiz:${input.quizId}`,
+          actor: 'system',
+          at: input.at,
+        });
+      } else if (tickets > 0) {
         writeTickets(t, {
           eventId: `quiz:${input.quizId}:${r.position}`,
           userId: r.userId,
@@ -994,13 +1010,24 @@ export function awardCommunityTickets(
   db: Db,
   config: EconomyConfig,
   input: Omit<AdminTicketInput, 'reason'> & { reference: string },
+  options: { toWallet?: boolean } = {},
 ) {
+  if (options.toWallet) assertDemo(db);
   if (!Number.isSafeInteger(input.amount) || input.amount < 1 || input.amount > 1000) {
     throw new DomainError('INVALID_ARGUMENT', 'invalid community ticket reward');
   }
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
-    if (ticketEventExists(t, [input.eventId])) return { status: 'duplicate' as const };
+    const walletEvent = t.select().from(ticketWalletTransactions)
+      .where(eq(ticketWalletTransactions.eventId, `wallet:reward:${input.eventId}`)).get();
+    if (ticketEventExists(t, [input.eventId])) {
+      if (walletEvent) throw new DomainError('INTEGRITY_ERROR', 'reward exists in both ledgers');
+      return { status: 'duplicate' as const };
+    }
+    if (options.toWallet || walletEvent) {
+      const result = awardWalletReward(t, { ...input, source: 'community_event' });
+      return { status: result.status, ticketBalance: result.balance };
+    }
     assertOpen(t, input.seasonId, input.at);
     assertEarningEnabled(t, 'tickets', input.at);
     const balance = writeTickets(t, { ...input, source: 'community_event' });

@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065 DEMO reward adapters
+
+- Added explicit DEMO-only free-wallet reward adapter and opt-in QUIZ/community engine routing; shared quiz receipt and cross-ledger community dedup protect retries. Rewards do not auto-enrol viewers. Added regression covering retries through legacy routes.
+- Existing callers retain legacy behavior until explicitly wired. QP redemption, actual UI/IPC/Twitch routing, migration and production activation pending. Tests and formatter not executed.
+
 ## 2026-12-11 — ChatGPT — QR-065 committed DEMO wallet lifecycle
 
 - Bound wallet pilot policy in new DEMO manifest rules v5 before cutoff. Finalization now reads committed policy rather than mutable participation history. Official cancellation reveals seed and credits remaining entitlement atomically under v5; old manifests retain legacy policy. Suppressed automatic legacy surplus carry for v5 predecessors. Added official cancellation regression.

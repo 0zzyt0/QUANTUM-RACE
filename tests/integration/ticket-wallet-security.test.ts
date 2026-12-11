@@ -5,6 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   adjustTickets,
+  awardCommunityTickets,
+  awardQuizPodium,
   cancelDemoSeasonToWallet,
   cancelSeasonKeepingTickets,
   getTicketBalance,
@@ -134,5 +136,23 @@ describe('QR-065 final settlement boundary', () => {
     expect(cancelDemoSeasonToWallet(db, season.id, 'test', 'late cancellation', season.closesAt + 1).recovered.tickets).toBe(30);
     expect(getTicketBalance(db, userId, season.id).tickets).toBe(30);
     expect(getWalletBalance(db, userId)).toBe(100);
+  });
+});
+
+describe('QR-065 wallet reward routing', () => {
+  it('credits quiz and community rewards without reserving them', async () => {
+    const { db, config } = await memoryDb('demo');
+    const userId = viewer(db, 106).id;
+    const season = openDecemberSeason(db);
+    const quiz = { eventId: 'quiz-wallet', quizId: 'quiz-wallet', seasonId: season.id,
+      completedAt: T0, results: [{ userId, position: 1, score: 1 }], at: T0 };
+    awardQuizPodium(db, config, quiz, { toWallet: true });
+    awardQuizPodium(db, config, quiz);
+    const community = { eventId: 'community-wallet', userId, seasonId: season.id,
+      amount: 7, reference: 'test', actor: 'test', at: T0 };
+    awardCommunityTickets(db, config, community, { toWallet: true });
+    awardCommunityTickets(db, config, community);
+    expect(getWalletBalance(db, userId)).toBe(config.quiz.podiumTickets.first + 7);
+    expect(getTicketBalance(db, userId, season.id).tickets).toBe(0);
   });
 });
