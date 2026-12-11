@@ -553,6 +553,7 @@
       "recreationTitle": "Preparar carrera recreativa",
       "noReward": "Sin recompensa",
       "recreationConfirm": "Preparar carrera DEMO con premio {{amount}} ({{reward}}) al ganador.",
+      "recreationCancelConfirm": "¿Cancelar la carrera recreativa sin entregar recompensa?",
       "fromSynthetic": "Flota inventada",
       "winner": "Ganador de la vista previa",
       "wWeighted": "Al azar según tickets",
