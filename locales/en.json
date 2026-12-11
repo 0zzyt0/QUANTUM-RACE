@@ -1,5 +1,18 @@
 {
   "walletChat": {
+    "simulator": "Twitch chat simulator",
+    "simulatorHelp": "Test commands with DEMO viewers. Movements affect only the test database.",
+    "selectViewer": "Select viewer",
+    "message": "Chat message",
+    "send": "Send",
+    "clear": "Clear console",
+    "silent": "No reply",
+    "unsupported": "Command unavailable in this simulator.",
+    "race_joined": "{{who}} joined Quantum Race.",
+    "race_duplicate": "{{who}} already joined.",
+    "race_closed": "{{who}} entries closed.",
+    "race_ineligible": "{{who}} not eligible.",
+    "race_full": "{{who}} lobby full.",
     "balance": "{{who}} Available tickets: {{available}} · Reserved: {{reserved}} · Frozen: {{frozen}}.",
     "redeemed": "{{who}} redeemed {{count}} tickets. Available: {{available}}.",
     "reserve": "{{who}} reserved {{count}} tickets. Available: {{available}}.",
