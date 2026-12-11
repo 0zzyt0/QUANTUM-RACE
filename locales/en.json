@@ -1567,12 +1567,14 @@
   "boardsOverlay": {
     "title": {
       "tickets": "Most tickets",
+      "qp": "Most QP",
       "giveawayQp": "Most giveaway QP",
       "loyaltyQp": "Most loyalty QP",
       "quiz": "QUIZ! champions",
       "coin": "Heads or Tails"
     },
     "hint": {
+      "qp": "Total Quantum Points balance",
       "giveawayQp": "Quantum Points for the giveaway",
       "loyaltyQp": "Loyalty Quantum Points",
       "quiz": "Games won",
