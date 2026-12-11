@@ -1,5 +1,18 @@
 {
   "walletChat": {
+    "simulator": "Simulador de chat Twitch",
+    "simulatorHelp": "Prueba comandos con espectadores DEMO. Los movimientos afectan exclusivamente a la base de datos de pruebas.",
+    "selectViewer": "Seleccionar espectador",
+    "message": "Mensaje de chat",
+    "send": "Enviar",
+    "clear": "Limpiar consola",
+    "silent": "Sin respuesta",
+    "unsupported": "Comando no disponible en este simulador.",
+    "race_joined": "{{who}} inscrito en Quantum Race.",
+    "race_duplicate": "{{who}} ya estás inscrito.",
+    "race_closed": "{{who}} inscripciones cerradas.",
+    "race_ineligible": "{{who}} no cumples los requisitos.",
+    "race_full": "{{who}} sala completa.",
     "balance": "{{who}} Tickets disponibles: {{available}} · Reservados: {{reserved}} · Congelados: {{frozen}}.",
     "redeemed": "{{who}} has canjeado {{count}} Tickets. Disponibles: {{available}}.",
     "reserve": "{{who}} has reservado {{count}} Tickets. Disponibles: {{available}}.",
