@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-B DEMO wallet administration
+
+- 9099539: owner-only wallet adjustment service, independent of giveaway state, with identity, reason, exact amount and nonnegative ledger checks.
+- ea27bce / f9708e4 / 77b32ab: wallet DTO and DEMO-only IPC request; native confirmation, identity recheck and database handle fence.
+- bbacb29 / 9266ae5: expose free wallet tickets in viewer list and adjustment dialog even without an open giveaway; legacy season-ticket adjustment retained for existing flows.
+- 3a841be / 5b0c5a6: Spanish and English labels and confirmation text; JSON parse verified.
+- No production activation, reset integration, earning-route switch or standalone race implementation. No formatter, typecheck or tests executed on this branch. Baseline CI #355 remains unchanged.
+
 ## 2026-12-11 — Owner — QR-065 permanent economy and independent games
 
 - Owner explicitly removes seasons as a prerequisite for earning, redemption, administration and minigames. QP and Tickets are permanent balances, independent of any monthly giveaway.
