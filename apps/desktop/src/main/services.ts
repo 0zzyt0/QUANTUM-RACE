@@ -672,6 +672,22 @@ export function setFreeBalance(
 
 /** Owner-managed transfers never mint tickets or change frozen draw entries. */
 /** Historical entitlements only; never moves live or frozen entries. */
+/** Explicit transition for uncommitted legacy giveaways; committed draws use cancelDraw. */
+export function migrateUncommittedGiveaway(db: Db, seasonId: number, reason: string, now: number) {
+  assertDemo(db);
+  return db.$client.transaction(() => {
+    const season = getSeason(db, seasonId);
+    if (!['DRAFT', 'OPEN'].includes(season.state) || getCommitment(db, seasonId)) {
+      throw new DomainError('INVALID_STATE_TRANSITION', 'use verified cancellation for committed giveaways');
+    }
+    cancelSeason(db, seasonId, ADMIN, reason, now);
+    const result = recoverCancelledTicketsToWallet(db, seasonId, now);
+    writeAudit(db, { action: 'wallet.legacy_giveaway_migrated', actor: ADMIN,
+      targetType: 'season', targetId: String(seasonId), payload: { reason, ...result }, at: now });
+    return result;
+  })();
+}
+
 export function walletRecoveryPreview(db: Db) {
   assertDemo(db);
   const seasons = db.$client.prepare(
