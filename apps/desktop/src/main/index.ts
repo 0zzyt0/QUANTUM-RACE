@@ -1406,13 +1406,25 @@ const handlers: { [M in IpcMethod]: Handler } = {
       [roster[i], roster[j]] = [roster[j]!, roster[i]!];
     }
     const prepare = (target: Db, ids: number[]) => recreation.prepareRecreationalRace(target, { userIds: ids, reward: p.reward, amount: p.amount }, Math.trunc(appNow()));
-    const race = p.lobbyId ? recreationLobby.consumeLobby(d, p.lobbyId, Math.trunc(appNow()), prepare) : prepare(d, roster.slice(0, p.size).map((u) => u.id));
-    const winner = race.participants.find((u) => u.userId === race.winnerId)!;
-    const sessionId = hub.load({ participants: race.participants.map(({ name, displayName, weight }) => ({ name, displayName, weight })), winnerName: winner.name, seed: race.seed, durationMs: p.durationMs }, { kind: 'demo', drawId: null, seasonName: null, prize: null, replay: false, recreationId: race.id });
+    let loaded = false;
     try {
-      recreation.bindRecreationalRace(d, race.id, sessionId, Date.now());
+      // The lobby, prepared race and session binding commit together. A failed
+      // overlay load or binding rolls back all database changes, including entries.
+      d.$client.transaction(() => {
+        const race = p.lobbyId
+          ? recreationLobby.consumeLobby(d, p.lobbyId, Math.trunc(appNow()), prepare)
+          : prepare(d, roster.slice(0, p.size).map((u) => u.id));
+        const winner = race.participants.find((u) => u.userId === race.winnerId)!;
+        const sessionId = hub.load(
+          { participants: race.participants.map(({ name, displayName, weight }) => ({ name, displayName, weight })),
+            winnerName: winner.name, seed: race.seed, durationMs: p.durationMs },
+          { kind: 'demo', drawId: null, seasonName: null, prize: null, replay: false, recreationId: race.id },
+        );
+        loaded = true;
+        recreation.bindRecreationalRace(d, race.id, sessionId, Date.now());
+      })();
     } catch (error) {
-      hub.unload();
+      if (loaded || hub.current?.meta.recreationId && !hub.current.meta.revealed) hub.unload();
       throw error;
     }
     return hub.trustedSnapshot();
