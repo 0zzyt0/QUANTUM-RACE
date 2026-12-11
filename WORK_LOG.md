@@ -12,6 +12,16 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-E import, migration metadata and UI
+
+- 0d9199e: route confirmed DEMO JSON/CSV imports to standalone wallets; digest no longer depends on a giveaway in DEMO.
+- 75979cb / 2dd2cf2: compare standalone receipt identity and podium before duplicate acceptance; reject orphaned duplicate wallet movements atomically.
+- 36af718 / bc2fc69: add Drizzle snapshot and migration journal metadata for 0023.
+- e9b6eb0 / 50a8344: remove DEMO open-giveaway UI gates for live and imported quiz rewards; native confirmation names permanent wallet destination.
+- 3c21d87: include standalone quiz results in individual viewer data export without exporting other participants.
+- f965f47 / 8923e81: ES/EN wallet confirmation strings; JSON parsing checked.
+- Pending: regression and migration tests, typecheck/format/CI, cross-agent review and production enablement. No tests or installer run. Owner baseline untouched.
+
 ## 2026-12-11 — ChatGPT — QR-065-E standalone quiz rewards
 
 - f7f894e / 40e6b6e / b68f5f2: additive append-only quiz wallet reward receipts, cross-namespace SQL duplicate guards, embedded runtime migration and Drizzle schema. Historical season-linked quiz rows are unchanged. Drizzle journal/snapshot metadata still pending.
