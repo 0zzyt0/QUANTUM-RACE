@@ -1237,12 +1237,12 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'balances.set': (p: Parameters<typeof svc.setFreeBalance>[1]) =>
     svc.setFreeBalance(db(), p, Date.now()),
   'wallet.recoveryPreview': () => svc.walletRecoveryPreview(db()),
-  'wallet.recoveryApply': async (p: { seasonId: number; expectedTickets: number }) => {
+  'wallet.recoveryApply': async (p: { seasonId: number; expectedTickets: number; expectedDigest: string }) => {
     const d = db();
     assertDemo(d);
     await confirmMessage(tr('walletRecovery.confirm', { seasonId: p.seasonId, tickets: p.expectedTickets }));
     if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
-    return svc.applyWalletRecovery(d, p.seasonId, p.expectedTickets, Date.now());
+    return svc.applyWalletRecovery(d, p.seasonId, p.expectedTickets, p.expectedDigest, Date.now());
   },
   'wallet.participationView': (p: { seasonId: number }) => svc.walletParticipationView(db(), p.seasonId),
   'wallet.participationMove': async (p: Parameters<typeof svc.manualWalletParticipation>[1]) => {
