@@ -8,6 +8,8 @@ import {
 } from '@quantum-race/shared';
 import {
   type Db,
+  assertDemo,
+  ticketWalletTransactions,
   ticketBalances,
   ticketTransactions,
   quizSessions,
@@ -26,6 +28,7 @@ import {
 import { getQpBalance, recordQp } from '@quantum-race/quantum-economy';
 import { cancelSeason, getSeason, openSeason, reconcileSeasonTickets } from './seasons.js';
 import { previewCancelledTicketRecovery } from './wallet-recovery.js';
+import { getWalletBalance, recordWalletMovement } from './wallet.js';
 
 export const MAX_TICKETS_PER_REQUEST = 1000;
 
@@ -962,5 +965,104 @@ export function awardCommunityTickets(
     assertEarningEnabled(t, 'tickets', input.at);
     const balance = writeTickets(t, { ...input, source: 'community_event' });
     return { status: 'applied' as const, ticketBalance: balance };
+  });
+}
+
+/** DEMO-only paired transfer between the wallet and an open season. */
+export function moveWalletParticipation(
+  db: Db,
+  input: {
+    eventId: string;
+    userId: number;
+    seasonId: number;
+    count: number;
+    direction: 'reserve' | 'release';
+    actor: string;
+    at: number;
+  },
+) {
+  assertDemo(db);
+  if (!Number.isSafeInteger(input.count) || input.count <= 0 || !input.eventId.trim()) {
+    throw new DomainError('INVALID_ARGUMENT', 'invalid participation movement');
+  }
+  if (input.direction !== 'reserve' && input.direction !== 'release') {
+    throw new DomainError('INVALID_ARGUMENT', 'invalid participation direction');
+  }
+  const amount = input.direction === 'reserve' ? input.count : -input.count;
+  const eventId = `wallet-participation:${input.eventId}`;
+  const reference = `season:${input.seasonId}`;
+  return db.transaction((tx) => {
+    const t = tx as unknown as Db;
+    const existing = t
+      .select()
+      .from(ticketTransactions)
+      .where(eq(ticketTransactions.eventId, eventId))
+      .get();
+    const walletExisting = t
+      .select()
+      .from(ticketWalletTransactions)
+      .where(eq(ticketWalletTransactions.eventId, eventId))
+      .get();
+    if (existing || walletExisting) {
+      if (
+        !existing ||
+        !walletExisting ||
+        existing.userId !== input.userId ||
+        existing.seasonId !== input.seasonId ||
+        existing.amount !== amount ||
+        existing.source !== 'wallet_participation' ||
+        existing.actor !== input.actor ||
+        walletExisting.userId !== input.userId ||
+        walletExisting.amount !== -amount ||
+        walletExisting.source !== 'participation' ||
+        walletExisting.reference !== reference ||
+        walletExisting.actor !== input.actor
+      ) {
+        throw new DomainError('CONFLICT', 'participation event provenance mismatch');
+      }
+      return {
+        status: 'duplicate' as const,
+        wallet: getWalletBalance(t, input.userId),
+        reserved: getTicketBalance(t, input.userId, input.seasonId).tickets,
+      };
+    }
+    assertOpen(t, input.seasonId, input.at);
+    if (amount < 0) {
+      const movements = t
+        .select({ amount: ticketTransactions.amount })
+        .from(ticketTransactions)
+        .where(
+          and(
+            eq(ticketTransactions.userId, input.userId),
+            eq(ticketTransactions.seasonId, input.seasonId),
+            eq(ticketTransactions.source, 'wallet_participation'),
+          ),
+        )
+        .all();
+      const net = exactSum(movements.map((m) => m.amount), 'wallet participation');
+      if (net < input.count) {
+        throw new DomainError('NEGATIVE_BALANCE', 'cannot release more than wallet reservations');
+      }
+    }
+    const result = recordWalletMovement(t, {
+      eventId,
+      userId: input.userId,
+      amount: -amount,
+      source: 'participation',
+      reference,
+      actor: input.actor,
+      at: input.at,
+    });
+    if (result.status !== 'applied') {
+      throw new DomainError('INTEGRITY_ERROR', 'wallet participation already exists');
+    }
+    const reserved = writeTickets(t, {
+      ...input,
+      eventId,
+      amount,
+      source: 'wallet_participation',
+      reference,
+    });
+    return { status: 'applied' as const, wallet: result.balance, reserved };
   });
 }

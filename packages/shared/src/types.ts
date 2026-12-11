@@ -33,6 +33,7 @@ export const TICKET_SOURCES = [
   'admin_adjustment',
   /** Surplus above the previous season's draw cap (owner decision 2026-12-07, QR-041). */
   'carry_over',
+  'wallet_participation',
 ] as const;
 export type TicketSource = (typeof TICKET_SOURCES)[number];
 

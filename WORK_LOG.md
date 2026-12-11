@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065 demo reservation primitive
+
+- Added DEMO-only paired wallet/season reservation and pre-cutoff release, atomic transaction, paired idempotency verification and net wallet reservation refund limit. Added regression cases for retries, conflict, excess release and cutoff.
+- Existing earning routes unchanged; no UI or production activation. Tests and formatter not executed. Pending cancellation orchestration, pause, finalization and review.
+
 ## 2026-12-11 — ChatGPT — QR-065 demo recovery pilot
 
 - Implemented atomic cancelled-ticket wallet credits with deterministic provenance and DEMO-only guard. Recovery preview and direct/deferred legacy carry-over subtract prior wallet credits; viewer recoverable projection does likewise.

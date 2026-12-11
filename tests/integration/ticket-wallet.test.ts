@@ -4,6 +4,8 @@ import {
   cancelSeasonKeepingTickets,
   createSeason,
   getWalletBalance,
+  moveWalletParticipation,
+  getTicketBalance,
   openSeasonWithCarryOver,
   previewCancelledTicketRecovery,
   recordWalletMovement,
@@ -134,5 +136,48 @@ describe('QR-065 demo recovery activation', () => {
   it('refuses production migration', async () => {
     const { db } = await memoryDb();
     expect(() => recoverCancelledTicketsToWallet(db, 1, T0)).toThrow();
+  });
+});
+
+describe('QR-065 demo wallet participation', () => {
+  it('reserves and releases atomically, without duplicate or excess refunds', async () => {
+    const { db } = await memoryDb('demo');
+    const userId = viewer(db, 4).id;
+    const season = openDecemberSeason(db);
+    recordWalletMovement(db, {
+      eventId: 'participation-credit',
+      userId,
+      amount: 100,
+      source: 'test',
+      actor: 'test',
+      at: T0,
+    });
+    const input = {
+      eventId: 'reserve-1',
+      userId,
+      seasonId: season.id,
+      count: 30,
+      direction: 'reserve' as const,
+      actor: 'test',
+      at: T0,
+    };
+    expect(moveWalletParticipation(db, input)).toEqual({
+      status: 'applied', wallet: 70, reserved: 30,
+    });
+    expect(moveWalletParticipation(db, input).status).toBe('duplicate');
+    expect(() => moveWalletParticipation(db, { ...input, count: 31 })).toThrow();
+    expect(() =>
+      moveWalletParticipation(db, { ...input, eventId: 'over-release', direction: 'release', count: 31 }),
+    ).toThrow();
+    const release = { ...input, eventId: 'release-1', direction: 'release' as const };
+    expect(moveWalletParticipation(db, release)).toEqual({
+      status: 'applied', wallet: 100, reserved: 0,
+    });
+    expect(moveWalletParticipation(db, release).status).toBe('duplicate');
+    expect(getTicketBalance(db, userId, season.id).tickets).toBe(0);
+    expect(() =>
+      moveWalletParticipation(db, { ...input, eventId: 'late', at: JAN_OPEN }),
+    ).toThrow();
+    expect(getWalletBalance(db, userId)).toBe(100);
   });
 });
