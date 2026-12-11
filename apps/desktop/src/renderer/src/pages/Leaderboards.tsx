@@ -13,6 +13,7 @@ import type { LeaderboardsDto } from '../../../shared/ipc';
 
 const ICONS: Record<LeaderboardsDto['boards'][number]['key'], LucideIcon> = {
   tickets: Ticket,
+  qp: Zap,
   giveawayQp: Zap,
   loyaltyQp: Medal,
   quiz: HelpCircle,
