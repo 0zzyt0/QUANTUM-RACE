@@ -7,6 +7,7 @@ import { useUi } from '../lib/store';
 import { Panel, Empty } from '../components/Panel';
 import { useApi, useAction } from '../lib/useApi';
 import { num } from '../lib/format';
+import type { EconomyConfig } from '@quantum-race/shared/config';
 import type { ViewerRow } from '../../../shared/ipc';
 
 const PAGE = 50;
@@ -15,6 +16,8 @@ export function Viewers() {
   const { t } = useTranslation();
   const mode = useUi((s) => s.mode);
   const act = useAction();
+  const { data: cfg } = useApi<EconomyConfig>('config.get');
+  const unified = cfg?.tickets.unifiedQp === true;
   const [selection, setSelection] = useState<{
     viewer: ViewerRow;
     mode: typeof mode;
@@ -77,8 +80,8 @@ export function Viewers() {
                 <th>{t('viewers.col.login')}</th>
                 <th>{t('viewers.col.twitchId')}</th>
                 <th>{t('viewers.col.category')}</th>
-                <th className="text-right">{t('viewers.col.giveawayQp')}</th>
-                <th className="text-right">{t('viewers.col.loyaltyQp')}</th>
+                <th className="text-right">{unified ? 'QP' : t('viewers.col.giveawayQp')}</th>
+                {!unified && <th className="text-right">{t('viewers.col.loyaltyQp')}</th>}
                 <th className="text-right">{t('viewers.col.tickets')}</th>
                 <th>{t('viewers.adjust.title')}</th>
               </tr>
@@ -96,8 +99,12 @@ export function Viewers() {
                       {t(`viewers.category.${v.category}`)}
                     </span>
                   </td>
-                  <td className="qr-num text-right text-ok">{num(v.giveawayQp)}</td>
-                  <td className="qr-num text-right text-warn">{num(v.loyaltyQp)}</td>
+                  <td className="qr-num text-right text-ok">
+                    {num(v.giveawayQp + (unified ? v.loyaltyQp : 0))}
+                  </td>
+                  {!unified && (
+                    <td className="qr-num text-right text-warn">{num(v.loyaltyQp)}</td>
+                  )}
                   <td className="qr-num text-right text-cyan">{num(v.tickets)}</td>
                   <td>
                     <button
