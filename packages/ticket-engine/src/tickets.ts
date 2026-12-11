@@ -1049,7 +1049,7 @@ export function formatProbability(tickets: number, total: number, decimals = 2):
 export function awardCommunityTickets(
   db: Db,
   config: EconomyConfig,
-  input: Omit<AdminTicketInput, 'reason'> & { reference: string },
+  input: Omit<AdminTicketInput, 'reason' | 'seasonId'> & { reference: string; seasonId: number | null },
   options: { toWallet?: boolean } = {},
 ) {
   if (options.toWallet) assertDemo(db);
@@ -1071,9 +1071,12 @@ export function awardCommunityTickets(
       const result = awardWalletReward(t, { ...input, source: 'community_event' });
       return { status: result.status, ticketBalance: result.balance };
     }
+    if (input.seasonId === null) {
+      throw new DomainError('SEASON_NOT_OPEN', 'legacy reward requires an open season');
+    }
     assertOpen(t, input.seasonId, input.at);
     assertEarningEnabled(t, 'tickets', input.at);
-    const balance = writeTickets(t, { ...input, source: 'community_event' });
+    const balance = writeTickets(t, { ...input, seasonId: input.seasonId, source: 'community_event' });
     return { status: 'applied' as const, ticketBalance: balance };
   });
 }
