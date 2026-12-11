@@ -146,18 +146,32 @@ export function handleWalletDemoChat(db: Db, input: ChatInput, tr: Translate): C
   if (getEnvironment(db) !== 'demo') return null;
   const { command, chatter } = input;
   const who = name(chatter);
-  if (!Number.isSafeInteger(input.at) || !Number.isSafeInteger(input.sentAt) ||
-      input.sentAt > input.at || input.at - input.sentAt > MAX_CHAT_DELAY_MS) return null;
+  if (
+    !Number.isSafeInteger(input.at) ||
+    !Number.isSafeInteger(input.sentAt) ||
+    input.sentAt > input.at ||
+    input.at - input.sentAt > MAX_CHAT_DELAY_MS
+  )
+    return null;
   const viewer = db.select().from(users).where(eq(users.twitchUserId, chatter.twitchUserId)).get();
   if (!viewer || viewer.anonymizedAt !== null) return null;
   const config = getActiveConfig(db, input.at);
   if (command.command === 'qp') {
     const b = getQpBalance(db, viewer.id);
-    return tr('chat.unifiedQp', { who, balance: (b.giveawayQp + b.loyaltyQp).toLocaleString('es-ES'), rate: config.tickets.giveawayQpPerTicket });
+    return tr('chat.unifiedQp', {
+      who,
+      balance: (b.giveawayQp + b.loyaltyQp).toLocaleString('es-ES'),
+      rate: config.tickets.giveawayQpPerTicket,
+    });
   }
   if (command.command === 'tickets') {
     const b = getUserTicketBreakdown(db, viewer.id);
-    return tr('walletChat.balance', { who, available: b.available, reserved: b.reserved, frozen: b.frozen });
+    return tr('walletChat.balance', {
+      who,
+      available: b.available,
+      reserved: b.reserved,
+      frozen: b.frozen,
+    });
   }
   if (command.command === 'raceJoin') {
     if (command.arg !== 'none') return null;
@@ -172,27 +186,71 @@ export function handleWalletDemoChat(db: Db, input: ChatInput, tr: Translate): C
       };
     });
   }
-  if (command.command !== 'redeem' && command.command !== 'reserve' && command.command !== 'release') return null;
+  if (
+    command.command !== 'redeem' &&
+    command.command !== 'reserve' &&
+    command.command !== 'release'
+  )
+    return null;
   const count = command.arg === 'none' ? 1 : command.arg === 'count' ? command.count : null;
-  if (count === null || !Number.isSafeInteger(count) || count < 1 || count > MAX_REDEEM) return tr('chat.redeemBadCount', { who, max: MAX_REDEEM });
+  if (count === null || !Number.isSafeInteger(count) || count < 1 || count > MAX_REDEEM)
+    return tr('chat.redeemBadCount', { who, max: MAX_REDEEM });
   return once(db, input, 'chat.wallet.' + command.command, input.sentAt, () => {
     try {
       if (command.command === 'redeem') {
-        const r = redeemWalletTickets(db, config, { eventId: 'chat:' + input.messageId, userId: viewer.id, count, actor: 'chat', at: input.at });
-        return { outcome: 'applied', reply: r.status === 'duplicate' ? null : tr('walletChat.redeemed', { who, count, available: r.ticketBalance }) };
+        const r = redeemWalletTickets(db, config, {
+          eventId: 'chat:' + input.messageId,
+          userId: viewer.id,
+          count,
+          actor: 'chat',
+          at: input.at,
+        });
+        return {
+          outcome: 'applied',
+          reply:
+            r.status === 'duplicate'
+              ? null
+              : tr('walletChat.redeemed', { who, count, available: r.ticketBalance }),
+        };
       }
       const season = getOpenSeason(db);
       const commitment = season ? getCommitment(db, season.id) : null;
-      if (!season || !commitment || committedRules(commitment.manifestJson)?.version !== '5' || input.sentAt < season.opensAt) {
+      if (
+        !season ||
+        !commitment ||
+        committedRules(commitment.manifestJson)?.version !== '5' ||
+        input.sentAt < season.opensAt
+      ) {
         return { outcome: 'ignored', reply: tr('chat.noSeason', { who }) };
       }
-      if (command.command !== 'reserve' && command.command !== 'release') return { outcome: 'ignored', reply: null };
-      const r = moveWalletParticipation(db, { eventId: 'chat:' + input.messageId, userId: viewer.id,
-        seasonId: season.id, count, direction: command.command, actor: 'chat', at: input.at });
-      return { outcome: 'applied', reply: r.status === 'duplicate' ? null : tr('walletChat.' + command.command, { who, count, available: getWalletBalance(db, viewer.id) }) };
+      if (command.command !== 'reserve' && command.command !== 'release')
+        return { outcome: 'ignored', reply: null };
+      const r = moveWalletParticipation(db, {
+        eventId: 'chat:' + input.messageId,
+        userId: viewer.id,
+        seasonId: season.id,
+        count,
+        direction: command.command,
+        actor: 'chat',
+        at: input.at,
+      });
+      return {
+        outcome: 'applied',
+        reply:
+          r.status === 'duplicate'
+            ? null
+            : tr('walletChat.' + command.command, {
+                who,
+                count,
+                available: getWalletBalance(db, viewer.id),
+              }),
+      };
     } catch (e) {
       if (!isDomainError(e)) throw e;
-      return { outcome: e.code === 'EARNING_PAUSED' ? 'paused' : 'ignored', reply: tr('walletChat.refused', { who, code: e.code }) };
+      return {
+        outcome: e.code === 'EARNING_PAUSED' ? 'paused' : 'ignored',
+        reply: tr('walletChat.refused', { who, code: e.code }),
+      };
     }
   });
 }
@@ -332,13 +390,15 @@ export function handleChatCommand(
       return tr('chat.rules', { rate: config.tickets.giveawayQpPerTicket.toLocaleString('es-ES') });
     case 'help':
       return tr('commands.chatHelp', {
-        aliases: COMMANDS.filter((c) => !['raceJoin', 'reserve', 'release'].includes(c)).map(
-          (c) =>
-            '!' +
-            upgradeCommandAliases(
-              getSetting<unknown>(db, 'chat_command_aliases_v1') ?? DEFAULT_ALIASES,
-            )[c][0],
-        ).join(' · '),
+        aliases: COMMANDS.filter((c) => !['raceJoin', 'reserve', 'release'].includes(c))
+          .map(
+            (c) =>
+              '!' +
+              upgradeCommandAliases(
+                getSetting<unknown>(db, 'chat_command_aliases_v1') ?? DEFAULT_ALIASES,
+              )[c][0],
+          )
+          .join(' · '),
       });
     case 'heads':
     case 'tails': {
