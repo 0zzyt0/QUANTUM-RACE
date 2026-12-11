@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065 wallet movement engine
+
+- Added internal ledger balance and atomic movement/audit primitive, strict retry identity, overdraft and exact integer checks. Added regression tests for duplicate events, conflicts, overdrafts, overflow and rollback.
+- No production earning or IPC route uses the primitive yet. Business authorization, provenance, migration and reservations remain pending. Tests and formatter not executed.
+
 ## 2026-12-11 — ChatGPT — QR-065 inactive wallet storage
 
 - Added independent append-only wallet ledger, SQL guards, schema, migration metadata, embedded migration, stored-value checks and individual viewer export in one commit.
