@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { eq, like } from 'drizzle-orm';
+import { desc, eq, like } from 'drizzle-orm';
 import {
   type Db,
   applicationSettings,
@@ -190,6 +190,36 @@ export function settleRecreationalRace(db: Db, id: string, sessionId: string, at
     });
     return race;
   });
+}
+
+export function recreationalHistory(db: Db, limit: number) {
+  assertDemo(db);
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new DomainError('INVALID_ARGUMENT', 'invalid history limit');
+  return db.select().from(applicationSettings)
+    .where(like(applicationSettings.key, 'race.recreation.%'))
+    .orderBy(desc(applicationSettings.updatedAt), desc(applicationSettings.key)).limit(limit).all()
+    .map((row) => {
+      const race = schema.parse(JSON.parse(row.valueJson));
+      if (row.key !== key(race.id)) throw new DomainError('INTEGRITY_ERROR', 'race key mismatch');
+      const revealed = race.revealedAt !== undefined || race.state === 'settled';
+      return { id: race.id, state: race.state, reward: race.reward, amount: race.amount,
+        participants: race.participants.length, updatedAt: row.updatedAt,
+        winner: revealed ? race.participants.find((p) => p.userId === race.winnerId)?.displayName ?? null : null,
+        settlementError: race.settlementError === true,
+        canRetry: race.state === 'running' && race.revealedAt !== undefined && !!race.sessionId && race.settlementError === true,
+      };
+    });
+}
+
+export function retryRecreationalReward(db: Db, id: string, at: number) {
+  assertDemo(db);
+  const race = schema.parse(getSetting<unknown>(db, key(id)));
+  if (race.id !== id || !race.sessionId || race.revealedAt === undefined || race.state !== 'running' || !race.settlementError) {
+    throw new DomainError('CONFLICT', 'no recoverable reward');
+  }
+  writeAudit(db, { action: 'recreation.retry_requested', actor: 'owner', targetType: 'recreation', targetId: id, payload: {}, at });
+  settleRecreationalRace(db, id, race.sessionId, at);
+  return recreationalStatus(db, id);
 }
 
 /** Recover only durable finishes; never infer a winner from a lost playback clock. */
