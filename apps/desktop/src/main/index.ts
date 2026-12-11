@@ -517,7 +517,7 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
       // Re-review L1: the dialog names the EXACT session that will be rewarded.
       const e = quiz.rewardExpectation(db(), String(p.id), appNow());
       pendingQuizReward = e;
-      return tr('quiz.confirmReward', {
+      return tr(current?.environment === 'demo' ? 'quiz.confirmWalletReward' : 'quiz.confirmReward', {
         first: e.podium[0]?.name ?? '—',
         second: e.podium[1]?.name ?? '—',
         third: e.podium[2]?.name ?? '—',
@@ -530,7 +530,7 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
       return tr('quiz.confirmAbandon', { reason: String(p.reason) });
     case 'quiz.confirmResults': {
       const prev = quizResultsIntent?.preview;
-      return tr('quiz.confirmImport', {
+      return tr(current?.environment === 'demo' ? 'quiz.confirmWalletImport' : 'quiz.confirmImport', {
         quizId: prev?.quizId ?? '—',
         rows: (prev?.rows ?? [])
           .filter((r) => r.position <= 3)
