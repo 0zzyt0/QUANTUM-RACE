@@ -325,6 +325,12 @@ export const ipcRequests = {
       winner: z.enum(['weighted', 'oneTicket', 'favorite']).default('weighted'),
     }),
   ]),
+  'race.recreation': z.object({
+    durationMs: z.number().int().min(90000).max(120000),
+    size: z.number().int().min(2).max(1000),
+    reward: z.enum(['none', 'qp', 'tickets']),
+    amount: z.number().int().min(0).max(1000),
+  }),
   'race.control': z.object({
     action: z.enum(['play', 'pause', 'restart', 'seek']),
     t: z.number().int().min(0).max(300_000).optional(),
@@ -759,6 +765,7 @@ export interface RaceSessionDto {
     seasonName: string | null;
     prize: string | null;
     replay: boolean;
+    recreationId?: string;
   } | null;
   input: (RaceStartDto['input'] & { durationMs: number }) | null;
   clock: {
