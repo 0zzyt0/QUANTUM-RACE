@@ -76,7 +76,7 @@ export function ViewerAdjustment({
               amount: delta,
               reason: reason.trim(),
             };
-            const result = await (setExactBalance && kind !== 'tickets'
+            const result = await (setExactBalance
               ? act('balances.set', { ...payload, mode: 'demo', kind, target: delta })
               : kind === 'tickets'
               ? act('tickets.adjust', { ...payload, seasonId: seasonId! })
