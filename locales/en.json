@@ -549,6 +549,7 @@
       "size": "Pilots",
       "from": "Source",
       "fromSeason": "Demo season",
+      "fromViewers": "Eligible followers (no giveaway)",
       "fromSynthetic": "Synthetic fleet",
       "winner": "Preview winner",
       "wWeighted": "Random by tickets",
