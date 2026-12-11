@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
-import { getActiveConfig, type Db } from '@quantum-race/database';
+import { getActiveConfig, saveConfig, type Db } from '@quantum-race/database';
 import { recordQp } from '@quantum-race/quantum-economy';
 import { awardCommunityTickets, awardQuizPodium } from '@quantum-race/ticket-engine';
 import { LeaderboardHub, SessionHub, startOverlayServer } from '@quantum-race/overlay-server';
@@ -47,6 +47,30 @@ const board = (db: Db, key: string) =>
   leaderboards(db, T0 + 100).boards.find((b) => b.key === key)!;
 
 describe('QR-054 leaderboards', () => {
+  it('QR-064: ranks combined balances before the cutoff and publishes one QP board', async () => {
+    const { db, ids, cfg, qp } = await setup();
+    qp(ids[0]!, 'giveaway', 60, 'unified:g');
+    qp(ids[0]!, 'loyalty', 60, 'unified:l');
+    qp(ids[1]!, 'giveaway', 100, 'unified:other-g');
+    qp(ids[2]!, 'loyalty', 110, 'unified:other-l');
+    const { version: _version, ...rules } = cfg;
+    saveConfig(
+      db,
+      { ...rules, tickets: { ...rules.tickets, unifiedQp: true } },
+      'owner',
+      T0 + 20,
+    );
+    const view = leaderboards(db, T0 + 100, 1);
+    expect(view.boards.map((b) => b.key)).toEqual(['tickets', 'qp', 'quiz', 'coin']);
+    expect(view.boards.find((b) => b.key === 'qp')?.rows[0]).toMatchObject({
+      rank: 1,
+      value: 120,
+    });
+    const hub = new LeaderboardHub(() => T0);
+    hub.update(leaderboardPublic(db, T0 + 100));
+    expect(hub.current().boards.find((b) => b.key === 'qp')?.rows[0]?.value).toBe(120);
+  });
+
   it('ranks tickets (with chance), QP, QUIZ! wins and coin rounds', async () => {
     const { db, season, ids, cfg, tickets, qp } = await setup();
     tickets(ids[0]!, 6, 'a');
