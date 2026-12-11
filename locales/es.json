@@ -532,6 +532,17 @@
     }
   },
   "race": {
+    "lobby": {
+      "title": "Inscripciones de carrera",
+      "capacity": "Máximo de pilotos",
+      "seconds": "Tiempo de inscripción (segundos)",
+      "open": "Abrir inscripciones",
+      "count": "{{count}} / {{capacity}} pilotos inscritos",
+      "remaining": "Tiempo restante: {{seconds}} s",
+      "simulate": "Simular inscripciones",
+      "close": "Cerrar inscripciones",
+      "prepare": "Preparar carrera con inscritos"
+    },
     "title": "Quantum Race",
     "subtitle": "Escapa de la Tormenta Solar — animación del sorteo ponderado ya decidido",
     "disclaimer": "La carrera es una animación del resultado oficial, calculado antes de empezar con el sorteo ponderado por tickets. Las naves no compiten de verdad: reiniciar, pausar o repetir la animación nunca cambia el ganador.",
