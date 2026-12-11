@@ -216,6 +216,28 @@ export const ticketBalances = sqliteTable(
   ],
 );
 
+/** QR-065: independent wallet ledger. Not used by legacy earning routes yet. */
+export const ticketWalletTransactions = sqliteTable(
+  'ticket_wallet_transactions',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    eventId: text('event_id').notNull(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id),
+    amount: integer('amount').notNull(),
+    source: text('source').notNull(),
+    reference: text('reference'),
+    actor: text('actor').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('wallet_tx_event_uq').on(t.eventId),
+    index('wallet_tx_user_idx').on(t.userId),
+    check('wallet_tx_amount_nonzero', sql`${t.amount} <> 0`),
+  ],
+);
+
 export const quizSessions = sqliteTable(
   'quiz_sessions',
   {

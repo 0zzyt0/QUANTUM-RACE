@@ -84,6 +84,9 @@ export function exportViewerData(db: Db, twitchUserId: string): string {
       ticketTransactions: rows(
         'SELECT season_id, amount, source, created_at FROM ticket_transactions WHERE user_id = ? ORDER BY id',
       ),
+      ticketWalletTransactions: rows(
+        'SELECT amount, source, created_at FROM ticket_wallet_transactions WHERE user_id = ? ORDER BY id',
+      ),
       quizResults: rows(
         'SELECT quiz_session_id, position, score, tickets_awarded FROM quiz_results WHERE user_id = ?',
       ),

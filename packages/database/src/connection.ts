@@ -67,6 +67,10 @@ const STORED_VALUE_CHECKS: ReadonlyArray<{ name: string; sql: string }> = [
     sql: `SELECT COUNT(*) FROM ticket_transactions WHERE ${bad('amount', false)} OR amount = 0 OR ${bad('created_at')}`,
   },
   {
+    name: 'ticket_wallet_transactions',
+    sql: `SELECT COUNT(*) FROM ticket_wallet_transactions WHERE ${bad('amount', false)} OR amount = 0 OR ${bad('created_at')}`,
+  },
+  {
     name: 'quantum_balances',
     sql: `SELECT COUNT(*) FROM quantum_balances WHERE ${bad('giveaway_qp')} OR ${bad('loyalty_qp')}
             OR ${bad('lifetime_giveaway_qp')} OR ${bad('lifetime_loyalty_qp')}`,

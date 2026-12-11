@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065 inactive wallet storage
+
+- Added independent append-only wallet ledger, SQL guards, schema, migration metadata, embedded migration, stored-value checks and individual viewer export in one commit.
+- Existing season flows unchanged; no wallet credits, legacy migration or refund activation. Tests and formatter not executed. Pending provenance, service, integration and review.
+
 ## 2026-12-11 — ChatGPT — QR-065 wallet migration design
 
 - 0ebb304: documented migration boundary, provenance, immutable legacy records, reservations and activation gates in `docs/handoff/2026-12-11-chatgpt-QR-065-wallet-migration.md`.
