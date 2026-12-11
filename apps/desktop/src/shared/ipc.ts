@@ -266,6 +266,13 @@ export const ipcRequests = {
     seasonId: z.number().int().positive(),
     reason: z.string().min(3).max(500),
   }),
+  'wallet.adjust': z.object({
+    userId: z.number().int().positive(),
+    twitchUserId: z.string().regex(/^[0-9]{1,20}$/),
+    mode: z.literal('demo'),
+    amount: z.number().int().refine((n) => n !== 0, 'non-zero'),
+    reason: z.string().min(3).max(500),
+  }),
   'tickets.standings': z.object({ seasonId: z.number().int().positive().optional() }),
   'tickets.adjust': z.object({
     userId: z.number().int().positive(),
@@ -492,6 +499,13 @@ export interface ViewerRow {
   loyaltyQp: number;
   tickets: number;
   recoverableTickets?: number;
+  wallet?: {
+    available: number;
+    reserved: number;
+    frozen: number;
+    recovered: number;
+    historical: number;
+  };
 }
 
 export interface StandingsDto {
