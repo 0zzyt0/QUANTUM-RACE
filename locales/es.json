@@ -1567,12 +1567,14 @@
   "boardsOverlay": {
     "title": {
       "tickets": "Más tickets",
+      "qp": "Más QP",
       "giveawayQp": "Más QP de sorteo",
       "loyaltyQp": "Más QP de lealtad",
       "quiz": "Campeones del QUIZ!",
       "coin": "Cara o Cruz"
     },
     "hint": {
+      "qp": "Saldo total de Quantum Points",
       "giveawayQp": "Quantum Points para el sorteo",
       "loyaltyQp": "Quantum Points de lealtad",
       "quiz": "Partidas ganadas",
