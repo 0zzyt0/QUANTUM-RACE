@@ -277,6 +277,8 @@ export const ipcRequests = {
     reason: z.string().trim().min(3).max(500),
   }),
   'economy.enablePermanentQp': z.object({}),
+  'wallet.redemptionView': z.object({}),
+  'wallet.redeem': z.object({ mode: z.literal('demo'), userId: z.number().int().positive(), twitchUserId: z.string().regex(/^[0-9]{1,20}$/), count: z.number().int().min(1).max(1000), ruleVersion: z.number().int().positive(), rate: z.number().int().positive() }),
   'wallet.recoveryPreview': z.object({}),
   'wallet.recoveryApply': z.object({ seasonId: z.number().int().positive(), expectedTickets: z.number().int().positive().max(Number.MAX_SAFE_INTEGER), expectedDigest: z.string().regex(/^[a-f0-9]{64}$/) }),
   'wallet.participationView': z.object({ seasonId: z.number().int().positive() }),
