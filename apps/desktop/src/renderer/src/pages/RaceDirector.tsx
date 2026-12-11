@@ -6,7 +6,7 @@ import { RaceView, type CameraMode, type Quality } from '@quantum-race/race-rend
 import { RaceHud, type HudMeta } from '@quantum-race/ui';
 import { Panel } from '../components/Panel';
 import { api, ApiError } from '../lib/api';
-import { useApi } from '../lib/useApi';
+import { useAction, useApi } from '../lib/useApi';
 import { useUi } from '../lib/store';
 import type { RaceSessionDto } from '../../../shared/ipc';
 
@@ -424,6 +424,8 @@ export function RaceDirector() {
             )}
           </Panel>
 
+          {mode === 'demo' && <RecreationHistory />}
+
           <Panel title={t('race.camera.title')}>
             <div className="grid grid-cols-2 gap-1.5">
               {CAMERAS.map((c) => (
@@ -484,4 +486,41 @@ function RecreationStatus({ id }: { id: string }) {
   return <Panel title={t('race.source.recreationTitle')}>
     <p role="status" className={data.settlementError ? 'text-crit' : 'text-ink-dim'}>{t(data.settlementError ? 'race.source.payoutFailed' : `race.source.recreationState.${data.state}`)}</p>
   </Panel>;
+}
+
+function RecreationHistory() {
+  const { t } = useTranslation();
+  const act = useAction();
+  const [busy, setBusy] = useState(false);
+  const { data, error, reload } = useApi<Array<{
+    id: string;
+    state: 'ready' | 'running' | 'settled' | 'cancelled';
+    reward: 'none' | 'qp' | 'tickets';
+    amount: number;
+    participants: number;
+    updatedAt: number;
+    winner: string | null;
+    settlementError: boolean;
+    canRetry: boolean;
+  }>>('race.recreationHistory', { limit: 50 }, { pollMs: 2000 });
+  return (
+    <Panel title={t('race.source.history')}>
+      {error && <p role="alert">{t('earning.unavailable')}</p>}
+      <div className="grid gap-2 max-h-96 overflow-auto">
+        {(data ?? []).map((r) => (
+          <div key={r.id} className="rounded border border-cyan/25 p-2 text-xs">
+            <p>{new Date(r.updatedAt).toLocaleString()} · {r.participants} {t('race.source.historyPilots')}</p>
+            <p>{r.winner ?? '—'} · {r.reward === 'none' ? t('race.source.noReward') : r.amount + ' ' + t('earning.' + r.reward)}</p>
+            <p className={r.settlementError ? 'text-crit' : 'text-ink-dim'}>{t(r.settlementError ? 'race.source.payoutFailed' : 'race.source.recreationState.' + r.state)}</p>
+            {r.canRetry && <button type="button" className="qr-btn" disabled={busy} onClick={async () => {
+              setBusy(true);
+              try { await act('race.recreationRetry', { id: r.id }); reload(); }
+              finally { setBusy(false); }
+            }}>{t('race.source.retryReward')}</button>}
+          </div>
+        ))}
+        {data?.length === 0 && <p>{t('race.source.historyEmpty')}</p>}
+      </div>
+    </Panel>
+  );
 }
