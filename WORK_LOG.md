@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-B exact balance targets
+
+- ff95df1: DEMO-only setFreeBalance service computes a target delta within the database transaction, validates viewer identity, safe integer target, reason and current QP mode; reuses audited QP/wallet adjustments.
+- 429d157 / e7c009d / 8d3c239: typed IPC request, native confirmation with explicit target, trusted adjustment dispatch and database handle fence.
+- 113ef28: exact target option in viewer adjustment dialog, independent of giveaway state for free balances.
+- efdbf07 / 83800dc: Spanish and English labels; JSON parsing verified.
+- No production activation; formatter, typecheck, regression tests and minigame integration remain pending. Owner CI #355 baseline unchanged.
+
 ## 2026-12-11 — ChatGPT — QR-065-B independent currency resets
 
 - 815a94f: optional QP reset flag; DEMO can reset only free wallet tickets without debiting QP. Reject empty currency selection; existing production behavior remains unchanged.
