@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-A/H permanent QP activation and recovery binding
+
+- b7bd467 / 7ac0d26 / f9b9f2b / 0b2e75a: historical recovery preview now binds sorted recipient IDs and individual entitlements to SHA-256 digest; rechecked inside atomic recovery and audited.
+- 987dd36: explicit DEMO permanent QP activation preserves historical ledgers, checks exact combined balances, disables legacy loyalty exchange, refuses active/frozen giveaways and prevents re-splitting unified QP through normal rules changes.
+- df9993c / 71ffa7d: IPC activation and native confirmation with DB-handle fence.
+- d39cd14 / 15eab2c / 58d0cef: activation control in historical recovery panel, bilingual labels; JSON parsed.
+- Pending: wallet redemption UI and chat routing, migration of active legacy balances, fresh DEMO default and production rollout policy, tests/format/typecheck/CI. No installer generated; owner baseline unchanged.
+
 ## 2026-12-11 — ChatGPT — QR-065-H historical recovery controls
 
 - 79506b4: DEMO historical recovery preview, per-giveaway pending entitlement totals, blocked inconsistent histories and atomic recovery with total recheck and audit.
