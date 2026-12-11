@@ -920,6 +920,34 @@ export function cancelSeasonKeepingTickets(
   });
 }
 
+/** QR-065: cancelled tickets still owed to a viewer, net of all transfers.
+ * This is a read-only wallet projection over the existing immutable ledgers.
+ * Opening the next season consumes the pending entitlement via carryOverInto.
+ */
+export function recoverableTickets(db: Db, userId: number): number {
+  const rows = db.$client
+    .prepare(
+      `SELECT b.tickets AS held, COALESCE((
+         SELECT SUM(t.amount) FROM ticket_transactions t
+          WHERE t.user_id = b.user_id AND t.source = 'carry_over'
+            AND t.reference = 'season:' || b.season_id
+       ), 0) AS transferred
+       FROM ticket_balances b
+       JOIN giveaway_seasons s ON s.id = b.season_id
+       WHERE b.user_id = ? AND s.state = 'CANCELLED'`,
+    )
+    .safeIntegers(true)
+    .all(userId) as Array<{ held: bigint; transferred: bigint }>;
+  let total = 0n;
+  for (const row of rows) {
+    if (row.transferred < 0n || row.transferred > row.held) {
+      throw new DomainError('INTEGRITY_ERROR', 'cancelled ticket transfer exceeds entitlement');
+    }
+    total += row.held - row.transferred;
+  }
+  return assertExactInt(Number(total), 'recoverable tickets');
+}
+
 /** Percentage with fixed decimals computed from integers (display only). */
 export function formatProbability(tickets: number, total: number, decimals = 2): string {
   if (total <= 0 || tickets <= 0) return '0';
