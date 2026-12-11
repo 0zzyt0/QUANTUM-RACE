@@ -431,6 +431,12 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
         userId: Number(p.userId),
         reason: String(p.reason),
       });
+    case 'wallet.adjust':
+      return tr('confirm.walletAdjust', {
+        amount: Number(p.amount),
+        userId: Number(p.userId),
+        reason: String(p.reason),
+      });
     case 'tickets.adjust':
       return tr('confirm.ticketsAdjust', {
         amount: Number(p.amount),
@@ -1209,6 +1215,8 @@ const handlers: { [M in IpcMethod]: Handler } = {
     }
   },
   'tickets.standings': (p: { seasonId?: number }) => svc.getStandings(db(), p.seasonId),
+  'wallet.adjust': (p: Parameters<typeof svc.manualWalletAdjust>[1]) =>
+    svc.manualWalletAdjust(db(), p, Date.now()),
   'tickets.adjust': (p: { userId: number; amount: number; reason: string }) =>
     svc.manualTicketAdjust(db(), p, Date.now()),
   'balances.reset': async (p: Parameters<typeof svc.resetViewerBalances>[1]) => {
@@ -1850,11 +1858,13 @@ async function exportBannerPng(variant: 'overlay' | 'poster'): Promise<{ saved: 
 
 async function dispatch(m: IpcMethod, payload: unknown): Promise<unknown> {
   const input = ipcRequests[m].parse(payload ?? {}) as Record<string, unknown>;
-  if (m === 'qp.adjust' || m === 'tickets.adjust') {
+  if (m === 'qp.adjust' || m === 'tickets.adjust' || m === 'wallet.adjust') {
+    const d = db();
     const context = input as unknown as Parameters<typeof svc.assertAdjustmentContext>[1];
     svc.assertAdjustmentContext(db(), context, m === 'tickets.adjust');
     await confirmInMain(m, input);
-    svc.assertAdjustmentContext(db(), context, m === 'tickets.adjust');
+    if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
+    svc.assertAdjustmentContext(d, context, m === 'tickets.adjust');
   } else if (SENSITIVE_METHODS.has(m)) {
     await confirmInMain(m, input);
   }
