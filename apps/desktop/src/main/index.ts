@@ -324,6 +324,13 @@ async function openMode(mode: DataEnvironment): Promise<void> {
     backupDir: join(dataDir, 'backups'),
   });
   ensurePresencePolicy(current.db, Date.now());
+  if (mode === 'demo') {
+    try {
+      recreation.recoverRecreationalRaces(current.db, Date.now());
+    } catch (error) {
+      console.error('Recreational race recovery failed', error);
+    }
+  }
   writeFileSync(modeFile, JSON.stringify({ mode }));
   // QR-027 re-review L2: a question left open across a restart or mode switch
   // is voided (audited) — its answer window cannot be trusted any more.
@@ -2105,8 +2112,15 @@ app.whenReady().then(async () => {
     if (e.event.type === 'winner_revealed' && e.meta.recreationId) {
       const id = e.meta.recreationId;
       const dbAt = current;
+      if (!dbAt || dbAt.environment !== 'demo') return;
+      try {
+        recreation.recordRecreationalFinish(dbAt.db, id, e.sessionId, Math.trunc(e.event.releasedAt));
+      } catch (error) {
+        console.error('Recreational finish persistence failed', error);
+        return;
+      }
       void queue.run(() => {
-        if (!dbAt || current !== dbAt) return;
+        if (current !== dbAt) return;
         try {
           recreation.settleRecreationalRace(dbAt.db, id, e.sessionId, Date.now());
         } catch (error) {
