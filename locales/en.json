@@ -206,6 +206,7 @@
       "tier3": "Sub T3"
     },
     "adjust": {
+      "exact": "Set exact balance",
       "title": "Manage balance",
       "open": "Manage {{name}}",
       "help": "Adjustments require confirmation and are audited. Displayed balance is an estimate.",
@@ -392,6 +393,7 @@
     "qpAdjust": "Adjust {{amount}} {{kind}} QP for pilot #{{userId}}? Reason: “{{reason}}”.",
     "ticketsAdjust": "Adjust {{amount}} tickets for pilot #{{userId}}? Reason: “{{reason}}”.",
     "walletAdjust": "Adjust DEMO wallet for user {{userId}} by {{amount}} tickets. Reason: {{reason}}",
+    "balanceSet": "Set DEMO {{kind}} balance for user {{userId}} to {{target}}. Reason: {{reason}}",
     "demoReset": "Delete all demo data?",
     "demoQuickSeason": "DEMO mode: the open season will be cancelled and a quick rehearsal with 50 pilots will be created (entries close in 90 s, draw in about 4 minutes with a real drand beacon). Continue?",
     "giveawayPrecommit": "The secret seed and its SHA-256 commitment will be generated and the drand round fixed. This can NOT be repeated or changed. Publish the commitment in chat, Discord and GitHub BEFORE entries close. Continue?",
