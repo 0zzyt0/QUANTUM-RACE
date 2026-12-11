@@ -49,7 +49,9 @@ export function ViewerAdjustment({
     (kind !== 'wallet' || (mode === 'demo' && viewer.wallet !== undefined)) &&
     /^-?\d+$/.test(amount) &&
     Number.isSafeInteger(delta) &&
-    (setExactBalance ? delta >= 0 : delta !== 0 && Number.isSafeInteger(balance + delta) && balance + delta >= 0) &&
+    (setExactBalance
+      ? delta >= 0
+      : delta !== 0 && Number.isSafeInteger(balance + delta) && balance + delta >= 0) &&
     reason.trim().length >= 3 &&
     reason.trim().length <= 500;
 
@@ -79,10 +81,10 @@ export function ViewerAdjustment({
             const result = await (setExactBalance
               ? act('balances.set', { ...payload, mode: 'demo', kind, target: delta })
               : kind === 'tickets'
-              ? act('tickets.adjust', { ...payload, seasonId: seasonId! })
-              : kind === 'wallet'
-                ? act('wallet.adjust', { ...payload, mode: 'demo' })
-                : act('qp.adjust', { ...payload, kind }));
+                ? act('tickets.adjust', { ...payload, seasonId: seasonId! })
+                : kind === 'wallet'
+                  ? act('wallet.adjust', { ...payload, mode: 'demo' })
+                  : act('qp.adjust', { ...payload, kind }));
             if (result !== null) onClose();
           } finally {
             setBusy(false);
