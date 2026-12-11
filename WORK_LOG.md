@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-I formatting corrections
+
+- CI #361 (run 48856286348): dependencies, TypeScript and ESLint passed. Prettier reported 23 files; subsequent tests and Windows build skipped.
+- Applied all 23 exact Prettier patches from the CI log, validating each original hunk before writing (commits fcbc4b2 through 54557ce).
+- Pending: confirm formatting on new CI, address test regressions, production activation and validated installer. Draft PR #76 remains unmerged.
+
 ## 2026-12-11 — ChatGPT — QR-065-I second typecheck correction
 
 - CI #359 (run 48855632609): dependency installation passed; desktop renderer typecheck failed with TS2367 in ViewerAdjustment.tsx:79. Earlier chat TS2322 no longer reported.
