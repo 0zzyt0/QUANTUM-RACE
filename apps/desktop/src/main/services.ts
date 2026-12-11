@@ -673,6 +673,14 @@ export function setFreeBalance(
 /** Owner-managed transfers never mint tickets or change frozen draw entries. */
 /** Historical entitlements only; never moves live or frozen entries. */
 /** Explicit transition for uncommitted legacy giveaways; committed draws use cancelDraw. */
+export function legacyGiveawayMigrationView(db: Db) {
+  assertDemo(db);
+  return (db.$client.prepare("SELECT id, name, state FROM giveaway_seasons WHERE state IN ('DRAFT', 'OPEN', 'ENTRIES_LOCKED', 'DRAW_COMMITTED') ORDER BY id").all() as Array<{ id: number; name: string; state: string }>).map((s) => {
+    const commitment = getCommitment(db, s.id);
+    return { ...s, committed: !!commitment, canMigrate: !commitment && ['DRAFT', 'OPEN'].includes(s.state), walletRules: commitment ? committedRules(commitment.manifestJson)?.version === '5' : false };
+  });
+}
+
 export function migrateUncommittedGiveaway(db: Db, seasonId: number, reason: string, now: number) {
   assertDemo(db);
   return db.$client.transaction(() => {
