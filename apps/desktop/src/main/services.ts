@@ -46,6 +46,9 @@ import {
   recordWalletMovement,
   getWalletBalance,
   netWalletParticipation,
+  moveWalletParticipation,
+  walletParticipationPaused,
+  setWalletParticipationPaused,
   getSeason,
 } from '@quantum-race/ticket-engine';
 import { demoPilots, seedDemoFleet, simulateTick } from '@quantum-race/simulator';
@@ -660,6 +663,35 @@ export function setFreeBalance(
     manualQpAdjust(db, { ...input, kind: input.kind, amount }, now);
     return { status: 'applied' as const, balance: input.target };
   })();
+}
+
+/** Owner-managed transfers never mint tickets or change frozen draw entries. */
+export function walletParticipationView(db: Db, seasonId: number) {
+  assertDemo(db);
+  const season = getSeason(db, seasonId);
+  const rows = db.select().from(users).all().filter((u) => u.anonymizedAt === null)
+    .map((u) => ({ userId: u.id, twitchUserId: u.twitchUserId, login: u.login,
+      available: getWalletBalance(db, u.id), reserved: netWalletParticipation(db, u.id, seasonId),
+      blocked: isEarningBlocked(db, u.id),
+    })).filter((u) => u.available > 0 || u.reserved > 0);
+  return { seasonId, state: season.state, closesAt: season.closesAt, paused: walletParticipationPaused(db, seasonId), rows };
+}
+
+export function manualWalletParticipation(db: Db, input: {
+  userId: number; twitchUserId: string; mode: 'demo'; seasonId: number;
+  count: number; direction: 'reserve' | 'release';
+}, now: number) {
+  assertDemo(db);
+  assertAdjustmentContext(db, input, false);
+  return moveWalletParticipation(db, {
+    eventId: randomUUID(), userId: input.userId, seasonId: input.seasonId,
+    count: input.count, direction: input.direction, actor: ADMIN, at: now,
+  });
+}
+
+export function controlWalletParticipation(db: Db, seasonId: number, paused: boolean, now: number) {
+  assertDemo(db);
+  return setWalletParticipationPaused(db, { seasonId, paused, eventId: randomUUID(), actor: ADMIN, at: now });
 }
 
 export function manualWalletAdjust(
