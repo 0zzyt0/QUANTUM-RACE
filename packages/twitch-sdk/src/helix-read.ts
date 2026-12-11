@@ -137,3 +137,46 @@ export async function getChatters(
   }
   return [...out.values()];
 }
+
+/** Complete follower roster or an error; never interpret a partial list as unfollows. */
+export async function getChannelFollowers(
+  clientId: string,
+  access: string,
+  broadcasterId: string,
+  transport: typeof fetch = fetch,
+): Promise<Map<string, number>> {
+  if (!ID.test(broadcasterId)) throw new HelixReadError(0);
+  const out = new Map<string, number>();
+  const seen = new Set<string>();
+  const signal = AbortSignal.timeout(35_000);
+  let cursor: string | null = null;
+  for (let page = 0; page < 100; page++) {
+    const q = new URLSearchParams({ broadcaster_id: broadcasterId, first: '100' });
+    if (cursor) q.set('after', cursor);
+    const body = await getJson(
+      `${BASE}/channels/followers?${q}`, clientId, access, transport, signal,
+    );
+    if (!Array.isArray(body.data)) throw new HelixReadError(0);
+    for (const raw of body.data) {
+      if (!raw || typeof raw !== 'object') throw new HelixReadError(0);
+      const r = raw as Record<string, unknown>;
+      if (typeof r.user_id !== 'string' || !ID.test(r.user_id) || typeof r.followed_at !== 'string') {
+        throw new HelixReadError(0);
+      }
+      const at = Date.parse(r.followed_at);
+      if (!Number.isFinite(at)) throw new HelixReadError(0);
+      out.set(r.user_id, at);
+    }
+    const p = body.pagination as Record<string, unknown> | undefined;
+    if (!p || p.cursor === undefined) {
+      if (typeof body.total !== 'number' || body.total !== out.size) throw new HelixReadError(0);
+      return out;
+    }
+    if (typeof p.cursor !== 'string' || p.cursor.length > 2048 || !p.cursor || seen.has(p.cursor)) {
+      throw new HelixReadError(0);
+    }
+    cursor = p.cursor;
+    seen.add(cursor);
+  }
+  throw new HelixReadError(0);
+}

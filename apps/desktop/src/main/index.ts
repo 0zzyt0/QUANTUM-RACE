@@ -115,7 +115,7 @@ import {
   cancelCoin,
   tickCoin,
 } from './coin.js';
-import { getStreamLive, type Role } from '@quantum-race/twitch-sdk';
+import { getChannelFollowers, getStreamLive, type Role } from '@quantum-race/twitch-sdk';
 import type { TwitchConfigDto } from '../shared/ipc.js';
 
 // ---------------------------------------------------------------------------
@@ -227,6 +227,7 @@ const botFeed = new TwitchEventFeed({
 const presence = new PresenceTracker({
   context: () => twitch.eventsContext('broadcaster'),
   botUserId: () => twitch.eventsContext('bot')?.userId ?? null,
+  followers: (ctx) => getChannelFollowers(ctx.clientId, ctx.token(), ctx.channelId),
   production: () => current?.environment === 'production',
   scope: () => scopeOf('broadcaster'),
   intervalMinutes: () =>

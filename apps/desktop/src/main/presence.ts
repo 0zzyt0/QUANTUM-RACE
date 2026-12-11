@@ -4,6 +4,8 @@ import {
   getEnvironment,
   rulesChangedBetween,
   presenceIntervals,
+  users,
+  isEarningBlocked,
   type Db,
 } from '@quantum-race/database';
 import { awardPresence, upsertViewer } from '@quantum-race/quantum-economy';
@@ -14,6 +16,7 @@ export interface BucketAward {
   bucketStart: number;
   bucketEnd: number;
   viewers: Chatter[];
+  followers?: Map<string, number>;
 }
 
 export interface BucketResult {
@@ -48,14 +51,22 @@ export function awardPresenceBucket(db: Db, input: BucketAward): BucketResult {
     if (rulesChangedBetween(t, input.bucketStart, input.bucketEnd)) {
       return { rewarded: 0, duplicates: 0 };
     }
+    if (input.followers) {
+      for (const u of t.select().from(users).all()) {
+        if (u.anonymizedAt !== null) continue;
+        t.update(users).set({ isFollower: input.followers.has(u.twitchUserId) }).where(eq(users.id, u.id)).run();
+      }
+    }
     let rewarded = 0;
     let duplicates = 0;
     for (const c of input.viewers) {
       const v = upsertViewer(
         t,
-        { twitchUserId: c.userId, login: c.login, displayName: c.displayName },
+        { twitchUserId: c.userId, login: c.login, displayName: c.displayName, ...(input.followers ? { isFollower: input.followers.has(c.userId) } : {}) },
         input.bucketEnd,
       );
+      if (isEarningBlocked(t, v.id)) continue;
+      if (input.followers && (!input.followers.has(c.userId) || input.followers.get(c.userId)! > input.bucketStart)) continue;
       // Never two presence intervals that overlap for the same viewer, even
       // with different boundaries (interval length changed between them).
       const overlap = t
@@ -81,7 +92,7 @@ export function awardPresenceBucket(db: Db, input: BucketAward): BucketResult {
         method: 'chatters_snapshot',
       });
       if (r.status === 'duplicate') duplicates++;
-      else rewarded++;
+      else if (r.giveawayQp > 0 || r.loyaltyQp > 0) rewarded++;
     }
     return { rewarded, duplicates };
   });
@@ -95,6 +106,7 @@ interface Snapshot {
   scope: string;
   live: boolean;
   chatters: Map<string, Chatter>;
+  followers?: Map<string, number>;
 }
 
 export interface PresenceDeps {
@@ -117,6 +129,7 @@ export interface PresenceDeps {
   award: (input: BucketAward, stillCurrent: () => boolean) => Promise<BucketResult>;
   live?: (ctx: FeedContext) => Promise<boolean>;
   chatters?: (ctx: FeedContext) => Promise<Chatter[]>;
+  followers?: (ctx: FeedContext) => Promise<Map<string, number>>;
   now?: () => number;
 }
 
@@ -221,9 +234,10 @@ export class PresenceTracker {
         if (snap.live && !adjacent) this.status.state = 'waiting';
         return;
       }
-      const both = [...snap.chatters.values()].filter((c) => prev.chatters.has(c.userId));
+      const both = [...snap.chatters.values()].filter((c) => prev.chatters.has(c.userId) && (!prev.followers || prev.followers.has(c.userId)));
+      if (this.deps.followers && (!snap.followers || !prev.followers)) return;
       const r = await this.deps.award(
-        { bucketStart: prev.bucket * size, bucketEnd: bucket * size, viewers: both },
+        { bucketStart: prev.bucket * size, bucketEnd: bucket * size, viewers: both, followers: snap.followers },
         same,
       );
       this.status.lastRewarded = r.rewarded;
@@ -252,7 +266,8 @@ export class PresenceTracker {
         const skip = new Set([ctx.channelId, this.deps.botUserId() ?? '']);
         for (const c of list) if (!skip.has(c.userId)) chatters.set(c.userId, c);
       }
-      return { bucket, size, scope, live, chatters };
+      const followers = live && this.deps.followers ? await this.deps.followers(ctx) : undefined;
+      return { bucket, size, scope, live, chatters, followers };
     } catch {
       return null; // gap
     }
