@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-064 manual adjustment checkpoint
+
+- 91dbe4d: unified manual QP adjustment uses atomic debits across historical buckets, validates exact totals and rejects negative balances or stale mode.
+- de04245 / 41b6ba7: validated IPC and main handler accept unified kind.
+- 835f16e / 5f68ad1: viewer adjustment dialog exposes QP and Tickets in unified mode, and is remounted when the mode changes.
+- No tests executed; formatting and typecheck remain unverified. Next: settings, dashboard and shared leaderboard/OBS contract, regression tests and QR-065.
+- CI deferred until the consolidated block is complete. No installer or merge.
+
 ## 2026-12-11 — ChatGPT — QR-064 UI checkpoint
 
 - Coordination protocol updated in AGENTS.md at a65dad9, following creation of WORK_LOG.md at bfa033c.
