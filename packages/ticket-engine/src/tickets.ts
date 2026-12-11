@@ -458,10 +458,13 @@ export function awardStandaloneQuizPodium(
     }).run();
     for (const r of results) {
       if (r.tickets > 0) {
-        awardWalletReward(t, {
+        const movement = awardWalletReward(t, {
           eventId: `quiz:${input.quizId}:${r.position}`, userId: r.userId, amount: r.tickets,
           source: 'quiz', reference: `quiz:${input.quizId}`, actor: 'system', at: input.at,
         });
+        if (movement.status !== 'applied') {
+          throw new DomainError('INTEGRITY_ERROR', 'wallet reward exists without matching quiz receipt');
+        }
       }
     }
     return { status: 'applied' as const, awarded: results.map(({ userId, tickets }) => ({ userId, tickets })) };
