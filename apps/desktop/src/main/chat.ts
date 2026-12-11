@@ -186,6 +186,7 @@ export function handleWalletDemoChat(db: Db, input: ChatInput, tr: Translate): C
       if (!season || !commitment || committedRules(commitment.manifestJson)?.version !== '5' || input.sentAt < season.opensAt) {
         return { outcome: 'ignored', reply: tr('chat.noSeason', { who }) };
       }
+      if (command.command !== 'reserve' && command.command !== 'release') return { outcome: 'ignored', reply: null };
       const r = moveWalletParticipation(db, { eventId: 'chat:' + input.messageId, userId: viewer.id,
         seasonId: season.id, count, direction: command.command, actor: 'chat', at: input.at });
       return { outcome: 'applied', reply: r.status === 'duplicate' ? null : tr('walletChat.' + command.command, { who, count, available: getWalletBalance(db, viewer.id) }) };
