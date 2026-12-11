@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065 finalized surplus recovery pilot
+
+- Added explicit DEMO-only surplus wallet recovery using finalized snapshot entitlement, global legacy transfers and prior wallet credits. Deterministic event IDs, atomic credit batch and finalized carry-over subtraction prevent duplicate credits.
+- Added real-beacon fixture integration scenario for both participant weights, surplus, retries and next-season carry. Not executed or formatted. No automatic finalization hook or production policy change: published carry-over rules remain binding; official cancellation integration pending.
+
 ## 2026-12-11 — ChatGPT — QR-065 finalized settlement preview and cutoff regression
 
 - Added read-only finalized ticket settlement based on official result, snapshot weights, reconciled ledger and global legacy surplus transfers; every participant consumes their weight regardless of winner. Refuses locked-but-not-finalized draws and inconsistent totals.

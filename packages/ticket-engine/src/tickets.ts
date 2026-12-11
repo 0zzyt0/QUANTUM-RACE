@@ -29,7 +29,7 @@ import {
 } from '@quantum-race/database';
 import { getQpBalance, recordQp } from '@quantum-race/quantum-economy';
 import { cancelSeason, getSeason, openSeason, reconcileSeasonTickets } from './seasons.js';
-import { previewCancelledTicketRecovery, recoverCancelledTicketsToWallet } from './wallet-recovery.js';
+import { previewCancelledTicketRecovery, previewFinalizedTicketSettlement, recoverCancelledTicketsToWallet } from './wallet-recovery.js';
 import { getWalletBalance, recordWalletMovement } from './wallet.js';
 
 export const MAX_TICKETS_PER_REQUEST = 1000;
@@ -758,6 +758,9 @@ export function carryOverInto(
     const cancelledRemaining = cancelled
       ? new Map(previewCancelledTicketRecovery(db, prev.id).map((r) => [r.userId, r.remaining]))
       : null;
+    const finalizedRemaining = !cancelled && !['ENTRIES_LOCKED', 'DRAW_COMMITTED'].includes(prev.state)
+      ? new Map(previewFinalizedTicketSettlement(db, prev.id).map((r) => [r.userId, r.remaining]))
+      : null;
     let viewers = 0;
     let tickets = 0;
     for (const b of holders) {
@@ -770,7 +773,11 @@ export function carryOverInto(
           userId: b.userId,
         });
       }
-      const amount = cancelledRemaining ? (cancelledRemaining.get(b.userId) ?? 0) : owed - done;
+      const amount = cancelledRemaining
+        ? (cancelledRemaining.get(b.userId) ?? 0)
+        : finalizedRemaining
+          ? (finalizedRemaining.get(b.userId) ?? 0)
+          : owed - done;
       if (amount <= 0) continue;
       // First transfer keeps the historical id; a later top-up (season cancelled
       // after its surplus was carried) gets its own, still deterministic, id.

@@ -179,6 +179,7 @@ export interface FinalizedTicketSettlement {
   consumed: number;
   surplus: number;
   transferred: number;
+  credited: number;
   remaining: number;
 }
 
@@ -213,25 +214,32 @@ export function previewFinalizedTicketSettlement(
         `WITH carried AS (
            SELECT user_id, SUM(amount) AS transferred FROM ticket_transactions
             WHERE source = 'carry_over' AND reference = ? GROUP BY user_id
+         ), recovered AS (
+           SELECT user_id, SUM(amount) AS credited FROM ticket_wallet_transactions
+            WHERE source = 'finalized_surplus' AND reference = ? GROUP BY user_id
          ), holders AS (
            SELECT user_id FROM ticket_balances WHERE season_id = ? AND tickets > 0
            UNION SELECT user_id FROM giveaway_snapshot_entries WHERE draw_id = ?
            UNION SELECT user_id FROM carried
+           UNION SELECT user_id FROM recovered
          )
          SELECT h.user_id AS userId, COALESCE(b.tickets, 0) AS held,
-                e.weight AS consumed, COALESCE(c.transferred, 0) AS transferred
+                e.weight AS consumed, COALESCE(c.transferred, 0) AS transferred,
+                COALESCE(w.credited, 0) AS credited
            FROM holders h
            LEFT JOIN ticket_balances b ON b.user_id = h.user_id AND b.season_id = ?
            LEFT JOIN giveaway_snapshot_entries e ON e.user_id = h.user_id AND e.draw_id = ?
            LEFT JOIN carried c ON c.user_id = h.user_id
+           LEFT JOIN recovered w ON w.user_id = h.user_id
           ORDER BY h.user_id`,
       )
       .safeIntegers(true)
-      .all(`season:${seasonId}`, seasonId, result.drawId, seasonId, result.drawId) as Array<{
+      .all(`season:${seasonId}`, `season:${seasonId}`, seasonId, result.drawId, seasonId, result.drawId) as Array<{
       userId: bigint;
       held: bigint;
       consumed: bigint | null;
       transferred: bigint;
+      credited: bigint;
     }>;
     let total = 0n;
     const settlement = rows.map((row) => {
@@ -240,7 +248,8 @@ export function previewFinalizedTicketSettlement(
         row.consumed <= 0n ||
         row.held < row.consumed ||
         row.transferred < 0n ||
-        row.transferred > row.held - row.consumed
+        row.credited < 0n ||
+        row.transferred + row.credited > row.held - row.consumed
       ) {
         throw new DomainError('INTEGRITY_ERROR', 'invalid finalized ticket settlement');
       }
@@ -252,12 +261,40 @@ export function previewFinalizedTicketSettlement(
         consumed: exactSum([row.consumed], 'consumed tickets'),
         surplus: exactSum([surplus], 'surplus tickets'),
         transferred: exactSum([row.transferred], 'transferred tickets'),
-        remaining: exactSum([surplus - row.transferred], 'remaining surplus'),
+        credited: exactSum([row.credited], 'credited surplus'),
+        remaining: exactSum([surplus - row.transferred - row.credited], 'remaining surplus'),
       };
     });
     if (total <= 0n || total.toString() !== result.total) {
       throw new DomainError('INTEGRITY_ERROR', 'finalized snapshot total mismatch');
     }
     return settlement;
+  });
+}
+
+/** Explicit DEMO pilot only; never invoked automatically by official finalization. */
+export function recoverFinalizedSurplusToWallet(db: Db, seasonId: number, at: number) {
+  assertDemo(db);
+  return db.transaction(() => {
+    let viewers = 0;
+    let tickets = 0;
+    for (const row of previewFinalizedTicketSettlement(db, seasonId)) {
+      if (row.remaining === 0) continue;
+      const result = recordWalletMovement(db, {
+        eventId: `wallet:surplus:${seasonId}:${row.userId}`,
+        userId: row.userId,
+        amount: row.remaining,
+        source: 'finalized_surplus',
+        reference: `season:${seasonId}`,
+        actor: 'system',
+        at,
+      });
+      if (result.status !== 'applied') {
+        throw new DomainError('INTEGRITY_ERROR', 'surplus recovery provenance mismatch');
+      }
+      viewers++;
+      tickets = exactSum([tickets, row.remaining], 'recovered surplus');
+    }
+    return { viewers, tickets };
   });
 }

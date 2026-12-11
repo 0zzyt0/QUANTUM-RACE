@@ -19,9 +19,9 @@ import {
   verifyBeacon,
   type SeedVault,
 } from '@quantum-race/giveaway-engine';
-import { createSeason, openSeason, redeemTickets, getSeason } from '@quantum-race/ticket-engine';
+import { createSeason, openSeason, redeemTickets, getSeason, openSeasonWithCarryOver, moveWalletParticipation, recordWalletMovement, getWalletBalance, previewFinalizedTicketSettlement, recoverFinalizedSurplusToWallet } from '@quantum-race/ticket-engine';
 import { recordQp } from '@quantum-race/quantum-economy';
-import { getActiveConfig, type Db } from '@quantum-race/database';
+import { getActiveConfig, saveConfig, type Db } from '@quantum-race/database';
 import { assertPlanConsistent, planRace } from '@quantum-race/race-engine';
 import { memoryDb, viewer } from '../helpers/db.js';
 
@@ -432,5 +432,41 @@ describe('QR-017 shared session inputs', () => {
       .pluck()
       .get();
     expect(audits).toBe(1);
+  });
+});
+
+describe('QR-065 finalized wallet surplus pilot', () => {
+  it('consumes both participants weights and recovers surplus only once', async () => {
+    const { db } = await memoryDb('demo');
+    const config = getActiveConfig(db, OPENS);
+    saveConfig(db, { ...config, tickets: { ...config.tickets, maxTicketsPerSeason: 10 } }, 'owner', OPENS - 1);
+    const season = createSeason(db, {
+      name: 'Wallet settlement', opensAt: OPENS, closesAt: CUTOFF, drawAt: SCHEDULED,
+      timezone: 'Europe/Madrid', actor: 'test', at: OPENS,
+    });
+    openSeason(db, season.id, 'owner', OPENS);
+    const a = viewer(db, 201).id;
+    const b = viewer(db, 202).id;
+    for (const [userId, count] of [[a, 25], [b, 4]] as const) {
+      recordWalletMovement(db, {
+        eventId: `grant:${userId}`, userId, amount: 100, source: 'test', actor: 'test', at: DURING,
+      });
+      moveWalletParticipation(db, {
+        eventId: `reserve:${userId}`, userId, seasonId: season.id, count,
+        direction: 'reserve', actor: 'test', at: DURING,
+      });
+    }
+    fullRun(db, season.id);
+    expect(previewFinalizedTicketSettlement(db, season.id).map((r) => r.consumed)).toEqual([10, 4]);
+    expect(recoverFinalizedSurplusToWallet(db, season.id, RELEASE + 6000)).toEqual({ viewers: 1, tickets: 15 });
+    expect(recoverFinalizedSurplusToWallet(db, season.id, RELEASE + 7000)).toEqual({ viewers: 0, tickets: 0 });
+    expect(getWalletBalance(db, a)).toBe(90);
+    expect(getWalletBalance(db, b)).toBe(96);
+    const nextAt = RELEASE + 86_400_000;
+    const next = createSeason(db, {
+      name: 'Next', opensAt: nextAt, closesAt: nextAt + 86_400_000, drawAt: nextAt + 86_400_000,
+      timezone: 'Europe/Madrid', actor: 'test', at: RELEASE + 8000,
+    });
+    expect(openSeasonWithCarryOver(db, next.id, 'owner', nextAt).carried.tickets).toBe(0);
   });
 });
