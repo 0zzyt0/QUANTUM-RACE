@@ -1,5 +1,9 @@
 {
   "walletRecovery": {
+    "unified": "Unified Quantum Points",
+    "unifyHelp": "Combine QP without losing balances or history. No giveaway may be active.",
+    "unify": "Enable permanent QP",
+    "confirmUnify": "Permanently combine Quantum Points in DEMO? Both balances are preserved and legacy loyalty exchange is disabled.",
     "title": "Historical ticket recovery",
     "help": "Move outstanding cancelled giveaway tickets and unused surplus to permanent wallets. Frozen entries remain unchanged.",
     "empty": "No historical giveaways.",
