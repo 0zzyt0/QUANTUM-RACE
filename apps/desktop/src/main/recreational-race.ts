@@ -23,12 +23,17 @@ const schema = z.object({
   sessionId: z.string().uuid().optional(),
   settlementError: z.boolean().optional(),
   revealedAt: z.number().int().nonnegative().optional(),
-  participants: z.array(z.object({
-    userId: z.number().int().positive(),
-    name: z.string(),
-    displayName: z.string(),
-    weight: z.literal(1),
-  })).min(2).max(1000),
+  participants: z
+    .array(
+      z.object({
+        userId: z.number().int().positive(),
+        name: z.string(),
+        displayName: z.string(),
+        weight: z.literal(1),
+      }),
+    )
+    .min(2)
+    .max(1000),
   winnerId: z.number().int().positive(),
   seed: z.number().int().nonnegative().max(0xffffffff),
   reward: z.enum(['none', 'qp', 'tickets']),
@@ -43,10 +48,15 @@ export function prepareRecreationalRace(
   at: number,
 ) {
   assertDemo(db);
-  if (new Set(input.userIds).size !== input.userIds.length ||
-      input.userIds.length < 2 || input.userIds.length > 1000 ||
-      !Number.isSafeInteger(input.amount) || input.amount < 0 || input.amount > 1000 ||
-      (input.reward === 'none' ? input.amount !== 0 : input.amount === 0)) {
+  if (
+    new Set(input.userIds).size !== input.userIds.length ||
+    input.userIds.length < 2 ||
+    input.userIds.length > 1000 ||
+    !Number.isSafeInteger(input.amount) ||
+    input.amount < 0 ||
+    input.amount > 1000 ||
+    (input.reward === 'none' ? input.amount !== 0 : input.amount === 0)
+  ) {
     throw new DomainError('INVALID_ARGUMENT', 'invalid recreational race');
   }
   return db.transaction((tx) => {
@@ -60,14 +70,22 @@ export function prepareRecreationalRace(
       return { userId: id, name: u.login, displayName: u.displayName, weight: 1 as const };
     });
     const race = schema.parse({
-      id: randomUUID(), state: 'ready', participants,
+      id: randomUUID(),
+      state: 'ready',
+      participants,
       winnerId: participants[randomInt(participants.length)]!.userId,
-      seed: randomInt(0, 0x100000000), reward: input.reward, amount: input.amount,
+      seed: randomInt(0, 0x100000000),
+      reward: input.reward,
+      amount: input.amount,
     });
     setSetting(t, key(race.id), race, at);
     writeAudit(t, {
-      action: 'recreation.prepared', actor: 'owner', targetType: 'recreation',
-      targetId: race.id, payload: { participants: participants.length, reward: race.reward, amount: race.amount }, at,
+      action: 'recreation.prepared',
+      actor: 'owner',
+      targetType: 'recreation',
+      targetId: race.id,
+      payload: { participants: participants.length, reward: race.reward, amount: race.amount },
+      at,
     });
     return race;
   });
@@ -85,8 +103,12 @@ export function bindRecreationalRace(db: Db, id: string, sessionId: string, at: 
     race.sessionId = sessionId;
     setSetting(t, key(id), race, at);
     writeAudit(t, {
-      action: 'recreation.bound', actor: 'system', targetType: 'recreation',
-      targetId: id, payload: { sessionId }, at,
+      action: 'recreation.bound',
+      actor: 'system',
+      targetType: 'recreation',
+      targetId: id,
+      payload: { sessionId },
+      at,
     });
     return race;
   });
@@ -96,7 +118,13 @@ export function recreationalStatus(db: Db, id: string) {
   assertDemo(db);
   const race = schema.parse(getSetting<unknown>(db, key(id)));
   if (race.id !== id) throw new DomainError('INTEGRITY_ERROR', 'race identity mismatch');
-  return { id, state: race.state, reward: race.reward, amount: race.amount, settlementError: race.settlementError === true };
+  return {
+    id,
+    state: race.state,
+    reward: race.reward,
+    amount: race.amount,
+    settlementError: race.settlementError === true,
+  };
 }
 
 export function cancelRecreationalRace(db: Db, id: string, sessionId: string, at: number) {
@@ -104,25 +132,56 @@ export function cancelRecreationalRace(db: Db, id: string, sessionId: string, at
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
     const race = schema.parse(getSetting<unknown>(t, key(id)));
-    if (race.id !== id || race.sessionId !== sessionId || race.state !== 'running' || race.revealedAt !== undefined || race.settlementError) {
+    if (
+      race.id !== id ||
+      race.sessionId !== sessionId ||
+      race.state !== 'running' ||
+      race.revealedAt !== undefined ||
+      race.settlementError
+    ) {
       throw new DomainError('CONFLICT', 'race cannot be cancelled');
     }
     race.state = 'cancelled';
     setSetting(t, key(id), race, at);
-    writeAudit(t, { action: 'recreation.cancelled', actor: 'owner', targetType: 'recreation', targetId: id, payload: { sessionId }, at });
+    writeAudit(t, {
+      action: 'recreation.cancelled',
+      actor: 'owner',
+      targetType: 'recreation',
+      targetId: id,
+      payload: { sessionId },
+      at,
+    });
     return recreationalStatus(t, id);
   });
 }
 
-export function markRecreationalSettlementFailure(db: Db, id: string, sessionId: string, at: number) {
+export function markRecreationalSettlementFailure(
+  db: Db,
+  id: string,
+  sessionId: string,
+  at: number,
+) {
   assertDemo(db);
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
     const race = schema.parse(getSetting<unknown>(t, key(id)));
-    if (race.id !== id || race.sessionId !== sessionId || race.state !== 'running' || race.settlementError) return;
+    if (
+      race.id !== id ||
+      race.sessionId !== sessionId ||
+      race.state !== 'running' ||
+      race.settlementError
+    )
+      return;
     race.settlementError = true;
     setSetting(t, key(id), race, at);
-    writeAudit(t, { action: 'recreation.payout_failed', actor: 'system', targetType: 'recreation', targetId: id, payload: { sessionId }, at });
+    writeAudit(t, {
+      action: 'recreation.payout_failed',
+      actor: 'system',
+      targetType: 'recreation',
+      targetId: id,
+      payload: { sessionId },
+      at,
+    });
   });
 }
 
@@ -140,14 +199,23 @@ export function recordRecreationalFinish(db: Db, id: string, sessionId: string, 
     race.revealedAt = Math.trunc(at);
     setSetting(t, key(id), race, race.revealedAt);
     writeAudit(t, {
-      action: 'recreation.finished', actor: 'system', targetType: 'recreation',
-      targetId: id, payload: { sessionId }, at: race.revealedAt,
+      action: 'recreation.finished',
+      actor: 'system',
+      targetType: 'recreation',
+      targetId: id,
+      payload: { sessionId },
+      at: race.revealedAt,
     });
   });
 }
 
 /** Trusted main-process completion only; never use a renderer-supplied winner. */
-export function settleRecreationalRace(db: Db, id: string, sessionId: string, at: number): Recreation {
+export function settleRecreationalRace(
+  db: Db,
+  id: string,
+  sessionId: string,
+  at: number,
+): Recreation {
   assertDemo(db);
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
@@ -169,24 +237,44 @@ export function settleRecreationalRace(db: Db, id: string, sessionId: string, at
     if (race.reward === 'qp') {
       assertEarningEnabled(t, 'qp', creditAt);
       const result = recordQp(t, {
-        eventId: `recreation:${id}`, userId: winner.userId, kind: 'giveaway',
-        amount: race.amount, source: 'community_event', actor: 'system',
-        ruleVersion: config.version, at: creditAt,
+        eventId: `recreation:${id}`,
+        userId: winner.userId,
+        kind: 'giveaway',
+        amount: race.amount,
+        source: 'community_event',
+        actor: 'system',
+        ruleVersion: config.version,
+        at: creditAt,
       });
       if (result.status !== 'applied') throw new DomainError('INTEGRITY_ERROR', 'prior QP reward');
     } else if (race.reward === 'tickets') {
-      const result = awardCommunityTickets(t, config, {
-        eventId: `recreation:${id}`, userId: winner.userId, seasonId: null,
-        amount: race.amount, reference: id, actor: 'system', at: creditAt,
-      }, { toWallet: true });
-      if (result.status !== 'applied') throw new DomainError('INTEGRITY_ERROR', 'prior ticket reward');
+      const result = awardCommunityTickets(
+        t,
+        config,
+        {
+          eventId: `recreation:${id}`,
+          userId: winner.userId,
+          seasonId: null,
+          amount: race.amount,
+          reference: id,
+          actor: 'system',
+          at: creditAt,
+        },
+        { toWallet: true },
+      );
+      if (result.status !== 'applied')
+        throw new DomainError('INTEGRITY_ERROR', 'prior ticket reward');
     }
     race.state = 'settled';
     race.settlementError = false;
     setSetting(t, key(id), race, at);
     writeAudit(t, {
-      action: 'recreation.settled', actor: 'system', targetType: 'recreation',
-      targetId: id, payload: { winnerId: winner.userId, reward: race.reward, amount: race.amount }, at,
+      action: 'recreation.settled',
+      actor: 'system',
+      targetType: 'recreation',
+      targetId: id,
+      payload: { winnerId: winner.userId, reward: race.reward, amount: race.amount },
+      at,
     });
     return race;
   });
@@ -194,19 +282,35 @@ export function settleRecreationalRace(db: Db, id: string, sessionId: string, at
 
 export function recreationalHistory(db: Db, limit: number) {
   assertDemo(db);
-  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new DomainError('INVALID_ARGUMENT', 'invalid history limit');
-  return db.select().from(applicationSettings)
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100)
+    throw new DomainError('INVALID_ARGUMENT', 'invalid history limit');
+  return db
+    .select()
+    .from(applicationSettings)
     .where(like(applicationSettings.key, 'race.recreation.%'))
-    .orderBy(desc(applicationSettings.updatedAt), desc(applicationSettings.key)).limit(limit).all()
+    .orderBy(desc(applicationSettings.updatedAt), desc(applicationSettings.key))
+    .limit(limit)
+    .all()
     .map((row) => {
       const race = schema.parse(JSON.parse(row.valueJson));
       if (row.key !== key(race.id)) throw new DomainError('INTEGRITY_ERROR', 'race key mismatch');
       const revealed = race.revealedAt !== undefined || race.state === 'settled';
-      return { id: race.id, state: race.state, reward: race.reward, amount: race.amount,
-        participants: race.participants.length, updatedAt: row.updatedAt,
-        winner: revealed ? race.participants.find((p) => p.userId === race.winnerId)?.displayName ?? null : null,
+      return {
+        id: race.id,
+        state: race.state,
+        reward: race.reward,
+        amount: race.amount,
+        participants: race.participants.length,
+        updatedAt: row.updatedAt,
+        winner: revealed
+          ? (race.participants.find((p) => p.userId === race.winnerId)?.displayName ?? null)
+          : null,
         settlementError: race.settlementError === true,
-        canRetry: race.state === 'running' && race.revealedAt !== undefined && !!race.sessionId && race.settlementError === true,
+        canRetry:
+          race.state === 'running' &&
+          race.revealedAt !== undefined &&
+          !!race.sessionId &&
+          race.settlementError === true,
       };
     });
 }
@@ -214,10 +318,23 @@ export function recreationalHistory(db: Db, limit: number) {
 export function retryRecreationalReward(db: Db, id: string, at: number) {
   assertDemo(db);
   const race = schema.parse(getSetting<unknown>(db, key(id)));
-  if (race.id !== id || !race.sessionId || race.revealedAt === undefined || race.state !== 'running' || !race.settlementError) {
+  if (
+    race.id !== id ||
+    !race.sessionId ||
+    race.revealedAt === undefined ||
+    race.state !== 'running' ||
+    !race.settlementError
+  ) {
     throw new DomainError('CONFLICT', 'no recoverable reward');
   }
-  writeAudit(db, { action: 'recreation.retry_requested', actor: 'owner', targetType: 'recreation', targetId: id, payload: {}, at });
+  writeAudit(db, {
+    action: 'recreation.retry_requested',
+    actor: 'owner',
+    targetType: 'recreation',
+    targetId: id,
+    payload: {},
+    at,
+  });
   settleRecreationalRace(db, id, race.sessionId, at);
   return recreationalStatus(db, id);
 }
@@ -225,8 +342,11 @@ export function retryRecreationalReward(db: Db, id: string, at: number) {
 /** Recover only durable finishes; never infer a winner from a lost playback clock. */
 export function recoverRecreationalRaces(db: Db, at: number) {
   assertDemo(db);
-  const rows = db.select({ key: applicationSettings.key, value: applicationSettings.valueJson })
-    .from(applicationSettings).where(like(applicationSettings.key, 'race.recreation.%')).all();
+  const rows = db
+    .select({ key: applicationSettings.key, value: applicationSettings.valueJson })
+    .from(applicationSettings)
+    .where(like(applicationSettings.key, 'race.recreation.%'))
+    .all();
   let settled = 0;
   let interrupted = 0;
   let failed = 0;
@@ -249,7 +369,14 @@ export function recoverRecreationalRaces(db: Db, at: number) {
         const t = tx as unknown as Db;
         race.state = 'cancelled';
         setSetting(t, row.key, race, at);
-        writeAudit(t, { action: 'recreation.interrupted', actor: 'system', targetType: 'recreation', targetId: race.id, payload: {}, at });
+        writeAudit(t, {
+          action: 'recreation.interrupted',
+          actor: 'system',
+          targetType: 'recreation',
+          targetId: race.id,
+          payload: {},
+          at,
+        });
       });
       interrupted++;
     }
