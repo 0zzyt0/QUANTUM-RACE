@@ -42,6 +42,7 @@ import {
   seasonStandings,
   recoverableTickets,
   getUserTicketBreakdown,
+  recordWalletMovement,
   netWalletParticipation,
   getSeason,
 } from '@quantum-race/ticket-engine';
@@ -601,6 +602,29 @@ export function getStandings(db: Db, seasonId?: number): StandingsDto {
       probability: formatProbability(s.drawTickets, st.totalTickets, 3),
     })),
   };
+}
+
+/** Owner-only DEMO wallet adjustment, independent of giveaway state. */
+export function manualWalletAdjust(
+  db: Db,
+  input: { userId: number; twitchUserId: string; mode: 'demo' | 'production'; amount: number; reason: string },
+  now: number,
+) {
+  assertDemo(db);
+  assertAdjustmentContext(db, input, false);
+  const reason = input.reason.trim();
+  if (reason.length < 3 || reason.length > 500) {
+    throw new DomainError('INVALID_ARGUMENT', 'reason required');
+  }
+  return recordWalletMovement(db, {
+    userId: input.userId,
+    amount: input.amount,
+    source: 'admin_adjustment',
+    reference: reason,
+    eventId: `admin-wallet-${randomUUID()}`,
+    actor: ADMIN,
+    at: now,
+  });
 }
 
 export function manualTicketAdjust(
