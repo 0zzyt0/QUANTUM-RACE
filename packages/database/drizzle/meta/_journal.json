@@ -169,6 +169,13 @@
       "when": 1796807406484,
       "tag": "0023_quiz_wallet_rewards",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1796807406485,
+      "tag": "0024_quiz_wallet_session_guard",
+      "breakpoints": true
     }
   ]
 }
