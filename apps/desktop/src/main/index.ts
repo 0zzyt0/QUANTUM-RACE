@@ -1186,13 +1186,17 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'balances.reset': async (p: Parameters<typeof svc.resetViewerBalances>[1]) => {
     if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
     const d = db();
-    await confirmMessage(tr('balanceReset.confirm', {
-      target: p.userId === undefined ? tr('balanceReset.all') : String(p.twitchUserId ?? p.userId),
-      mode: p.mode,
-      currency: tr(p.tickets ? 'balanceReset.both' : 'balanceReset.qp'),
-      reason: p.reason,
-    }));
-    if (current?.environment !== p.mode || db() !== d) throw new DomainError('CONFLICT', 'database changed');
+    await confirmMessage(
+      tr('balanceReset.confirm', {
+        target:
+          p.userId === undefined ? tr('balanceReset.all') : String(p.twitchUserId ?? p.userId),
+        mode: p.mode,
+        currency: tr(p.tickets ? 'balanceReset.both' : 'balanceReset.qp'),
+        reason: p.reason,
+      }),
+    );
+    if (current?.environment !== p.mode || db() !== d)
+      throw new DomainError('CONFLICT', 'database changed');
     return svc.resetViewerBalances(d, p, Date.now());
   },
   'blacklist.get': () => ({ mode: current!.environment, rows: listBlockedViewers(db()) }),
@@ -1203,7 +1207,9 @@ const handlers: { [M in IpcMethod]: Handler } = {
     mode: DataEnvironment;
   }) => {
     if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
-    await confirmMessage(tr(p.blocked ? 'blacklist.confirmBlock' : 'blacklist.confirmUnblock', { login: p.login }));
+    await confirmMessage(
+      tr(p.blocked ? 'blacklist.confirmBlock' : 'blacklist.confirmUnblock', { login: p.login }),
+    );
     if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
     return setViewerBlocked(db(), p.login, p.blocked, Date.now(), p.twitchUserId);
   },

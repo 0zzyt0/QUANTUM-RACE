@@ -66,7 +66,8 @@ function writeTickets(db: Db, w: TicketWrite): number {
   // Audited manual corrections and carried-over tickets are not new earnings:
   // allowed while paused (owner decisions 2026-12-07).
   if (w.amount > 0 && w.source !== 'admin_adjustment' && w.source !== 'carry_over') {
-    if (isEarningBlocked(db, w.userId)) throw new DomainError('EARNING_PAUSED', 'viewer is blocked');
+    if (isEarningBlocked(db, w.userId))
+      throw new DomainError('EARNING_PAUSED', 'viewer is blocked');
     assertEarningEnabled(db, 'tickets', w.at);
   }
   const cur = getTicketBalance(db, w.userId, w.seasonId);
@@ -181,7 +182,8 @@ export function redeemTickets(db: Db, config: EconomyConfig, input: RedeemInput)
     }
     assertOpen(t, input.seasonId, input.at);
 
-    if (isEarningBlocked(t, input.userId)) throw new DomainError('EARNING_PAUSED', 'viewer is blocked');
+    if (isEarningBlocked(t, input.userId))
+      throw new DomainError('EARNING_PAUSED', 'viewer is blocked');
     assertEarningEnabled(t, 'tickets', input.at);
     // No season-cap refusal: tickets are always delivered (QR-041); the cap applies at lock.
     const cur = getTicketBalance(t, input.userId, input.seasonId);
@@ -198,22 +200,36 @@ export function redeemTickets(db: Db, config: EconomyConfig, input: RedeemInput)
         ['giveaway', gSpent, gKey],
         ['loyalty', lSpent, lKey],
       ] as const) {
-        if (amount > 0) recordQp(t, {
-          eventId, userId: input.userId, kind, amount: -amount,
-          source: 'ticket_redemption', ruleVersion: config.version,
-          actor: input.actor, at: input.at,
-        });
+        if (amount > 0)
+          recordQp(t, {
+            eventId,
+            userId: input.userId,
+            kind,
+            amount: -amount,
+            source: 'ticket_redemption',
+            ruleVersion: config.version,
+            actor: input.actor,
+            at: input.at,
+          });
       }
       const balance = writeTickets(t, {
-        eventId: gKey, userId: input.userId, seasonId: input.seasonId,
-        amount: input.count, source: 'redeem_giveaway_qp',
-        reference: gKey, actor: input.actor, at: input.at,
+        eventId: gKey,
+        userId: input.userId,
+        seasonId: input.seasonId,
+        amount: input.count,
+        source: 'redeem_giveaway_qp',
+        reference: gKey,
+        actor: input.actor,
+        at: input.at,
       });
       return {
-        status: 'applied', tickets: input.count,
+        status: 'applied',
+        tickets: input.count,
         fromGiveawayQp: Math.floor(gSpent / gRate),
         fromLoyaltyQp: input.count - Math.floor(gSpent / gRate),
-        giveawayQpSpent: gSpent, loyaltyQpSpent: lSpent, ticketBalance: balance,
+        giveawayQpSpent: gSpent,
+        loyaltyQpSpent: lSpent,
+        ticketBalance: balance,
       };
     }
     const affordableG = Math.floor(qp.giveawayQp / gRate);
@@ -407,9 +423,10 @@ export function awardQuizPodium(db: Db, config: EconomyConfig, input: QuizPodium
 
     const awarded: Array<{ userId: number; tickets: number }> = [];
     for (const r of [...podium].sort((a, b) => a.position - b.position)) {
-      const tickets = !isEarningBlocked(t, r.userId) && earningEnabledAt(t, 'tickets', input.at)
-        ? ticketsFor(r.position) // always in full; the draw cap applies at lock (QR-041)
-        : 0;
+      const tickets =
+        !isEarningBlocked(t, r.userId) && earningEnabledAt(t, 'tickets', input.at)
+          ? ticketsFor(r.position) // always in full; the draw cap applies at lock (QR-041)
+          : 0;
       t.insert(quizResults)
         .values({
           quizSessionId: session.id,

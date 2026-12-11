@@ -54,8 +54,18 @@ export function Viewers() {
         </label>
       }
     >
-      <div className="mb-3"><button type="button" className="qr-btn qr-btn-danger" onClick={() => setReset({ mode })}>{t('balanceReset.allButton')}</button></div>
-      {reset?.mode === mode && <BalanceReset key={reset.viewer?.id ?? 'all'} viewer={reset.viewer} onClose={() => setReset(null)} />}
+      <div className="mb-3">
+        <button type="button" className="qr-btn qr-btn-danger" onClick={() => setReset({ mode })}>
+          {t('balanceReset.allButton')}
+        </button>
+      </div>
+      {reset?.mode === mode && (
+        <BalanceReset
+          key={reset.viewer?.id ?? 'all'}
+          viewer={reset.viewer}
+          onClose={() => setReset(null)}
+        />
+      )}
       {!data || data.mode !== mode || data.rows.length === 0 ? (
         <Empty>{t('dashboard.empty')}</Empty>
       ) : (
@@ -100,9 +110,26 @@ export function Viewers() {
                     >
                       <Pencil size={14} />
                     </button>
-                    <button type="button" className="qr-btn qr-btn-danger" onClick={() => setReset({ viewer: v, mode })}>{t('balanceReset.title')}</button>
-                    <button type="button" className="qr-btn qr-btn-danger" title={t('blacklist.block')}
-                      onClick={() => void act('blacklist.set', { login: v.login, twitchUserId: v.twitchUserId, mode, blocked: true })}>
+                    <button
+                      type="button"
+                      className="qr-btn qr-btn-danger"
+                      onClick={() => setReset({ viewer: v, mode })}
+                    >
+                      {t('balanceReset.title')}
+                    </button>
+                    <button
+                      type="button"
+                      className="qr-btn qr-btn-danger"
+                      title={t('blacklist.block')}
+                      onClick={() =>
+                        void act('blacklist.set', {
+                          login: v.login,
+                          twitchUserId: v.twitchUserId,
+                          mode,
+                          blocked: true,
+                        })
+                      }
+                    >
                       <Ban size={14} />
                     </button>
                   </td>

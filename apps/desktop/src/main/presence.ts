@@ -54,7 +54,10 @@ export function awardPresenceBucket(db: Db, input: BucketAward): BucketResult {
     if (input.followers) {
       for (const u of t.select().from(users).all()) {
         if (u.anonymizedAt !== null) continue;
-        t.update(users).set({ isFollower: input.followers.has(u.twitchUserId) }).where(eq(users.id, u.id)).run();
+        t.update(users)
+          .set({ isFollower: input.followers.has(u.twitchUserId) })
+          .where(eq(users.id, u.id))
+          .run();
       }
     }
     let rewarded = 0;
@@ -62,11 +65,20 @@ export function awardPresenceBucket(db: Db, input: BucketAward): BucketResult {
     for (const c of input.viewers) {
       const v = upsertViewer(
         t,
-        { twitchUserId: c.userId, login: c.login, displayName: c.displayName, ...(input.followers ? { isFollower: input.followers.has(c.userId) } : {}) },
+        {
+          twitchUserId: c.userId,
+          login: c.login,
+          displayName: c.displayName,
+          ...(input.followers ? { isFollower: input.followers.has(c.userId) } : {}),
+        },
         input.bucketEnd,
       );
       if (isEarningBlocked(t, v.id)) continue;
-      if (input.followers && (!input.followers.has(c.userId) || input.followers.get(c.userId)! > input.bucketStart)) continue;
+      if (
+        input.followers &&
+        (!input.followers.has(c.userId) || input.followers.get(c.userId)! > input.bucketStart)
+      )
+        continue;
       // Never two presence intervals that overlap for the same viewer, even
       // with different boundaries (interval length changed between them).
       const overlap = t
@@ -234,10 +246,17 @@ export class PresenceTracker {
         if (snap.live && !adjacent) this.status.state = 'waiting';
         return;
       }
-      const both = [...snap.chatters.values()].filter((c) => prev.chatters.has(c.userId) && (!prev.followers || prev.followers.has(c.userId)));
+      const both = [...snap.chatters.values()].filter(
+        (c) => prev.chatters.has(c.userId) && (!prev.followers || prev.followers.has(c.userId)),
+      );
       if (this.deps.followers && (!snap.followers || !prev.followers)) return;
       const r = await this.deps.award(
-        { bucketStart: prev.bucket * size, bucketEnd: bucket * size, viewers: both, followers: snap.followers },
+        {
+          bucketStart: prev.bucket * size,
+          bucketEnd: bucket * size,
+          viewers: both,
+          followers: snap.followers,
+        },
         same,
       );
       this.status.lastRewarded = r.rewarded;

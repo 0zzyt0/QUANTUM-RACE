@@ -223,7 +223,10 @@ export const ipcRequests = {
   'twitch.reset': z.object({}),
   'balances.reset': z.object({
     userId: z.number().int().positive().optional(),
-    twitchUserId: z.string().regex(/^[0-9]{1,20}$/).optional(),
+    twitchUserId: z
+      .string()
+      .regex(/^[0-9]{1,20}$/)
+      .optional(),
     mode: z.enum(['demo', 'production']),
     reason: z.string().trim().min(3).max(500),
     tickets: z.boolean(),
@@ -231,7 +234,10 @@ export const ipcRequests = {
   'blacklist.get': z.object({}),
   'blacklist.set': z.object({
     login: z.string().trim().min(1).max(26),
-    twitchUserId: z.string().regex(/^[0-9]{1,20}$/).optional(),
+    twitchUserId: z
+      .string()
+      .regex(/^[0-9]{1,20}$/)
+      .optional(),
     blocked: z.boolean(),
     mode: z.enum(['production', 'demo']),
   }),

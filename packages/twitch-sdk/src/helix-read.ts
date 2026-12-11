@@ -154,13 +154,21 @@ export async function getChannelFollowers(
     const q = new URLSearchParams({ broadcaster_id: broadcasterId, first: '100' });
     if (cursor) q.set('after', cursor);
     const body = await getJson(
-      `${BASE}/channels/followers?${q}`, clientId, access, transport, signal,
+      `${BASE}/channels/followers?${q}`,
+      clientId,
+      access,
+      transport,
+      signal,
     );
     if (!Array.isArray(body.data)) throw new HelixReadError(0);
     for (const raw of body.data) {
       if (!raw || typeof raw !== 'object') throw new HelixReadError(0);
       const r = raw as Record<string, unknown>;
-      if (typeof r.user_id !== 'string' || !ID.test(r.user_id) || typeof r.followed_at !== 'string') {
+      if (
+        typeof r.user_id !== 'string' ||
+        !ID.test(r.user_id) ||
+        typeof r.followed_at !== 'string'
+      ) {
         throw new HelixReadError(0);
       }
       const at = Date.parse(r.followed_at);

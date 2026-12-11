@@ -133,8 +133,16 @@ export function Settings() {
             </p>
 
             <label className="mt-4 flex items-center gap-3 text-[13px]">
-              <input type="checkbox" checked={draft.tickets.unifiedQp === true}
-                onChange={(e) => patch((c) => { c.tickets.unifiedQp = e.target.checked; if (e.target.checked) c.tickets.loyaltyBonus.enabled = false; })} />
+              <input
+                type="checkbox"
+                checked={draft.tickets.unifiedQp === true}
+                onChange={(e) =>
+                  patch((c) => {
+                    c.tickets.unifiedQp = e.target.checked;
+                    if (e.target.checked) c.tickets.loyaltyBonus.enabled = false;
+                  })
+                }
+              />
               {t('settings.unifiedQp')}
             </label>
             <p className="text-[12px] text-ink-dim">{t('settings.unifiedQpHelp')}</p>

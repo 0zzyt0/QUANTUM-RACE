@@ -2,7 +2,11 @@
 export type Role = 'broadcaster' | 'bot';
 
 export const SCOPES: Readonly<Record<Role, readonly string[]>> = {
-  broadcaster: ['channel:read:subscriptions', 'moderator:read:chatters', 'moderator:read:followers'],
+  broadcaster: [
+    'channel:read:subscriptions',
+    'moderator:read:chatters',
+    'moderator:read:followers',
+  ],
   bot: ['user:read:chat', 'user:write:chat'],
 };
 

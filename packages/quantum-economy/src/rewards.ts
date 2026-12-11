@@ -83,7 +83,9 @@ export function awardPresence(db: Db, config: EconomyConfig, input: PresenceInpu
 
     const day = localDayBounds(input.endedAt, config.timezone);
     // ON for the whole interval, not just now (QR-036 review E1).
-    const enabled = !isEarningBlocked(t, input.userId) && earningEnabledThroughout(t, 'qp', input.startedAt, input.endedAt);
+    const enabled =
+      !isEarningBlocked(t, input.userId) &&
+      earningEnabledThroughout(t, 'qp', input.startedAt, input.endedAt);
     const g = enabled
       ? capped(
           minutes * config.presence.giveawayQpPerMinute,
@@ -157,7 +159,9 @@ export function awardGiftSubscriptions(db: Db, config: EconomyConfig, input: Gif
 
     const anonymous = input.isAnonymous || input.gifterUserId === null;
     const qp =
-      anonymous || isEarningBlocked(t, input.gifterUserId!) || !earningEnabledAt(t, 'qp', input.at) ? 0 : giftLoyaltyQp(config, input.quantity);
+      anonymous || isEarningBlocked(t, input.gifterUserId!) || !earningEnabledAt(t, 'qp', input.at)
+        ? 0
+        : giftLoyaltyQp(config, input.quantity);
     t.insert(giftSubscriptionEvents)
       .values({
         eventId: input.eventId,

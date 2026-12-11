@@ -21,8 +21,13 @@ export function isEarningBlocked(db: Db, userId: number): boolean {
   const u = db.$client
     .prepare('SELECT login, twitch_user_id AS twitchUserId FROM users WHERE id = ?')
     .get(userId) as { login: string; twitchUserId: string } | undefined;
-  return !!u && list.some((r) =>
-    r.twitchUserId === null ? r.login === u.login.toLowerCase() : r.twitchUserId === u.twitchUserId,
+  return (
+    !!u &&
+    list.some((r) =>
+      r.twitchUserId === null
+        ? r.login === u.login.toLowerCase()
+        : r.twitchUserId === u.twitchUserId,
+    )
   );
 }
 
@@ -40,14 +45,17 @@ export function setViewerBlocked(
   return db.$client.transaction(() => {
     const rows = listBlockedViewers(db);
     const u = db.$client
-      .prepare('SELECT twitch_user_id AS id, login FROM users WHERE login = ? AND anonymized_at IS NULL ORDER BY updated_at DESC LIMIT 1')
+      .prepare(
+        'SELECT twitch_user_id AS id, login FROM users WHERE login = ? AND anonymized_at IS NULL ORDER BY updated_at DESC LIMIT 1',
+      )
       .get(name) as { id: string; login: string } | undefined;
     if (twitchUserId && blocked && u?.id !== twitchUserId) {
       throw new DomainError('CONFLICT', 'viewer identity changed');
     }
     const id = twitchUserId ?? u?.id ?? null;
     const matches = (r: BlockedViewer) =>
-      (id !== null && r.twitchUserId === id) || (r.login === name && (!blocked || r.twitchUserId === null));
+      (id !== null && r.twitchUserId === id) ||
+      (r.login === name && (!blocked || r.twitchUserId === null));
     const next = rows.filter((r) => !matches(r));
     if (blocked) next.push({ login: name, twitchUserId: id, at });
     if (next.length > 10000) throw new DomainError('OUT_OF_RANGE', 'blacklist full');
