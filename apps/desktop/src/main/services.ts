@@ -196,7 +196,9 @@ export function getDashboard(db: Db, now: number): DashboardDto {
   const since = window.since;
   const credits = c
     .prepare(
-      "SELECT amount, created_at AS at FROM quantum_transactions WHERE kind = 'giveaway' AND amount > 0 AND created_at >= ?",
+      config.tickets.unifiedQp === true
+        ? 'SELECT amount, created_at AS at FROM quantum_transactions WHERE amount > 0 AND created_at >= ?'
+        : "SELECT amount, created_at AS at FROM quantum_transactions WHERE kind = 'giveaway' AND amount > 0 AND created_at >= ?",
     )
     .all(since) as Array<{ amount: number; at: number }>;
   const byDay = new Map<string, number>();
