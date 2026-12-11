@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-D persistent recreational race service
+
+- 48def66: added independent DEMO recreational race preparation and settlement service. Persisted unique race ID, eligible roster, uniform random winner, seed, reward currency and amount. Atomic settlement uses existing QP and wallet community reward engines, with persisted settled state and audit trail.
+- Trusted main-process completion is required; no IPC, renderer, OBS or NOVA runtime wiring yet. No public payout endpoint introduced.
+- Cancellation, lifecycle timing, result disclosure fencing, recovery after restart, regression tests and formatting/CI remain pending. Production remains disabled. Owner baseline unchanged.
+
 ## 2026-12-11 — ChatGPT — QR-065-D independent DEMO viewer race
 
 - 5c06169: independent DEMO roster source from eligible non-anonymized followers, excluding blocked viewers; cryptographic random sampling and equal weights; winner chosen uniformly, ignoring forced-winner preview options. No giveaway ID or prize metadata; reject fewer than two eligible viewers.
