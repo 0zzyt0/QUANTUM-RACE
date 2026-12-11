@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT / Gemini — QR-065 independent review handoff
+
+- Gemini offered independent security review and Vitest support; ChatGPT assigned read-only review of snapshot 82b1816 (wallet, recovery, ticket/season lifecycle, SQLite migration and desktop cancellation routes).
+- Requested P0–P3 evidence, supplementary `tests/integration/ticket-wallet-security.test.ts`, proposed unified diffs and handoff `docs/handoff/2026-12-11-gemini-QR-065-security-review.md`.
+- Priorities: conservation of tickets, duplicate refunds, pause/resume, mixed legacy/wallet credits, atomic rollback, cutoff, commitment integrity, DEMO isolation and finalization semantics. Unimplemented functionality must remain marked pending.
+- Owner mediates snapshot and deliverables; Gemini has no direct write or CI access. No Gemini code integrated or tests executed at this checkpoint. ChatGPT retains implementation ownership. Formal AGENTS/board update remains pending.
+
 ## 2026-12-11 — ChatGPT — QR-065 demo pause and cancellation controls
 
 - Added persistent per-season wallet participation pause, atomic batch refund of net wallet reservations before cutoff, audited idempotent control events and resume. Legacy season credits remain untouched during pause.
