@@ -997,6 +997,16 @@
     "now": "right now"
   },
   "gw": {
+    "control": {
+      "title": "Giveaway controls",
+      "help": "Pausing blocks launch without changing the published cutoff. Cancellation preserves tickets for the next season.",
+      "paused": "Launch paused. Published deadlines remain in force.",
+      "pause": "Pause launch",
+      "resume": "Resume launch",
+      "cancel": "Cancel giveaway",
+      "archive": "Remove cancelled giveaway",
+      "confirm": "{{action}} · Giveaway #{{id}} · {{mode}}\nReason: {{reason}}\nAudit records will be retained."
+    },
     "tabs": {
       "giveaway": "Giveaway",
       "calendar": "Calendar",
