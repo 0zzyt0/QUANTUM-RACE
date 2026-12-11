@@ -11,6 +11,7 @@ export function BalanceReset({ viewer, onClose }: { viewer?: ViewerRow; onClose:
   const [reason, setReason] = useState('');
   const [tickets, setTickets] = useState(false);
   const [wallet, setWallet] = useState(false);
+  const [qp, setQp] = useState(true);
   const [busy, setBusy] = useState(false);
   return (
     <div className="rounded border border-crit/50 p-4 grid gap-3">
@@ -19,6 +20,12 @@ export function BalanceReset({ viewer, onClose }: { viewer?: ViewerRow; onClose:
       </h3>
       <p className="text-sm text-ink-dim">{t('balanceReset.help')}</p>
       <fieldset disabled={busy} className="grid gap-3">
+        {mode === 'demo' && (
+          <label>
+            <input type="checkbox" checked={qp} onChange={(e) => setQp(e.target.checked)} />{' '}
+            {t('balanceReset.qp')}
+          </label>
+        )}
         <label>
           <input type="checkbox" checked={tickets} onChange={(e) => setTickets(e.target.checked)} />{' '}
           {t('balanceReset.includeTickets')}
@@ -40,7 +47,7 @@ export function BalanceReset({ viewer, onClose }: { viewer?: ViewerRow; onClose:
           <button
             type="button"
             className="qr-btn qr-btn-danger"
-            disabled={reason.trim().length < 3}
+            disabled={reason.trim().length < 3 || (mode === 'demo' && !qp && !tickets && !wallet)}
             onClick={async () => {
               setBusy(true);
               try {
@@ -51,6 +58,7 @@ export function BalanceReset({ viewer, onClose }: { viewer?: ViewerRow; onClose:
                   reason: reason.trim(),
                   tickets,
                   wallet: mode === 'demo' && wallet,
+                  qp: mode !== 'demo' || qp,
                 });
                 if (r) onClose();
               } finally {
