@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-C independent coin rewards
+
+- 0a666bc: community reward adapter accepts a null giveaway ID for wallet routing; legacy rewards still require a valid open giveaway and retain cross-ledger deduplication.
+- 1bf6230: new DEMO ticket coin rounds persist the wallet reward destination at opening, no longer require a giveaway, and settle into free wallet balances. Previously stored rounds keep their original destination; production remains legacy.
+- Existing QP rewards, blocked-viewer checks, voting and atomic settlement retained.
+- UI gating review, standalone round regression tests, formatter and CI pending. No production activation; owner baseline unchanged.
+
 ## 2026-12-11 — ChatGPT — QR-065-B exact balance targets
 
 - ff95df1: DEMO-only setFreeBalance service computes a target delta within the database transaction, validates viewer identity, safe integer target, reason and current QP mode; reuses audited QP/wallet adjustments.
