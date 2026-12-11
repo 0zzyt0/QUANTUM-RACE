@@ -554,6 +554,8 @@
       "noReward": "Sin recompensa",
       "recreationConfirm": "Preparar carrera DEMO con premio {{amount}} ({{reward}}) al ganador.",
       "recreationCancelConfirm": "¿Cancelar la carrera recreativa sin entregar recompensa?",
+      "payoutFailed": "Error al entregar la recompensa",
+      "recreationState": {"ready":"Preparada","running":"En ejecución","settled":"Liquidada","cancelled":"Cancelada"},
       "fromSynthetic": "Flota inventada",
       "winner": "Ganador de la vista previa",
       "wWeighted": "Al azar según tickets",
