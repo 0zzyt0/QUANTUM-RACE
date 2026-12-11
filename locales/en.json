@@ -1,4 +1,11 @@
 {
+  "walletParticipation": {
+    "reserve": "Reserve",
+    "release": "Release",
+    "confirmMove": "{{direction}} {{count}} tickets for viewer {{userId}} in giveaway {{seasonId}}?",
+    "confirmPause": "Pause entries for giveaway {{seasonId}} and return reserved tickets?",
+    "confirmResume": "Resume entries for giveaway {{seasonId}}?"
+  },
   "app": {
     "title": "QUANTUM PLAY",
     "subtitle": "Watch. Earn. Survive. Win.",
