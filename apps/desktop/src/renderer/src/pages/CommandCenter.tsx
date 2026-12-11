@@ -22,6 +22,7 @@ import { EarningControls } from '../components/EarningControls';
 import { ActiveBanner } from './giveaway/ActiveBanner';
 import { useApi } from '../lib/useApi';
 import { countdown, dateTime, num, pct, TIMEZONE } from '../lib/format';
+import type { EconomyConfig } from '@quantum-race/shared/config';
 import type { DashboardDto, OverlayInfoDto, TwitchInfoDto } from '../../../shared/ipc';
 
 function useNow(intervalMs = 30_000) {
@@ -53,6 +54,8 @@ export function CommandCenter() {
   const { data: twitchInfo } = useApi<TwitchInfoDto>('twitch.info', {}, { pollMs: 5000 });
   const { data: overlayInfo } = useApi<OverlayInfoDto>('overlay.info', {}, { pollMs: 10_000 });
   const { data } = useApi<DashboardDto>('dashboard.get', {}, { pollMs: 10_000 });
+  const { data: cfg } = useApi<EconomyConfig>('config.get');
+  const unified = cfg?.tickets.unifiedQp === true;
   const now = useNow();
   const [layout, setLayout] = useState<DashboardWidget[]>(() => {
     try {
@@ -78,7 +81,7 @@ export function CommandCenter() {
 
   const widgets: Record<DashboardWidget, ReactNode> = {
     statsSummary: (
-      <div className="col-span-12 grid grid-cols-4 gap-5">
+      <div className={`col-span-12 grid gap-5 ${unified ? 'grid-cols-3' : 'grid-cols-4'}`}>
         <Stat
           label={t('dashboard.participants')}
           value={num(data.viewers)}
@@ -94,15 +97,17 @@ export function CommandCenter() {
           accent="violet"
         />
         <Stat
-          label={t('dashboard.giveawayQp')}
-          value={num(data.qp.giveawayDistributed)}
+          label={unified ? 'QP' : t('dashboard.giveawayQp')}
+          value={num(data.qp.giveawayDistributed + (unified ? data.qp.loyaltyDistributed : 0))}
           accent="ok"
         />
-        <Stat
-          label={t('dashboard.loyaltyQp')}
-          value={num(data.qp.loyaltyDistributed)}
-          accent="warn"
-        />
+        {!unified && (
+          <Stat
+            label={t('dashboard.loyaltyQp')}
+            value={num(data.qp.loyaltyDistributed)}
+            accent="warn"
+          />
+        )}
       </div>
     ),
     banner: <ActiveBanner className="col-span-8" />,
@@ -151,7 +156,7 @@ export function CommandCenter() {
       >
         <div className="grid gap-5 lg:grid-cols-2">
           <div>
-            <div className="mb-2 text-[12px] text-ink-dim">{t('dashboard.chartTitle')}</div>
+            <div className="mb-2 text-[12px] text-ink-dim">{unified ? 'QP' : t('dashboard.chartTitle')}</div>
             <DailyBarChart data={data.dailyGiveawayQp} />
           </div>
           <div>
