@@ -268,6 +268,14 @@ export const ipcRequests = {
     seasonId: z.number().int().positive(),
     reason: z.string().min(3).max(500),
   }),
+  'balances.set': z.object({
+    userId: z.number().int().positive(),
+    twitchUserId: z.string().regex(/^[0-9]{1,20}$/),
+    mode: z.literal('demo'),
+    kind: z.enum(['giveaway', 'loyalty', 'unified', 'wallet']),
+    target: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+    reason: z.string().trim().min(3).max(500),
+  }),
   'wallet.adjust': z.object({
     userId: z.number().int().positive(),
     twitchUserId: z.string().regex(/^[0-9]{1,20}$/),
