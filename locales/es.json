@@ -1,4 +1,13 @@
 {
+  "walletRedeem": {
+    "title": "Canjear Quantum Points",
+    "help": "Convierte QP en Tickets disponibles en la cartera, sin entrar automáticamente en ningún sorteo.",
+    "unifyFirst": "Activa primero los Quantum Points permanentes.",
+    "quantity": "Tickets a canjear",
+    "cost": "Coste: {{qp}} QP",
+    "apply": "Confirmar canje",
+    "confirm": "¿Canjear {{qp}} QP por {{tickets}} Tickets para el usuario {{userId}}?"
+  },
   "walletRecovery": {
     "unified": "Quantum Points unificados",
     "unifyHelp": "Unifica los QP sin perder saldo ni historial. No debe haber un sorteo activo.",
