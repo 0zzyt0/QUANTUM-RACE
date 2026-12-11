@@ -146,54 +146,58 @@ export function Settings() {
               {t('settings.unifiedQp')}
             </label>
             <p className="text-[12px] text-ink-dim">{t('settings.unifiedQpHelp')}</p>
-            <label className="mt-4 flex items-center gap-3 text-[13px]">
-              <input
-                type="checkbox"
-                disabled={draft.tickets.unifiedQp === true}
-                checked={draft.tickets.loyaltyBonus.enabled}
-                onChange={(e) =>
-                  patch((c) => void (c.tickets.loyaltyBonus.enabled = e.target.checked))
-                }
-              />
-              {t('settings.loyaltyBonus')}
-            </label>
-            <div className="mt-2 grid grid-cols-2 gap-4 pl-7">
-              <label className="text-[12px] text-ink-dim">
-                {t('settings.loyaltyRate')}
-                <input
-                  type="number"
-                  min={1}
-                  className="qr-input qr-num mt-1"
-                  value={draft.tickets.loyaltyBonus.loyaltyQpPerTicket}
-                  onChange={(e) =>
-                    patch(
-                      (c) =>
-                        void (c.tickets.loyaltyBonus.loyaltyQpPerTicket = intVal(
-                          e.target.value,
-                          1,
-                        )),
-                    )
-                  }
-                />
-              </label>
-              <label className="text-[12px] text-ink-dim">
-                {t('settings.loyaltyCap')}
-                <input
-                  type="number"
-                  min={0}
-                  className="qr-input qr-num mt-1"
-                  value={draft.tickets.loyaltyBonus.maxBonusTicketsPerSeason}
-                  onChange={(e) =>
-                    patch(
-                      (c) =>
-                        void (c.tickets.loyaltyBonus.maxBonusTicketsPerSeason = intVal(
-                          e.target.value,
-                        )),
-                    )
-                  }
-                />
-              </label>
-            </div>
+            {draft.tickets.unifiedQp !== true && (
+              <>
+                <label className="mt-4 flex items-center gap-3 text-[13px]">
+                  <input
+                    type="checkbox"
+                    disabled={draft.tickets.unifiedQp === true}
+                    checked={draft.tickets.loyaltyBonus.enabled}
+                    onChange={(e) =>
+                      patch((c) => void (c.tickets.loyaltyBonus.enabled = e.target.checked))
+                    }
+                  />
+                  {t('settings.loyaltyBonus')}
+                </label>
+                <div className="mt-2 grid grid-cols-2 gap-4 pl-7">
+                  <label className="text-[12px] text-ink-dim">
+                    {t('settings.loyaltyRate')}
+                    <input
+                      type="number"
+                      min={1}
+                      className="qr-input qr-num mt-1"
+                      value={draft.tickets.loyaltyBonus.loyaltyQpPerTicket}
+                      onChange={(e) =>
+                        patch(
+                          (c) =>
+                            void (c.tickets.loyaltyBonus.loyaltyQpPerTicket = intVal(
+                              e.target.value,
+                              1,
+                            )),
+                        )
+                      }
+                    />
+                  </label>
+                  <label className="text-[12px] text-ink-dim">
+                    {t('settings.loyaltyCap')}
+                    <input
+                      type="number"
+                      min={0}
+                      className="qr-input qr-num mt-1"
+                      value={draft.tickets.loyaltyBonus.maxBonusTicketsPerSeason}
+                      onChange={(e) =>
+                        patch(
+                          (c) =>
+                            void (c.tickets.loyaltyBonus.maxBonusTicketsPerSeason = intVal(
+                              e.target.value,
+                            )),
+                        )
+                      }
+                    />
+                  </label>
+                </div>
+              </>
+            )}
 
             <label className="mt-4 flex items-center gap-3 text-[13px]">
               <input
