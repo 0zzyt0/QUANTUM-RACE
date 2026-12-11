@@ -6,6 +6,7 @@ import {
   buildAliasIndex,
   parseCommand,
   validateCommandAliases,
+  upgradeCommandAliases,
 } from '@quantum-race/chat-commands';
 import { chatText } from '@quantum-race/twitch-sdk';
 
@@ -41,6 +42,17 @@ describe('QR-012 chat command parsing', () => {
     expect(parseCommand('!qp', buildAliasIndex(custom))).toBeNull();
     expect(() => validateCommandAliases({ ...DEFAULT_ALIASES, qp: ['a'] })).toThrow();
     expect(() => validateCommandAliases({ ...DEFAULT_ALIASES, qp: ['tickets'] })).toThrow();
+  });
+
+  it('upgrades legacy aliases without stealing custom commands', () => {
+    const legacy = Object.fromEntries(Object.entries(DEFAULT_ALIASES).filter(([key]) => key !== 'raceJoin'));
+    const migrated = upgradeCommandAliases({ ...legacy, qp: ['carrera', 'race'] });
+    expect(migrated.qp).toEqual(['carrera', 'race']);
+    expect(migrated.raceJoin).toEqual(['quantumrace']);
+    expect(parseCommand('!quantumrace', buildAliasIndex(migrated))?.command).toBe('raceJoin');
+    expect(upgradeCommandAliases(legacy).raceJoin).toEqual(['carrera', 'race']);
+    expect(parseCommand('!unirse')?.command).toBe('join');
+    expect(parseCommand('!carrera')?.command).toBe('raceJoin');
   });
 
   it('cooldowns: per viewer for personal commands, shared for public ones, none for votes', () => {
