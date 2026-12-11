@@ -19,7 +19,7 @@ export function ViewerAdjustment({
   const { t } = useTranslation();
   const act = useAction();
   const mode = useUi((s) => s.mode);
-  const [kind, setKind] = useState<'giveaway' | 'loyalty' | 'unified' | 'tickets'>(
+  const [kind, setKind] = useState<'giveaway' | 'loyalty' | 'unified' | 'tickets' | 'wallet'>(
     unified ? 'unified' : 'giveaway',
   );
   const [amount, setAmount] = useState('');
@@ -39,9 +39,12 @@ export function ViewerAdjustment({
         ? viewer.loyaltyQp
         : kind === 'unified'
           ? viewer.giveawayQp + viewer.loyaltyQp
-          : viewer.tickets;
+          : kind === 'wallet'
+            ? (viewer.wallet?.available ?? 0)
+            : viewer.tickets;
   const valid =
     (kind !== 'tickets' || seasonId !== null) &&
+    (kind !== 'wallet' || (mode === 'demo' && viewer.wallet !== undefined)) &&
     /^-?\d+$/.test(amount) &&
     Number.isSafeInteger(delta) &&
     delta !== 0 &&
@@ -75,7 +78,9 @@ export function ViewerAdjustment({
             };
             const result = await (kind === 'tickets'
               ? act('tickets.adjust', { ...payload, seasonId: seasonId! })
-              : act('qp.adjust', { ...payload, kind }));
+              : kind === 'wallet'
+                ? act('wallet.adjust', { ...payload, mode: 'demo' })
+                : act('qp.adjust', { ...payload, kind }));
             if (result !== null) onClose();
           } finally {
             setBusy(false);
@@ -104,6 +109,9 @@ export function ViewerAdjustment({
                   <option value="giveaway">{t('viewers.col.giveawayQp')}</option>
                   <option value="loyalty">{t('viewers.col.loyaltyQp')}</option>
                 </>
+              )}
+              {mode === 'demo' && viewer.wallet !== undefined && (
+                <option value="wallet">{t('viewers.col.walletAvailable')}</option>
               )}
               <option value="tickets" disabled={seasonId === null}>
                 {t('viewers.col.tickets')}
