@@ -90,6 +90,13 @@ export function exportViewerData(db: Db, twitchUserId: string): string {
       quizResults: rows(
         'SELECT quiz_session_id, position, score, tickets_awarded FROM quiz_results WHERE user_id = ?',
       ),
+      quizWalletResults: rows(
+        `SELECT q.quiz_id, q.rewarded_at, json_extract(r.value, '$.position') AS position,
+          json_extract(r.value, '$.score') AS score,
+          json_extract(r.value, '$.tickets') AS tickets_awarded
+          FROM quiz_wallet_rewards q, json_each(q.results_json) r
+          WHERE json_extract(r.value, '$.userId') = ? ORDER BY q.id`,
+      ),
       ships: rows('SELECT ship_id, updated_at FROM ship_preferences WHERE user_id = ?'),
       drawEntries: rows(
         'SELECT draw_id, name, weight FROM giveaway_snapshot_entries WHERE user_id = ?',
