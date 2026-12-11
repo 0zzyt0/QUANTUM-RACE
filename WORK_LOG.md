@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-11 — ChatGPT — QR-065-A standalone owner redemption
+
+- cd330eb / 2734799 / 33c9ccc: DEMO redemption projection and native-confirmed QP-to-wallet exchange, viewer identity and rule version/rate checks, atomic debit/credit and audit.
+- fd616da / fe70d2e: searchable wallet redemption panel in Tickets tab with combined QP, wallet tickets, cost and blocked-viewer safeguards.
+- ES/EN labels added; JSON parsed.
+- Pending: chat routing, active legacy balance migration, regression tests, formatting/typecheck/CI and production rollout. No installer generated; owner baseline unchanged.
+
 ## 2026-12-11 — ChatGPT — QR-065-A/H permanent QP activation and recovery binding
 
 - b7bd467 / 7ac0d26 / f9b9f2b / 0b2e75a: historical recovery preview now binds sorted recipient IDs and individual entitlements to SHA-256 digest; rechecked inside atomic recovery and audited.
