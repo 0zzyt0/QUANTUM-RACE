@@ -7,6 +7,12 @@ Agents: `claude`, `chatgpt`, `owner`
 
 _Last updated: 2026-12-11 by chatgpt (QR-065 wallet integration claim; other rows retain historical status)_
 
+## QR-065 wallet accounting review
+
+Status: CLAIMED · Claimed-by: chatgpt · 2026-12-12 08:46 Europe/Madrid
+
+Branch `fix/chatgpt/QR-065-wallet-review` based on PR #76. Review wallet redemption, entry reservations, settlement, refunds and unified QP. Keep the wallet in DEMO.
+
 ## QR-065 migration rehearsal
 
 Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 07:34 Europe/Madrid

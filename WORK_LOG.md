@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 wallet review
+
+- Claimed the wallet review from validated build 3e13d20. Requested independent review of settlement, reservations, cancellations and historical recovery. No production activation.
+
 ## 2026-12-12 — ChatGPT — QR-065 isolation CI #385 passed
 
 - [Draft PR #76](https://github.com/0zzyt0/QUANTUM-RACE/pull/76) includes e51a19b. [Run 48947330453](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/48947330453) passed on 3e13d20. Linux and Windows each passed 626 tests with one optional private quiz bank test skipped. Linux startup, empty database migration and Chromium OBS checks passed.
