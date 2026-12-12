@@ -7,6 +7,12 @@ Agents: `claude`, `chatgpt`, `owner`
 
 _Last updated: 2026-12-11 by chatgpt (QR-065 wallet integration claim; other rows retain historical status)_
 
+## QR-065 migration rehearsal
+
+Status: CLAIMED · Claimed-by: chatgpt · 2026-12-12 07:27 Europe/Madrid
+
+Local branch `fix/chatgpt/QR-065-migration-isolation` from PR #76. Check the environment before migrating legacy databases.
+
 ## Board
 
 | ID     | Title                                                                                                                                                                                                                | Phase | Priority | Status          | Claimed-by                                     | Depends on                       | Branch / PR                                                | Issue |

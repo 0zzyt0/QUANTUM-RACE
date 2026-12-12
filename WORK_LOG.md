@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 migration rehearsal
+
+- Local rehearsal from 8e168d3 to f82370d with synthetic on-disk files. Open, cancelled and carried balances recovered exactly 7 and 13 tickets after restart. Checked backup restore, audit chain, unchanged historical balances, inconsistent balance rollback and production wallet refusal.
+- A production fixture opened as DEMO was rejected only after its migration count advanced from 22 to 25. Claimed a local isolation fix. No live files used or remote changes made.
+
 ## 2026-12-12 — ChatGPT — QR-065-I DEMO validation passed
 
 - CI #383 (run 48894598291, tested commit fe3c82a): all checks and Windows build succeeded, including TypeScript, lint, formatting, unit and integration tests, production build, empty database migration smoke test, Chromium OBS smoke test and dependency audit.
