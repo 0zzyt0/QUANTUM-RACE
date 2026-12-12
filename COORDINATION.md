@@ -5,13 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-12 by chatgpt (QR-065 independent giveaways, other rows retain historical status)_
+_Last updated: 2026-12-13 by chatgpt (QR-065 independent giveaways, other rows retain historical status)_
 
 ## QR-065 Independent giveaways
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-12 21:03 Europe/Madrid
+Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 21:03 Europe/Madrid
 
-Owner validated DEMO delivery and reserves. Follow-up on `feature/chatgpt/QR-065-draw-independence` for draft PR #76 covers ticket-only entry through cutoff, cancellation with wallet refunds and independence of other games. Official launch remains disabled.
+Owner validated DEMO delivery and reserves. Independent static review cleared [independent wallet giveaways](docs/handoff/2026-12-13-chatgpt-QR-065-draw-independence.md) in e49ffcc on draft PR #76. Local checks passed 696 tests with one optional skip. Official launch remains disabled.
 
 ## QR-065 Draw trust review
 

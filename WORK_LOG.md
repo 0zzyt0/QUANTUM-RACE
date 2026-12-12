@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-13 — ChatGPT — QR-065 independent giveaway checks
+
+Local pnpm check passed 696 tests with one optional quiz bank check skipped. Desktop build and main-bundle verification passed. Recorded [handoff](docs/handoff/2026-12-13-chatgpt-QR-065-draw-independence.md) and scoped approval of e49ffcc. Draft PR #76 is unmerged. Windows packaging and interactive acceptance of the independence changes remain pending.
+
 ## 2026-12-13 — ChatGPT — QR-065 independent games and ticket entry
 
 - Follow-up to 8f8c99f on draft PR #76. Entry now uses only available tickets independently of the earning switches. Kept viewer eligibility, the exact cutoff and the ability to resume an older pause. Cancellation from Tickets and the giveaway panel follows the same refund path. The race display respects a game in progress.

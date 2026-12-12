@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-12 by chatgpt (QR-065 wallet acceptance and draw review)_
+_Last updated: 2026-12-13 by chatgpt (QR-065 independent giveaways)_
 
 ## QR-065 — Draft PR #76
 
@@ -19,6 +19,8 @@ The [production transition](docs/handoff/2026-12-12-chatgpt-QR-065-production-wa
 CI #391 passed on 3868b2c. Both Windows packages were verified. The [wallet giveaway rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-draw-readiness.md) in c11b395 corrects the launch status, protects the Tickets close action and aligns DEMO with the published 3/2/2-day prize windows. Independent static review and 681 local tests passed, with one optional skip. The production draw gate remains closed.
 
 CI #392 passed on 6134b15. The owner confirmed the installed wallet on 2026-12-12. The [draw trust review](docs/handoff/2026-12-12-chatgpt-QR-065-draw-trust.md) in 6944c99 covers session changes during launch, response times in the giveaway timezone and native prize confirmations. Independent static review and 688 local tests passed, with one optional skip. Keep official draws disabled pending explicit owner acceptance of the [trust limits](docs/giveaway-limitations.md) and separate authorization.
+
+CI #393 passed on d55bab1. The owner confirmed DEMO delivery and reserves. The review of [independent wallet giveaways](docs/handoff/2026-12-13-chatgpt-QR-065-draw-independence.md) in e49ffcc covers ticket-only entry, cancellation through beacon retrieval, refunds and ongoing games. Independent static review and 696 local tests passed with one optional skip. The production launch gate remains closed.
 
 The earlier project baseline follows.
 
