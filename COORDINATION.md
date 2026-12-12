@@ -7,6 +7,12 @@ Agents: `claude`, `chatgpt`, `owner`
 
 _Last updated: 2026-12-12 by chatgpt (QR-065 Twitch chat and recovery, other rows retain historical status)_
 
+## QR-065 Subscription-to-overlay rehearsal
+
+Status: CLAIMED · Claimed-by: chatgpt · 2026-12-12 18:12 Europe/Madrid
+
+Branch `feature/chatgpt/QR-065-sub-alert-rehearsal` for draft PR #76. Exercise channel receipts, subscription history, loyalty QP and OBS alerts together in isolation. Leave QR-053 and QR-055 ownership unchanged.
+
 ## QR-065 Twitch connection check
 
 Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 14:06 Europe/Madrid

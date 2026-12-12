@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 CI #389 and subscription-to-overlay rehearsal
+
+- [CI #389](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/48978791556) passed on 3d7b69e. Linux and Windows each passed 663 tests in 59 files, one optional skip. The Linux startup, migration, OBS browser checks and audit passed. Local pnpm check, desktop build and bundle checks passed.
+- Verified the [Windows ZIP](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/48978791556/artifacts/16618558331) against GitHub's digest and both unsigned executables against the manifest and job output. Both app.asar files are identical and contain the channel diagnostic controls and recovery logic. No interactive Windows test was performed here.
+- Starting an isolated end-to-end subscription rehearsal with disposable data and simulated EventSub input, covering delayed notices, rollback, recovery and OBS alert delivery. No live credentials, sends or purchases.
+
 ## 2026-12-12 — ChatGPT — QR-065 channel diagnostic handoff
 
 - [Scope and live acceptance notes](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-check.md) for patch 2d67bb8 on [draft PR #76](https://github.com/0zzyt0/QUANTUM-RACE/pull/76). Independent static review confirmed the fourth recovery regression was resolved. Owner feedback applies to installed chat functionality. New Windows package acceptance, natural subscription events and live recovery remain open.
