@@ -2,6 +2,10 @@
 
 _Last updated: 2026-12-07 by claude (QR-012/013, review fixes for QR-036/038/041 on the QR-035 integration preview)_
 
+## 2026-12-12 — QR-065 local follow-up to draft PR #76
+
+The [legacy database rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-migration-isolation.md) found that wrong-mode opens could migrate a bound file. Local fix e51a19b passed cross-agent review, the Linux desktop build and pnpm check (626 passed, one skipped). Windows validation of the fix, full wallet review and owner acceptance remain pending. The earlier baseline follows.
+
 ## Current phase
 
 **Phase 1 — Project foundation** (with the core of Phase 2: economy and ticket ledger). Version `0.1.0-alpha.0`.

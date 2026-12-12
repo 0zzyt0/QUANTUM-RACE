@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 local isolation validation
+
+- e51a19b passed the clean Linux pnpm check with TypeScript, ESLint, all 57 test files, 626 passing tests and one skipped. The leaderboard test passed with the original timeout. The final patch passed local independent review.
+- See [rehearsal results](docs/handoff/2026-12-12-chatgpt-QR-065-migration-isolation.md). PR #76 and its Windows artifact do not contain this local fix. Windows validation and broader QR-065 review remain pending.
+
 ## 2026-12-12 — ChatGPT — QR-065 pre-migration isolation
 
 - Both new wrong-mode tests reproduced the failure on the old loader. The loader now checks existing environment bindings before changing journal mode, creating backups or applying migrations. First-open binding and the post-migration check remain in place.

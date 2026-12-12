@@ -9,9 +9,9 @@ _Last updated: 2026-12-11 by chatgpt (QR-065 wallet integration claim; other row
 
 ## QR-065 migration rehearsal
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-12 07:27 Europe/Madrid
+Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 07:34 Europe/Madrid
 
-Local branch `fix/chatgpt/QR-065-migration-isolation` from PR #76. Check the environment before migrating legacy databases.
+Local branch `fix/chatgpt/QR-065-migration-isolation` from PR #76. Local cross-agent approval covers only the pre-migration environment check in e51a19b. QR-065 remains in progress.
 
 ## Board
 
