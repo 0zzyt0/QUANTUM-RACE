@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — Owner — QR-065 DEMO accepted and giveaway independence
+
+Owner confirmed DEMO prize delivery and reserve handoff. Giveaways must accept ticket-only participation throughout the entry period, be cancellable while active and leave other games available. ChatGPT claimed this follow-up for draft #76. Initial inspection found shared earning controls and the drand wait in the serial queue. Preserve committed results and independent production authorization.
+
 ## 2026-12-12 — ChatGPT — QR-065 Windows build #393
 
 - [CI #393](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49017572454) passed on d55bab1. Linux and Windows each passed 688 tests, with only the optional owner quiz bank check skipped. Startup, database creation, OBS coin and banner browser checks passed. The dependency audit reported no known vulnerabilities. Additional mocked React interactions in Spanish and English with host clocks in Tokyo and Los Angeles verified the Madrid overlap, explicit UTC, turn reset, note requirement, future rejection, inclusive turn start and claiming at confirmation.
