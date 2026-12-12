@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 full verification and 100-viewer rehearsal
+
+- Local rerun passed on the application code in 3868b2c. Type checking and lint passed. Vitest passed 677 tests across 60 files with one optional skip. The production desktop build and runtime workspace import check passed. The Settings panel passed a mocked IPC interaction in Spanish and English.
+- An additional temporary SQLite exercise populated 100 synthetic viewers with both QP types and 1 through 100 tickets, cancelled and carried those tickets forward, credited two more per viewer, then cancelled again. The preview and migration agreed on 5,250 free tickets. Every individual QP and ticket balance matched after restart. A second activation was refused. The audit chain verified and the retained backup reproduced the original preview. No live service or profile was used.
+- Pushed to [draft PR #76](https://github.com/0zzyt0/QUANTUM-RACE/pull/76) for [CI #391](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49011299114). Windows package verification pending.
+
 ## 2026-12-12 — ChatGPT — QR-065 handoff for draft PR #76
 
 - Documented [the local activation sequence](docs/handoff/2026-12-12-chatgpt-QR-065-production-wallet.md) and ADR-0020. Independent static review covered bd241c8 and cadd337. A profile upgrade alone leaves the wallet inactive. The integration branch is for CI and Windows validation. No official draw, release, owner database access or production activation.
