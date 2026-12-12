@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 handoff for draft PR #76
+
+- Documented [the local activation sequence](docs/handoff/2026-12-12-chatgpt-QR-065-production-wallet.md) and ADR-0020. Independent static review covered bd241c8 and cadd337. A profile upgrade alone leaves the wallet inactive. The integration branch is for CI and Windows validation. No official draw, release, owner database access or production activation.
+
 ## 2026-12-12 — ChatGPT — QR-065 SQLite regression
 
 - The full run on bd241c8 had 676 passing tests, one optional skip and one failure. SQLite evaluated JSON extraction on invalid reward rules before the existing immutability guard. No malformed rule was accepted.

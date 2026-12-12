@@ -5,13 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-12 by chatgpt (QR-065 owner wallet approval, other rows retain historical status)_
+_Last updated: 2026-12-12 by chatgpt (QR-065 production wallet review, other rows retain historical status)_
 
 ## QR-065 Production wallet transition
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-12 19:14 Europe/Madrid
+Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 19:14 Europe/Madrid
 
-Branch `feature/chatgpt/QR-065-production-wallet` for draft PR #76. Implement local verification, backup and controlled transition, with independent review before use.
+Independent static review found no remaining blocker in the [production transition](docs/handoff/2026-12-12-chatgpt-QR-065-production-wallet.md) on `feature/chatgpt/QR-065-production-wallet` (bd241c8 and cadd337) for draft PR #76. Approval here covers the scoped technical review. QR-065 remains in progress pending Windows validation on the intended profile. Official draws remain disabled.
 
 ## QR-065 Subscription-to-overlay rehearsal
 

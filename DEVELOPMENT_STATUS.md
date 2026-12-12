@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-12 by chatgpt (QR-065 owner wallet approval)_
+_Last updated: 2026-12-12 by chatgpt (QR-065 production wallet review)_
 
 ## QR-065 — Draft PR #76
 
@@ -8,11 +8,13 @@ The [migration rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-migration-isola
 
 The [offline Twitch rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-rehearsal.md) in c31e405 passed independent review and 657 tests locally with one optional skip. CI #388 passed on Linux and Windows.
 
-The owner confirmed real channel and bot connections, a successful `!qp` reply and viewer command use on the installed version. [Channel diagnostics and stream recovery](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-check.md) in 2d67bb8 passed 50 focused tests and independent static review. See draft PR #76 for full CI and package evidence. The permanent wallet stays in DEMO.
+The owner confirmed real channel and bot connections, a successful `!qp` reply and viewer command use on the installed version. [Channel diagnostics and stream recovery](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-check.md) in 2d67bb8 passed 50 focused tests and independent static review. See draft PR #76 for full CI and package evidence. At this checkpoint the permanent wallet stayed in DEMO.
 
 CI #389 passed with 663 tests per platform and one optional skip. The subsequent [subscription and OBS rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-sub-alert-rehearsal.md) in 65f989c passed 64 focused tests. Independent review cleared the two OBS fixes. The automated rehearsal used synthetic Twitch notifications. CI #390 passed on a42df79 with 666 tests per platform and one optional skip.
 
-The [owner confirmed](docs/handoff/2026-12-12-chatgpt-QR-065-sub-alert-rehearsal.md#owner-acceptance) real subscription delivery, alerts in OBS Studio and connection recovery. The [owner approved the permanent wallet](docs/handoff/2026-12-12-chatgpt-QR-065-wallet-review.md#owner-approval-and-production-readiness) on 2026-12-12. All 61 focused regression tests passed on the code from CI #390. Production routes still use the legacy economy. The next step is a reviewed transition at a safe season boundary with balance reconciliation and a verified backup.
+The [owner confirmed](docs/handoff/2026-12-12-chatgpt-QR-065-sub-alert-rehearsal.md#owner-acceptance) real subscription delivery, alerts in OBS Studio and connection recovery. The [owner approved the permanent wallet](docs/handoff/2026-12-12-chatgpt-QR-065-wallet-review.md#owner-approval-and-production-readiness) on 2026-12-12. All 61 focused regression tests passed on the code from CI #390. That build retained the legacy production economy.
+
+The [production transition](docs/handoff/2026-12-12-chatgpt-QR-065-production-wallet.md) in bd241c8 and cadd337 passed independent static review. Schema 0025 keeps existing installations on the old economy until manual activation. The owner can preview outstanding tickets and confirm a verified backup, restore rehearsal and audited migration. New production giveaways then use version 6 reservations. Local Windows acceptance remains pending. Official production draws remain disabled.
 
 The earlier project baseline follows.
 
