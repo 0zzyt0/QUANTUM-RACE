@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 controlled Twitch check
+
+- Owner reports the channel and bot are connected on the Windows installation. Starting from 6c5e396, separate role authorization, read-only stream status, EventSub connectivity and actual delivery evidence. The cloud workspace has no connected copy of the owner's installed Twitch sessions. No credential sharing or production activation.
+
 ## 2026-12-12 — ChatGPT — QR-065 Twitch rehearsal CI #388 passed
 
 - [CI #388](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/48976072432) passed on 6c5e396. Linux and Windows each passed 657 tests across 59 files with one optional quiz bank test skipped. Linux startup, database migration, Chromium OBS rendering and the dependency audit passed.

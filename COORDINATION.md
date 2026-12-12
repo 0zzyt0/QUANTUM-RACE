@@ -7,6 +7,12 @@ Agents: `claude`, `chatgpt`, `owner`
 
 _Last updated: 2026-12-12 by chatgpt (QR-065 Twitch rehearsal, other rows retain historical status)_
 
+## QR-065 Twitch connection check
+
+Status: CLAIMED · Claimed-by: chatgpt · 2026-12-12 14:06 Europe/Madrid
+
+Branch `feature/chatgpt/QR-065-twitch-check` for draft PR #76. Validate account, stream and EventSub connectivity without chat sends, production wallet activation or balance changes.
+
 ## QR-065 Twitch integration rehearsal
 
 Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 13:35 Europe/Madrid
