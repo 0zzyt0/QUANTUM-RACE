@@ -7,6 +7,12 @@ Agents: `claude`, `chatgpt`, `owner`
 
 _Last updated: 2026-12-12 by chatgpt (QR-065 wallet review, other rows retain historical status)_
 
+## QR-065 Twitch integration rehearsal
+
+Status: CLAIMED · Claimed-by: chatgpt · 2026-12-12 13:35 Europe/Madrid
+
+Branch `feature/chatgpt/QR-065-twitch-rehearsal` for draft PR #76. Exercise subscriptions, gifts, chat, wallet reservations and durable receipts with synthetic events. Keep live Twitch out of DEMO and the production wallet disabled.
+
 ## QR-065 wallet accounting review
 
 Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 08:46 Europe/Madrid

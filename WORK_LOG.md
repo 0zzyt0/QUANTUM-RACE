@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 Twitch rehearsal claim
+
+- Starting from validated build 9fd0a85, review Twitch rewards, command routing, wallet participation and replay protection. Use synthetic data only. No live messages, production activation or merge.
+
 ## 2026-12-12 — Owner feedback recorded by ChatGPT — QR-065
 
 - After receiving the Windows build link for CI #387, Owner reported that Quantum Play works correctly. The package variant and scenarios tested were unspecified.
