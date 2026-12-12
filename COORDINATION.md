@@ -5,25 +5,25 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-12 by chatgpt (QR-065 subscription alert rehearsal, other rows retain historical status)_
+_Last updated: 2026-12-12 by chatgpt (QR-065 owner live acceptance, other rows retain historical status)_
 
 ## QR-065 Subscription-to-overlay rehearsal
 
 Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 18:12 Europe/Madrid
 
-Independent static review covers the [OBS clock and gift count fixes](docs/handoff/2026-12-12-chatgpt-QR-065-sub-alert-rehearsal.md) in 65f989c. QR-065 remains in progress. QR-053 and QR-055 live acceptance and ownership are unchanged.
+Independent static review covers the [OBS clock and gift count fixes](docs/handoff/2026-12-12-chatgpt-QR-065-sub-alert-rehearsal.md) in 65f989c. The owner confirmed real subscription delivery, alerts in OBS Studio and connection recovery on 2026-12-12. [Acceptance scope](docs/handoff/2026-12-12-chatgpt-QR-065-sub-alert-rehearsal.md#owner-acceptance). QR-065 remains in progress. QR-053 and QR-055 ownership is unchanged.
 
 ## QR-065 Twitch connection check
 
 Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 14:06 Europe/Madrid
 
-Independent review covers the [channel diagnostics and stream recovery fix](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-check.md) in 2d67bb8. Owner confirmed chat on the installed version. Live subscriptions, reconnect validation and production wallet approval remain pending. QR-065 stays in progress.
+Independent review covers the [channel diagnostics and stream recovery fix](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-check.md) in 2d67bb8. Owner confirmed chat on the installed version. The owner also confirmed real subscriptions and recovery. Production wallet approval remains pending. QR-065 stays in progress.
 
 ## QR-065 Twitch integration rehearsal
 
 Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 13:35 Europe/Madrid
 
-Independent review covers only the [offline Twitch rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-rehearsal.md) in c31e405 for draft PR #76. QR-065 remains in progress. Live validation and production approval are pending.
+Independent review covers only the [offline Twitch rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-rehearsal.md) in c31e405 for draft PR #76. QR-065 remains in progress. See the owner live acceptance above. Production wallet approval remains pending.
 
 ## QR-065 wallet accounting review
 

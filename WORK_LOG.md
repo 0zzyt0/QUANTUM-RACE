@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — Owner — QR-065 live Twitch and OBS acceptance
+
+- The owner confirmed real Twitch subscriptions, alerts displayed in OBS Studio and connection recovery on the installed application. This completes the three live checks requested after CI #390, in addition to the earlier owner confirmation of chat commands. The exact installed build and individual event variants were not specified.
+- ChatGPT recorded the [owner acceptance](docs/handoff/2026-12-12-chatgpt-QR-065-sub-alert-rehearsal.md#owner-acceptance) for [draft PR #76](https://github.com/0zzyt0/QUANTUM-RACE/pull/76). No further live repetition is requested. Windows DEMO wallet acceptance and authorization for production migration are separate decisions. No software or data changed.
+
 ## 2026-12-12 — ChatGPT — QR-065 CI #390, local alert clients and packaging
 
 - [CI #390](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49002631273) passed on a42df79. Linux and Windows each passed 666 tests across 59 files, one optional private quiz bank test skipped. Linux startup, migration, Chromium coin and banner rendering and the dependency audit passed. Local pnpm check, desktop build and main/preload checks passed.

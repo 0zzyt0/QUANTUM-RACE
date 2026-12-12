@@ -12,4 +12,16 @@ The Twitch event test uses fake sockets, the real parser and an in-memory SQLite
 
 Two regressions failed before the patch. In `packages/overlay-server/src/server.ts` the real loopback socket now uses the same presentation clock for subalert pongs and snapshots. A key for a different source still receives HTTP 403. In `packages/overlay-server/src/sub-alerts.ts` a synthetic count of 10,000 no longer blanks the following card. This is the existing SDK validation ceiling, not a claim about purchasable bundles. The hub rejects 10,001. Rendering remains capped at 20 ships.
 
-Independent static review found no remaining blockers for these changes. No change to reward rules, authorization, ticket accounting or production activation. A real subscription or renewal, an OBS Studio capture and a live reconnect remain unverified. Compare the next natural event with the channel counters and history. No purchase or intentional interruption is needed.
+Independent static review found no remaining blockers for these changes. No change to reward rules, authorization, ticket accounting or production activation.
+
+## Owner acceptance
+
+On 2026-12-12 the owner confirmed all three live checks on the installed application.
+
+- Real Twitch subscriptions arrived.
+- Subscription alerts appeared in OBS Studio.
+- The connection recovered after an interruption.
+
+This is owner-reported functional acceptance. The exact installed build, breakdown by event type and recovery timing were not specified. The simulated gift and QP figures above remain test data. CI #390 on a42df79 passed 666 tests in Linux and Windows with one optional skip per platform.
+
+The remaining [Windows DEMO rehearsal](2026-12-12-chatgpt-QR-065-wallet-review.md#remaining-work) covers redemption, reservation, pause, refund, restart and a capped draw. Any production transition requires a separate review and explicit approval at a safe season boundary.

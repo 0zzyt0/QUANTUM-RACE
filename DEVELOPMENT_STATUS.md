@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-12 by chatgpt (QR-065 subscription and OBS checks)_
+_Last updated: 2026-12-12 by chatgpt (QR-065 owner live acceptance)_
 
 ## QR-065 — Draft PR #76
 
@@ -8,9 +8,11 @@ The [migration rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-migration-isola
 
 The [offline Twitch rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-rehearsal.md) in c31e405 passed independent review and 657 tests locally with one optional skip. CI #388 passed on Linux and Windows.
 
-The owner confirmed real channel and bot connections, a successful `!qp` reply and viewer command use on the installed version. [Channel diagnostics and stream recovery](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-check.md) in 2d67bb8 passed 50 focused tests and independent static review. See draft PR #76 for full CI and package evidence. Interactive validation of this patch, live subscriptions and reconnects remain pending. The permanent wallet stays in DEMO.
+The owner confirmed real channel and bot connections, a successful `!qp` reply and viewer command use on the installed version. [Channel diagnostics and stream recovery](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-check.md) in 2d67bb8 passed 50 focused tests and independent static review. See draft PR #76 for full CI and package evidence. The permanent wallet stays in DEMO.
 
-CI #389 passed with 663 tests per platform and one optional skip. The subsequent [subscription and OBS rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-sub-alert-rehearsal.md) in 65f989c passed 64 focused tests. Independent review cleared the two OBS fixes. Twitch notifications were synthetic. Live acceptance is still open.
+CI #389 passed with 663 tests per platform and one optional skip. The subsequent [subscription and OBS rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-sub-alert-rehearsal.md) in 65f989c passed 64 focused tests. Independent review cleared the two OBS fixes. The automated rehearsal used synthetic Twitch notifications. CI #390 passed on a42df79 with 666 tests per platform and one optional skip.
+
+The [owner confirmed](docs/handoff/2026-12-12-chatgpt-QR-065-sub-alert-rehearsal.md#owner-acceptance) real subscription delivery, alerts in OBS Studio and connection recovery. The next separate check is the [Windows DEMO wallet rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-wallet-review.md#remaining-work). Production migration and merge remain pending.
 
 The earlier project baseline follows.
 
