@@ -1,5 +1,23 @@
 {
+  "walletTransition": {
+    "title": "Monedero permanente · Producción",
+    "help": "Activa una sola vez el monedero en este equipo. Los QP de sorteo y fidelidad se suman para canjear tickets. Cada piloto decide cuántos reservar en cada sorteo.",
+    "warning": "Los QP procedentes de suscripciones y regalos también podrán canjearse. Antes de activar, se verificará una copia de seguridad y se ensayará la migración. El cambio es permanente.",
+    "dirty": "Guarda o descarta los cambios de las reglas antes de comprobar los saldos.",
+    "inspect": "Comprobar saldos y sorteos",
+    "activate": "Crear copia y activar",
+    "active": "Monedero activo. Los canjes añaden tickets disponibles sin inscribir al piloto automáticamente.",
+    "backup": "La copia anterior al cambio está en la carpeta backups del perfil de datos. Archivo {{backup}}.",
+    "season": "Hay un sorteo en borrador, abierto o pendiente de resolución. Revisa Sorteo mensual y la pestaña Tickets antes de activar el monedero.",
+    "game": "Hay una ronda de Cara o Cruz o un quiz sin resolver. Finaliza la partida y revisa los premios pendientes.",
+    "seasons": "Temporadas revisadas",
+    "viewers": "Pilotos con tickets pendientes",
+    "tickets": "Tickets que se trasladarán",
+    "rate": "QP por ticket",
+    "confirm": "¿Activar el monedero permanente en PRODUCCIÓN?\n\nSe trasladarán {{tickets}} tickets pendientes de {{viewers}} pilotos sin inscribirlos en sorteos. Se conservará el historial de QP. Cada ticket costará {{rate}} QP. Los QP por suscripciones y regalos también servirán para canjear tickets. El canje antiguo de lealtad quedará desactivado.\n\nSe verificará una copia y se ensayará el cambio antes de aplicarlo. La activación es permanente."
+  },
   "walletChat": {
+    "rules": "Cada ticket cuesta {{rate}} QP, incluidos los de suscripciones y regalos. !{{redeem}} 1 añade un ticket al monedero. !{{reserve}} 1 lo reserva y !{{release}} 1 lo devuelve antes del cierre.",
     "help": "Comandos de prueba disponibles · {{aliases}}",
     "paused": "{{who}} el estado de participación cambió. Comprueba tus tickets y envía un nuevo comando cuando esté activa.",
     "simulator": "Simulador de chat Twitch",
@@ -28,7 +46,7 @@
     "quantity": "Tickets a canjear",
     "cost": "Coste: {{qp}} QP",
     "apply": "Confirmar canje",
-    "confirm": "¿Canjear {{qp}} QP por {{tickets}} Tickets para el usuario {{userId}}?"
+    "confirm": "{{mode}} · ¿Canjear {{qp}} QP por {{tickets}} Tickets para el usuario {{userId}}?"
   },
   "walletRecovery": {
     "legacyTitle": "Sorteos antiguos activos",
@@ -68,9 +86,9 @@
     "amount": "Cantidad",
     "reserve": "Reservar",
     "release": "Devolver",
-    "confirmMove": "¿{{direction}} {{count}} Tickets del usuario {{userId}} para el sorteo {{seasonId}}?",
-    "confirmPause": "¿Pausar las participaciones del sorteo {{seasonId}} y devolver los Tickets reservados?",
-    "confirmResume": "¿Reanudar las participaciones del sorteo {{seasonId}}?"
+    "confirmMove": "{{mode}} · ¿{{direction}} {{count}} Tickets del usuario {{userId}} para el sorteo {{seasonId}}?",
+    "confirmPause": "{{mode}} · ¿Pausar las participaciones del sorteo {{seasonId}} y devolver los Tickets reservados?",
+    "confirmResume": "{{mode}} · ¿Reanudar las participaciones del sorteo {{seasonId}}?"
   },
   "app": {
     "title": "QUANTUM PLAY",
@@ -392,7 +410,7 @@
     "dataModeHelp": "Producción y demo usan archivos de base de datos distintos.",
     "economy": "Reglas de la economía",
     "ticketRate": "QP de sorteo por ticket",
-    "maxTickets": "Tope de tickets que cuentan en el sorteo del mes (vacío = sin tope). Se entregan siempre todos; lo que pase del tope se traslada al mes siguiente.",
+    "maxTickets": "Límite de tickets que cuentan en cada sorteo (vacío = sin límite). El excedente se conserva según las reglas del sorteo.",
     "paidTitle": "Ventajas ligadas a pagos",
     "paidWarning": "Estas opciones hacen que pagar (suscripciones, subs regaladas) aumente la probabilidad de ganar un premio real. En España un sorteo promocional solo está libre de autorización si la participación es gratuita. Antes de activarlas revisa las normas de Twitch y la legislación aplicable. Cada cambio queda auditado.",
     "loyaltyBonus": "Permitir canjear QP de lealtad por tickets extra",
@@ -463,10 +481,10 @@
     "setMode": "¿Cambiar a los datos de {{mode}}? La base de datos actual se cerrará.",
     "seasonOpen": "¿Abrir la temporada? Los espectadores podrán canjear tickets. Se traspasan los tickets que deba la temporada anterior: el sobrante del tope o, si se canceló, todos.",
     "seasonLock": "Bloquear entradas: después NADIE podrá añadir, quitar ni modificar tickets de esta temporada. ¿Continuar?",
-    "seasonCancel": "¿Cancelar la temporada? Motivo: «{{reason}}». Quedará registrado en la auditoría. Nadie pierde tickets: pasan todos a la siguiente temporada (ahora si ya está abierta, o cuando se abra).",
+    "seasonCancel": "¿Cancelar la temporada por «{{reason}}»? El motivo quedará registrado y se conservarán los tickets.",
     "qpAdjust": "¿Ajustar {{amount}} QP de {{kind}} al piloto #{{userId}}? Motivo: «{{reason}}».",
     "ticketsAdjust": "¿Ajustar {{amount}} tickets al piloto #{{userId}}? Motivo: «{{reason}}».",
-    "walletAdjust": "Modificar cartera DEMO del usuario {{userId}} en {{amount}} Tickets. Motivo: {{reason}}",
+    "walletAdjust": "Modificar cartera {{mode}} del usuario {{userId}} en {{amount}} Tickets. Motivo: {{reason}}",
     "balanceSet": "Establecer saldo DEMO de {{kind}} del usuario {{userId}} en {{target}}. Motivo: {{reason}}",
     "demoReset": "¿Borrar todos los datos de la demo?",
     "demoQuickSeason": "Modo DEMO: se cancelará la temporada abierta y se creará un ensayo rápido con 50 pilotos (entradas cierran en 90 s, sorteo en unos 4 minutos con una baliza drand real). ¿Continuar?",
@@ -482,7 +500,7 @@
     },
     "overlayRotate": "¿Crear una clave nueva para los overlays de OBS? Las URL actuales dejarán de funcionar y tendrás que volver a copiarlas en cada fuente de OBS.",
     "raceSeekReveal": "Estás en la PRIMERA emisión de la carrera OFICIAL. Saltar al final revela al ganador en directo sin ver la carrera. Quedará en la auditoría. ¿Continuar?",
-    "giveawayCancelFailure": "¿Cancelar públicamente el sorteo según la política de fallo? Motivo: «{{note}}». Se revelará la semilla en un registro de cancelación que debes publicar en el chat, Discord y GitHub. No habrá otro sorteo con otra ronda ni otra semilla; todos los tickets pasan a la siguiente temporada.",
+    "giveawayCancelFailure": "¿Cancelar públicamente el sorteo según la política de fallo? Motivo: «{{note}}». Se revelará la semilla en un registro de cancelación que debes publicar en el chat, Discord y GitHub. No habrá otro sorteo con otra ronda ni otra semilla. Se conservarán los tickets según las reglas publicadas.",
     "giveawayRevealWinner": "¿Marcar al ganador como ya anunciado en directo? Úsalo solo si el ganador ya se mostró (por ejemplo, la app se cerró durante la carrera). Se abrirá la entrega del premio.",
     "giveawayPrize": {
       "contacted": "¿Registrar el contacto con {{name}} ahora?",
@@ -550,9 +568,9 @@
     "failureNote": "Motivo (se guarda en la auditoría)",
     "cancelForFailure": "Cancelar el sorteo públicamente",
     "cancelledTitle": "Sorteo cancelado · {{drawId}}",
-    "cancelledHelp": "Cancelado el {{at}}. Publica este registro en el chat y en Discord: cualquiera puede comprobar que la semilla corresponde al compromiso (SHA-256). Los tickets pasan a la siguiente temporada.",
+    "cancelledHelp": "Cancelado el {{at}}. Publica este registro en el chat y en Discord: cualquiera puede comprobar que la semilla corresponde al compromiso (SHA-256).",
     "cancelledRecord": "Registro de cancelación (JSON)",
-    "cancelledChat": "QUANTUM PLAY · {{drawId}} CANCELADO ({{reason}}) · semilla revelada: {{seed}} · compromiso SHA-256: {{commitment}} · tus tickets pasan a la próxima temporada",
+    "cancelledChat": "QUANTUM PLAY · {{drawId}} CANCELADO ({{reason}}) · semilla revelada: {{seed}} · compromiso SHA-256: {{commitment}} · tus tickets se conservan según las reglas del sorteo",
     "cancelReason": {
       "beacon_unavailable": "baliza no disponible en 24 h",
       "publication_missed": "publicación no confirmada a tiempo",
@@ -1526,7 +1544,7 @@
       "cancelled": "Sorteo programado anulado",
       "confirmDates": "¿Reprogramar el sorteo #{{id}}? Si ya está abierto, se anula el compromiso, se conserva el historial y se crea otro sorteo con los tickets pendientes.\nApertura: {{opening}}\nCierre: {{cutoff}}\nSorteo: {{draw}}\nMotivo: {{reason}}",
       "confirmCancel": "¿Anular el sorteo #{{id}}? Los tickets de un sorteo abierto se conservan para el siguiente. Motivo: {{reason}}",
-      "activeHelp": "Para aplazar un sorteo abierto se anula el compromiso anterior y se crea otro sorteo programado. Todos los tickets pasan al siguiente sorteo. Publica el registro de cancelación desde Historial. Zona horaria: {{tz}}.",
+      "activeHelp": "Para aplazar un sorteo abierto se anula el compromiso anterior y se crea otro sorteo programado. Se conservan los tickets según las reglas del sorteo. Publica el registro de cancelación desde Historial. Zona horaria: {{tz}}.",
       "cancelActive": "Anular sorteo y conservar tickets"
     }
   },

@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 production transition checks
+
+- Implemented an opt-in switch with a read-only preview, native confirmation, verified backup, isolated restore rehearsal and one audited transaction. Production profiles stay on the existing path until the owner activates locally. Official draws remain disabled.
+- Independent review found an incorrect banner field, stale chat timing during backup, an insufficient activation marker check, outdated cancellation text, hidden unpaid quizzes and blocked legacy drafts. Fixed those paths and added regression tests. No real accounts or databases used.
+- Type checking initially caught the banner field and unchecked command aliases. Lint caught a redundant initializer. The first coin fixture tied the vote, correctly yielding no reward. Corrected the fixture to exercise a winning vote and a duplicate attempt. Nine production transition tests then passed, including upgrade from 0024, forced rehearsal and live rollback, restart, manual commands and coin rewards. A separate React/jsdom check passed in Spanish and English with mocked IPC. Full validation and Windows packaging pending.
+
 ## 2026-12-12 — ChatGPT — QR-065 controlled wallet transition
 
 - Following owner approval and instruction to proceed, implement the guarded production transition on the application code from a42df79. Keep legacy behavior before activation, protect existing seasons, verify a local backup and use isolated tests. No access to the installed Windows database from this workspace.

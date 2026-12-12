@@ -9,6 +9,7 @@ import {
   getActiveConfig,
   getEarningControls,
   getEnvironment,
+  walletEnabled,
   getSetting,
   setSetting,
   writeAudit,
@@ -119,7 +120,7 @@ export function openCoin(
       throw new DomainError('COIN_PRESENTING', 'previous coin presentation still on screen');
     }
     assertEarningEnabled(t, kind);
-    const walletReward = kind === 'tickets' && getEnvironment(t) === 'demo';
+    const walletReward = kind === 'tickets' && walletEnabled(t);
     const season = kind === 'tickets' && !walletReward ? getOpenSeason(t) : null;
     const closesAt = at + seconds * 1000;
     if (

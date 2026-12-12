@@ -207,7 +207,7 @@ function GameTab({ st, reload }: { st: QuizStateDto; reload: () => void }) {
                 <button
                   type="button"
                   className="qr-btn qr-btn-primary"
-                  disabled={busy || (st.mode !== 'demo' && !st.openSeason)}
+                  disabled={busy || (!st.walletEnabled && !st.openSeason)}
                   onClick={() => void run(() => act('quiz.reward', { id: q.id }))}
                 >
                   <Trophy size={16} /> {t('quiz.reward')}
@@ -218,7 +218,7 @@ function GameTab({ st, reload }: { st: QuizStateDto; reload: () => void }) {
                   {t(q.status === 'rewarded' ? 'quiz.rewarded' : 'quiz.abandoned')}
                 </span>
               )}
-              {q.status === 'finished' && st.mode !== 'demo' && !st.openSeason && (
+              {q.status === 'finished' && !st.walletEnabled && !st.openSeason && (
                 <span className="text-[12px] text-warn">{t('quiz.noSeason')}</span>
               )}
             </div>
@@ -580,7 +580,7 @@ function ResultsTab({ st }: { st: QuizStateDto }) {
             <button
               type="button"
               className="qr-btn qr-btn-primary"
-              disabled={!preview.ok || (st.mode !== 'demo' && !st.openSeason)}
+              disabled={!preview.ok || (!st.walletEnabled && !st.openSeason)}
               onClick={async () => {
                 const r = await act('quiz.confirmResults', {});
                 if (r) setPreview(null);
@@ -596,7 +596,7 @@ function ResultsTab({ st }: { st: QuizStateDto }) {
                 ].join(' · ')}
               </span>
             )}
-            {preview.ok && st.mode !== 'demo' && !st.openSeason && (
+            {preview.ok && !st.walletEnabled && !st.openSeason && (
               <span className="text-[12px] text-warn">{t('quiz.noSeason')}</span>
             )}
           </div>

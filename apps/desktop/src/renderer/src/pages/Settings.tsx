@@ -7,10 +7,13 @@ import { useUi } from '../lib/store';
 import { setLanguage, LANGUAGES, type Language } from '../i18n';
 import type { EconomyConfig } from '@quantum-race/shared/config';
 
+import { WalletTransition } from './giveaway/WalletTransition';
+
 export function Settings() {
   const { t, i18n } = useTranslation();
   const act = useAction();
   const { motion, setMotion, theme, setTheme, mode, setMode } = useUi();
+  const { data: wallet } = useApi<{ active: boolean }>('wallet.status');
   const { data: cfg } = useApi<EconomyConfig>('config.get');
   const [draft, setDraft] = useState<EconomyConfig | null>(null);
 
@@ -136,7 +139,9 @@ export function Settings() {
               <input
                 type="checkbox"
                 checked={draft.tickets.unifiedQp === true}
-                disabled={mode === 'demo' && cfg?.tickets.unifiedQp === true}
+                disabled={
+                  (mode === 'demo' || wallet?.active === true) && cfg?.tickets.unifiedQp === true
+                }
                 onChange={(e) =>
                   patch((c) => {
                     c.tickets.unifiedQp = e.target.checked;
@@ -227,6 +232,12 @@ export function Settings() {
             </button>
           </div>
         </Panel>
+      )}
+      {mode === 'production' && wallet && (
+        <WalletTransition
+          active={wallet.active}
+          dirty={JSON.stringify(draft) !== JSON.stringify(cfg)}
+        />
       )}
     </div>
   );

@@ -17,7 +17,7 @@ interface RedemptionView {
   }>;
 }
 
-export function WalletRedemption() {
+export function WalletRedemption({ mode }: { mode: 'demo' | 'production' }) {
   const { t } = useTranslation();
   const act = useAction();
   const { data, reload } = useApi<RedemptionView>('wallet.redemptionView', {}, { pollMs: 2000 });
@@ -42,7 +42,7 @@ export function WalletRedemption() {
     setBusy(true);
     try {
       await act('wallet.redeem', {
-        mode: 'demo',
+        mode,
         userId: row.userId,
         twitchUserId: row.twitchUserId,
         count,

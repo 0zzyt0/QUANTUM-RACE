@@ -1,5 +1,23 @@
 {
+  "walletTransition": {
+    "title": "Permanent wallet · Production",
+    "help": "Activate once on this computer. Giveaway and loyalty QP combine for ticket redemption. Each pilot chooses how many tickets to reserve for a giveaway.",
+    "warning": "QP from subscriptions and gifts will also be redeemable. The app verifies a backup and rehearses migration before activation. This change is permanent.",
+    "dirty": "Save or discard rule changes before checking balances.",
+    "inspect": "Check balances and giveaways",
+    "activate": "Back up and activate",
+    "active": "Wallet active. Redemptions add available tickets without entering a giveaway automatically.",
+    "backup": "The pre-activation copy is in the backups folder of your data profile. File {{backup}}.",
+    "season": "A draft, open or unresolved giveaway exists. Review Monthly giveaway and the Tickets tab before activation.",
+    "game": "A coin round or quiz is unresolved. Finish the game and check pending rewards.",
+    "seasons": "Seasons checked",
+    "viewers": "Pilots with outstanding tickets",
+    "tickets": "Tickets to transfer",
+    "rate": "QP per ticket",
+    "confirm": "Activate the permanent wallet in PRODUCTION?\n\nTransfer {{tickets}} outstanding tickets for {{viewers}} pilots without entering them in a giveaway. QP history is preserved. Each ticket costs {{rate}} QP. Subscription and gift QP will also be redeemable. Legacy loyalty exchange will be disabled.\n\nThe app verifies a backup and rehearses the change first. Activation is permanent."
+  },
   "walletChat": {
+    "rules": "Each ticket costs {{rate}} QP, including subscription and gift QP. !{{redeem}} 1 adds a ticket to your wallet. !{{reserve}} 1 reserves it and !{{release}} 1 returns it before cutoff.",
     "help": "Available test commands · {{aliases}}",
     "paused": "{{who}} participation changed. Check your tickets and send a new command when participation is active.",
     "simulator": "Twitch chat simulator",
@@ -28,7 +46,7 @@
     "quantity": "Tickets to redeem",
     "cost": "Cost: {{qp}} QP",
     "apply": "Confirm redemption",
-    "confirm": "Redeem {{qp}} QP for {{tickets}} tickets for viewer {{userId}}?"
+    "confirm": "{{mode}} · Redeem {{qp}} QP for {{tickets}} tickets for viewer {{userId}}?"
   },
   "walletRecovery": {
     "legacyTitle": "Active legacy giveaways",
@@ -68,9 +86,9 @@
     "amount": "Amount",
     "reserve": "Reserve",
     "release": "Release",
-    "confirmMove": "{{direction}} {{count}} tickets for viewer {{userId}} in giveaway {{seasonId}}?",
-    "confirmPause": "Pause entries for giveaway {{seasonId}} and return reserved tickets?",
-    "confirmResume": "Resume entries for giveaway {{seasonId}}?"
+    "confirmMove": "{{mode}} · {{direction}} {{count}} tickets for viewer {{userId}} in giveaway {{seasonId}}?",
+    "confirmPause": "{{mode}} · Pause entries for giveaway {{seasonId}} and return reserved tickets?",
+    "confirmResume": "{{mode}} · Resume entries for giveaway {{seasonId}}?"
   },
   "app": {
     "title": "QUANTUM PLAY",
@@ -392,7 +410,7 @@
     "dataModeHelp": "Production and demo use different database files.",
     "economy": "Economy rules",
     "ticketRate": "Giveaway QP per ticket",
-    "maxTickets": "Tickets that count in the month's draw (empty = no cap). All tickets are always delivered; anything above the cap moves to the next month.",
+    "maxTickets": "Tickets counted per giveaway (empty = no cap). Surplus is preserved under the giveaway rules.",
     "paidTitle": "Payment-linked advantages",
     "paidWarning": "These options let payments (subscriptions, gifted subs) increase the chance of winning a real prize. In Spain a promotional draw is only exempt from authorization when participation is free. Review Twitch rules and applicable law before enabling them. Every change is audited.",
     "loyaltyBonus": "Allow redeeming loyalty QP for extra tickets",
@@ -463,10 +481,10 @@
     "setMode": "Switch to {{mode}} data? The current database will be closed.",
     "seasonOpen": "Open the season? Viewers will be able to redeem tickets. Tickets owed by the previous season move in: the surplus above the cap or, if it was cancelled, all of them.",
     "seasonLock": "Lock entries: afterwards NOBODY can add, remove or modify tickets for this season. Continue?",
-    "seasonCancel": "Cancel the season? Reason: “{{reason}}”. This is recorded in the audit log. Nobody loses tickets: all of them move to the next season (now if it is already open, or when it opens).",
+    "seasonCancel": "Cancel the season for “{{reason}}”? The reason will be recorded and tickets preserved.",
     "qpAdjust": "Adjust {{amount}} {{kind}} QP for pilot #{{userId}}? Reason: “{{reason}}”.",
     "ticketsAdjust": "Adjust {{amount}} tickets for pilot #{{userId}}? Reason: “{{reason}}”.",
-    "walletAdjust": "Adjust DEMO wallet for user {{userId}} by {{amount}} tickets. Reason: {{reason}}",
+    "walletAdjust": "Adjust {{mode}} wallet for user {{userId}} by {{amount}} tickets. Reason: {{reason}}",
     "balanceSet": "Set DEMO {{kind}} balance for user {{userId}} to {{target}}. Reason: {{reason}}",
     "demoReset": "Delete all demo data?",
     "demoQuickSeason": "DEMO mode: the open season will be cancelled and a quick rehearsal with 50 pilots will be created (entries close in 90 s, draw in about 4 minutes with a real drand beacon). Continue?",
@@ -482,7 +500,7 @@
     },
     "overlayRotate": "Create a new key for the OBS overlays? The current URLs stop working and you must paste the new ones into every OBS source.",
     "raceSeekReveal": "This is the FIRST broadcast of the OFFICIAL race. Jumping to the end reveals the winner on air without the race. It will be recorded in the audit log. Continue?",
-    "giveawayCancelFailure": "Publicly cancel the draw under the failure policy? Reason: “{{note}}”. The seed will be revealed in a cancellation record that you must publish in chat, Discord and GitHub. There is no redraw with another round or seed; all tickets move to the next season.",
+    "giveawayCancelFailure": "Publicly cancel the draw under the failure policy? Reason: “{{note}}”. The seed will be revealed in a cancellation record that you must publish in chat, Discord and GitHub. There is no redraw with another round or seed. Tickets will be preserved under the published rules.",
     "giveawayRevealWinner": "Mark the winner as already announced on stream? Use it only if the winner was already shown (e.g. the app closed during the race). Prize delivery will open.",
     "giveawayPrize": {
       "contacted": "Record the contact with {{name}} now?",
@@ -550,9 +568,9 @@
     "failureNote": "Reason (kept in the audit log)",
     "cancelForFailure": "Cancel the draw publicly",
     "cancelledTitle": "Draw cancelled · {{drawId}}",
-    "cancelledHelp": "Cancelled on {{at}}. Publish this record in chat and on Discord: anyone can check that the seed matches the commitment (SHA-256). Tickets move to the next season.",
+    "cancelledHelp": "Cancelled on {{at}}. Publish this record in chat and on Discord: anyone can check that the seed matches the commitment (SHA-256).",
     "cancelledRecord": "Cancellation record (JSON)",
-    "cancelledChat": "QUANTUM PLAY · {{drawId}} CANCELLED ({{reason}}) · revealed seed: {{seed}} · SHA-256 commitment: {{commitment}} · your tickets move to the next season",
+    "cancelledChat": "QUANTUM PLAY · {{drawId}} CANCELLED ({{reason}}) · revealed seed: {{seed}} · SHA-256 commitment: {{commitment}} · tickets preserved under the giveaway rules",
     "cancelReason": {
       "beacon_unavailable": "beacon unavailable for 24 h",
       "publication_missed": "publication not confirmed in time",
@@ -1526,7 +1544,7 @@
       "cancelled": "Scheduled giveaway cancelled",
       "confirmDates": "Reschedule giveaway #{{id}}? If active, cancel its commitment, preserve the history and create a replacement with carried tickets.\nOpening: {{opening}}\nCutoff: {{cutoff}}\nDraw: {{draw}}\nReason: {{reason}}",
       "confirmCancel": "Cancel giveaway #{{id}}? Active giveaway tickets carry forward. Reason: {{reason}}",
-      "activeHelp": "Postponing an active giveaway cancels its commitment and creates a new scheduled giveaway. All tickets carry forward. Publish the cancellation record from History. Time zone: {{tz}}.",
+      "activeHelp": "Postponing an active giveaway cancels its commitment and creates a new scheduled giveaway. Tickets are preserved under the giveaway rules. Publish the cancellation record from History. Time zone: {{tz}}.",
       "cancelActive": "Cancel giveaway and preserve tickets"
     }
   },

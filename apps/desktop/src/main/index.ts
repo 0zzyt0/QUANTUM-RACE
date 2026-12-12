@@ -69,6 +69,10 @@ import {
   type Db,
   verifyAuditChain,
   assertDemo,
+  assertWalletEnabled,
+  walletEnabled,
+  productionWalletSince,
+  getEnvironment,
   type OpenedDatabase,
 } from '@quantum-race/database';
 import { upsertViewer } from '@quantum-race/quantum-economy';
@@ -104,6 +108,7 @@ import { TwitchRuntime } from './twitch.js';
 import { TwitchEventFeed } from './twitch-feed.js';
 import { processTwitchNotice } from './twitch-events.js';
 import { ChatBot } from './chatbot.js';
+import { activateProductionWallet, previewWalletTransition } from './wallet-transition.js';
 import { handleChatCommand, handleQuizAnswer, handleWalletDemoChat } from './chat.js';
 import { PresenceTracker, awardPresenceBucket } from './presence.js';
 import { appNow } from './clock.js';
@@ -457,6 +462,7 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
       });
     case 'wallet.adjust':
       return tr('confirm.walletAdjust', {
+        mode: tr('status.mode.' + String(p.mode)),
         amount: Number(p.amount),
         userId: Number(p.userId),
         reason: String(p.reason),
@@ -522,32 +528,26 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
       // Re-review L1: the dialog names the EXACT session that will be rewarded.
       const e = quiz.rewardExpectation(db(), String(p.id), appNow());
       pendingQuizReward = e;
-      return tr(
-        current?.environment === 'demo' ? 'quiz.confirmWalletReward' : 'quiz.confirmReward',
-        {
-          first: e.podium[0]?.name ?? '—',
-          second: e.podium[1]?.name ?? '—',
-          third: e.podium[2]?.name ?? '—',
-          a: e.tickets.first,
-          b: e.tickets.second,
-          c: e.tickets.third,
-        },
-      );
+      return tr(walletEnabled(db()) ? 'quiz.confirmWalletReward' : 'quiz.confirmReward', {
+        first: e.podium[0]?.name ?? '—',
+        second: e.podium[1]?.name ?? '—',
+        third: e.podium[2]?.name ?? '—',
+        a: e.tickets.first,
+        b: e.tickets.second,
+        c: e.tickets.third,
+      });
     }
     case 'quiz.abandon':
       return tr('quiz.confirmAbandon', { reason: String(p.reason) });
     case 'quiz.confirmResults': {
       const prev = quizResultsIntent?.preview;
-      return tr(
-        current?.environment === 'demo' ? 'quiz.confirmWalletImport' : 'quiz.confirmImport',
-        {
-          quizId: prev?.quizId ?? '—',
-          rows: (prev?.rows ?? [])
-            .filter((r) => r.position <= 3)
-            .map((r) => `${r.position}. ${r.username} (+${r.tickets})`)
-            .join(' · '),
-        },
-      );
+      return tr(walletEnabled(db()) ? 'quiz.confirmWalletImport' : 'quiz.confirmImport', {
+        quizId: prev?.quizId ?? '—',
+        rows: (prev?.rows ?? [])
+          .filter((r) => r.position <= 3)
+          .map((r) => `${r.position}. ${r.username} (+${r.tickets})`)
+          .join(' · '),
+      });
     }
     default:
       return tr('confirm.title');
@@ -791,7 +791,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
       const t = tx as unknown as Db;
       const at = Date.now();
       const next = setEarningControl(t, p.kind, p.enabled, 'owner', at);
-      if (!p.enabled && current?.environment === 'demo') {
+      if (!p.enabled && walletEnabled(t)) {
         const round = coinInfo(t);
         if (round?.state === 'open' && round.kind === p.kind) cancelCoin(t, round.id, at, 'paused');
       }
@@ -1247,6 +1247,27 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'tickets.standings': (p: { seasonId?: number }) => svc.getStandings(db(), p.seasonId),
   'balances.set': (p: Parameters<typeof svc.setFreeBalance>[1]) =>
     svc.setFreeBalance(db(), p, Date.now()),
+  'wallet.status': () => ({ active: productionWalletSince(db()) !== null }),
+  'wallet.previewTransition': () => previewWalletTransition(db(), Date.now()),
+  'wallet.activateProduction': async (p: { digest: string }) => {
+    const d = db();
+    const preview = previewWalletTransition(d, Date.now());
+    if (preview.state !== 'ready' || preview.digest !== p.digest)
+      throw new DomainError('CONFLICT', 'wallet preview changed');
+    await confirmMessage(
+      tr('walletTransition.confirm', {
+        tickets: preview.tickets,
+        viewers: preview.viewers,
+        rate: preview.rate,
+      }) +
+        (getActiveConfig(d, Date.now()).tickets.unifiedQp ? '' : '\n\n' + tr('confirm.rules.paid')),
+    );
+    if (d !== db()) throw new DomainError('CONFLICT', 'database changed');
+    const result = await activateProductionWallet(d, join(dataDir, 'backups'), p.digest);
+    quizResultsIntent = null;
+    pendingQuizReward = null;
+    return result;
+  },
   'economy.enablePermanentQp': async () => {
     const d = db();
     assertDemo(d);
@@ -1257,9 +1278,15 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'wallet.redemptionView': () => svc.walletRedemptionView(db(), Date.now()),
   'wallet.redeem': async (p: Parameters<typeof svc.manualWalletRedeem>[1]) => {
     const d = db();
-    assertDemo(d);
+    assertWalletEnabled(d);
+    if (p.mode !== getEnvironment(d)) throw new DomainError('CONFLICT', 'database changed');
     await confirmMessage(
-      tr('walletRedeem.confirm', { userId: p.userId, tickets: p.count, qp: p.count * p.rate }),
+      tr('walletRedeem.confirm', {
+        mode: tr('status.mode.' + p.mode),
+        userId: p.userId,
+        tickets: p.count,
+        qp: p.count * p.rate,
+      }),
     );
     if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
     return svc.manualWalletRedeem(d, p, Date.now());
@@ -1297,9 +1324,11 @@ const handlers: { [M in IpcMethod]: Handler } = {
     svc.walletParticipationView(db(), p.seasonId),
   'wallet.participationMove': async (p: Parameters<typeof svc.manualWalletParticipation>[1]) => {
     const d = db();
-    assertDemo(d);
+    assertWalletEnabled(d);
+    if (p.mode !== getEnvironment(d)) throw new DomainError('CONFLICT', 'database changed');
     await confirmMessage(
       tr('walletParticipation.confirmMove', {
+        mode: tr('status.mode.' + p.mode),
         userId: p.userId,
         seasonId: p.seasonId,
         count: p.count,
@@ -1309,11 +1338,17 @@ const handlers: { [M in IpcMethod]: Handler } = {
     if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
     return svc.manualWalletParticipation(d, p, Date.now());
   },
-  'wallet.participationControl': async (p: { seasonId: number; paused: boolean }) => {
+  'wallet.participationControl': async (p: {
+    seasonId: number;
+    paused: boolean;
+    mode: DataEnvironment;
+  }) => {
     const d = db();
-    assertDemo(d);
+    assertWalletEnabled(d);
+    if (p.mode !== getEnvironment(d)) throw new DomainError('CONFLICT', 'database changed');
     await confirmMessage(
       tr(p.paused ? 'walletParticipation.confirmPause' : 'walletParticipation.confirmResume', {
+        mode: tr('status.mode.' + p.mode),
         seasonId: p.seasonId,
       }),
     );
@@ -1817,7 +1852,7 @@ let pendingQuizReward: quiz.RewardExpectation | null = null;
 /** QR-027 panel state: view, bank, OBS link status. Never the answer before the close. */
 function quizState() {
   const now = appNow();
-  const q = quiz.currentQuiz(db(), now);
+  const q = quiz.adminQuiz(db(), now);
   return {
     now,
     mode: current?.environment === 'demo' ? ('demo' as const) : ('production' as const),
@@ -1829,6 +1864,7 @@ function quizState() {
     podiumTickets: getActiveConfig(db(), now).quiz.podiumTickets,
     obsClients: overlayRuntime?.quiz.clientCount() ?? 0,
     openSeason: getOpenSeasonNow(),
+    walletEnabled: walletEnabled(db()),
   };
 }
 
@@ -2013,6 +2049,7 @@ function simpleView(): SimpleGiveawayDto {
   return {
     now,
     mode: current!.environment,
+    walletEnabled: walletEnabled(db()),
     timezone: season?.timezone ?? tz,
     suggest: suggestDates(now, season?.timezone ?? tz),
     seasonId: id,

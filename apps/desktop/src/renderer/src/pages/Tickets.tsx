@@ -12,6 +12,7 @@ export function Tickets() {
   const act = useAction();
   const { data } = useApi<StandingsDto>('tickets.standings', {});
   const { data: cfg } = useApi<EconomyConfig>('config.get');
+  const { data: wallet } = useApi<{ active: boolean }>('wallet.status');
   const [prize, setPrize] = useState('');
   const [cancelReason, setCancelReason] = useState('');
   const s = data?.season ?? null;
@@ -30,20 +31,25 @@ export function Tickets() {
         {!s || s.state === 'CANCELLED' ? (
           <div className="space-y-3">
             <p className="text-[13px] text-ink-dim">{t('tickets.noSeason')}</p>
-            <input
-              className="qr-input"
-              placeholder={t('tickets.prizePlaceholder')}
-              value={prize}
-              maxLength={500}
-              onChange={(e) => setPrize(e.target.value)}
-            />
-            <button
-              type="button"
-              className="qr-btn"
-              onClick={() => act('season.createMonthly', prize ? { prizeSummary: prize } : {})}
-            >
-              <CalendarPlus size={16} /> {t('tickets.createMonthly')}
-            </button>
+            {wallet && !wallet.active && (
+              <>
+                {' '}
+                <input
+                  className="qr-input"
+                  placeholder={t('tickets.prizePlaceholder')}
+                  value={prize}
+                  maxLength={500}
+                  onChange={(e) => setPrize(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="qr-btn"
+                  onClick={() => act('season.createMonthly', prize ? { prizeSummary: prize } : {})}
+                >
+                  <CalendarPlus size={16} /> {t('tickets.createMonthly')}
+                </button>
+              </>
+            )}
           </div>
         ) : (
           <div className="space-y-2 text-[13px]">

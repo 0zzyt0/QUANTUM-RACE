@@ -1,5 +1,5 @@
 import { DomainError, exactSum } from '@quantum-race/shared';
-import { assertDemo, type Db } from '@quantum-race/database';
+import { assertWalletEnabled, type Db } from '@quantum-race/database';
 import { getWalletBalance, recordWalletMovement } from './wallet.js';
 import { getSeason, reconcileSeasonTickets } from './seasons.js';
 
@@ -81,12 +81,11 @@ export function previewCancelledTicketRecovery(
 }
 
 /**
- * Isolated DEMO-only migration pilot. Production activation must wait for
- * reservation and earning routes. The legacy carry-over path accounts for
+ * Recover only after wallet activation. The legacy carry-over path accounts for
  * these credits, even after they have been spent.
  */
 export function recoverCancelledTicketsToWallet(db: Db, seasonId: number, at: number) {
-  assertDemo(db);
+  assertWalletEnabled(db);
   return db.transaction(() => {
     const rows = previewCancelledTicketRecovery(db, seasonId);
     let tickets = 0;
@@ -301,9 +300,9 @@ export function previewFinalizedTicketSettlement(
   });
 }
 
-/** DEMO-only settlement; also called atomically by wallet-pilot finalization. */
+/** Called atomically on wallet draw finalization and during migration. */
 export function recoverFinalizedSurplusToWallet(db: Db, seasonId: number, at: number) {
-  assertDemo(db);
+  assertWalletEnabled(db);
   return db.transaction(() => {
     let viewers = 0;
     let tickets = 0;

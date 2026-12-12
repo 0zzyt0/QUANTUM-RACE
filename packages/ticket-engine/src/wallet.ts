@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { assertExactInt, DomainError, exactSum } from '@quantum-race/shared';
 import {
   type Db,
-  assertDemo,
+  assertWalletEnabled,
   assertEarningEnabled,
   isEarningBlocked,
   ticketWalletTransactions,
@@ -124,9 +124,9 @@ export interface WalletRewardInput {
   at: number;
 }
 
-/** DEMO reward adapter: credits free tickets without entering a giveaway. */
+/** Wallet reward adapter: credits free tickets without entering a giveaway. */
 export function awardWalletReward(db: Db, input: WalletRewardInput) {
-  assertDemo(db);
+  assertWalletEnabled(db);
   if (
     !Number.isSafeInteger(input.amount) ||
     input.amount <= 0 ||

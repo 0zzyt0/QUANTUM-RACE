@@ -3,6 +3,13 @@
  * crash recovery by replay, podium rewards, external results import.
  * Synthetic bank only: real banks (with answers) are never committed.
  */
+import { mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import {
+  activateProductionWallet,
+  previewWalletTransition,
+} from '../../apps/desktop/src/main/wallet-transition.js';
 import { describe, expect, it } from 'vitest';
 import { LEVEL_IDS, type QuizQuestion } from '@quantum-race/quiz-engine';
 import { getWalletBalance } from '@quantum-race/ticket-engine';
@@ -25,6 +32,8 @@ import {
   quizBankStatus,
   quizView,
   rewardQuiz,
+  adminQuiz,
+  currentQuiz,
   voidQuizQuestion,
 } from '../../apps/desktop/src/main/quiz';
 import { memoryDb, T0, viewer } from '../helpers/db.js';
@@ -64,8 +73,8 @@ function bank(perLevel = 4, version = '1', tweak?: (q: QuizQuestion) => QuizQues
   };
 }
 
-async function setup(players = 4) {
-  const { db } = await memoryDb('demo');
+async function setup(players = 4, mode: 'demo' | 'production' = 'demo') {
+  const { db } = await memoryDb(mode);
   expect(importQuizBank(db, bank(), 'owner', T0).ok).toBe(true);
   const ids = Array.from({ length: players }, (_, i) => viewer(db, i + 1).id);
   return { db, ids };
@@ -116,65 +125,85 @@ describe('QR-028 question bank', () => {
 });
 
 describe('QR-028 live session', () => {
-  it('plays a game, hides the answer until the close, crashes ships, finishes and rewards once', async () => {
-    const { db, ids } = await setup(4);
-    // Standalone quiz rewards need no open giveaway.
-    const q = createQuiz(db, 'owner', T0);
-    expect(activeQuizId(db)).toBe(q.session.id);
-    const id = q.session.id;
-    for (const [i, u] of ids.entries()) {
-      expect(
-        joinQuiz(db, id, { userId: u, displayName: `P${i + 1}`, isSubscriber: false }, T0 + 10 + i),
-      ).toBe('joined');
-    }
-    expect(
-      joinQuiz(db, id, { userId: ids[0]!, displayName: 'P1', isSubscriber: false }, T0 + 20),
-    ).toBe('already');
-
-    // Q1: players 1–3 right, 4 wrong.
-    let at = T0 + 1_000;
-    nextQuestion(db, id, 'owner', at);
-    let view = quizView(loadQuiz(db, id));
-    expect(view.question).toMatchObject({ number: 1, correctLabel: null, explanation: null });
-    const good = correctOf(db, id);
-    const bad = wrongOf(db, id);
-    for (const u of ids.slice(0, 3))
-      expect(answerQuiz(db, id, u, good, at + 2_000)).toBe('accepted');
-    expect(answerQuiz(db, id, ids[3]!, `!${bad.toLowerCase()}`, at + 3_000)).toBe('accepted');
-    expect(answerQuiz(db, id, ids[3]!, good, at + 4_000)).toBe('duplicate'); // only the first counts
-    expect(() => closeQuizQuestion(db, id, 'owner', at + W - 1)).toThrow(/still open/);
-    const o1 = closeQuizQuestion(db, id, 'owner', at + W);
-    expect(o1.eliminated).toEqual([ids[3]]);
-    view = quizView(loadQuiz(db, id));
-    expect(view.question!.correctLabel).toBe(good);
-    expect(view.alive).toBe(3);
-
-    // Keep playing: player 1 always right, the others always wrong → P1 wins.
-    while (loadQuiz(db, id).game.phase !== 'FINISHED') {
-      at += W + 5_000;
-      nextQuestion(db, id, 'owner', at);
-      const c = correctOf(db, id);
-      const w = wrongOf(db, id);
-      for (const u of ids.slice(0, 3)) {
-        if (loadQuiz(db, id).game.players.get(u)!.alive) {
-          answerQuiz(db, id, u, u === ids[0] ? c : w, at + 1_000);
+  it.each(['demo', 'production'] as const)(
+    '%s plays a game, hides the answer until the close, crashes ships, finishes and rewards once',
+    async (mode) => {
+      const { db, ids } = await setup(4, mode);
+      if (mode === 'production') {
+        const dir = mkdtempSync(join(tmpdir(), 'wallet-quiz-'));
+        try {
+          const p = previewWalletTransition(db, T0);
+          if (p.state !== 'ready') throw new Error(p.state);
+          await activateProductionWallet(db, dir, p.digest, () => T0);
+        } finally {
+          rmSync(dir, { recursive: true, force: true });
         }
       }
-      closeQuizQuestion(db, id, 'owner', at + W);
-    }
-    const done = loadQuiz(db, id);
-    expect(done.session.status).toBe('finished');
-    // P2 and P3 fall on the same question with the same score: join order decides.
-    expect(quizView(done).podium.map((p) => p.userId)).toEqual([ids[0], ids[1], ids[2]]);
+      // Standalone quiz rewards need no open giveaway.
+      const q = createQuiz(db, 'owner', T0);
+      expect(activeQuizId(db)).toBe(q.session.id);
+      const id = q.session.id;
+      for (const [i, u] of ids.entries()) {
+        expect(
+          joinQuiz(
+            db,
+            id,
+            { userId: u, displayName: `P${i + 1}`, isSubscriber: false },
+            T0 + 10 + i,
+          ),
+        ).toBe('joined');
+      }
+      expect(
+        joinQuiz(db, id, { userId: ids[0]!, displayName: 'P1', isSubscriber: false }, T0 + 20),
+      ).toBe('already');
 
-    // Podium tickets 6/4/2 from the server config, once.
-    const r = rewardQuiz(db, id, 'owner', at + W + 1);
-    expect(r.status).toBe('applied');
-    expect(ids.slice(0, 3).map((u) => getWalletBalance(db, u))).toEqual([6, 4, 2]);
-    expect(() => rewardQuiz(db, id, 'owner', at + W + 2)).toThrow(/has not finished/);
-    expect(loadQuiz(db, id).session.status).toBe('rewarded');
-    expect(verifyAuditChain(db).ok).toBe(true);
-  });
+      // Q1: players 1–3 right, 4 wrong.
+      let at = T0 + 1_000;
+      nextQuestion(db, id, 'owner', at);
+      let view = quizView(loadQuiz(db, id));
+      expect(view.question).toMatchObject({ number: 1, correctLabel: null, explanation: null });
+      const good = correctOf(db, id);
+      const bad = wrongOf(db, id);
+      for (const u of ids.slice(0, 3))
+        expect(answerQuiz(db, id, u, good, at + 2_000)).toBe('accepted');
+      expect(answerQuiz(db, id, ids[3]!, `!${bad.toLowerCase()}`, at + 3_000)).toBe('accepted');
+      expect(answerQuiz(db, id, ids[3]!, good, at + 4_000)).toBe('duplicate'); // only the first counts
+      expect(() => closeQuizQuestion(db, id, 'owner', at + W - 1)).toThrow(/still open/);
+      const o1 = closeQuizQuestion(db, id, 'owner', at + W);
+      expect(o1.eliminated).toEqual([ids[3]]);
+      view = quizView(loadQuiz(db, id));
+      expect(view.question!.correctLabel).toBe(good);
+      expect(view.alive).toBe(3);
+
+      // Keep playing: player 1 always right, the others always wrong → P1 wins.
+      while (loadQuiz(db, id).game.phase !== 'FINISHED') {
+        at += W + 5_000;
+        nextQuestion(db, id, 'owner', at);
+        const c = correctOf(db, id);
+        const w = wrongOf(db, id);
+        for (const u of ids.slice(0, 3)) {
+          if (loadQuiz(db, id).game.players.get(u)!.alive) {
+            answerQuiz(db, id, u, u === ids[0] ? c : w, at + 1_000);
+          }
+        }
+        closeQuizQuestion(db, id, 'owner', at + W);
+      }
+      const done = loadQuiz(db, id);
+      expect(done.session.status).toBe('finished');
+      expect(currentQuiz(db, at + W + 700000)).toBeNull();
+      expect(adminQuiz(db, at + W + 700000)?.session.id).toBe(id);
+      // P2 and P3 fall on the same question with the same score: join order decides.
+      expect(quizView(done).podium.map((p) => p.userId)).toEqual([ids[0], ids[1], ids[2]]);
+
+      // Podium tickets 6/4/2 from the server config, once.
+      const r = rewardQuiz(db, id, 'owner', at + W + 1);
+      expect(r.status).toBe('applied');
+      expect(ids.slice(0, 3).map((u) => getWalletBalance(db, u))).toEqual([6, 4, 2]);
+      expect(() => rewardQuiz(db, id, 'owner', at + W + 2)).toThrow(/has not finished/);
+      expect(loadQuiz(db, id).session.status).toBe('rewarded');
+      expect(verifyAuditChain(db).ok).toBe(true);
+    },
+  );
 
   it('recovers the exact game after a restart by replaying its events', async () => {
     const { db, ids } = await setup(3);

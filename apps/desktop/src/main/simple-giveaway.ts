@@ -31,6 +31,7 @@ import {
   type Db,
   getActiveConfig,
   getEnvironment,
+  walletEnabled,
   getSetting,
   setSetting,
   writeAudit,
@@ -322,7 +323,7 @@ export function openSimpleGiveaway(db: Db, vault: SeedVault, input: OpenSimpleIn
 function openNow(db: Db, vault: SeedVault, seasonId: number, actor: string, at: number) {
   // Atomic: never an OPEN season whose commitment failed (review S4).
   db.$client.transaction(() => {
-    if (getEnvironment(db) === 'demo') {
+    if (walletEnabled(db)) {
       // Recover historical entitlements into free wallets, not into the new
       // draw. Existing legacy transfers are deducted by the recovery engine.
       const histories = db.$client
@@ -338,7 +339,7 @@ function openNow(db: Db, vault: SeedVault, seasonId: number, actor: string, at: 
     } else {
       openSeasonWithCarryOver(db, seasonId, actor, at);
     }
-    precommitDraw(db, vault, { seasonId, actor, at, walletPilot: getEnvironment(db) === 'demo' });
+    precommitDraw(db, vault, { seasonId, actor, at, walletPilot: walletEnabled(db) });
   })();
 }
 

@@ -20,6 +20,7 @@ import {
   earningEnabledAt,
   getActiveConfig,
   getEnvironment,
+  walletEnabled,
   quizLiveEvents,
   quizLiveSessions,
   quizQuestions,
@@ -786,12 +787,13 @@ function rewardKey(
   const name = (uid: number) => quiz.game.players.get(uid)?.displayName ?? '';
   const podium = quiz.game.podium();
   const config = getActiveConfig(t, at);
-  const seasonId = getEnvironment(t) === 'demo' ? null : (getOpenSeason(t)?.id ?? null);
+  const seasonId = walletEnabled(t) ? null : (getOpenSeason(t)?.id ?? null);
   const tickets = { ...config.quiz.podiumTickets };
   const key = sha256(
     JSON.stringify({
       id: quiz.session.id,
       mode: quiz.session.mode,
+      wallet: walletEnabled(t),
       status: quiz.session.status,
       podium,
       seasonId,
@@ -853,7 +855,7 @@ export function rewardQuiz(
     if (prior) {
       status = 'duplicate';
       link = prior;
-    } else if (getEnvironment(t) === 'demo') {
+    } else if (walletEnabled(t)) {
       const existing = existingWalletReward(t, quizId, eventId, podium);
       const result = existing
         ? {
@@ -1266,7 +1268,8 @@ function intentDigest(db: Db, preview: ResultsPreview, at: number): string {
   return sha256(
     JSON.stringify({
       mode: getEnvironment(db),
-      seasonId: getEnvironment(db) === 'demo' ? null : (getOpenSeason(db)?.id ?? null),
+      wallet: walletEnabled(db),
+      seasonId: walletEnabled(db) ? null : (getOpenSeason(db)?.id ?? null),
       ruleVersion: getActiveConfig(db, at).version,
       quizId: preview.quizId,
       completedAt: preview.completedAt,
@@ -1340,7 +1343,7 @@ export function confirmQuizResults(db: Db, intent: ResultsIntent, actor: string,
     if (!earningEnabledAt(t, 'tickets', at)) {
       throw new DomainError('SEASON_LOCKED', 'ticket earning is paused; import the results later');
     }
-    if (getEnvironment(t) === 'demo') {
+    if (walletEnabled(t)) {
       const result = awardStandaloneQuizPodium(t, getActiveConfig(t, at), {
         quizId,
         eventId,
@@ -1452,6 +1455,21 @@ export function quizPublicState(
  * The quiz the OBS source and the panel follow: the live one, else the most
  * recent one if it ended less than `keepMs` ago (so the podium stays on screen).
  */
+export function adminQuiz(db: Db, now: number): LiveQuiz | null {
+  // OBS keeps its short display timeout. Administrators must still be able
+  // to settle or explicitly abandon older, unpaid sessions.
+  const active = activeQuizId(db);
+  if (active) return loadQuiz(db, active);
+  const unpaid = db
+    .select({ id: quizLiveSessions.id })
+    .from(quizLiveSessions)
+    .where(eq(quizLiveSessions.status, 'finished'))
+    .orderBy(asc(quizLiveSessions.finishedAt), asc(quizLiveSessions.id))
+    .limit(1)
+    .get();
+  return unpaid ? loadQuiz(db, unpaid.id) : currentQuiz(db, now);
+}
+
 export function currentQuiz(db: Db, now: number, keepMs = 10 * 60_000): LiveQuiz | null {
   const id = activeQuizId(db) ?? latestQuizId(db);
   if (!id) return null;

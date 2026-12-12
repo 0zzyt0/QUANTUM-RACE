@@ -15,6 +15,46 @@ import {
 } from './schema.js';
 import { writeAudit } from './audit.js';
 
+// An append-only audit entry marks the single successful production cutover.
+// Unified QP alone is also supported by legacy installations.
+export const WALLET_ACTIVATION = 'wallet.production_activated';
+export function productionWalletSince(db: Db): number | null {
+  if (getEnvironment(db) !== 'production') return null;
+  const row = db.select().from(auditLogs).where(eq(auditLogs.action, WALLET_ACTIVATION)).get();
+  if (!row) return null;
+  const data = JSON.parse(row.payloadJson);
+  const hash = /^[a-f0-9]{64}$/;
+  if (
+    row.actor !== 'owner' ||
+    row.targetType !== 'wallet' ||
+    row.targetId !== 'production' ||
+    !Number.isSafeInteger(row.createdAt) ||
+    row.createdAt <= 0 ||
+    !data ||
+    !hash.test(data.digest) ||
+    !hash.test(data.sha256) ||
+    !/^pre-wallet-[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}\.sqlite$/.test(data.backup) ||
+    ![data.tickets, data.viewers, data.seasons, data.rate].every(
+      (n) => Number.isSafeInteger(n) && n >= 0,
+    ) ||
+    data.rate === 0
+  )
+    throw new DomainError('INTEGRITY_ERROR', 'invalid wallet activation');
+  const rules = db.select().from(rewardRules).orderBy(desc(rewardRules.version)).limit(1).get();
+  const tickets = rules && JSON.parse(rules.configJson)?.tickets;
+  if (tickets?.unifiedQp !== true || tickets.loyaltyBonus?.enabled !== false)
+    throw new DomainError('INTEGRITY_ERROR', 'invalid wallet rules');
+  return row.createdAt;
+}
+
+export function walletEnabled(db: Db): boolean {
+  return getEnvironment(db) === 'demo' || productionWalletSince(db) !== null;
+}
+
+export function assertWalletEnabled(db: Db): void {
+  if (!walletEnabled(db)) throw new DomainError('INVALID_STATE_TRANSITION', 'wallet not enabled');
+}
+
 export function getSetting<T>(db: Db, key: string): T | undefined {
   const row = db.select().from(applicationSettings).where(eq(applicationSettings.key, key)).get();
   return row ? (JSON.parse(row.valueJson) as T) : undefined;

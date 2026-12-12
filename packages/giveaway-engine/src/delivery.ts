@@ -247,7 +247,10 @@ export function turnDeadlineOf(
 ): { at: number; perPerson: boolean } {
   const c = getCommitment(db, claim.seasonId);
   const rules = c ? committedRules(c.manifestJson) : null;
-  if ((rules?.version !== '3' && rules?.version !== '4') || !rules.candidateDays) {
+  if (
+    (rules?.version !== '3' && rules?.version !== '4' && rules?.version !== '6') ||
+    !rules.candidateDays
+  ) {
     return { at: claim.claimDeadlineAt, perPerson: false };
   }
   const days = Number(rules.candidateDays.split(',')[claim.currentRank - 1] ?? '0');

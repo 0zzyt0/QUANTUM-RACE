@@ -84,12 +84,8 @@ export function SimpleGiveaway() {
       {tab === 'tickets' && (
         <>
           <Tickets />
-          {dto.mode === 'demo' && (
-            <>
-              <WalletRedemption />
-              <WalletRecovery />
-            </>
-          )}
+          {dto.walletEnabled && <WalletRedemption key={dto.mode} mode={dto.mode} />}
+          {dto.mode === 'demo' && <WalletRecovery />}
         </>
       )}
       {tab === 'calendar' && <CalendarView timezone={dto.timezone} />}
@@ -129,8 +125,12 @@ export function SimpleGiveaway() {
           {!showWizard && dto.seasonId !== null && (
             <Dashboard key={dto.mode + ':' + dto.seasonId + ':' + dto.opensAt} dto={dto} />
           )}
-          {!showWizard && dto.mode === 'demo' && dto.seasonId !== null && phase !== 'scheduled' && (
-            <WalletParticipation key={dto.seasonId} seasonId={dto.seasonId} />
+          {!showWizard && dto.walletEnabled && dto.seasonId !== null && phase !== 'scheduled' && (
+            <WalletParticipation
+              mode={dto.mode}
+              key={dto.mode + ':' + dto.seasonId}
+              seasonId={dto.seasonId}
+            />
           )}
           {!showWizard && dto.seasonId !== null && phase !== 'scheduled' && (
             <Roster seasonId={dto.seasonId} />

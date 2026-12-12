@@ -46,7 +46,7 @@ export function ViewerAdjustment({
             : viewer.tickets;
   const valid =
     (kind !== 'tickets' || seasonId !== null) &&
-    (kind !== 'wallet' || (mode === 'demo' && viewer.wallet !== undefined)) &&
+    (kind !== 'wallet' || viewer.wallet !== undefined) &&
     /^-?\d+$/.test(amount) &&
     Number.isSafeInteger(delta) &&
     (setExactBalance
@@ -83,7 +83,7 @@ export function ViewerAdjustment({
               : kind === 'tickets'
                 ? act('tickets.adjust', { ...payload, seasonId: seasonId! })
                 : kind === 'wallet'
-                  ? act('wallet.adjust', { ...payload, mode: 'demo' })
+                  ? act('wallet.adjust', payload)
                   : act('qp.adjust', { ...payload, kind }));
             if (result !== null) onClose();
           } finally {
@@ -114,7 +114,7 @@ export function ViewerAdjustment({
                   <option value="loyalty">{t('viewers.col.loyaltyQp')}</option>
                 </>
               )}
-              {mode === 'demo' && viewer.wallet !== undefined && (
+              {viewer.wallet !== undefined && (
                 <option value="wallet">{t('viewers.col.walletAvailable')}</option>
               )}
               <option value="tickets" disabled={seasonId === null}>

@@ -8,7 +8,9 @@ import {
 } from '@quantum-race/shared';
 import {
   type Db,
+  assertWalletEnabled,
   assertDemo,
+  productionWalletSince,
   getSetting,
   setSetting,
   ticketWalletTransactions,
@@ -462,7 +464,7 @@ export function awardStandaloneQuizPodium(
   config: EconomyConfig,
   input: Omit<QuizPodiumInput, 'seasonId'>,
 ) {
-  assertDemo(db);
+  assertWalletEnabled(db);
   const podium = input.results.filter((r) => r.position >= 1 && r.position <= 3);
   if (
     new Set(podium.map((r) => r.position)).size !== podium.length ||
@@ -570,7 +572,7 @@ export function awardQuizPodium(
   input: QuizPodiumInput,
   options: { toWallet?: boolean } = {},
 ) {
-  if (options.toWallet) assertDemo(db);
+  if (options.toWallet) assertWalletEnabled(db);
   const podium = input.results.filter((r) => r.position >= 1 && r.position <= 3);
   const positions = new Set(podium.map((r) => r.position));
   const usersSeen = new Set(podium.map((r) => r.userId));
@@ -863,6 +865,8 @@ export function carryOverInto(
   seasonId: number,
   at: number,
 ): { fromSeasonId: number | null; viewers: number; tickets: number } {
+  if (productionWalletSince(db) !== null)
+    throw new DomainError('INVALID_STATE_TRANSITION', 'legacy carry-over disabled');
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
     const target = getSeason(t, seasonId);
@@ -1182,7 +1186,7 @@ export function awardCommunityTickets(
   },
   options: { toWallet?: boolean } = {},
 ) {
-  if (options.toWallet) assertDemo(db);
+  if (options.toWallet) assertWalletEnabled(db);
   if (!Number.isSafeInteger(input.amount) || input.amount < 1 || input.amount > 1000) {
     throw new DomainError('INVALID_ARGUMENT', 'invalid community ticket reward');
   }
@@ -1215,7 +1219,7 @@ export function awardCommunityTickets(
   });
 }
 
-/** DEMO-only paired transfer between the wallet and an open season. */
+/** Paired transfer between the wallet and an open season. */
 export function moveWalletParticipation(
   db: Db,
   input: {
@@ -1228,7 +1232,7 @@ export function moveWalletParticipation(
     at: number;
   },
 ) {
-  assertDemo(db);
+  assertWalletEnabled(db);
   if (!Number.isSafeInteger(input.count) || input.count <= 0 || !input.eventId.trim()) {
     throw new DomainError('INVALID_ARGUMENT', 'invalid participation movement');
   }
@@ -1316,7 +1320,7 @@ export function moveWalletParticipation(
   });
 }
 
-/** Separate from the launch-pause control. Only the DEMO wallet path uses it. */
+/** Separate from the launch-pause control. Only the wallet path uses it. */
 export function walletParticipationPaused(db: Db, seasonId: number): boolean {
   const value = getSetting<unknown>(db, `wallet_participation_pause:${seasonId}`);
   if (value !== undefined && typeof value !== 'boolean') {
@@ -1334,7 +1338,7 @@ export function setWalletParticipationPaused(
   db: Db,
   input: { seasonId: number; paused: boolean; eventId: string; actor: string; at: number },
 ) {
-  assertDemo(db);
+  assertWalletEnabled(db);
   if (!input.eventId.trim() || !input.actor.trim() || typeof input.paused !== 'boolean') {
     throw new DomainError('INVALID_ARGUMENT', 'invalid participation control');
   }
@@ -1455,14 +1459,14 @@ export function cancelDemoSeasonToWallet(
 }
 
 /** Convert unified QP into free wallet tickets without entering a season.
- * Explicit DEMO adapter. Legacy split-QP bonus rules remain on the old route.
+ * Legacy split-QP bonus rules remain on the old route.
  */
 export function redeemWalletTickets(
   db: Db,
   config: EconomyConfig,
   input: Omit<RedeemInput, 'seasonId'>,
 ): RedeemResult {
-  assertDemo(db);
+  assertWalletEnabled(db);
   if (!config.tickets.unifiedQp) {
     throw new DomainError('INVALID_STATE_TRANSITION', 'wallet redemption requires unified QP');
   }

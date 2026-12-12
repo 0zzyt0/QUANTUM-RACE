@@ -8,6 +8,10 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import {
+  activateProductionWallet,
+  previewWalletTransition,
+} from '../../apps/desktop/src/main/wallet-transition.js';
 import beacons from '../fixtures/quicknet-beacons.json';
 import {
   DEMO_REF,
@@ -323,57 +327,72 @@ describe('QR-043 simple giveaway flow', () => {
     expect(() => open(db, OPENS + 1)).toThrow(/already running/);
   });
 
-  it('QR-065 consumes only capped weights and refunds the surplus once on repeated finalization', async () => {
-    const { db, config } = await memoryDb('demo');
-    const { version: _version, ...rules } = config;
-    saveConfig(
-      db,
-      { ...rules, tickets: { ...rules.tickets, maxTicketsPerSeason: 3 } },
-      'owner',
-      OPENS - 1,
-    );
-    const seasonId = open(db).id;
-    const ids = [8, 2].map((count, index) => {
-      const userId = upsertViewer(
+  it.each(['demo', 'production'] as const)(
+    'QR-065 %s consumes only capped weights and refunds the surplus once on repeated finalization',
+    async (mode) => {
+      const { db } = await memoryDb(mode);
+      if (mode === 'production') {
+        const dir = mkdtempSync(join(tmpdir(), 'wallet-final-'));
+        cleanup.push(() => rmSync(dir, { recursive: true, force: true }));
+        const p = previewWalletTransition(db, OPENS - 2);
+        if (p.state !== 'ready') throw new Error(p.state);
+        await activateProductionWallet(db, dir, p.digest, () => OPENS - 2);
+      }
+      const config = getActiveConfig(db, OPENS - 2);
+      const { version: _version, ...rules } = config;
+      saveConfig(
         db,
-        { twitchUserId: String(301 + index), login: 'pilot' + index, displayName: 'Pilot' + index },
-        OPENS,
-      ).id;
-      const base = { userId, actor: 'owner', at: DURING };
-      recordWalletMovement(db, {
-        ...base,
-        eventId: 'fund-' + index,
-        amount: count,
-        source: 'admin_adjustment',
+        { ...rules, tickets: { ...rules.tickets, maxTicketsPerSeason: 3 } },
+        'owner',
+        OPENS - 1,
+      );
+      const seasonId = open(db).id;
+      const ids = [8, 2].map((count, index) => {
+        const userId = upsertViewer(
+          db,
+          {
+            twitchUserId: String(301 + index),
+            login: 'pilot' + index,
+            displayName: 'Pilot' + index,
+          },
+          OPENS,
+        ).id;
+        const base = { userId, actor: 'owner', at: DURING };
+        recordWalletMovement(db, {
+          ...base,
+          eventId: 'fund-' + index,
+          amount: count,
+          source: 'admin_adjustment',
+        });
+        moveWalletParticipation(db, {
+          ...base,
+          eventId: 'participate-' + index,
+          seasonId,
+          count,
+          direction: 'reserve',
+        });
+        return userId;
       });
-      moveWalletParticipation(db, {
-        ...base,
-        eventId: 'participate-' + index,
-        seasonId,
-        count,
-        direction: 'reserve',
+      await autopilotStep(deps(db, { t: DURING + 1 }));
+      await autopilotStep(deps(db, { t: CUTOFF + 1 }));
+      expect(getSeason(db, seasonId).state).toBe('DRAW_COMMITTED');
+      expect(ids.map((id) => getWalletBalance(db, id))).toEqual([0, 0]);
+      const input = { seasonId, actor: 'owner', at: RELEASE + 5000, beacon: beacon() };
+      const result = finalizeDraw(db, vault, input);
+      selfCheckEnvelope(result.envelope);
+      expect(finalizeDraw(db, vault, input).replayed).toBe(true);
+      expect(previewFinalizedTicketSettlement(db, seasonId)).toMatchObject([
+        { held: 8, consumed: 3, credited: 5, remaining: 0 },
+        { held: 2, consumed: 2, credited: 0, remaining: 0 },
+      ]);
+      expect(recoverFinalizedSurplusToWallet(db, seasonId, RELEASE + 6000)).toEqual({
+        viewers: 0,
+        tickets: 0,
       });
-      return userId;
-    });
-    await autopilotStep(deps(db, { t: DURING + 1 }));
-    await autopilotStep(deps(db, { t: CUTOFF + 1 }));
-    expect(getSeason(db, seasonId).state).toBe('DRAW_COMMITTED');
-    expect(ids.map((id) => getWalletBalance(db, id))).toEqual([0, 0]);
-    const input = { seasonId, actor: 'owner', at: RELEASE + 5000, beacon: beacon() };
-    const result = finalizeDraw(db, vault, input);
-    selfCheckEnvelope(result.envelope);
-    expect(finalizeDraw(db, vault, input).replayed).toBe(true);
-    expect(previewFinalizedTicketSettlement(db, seasonId)).toMatchObject([
-      { held: 8, consumed: 3, credited: 5, remaining: 0 },
-      { held: 2, consumed: 2, credited: 0, remaining: 0 },
-    ]);
-    expect(recoverFinalizedSurplusToWallet(db, seasonId, RELEASE + 6000)).toEqual({
-      viewers: 0,
-      tickets: 0,
-    });
-    expect(ids.map((id) => getWalletBalance(db, id))).toEqual([5, 0]);
-    expect(ids.map((id) => getTicketBalance(db, id, seasonId).tickets)).toEqual([8, 2]);
-  });
+      expect(ids.map((id) => getWalletBalance(db, id))).toEqual([5, 0]);
+      expect(ids.map((id) => getTicketBalance(db, id, seasonId).tickets)).toEqual([8, 2]);
+    },
+  );
 
   it('DEMO: autopilot records local evidence, closes at the cutoff and gets ready; launch draws once', async () => {
     const { db } = await memoryDb('demo');

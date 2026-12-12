@@ -294,10 +294,13 @@ export const ipcRequests = {
     target: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
     reason: z.string().trim().min(3).max(500),
   }),
+  'wallet.status': z.object({}).strict(),
+  'wallet.previewTransition': z.object({}).strict(),
+  'wallet.activateProduction': z.object({ digest: z.string().regex(/^[0-9a-f]{64}$/) }).strict(),
   'economy.enablePermanentQp': z.object({}),
   'wallet.redemptionView': z.object({}),
   'wallet.redeem': z.object({
-    mode: z.literal('demo'),
+    mode: z.enum(['production', 'demo']),
     userId: z.number().int().positive(),
     twitchUserId: z.string().regex(/^[0-9]{1,20}$/),
     count: z.number().int().min(1).max(1000),
@@ -317,7 +320,7 @@ export const ipcRequests = {
   }),
   'wallet.participationView': z.object({ seasonId: z.number().int().positive() }),
   'wallet.participationMove': z.object({
-    mode: z.literal('demo'),
+    mode: z.enum(['production', 'demo']),
     userId: z.number().int().positive(),
     twitchUserId: z.string().regex(/^[0-9]{1,20}$/),
     seasonId: z.number().int().positive(),
@@ -325,13 +328,14 @@ export const ipcRequests = {
     direction: z.enum(['reserve', 'release']),
   }),
   'wallet.participationControl': z.object({
+    mode: z.enum(['production', 'demo']),
     seasonId: z.number().int().positive(),
     paused: z.boolean(),
   }),
   'wallet.adjust': z.object({
     userId: z.number().int().positive(),
     twitchUserId: z.string().regex(/^[0-9]{1,20}$/),
-    mode: z.literal('demo'),
+    mode: z.enum(['production', 'demo']),
     amount: z
       .number()
       .int()
@@ -636,7 +640,19 @@ export interface AuditRow {
 }
 
 /** QR-043: the simplified giveaway view (no hashes, rounds or identifiers). */
+export type WalletTransitionPreview =
+  | { state: 'active' | 'game' | 'season' }
+  | {
+      state: 'ready';
+      digest: string;
+      tickets: number;
+      viewers: number;
+      seasons: number;
+      rate: number;
+    };
+
 export interface SimpleGiveawayDto {
+  walletEnabled: boolean;
   now: number;
   mode: 'production' | 'demo';
   timezone: string;
@@ -969,6 +985,7 @@ export interface QuizStateDto {
   podiumTickets: { first: number; second: number; third: number };
   obsClients: number;
   openSeason: boolean;
+  walletEnabled: boolean;
 }
 
 export interface QuizBankImportDto {

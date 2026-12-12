@@ -20,6 +20,9 @@ import {
   getLatestConfig,
   normalizePresencePolicy,
   getEnvironment,
+  walletEnabled,
+  assertWalletEnabled,
+  productionWalletSince,
   isEarningBlocked,
   giftSubscriptionEvents,
   quantumTransactions,
@@ -73,6 +76,7 @@ import {
   type PrizeAction,
   cinematicSeedForEnvelope,
   committedRules,
+  usesWalletRules,
   confirmPublications,
   lastCancellation,
   fetchVerifiedBeacon,
@@ -308,7 +312,7 @@ export function listViewers(
   ).n;
   const open = getOpenSeason(db);
   const commitment = open ? getCommitment(db, open.id) : null;
-  const walletOnly = commitment && committedRules(commitment.manifestJson)?.version === '5';
+  const walletOnly = commitment && usesWalletRules(committedRules(commitment.manifestJson));
   const rows = db.$client
     .prepare(
       `SELECT u.id, u.twitch_user_id AS twitchUserId, u.login, u.display_name AS displayName,
@@ -328,7 +332,7 @@ export function listViewers(
     rows: rows.map((row) => ({
       ...row,
       recoverableTickets: recoverableTickets(db, row.id),
-      wallet: getEnvironment(db) === 'demo' ? getUserTicketBreakdown(db, row.id) : undefined,
+      wallet: walletEnabled(db) ? getUserTicketBreakdown(db, row.id) : undefined,
     })),
     total,
     mode: getEnvironment(db),
@@ -579,6 +583,8 @@ export function getCurrentSeason(db: Db): SeasonDto | null {
 
 export function createMonthly(db: Db, prizeSummary: string | undefined, now: number): SeasonDto {
   const config = getActiveConfig(db, now);
+  if (productionWalletSince(db) !== null)
+    throw new DomainError('INVALID_STATE_TRANSITION', 'use the wallet giveaway wizard');
   const w = monthlySeasonWindow(now, config.timezone);
   const months = [
     'Enero',
@@ -609,6 +615,7 @@ export function createMonthly(db: Db, prizeSummary: string | undefined, now: num
 
 // Scheduled draws must open through openNow, which also commits their rules.
 function legacyOpeningBlocked(db: Db): boolean {
+  if (productionWalletSince(db) !== null) return true;
   const active = busyGiveaway(db);
   if (!active) return false;
   // ADR-0011 allows the next legacy season after a frozen production snapshot.
@@ -647,12 +654,31 @@ export const seasonOps = {
       });
       return toSeasonDto(getSeason(db, id));
     }
+    // A never-opened draft cannot have earned tickets. It may have a later
+    // successor which is already closed and cannot receive legacy carry-over.
+    if (getSeason(db, id).state === 'DRAFT' && !getSimple(db, id) && !getCommitment(db, id))
+      return toSeasonDto(cancelSeason(db, id, ADMIN, reason, now));
     return toSeasonDto(cancelSeasonKeepingTickets(db, id, ADMIN, reason, now).season);
   },
 };
 
 export function getStandings(db: Db, seasonId?: number): StandingsDto {
-  const season = seasonId ? getSeason(db, seasonId) : resolveSeason(db);
+  let season = seasonId ? getSeason(db, seasonId) : resolveSeason(db);
+  // Keep old unresolved drafts reachable from Tickets after a newer result.
+  if (
+    !seasonId &&
+    season &&
+    ['DRAW_FINALIZED', 'RACING', 'WINNER_REVEALED', 'PRIZE_PENDING', 'COMPLETED'].includes(
+      season.state,
+    )
+  ) {
+    const pending = db.$client
+      .prepare(
+        "SELECT id FROM giveaway_seasons WHERE state IN ('DRAFT','ENTRIES_LOCKED','DRAW_COMMITTED') ORDER BY id DESC LIMIT 1",
+      )
+      .get() as { id: number } | undefined;
+    if (pending) season = getSeason(db, pending.id);
+  }
   if (!season) return { season: null, canOpen: false, totalTickets: 0, rows: [] };
   // Probabilities use the tickets that count in the draw (cap, QR-041).
   const st = seasonStandings(db, season.id, getActiveConfig(db, Date.now()));
@@ -732,7 +758,7 @@ export function legacyGiveawayMigrationView(db: Db) {
       ...s,
       committed: !!commitment,
       canMigrate: !commitment && ['DRAFT', 'OPEN'].includes(s.state),
-      walletRules: commitment ? committedRules(commitment.manifestJson)?.version === '5' : false,
+      walletRules: commitment ? usesWalletRules(committedRules(commitment.manifestJson)) : false,
     };
   });
 }
@@ -832,7 +858,7 @@ export function applyWalletRecovery(
 }
 
 export function walletRedemptionView(db: Db, now: number) {
-  assertDemo(db);
+  assertWalletEnabled(db);
   const config = getActiveConfig(db, now);
   return {
     version: config.version,
@@ -865,14 +891,14 @@ export function manualWalletRedeem(
   input: {
     userId: number;
     twitchUserId: string;
-    mode: 'demo';
+    mode: 'demo' | 'production';
     count: number;
     ruleVersion: number;
     rate: number;
   },
   now: number,
 ) {
-  assertDemo(db);
+  assertWalletEnabled(db);
   assertAdjustmentContext(db, input, false);
   const config = getActiveConfig(db, now);
   if (config.version !== input.ruleVersion || config.tickets.giveawayQpPerTicket !== input.rate) {
@@ -899,7 +925,7 @@ export function manualWalletRedeem(
 }
 
 export function walletParticipationView(db: Db, seasonId: number) {
-  assertDemo(db);
+  assertWalletEnabled(db);
   const season = getSeason(db, seasonId);
   const rows = db
     .select()
@@ -931,19 +957,19 @@ export function manualWalletParticipation(
   input: {
     userId: number;
     twitchUserId: string;
-    mode: 'demo';
+    mode: 'demo' | 'production';
     seasonId: number;
     count: number;
     direction: 'reserve' | 'release';
   },
   now: number,
 ) {
-  assertDemo(db);
+  assertWalletEnabled(db);
   assertAdjustmentContext(db, input, false);
   const commitment = getCommitment(db, input.seasonId);
   if (
     input.direction === 'reserve' &&
-    (!commitment || committedRules(commitment.manifestJson)?.version !== '5')
+    (!commitment || !usesWalletRules(committedRules(commitment.manifestJson)))
   ) {
     throw new DomainError(
       'INVALID_STATE_TRANSITION',
@@ -962,7 +988,7 @@ export function manualWalletParticipation(
 }
 
 export function controlWalletParticipation(db: Db, seasonId: number, paused: boolean, now: number) {
-  assertDemo(db);
+  assertWalletEnabled(db);
   return setWalletParticipationPaused(db, {
     seasonId,
     paused,
@@ -983,7 +1009,7 @@ export function manualWalletAdjust(
   },
   now: number,
 ) {
-  assertDemo(db);
+  assertWalletEnabled(db);
   assertAdjustmentContext(db, input, false);
   const reason = input.reason.trim();
   if (reason.length < 3 || reason.length > 500) {
@@ -1008,7 +1034,7 @@ export function manualTicketAdjust(
   const season = getOpenSeason(db);
   if (!season) throw new DomainError('SEASON_NOT_OPEN', 'no open season');
   const commitment = getCommitment(db, season.id);
-  if (commitment && committedRules(commitment.manifestJson)?.version === '5') {
+  if (commitment && usesWalletRules(committedRules(commitment.manifestJson))) {
     throw new DomainError(
       'INVALID_STATE_TRANSITION',
       'adjust the wallet and reserve tickets separately',
@@ -1114,8 +1140,8 @@ export function enablePermanentQp(db: Db, now: number) {
 
 export function planRulesChange(db: Db, raw: unknown, now: number): RulesChangePlan {
   const { current, next } = parseProposedRules(db, raw, now);
-  if (getEnvironment(db) === 'demo' && current.tickets.unifiedQp && !next.tickets.unifiedQp) {
-    throw new DomainError('INVALID_STATE_TRANSITION', 'permanent QP cannot be split again in DEMO');
+  if (walletEnabled(db) && current.tickets.unifiedQp && !next.tickets.unifiedQp) {
+    throw new DomainError('INVALID_STATE_TRANSITION', 'permanent QP cannot be split again');
   }
   // Settings and the permanent-QP wizard must enforce the same activation boundary.
   if (Boolean(next.tickets.unifiedQp) !== Boolean(current.tickets.unifiedQp)) {

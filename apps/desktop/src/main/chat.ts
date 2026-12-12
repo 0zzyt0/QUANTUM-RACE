@@ -5,6 +5,7 @@ import {
   earningEnabledThroughout,
   getActiveConfig,
   getEnvironment,
+  productionWalletSince,
   twitchEventReceipts,
   users,
   type Db,
@@ -31,7 +32,7 @@ import {
   upgradeCommandAliases,
   type ParsedCommand,
 } from '@quantum-race/chat-commands';
-import { getCommitment, committedRules } from '@quantum-race/giveaway-engine';
+import { getCommitment, committedRules, usesWalletRules } from '@quantum-race/giveaway-engine';
 import { joinLobby } from './recreation-lobby.js';
 import { voteCoin } from './coin.js';
 import { activeQuizId, answerQuiz, joinQuiz } from './quiz.js';
@@ -194,6 +195,10 @@ function participationChanged(db: Db, seasonId: number, input: ChatInput) {
 /** Isolated simulation of the permanent economy chat route. Never handles live Twitch. */
 export function handleWalletDemoChat(db: Db, input: ChatInput, tr: Translate): ChatReply {
   if (getEnvironment(db) !== 'demo') return null;
+  return handleWalletCommand(db, input, tr);
+}
+
+function handleWalletCommand(db: Db, input: ChatInput, tr: Translate): ChatReply {
   const { command, chatter } = input;
   const who = name(chatter);
   if (
@@ -274,6 +279,8 @@ export function handleWalletDemoChat(db: Db, input: ChatInput, tr: Translate): C
   return once(db, input, 'chat.wallet.' + command.command, input.sentAt, (t) => {
     try {
       if (command.command === 'redeem') {
+        if (!earningEnabledThroughout(t, 'tickets', input.sentAt, input.at))
+          return { outcome: 'paused', reply: tr('walletChat.paused', { who }) };
         const r = redeemWalletTickets(db, config, {
           eventId: 'chat:' + input.messageId,
           userId: viewer.id,
@@ -294,7 +301,7 @@ export function handleWalletDemoChat(db: Db, input: ChatInput, tr: Translate): C
       if (
         !season ||
         !commitment ||
-        committedRules(commitment.manifestJson)?.version !== '5' ||
+        !usesWalletRules(committedRules(commitment.manifestJson)) ||
         input.sentAt < season.opensAt
       ) {
         return { outcome: 'ignored', reply: tr('chat.noSeason', { who }) };
@@ -366,6 +373,11 @@ export function handleChatCommand(
   const season = getOpenSeason(db);
   const who = name(chatter);
 
+  const since = productionWalletSince(db);
+  if (since !== null && ['redeem', 'reserve', 'release', 'tickets'].includes(command.command)) {
+    if (input.sentAt < since || input.at < since) return null;
+    return handleWalletCommand(db, input, tr);
+  }
   switch (command.command) {
     case 'qp': {
       const b = getQpBalance(db, viewer.id);
@@ -456,10 +468,23 @@ export function handleChatCommand(
       });
     }
     case 'rules':
+      if (since !== null) {
+        const aliases = upgradeCommandAliases(
+          getSetting<unknown>(db, 'chat_command_aliases_v1') ?? DEFAULT_ALIASES,
+        );
+        return tr('walletChat.rules', {
+          rate: config.tickets.giveawayQpPerTicket,
+          redeem: aliases.redeem[0]!,
+          reserve: aliases.reserve[0]!,
+          release: aliases.release[0]!,
+        });
+      }
       return tr('chat.rules', { rate: config.tickets.giveawayQpPerTicket.toLocaleString('es-ES') });
     case 'help':
       return tr('commands.chatHelp', {
-        aliases: COMMANDS.filter((c) => !['raceJoin', 'reserve', 'release'].includes(c))
+        aliases: COMMANDS.filter(
+          (c) => c !== 'raceJoin' && (since !== null || !['reserve', 'release'].includes(c)),
+        )
           .map(
             (c) =>
               '!' +
@@ -482,7 +507,7 @@ export function handleChatCommand(
     case 'reserve':
     case 'release':
     case 'raceJoin':
-      // QR-065: production recreational economy is not enabled yet.
+      // Wallet transfers were handled above only for activated production profiles.
       // Do not route real Twitch messages into the isolated DEMO lobby.
       return null;
     case 'join': {

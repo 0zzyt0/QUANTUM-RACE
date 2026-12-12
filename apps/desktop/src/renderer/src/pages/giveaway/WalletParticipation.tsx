@@ -20,8 +20,14 @@ interface ParticipationView {
   rows: Entry[];
 }
 
-/** DEMO only: explicit wallet transfers; server remains authoritative at cutoff. */
-export function WalletParticipation({ seasonId }: { seasonId: number }) {
+/** Explicit wallet transfers; server remains authoritative at cutoff. */
+export function WalletParticipation({
+  seasonId,
+  mode,
+}: {
+  seasonId: number;
+  mode: 'demo' | 'production';
+}) {
   const { t } = useTranslation();
   const act = useAction();
   const { data, error, reload } = useApi<ParticipationView>(
@@ -50,7 +56,7 @@ export function WalletParticipation({ seasonId }: { seasonId: number }) {
     if (!row || !editable || !valid) return;
     void execute(() =>
       act('wallet.participationMove', {
-        mode: 'demo',
+        mode,
         userId: row.userId,
         twitchUserId: row.twitchUserId,
         seasonId,
@@ -85,7 +91,7 @@ export function WalletParticipation({ seasonId }: { seasonId: number }) {
               disabled={!editable}
               onClick={() =>
                 void execute(() =>
-                  act('wallet.participationControl', { seasonId, paused: !data.paused }),
+                  act('wallet.participationControl', { mode, seasonId, paused: !data.paused }),
                 )
               }
             >

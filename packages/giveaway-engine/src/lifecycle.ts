@@ -18,6 +18,8 @@ import {
   getActiveConfig,
   getEarningControls,
   getEnvironment,
+  productionWalletSince,
+  walletEnabled,
   giveawayCommitments,
   giveawayDraws,
   giveawayPublications,
@@ -109,8 +111,15 @@ export const UNCLAIMED_POLICY_V1 =
 export const WALLET_POLICY_V5 =
   'DEMO wallet pilot: finalized draw weights are consumed; unused surplus and cancelled tickets return to the wallet, net of any earlier transfers.';
 
+export const WALLET_POLICY_V6 =
+  'Only tickets explicitly reserved from the permanent wallet count. QP from subscriptions and gifts may be redeemed for tickets. Finalized snapshot weights are consumed. Surplus and cancelled reservations return to the wallet once.';
+
+export function usesWalletRules(rules: ManifestRules | null | undefined): boolean {
+  return rules?.version === '5' || rules?.version === '6';
+}
+
 export interface ManifestRules {
-  version: '1' | '2' | '3' | '4' | '5';
+  version: '1' | '2' | '3' | '4' | '5' | '6';
   /** SHA-256 (hex) of the season's rules text exactly as stored (UTF-8), or null. */
   rulesHash: string | null;
   giveawayQpPerTicket: string;
@@ -143,7 +152,7 @@ export function paidAdvantagesDuring(db: Db, from: number, to: number): PaidAdva
     const end = rows[i + 1]?.createdAt ?? Number.MAX_SAFE_INTEGER;
     if (start >= to || end <= from) return;
     const c = economyConfigSchema.parse(JSON.parse(r.configJson));
-    out.loyaltyBonusTickets ||= c.tickets.loyaltyBonus.enabled;
+    out.loyaltyBonusTickets ||= c.tickets.loyaltyBonus.enabled || c.tickets.unifiedQp === true;
     out.quizShield ||= c.quiz.subscriberShieldEnabled;
   });
   return out;
@@ -241,7 +250,9 @@ export function committedRules(manifestJson: string): ManifestRules | null {
   if (r === null || typeof r !== 'object' || Array.isArray(r)) return bad();
   const v5 = r.version === '5';
   if (v5 && m.environment !== 'demo') return bad();
-  const v4 = r.version === '4' || v5;
+  const v6 = r.version === '6';
+  if (v6 && m.environment !== 'production') return bad();
+  const v4 = r.version === '4' || v5 || v6;
   const v3 = r.version === '3' || v4;
   const v2 = r.version === '2' || v3;
   if (!v2 && r.version !== '1') return bad();
@@ -273,7 +284,7 @@ export function committedRules(manifestJson: string): ManifestRules | null {
   }
   if (v2) {
     if (
-      r.carryOver !== (v5 ? WALLET_POLICY_V5 : CARRY_OVER_POLICY_V1) ||
+      r.carryOver !== (v6 ? WALLET_POLICY_V6 : v5 ? WALLET_POLICY_V5 : CARRY_OVER_POLICY_V1) ||
       es.policy !== EARNING_SWITCH_POLICY_V1 ||
       r.alternates !== String(DRAW_ALTERNATES) ||
       r.alternatesAlgorithm !== 'QR-ALT-V1' ||
@@ -306,7 +317,7 @@ export function committedRules(manifestJson: string): ManifestRules | null {
  */
 export function assertOfficialRules(manifestJson: string): ManifestRules {
   const r = committedRules(manifestJson);
-  if (!r || r.version !== '4') {
+  if (!r || (r.version !== '4' && r.version !== '6')) {
     throw new DomainError(
       'OFFICIAL_NOT_APPROVED',
       'this draw was committed with legacy rules: it cannot be an official draw',
@@ -351,13 +362,17 @@ export function precommitDraw(
             "SELECT 1 FROM ticket_transactions WHERE season_id = ? AND source = 'wallet_participation' LIMIT 1",
           )
           .get(season.id));
+    const since = productionWalletSince(t);
+    if (since !== null && (season.opensAt < since || !config.tickets.unifiedQp))
+      throw new DomainError('RULES_FROZEN', 'invalid wallet season boundary');
     const rules: ManifestRules = {
-      version: walletPilot ? '5' : '4',
+      version: since !== null ? '6' : walletPilot ? '5' : '4',
       rulesHash: season.rulesText === null ? null : sha256(season.rulesText).toString('hex'),
       giveawayQpPerTicket: String(config.tickets.giveawayQpPerTicket),
       drawCap: cap === null ? null : String(cap),
       weight: cap === null ? 'tickets' : 'min(tickets,drawCap)',
-      carryOver: walletPilot ? WALLET_POLICY_V5 : CARRY_OVER_POLICY_V1,
+      carryOver:
+        since !== null ? WALLET_POLICY_V6 : walletPilot ? WALLET_POLICY_V5 : CARRY_OVER_POLICY_V1,
       earningSwitches: {
         atCommit: { qp: switches.qp, tickets: switches.tickets },
         policy: EARNING_SWITCH_POLICY_V1,
@@ -822,9 +837,8 @@ export function finalizeDraw(
         },
         at: input.at,
       });
-      // Only the isolated wallet pilot opts in. Do not change legacy demo draws
-      // or the published carry-over contract for production.
-      if (getEnvironment(t) === 'demo' && committedRules(c.manifestJson)?.version === '5') {
+      // Respect the policy committed for this draw.
+      if (walletEnabled(t) && usesWalletRules(committedRules(c.manifestJson))) {
         recoverFinalizedSurplusToWallet(db, input.seasonId, input.at);
       }
       return {
@@ -960,8 +974,7 @@ export function cancelDraw(
         throw new DomainError('INTEGRITY_ERROR', 'stored seed does not match the commitment');
       }
       const snap = getSnapshot(t, input.seasonId);
-      const walletPilot =
-        getEnvironment(t) === 'demo' && committedRules(c.manifestJson)?.version === '5';
+      const walletPilot = walletEnabled(t) && usesWalletRules(committedRules(c.manifestJson));
       const record: CancellationRecord = {
         schemaVersion: '2',
         kind: 'QR-DRAW-V1-CANCELLED',
