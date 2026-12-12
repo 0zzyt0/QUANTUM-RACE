@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 persistence rehearsal and Windows CI follow-up
+
+- Using a disposable DEMO database, seven processes exercised redemption, reservation, pause, re-entry, lock, capped settlement and replay. A second run interrupted SQLite transactions during the second refund and the surplus credit. Each restart recovered the previous balances and audit chain. Retries returned the exact surplus once.
+- [CI #386](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/48949811701) on e2a8e9d passed Linux checks. Windows passed 643 tests and skipped the optional quiz bank. The leaderboard history test timed out after 31.25 seconds against a 30-second limit.
+- Timed locally, the 20,000 QP writes took 19.0 seconds and the leaderboard reads averaged 17.5 ms. Bulk-loading 19,800 historical rewards and applying the final 200 through recordQp cut QP setup to 0.4 seconds. The fixture reconciles balances and asserts 20,000 transactions and 2,700 quiz results. The 30-second timeout and 400 ms read limit are unchanged.
+- Independent fixture review found no blockers. ESLint, TypeScript and the 23 focused tests passed locally, including the leaderboard case in 4.68 seconds. Recheck both platforms on draft PR #76. DEMO only.
+
 ## 2026-12-12 — ChatGPT — QR-065 accounting handoff
 
 - Patch bf76928 passed the Linux desktop build and main/preload bundle inspection. Changed files passed Prettier. Recorded [review evidence and remaining checks](docs/handoff/2026-12-12-chatgpt-QR-065-wallet-review.md) for draft PR #76. Review status applies only to the scoped DEMO patch. Windows CI and interactive acceptance are pending.

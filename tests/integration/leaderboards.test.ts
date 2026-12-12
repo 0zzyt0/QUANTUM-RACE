@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
 import { getActiveConfig, saveConfig, type Db } from '@quantum-race/database';
-import { recordQp } from '@quantum-race/quantum-economy';
+import { reconcileBalances, recordQp } from '@quantum-race/quantum-economy';
 import { awardCommunityTickets, awardQuizPodium } from '@quantum-race/ticket-engine';
 import { LeaderboardHub, SessionHub, startOverlayServer } from '@quantum-race/overlay-server';
 import { leaderboardPublic, leaderboards } from '../../apps/desktop/src/main/leaderboards';
@@ -231,11 +231,33 @@ describe('QR-054 review L1–L2', () => {
   });
 
   it('L2: boards stay fast over a long history (20 000 coin rewards, 900 rewarded quizzes)', async () => {
-    const { db, season, ids, cfg, qp } = await setup();
+    const { db, season, cfg, qp } = await setup();
     const players = Array.from({ length: 200 }, (_, i) => viewer(db, 5000 + i).id);
-    db.$client.exec('BEGIN');
-    for (let k = 0; k < 20_000; k++) qp(players[k % 200]!, 'giveaway', 1, `coin:r${k}:${k % 200}`);
-    db.$client.exec('COMMIT');
+    // Load 99 historical wins per player in bulk. Exercise the normal credit
+    // path for the last win and reconcile the entire fixture before timing reads.
+    const history = db.$client.prepare(`
+      INSERT INTO quantum_transactions
+        (event_id, user_id, kind, amount, source, rule_version, actor, created_at)
+      VALUES (?, ?, 'giveaway', 1, 'community_event', ?, 'system', ?)`);
+    db.$client.transaction(() => {
+      for (let k = 0; k < 19_800; k++) {
+        const i = k % players.length;
+        history.run(`coin:r${k}:${i}`, players[i]!, cfg.version, T0 + 10);
+      }
+      db.$client
+        .prepare(
+          `
+        INSERT INTO quantum_balances (user_id, giveaway_qp, lifetime_giveaway_qp, updated_at)
+        SELECT user_id, sum(amount), sum(amount), max(created_at)
+        FROM quantum_transactions GROUP BY user_id`,
+        )
+        .run();
+      players.forEach((id, i) => qp(id, 'giveaway', 1, `coin:r${19_800 + i}:${i}`));
+    })();
+    expect(reconcileBalances(db)).toEqual([]);
+    expect(db.$client.prepare('SELECT count(*) AS n FROM quantum_transactions').get()).toEqual({
+      n: 20_000,
+    });
     for (let g = 0; g < 900; g++)
       awardQuizPodium(db, cfg, {
         quizId: `b${g}`,
@@ -249,7 +271,7 @@ describe('QR-054 review L1–L2', () => {
         })),
         at: T0 + 20,
       });
-    void ids;
+    expect(db.$client.prepare('SELECT count(*) AS n FROM quiz_results').get()).toEqual({ n: 2700 });
     const t0 = performance.now();
     for (let i = 0; i < 5; i++) leaderboards(db, T0 + 100);
     const each = (performance.now() - t0) / 5;

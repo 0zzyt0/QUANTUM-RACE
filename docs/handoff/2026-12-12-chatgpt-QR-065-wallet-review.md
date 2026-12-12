@@ -15,6 +15,12 @@ Patch `bf76928` on `fix/chatgpt/QR-065-wallet-review` for [draft PR #76](https:/
 - Linux `pnpm check` passed typechecking, lint and all 58 test files with 644 passed and one optional private quiz bank test skipped. The desktop build, `node scripts/check-main-bundle.mjs` and Prettier checks passed. Fastify reported an existing request logging deprecation warning.
 - Independent review reproduced the original failure paths and found no remaining blockers for this DEMO patch after retesting. See the draft PR for remote CI and package evidence.
 
+## Restart and CI follow-up
+
+Seven separate processes ran the wallet flow on a disposable SQLite database, from redemption through replay. A second exercise terminated the test process inside the transaction for the second refund and later during surplus settlement. On each restart the prior committed state was intact. Retrying recovered balances of 8 and 2 on pause, then 5 and 0 after finalization. SQLite quick checks and audit verification passed. This was a headless Linux exercise.
+
+[Run #386](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/48949811701) passed on Linux. Windows timed out preparing the history in `tests/integration/leaderboards.test.ts`. The updated test preloads earlier coin rewards, exercises the final credit for all 200 players and reconciles the complete history. It verifies all 20,000 rewards and 900 three-player podiums before the same five timed reads. Both time limits are unchanged. The two focused suites passed 23 tests locally. See PR #76 for the replacement run.
+
 ## Remaining work
 
 Run an interactive Windows DEMO rehearsal on a disposable profile. Redeem QP, reserve tickets, pause and refund, restart, then settle a second capped draw. Check displayed balances, charts and persisted audit entries. Review any existing inconsistent historical balances separately. No automatic repair was attempted. Live Twitch routes, real viewer data and production migration were outside this test. Keep the PR in draft pending owner acceptance.
