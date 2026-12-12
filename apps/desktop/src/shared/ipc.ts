@@ -541,6 +541,7 @@ export interface SeasonDto {
 }
 
 export interface DashboardDto {
+  legacySimulationBlocked: boolean;
   mode: 'production' | 'demo';
   twitch: { connected: boolean; channel: string | null; live: boolean };
   viewers: number;
@@ -583,6 +584,7 @@ export interface ViewerRow {
 }
 
 export interface StandingsDto {
+  canOpen: boolean;
   season: SeasonDto | null;
   totalTickets: number;
   rows: Array<{

@@ -2,6 +2,7 @@
  * Application service layer used by the IPC handlers. Pure functions of an open
  * database — no Electron imports — so they can be unit-tested headless.
  */
+import { busyGiveaway, getSimple } from './simple-giveaway.js';
 import { shipsByLogin } from './hangar.js';
 import { desc, eq } from 'drizzle-orm';
 import {
@@ -231,9 +232,14 @@ export function getDashboard(db: Db, now: number): DashboardDto {
   // not subtracted.
   const ticketCredits = c
     .prepare(
-      "SELECT amount, created_at AS at FROM ticket_transactions WHERE amount > 0 AND source <> 'carry_over' AND created_at >= ?",
+      `SELECT amount, created_at AS at FROM ticket_transactions
+        WHERE amount > 0 AND source NOT IN ('carry_over', 'wallet_participation') AND created_at >= ?
+        UNION ALL
+        SELECT amount, created_at AS at FROM ticket_wallet_transactions
+        WHERE amount > 0 AND source IN ('admin_adjustment','redeem_qp','quiz','community_event')
+          AND created_at >= ?`,
     )
-    .all(since) as Array<{ amount: number; at: number }>;
+    .all(since, since) as Array<{ amount: number; at: number }>;
   for (const r of ticketCredits) {
     const k = localDayKey(r.at, config.timezone);
     if (ticketByDay.has(k)) ticketByDay.set(k, (ticketByDay.get(k) ?? 0) + r.amount);
@@ -248,6 +254,7 @@ export function getDashboard(db: Db, now: number): DashboardDto {
 
   return {
     mode: getEnvironment(db),
+    legacySimulationBlocked: legacyOpeningBlocked(db),
     twitch: { connected: false, channel: null, live: false },
     viewers: count('SELECT COUNT(*) AS n FROM users WHERE anonymized_at IS NULL'),
     subscribers: {
@@ -299,6 +306,9 @@ export function listViewers(
       n: number;
     }
   ).n;
+  const open = getOpenSeason(db);
+  const commitment = open ? getCommitment(db, open.id) : null;
+  const walletOnly = commitment && committedRules(commitment.manifestJson)?.version === '5';
   const rows = db.$client
     .prepare(
       `SELECT u.id, u.twitch_user_id AS twitchUserId, u.login, u.display_name AS displayName,
@@ -322,7 +332,8 @@ export function listViewers(
     })),
     total,
     mode: getEnvironment(db),
-    seasonId: getOpenSeason(db)?.id ?? null,
+    // This ID controls the legacy season adjustment option in the viewer dialog.
+    seasonId: walletOnly ? null : (open?.id ?? null),
   };
 }
 
@@ -596,9 +607,27 @@ export function createMonthly(db: Db, prizeSummary: string | undefined, now: num
   return toSeasonDto(s)!;
 }
 
+// Scheduled draws must open through openNow, which also commits their rules.
+function legacyOpeningBlocked(db: Db): boolean {
+  const active = busyGiveaway(db);
+  if (!active) return false;
+  // ADR-0011 allows the next legacy season after a frozen production snapshot.
+  if (getEnvironment(db) === 'production') return active.state === 'DRAFT';
+  return active.state !== 'OPEN' || !!getSimple(db, active.id) || !!getCommitment(db, active.id);
+}
+
+function assertLegacyOpeningAllowed(db: Db) {
+  if (legacyOpeningBlocked(db)) {
+    throw new DomainError('GIVEAWAY_RUNNING', 'resolve the scheduled or committed giveaway first');
+  }
+}
+
 export const seasonOps = {
-  open: (db: Db, id: number, now: number) =>
-    toSeasonDto(openSeasonWithCarryOver(db, id, ADMIN, now).season),
+  open: (db: Db, id: number, now: number) => {
+    assertLegacyOpeningAllowed(db);
+    if (getSimple(db, id)) throw new DomainError('GIVEAWAY_RUNNING', 'use scheduled opening');
+    return toSeasonDto(openSeasonWithCarryOver(db, id, ADMIN, now).season);
+  },
   // Official lock = reconcile + freeze + immutable draw snapshot (requires the precommitment).
   lock: (db: Db, id: number, now: number) => {
     lockWithSnapshot(db, { seasonId: id, actor: ADMIN, at: now });
@@ -624,11 +653,12 @@ export const seasonOps = {
 
 export function getStandings(db: Db, seasonId?: number): StandingsDto {
   const season = seasonId ? getSeason(db, seasonId) : resolveSeason(db);
-  if (!season) return { season: null, totalTickets: 0, rows: [] };
+  if (!season) return { season: null, canOpen: false, totalTickets: 0, rows: [] };
   // Probabilities use the tickets that count in the draw (cap, QR-041).
   const st = seasonStandings(db, season.id, getActiveConfig(db, Date.now()));
   return {
     season: toSeasonDto(season),
+    canOpen: season.state === 'DRAFT' && !legacyOpeningBlocked(db) && !getSimple(db, season.id),
     totalTickets: st.totalTickets,
     rows: st.standings.map((s) => ({
       ...s,
@@ -977,6 +1007,13 @@ export function manualTicketAdjust(
 ) {
   const season = getOpenSeason(db);
   if (!season) throw new DomainError('SEASON_NOT_OPEN', 'no open season');
+  const commitment = getCommitment(db, season.id);
+  if (commitment && committedRules(commitment.manifestJson)?.version === '5') {
+    throw new DomainError(
+      'INVALID_STATE_TRANSITION',
+      'adjust the wallet and reserve tickets separately',
+    );
+  }
   return adjustTickets(db, {
     ...input,
     seasonId: season.id,
@@ -1063,20 +1100,6 @@ export function enablePermanentQp(db: Db, now: number) {
   return db.$client.transaction(() => {
     const current = getLatestConfig(db, now);
     if (current.tickets.unifiedQp && !current.tickets.loyaltyBonus.enabled) return current;
-    const active = db.$client
-      .prepare(
-        "SELECT id FROM giveaway_seasons WHERE state IN ('OPEN', 'ENTRIES_LOCKED', 'DRAW_COMMITTED') LIMIT 1",
-      )
-      .get();
-    if (active)
-      throw new DomainError('RULES_FROZEN', 'resolve active giveaway before enabling permanent QP');
-    const invalid = db.$client
-      .prepare(
-        'SELECT user_id FROM quantum_balances WHERE giveaway_qp > 9007199254740991 - loyalty_qp LIMIT 1',
-      )
-      .get();
-    if (invalid)
-      throw new DomainError('INTEGRITY_ERROR', 'combined QP exceeds exact integer range');
     const next = {
       ...current,
       tickets: {
@@ -1094,8 +1117,22 @@ export function planRulesChange(db: Db, raw: unknown, now: number): RulesChangeP
   if (getEnvironment(db) === 'demo' && current.tickets.unifiedQp && !next.tickets.unifiedQp) {
     throw new DomainError('INVALID_STATE_TRANSITION', 'permanent QP cannot be split again in DEMO');
   }
-  if (Boolean(next.tickets.unifiedQp) !== Boolean(current.tickets.unifiedQp) && getOpenSeason(db)) {
-    throw new DomainError('RULES_FROZEN', 'QP unification requires a new season');
+  // Settings and the permanent-QP wizard must enforce the same activation boundary.
+  if (Boolean(next.tickets.unifiedQp) !== Boolean(current.tickets.unifiedQp)) {
+    const active = db.$client
+      .prepare(
+        "SELECT id FROM giveaway_seasons WHERE state IN ('OPEN', 'ENTRIES_LOCKED', 'DRAW_COMMITTED') LIMIT 1",
+      )
+      .get();
+    if (active)
+      throw new DomainError('RULES_FROZEN', 'resolve active giveaway before changing QP mode');
+    const invalid = db.$client
+      .prepare(
+        'SELECT user_id FROM quantum_balances WHERE giveaway_qp > 9007199254740991 - loyalty_qp LIMIT 1',
+      )
+      .get();
+    if (next.tickets.unifiedQp && invalid)
+      throw new DomainError('INTEGRITY_ERROR', 'combined QP exceeds exact integer range');
   }
   if (next.tickets.unifiedQp === true && next.tickets.loyaltyBonus.enabled) {
     throw new DomainError('INVALID_ARGUMENT', 'unified QP cannot use legacy loyalty exchange');
@@ -1199,10 +1236,12 @@ export function demoSeed(
   distribution: 'equal' | 'realistic' | 'whale',
   now: number,
 ) {
+  assertLegacyOpeningAllowed(db);
   return seedDemoFleet(db, { size, distribution, seed: randomInt(1, 2 ** 31 - 1), at: now });
 }
 
 export function demoTicks(db: Db, count: number, now: number) {
+  assertLegacyOpeningAllowed(db);
   const interval = getActiveConfig(db, now).presence.intervalMinutes * 60_000;
   let presence = 0;
   for (let i = 0; i < count; i++) {
@@ -1506,27 +1545,30 @@ export const giveawayOps = {
  */
 export function demoQuickSeason(db: Db, now: number) {
   assertDemo(db);
-  const open = getOpenSeason(db);
-  if (open) cancelSeason(db, open.id, ADMIN, 'demo: replaced by a quick rehearsal season', now);
-  const config = getActiveConfig(db, now);
-  const s = createSeason(db, {
-    name: 'DEMO — ensayo rápido',
-    opensAt: now - 3_600_000,
-    closesAt: now + 90_000,
-    drawAt: now + 90_000,
-    timezone: config.timezone,
-    prizeSummary: 'DEMO — premio simulado',
-    actor: ADMIN,
-    at: now,
-  });
-  openSeasonWithCarryOver(db, s.id, ADMIN, now);
-  seedDemoFleet(db, {
-    size: 50,
-    distribution: 'realistic',
-    seed: randomInt(1, 2 ** 31 - 1),
-    at: now,
-  });
-  return toSeasonDto(getSeason(db, s.id));
+  return db.$client.transaction(() => {
+    assertLegacyOpeningAllowed(db);
+    const open = getOpenSeason(db);
+    if (open) cancelSeason(db, open.id, ADMIN, 'demo: replaced by a quick rehearsal season', now);
+    const config = getActiveConfig(db, now);
+    const s = createSeason(db, {
+      name: 'DEMO — ensayo rápido',
+      opensAt: now - 3_600_000,
+      closesAt: now + 90_000,
+      drawAt: now + 90_000,
+      timezone: config.timezone,
+      prizeSummary: 'DEMO — premio simulado',
+      actor: ADMIN,
+      at: now,
+    });
+    openSeasonWithCarryOver(db, s.id, ADMIN, now);
+    seedDemoFleet(db, {
+      size: 50,
+      distribution: 'realistic',
+      seed: randomInt(1, 2 ** 31 - 1),
+      at: now,
+    });
+    return toSeasonDto(getSeason(db, s.id));
+  })();
 }
 
 // ---------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { assertExactInt, DomainError, exactSum } from '@quantum-race/shared';
 import {
   type Db,
@@ -74,6 +74,16 @@ export function recordWalletMovement(db: Db, input: WalletMovement) {
     const balance = exactSum([getWalletBalance(t, input.userId), input.amount], 'wallet balance');
     if (balance < 0) {
       throw new DomainError('NEGATIVE_BALANCE', 'insufficient wallet tickets');
+    }
+    if (input.amount > 0 && input.source !== 'participation') {
+      // Keep room for a full refund. A release only moves previously reserved
+      // tickets back, and its matching season debit follows in the same transaction.
+      const held = t.get<{ reserved: number }>(sql`
+        SELECT COALESCE(SUM(t.amount),0) AS reserved
+        FROM ticket_transactions t JOIN giveaway_seasons s ON t.season_id = s.id
+        WHERE t.user_id = ${input.userId} AND t.source = 'wallet_participation'
+          AND s.state IN ('OPEN','ENTRIES_LOCKED','DRAW_COMMITTED')`);
+      assertExactInt(balance + (held?.reserved ?? 0), 'wallet including refundable reservations');
     }
     t.insert(ticketWalletTransactions)
       .values({

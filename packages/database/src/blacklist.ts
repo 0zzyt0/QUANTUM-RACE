@@ -1,3 +1,5 @@
+import { eq } from 'drizzle-orm';
+import { users } from './schema.js';
 import { DomainError } from '@quantum-race/shared';
 import { type Db } from './connection.js';
 import { getSetting, setSetting } from './settings.js';
@@ -17,10 +19,18 @@ export function listBlockedViewers(db: Db): BlockedViewer[] {
 
 export function isEarningBlocked(db: Db, userId: number): boolean {
   const list = listBlockedViewers(db);
-  if (!list.length) return false;
-  const u = db.$client
-    .prepare('SELECT login, twitch_user_id AS twitchUserId FROM users WHERE id = ?')
-    .get(userId) as { login: string; twitchUserId: string } | undefined;
+  // Nested Drizzle transactions expose the query builder, not the raw client.
+  const u = db
+    .select({
+      login: users.login,
+      twitchUserId: users.twitchUserId,
+      anonymizedAt: users.anonymizedAt,
+    })
+    .from(users)
+    .where(eq(users.id, userId))
+    .get();
+  // Recheck at payout: a pending vote or quiz may predate profile masking.
+  if (u && u.anonymizedAt !== null) return true;
   return (
     !!u &&
     list.some((r) =>

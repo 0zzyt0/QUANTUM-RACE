@@ -9,7 +9,7 @@ import { num } from '../lib/format';
 const SIZES = [10, 50, 100, 500, 1000] as const;
 const DISTS = ['realistic', 'equal', 'whale'] as const;
 
-export function DemoPanel() {
+export function DemoPanel({ blocked }: { blocked: boolean }) {
   const { t } = useTranslation();
   const act = useAction();
   const mode = useUi((s) => s.mode);
@@ -50,6 +50,11 @@ export function DemoPanel() {
 
   return (
     <Panel title={t('demo.title')} subtitle={t('demo.intro')}>
+      {blocked && (
+        <p role="status" className="mb-3 text-warn">
+          {t('demo.protectedGiveaway')}
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <label className="text-[12px] text-ink-dim">
           {t('demo.fleetSize')}
@@ -84,7 +89,7 @@ export function DemoPanel() {
         <button
           type="button"
           className="qr-btn"
-          disabled={busy}
+          disabled={busy || blocked}
           onClick={() =>
             run(() =>
               act<{ viewers: number; tickets: number }>(
@@ -100,7 +105,7 @@ export function DemoPanel() {
         <button
           type="button"
           className="qr-btn"
-          disabled={busy}
+          disabled={busy || blocked}
           onClick={() =>
             run(() =>
               act<{ ticks: number; presenceAwards: number }>('demo.tick', { count: 5 }, (r) =>

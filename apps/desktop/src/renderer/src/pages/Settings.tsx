@@ -136,6 +136,7 @@ export function Settings() {
               <input
                 type="checkbox"
                 checked={draft.tickets.unifiedQp === true}
+                disabled={mode === 'demo' && cfg?.tickets.unifiedQp === true}
                 onChange={(e) =>
                   patch((c) => {
                     c.tickets.unifiedQp = e.target.checked;

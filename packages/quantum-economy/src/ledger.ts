@@ -8,6 +8,7 @@ import {
   requireReason,
   assertEarningEnabled,
   isEarningBlocked,
+  getLatestConfig,
 } from '@quantum-race/database';
 
 export interface QpTransactionInput {
@@ -61,6 +62,15 @@ export function recordQp(db: Db, input: QpTransactionInput): QpWriteResult {
     const current = input.kind === 'giveaway' ? (bal?.giveawayQp ?? 0) : (bal?.loyaltyQp ?? 0);
     // QR-024: every derived value must stay exact; refuse instead of rounding.
     const next = assertExactInt(current + input.amount, 'balance');
+    // A delayed credit still affects today's available unified balance.
+    const other = input.kind === 'giveaway' ? bal?.loyaltyQp : bal?.giveawayQp;
+    if (
+      input.amount > 0 &&
+      !Number.isSafeInteger(next + (other ?? 0)) &&
+      getLatestConfig(tx as unknown as Db, input.at).tickets.unifiedQp
+    ) {
+      throw new DomainError('OUT_OF_RANGE', 'combined QP exceeds exact integer range');
+    }
     const credit = Math.max(input.amount, 0);
     const lifetime =
       input.kind === 'giveaway' ? (bal?.lifetimeGiveawayQp ?? 0) : (bal?.lifetimeLoyaltyQp ?? 0);

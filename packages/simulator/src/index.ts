@@ -204,7 +204,9 @@ export function simulateTick(db: Db, seed: number, at: number): TickResult {
   const config = getActiveConfig(db, at);
   const prng = createPrng(seed);
   const seasonId = ensureOpenSeason(db, config, at);
-  const viewers = db.$client.prepare('SELECT id FROM users ORDER BY id').all() as Array<{
+  const viewers = db.$client
+    .prepare('SELECT id FROM users WHERE anonymized_at IS NULL ORDER BY id')
+    .all() as Array<{
     id: number;
   }>;
   const res: TickResult = { presenceAwards: 0, subs: 0, gifts: 0, redemptions: 0, quiz: false };

@@ -147,6 +147,38 @@ export interface RedeemInput {
   at: number;
 }
 
+/** A split redemption can have two ticket rows, but both must identify the same request. */
+function legacyRedemptionExists(
+  db: Db,
+  input: Omit<RedeemInput, 'seasonId'> & { seasonId?: number },
+) {
+  const g = `redeem:${input.eventId}:g`;
+  const l = `redeem:${input.eventId}:l`;
+  const rows = db
+    .select()
+    .from(ticketTransactions)
+    .where(inArray(ticketTransactions.eventId, [g, l]))
+    .all();
+  if (!rows.length) return false;
+  if (
+    rows.some(
+      (row) =>
+        row.userId !== input.userId ||
+        row.actor !== input.actor ||
+        row.seasonId !== (input.seasonId ?? rows[0]!.seasonId) ||
+        row.source !== (row.eventId === g ? 'redeem_giveaway_qp' : 'redeem_loyalty_qp') ||
+        row.amount <= 0,
+    ) ||
+    exactSum(
+      rows.map((row) => row.amount),
+      'legacy redemption',
+    ) !== input.count
+  ) {
+    throw new DomainError('CONFLICT', 'legacy redemption event reused');
+  }
+  return true;
+}
+
 export interface RedeemResult {
   status: 'applied' | 'duplicate';
   tickets: number;
@@ -204,7 +236,7 @@ export function redeemTickets(db: Db, config: EconomyConfig, input: RedeemInput)
         ticketBalance: getWalletBalance(t, input.userId),
       };
     }
-    if (ticketEventExists(t, [gKey, lKey])) {
+    if (legacyRedemptionExists(t, input)) {
       const bal = getTicketBalance(t, input.userId, input.seasonId);
       return {
         status: 'duplicate',
@@ -1245,6 +1277,13 @@ export function moveWalletParticipation(
     if (amount > 0 && walletParticipationPaused(t, input.seasonId)) {
       throw new DomainError('EARNING_PAUSED', 'wallet participation is paused');
     }
+    if (amount > 0) {
+      // A pause or cancellation must be able to refund the entire draw exactly.
+      const total = t.get<{ tickets: number }>(
+        sql`SELECT COALESCE(SUM(tickets),0) AS tickets FROM ticket_balances WHERE season_id = ${input.seasonId}`,
+      );
+      assertExactInt((total?.tickets ?? 0) + amount, 'refundable season total');
+    }
     if (amount < 0) {
       const net = netWalletParticipation(t, input.userId, input.seasonId);
       if (getTicketBalance(t, input.userId, input.seasonId).tickets < net) {
@@ -1445,7 +1484,7 @@ export function redeemWalletTickets(
       .from(ticketWalletTransactions)
       .where(eq(ticketWalletTransactions.eventId, eventId))
       .get();
-    const legacy = ticketEventExists(t, [gKey, lKey]);
+    const legacy = legacyRedemptionExists(t, input);
     if (existing && legacy) {
       throw new DomainError('INTEGRITY_ERROR', 'redemption exists in both ticket ledgers');
     }

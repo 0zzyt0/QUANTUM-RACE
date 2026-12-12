@@ -255,7 +255,7 @@ export function CommandCenter() {
     ),
     demo: (
       <div className="col-span-3">
-        <DemoPanel />
+        <DemoPanel blocked={data.legacySimulationBlocked} />
       </div>
     ),
     latestSubs: (

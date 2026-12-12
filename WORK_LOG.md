@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 wallet accounting regressions
+
+- Initial probes reproduced unintended QP spend in a paused giveaway, uncommitted opening via legacy controls, cancellation via quick rehearsal, blocked-viewer transaction failures and unsafe refund capacity. Reproduced on synthetic databases only.
+- Restricted legacy controls, kept quick rehearsals atomic, protected exact QP and refund capacity, validated redemption retries and applied masking and blacklist checks at payout. Dashboard totals exclude reservations and refunds. No historical records changed.
+- Added 17 wallet regressions and one capped settlement case. The latter consumed 3 and 2 entries, returned 5 excess tickets and stayed stable on retry. Local pnpm check passed with 644 tests across 58 files and one optional skip. Independent review found no remaining blockers for this DEMO patch, including legacy production succession in a fixture.
+- Next steps are packaging, CI on draft PR #76, interactive Windows validation and owner acceptance. No merge or live activation.
+
 ## 2026-12-12 — ChatGPT — QR-065 wallet review
 
 - Claimed the wallet review from validated build 3e13d20. Requested independent review of settlement, reservations, cancellations and historical recovery. No production activation.

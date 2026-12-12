@@ -60,7 +60,7 @@ export function Tickets() {
             <div className="text-ink-dim">{t('tickets.draw', { at: dateTime(s.drawAt) })}</div>
             {s.prizeSummary && <div className="text-warn">{s.prizeSummary}</div>}
             <div className="flex flex-wrap gap-2 pt-3">
-              {s.state === 'DRAFT' && (
+              {data?.canOpen && (
                 <button
                   type="button"
                   className="qr-btn"

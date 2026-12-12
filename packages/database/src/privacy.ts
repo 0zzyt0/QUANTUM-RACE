@@ -21,6 +21,30 @@ export function pseudonymizeDemoViewer(db: Db, twitchUserId: string, at: number)
     if (viewer.anonymizedAt !== null) return viewer.login;
     // Do not change a name bound to an immutable draw, or a live quiz's identity.
     const client = db.$client;
+    // Masked profiles disappear from the wallet controls. Avoid stranding
+    // spendable tickets or changing the identity of an active participant.
+    const outstanding = client
+      .prepare(
+        `
+      SELECT 1 WHERE
+        (SELECT COALESCE(SUM(amount),0) FROM ticket_wallet_transactions WHERE user_id = ?) > 0
+        OR EXISTS (
+          SELECT 1 FROM ticket_balances b JOIN giveaway_seasons s ON s.id = b.season_id
+          WHERE b.user_id = ? AND b.tickets > 0 AND
+          (s.state IN ('OPEN','ENTRIES_LOCKED','DRAW_COMMITTED') OR
+            (s.state = 'CANCELLED' AND b.tickets >
+              (SELECT COALESCE(SUM(amount),0) FROM ticket_transactions
+               WHERE user_id=b.user_id AND source='carry_over' AND reference='season:'||s.id) +
+              (SELECT COALESCE(SUM(amount),0) FROM ticket_wallet_transactions
+               WHERE user_id=b.user_id AND source='cancelled_recovery' AND reference='season:'||s.id)))
+        )`,
+      )
+      .get(viewer.id, viewer.id);
+    if (outstanding)
+      throw new DomainError(
+        'INVALID_STATE_TRANSITION',
+        'resolve outstanding tickets before masking a viewer',
+      );
     const frozen = client
       .prepare('SELECT 1 FROM giveaway_snapshot_entries WHERE user_id = ? LIMIT 1')
       .get(viewer.id);

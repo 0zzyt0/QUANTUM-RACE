@@ -147,7 +147,11 @@ function coinBoard(db: Db): BoardEntry[] {
                 WHERE event_id >= 'coin:' AND event_id < 'coin;'
                UNION ALL
                SELECT user_id FROM ticket_transactions
-                WHERE event_id >= 'coin:' AND event_id < 'coin;') w
+                WHERE event_id >= 'coin:' AND event_id < 'coin;'
+               UNION ALL
+               SELECT user_id FROM ticket_wallet_transactions
+                WHERE event_id >= 'wallet:reward:coin:' AND event_id < 'wallet:reward:coin;'
+                  AND source = 'community_event' AND amount > 0) w
          JOIN users u ON u.id = w.user_id
         GROUP BY w.user_id`,
     )

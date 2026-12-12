@@ -155,9 +155,17 @@ export function handleWalletDemoChat(db: Db, input: ChatInput, tr: Translate): C
     return null;
   const viewer = db.select().from(users).where(eq(users.twitchUserId, chatter.twitchUserId)).get();
   if (!viewer || viewer.anonymizedAt !== null) return null;
-  const config = getActiveConfig(db, input.at);
+  const config = getActiveConfig(db, input.sentAt);
   if (command.command === 'qp') {
     const b = getQpBalance(db, viewer.id);
+    if (!config.tickets.unifiedQp) {
+      return tr('chat.qp', {
+        who,
+        giveaway: b.giveawayQp.toLocaleString('es-ES'),
+        loyalty: b.loyaltyQp.toLocaleString('es-ES'),
+        rate: config.tickets.giveawayQpPerTicket.toLocaleString('es-ES'),
+      });
+    }
     return tr('chat.unifiedQp', {
       who,
       balance: (b.giveawayQp + b.loyaltyQp).toLocaleString('es-ES'),
@@ -203,7 +211,7 @@ export function handleWalletDemoChat(db: Db, input: ChatInput, tr: Translate): C
           userId: viewer.id,
           count,
           actor: 'chat',
-          at: input.at,
+          at: input.sentAt,
         });
         return {
           outcome: 'applied',
