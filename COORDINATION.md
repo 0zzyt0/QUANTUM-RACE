@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-12 by chatgpt (QR-065 owner live acceptance, other rows retain historical status)_
+_Last updated: 2026-12-12 by chatgpt (QR-065 owner wallet approval, other rows retain historical status)_
 
 ## QR-065 Subscription-to-overlay rehearsal
 
@@ -17,19 +17,19 @@ Independent static review covers the [OBS clock and gift count fixes](docs/hando
 
 Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 14:06 Europe/Madrid
 
-Independent review covers the [channel diagnostics and stream recovery fix](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-check.md) in 2d67bb8. Owner confirmed chat on the installed version. The owner also confirmed real subscriptions and recovery. Production wallet approval remains pending. QR-065 stays in progress.
+Independent review covers the [channel diagnostics and stream recovery fix](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-check.md) in 2d67bb8. Owner confirmed chat on the installed version. The owner subsequently confirmed real subscriptions and recovery. See the wallet decision below. QR-065 stays in progress.
 
 ## QR-065 Twitch integration rehearsal
 
 Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 13:35 Europe/Madrid
 
-Independent review covers only the [offline Twitch rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-rehearsal.md) in c31e405 for draft PR #76. QR-065 remains in progress. See the owner live acceptance above. Production wallet approval remains pending.
+Independent review covers only the [offline Twitch rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-rehearsal.md) in c31e405 for draft PR #76. QR-065 remains in progress. See the live acceptance above and the wallet decision below.
 
 ## QR-065 wallet accounting review
 
 Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 08:46 Europe/Madrid
 
-Independent local review covers the DEMO accounting patch bf76928 on `fix/chatgpt/QR-065-wallet-review` for draft PR #76. QR-065 remains in progress. Windows acceptance and production approval remain pending.
+Independent local review covers the DEMO accounting patch bf76928 on `fix/chatgpt/QR-065-wallet-review` for draft PR #76. QR-065 remains in progress. The [owner approved the permanent wallet](docs/handoff/2026-12-12-chatgpt-QR-065-wallet-review.md#owner-approval-and-production-readiness) on 2026-12-12. Migration, balance verification and production cutover remain open.
 
 ## QR-065 migration rehearsal
 

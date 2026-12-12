@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — Owner — QR-065 permanent wallet approved
+
+- Owner approved the permanent wallet following the Twitch and OBS acceptance. The approval is recorded for the rollout. No particular Windows build, manual test sequence or migration date was specified.
+- ChatGPT reran five suites on the application code from a42df79. All 61 cases passed using isolated fixtures. Production protections remain in place. See the [technical checks for cutover](docs/handoff/2026-12-12-chatgpt-QR-065-wallet-review.md#owner-approval-and-production-readiness) for [draft PR #76](https://github.com/0zzyt0/QUANTUM-RACE/pull/76). No live data, season, release or runtime setting changed.
+
 ## 2026-12-12 — Owner — QR-065 live Twitch and OBS acceptance
 
 - The owner confirmed real Twitch subscriptions, alerts displayed in OBS Studio and connection recovery on the installed application. This completes the three live checks requested after CI #390, in addition to the earlier owner confirmation of chat commands. The exact installed build and individual event variants were not specified.

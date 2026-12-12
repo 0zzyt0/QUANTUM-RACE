@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-12 by chatgpt (QR-065 owner live acceptance)_
+_Last updated: 2026-12-12 by chatgpt (QR-065 owner wallet approval)_
 
 ## QR-065 — Draft PR #76
 
@@ -12,7 +12,7 @@ The owner confirmed real channel and bot connections, a successful `!qp` reply a
 
 CI #389 passed with 663 tests per platform and one optional skip. The subsequent [subscription and OBS rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-sub-alert-rehearsal.md) in 65f989c passed 64 focused tests. Independent review cleared the two OBS fixes. The automated rehearsal used synthetic Twitch notifications. CI #390 passed on a42df79 with 666 tests per platform and one optional skip.
 
-The [owner confirmed](docs/handoff/2026-12-12-chatgpt-QR-065-sub-alert-rehearsal.md#owner-acceptance) real subscription delivery, alerts in OBS Studio and connection recovery. The next separate check is the [Windows DEMO wallet rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-wallet-review.md#remaining-work). Production migration and merge remain pending.
+The [owner confirmed](docs/handoff/2026-12-12-chatgpt-QR-065-sub-alert-rehearsal.md#owner-acceptance) real subscription delivery, alerts in OBS Studio and connection recovery. The [owner approved the permanent wallet](docs/handoff/2026-12-12-chatgpt-QR-065-wallet-review.md#owner-approval-and-production-readiness) on 2026-12-12. All 61 focused regression tests passed on the code from CI #390. Production routes still use the legacy economy. The next step is a reviewed transition at a safe season boundary with balance reconciliation and a verified backup.
 
 The earlier project baseline follows.
 

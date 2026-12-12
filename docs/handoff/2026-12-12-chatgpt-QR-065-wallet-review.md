@@ -23,4 +23,17 @@ Seven separate processes ran the wallet flow on a disposable SQLite database, fr
 
 ## Remaining work
 
-Run an interactive Windows DEMO rehearsal on a disposable profile. Redeem QP, reserve tickets, pause and refund, restart, then settle a second capped draw. Check displayed balances, charts and persisted audit entries. Review any existing inconsistent historical balances separately. No automatic repair was attempted. Live Twitch routes, real viewer data and production migration were outside this test. Keep the PR in draft pending owner acceptance.
+Run an interactive Windows DEMO rehearsal on a disposable profile. Redeem QP, reserve tickets, pause and refund, restart, then settle a second capped draw. Check displayed balances, charts and persisted audit entries. Review any existing inconsistent historical balances separately. No automatic repair was attempted. Live Twitch routes, real viewer data and production migration were outside this test. This checklist predates the following owner decision.
+
+## Owner approval and production readiness
+
+On 2026-12-12 the owner approved the permanent wallet. No exact build, manual test sequence or migration date was reported. The approval is recorded. [Draft PR #76](https://github.com/0zzyt0/QUANTUM-RACE/pull/76) still uses the legacy economy in production.
+
+ChatGPT reran the five integration suites for ticket wallets, wallet security, Twitch wallet commands, wallet accounting and simple giveaways on the application code from a42df79. All 61 tests passed using isolated fixtures, including blocked production writes and migration, duplicate protection, refunds and frozen draws. This run did not inspect any live balance.
+
+### Technical checks for the transition
+
+1. Keep the current published rules until the relevant season is resolved. Check for scheduled, open, locked or committed draws and outstanding deferred transfers. Preserve finalized snapshots.
+2. Before modifying live data, verify a restorable backup. Rehearse on an isolated copy with external services disabled. Compare each viewer's recorded balances with the ledgers and flag discrepancies for review.
+3. Review the DEMO restrictions in the desktop services, chat and simple giveaway paths together with the ticket engine wallet and recovery code. Switch legacy carry-over and wallet migration at the same boundary. Count only outstanding entitlements after previous carry-over and recovery credits. Preserve QP history.
+4. Verify that retry and restart add no duplicate credit, that totals reconcile and that audit and database checks pass. Require independent technical review before deploying the changed paths. No automatic migration or release was performed with this approval.

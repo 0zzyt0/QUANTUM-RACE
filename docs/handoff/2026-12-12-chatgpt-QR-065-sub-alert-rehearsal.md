@@ -24,4 +24,4 @@ On 2026-12-12 the owner confirmed all three live checks on the installed applica
 
 This is owner-reported functional acceptance. The exact installed build, breakdown by event type and recovery timing were not specified. The simulated gift and QP figures above remain test data. CI #390 on a42df79 passed 666 tests in Linux and Windows with one optional skip per platform.
 
-The remaining [Windows DEMO rehearsal](2026-12-12-chatgpt-QR-065-wallet-review.md#remaining-work) covers redemption, reservation, pause, refund, restart and a capped draw. Any production transition requires a separate review and explicit approval at a safe season boundary.
+The owner subsequently [approved the permanent wallet](2026-12-12-chatgpt-QR-065-wallet-review.md#owner-approval-and-production-readiness). The production transition remains a separate technical step.
