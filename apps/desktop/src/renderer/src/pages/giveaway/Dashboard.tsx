@@ -75,7 +75,12 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
   const control = async (action: 'pause' | 'resume' | 'archive' | 'cancel') => {
     setControlBusy(true);
     try {
-      const base = { seasonId, mode: dto.mode, reason: controlReason.trim() };
+      const base = {
+        seasonId,
+        mode: dto.mode,
+        opensAt: dto.opensAt!,
+        reason: controlReason.trim(),
+      };
       const result =
         action === 'cancel'
           ? await act('giveaway.cancelScheduled', base)
@@ -99,12 +104,15 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
     phase === 'ready' &&
     dto.launchAt !== null &&
     now >= dto.launchAt &&
+    !dto.raceBusy &&
     !dto.launching &&
     !dto.launchPaused;
 
   function actionHelp() {
     if (phase === 'scheduled')
       return t('gw.dash.helpScheduled', { at: dto.opensAt ? dateTime(dto.opensAt) : '' });
+    if (phase === 'open' && dto.walletEnabled && !canClose && dto.cutoffAt && now < dto.cutoffAt)
+      return t('gw.dash.walletOpen', { at: dateTime(dto.cutoffAt), ...dto.entryCommands });
     if (phase === 'open')
       return t('gw.dash.helpOpen', { at: dto.cutoffAt ? dateTime(dto.cutoffAt) : '' });
     if (phase === 'closed') return t('gw.dash.helpClosed');
@@ -112,6 +120,7 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
     if (status === 'channel' || status === 'records' || status === 'paused')
       return t('gw.launchCheck.' + status);
     if (approvalRequired) return t('gw.launchCheck.blocked');
+    if (dto.raceBusy) return t('gw.control.raceBusy');
     if (canLaunch) return t('gw.dash.helpReady');
     if (dto.launching) return t('app.loading');
     return t('gw.dash.helpWaitLaunch', { at: dto.launchAt ? dateTime(dto.launchAt) : '' });
@@ -307,10 +316,19 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
         </Panel>
       )}
 
-      {phase !== 'drawn' && !dto.launching && (
+      {phase !== 'drawn' && (
         <Panel title={t('gw.control.title')}>
           <p className="text-[12.5px] text-ink-dim">
-            {t(dto.launchPaused ? 'gw.control.paused' : 'gw.control.help')}
+            {t(
+              phase === 'cancelled'
+                ? 'gw.control.cancelled'
+                : dto.launching
+                  ? 'gw.control.fetching'
+                  : dto.launchPaused
+                    ? 'gw.control.paused'
+                    : 'gw.control.help',
+            )}
+            {dto.walletEnabled && phase !== 'cancelled' && ' ' + t('gw.control.wallet')}
           </p>
           <fieldset disabled={controlBusy} className="mt-3 grid gap-3">
             <input
@@ -321,7 +339,7 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
               onChange={(e) => setControlReason(e.target.value)}
             />
             <div className="flex flex-wrap gap-2">
-              {phase !== 'scheduled' && phase !== 'cancelled' && (
+              {!dto.launching && phase !== 'scheduled' && phase !== 'cancelled' && (
                 <button
                   type="button"
                   className="qr-btn"

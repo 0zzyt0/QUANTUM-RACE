@@ -337,10 +337,11 @@ export const ipcRequests = {
     count: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
     direction: z.enum(['reserve', 'release']),
   }),
+  // Older builds could pause and refund all entries. Allow recovery only.
   'wallet.participationControl': z.object({
     mode: z.enum(['production', 'demo']),
     seasonId: z.number().int().positive(),
-    paused: z.boolean(),
+    paused: z.literal(false),
   }),
   'wallet.adjust': z.object({
     userId: z.number().int().positive(),
@@ -502,23 +503,17 @@ export const ipcRequests = {
     imageId: z.string().regex(BANNER_IMAGE_ID_RE).nullable(),
     logoId: z.string().regex(BANNER_IMAGE_ID_RE).nullable(),
   }),
-  'giveaway.reschedule': z.object({
-    seasonId: z.number().int().positive(),
-    mode: z.enum(['production', 'demo']),
+  'giveaway.reschedule': drawTarget.extend({
     openingLocal: z.string().length(16),
     cutoffLocal: z.string().length(16),
     drawLocal: z.string().length(16),
     reason: z.string().trim().min(3).max(500),
   }),
-  'giveaway.control': z.object({
-    seasonId: z.number().int().positive(),
-    mode: z.enum(['production', 'demo']),
+  'giveaway.control': drawTarget.extend({
     action: z.enum(['pause', 'resume', 'archive']),
     reason: z.string().trim().min(3).max(500),
   }),
-  'giveaway.cancelScheduled': z.object({
-    seasonId: z.number().int().positive(),
-    mode: z.enum(['production', 'demo']),
+  'giveaway.cancelScheduled': drawTarget.extend({
     reason: z.string().trim().min(3).max(500),
   }),
   'giveaway.banner': z.object({
@@ -684,6 +679,8 @@ export interface SimpleGiveawayDto {
   suggest: { openingLocal: string; cutoffLocal: string; drawLocal: string };
   seasonId: number | null;
   launchPaused?: boolean;
+  raceBusy: boolean;
+  entryCommands: { reserve: string; release: string };
   phase: BannerPhase | null;
   name: string | null;
   prize: { name: string; description: string; value: string; instructions: string } | null;

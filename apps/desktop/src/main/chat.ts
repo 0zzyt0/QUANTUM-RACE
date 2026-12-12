@@ -308,11 +308,8 @@ function handleWalletCommand(db: Db, input: ChatInput, tr: Translate): ChatReply
       }
       if (command.command !== 'reserve' && command.command !== 'release')
         return { outcome: 'ignored', reply: null };
-      if (
-        participationChanged(t, season.id, input) ||
-        (command.command === 'reserve' &&
-          !earningEnabledThroughout(t, 'tickets', input.sentAt, input.at))
-      ) {
+      // A transfer of already-owned tickets is independent of new earnings.
+      if (participationChanged(t, season.id, input)) {
         return { outcome: 'paused', reply: tr('walletChat.paused', { who }) };
       }
       const r = moveWalletParticipation(db, {

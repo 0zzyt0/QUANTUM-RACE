@@ -101,6 +101,7 @@ import {
   isTrustedSender,
   type ExpectedRenderer,
 } from './ipc-security.js';
+import { DrawScheduler, raceInUse } from './draw-scheduler.js';
 import { pinDrawChannel, prizeConfirmation } from './draw-guards.js';
 import * as svc from './services.js';
 import * as recreation from './recreational-race.js';
@@ -462,12 +463,18 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
         mode: tr('status.mode.' + getEnvironment(db())),
         name: getSeason(db(), Number(p.seasonId)).name,
       });
+    case 'giveaway.cancelScheduled':
     case 'season.cancel':
-      return tr('confirm.seasonCancel', {
-        mode: tr('status.mode.' + getEnvironment(db())),
-        name: getSeason(db(), Number(p.seasonId)).name,
-        reason: String(p.reason),
-      });
+      return tr(
+        svc.walletCancellation(db(), Number(p.seasonId))
+          ? 'confirm.walletCancel'
+          : 'confirm.seasonCancel',
+        {
+          mode: tr('status.mode.' + getEnvironment(db())),
+          name: getSeason(db(), Number(p.seasonId)).name,
+          reason: String(p.reason),
+        },
+      );
     case 'qp.adjust':
       return tr('confirm.qpAdjust', {
         amount: Number(p.amount),
@@ -1054,14 +1061,20 @@ const handlers: { [M in IpcMethod]: Handler } = {
     }
     return season;
   },
-  'season.cancel': (p: { seasonId: number; reason: string }) =>
-    svc.seasonOps.cancel(db(), vault, p.seasonId, p.reason, Date.now()),
+  'season.cancel': (p: { seasonId: number; reason: string }) => {
+    const result = svc.seasonOps.cancel(db(), vault, p.seasonId, p.reason, Date.now());
+    pushBanner();
+    return result;
+  },
   'giveaway.revealWinner': (p: { seasonId: number }) =>
     svc.giveawayOps.revealWinner(db(), p.seasonId, Date.now()),
   'giveaway.prize': (p: Parameters<typeof svc.giveawayOps.prize>[1]) =>
     svc.giveawayOps.prize(db(), p, Date.now()),
-  'giveaway.cancelForFailure': (p: { seasonId: number; note: string }) =>
-    svc.giveawayOps.cancelForFailure(db(), vault, p.seasonId, p.note, Date.now()),
+  'giveaway.cancelForFailure': (p: { seasonId: number; note: string }) => {
+    const result = svc.giveawayOps.cancelForFailure(db(), vault, p.seasonId, p.note, Date.now());
+    pushBanner();
+    return result;
+  },
   // ---- QR-043 simplified giveaway
   'giveaway.simple': () => simpleView(),
   'giveaway.pickImage': (p: { purpose: 'image' | 'logo' }) => importPrizeImage(p.purpose),
@@ -1100,82 +1113,83 @@ const handlers: { [M in IpcMethod]: Handler } = {
     void runAutopilot(); // publish right away
     return simpleView();
   },
-  'giveaway.reschedule': async (p: {
-    seasonId: number;
-    mode: DataEnvironment;
-    openingLocal: string;
-    cutoffLocal: string;
-    drawLocal: string;
-    reason: string;
-  }) => {
+  'giveaway.reschedule': async (p: IpcRequest<'giveaway.reschedule'>) => {
     if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
     const d = db();
-    const tz = getSeason(d, p.seasonId).timezone;
+    svc.assertGiveawayTarget(d, 'giveaway.reschedule', p, Date.now(), null);
+    const season = getSeason(d, p.seasonId);
+    const tz = season.timezone;
     const dates = {
       opensAt: parseLocal(p.openingLocal, 'opening', tz),
       cutoffAt: parseLocal(p.cutoffLocal, 'cutoff', tz),
       drawAt: parseLocal(p.drawLocal, 'draw', tz),
     };
     simple.validateDates(Date.now(), dates.opensAt, dates.cutoffAt, dates.drawAt);
-    await confirmMessage(
-      tr('gw.schedule.confirmDates', {
-        id: p.seasonId,
-        opening: formatWhen(dates.opensAt, tz),
-        cutoff: formatWhen(dates.cutoffAt, tz),
-        draw: formatWhen(dates.drawAt, tz),
-        reason: p.reason,
-      }),
+    return drawScheduler.confirm(
+      () =>
+        confirmMessage(
+          tr('gw.schedule.confirmDates', {
+            id: p.seasonId,
+            opening: formatWhen(dates.opensAt, tz),
+            cutoff: formatWhen(dates.cutoffAt, tz),
+            draw: formatWhen(dates.drawAt, tz),
+            reason: p.reason,
+          }),
+        ),
+      () => {
+        if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
+        if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
+        svc.assertGiveawayTarget(d, 'giveaway.reschedule', p, Date.now(), null);
+        if (getSeason(d, p.seasonId).state !== season.state)
+          throw new DomainError('CONFLICT', 'draw state changed');
+        const at = Date.now();
+        if (getSeason(d, p.seasonId).state === 'DRAFT') {
+          simple.rescheduleScheduled(d, p.seasonId, dates, p.reason, at);
+        } else {
+          simple.cancelOrPostponeActive(d, vault, p.seasonId, p.reason, dates, at);
+        }
+        pushBanner();
+        return simpleView();
+      },
     );
-    if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
-    const at = Date.now();
-    if (getSeason(d, p.seasonId).state === 'DRAFT') {
-      simple.rescheduleScheduled(d, p.seasonId, dates, p.reason, at);
-    } else {
-      simple.cancelOrPostponeActive(d, vault, p.seasonId, p.reason, dates, at);
-    }
-    pushBanner();
-    return simpleView();
   },
-  'giveaway.control': async (p: {
-    seasonId: number;
-    mode: DataEnvironment;
-    action: 'pause' | 'resume' | 'archive';
-    reason: string;
-  }) => {
+  'giveaway.control': async (p: IpcRequest<'giveaway.control'>) => {
     const d = db();
-    if (current?.environment !== p.mode || launching)
+    svc.assertGiveawayTarget(d, 'giveaway.control', p, Date.now(), null);
+    if (
+      current?.environment !== p.mode ||
+      (p.action !== 'archive' && drawScheduler.busy(d, p.seasonId))
+    )
       throw new DomainError('CONFLICT', 'giveaway context changed');
-    await confirmMessage(
-      tr('gw.control.confirm', {
-        action: tr('gw.control.' + p.action),
-        id: p.seasonId,
-        reason: p.reason,
-        mode: p.mode,
-      }),
+    return drawScheduler.confirm(
+      () =>
+        confirmMessage(
+          tr('gw.control.confirm', {
+            action: tr('gw.control.' + p.action),
+            id: p.seasonId,
+            reason: p.reason,
+            mode: p.mode,
+          }),
+        ),
+      () => {
+        if (
+          db() !== d ||
+          current?.environment !== p.mode ||
+          (p.action !== 'archive' && drawScheduler.busy(d, p.seasonId))
+        )
+          throw new DomainError('CONFLICT', 'giveaway context changed');
+        svc.assertGiveawayTarget(d, 'giveaway.control', p, Date.now(), null);
+        if (p.action === 'archive')
+          simple.archiveCancelledGiveaway(d, p.seasonId, p.reason, Date.now());
+        else
+          simple.setGiveawayLaunchPaused(d, p.seasonId, p.action === 'pause', p.reason, Date.now());
+        pushBanner();
+        return simpleView();
+      },
     );
-    if (db() !== d || current?.environment !== p.mode || launching)
-      throw new DomainError('CONFLICT', 'giveaway context changed');
-    if (p.action === 'archive')
-      simple.archiveCancelledGiveaway(d, p.seasonId, p.reason, Date.now());
-    else simple.setGiveawayLaunchPaused(d, p.seasonId, p.action === 'pause', p.reason, Date.now());
-    pushBanner();
-    return simpleView();
   },
-  'giveaway.cancelScheduled': async (p: {
-    seasonId: number;
-    mode: DataEnvironment;
-    reason: string;
-  }) => {
-    if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
-    await confirmMessage(tr('gw.schedule.confirmCancel', { id: p.seasonId, reason: p.reason }));
-    if (current?.environment !== p.mode) throw new DomainError('CONFLICT', 'mode changed');
-    const d = db();
-    const at = Date.now();
-    if (getSeason(d, p.seasonId).state === 'DRAFT') {
-      simple.cancelScheduled(d, p.seasonId, p.reason, at);
-    } else {
-      simple.cancelOrPostponeActive(d, vault, p.seasonId, p.reason, null, at);
-    }
+  'giveaway.cancelScheduled': (p: IpcRequest<'giveaway.cancelScheduled'>) => {
+    svc.seasonOps.cancel(db(), vault, p.seasonId, p.reason, Date.now());
     pushBanner();
     return simpleView();
   },
@@ -1262,35 +1276,39 @@ const handlers: { [M in IpcMethod]: Handler } = {
     const to = zonedTimeToUtc(next[0]!, next[1]!, 1, 0, 0, tz);
     return { timezone: tz, events: simple.calendar(db(), from, to) };
   },
-  'giveaway.launch': async (p: { seasonId: number; hideBanner: boolean }) => {
-    if (launching) throw new DomainError('CONFLICT', 'launch already in progress');
+  'giveaway.launch': (p: IpcRequest<'giveaway.launch'>) => {
     const d = db();
-    if (simple.latestSimpleSeasonId(d) !== p.seasonId) {
-      throw new DomainError('INVALID_STATE_TRANSITION', 'not the current giveaway');
-    }
-    if (simple.isGiveawayLaunchPaused(d, p.seasonId)) {
-      throw new DomainError('INVALID_STATE_TRANSITION', 'giveaway launch is paused');
-    }
-    launching = true;
-    try {
-      // Same verified, idempotent finalisation as before: never a second draw.
-      await svc.giveawayOps.finalize(d, vault, p.seasonId, Date.now, pinLaunch());
-      if (p.hideBanner) simple.updateBanner(d, p.seasonId, { visible: false }, Date.now());
-      pushBanner();
-      // The existing official race (Race Director, OBS, NOVA) from the stored result.
-      // The race of THIS giveaway's stored result (review S5), never "the current season".
-      await (handlers['race.load'] as (r: svc.RaceLoadRequest) => unknown)({
-        kind: 'official',
-        durationMs: 100_000,
-        seasonId: p.seasonId,
-      });
-      await (handlers['race.control'] as (r: { action: 'play' }) => Promise<unknown>)({
-        action: 'play',
-      });
-      return simpleView();
-    } finally {
-      launching = false;
-    }
+    const channel = pinLaunch();
+    const assertAvailable = () => {
+      svc.assertGiveawayTarget(d, 'giveaway.launch', p, Date.now(), channel());
+      if (raceInUse(overlayRuntime?.hub.current ?? null))
+        throw new DomainError('RACE_NOT_READY', 'another race is still in progress');
+    };
+    assertAvailable();
+    return drawScheduler.start(
+      d,
+      p.seasonId,
+      () => svc.prepareFinalization(d, vault, p.seasonId, Date.now, channel),
+      async (commit) => {
+        channel(); // Refuse a stale database before reading its season.
+        if (getSeason(d, p.seasonId).state === 'CANCELLED')
+          throw new DomainError('CANCELLED', 'giveaway cancelled');
+        // A recreational race may have started during the wait. Leave it intact.
+        assertAvailable();
+        commit();
+        if (p.hideBanner) simple.updateBanner(d, p.seasonId, { visible: false }, Date.now());
+        pushBanner();
+        await (handlers['race.load'] as (r: svc.RaceLoadRequest) => unknown)({
+          kind: 'official',
+          durationMs: 100_000,
+          seasonId: p.seasonId,
+        });
+        await (handlers['race.control'] as (r: { action: 'play' }) => Promise<unknown>)({
+          action: 'play',
+        });
+        return simpleView();
+      },
+    );
   },
   'tickets.standings': (p: { seasonId?: number }) => svc.getStandings(db(), p.seasonId),
   'balances.set': (p: Parameters<typeof svc.setFreeBalance>[1]) =>
@@ -1374,17 +1392,22 @@ const handlers: { [M in IpcMethod]: Handler } = {
     const d = db();
     assertWalletEnabled(d);
     if (p.mode !== getEnvironment(d)) throw new DomainError('CONFLICT', 'database changed');
-    await confirmMessage(
-      tr('walletParticipation.confirmMove', {
-        mode: tr('status.mode.' + p.mode),
-        userId: p.userId,
-        seasonId: p.seasonId,
-        count: p.count,
-        direction: tr('walletParticipation.' + p.direction),
-      }),
+    return drawScheduler.confirm(
+      () =>
+        confirmMessage(
+          tr('walletParticipation.confirmMove', {
+            mode: tr('status.mode.' + p.mode),
+            userId: p.userId,
+            seasonId: p.seasonId,
+            count: p.count,
+            direction: tr('walletParticipation.' + p.direction),
+          }),
+        ),
+      () => {
+        if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
+        return svc.manualWalletParticipation(d, p, Date.now());
+      },
     );
-    if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
-    return svc.manualWalletParticipation(d, p, Date.now());
   },
   'wallet.participationControl': async (p: {
     seasonId: number;
@@ -1394,14 +1417,19 @@ const handlers: { [M in IpcMethod]: Handler } = {
     const d = db();
     assertWalletEnabled(d);
     if (p.mode !== getEnvironment(d)) throw new DomainError('CONFLICT', 'database changed');
-    await confirmMessage(
-      tr(p.paused ? 'walletParticipation.confirmPause' : 'walletParticipation.confirmResume', {
-        mode: tr('status.mode.' + p.mode),
-        seasonId: p.seasonId,
-      }),
+    return drawScheduler.confirm(
+      () =>
+        confirmMessage(
+          tr('walletParticipation.confirmResume', {
+            mode: tr('status.mode.' + p.mode),
+            seasonId: p.seasonId,
+          }),
+        ),
+      () => {
+        if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
+        return svc.controlWalletParticipation(d, p.seasonId, p.paused, Date.now());
+      },
     );
-    if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
-    return svc.controlWalletParticipation(d, p.seasonId, p.paused, Date.now());
   },
   'wallet.adjust': (p: Parameters<typeof svc.manualWalletAdjust>[1]) =>
     svc.manualWalletAdjust(db(), p, Date.now()),
@@ -1734,8 +1762,15 @@ const handlers: { [M in IpcMethod]: Handler } = {
     manifestUrl: string;
     snapshotUrl: string;
   }) => svc.giveawayOps.confirmPublications(db(), p, Date.now()),
-  'giveaway.finalize': (p: { seasonId: number }) =>
-    svc.giveawayOps.finalize(db(), vault, p.seasonId, Date.now, pinLaunch()),
+  'giveaway.finalize': (p: IpcRequest<'giveaway.finalize'>) => {
+    const d = db();
+    return drawScheduler.start(
+      d,
+      p.seasonId,
+      () => svc.prepareFinalization(d, vault, p.seasonId, Date.now, pinLaunch()),
+      (commit) => commit(),
+    );
+  },
   'demo.reset': async () => {
     if (current?.environment !== 'demo') throw new DomainError('DEMO_ONLY', 'demo only');
     current.close();
@@ -1759,6 +1794,7 @@ function expectedRenderer(): ExpectedRenderer {
 }
 
 const queue = new SerialQueue();
+const drawScheduler = new DrawScheduler(queue);
 let backupTimer: ReturnType<typeof setInterval> | null = null;
 let backupPending = false;
 const backupErrors: Partial<Record<DataEnvironment, string>> = {};
@@ -1927,7 +1963,6 @@ function getOpenSeasonNow(): boolean {
 let autopilotReport: (simple.AutopilotReport & { at: number }) | null = null;
 let autopilotBusy = false;
 let autopilotTimer: ReturnType<typeof setInterval> | null = null;
-let launching = false;
 
 /** Managed images of the OPEN database (demo and production are kept apart). */
 function assetsDir(): string {
@@ -2094,6 +2129,7 @@ function simpleView(): SimpleGiveawayDto {
   const info = overlayRuntime?.info();
   const claim = st?.prize ?? null;
   const drawn = phase === 'drawn';
+  const aliases = commandAliases();
   return {
     now,
     mode: current!.environment,
@@ -2142,7 +2178,9 @@ function simpleView(): SimpleGiveawayDto {
         : null,
     participants: totals?.participants ?? 0,
     totalDrawTickets: totals?.totalDrawTickets ?? '0',
-    launching,
+    launching: phase === 'ready' && id !== null && drawScheduler.busy(d, id),
+    entryCommands: { reserve: aliases.reserve[0]!, release: aliases.release[0]! },
+    raceBusy: raceInUse(overlayRuntime?.hub.current ?? null),
     // Never before the race shows the winner: the claim chain opens at the reveal.
     podium: drawn && claim ? claim.candidates.map((c) => ({ rank: c.rank, name: c.name })) : null,
     prizeStatus: claim?.status ?? null,
@@ -2242,6 +2280,7 @@ async function dispatch(m: IpcMethod, payload: unknown): Promise<unknown> {
     if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
     svc.assertAdjustmentContext(d, context, m === 'tickets.adjust');
   } else if (
+    m === 'giveaway.cancelScheduled' ||
     m === 'giveaway.cancelForFailure' ||
     m === 'giveaway.revealWinner' ||
     m === 'giveaway.prize' ||
@@ -2263,9 +2302,17 @@ async function dispatch(m: IpcMethod, payload: unknown): Promise<unknown> {
       if (prizeAlreadyRecorded(d, request))
         return svc.giveawayStatus(d, Date.now(), request.seasonId);
     }
-    await confirmInMain(m, input);
-    if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
-    svc.assertGiveawayTarget(d, m, target, Date.now(), channel());
+    const prompt = confirmationText(m, input);
+    return drawScheduler.confirm(
+      () => confirmMessage(prompt),
+      () => {
+        if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
+        svc.assertGiveawayTarget(d, m, target, Date.now(), channel());
+        if (confirmationText(m, input) !== prompt)
+          throw new DomainError('CONFLICT', 'draw confirmation changed');
+        return (handlers[m] as (p: unknown) => unknown)(input);
+      },
+    );
   } else if (m === 'season.createMonthly') {
     svc.assertGiveawayTarget(db(), m, { mode: input.mode }, Date.now(), null);
   } else if (SENSITIVE_METHODS.has(m)) {
@@ -2311,7 +2358,7 @@ function registerIpc() {
       const m = method as IpcMethod;
       try {
         // Serialized: mode switches / resets never interleave with other calls.
-        const data = await queue.run(() => dispatch(m, payload));
+        const data = await drawScheduler.dispatch(() => dispatch(m, payload));
         return { ok: true, data };
       } catch (e) {
         if (e instanceof ZodError)

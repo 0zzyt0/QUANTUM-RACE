@@ -96,7 +96,7 @@ export function Tickets() {
                 </button>
               )}
             </div>
-            {['DRAFT', 'OPEN', 'ENTRIES_LOCKED'].includes(s.state) && (
+            {['DRAFT', 'OPEN', 'ENTRIES_LOCKED', 'DRAW_COMMITTED'].includes(s.state) && (
               <div className="flex gap-2 pt-2">
                 <input
                   className="qr-input"

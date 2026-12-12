@@ -81,7 +81,9 @@ function writeTickets(db: Db, w: TicketWrite): number {
   if (w.amount > 0 && w.source !== 'admin_adjustment' && w.source !== 'carry_over') {
     if (isEarningBlocked(db, w.userId))
       throw new DomainError('EARNING_PAUSED', 'viewer is blocked');
-    assertEarningEnabled(db, 'tickets', w.at);
+    // A wallet reservation transfers previously earned tickets. Viewer
+    // eligibility still applies, but a reward pause must not close entries.
+    if (w.source !== 'wallet_participation') assertEarningEnabled(db, 'tickets', w.at);
   }
   const cur = getTicketBalance(db, w.userId, w.seasonId);
   assertExactInt(w.amount, 'ticket amount');

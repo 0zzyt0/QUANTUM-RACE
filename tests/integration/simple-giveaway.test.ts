@@ -24,6 +24,7 @@ import {
   finalizeDraw,
   getChatPublications,
   getCommitment,
+  getOfficialResult,
   prizeAlreadyRecorded,
   lockWithSnapshot,
   recordChatPublication,
@@ -67,6 +68,9 @@ import {
   type AutopilotDeps,
 } from '../../apps/desktop/src/main/simple-giveaway';
 import { ImageRejected, inspectImage } from '../../apps/desktop/src/main/banner-image';
+import { DrawScheduler, raceInUse } from '../../apps/desktop/src/main/draw-scheduler';
+import { SerialQueue } from '../../apps/desktop/src/main/ipc-security';
+import { openCoin, voteCoin, tickCoin } from '../../apps/desktop/src/main/coin';
 import { memoryDb } from '../helpers/db.js';
 
 const ROUND = 5_000_000n;
@@ -362,6 +366,9 @@ describe('QR-065 launch readiness and wallet prize lifecycle', () => {
     for (const method of [
       'giveaway.prize',
       'giveaway.cancelForFailure',
+      'giveaway.cancelScheduled',
+      'giveaway.reschedule',
+      'giveaway.control',
       'season.cancel',
     ] as const) {
       expect(() =>
@@ -375,6 +382,109 @@ describe('QR-065 launch readiness and wallet prize lifecycle', () => {
       'cannot launch',
     );
   });
+  it('keeps the game queue responsive and refunds a committed draw before a late beacon', async () => {
+    const { db } = await memoryDb('demo');
+    const id = open(db).id;
+    const userId = upsertViewer(
+      db,
+      { twitchUserId: '5001', login: 'pilot', displayName: 'Pilot' },
+      OPENS,
+    ).id;
+    recordWalletMovement(db, {
+      userId,
+      eventId: 'credit',
+      amount: 9,
+      source: 'admin_adjustment',
+      actor: 'owner',
+      at: OPENS,
+    });
+    moveWalletParticipation(db, {
+      userId,
+      seasonId: id,
+      eventId: 'join',
+      count: 4,
+      direction: 'reserve',
+      actor: 'chat',
+      at: CUTOFF - 1,
+    });
+    await autopilotStep(deps(db, { t: CUTOFF - 1 }));
+    await autopilotStep(deps(db, { t: CUTOFF + 1 }));
+    expect(getSeason(db, id).state).toBe('DRAW_COMMITTED');
+    const at = RELEASE + 5000;
+    const queue = new SerialQueue();
+    const draws = new DrawScheduler(queue);
+    let resolve!: () => void;
+    const wait = new Promise<void>((r) => {
+      resolve = r;
+    });
+    const launch = () =>
+      draws.dispatch(async () =>
+        draws.start(
+          db,
+          id,
+          () =>
+            svc.prepareFinalization(
+              db,
+              vault,
+              id,
+              () => at,
+              () => null,
+              async () => {
+                await wait;
+                return {
+                  ok: true,
+                  json: async () => ({
+                    round: real.round,
+                    randomness: real.randomness,
+                    signature: real.signature,
+                  }),
+                };
+              },
+            ),
+          (commit) => commit(),
+        ),
+      );
+    const done = expect(launch()).rejects.toThrow('giveaway cancelled');
+    await expect(launch()).rejects.toThrow('launch already in progress');
+    await queue.run(() => {
+      expect(draws.busy(db, id)).toBe(true);
+      openCoin(db, 'tickets', 3, 10, at);
+      voteCoin(db, userId, 'heads', at + 1);
+      expect(getWalletBalance(db, userId)).toBe(5);
+      svc.seasonOps.cancel(db, vault, id, 'cancel during fetch', at + 2);
+      expect(getWalletBalance(db, userId)).toBe(9);
+      expect(bannerInput(db, at + 3)?.visible).toBe(false);
+      expect(() => svc.seasonOps.cancel(db, vault, id, 'repeat cancel', at + 3)).toThrow();
+      tickCoin(db, at + 10001);
+      expect(getWalletBalance(db, userId)).toBe(12);
+    });
+    resolve();
+    await done;
+    expect(draws.busy(db, id)).toBe(false);
+    expect(getOfficialResult(db, id)).toBeNull();
+    expect(getSeason(db, id).state).toBe('CANCELLED');
+    expect(getWalletBalance(db, userId)).toBe(12);
+    expect(verifyAuditChain(db).ok).toBe(true);
+  });
+
+  it('reserves the race display for an active game and rejects a stale cancel or new mass pause', () => {
+    expect(raceInUse({ status: 'ready', meta: { recreationId: 'test' } })).toBe(true);
+    expect(raceInUse({ status: 'playing', meta: {} })).toBe(true);
+    expect(raceInUse({ status: 'paused', meta: {} })).toBe(true);
+    expect(raceInUse({ status: 'ended', meta: { revealed: true } })).toBe(false);
+    const target = { mode: 'demo', seasonId: 1, reason: 'reason' };
+    expect(ipcRequests['giveaway.cancelScheduled'].safeParse(target).success).toBe(false);
+    expect(
+      ipcRequests['giveaway.cancelScheduled'].safeParse({ ...target, opensAt: OPENS }).success,
+    ).toBe(true);
+    expect(
+      ipcRequests['wallet.participationControl'].safeParse({ ...target, paused: true }).success,
+    ).toBe(false);
+    expect(
+      ipcRequests['wallet.participationControl'].safeParse({ ...target, paused: false }).success,
+    ).toBe(true);
+  });
+
   it.each(['demo', 'production'] as const)(
     '%s verifies commitments, pause, replay, full claim windows and exactly one delivery',
     async (mode) => {

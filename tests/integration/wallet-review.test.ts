@@ -1,3 +1,10 @@
+import { randomUUID } from 'node:crypto';
+import {
+  prepareRecreationalRace,
+  bindRecreationalRace,
+  recordRecreationalFinish,
+  settleRecreationalRace,
+} from '../../apps/desktop/src/main/recreational-race';
 import { describe, it, expect } from 'vitest';
 import {
   getLatestConfig,
@@ -80,6 +87,27 @@ async function active() {
 }
 
 describe('QR-065 wallet accounting review', () => {
+  it('keeps a recreational race and its prize independent when the draw is cancelled', async () => {
+    const { db, u, seasonId, move } = await active();
+    const other = viewer(db, 2, true);
+    const another = viewer(db, 3, true);
+    move('reserve', 4);
+    const race = prepareRecreationalRace(
+      db,
+      { userIds: [other.id, another.id], reward: 'tickets', amount: 5 },
+      T0 + 30,
+    );
+    const session = randomUUID();
+    bindRecreationalRace(db, race.id, session, T0 + 31);
+    svc.seasonOps.cancel(db, vault, seasonId, 'cancel only draw', T0 + 32);
+    recordRecreationalFinish(db, race.id, session, T0 + 33);
+    settleRecreationalRace(db, race.id, session, T0 + 34);
+    settleRecreationalRace(db, race.id, session, T0 + 35);
+    expect(getWalletBalance(db, race.winnerId)).toBe(5);
+    expect(getWalletBalance(db, u.id)).toBe(10);
+    expect(getTicketBalance(db, race.winnerId, seasonId).tickets).toBe(0);
+    expect(verifyAuditChain(db).ok).toBe(true);
+  });
   it('preserves a mixed QP debit and conserves tickets through release, reset, pause and verified cancellation', async () => {
     const { db, u, seasonId, move, context } = await active();
     expect(getQpBalance(db, u.id)).toMatchObject({ giveawayQp: 0, loyaltyQp: 0 });

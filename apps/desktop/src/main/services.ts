@@ -4,6 +4,8 @@
  */
 import {
   busyGiveaway,
+  cancelScheduled,
+  cancelOrPostponeActive,
   closeEntries,
   getSimple,
   isGiveawayLaunchPaused,
@@ -652,6 +654,11 @@ export const seasonOps = {
   // A season whose draw was committed is cancelled publicly (QR-007): the
   // cancellation record with the revealed seed is produced for publication.
   cancel: (db: Db, vault: SeedVault, id: number, reason: string, now: number) => {
+    if (getSimple(db, id)) {
+      if (getSeason(db, id).state === 'DRAFT') cancelScheduled(db, id, reason, now);
+      else cancelOrPostponeActive(db, vault, id, reason, null, now);
+      return toSeasonDto(getSeason(db, id));
+    }
     if (getCommitment(db, id) && !getOfficialResult(db, id)) {
       cancelDraw(db, vault, {
         seasonId: id,
@@ -1475,6 +1482,11 @@ export function launchReadiness(
   return report(at < release ? 'waiting' : 'ready', deadline);
 }
 
+export function walletCancellation(db: Db, seasonId: number) {
+  const c = getCommitment(db, seasonId);
+  return walletEnabled(db) && !!c && usesWalletRules(committedRules(c.manifestJson));
+}
+
 export function assertGiveawayTarget(
   db: Db,
   method: string,
@@ -1488,6 +1500,9 @@ export function assertGiveawayTarget(
   const id = Number(target.seasonId);
   if (
     ((method === 'giveaway.launch' ||
+      method === 'giveaway.cancelScheduled' ||
+      method === 'giveaway.reschedule' ||
+      method === 'giveaway.control' ||
       method === 'giveaway.closeEntries' ||
       (method === 'season.lock' && getSimple(db, id))) &&
       latestSimpleSeasonId(db) !== id) ||
@@ -1608,38 +1623,53 @@ export const giveawayOps = {
     }
     return giveawayStatus(db, now, seasonId);
   },
-  finalize: async (
-    db: Db,
-    vault: SeedVault,
-    seasonId: number,
-    now: () => number,
-    /** Review K1: the pinned broadcaster channel, read again at each check. */
-    channel: () => string | null,
-    fetchImpl?: FetchLike,
-    /** Test seam only (see `assertOfficialDrawAllowed`). */
-    officialEnabled: boolean = OFFICIAL_DRAWS_ENABLED,
-  ) => {
-    // QR-043 review S5: an enforceable gate, not only a policy. A REAL draw is
-    // refused until the reviewed publication evidence exists (ADR-0017 / QR-007).
-    assertOfficialDrawAllowed(db, seasonId, { channelId: channel(), at: now() }, officialEnabled);
-    const c = getCommitment(db, seasonId);
-    if (!c) throw new DomainError('INVALID_STATE_TRANSITION', 'no commitment');
-    const existing = getOfficialResult(db, seasonId);
-    if (!existing) {
-      if (isGiveawayLaunchPaused(db, seasonId))
-        throw new DomainError('INVALID_STATE_TRANSITION', 'giveaway launch is paused');
-      const beacon = await fetchVerifiedBeacon(BigInt(c.targetRound), fetchImpl);
-      // Review K1: the fetch awaited the network; the connection, the clock and
-      // the evidence are checked again with fresh values before anything is stored.
-      const at = now();
-      assertOfficialDrawAllowed(db, seasonId, { channelId: channel(), at }, officialEnabled);
-      if (isGiveawayLaunchPaused(db, seasonId))
-        throw new DomainError('INVALID_STATE_TRANSITION', 'giveaway launch is paused');
-      finalizeDraw(db, vault, { seasonId, beacon, actor: ADMIN, at });
-    }
-    return giveawayStatus(db, now());
-  },
+  finalize: async (...args: Parameters<typeof prepareFinalization>) =>
+    (await prepareFinalization(...args))(),
 };
+
+/**
+ * Start under the serial queue. Only the beacon retrieval runs outside it.
+ * The returned closure does all further database work back inside the queue.
+ */
+export async function prepareFinalization(
+  db: Db,
+  vault: SeedVault,
+  seasonId: number,
+  now: () => number,
+  /** Review K1: the pinned broadcaster channel, read again at each check. */
+  channel: () => string | null,
+  fetchImpl?: FetchLike,
+  /** Test seam only (see `assertOfficialDrawAllowed`). */
+  officialEnabled: boolean = OFFICIAL_DRAWS_ENABLED,
+): Promise<() => GiveawayStatusDto> {
+  assertOfficialDrawAllowed(db, seasonId, { channelId: channel(), at: now() }, officialEnabled);
+  const c = getCommitment(db, seasonId);
+  if (!c) throw new DomainError('INVALID_STATE_TRANSITION', 'no commitment');
+  if (getOfficialResult(db, seasonId))
+    return () => {
+      channel();
+      return giveawayStatus(db, now(), seasonId);
+    };
+  const checkActive = () => {
+    const state = getSeason(db, seasonId).state;
+    if (state === 'CANCELLED') throw new DomainError('CANCELLED', 'giveaway cancelled');
+    if (state !== 'DRAW_COMMITTED' || getCommitment(db, seasonId)?.drawId !== c.drawId)
+      throw new DomainError('CONFLICT', 'draw changed during launch');
+    if (isGiveawayLaunchPaused(db, seasonId))
+      throw new DomainError('INVALID_STATE_TRANSITION', 'giveaway launch is paused');
+  };
+  checkActive();
+  const beacon = await fetchVerifiedBeacon(BigInt(c.targetRound), fetchImpl);
+  return () => {
+    // Revalidate the open database and sign-in before touching the captured handle.
+    const channelId = channel();
+    checkActive();
+    const at = now();
+    assertOfficialDrawAllowed(db, seasonId, { channelId, at }, officialEnabled);
+    finalizeDraw(db, vault, { seasonId, beacon, actor: ADMIN, at });
+    return giveawayStatus(db, now(), seasonId);
+  };
+}
 
 /**
  * DEMO ONLY: a short season (entries close in 90 s, draw ≈ 4 min) with a fresh

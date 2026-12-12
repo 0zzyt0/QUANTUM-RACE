@@ -239,14 +239,19 @@ describe('QR-065 Twitch rehearsal', () => {
     expect(send(db, '!retirar', 'stale', T0 + 26, T0 + 80)).toContain('walletChat.paused');
     expect(getTicketBalance(db, id, season).tickets).toBe(1);
   });
-  it('honors ticket switches at send time while allowing a blocked viewer to release', async () => {
+  it('keeps reservations open during earning pauses while still enforcing viewer blocks', async () => {
     const { db, id, selected } = await withDraw();
     send(db, '!reserve', 'held', T0 + 20);
     setEarningControl(db, 'tickets', false, 'owner', T0 + 30);
+    const points = getQpBalance(db, id);
+    expect(send(db, '!reserve', 'paused', T0 + 32)).toContain('walletChat.reserve');
+    expect(send(db, '!release', 'released', T0 + 35)).toContain('walletChat.release');
     setEarningControl(db, 'tickets', true, 'owner', T0 + 50);
-    expect(send(db, '!reserve', 'delay', T0 + 40, T0 + 60)).toContain('walletChat.paused');
+    expect(send(db, '!reserve', 'delay', T0 + 40, T0 + 60)).toContain('walletChat.reserve');
+    expect(getQpBalance(db, id)).toEqual(points);
     setViewerBlocked(db, 'pilot1', true, T0 + 65, selected.twitchUserId);
-    expect(send(db, '!release', 'free', T0 + 70)).toContain('walletChat.release');
+    expect(send(db, '!release 2', 'free', T0 + 70)).toContain('walletChat.release');
+    expect(send(db, '!reserve', 'blocked', T0 + 71)).toContain('walletChat.refused');
     expect(getWalletBalance(db, id)).toBe(2);
   });
   it('never applies a future-dated command on replay and refuses arrivals at cutoff', async () => {

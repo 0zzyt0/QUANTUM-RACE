@@ -66,13 +66,18 @@ not reinterpret those draws.
 > Con los comandos predeterminados, `!reclamar 1` convierte QP en un ticket del
 > monedero. Para entrar en este sorteo usa `!participar 1`. Puedes recuperar un
 > ticket con `!retirar 1`. El sistema tiene que procesar la reserva o retirada
-> antes del cierre. Comprueba tu saldo con `!tickets`. Los QP de suscripciones
+> antes del cierre. Puedes reservar durante todo el período de inscripción,
+> aunque se pause la obtención de tickets o el lanzamiento del sorteo.
+> Participar solo usa tickets disponibles. Si te faltan, la reserva se rechaza
+> sin gastar QP. Comprueba tu saldo con `!tickets`. Los QP de suscripciones
 > y regalos también se pueden canjear y pueden aumentar tus probabilidades.
 >
 > Cada ticket reservado que cuente según las reglas y el límite publicado da
 > una oportunidad. Los tickets que cuentan se consumen. El exceso y las
 > reservas de sorteos cancelados vuelven al monedero. Para entrar en otro
-> sorteo tendrás que reservar de nuevo.
+> sorteo tendrás que reservar de nuevo. El organizador puede cancelar hasta
+> que se guarde el resultado, incluso después de cerrar las inscripciones.
+> La cancelación no interrumpe otras partidas.
 >
 > Antes del cierre, el bot publica en el chat la huella de una semilla secreta.
 > Al cerrar, publica la huella de la lista. El resultado depende también de una

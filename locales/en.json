@@ -17,7 +17,7 @@
     "confirm": "Activate the permanent wallet in PRODUCTION?\n\nTransfer {{tickets}} outstanding tickets for {{viewers}} pilots without entering them in a giveaway. QP history is preserved. Each ticket costs {{rate}} QP. Subscription and gift QP will also be redeemable. Legacy loyalty exchange will be disabled.\n\nThe app verifies a backup and rehearses the change first. Activation is permanent."
   },
   "walletChat": {
-    "rules": "Each ticket costs {{rate}} QP, including subscription and gift QP. !{{redeem}} 1 adds a ticket to your wallet. !{{reserve}} 1 reserves it and !{{release}} 1 returns it before cutoff.",
+    "rules": "!{{reserve}} 1 reserves one wallet ticket without spending QP. !{{release}} 1 returns it before entries close. Only !{{redeem}} 1 exchanges {{rate}} QP for a ticket, including QP from subscriptions and gifts.",
     "help": "Available test commands · {{aliases}}",
     "paused": "{{who}} participation changed. Check your tickets and send a new command when participation is active.",
     "simulator": "Twitch chat simulator",
@@ -73,7 +73,7 @@
   "walletParticipation": {
     "title": "Participation management",
     "unavailable": "Unable to load participation.",
-    "help": "Reserve or release permanent wallet tickets. Frozen entries cannot be changed.",
+    "help": "Each participant chooses how many tickets to reserve. They can add or withdraw tickets until entries close, even while rewards are paused. These transfers cost no Quantum Points.",
     "paused": "Participation paused",
     "open": "Entries open",
     "frozen": "Entries closed or unavailable",
@@ -450,7 +450,7 @@
     "NO_CHANGES": "There are no changes to save",
     "CONFLICT": "The data changed while you were confirming; try again",
     "RULES_FROZEN": "The rules of the open season cannot be changed this way",
-    "RACE_NOT_READY": "There is no finalized draw for this season yet",
+    "RACE_NOT_READY": "Race unavailable. Check for a race in progress or a missing draw result.",
     "EARNING_PAUSED": "Those earnings are switched off. Turn them on in the Command Center. Manual corrections still work.",
     "DRAW_WINDOW_EXPIRED": "The 24 h beacon retry window has passed: the draw must be publicly cancelled under the failure policy.",
     "COIN_PRESENTING": "The previous coin is still showing in OBS. Wait a few seconds for it to finish before opening another round.",
@@ -511,7 +511,8 @@
     },
     "giveawayOpenSimple": "Open the giveaway «{{name}}» ({{mode}})?\n\nPrize: {{prize}}\nOpening: {{opening}}\nEntries close: {{cutoff}}\nDraw: {{draw}}\n\nPrize and dates cannot change afterwards.",
     "giveawayLaunch": "{{mode}} · {{name}}\n\nLAUNCH THE GIVEAWAY now?\n\nThe app draws the winner and two reserves once and starts the race in OBS. It cannot be repeated with another result.",
-    "giveawayCloseEntries": "{{mode}} · {{name}}\n\nClose entries now?\n\nParticipants: {{count}}\nTickets in play: {{tickets}}\n\nNo more entries will be accepted. The list is frozen as it is and the draw is prepared."
+    "giveawayCloseEntries": "{{mode}} · {{name}}\n\nClose entries now?\n\nParticipants: {{count}}\nTickets in play: {{tickets}}\n\nNo more entries will be accepted. The list is frozen as it is and the draw is prepared.",
+    "walletCancel": "{{mode}} · {{name}}\n\nCancel this giveaway and return all reserved tickets to each participant’s wallet? QP and games in progress are unaffected. Post the cancellation record from History.\n\nReason · {{reason}}"
   },
   "giveaway": {
     "title": "Monthly giveaway",
@@ -556,7 +557,7 @@
     "seconds": "{{s}} s",
     "minutes": "{{m}} min {{s}} s",
     "rules": "Rules published in the manifest: {{rate}} giveaway QP per ticket · {{cap}}. They cannot change until the draw ends.",
-    "rulesCap": "at most {{cap}} tickets per viewer count (the rest moves to next month)",
+    "rulesCap": "up to {{cap}} tickets per viewer count. Excess tickets are preserved",
     "rulesNoCap": "no cap: every ticket counts",
     "rulesLegacy": "This commitment was made by an older version: its manifest does not include the rules.",
     "retryUntil": "If the beacon does not answer, you can retry the same round until {{at}}. After that, the draw is cancelled publicly.",
@@ -566,7 +567,7 @@
       "beacon_unavailable": "24 h have passed since the committed round without a verified beacon. This draw can no longer take place.",
       "opening_missed": "The app was closed through the scheduled opening and the draw can no longer be held in time. Cancel it; no ticket is lost."
     },
-    "failureHelp": "Under the published rules it is cancelled publicly: the seed is revealed, there is no redraw with another round or seed, and every ticket moves to the next season.",
+    "failureHelp": "Announce the cancellation in chat. A committed seed is revealed in the record. Wallet reservations are refunded automatically.",
     "failureNote": "Reason (kept in the audit log)",
     "cancelForFailure": "Cancel the draw publicly",
     "cancelledTitle": "Draw cancelled · {{drawId}}",
@@ -1138,13 +1139,17 @@
   "gw": {
     "control": {
       "title": "Giveaway controls",
-      "help": "Pausing blocks launch without changing the published cutoff. Cancellation preserves tickets for the next season.",
+      "help": "Pausing launch keeps entries open until the published cutoff. You can cancel until the result is stored.",
       "paused": "Launch paused. Published deadlines remain in force.",
       "pause": "Pause launch",
       "resume": "Resume launch",
       "cancel": "Cancel giveaway",
       "archive": "Remove cancelled giveaway",
-      "confirm": "{{action}} · Giveaway #{{id}} · {{mode}}\nReason: {{reason}}\nAudit records will be retained."
+      "confirm": "{{action}} · Giveaway #{{id}} · {{mode}}\nReason: {{reason}}\nAudit records will be retained.",
+      "wallet": "Cancelling returns reserved tickets to each participant’s wallet. QP and games in progress are unaffected.",
+      "fetching": "Waiting for drand. You can still cancel the giveaway.",
+      "raceBusy": "A race is in progress. You can launch the giveaway once it ends.",
+      "cancelled": "Giveaway cancelled. The cancellation record remains in History."
     },
     "tabs": {
       "giveaway": "Giveaway",
@@ -1200,13 +1205,14 @@
       "helpOpen": "Entries close by themselves on {{at}}. You can also press «Close entries» from that time.",
       "helpClosed": "Preparing the giveaway and publishing the list…",
       "helpReady": "All set! Press «LAUNCH GIVEAWAY» when you want to start the race.",
-      "helpWaitLaunch": "Scheduled draw time · {{at}}"
+      "helpWaitLaunch": "Scheduled draw time · {{at}}",
+      "walletOpen": "Until {{at}} · !{{reserve}} 1 reserves one wallet ticket and !{{release}} 1 returns it. Entry costs no QP."
     },
     "note": {
       "waiting_bot": "Waiting for 0zzy_bot: connect it in «Settings & Connections › Twitch» to post in chat. Retried automatically.",
       "publish_failed": "Twitch did not accept the bot's message ({{detail}}). Retried automatically.",
-      "commitment_late": "The giveaway could not be registered in chat before closing, so it cannot be drawn. Cancel it with the button shown on the panel; tickets move to next month.",
-      "too_late": "The app was closed too long and the giveaway can no longer be prepared in time. Cancel it with the button shown on the panel; tickets move to next month.",
+      "commitment_late": "The commitment was not posted in time. Cancel the giveaway to recover the tickets.",
+      "too_late": "The preparation deadline has passed. Cancel the giveaway to recover the tickets.",
       "opening_missed": "The app was closed through the opening and closing time. Cancel this scheduled giveaway with the button on the panel and open a new one.",
       "error": "Error while preparing the giveaway ({{detail}}). Retried automatically."
     },
@@ -1548,9 +1554,8 @@
       "cancel": "Cancel scheduled giveaway",
       "saved": "Giveaway rescheduled",
       "cancelled": "Scheduled giveaway cancelled",
-      "confirmDates": "Reschedule giveaway #{{id}}? If active, cancel its commitment, preserve the history and create a replacement with carried tickets.\nOpening: {{opening}}\nCutoff: {{cutoff}}\nDraw: {{draw}}\nReason: {{reason}}",
-      "confirmCancel": "Cancel giveaway #{{id}}? Active giveaway tickets carry forward. Reason: {{reason}}",
-      "activeHelp": "Postponing an active giveaway cancels its commitment and creates a new scheduled giveaway. Tickets are preserved under the giveaway rules. Publish the cancellation record from History. Time zone: {{tz}}.",
+      "confirmDates": "Reschedule giveaway #{{id}}? If already open, the current draw is cancelled. With the wallet enabled, reservations are returned and viewers must enter again.\nOpening · {{opening}}\nCutoff · {{cutoff}}\nDraw · {{draw}}\nReason · {{reason}}",
+      "activeHelp": "Postponing cancels the current giveaway and schedules a new one. With the wallet enabled, reservations are returned and viewers must enter again. Post the cancellation record from History. Time zone · {{tz}}.",
       "cancelActive": "Cancel giveaway and preserve tickets"
     },
     "launchCheck": {

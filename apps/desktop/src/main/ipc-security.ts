@@ -75,6 +75,7 @@ export const SENSITIVE_METHODS: ReadonlySet<IpcMethod> = new Set<IpcMethod>([
   'giveaway.precommit',
   'giveaway.confirmPublications',
   'giveaway.finalize',
+  'giveaway.cancelScheduled',
   'giveaway.cancelForFailure',
   'giveaway.revealWinner',
   'giveaway.prize',
@@ -97,8 +98,8 @@ export const PLANNED_CONFIRMATION: ReadonlySet<IpcMethod> = new Set<IpcMethod>([
 
 /**
  * Runs async jobs strictly one after another, in call order. All IPC handlers go
- * through one queue, so a mode switch or demo reset can never interleave with a
- * call that still holds the previous database handle.
+ * through one queue. DrawScheduler releases it for the network-only wait,
+ * then re-enters it and checks the database identity before any further use.
  */
 export class SerialQueue {
   private tail: Promise<unknown> = Promise.resolve();

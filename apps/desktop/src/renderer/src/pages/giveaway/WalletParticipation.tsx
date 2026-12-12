@@ -85,18 +85,19 @@ export function WalletParticipation({
             )}
           </p>
           <fieldset disabled={busy || !!error} className="grid gap-3">
-            <button
-              type="button"
-              className="qr-btn"
-              disabled={!editable}
-              onClick={() =>
-                void execute(() =>
-                  act('wallet.participationControl', { mode, seasonId, paused: !data.paused }),
-                )
-              }
-            >
-              {t(data.paused ? 'walletParticipation.resume' : 'walletParticipation.pause')}
-            </button>
+            {editable && data.paused && (
+              <button
+                type="button"
+                className="qr-btn"
+                onClick={() =>
+                  void execute(() =>
+                    act('wallet.participationControl', { mode, seasonId, paused: false }),
+                  )
+                }
+              >
+                {t('walletParticipation.resume')}
+              </button>
+            )}
             <label>
               {t('walletParticipation.search')}
               <input

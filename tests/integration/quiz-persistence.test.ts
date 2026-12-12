@@ -12,6 +12,10 @@ import {
 } from '../../apps/desktop/src/main/wallet-transition.js';
 import { describe, expect, it } from 'vitest';
 import { LEVEL_IDS, type QuizQuestion } from '@quantum-race/quiz-engine';
+import {
+  openSimpleGiveaway,
+  cancelOrPostponeActive,
+} from '../../apps/desktop/src/main/simple-giveaway';
 import { getWalletBalance } from '@quantum-race/ticket-engine';
 import { verifyAuditChain } from '@quantum-race/database';
 import {
@@ -204,6 +208,41 @@ describe('QR-028 live session', () => {
       expect(verifyAuditChain(db).ok).toBe(true);
     },
   );
+
+  it('an open giveaway can be cancelled in the middle of a quiz question without interrupting answers', async () => {
+    const { db, ids } = await setup(3);
+    const vault = {
+      seal: (s: Buffer) => s.toString('hex'),
+      unseal: (x: string) => Buffer.from(x, 'hex'),
+    };
+    const s = openSimpleGiveaway(
+      db,
+      vault,
+      {
+        name: 'Game isolation',
+        prize: { name: 'Demo', description: '', value: '', instructions: '' },
+        opensAt: T0 + 1,
+        cutoffAt: T0 + 3600000,
+        drawAt: T0 + 7200000,
+        template: {},
+        image: null,
+      },
+      T0 + 1,
+    );
+    const id = createQuiz(db, 'owner', T0 + 2).session.id;
+    ids.forEach((userId, i) =>
+      joinQuiz(db, id, { userId, displayName: 'Test' + i, isSubscriber: false }, T0 + 10 + i),
+    );
+    nextQuestion(db, id, 'owner', T0 + 100);
+    const answer = correctOf(db, id);
+    expect(answerQuiz(db, id, ids[0]!, answer, T0 + 1000)).toBe('accepted');
+    cancelOrPostponeActive(db, vault, s.id, 'cancel only draw', null, T0 + 1500);
+    expect(activeQuizId(db)).toBe(id);
+    expect(answerQuiz(db, id, ids[1]!, answer, T0 + 2000)).toBe('accepted');
+    expect(quizView(loadQuiz(db, id)).question?.answered).toBe(2);
+    closeQuizQuestion(db, id, 'owner', T0 + 100 + W);
+    expect(verifyAuditChain(db).ok).toBe(true);
+  });
 
   it('recovers the exact game after a restart by replaying its events', async () => {
     const { db, ids } = await setup(3);

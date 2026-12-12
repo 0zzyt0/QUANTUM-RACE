@@ -39,7 +39,12 @@ export function ScheduleControls({ dto }: { dto: SimpleGiveawayDto }) {
   const run = async (cancel: boolean) => {
     setBusy(true);
     try {
-      const base = { seasonId: dto.seasonId!, mode: dto.mode, reason: reason.trim() };
+      const base = {
+        seasonId: dto.seasonId!,
+        mode: dto.mode,
+        opensAt: dto.opensAt!,
+        reason: reason.trim(),
+      };
       const r = cancel
         ? await act('giveaway.cancelScheduled', base, () => t('gw.schedule.cancelled'))
         : await act('giveaway.reschedule', { ...base, openingLocal, cutoffLocal, drawLocal }, () =>

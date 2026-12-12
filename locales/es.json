@@ -17,7 +17,7 @@
     "confirm": "¿Activar el monedero permanente en PRODUCCIÓN?\n\nSe trasladarán {{tickets}} tickets pendientes de {{viewers}} pilotos sin inscribirlos en sorteos. Se conservará el historial de QP. Cada ticket costará {{rate}} QP. Los QP por suscripciones y regalos también servirán para canjear tickets. El canje antiguo de lealtad quedará desactivado.\n\nSe verificará una copia y se ensayará el cambio antes de aplicarlo. La activación es permanente."
   },
   "walletChat": {
-    "rules": "Cada ticket cuesta {{rate}} QP, incluidos los de suscripciones y regalos. !{{redeem}} 1 añade un ticket al monedero. !{{reserve}} 1 lo reserva y !{{release}} 1 lo devuelve antes del cierre.",
+    "rules": "!{{reserve}} 1 reserva un ticket de tu monedero sin gastar QP. !{{release}} 1 lo devuelve antes del cierre. Solo !{{redeem}} 1 canjea {{rate}} QP por un ticket, incluidos los QP de suscripciones y regalos.",
     "help": "Comandos de prueba disponibles · {{aliases}}",
     "paused": "{{who}} el estado de participación cambió. Comprueba tus tickets y envía un nuevo comando cuando esté activa.",
     "simulator": "Simulador de chat Twitch",
@@ -73,7 +73,7 @@
   "walletParticipation": {
     "title": "Gestión de participaciones",
     "unavailable": "No se pudieron consultar las participaciones.",
-    "help": "Reserva o devuelve Tickets de la cartera permanente. Las entradas congeladas no pueden modificarse.",
+    "help": "Cada participante elige cuántos tickets reservar. Hasta el cierre puede añadir o retirar tickets, incluso si se han pausado las recompensas. Estas operaciones no gastan Quantum Points.",
     "paused": "Participaciones pausadas",
     "open": "Inscripciones abiertas",
     "frozen": "Participaciones cerradas o no disponibles",
@@ -450,7 +450,7 @@
     "NO_CHANGES": "No hay cambios que guardar",
     "CONFLICT": "Los datos cambiaron mientras confirmabas; vuelve a intentarlo",
     "RULES_FROZEN": "Las reglas de la temporada abierta no se pueden cambiar así",
-    "RACE_NOT_READY": "Todavía no hay un sorteo finalizado para esta temporada",
+    "RACE_NOT_READY": "La carrera no está disponible. Comprueba si hay otra en curso o si falta el resultado del sorteo.",
     "EARNING_PAUSED": "Esas ganancias están apagadas. Actívalas en el Centro de Mando. Las correcciones manuales sí se pueden hacer.",
     "DRAW_WINDOW_EXPIRED": "Han pasado las 24 h de reintentos de la baliza: el sorteo debe cancelarse públicamente según la política de fallo.",
     "COIN_PRESENTING": "La moneda anterior aún se está mostrando en OBS. Espera unos segundos a que termine para abrir otra ronda.",
@@ -511,7 +511,8 @@
     },
     "giveawayOpenSimple": "¿Abrir el sorteo «{{name}}» ({{mode}})?\n\nPremio: {{prize}}\nApertura: {{opening}}\nCierre de participaciones: {{cutoff}}\nSorteo: {{draw}}\n\nEl premio y las fechas ya no se podrán cambiar.",
     "giveawayLaunch": "{{mode}} · {{name}}\n\n¿LANZAR EL SORTEO ahora?\n\nLa app saca el ganador y dos reservas una sola vez y empieza la carrera en OBS. No se puede repetir con otro resultado.",
-    "giveawayCloseEntries": "{{mode}} · {{name}}\n\n¿Cerrar participaciones ahora?\n\nParticipantes: {{count}}\nTickets en juego: {{tickets}}\n\nNo se aceptarán más participaciones. La lista queda congelada tal cual y se prepara el sorteo."
+    "giveawayCloseEntries": "{{mode}} · {{name}}\n\n¿Cerrar participaciones ahora?\n\nParticipantes: {{count}}\nTickets en juego: {{tickets}}\n\nNo se aceptarán más participaciones. La lista queda congelada tal cual y se prepara el sorteo.",
+    "walletCancel": "{{mode}} · {{name}}\n\n¿Cancelar este sorteo y devolver todos los tickets reservados al monedero de cada participante? Los QP y las partidas en curso se mantienen. Publica el registro de cancelación desde el historial.\n\nMotivo · {{reason}}"
   },
   "giveaway": {
     "title": "Sorteo mensual",
@@ -556,7 +557,7 @@
     "seconds": "{{s}} s",
     "minutes": "{{m}} min {{s}} s",
     "rules": "Reglas publicadas en el manifiesto: {{rate}} QP de sorteo por ticket · {{cap}}. No se pueden cambiar hasta que acabe el sorteo.",
-    "rulesCap": "cuentan como máximo {{cap}} tickets por espectador (el resto pasa al mes siguiente)",
+    "rulesCap": "cuentan como máximo {{cap}} tickets por espectador. El exceso se conserva",
     "rulesNoCap": "sin tope: cuentan todos los tickets",
     "rulesLegacy": "Este compromiso se generó con una versión anterior: el manifiesto no incluye las reglas.",
     "retryUntil": "Si la baliza no responde, puedes reintentar con la misma ronda hasta el {{at}}. Después, el sorteo se cancela públicamente.",
@@ -566,7 +567,7 @@
       "beacon_unavailable": "Han pasado 24 h desde la ronda comprometida sin poder obtener la baliza verificada. Este sorteo ya no puede hacerse.",
       "opening_missed": "La app estuvo cerrada durante la apertura programada y ya no da tiempo a hacer el sorteo. Cancélalo; no se pierde ningún ticket."
     },
-    "failureHelp": "Según las reglas publicadas, se cancela públicamente: se revela la semilla, no se repite con otra ronda ni otra semilla y todos los tickets pasan a la siguiente temporada.",
+    "failureHelp": "Anuncia la cancelación en el chat. Si hay una semilla comprometida, se revela en el registro. Las reservas del monedero se devuelven automáticamente.",
     "failureNote": "Motivo (se guarda en la auditoría)",
     "cancelForFailure": "Cancelar el sorteo públicamente",
     "cancelledTitle": "Sorteo cancelado · {{drawId}}",
@@ -1138,13 +1139,17 @@
   "gw": {
     "control": {
       "title": "Control del sorteo",
-      "help": "La pausa bloquea el lanzamiento, no modifica el cierre publicado. Cancelar conserva los Tickets para la siguiente temporada.",
+      "help": "Pausar el lanzamiento mantiene abierta la inscripción hasta el cierre publicado. Puedes cancelar hasta que se guarde el resultado.",
       "paused": "Lanzamiento pausado. Las fechas publicadas siguen vigentes.",
       "pause": "Pausar lanzamiento",
       "resume": "Reanudar lanzamiento",
       "cancel": "Cancelar sorteo",
       "archive": "Eliminar sorteo cancelado",
-      "confirm": "{{action}} · Sorteo #{{id}} · {{mode}}\nMotivo: {{reason}}\nSe conservarán los registros de auditoría."
+      "confirm": "{{action}} · Sorteo #{{id}} · {{mode}}\nMotivo: {{reason}}\nSe conservarán los registros de auditoría.",
+      "wallet": "Al cancelar, cada participante recupera sus tickets reservados en el monedero. Los QP y las partidas en curso se mantienen.",
+      "fetching": "Esperando a drand. Todavía puedes cancelar el sorteo.",
+      "raceBusy": "Hay una carrera en curso. Podrás lanzar el sorteo cuando termine.",
+      "cancelled": "Sorteo cancelado. El historial conserva el registro de cancelación."
     },
     "tabs": {
       "giveaway": "Sorteo",
@@ -1200,13 +1205,14 @@
       "helpOpen": "Las participaciones se cierran solas el {{at}}. También puedes pulsar «Cerrar participaciones» a partir de esa hora.",
       "helpClosed": "Preparando el sorteo y publicando la lista…",
       "helpReady": "¡Todo listo! Pulsa «LANZAR SORTEO» cuando quieras empezar la carrera.",
-      "helpWaitLaunch": "Hora prevista del sorteo · {{at}}"
+      "helpWaitLaunch": "Hora prevista del sorteo · {{at}}",
+      "walletOpen": "Hasta el {{at}} · !{{reserve}} 1 reserva un ticket de tu monedero y !{{release}} 1 lo devuelve. Participar no consume QP."
     },
     "note": {
       "waiting_bot": "Esperando a 0zzy_bot: conéctalo en «Ajustes y Conexiones › Twitch» para publicar en el chat. Se reintenta solo.",
       "publish_failed": "Twitch no aceptó el mensaje del bot ({{detail}}). Se reintenta solo.",
-      "commitment_late": "El sorteo no se pudo registrar en el chat antes del cierre, así que no se puede hacer. Cancélalo con el botón que aparece en el panel; los tickets pasan al mes siguiente.",
-      "too_late": "La app estuvo cerrada demasiado tiempo y ya no se puede preparar a tiempo. Cancélalo con el botón que aparece en el panel; los tickets pasan al mes siguiente.",
+      "commitment_late": "El compromiso no se publicó a tiempo. Cancela el sorteo para recuperar los tickets.",
+      "too_late": "Se ha superado el plazo de preparación. Cancela el sorteo para recuperar los tickets.",
       "opening_missed": "La app estuvo cerrada durante la apertura y el cierre. Cancela este sorteo programado con el botón del panel y abre uno nuevo.",
       "error": "Error al preparar el sorteo ({{detail}}). Se reintenta solo."
     },
@@ -1548,9 +1554,8 @@
       "cancel": "Anular sorteo programado",
       "saved": "Sorteo reprogramado",
       "cancelled": "Sorteo programado anulado",
-      "confirmDates": "¿Reprogramar el sorteo #{{id}}? Si ya está abierto, se anula el compromiso, se conserva el historial y se crea otro sorteo con los tickets pendientes.\nApertura: {{opening}}\nCierre: {{cutoff}}\nSorteo: {{draw}}\nMotivo: {{reason}}",
-      "confirmCancel": "¿Anular el sorteo #{{id}}? Los tickets de un sorteo abierto se conservan para el siguiente. Motivo: {{reason}}",
-      "activeHelp": "Para aplazar un sorteo abierto se anula el compromiso anterior y se crea otro sorteo programado. Se conservan los tickets según las reglas del sorteo. Publica el registro de cancelación desde Historial. Zona horaria: {{tz}}.",
+      "confirmDates": "¿Reprogramar el sorteo #{{id}}? Si ya está abierto se cancela el actual. Con el monedero activo se devuelven las reservas y los espectadores deben inscribirse de nuevo.\nApertura · {{opening}}\nCierre · {{cutoff}}\nSorteo · {{draw}}\nMotivo · {{reason}}",
+      "activeHelp": "Al aplazar se cancela el sorteo actual y se crea otro. Con el monedero activo se devuelven las reservas y los espectadores deben apuntarse de nuevo. Publica el registro de cancelación desde Historial. Zona horaria · {{tz}}.",
       "cancelActive": "Anular sorteo y conservar tickets"
     },
     "launchCheck": {

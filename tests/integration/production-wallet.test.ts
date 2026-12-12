@@ -43,6 +43,7 @@ import {
 import { handleChatCommand } from '../../apps/desktop/src/main/chat.js';
 import {
   openSimpleGiveaway,
+  setGiveawayLaunchPaused,
   cancelOrPostponeActive,
 } from '../../apps/desktop/src/main/simple-giveaway.js';
 import { memoryDb, T0, JAN_OPEN, viewer, openDecemberSeason } from '../helpers/db.js';
@@ -302,6 +303,68 @@ describe('QR-065 explicit production cutover', () => {
     expect(() => manualWalletRedeem(db, { ...input, rate: input.rate + 1 }, T0 + 4)).toThrow();
     manualWalletRedeem(db, input, T0 + 5);
     expect(getWalletBalance(db, userId)).toBe(3);
+  });
+  it('accepts wallet tickets through the last millisecond even when earnings and launch are paused, never debiting QP', async () => {
+    const { db } = await memoryDb();
+    const userId = viewer(db, 1).id;
+    fund(db, userId);
+    await activateProductionWallet(db, directory(), ready(db).digest, () => T0 + 1);
+    recordWalletMovement(db, {
+      userId,
+      eventId: 'gift',
+      amount: 3,
+      source: 'admin_adjustment',
+      actor: 'owner',
+      at: T0 + 2,
+    });
+    const points = getQpBalance(db, userId);
+    const vault: SeedVault = {
+      seal: (s) => s.toString('hex'),
+      unseal: (x) => Buffer.from(x, 'hex'),
+    };
+    const opensAt = T0 + 20,
+      cutoffAt = T0 + 3600000;
+    const s = openSimpleGiveaway(
+      db,
+      vault,
+      {
+        name: 'Wallet',
+        prize: { name: 'Demo', description: '', value: '', instructions: '' },
+        opensAt,
+        cutoffAt,
+        drawAt: cutoffAt + 3600000,
+        template: {},
+        image: null,
+      },
+      opensAt,
+    );
+    const send = (text: string, at: number) =>
+      handleChatCommand(
+        db,
+        {
+          command: parseCommand(text)!,
+          messageId: String(at),
+          sentAt: at,
+          at,
+          chatter: { twitchUserId: '100001', login: 'pilot1', displayName: 'Pilot1' },
+        },
+        (key) => key,
+      );
+    expect(send('!participar 1', opensAt)).toBe('walletChat.reserve');
+    setEarningControl(db, 'tickets', false, 'test', opensAt + 1);
+    setGiveawayLaunchPaused(db, s.id, true, 'delay presentation', opensAt + 2);
+    expect(send('!reclamar 1', opensAt + 3)).toBe('walletChat.paused');
+    expect(send('!participar 3', opensAt + 4)).toBe('walletChat.refused');
+    expect(getWalletBalance(db, userId)).toBe(2);
+    expect(send('!participar 2', cutoffAt - 1)).toBe('walletChat.reserve');
+    expect(send('!retirar 1', cutoffAt)).toBe('walletChat.refused');
+    expect(getTicketBalance(db, userId, s.id).tickets).toBe(3);
+    expect(getWalletBalance(db, userId)).toBe(0);
+    expect(getQpBalance(db, userId)).toEqual(points);
+    seasonOps.cancel(db, vault, s.id, 'owner cancel', cutoffAt + 10);
+    expect(getWalletBalance(db, userId)).toBe(3);
+    expect(getQpBalance(db, userId)).toEqual(points);
+    expect(verifyAuditChain(db).ok).toBe(true);
   });
   it('uses the live cutover time, redeems combined QP, reserves by request and refunds cancellation', async () => {
     const { db } = await memoryDb();
