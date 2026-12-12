@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 Windows build #393
+
+- [CI #393](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49017572454) passed on d55bab1. Linux and Windows each passed 688 tests, with only the optional owner quiz bank check skipped. Startup, database creation, OBS coin and banner browser checks passed. The dependency audit reported no known vulnerabilities. Additional mocked React interactions in Spanish and English with host clocks in Tokyo and Los Angeles verified the Madrid overlap, explicit UTC, turn reset, note requirement, future rejection, inclusive turn start and claiming at confirmation.
+- Verified the [unsigned Windows ZIP](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49017572454/artifacts/16635436510) against SHA-256 `837eb615a5021306e1f671a604eb160e13ccb29373e30dbbdc579ee5f7a5a736` and both executables against the CI log and SHA256SUMS.txt. The extracted app.asar files are identical and include the prize, UTC, session and production gate controls. Read back the handoff, links and checksums in draft PR #76. Interactive Windows DEMO rehearsal remains pending. Official draws remain disabled.
+
 ## 2026-12-12 — ChatGPT — QR-065 draw review complete
 
 Local pnpm check passed 688 tests with one optional skip on 6944c99. The desktop build and main bundle check passed. [Handoff](docs/handoff/2026-12-12-chatgpt-QR-065-draw-trust.md) and [wallet rules](docs/giveaway-limitations.md) document the review under ADR-0018/0019. Technical approval and owner wallet acceptance do not enable official draws. Draft PR #76 remains unmerged. Windows CI for this change and a DEMO interaction on Windows are pending.
