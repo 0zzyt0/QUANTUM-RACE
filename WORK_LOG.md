@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 Windows verification
+
+- [CI #391](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49011299114) passed on 3868b2c for draft PR #76. Linux and Windows each passed 677 tests with one optional skip. The Linux startup, OBS Chromium checks, package import checks and dependency audit passed.
+- Downloaded the [unsigned Windows x64 archive](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49011299114/artifacts/16632761343) and verified ZIP SHA-256 `452451995d62662aa50ac5bebf3a3198ad88ffbe3dea29f8f3ba116a2c1f8ac1`. Setup and Portable matched the workflow and included checksums. Extracted app.asar files were byte-identical and contained schema 0025, migration rehearsal, v6 and activation controls. Published the evidence and operator guide in the draft PR.
+- Interactive Windows installation and local profile activation remain pending. No live balances changed. No protected branch, release or official draw authorization changed.
+
 ## 2026-12-12 — ChatGPT — QR-065 full verification and 100-viewer rehearsal
 
 - Local rerun passed on the application code in 3868b2c. Type checking and lint passed. Vitest passed 677 tests across 60 files with one optional skip. The production desktop build and runtime workspace import check passed. The Settings panel passed a mocked IPC interaction in Spanish and English.
