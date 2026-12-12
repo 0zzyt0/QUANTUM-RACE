@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 Twitch rehearsal CI #388 passed
+
+- [CI #388](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/48976072432) passed on 6c5e396. Linux and Windows each passed 657 tests across 59 files with one optional quiz bank test skipped. Linux startup, database migration, Chromium OBS rendering and the dependency audit passed.
+- Five processes opened the same synthetic SQLite database for gift delivery, redemption, reservation, pause and retry. A five-gift package paid 1,200 QP once. The viewer ended with 200 QP and one available ticket. Duplicate messages did not alter balances. The audit chain, QP reconciliation and SQLite quick checks passed.
+- Verified the [Windows x64 ZIP](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/48976072432/artifacts/16618021475) against the GitHub SHA-256 digest and the unsigned executables against the manifest and job output. Both app.asar files were byte-identical and included the Twitch rehearsal code and renderer controls. [Draft PR #76](https://github.com/0zzyt0/QUANTUM-RACE/pull/76) records the hashes. Interactive acceptance and live Twitch testing remain pending. DEMO only.
+
 ## 2026-12-12 — ChatGPT — QR-065 Twitch rehearsal handoff
 
 - Patch c31e405 passed local Linux pnpm check with 657 tests across 59 files, one optional skip. The desktop build and main/preload bundle inspection passed. A separate React/jsdom check with mocked IPC passed in ES and EN, including the duplicate-delivery control and DEMO-only visibility.
