@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 accounting handoff
+
+- Patch bf76928 passed the Linux desktop build and main/preload bundle inspection. Changed files passed Prettier. Recorded [review evidence and remaining checks](docs/handoff/2026-12-12-chatgpt-QR-065-wallet-review.md) for draft PR #76. Review status applies only to the scoped DEMO patch. Windows CI and interactive acceptance are pending.
+
 ## 2026-12-12 — ChatGPT — QR-065 wallet accounting regressions
 
 - Initial probes reproduced unintended QP spend in a paused giveaway, uncommitted opening via legacy controls, cancellation via quick rehearsal, blocked-viewer transaction failures and unsafe refund capacity. Reproduced on synthetic databases only.

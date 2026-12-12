@@ -5,13 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-11 by chatgpt (QR-065 wallet integration claim; other rows retain historical status)_
+_Last updated: 2026-12-12 by chatgpt (QR-065 wallet review, other rows retain historical status)_
 
 ## QR-065 wallet accounting review
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-12 08:46 Europe/Madrid
+Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 08:46 Europe/Madrid
 
-Branch `fix/chatgpt/QR-065-wallet-review` based on PR #76. Review wallet redemption, entry reservations, settlement, refunds and unified QP. Keep the wallet in DEMO.
+Independent local review covers the DEMO accounting patch bf76928 on `fix/chatgpt/QR-065-wallet-review` for draft PR #76. QR-065 remains in progress. Windows acceptance and production approval remain pending.
 
 ## QR-065 migration rehearsal
 

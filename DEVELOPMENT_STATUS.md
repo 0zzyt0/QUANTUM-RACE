@@ -1,10 +1,12 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-07 by claude (QR-012/013, review fixes for QR-036/038/041 on the QR-035 integration preview)_
+_Last updated: 2026-12-12 by chatgpt (QR-065 DEMO accounting review)_
 
-## 2026-12-12 — QR-065 local follow-up to draft PR #76
+## QR-065 — Draft PR #76
 
-The [legacy database rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-migration-isolation.md) found that wrong-mode opens could migrate a bound file. Local fix e51a19b passed cross-agent review, the Linux desktop build and pnpm check (626 passed, one skipped). Windows validation of the fix, full wallet review and owner acceptance remain pending. The earlier baseline follows.
+The [migration rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-migration-isolation.md) led to e51a19b. Linux and Windows CI #385 passed on 3e13d20. The [wallet review](docs/handoff/2026-12-12-chatgpt-QR-065-wallet-review.md) led to bf76928. Independent DEMO review, the Linux desktop build and local pnpm check passed with 644 tests and one optional skip. Check the draft PR for the latest Windows build. Interactive Windows acceptance and production approval remain pending.
+
+The earlier project baseline follows.
 
 ## Current phase
 
