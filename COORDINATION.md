@@ -5,13 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-12 by chatgpt (QR-065 production wallet review, other rows retain historical status)_
+_Last updated: 2026-12-12 by chatgpt (QR-065 wallet giveaway rehearsal, other rows retain historical status)_
 
 ## QR-065 Wallet giveaway readiness
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-12 20:03 Europe/Madrid
+Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 20:03 Europe/Madrid
 
-Branch `feature/chatgpt/QR-065-draw-readiness` for draft PR #76. Correct misleading launch readiness, bind actions to the selected profile and rehearse the version 6 draw through prize delivery. Official production authorization remains disabled.
+Independent static review covered the [launch readiness and prize rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-draw-readiness.md) in c11b395 for draft PR #76. Local checks passed 681 tests with one optional skip. Approval covers this technical scope only. Official production authorization remains disabled.
 
 ## QR-065 Production wallet transition
 

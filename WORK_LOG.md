@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 readiness validation
+
+- Local type checking, lint, 681 tests across 60 files (one optional skip), production desktop build and runtime import checks passed. The [handoff](docs/handoff/2026-12-12-chatgpt-QR-065-draw-readiness.md) documents the rehearsal and remaining limits. Draft PR #76 is the integration target. Windows packaging and verification pending.
+
 ## 2026-12-12 — ChatGPT — QR-065 launch checks and delivery rehearsal
 
 - Main-process readiness separates draw preparation from official authorization and checks chat evidence, channel, pause and timing. Profile and opening-time checks protect sensitive actions across native confirmation. Independent review identified the Tickets close path, which now uses the same commitment and cutoff checks for simplified giveaways. The official gate remains closed.

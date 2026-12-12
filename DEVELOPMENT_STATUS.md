@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-12 by chatgpt (QR-065 production wallet review)_
+_Last updated: 2026-12-12 by chatgpt (QR-065 wallet giveaway rehearsal)_
 
 ## QR-065 — Draft PR #76
 
@@ -15,6 +15,8 @@ CI #389 passed with 663 tests per platform and one optional skip. The subsequent
 The [owner confirmed](docs/handoff/2026-12-12-chatgpt-QR-065-sub-alert-rehearsal.md#owner-acceptance) real subscription delivery, alerts in OBS Studio and connection recovery. The [owner approved the permanent wallet](docs/handoff/2026-12-12-chatgpt-QR-065-wallet-review.md#owner-approval-and-production-readiness) on 2026-12-12. All 61 focused regression tests passed on the code from CI #390. That build retained the legacy production economy.
 
 The [production transition](docs/handoff/2026-12-12-chatgpt-QR-065-production-wallet.md) in bd241c8 and cadd337 passed independent static review. Schema 0025 keeps existing installations on the old economy until manual activation. The owner can preview outstanding tickets and confirm a verified backup, restore rehearsal and audited migration. New production giveaways then use version 6 reservations. Local Windows acceptance remains pending. Official production draws remain disabled.
+
+CI #391 passed on 3868b2c. Both Windows packages were verified. The [wallet giveaway rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-draw-readiness.md) in c11b395 corrects the launch status, protects the Tickets close action and aligns DEMO with the published 3/2/2-day prize windows. Independent static review and 681 local tests passed, with one optional skip. The production draw gate remains closed.
 
 The earlier project baseline follows.
 
