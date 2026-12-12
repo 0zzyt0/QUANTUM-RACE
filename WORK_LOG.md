@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — Owner and ChatGPT — QR-065 Twitch chat acceptance and recovery
+
+- Owner supplied a screenshot from the production profile showing both roles validated, Events and Chat connected and stream offline. Owner confirmed a public balance reply to `!qp` and successful command use by viewers. Build identity and the exact viewer commands were not established. No actual subscription or live reconnect was reported. ChatGPT did not send messages or receive credentials. The separate cloud socket check ended before welcome.
+- ChatGPT reproduced three incorrect stream states after simulated gaps. A fourth regression identified in independent review showed a failed stream receipt could be retried after reconnect and overwrite the current Helix state. All four failed before their fixes. The replay filter now distinguishes old stream retries from retryable subscription receipts. Strict Helix checks reject malformed or wrong-channel results.
+- All 50 focused tests passed across the EventSub SDK, feed and presence suites. React with mocked IPC passed in ES and EN for channel diagnostics, status changes, warning visibility, DEMO isolation and read-only calls. Independent static review cleared the scoped fixes. Full checks and Windows packaging pending for draft PR #76. The permanent wallet remains DEMO-only.
+
 ## 2026-12-12 — ChatGPT — QR-065 controlled Twitch check
 
 - Owner reports the channel and bot are connected on the Windows installation. Starting from 6c5e396, separate role authorization, read-only stream status, EventSub connectivity and actual delivery evidence. The cloud workspace has no connected copy of the owner's installed Twitch sessions. No credential sharing or production activation.

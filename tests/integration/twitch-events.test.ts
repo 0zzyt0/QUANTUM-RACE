@@ -238,6 +238,7 @@ describe('QR-036 TwitchEventFeed', () => {
     deliver();
     await tick();
     expect(feed.info().error).toBe('processing');
+    expect(feed.diagnostics()).toMatchObject({ subscriptions: 0, processingErrors: 1 });
     expect(userQp(db, '771')).toBeNull();
     expect(db.select().from(twitchEventReceipts).all()).toHaveLength(0);
     db.$client.exec('DROP TRIGGER fail_once');
@@ -248,6 +249,7 @@ describe('QR-036 TwitchEventFeed', () => {
     expect(userQp(db, '771')?.loyaltyQp).toBe(500);
     expect(db.select().from(twitchEventReceipts).all()).toHaveLength(1);
     expect(feed.stats()).toMatchObject({ processed: 1, duplicates: 1 });
+    expect(feed.diagnostics()).toMatchObject({ subscriptions: 1, processingErrors: 1 });
     feed.stop();
   });
 
@@ -385,6 +387,185 @@ describe('QR-036 review fixes (E1, E2, E5)', () => {
 });
 
 describe('QR-036 review fixes (E3, E4): feed fencing and recovery', () => {
+  function session(
+    live: () => Promise<boolean>,
+    apply: () => Promise<unknown> = async () => 'applied',
+  ) {
+    const tw = fakeTwitch();
+    let now = 0;
+    const feed = new TwitchEventFeed({
+      context: () => ({
+        clientId: 'abcdefghij1234567890',
+        channelId: '42',
+        userId: '42',
+        token: () => 't',
+      }),
+      production: () => true,
+      apply,
+      live,
+      now: () => now,
+      openSocket: tw.openSocket,
+      subscribe: async (_c, _s, plan) => `sub-${plan.type.replaceAll('.', '_')}`,
+    });
+    const settle = () => new Promise((r) => setTimeout(r, 0));
+    const connect = async () => {
+      feed.tick();
+      tw.welcome();
+      await settle();
+      feed.tick();
+      await settle();
+    };
+    const reconnect = async () => {
+      tw.drop();
+      now += 1_100;
+      await connect();
+    };
+    return { tw, feed, connect, settle, reconnect };
+  }
+
+  it('QR-065: refreshes the stream after a gap even after a previous stream notification', async () => {
+    const { tw, feed, connect, settle, reconnect } = session(async () => false);
+    await connect();
+    tw.notify('stream.online', { id: '9', started_at: new Date().toISOString() }, 'online');
+    await settle();
+    expect(feed.info().stream).toBe('online');
+    await reconnect();
+    expect(feed.info()).toMatchObject({ state: 'connected', stream: 'offline' });
+    feed.stop();
+  });
+
+  it('QR-065: ignores a Helix response left in flight across a gap', async () => {
+    let finish!: (live: boolean) => void;
+    let calls = 0;
+    const { feed, connect, reconnect, settle } = session(async () =>
+      ++calls === 1 ? new Promise<boolean>((resolve) => (finish = resolve)) : false,
+    );
+    await connect();
+    await reconnect();
+    expect(feed.info().stream).toBe('offline');
+    finish(true);
+    await settle();
+    expect(feed.info().stream).toBe('offline');
+    feed.stop();
+  });
+
+  it('QR-065: a late pre-gap stream receipt cannot replace the refreshed state', async () => {
+    let finish!: (outcome: string) => void;
+    const { tw, feed, connect, settle, reconnect } = session(
+      async () => false,
+      async () => new Promise<string>((resolve) => (finish = resolve)),
+    );
+    await connect();
+    tw.notify('stream.online', { id: '9', started_at: new Date().toISOString() }, 'late');
+    await reconnect();
+    finish('applied');
+    await settle();
+    expect(feed.info().stream).toBe('offline');
+    feed.stop();
+  });
+
+  it('QR-065: after a gap, allows failed subscription retries but rejects old stream retries', async () => {
+    let calls = 0;
+    const { tw, feed, connect, settle, reconnect } = session(
+      async () => false,
+      async () => {
+        if (++calls <= 2) throw new Error('transaction rolled back');
+        return 'applied';
+      },
+    );
+    await connect();
+    const sentAt = Date.now();
+    const deliver = () => {
+      tw.notify(
+        'stream.online',
+        { id: '9', started_at: new Date(sentAt).toISOString() },
+        'old-stream',
+        sentAt,
+      );
+      tw.notify(
+        'channel.subscribe',
+        { user_id: '567', user_login: 'viewer', user_name: 'Viewer', tier: '1000', is_gift: false },
+        'old-sub',
+        sentAt,
+      );
+    };
+    deliver();
+    await settle();
+    expect(feed.diagnostics()?.processingErrors).toBe(2);
+    await reconnect();
+    deliver();
+    await settle();
+    expect(feed.info().stream).toBe('offline');
+    expect(feed.diagnostics()?.subscriptions).toBe(1);
+    expect(calls).toBe(3);
+    feed.stop();
+  });
+
+  it('QR-065: a current stream event wins over the simultaneous Helix check', async () => {
+    let finish!: (live: boolean) => void;
+    const { tw, feed, connect, settle } = session(
+      async () => new Promise<boolean>((resolve) => (finish = resolve)),
+    );
+    await connect();
+    tw.notify('stream.online', { id: '9', started_at: new Date().toISOString() }, 'current');
+    await settle();
+    finish(false);
+    await settle();
+    expect(feed.info().stream).toBe('online');
+    feed.stop();
+  });
+
+  it('QR-065: counts recorded events once per scope without viewer data or extra actions', async () => {
+    const tw = fakeTwitch();
+    let scope = 'first';
+    let production = true;
+    let applied = 0;
+    const feed = new TwitchEventFeed({
+      context: () => ({
+        clientId: 'abcdefghij1234567890',
+        channelId: '42',
+        userId: '42',
+        token: () => 't',
+      }),
+      production: () => production,
+      scope: () => scope,
+      apply: async () => (++applied === 1 ? 'paused' : 'applied'),
+      openSocket: tw.openSocket,
+      subscribe: async (_c, _s, plan) => `sub-${plan.type.replaceAll('.', '_')}`,
+    });
+    feed.tick();
+    tw.welcome();
+    await new Promise((r) => setTimeout(r, 0));
+    const giver = { user_id: '456', user_login: 'giver', user_name: 'Giver', tier: '1000' };
+    for (let i = 0; i < 2; i++)
+      tw.notify('channel.subscription.gift', { ...giver, total: 5, is_anonymous: false }, 'gift1');
+    tw.notify('channel.subscribe', { ...giver, user_id: '567', is_gift: true }, 'sub1');
+    await new Promise((r) => setTimeout(r, 0));
+    tw.drop();
+    expect(feed.diagnostics()).toEqual({
+      subscriptions: 1,
+      giftBundles: 1,
+      paused: 1,
+      gaps: 1,
+      processingErrors: 0,
+      protocolErrors: 0,
+    });
+    scope = 'second';
+    expect(feed.diagnostics()).toBeUndefined();
+    expect(feed.info().state).toBe('off');
+    feed.tick();
+    expect(feed.diagnostics()).toMatchObject({
+      subscriptions: 0,
+      giftBundles: 0,
+      paused: 0,
+      gaps: 0,
+    });
+    production = false;
+    expect(feed.diagnostics()).toBeUndefined();
+    expect(applied).toBe(2);
+    feed.stop();
+  });
+
   it('a notice of a torn-down connection is stale; initial stream state comes from Helix', async () => {
     const tw = fakeTwitch();
     let production = true;

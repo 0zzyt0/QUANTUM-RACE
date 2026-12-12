@@ -195,7 +195,7 @@ export class EventSubConnection {
         return;
       }
       this.frames++;
-      const frame = this.inbox.receive(raw, slot.sessionId, bufferedAt);
+      const frame = this.inbox.receive(raw, slot.sessionId, bufferedAt, this.gaps);
       if (slot.sessionId === null && frame.kind !== 'welcome') {
         throw new Error('welcome required');
       }

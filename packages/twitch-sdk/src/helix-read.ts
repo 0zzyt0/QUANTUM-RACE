@@ -73,9 +73,19 @@ export async function getStreamLive(
     signal,
   );
   if (!Array.isArray(body.data)) throw new HelixReadError(0);
-  return body.data.some(
-    (s) => !!s && typeof s === 'object' && (s as Record<string, unknown>).type === 'live',
-  );
+  if (body.data.length === 0) return false;
+  const stream: unknown = body.data[0];
+  if (
+    body.data.length !== 1 ||
+    !stream ||
+    typeof stream !== 'object' ||
+    !('type' in stream) ||
+    stream.type !== 'live' ||
+    !('user_id' in stream) ||
+    stream.user_id !== userId
+  )
+    throw new HelixReadError(0);
+  return true;
 }
 
 /**

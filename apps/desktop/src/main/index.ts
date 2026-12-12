@@ -187,6 +187,7 @@ function scopeOf(role: 'broadcaster' | 'bot'): string | null {
 }
 
 const twitchFeed = new TwitchEventFeed({
+  scope: () => scopeOf('broadcaster'),
   context: () => twitch.eventsContext('broadcaster'),
   production: () => current?.environment === 'production',
   apply: (notice, stillCurrent, receivedAt) => {
@@ -225,6 +226,7 @@ const chatBot = new ChatBot({
   },
 });
 const botFeed = new TwitchEventFeed({
+  scope: () => scopeOf('bot'),
   role: 'bot',
   context: () => twitch.eventsContext('bot'),
   production: () => current?.environment === 'production',
@@ -248,6 +250,7 @@ const presence = new PresenceTracker({
 });
 twitch.attachEvents(() => ({
   ...twitchFeed.info(),
+  eventDiagnostics: twitchFeed.diagnostics(),
   chat: botFeed.info().state,
   chatDiagnostics: { ...botFeed.stats(), ...chatBot.stats, feedError: botFeed.info().error },
   presence: presence.info(),

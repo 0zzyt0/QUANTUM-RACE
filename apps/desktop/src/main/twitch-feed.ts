@@ -24,6 +24,8 @@ export interface FeedDeps {
   role?: 'broadcaster' | 'bot';
   /** Context for that role, or null when the account is not connected. */
   context: () => FeedContext | null;
+  /** Includes database and sign-in generations when supplied by the desktop. */
+  scope?: () => string | null;
   /** True only while the REAL (production) database is open. */
   production: () => boolean;
   /**
@@ -72,6 +74,11 @@ export class TwitchEventFeed {
   private lastStreamAt = -Infinity;
   private authFailedAt: number | null = null;
   private seeded = false;
+  private streamGap = 0;
+  private subscriptions = 0;
+  private giftBundles = 0;
+  private paused = 0;
+  private processingErrors = 0;
 
   constructor(private readonly deps: FeedDeps) {}
 
@@ -92,30 +99,51 @@ export class TwitchEventFeed {
     this.conn?.stop();
     this.conn = null;
     this.key = key;
+    this.streamGap = 0;
+    this.processed = 0;
+    this.subscriptions = 0;
+    this.giftBundles = 0;
+    this.paused = 0;
+    this.processingErrors = 0;
+    this.error = null;
+    this.authFailedAt = null;
     this.stream = 'unknown';
     this.lastStreamAt = -Infinity;
     this.seeded = false;
   }
 
+  private scope(ctx: FeedContext | null): string | null {
+    if (!ctx) return null;
+    return this.deps.scope ? this.deps.scope() : `${ctx.clientId}:${ctx.channelId}:${ctx.userId}`;
+  }
+
+  private active(): boolean {
+    return !!this.conn && this.deps.production() && this.scope(this.deps.context()) === this.key;
+  }
+
   /** Called every second: follows account/mode changes and drives timeouts. */
   tick(): void {
     const ctx = this.deps.production() ? this.deps.context() : null;
-    const want = ctx ? `${ctx.clientId}:${ctx.channelId}:${ctx.userId}` : null;
+    const want = this.scope(ctx);
     if (want !== this.key) {
       this.teardown(want);
-      this.error = null;
-      if (ctx) this.build(ctx);
+      if (ctx && want) this.build(ctx);
     }
     const conn = this.conn;
     if (!conn || !ctx) return;
     conn.tick();
-    const state = conn.view().state;
-    if (state !== 'online') {
-      this.stream = 'unknown'; // events may have been missed
+    const { state, gaps } = conn.view();
+    // A directed transfer keeps the old subscription live. Only a real gap
+    // invalidates the previous stream events and pending Helix lookup.
+    if (gaps !== this.streamGap) {
+      this.streamGap = gaps;
+      this.stream = 'unknown';
+      this.lastStreamAt = -Infinity;
       this.seeded = false;
-    } else if (!this.seeded) {
+    }
+    if (state === 'online' && !this.seeded) {
       this.seeded = true;
-      void this.seed(ctx, this.generation);
+      void this.seed(ctx, this.generation, gaps);
     }
     if (state === 'authorization_required') {
       this.error = 'authorization';
@@ -135,12 +163,16 @@ export class TwitchEventFeed {
   }
 
   /** Initial stream state from Helix when the feed comes online (broadcaster only). */
-  private async seed(ctx: FeedContext, generation: number): Promise<void> {
+  private async seed(ctx: FeedContext, generation: number, gaps: number): Promise<void> {
     if ((this.deps.role ?? 'broadcaster') !== 'broadcaster' || !this.deps.live) return;
     try {
       const live = await this.deps.live(ctx);
       // Only if no event arrived meanwhile and the connection is the same.
-      if (generation === this.generation && this.lastStreamAt === -Infinity) {
+      if (
+        generation === this.generation &&
+        this.conn?.view().gaps === gaps &&
+        this.lastStreamAt === -Infinity
+      ) {
         this.stream = live ? 'online' : 'offline';
       }
     } catch {
@@ -168,7 +200,9 @@ export class TwitchEventFeed {
 
   private onNotice(n: TwitchNotice & { receivedAt: number }, inbox: EventSubInbox): void {
     const generation = this.generation;
-    const stillCurrent = () => generation === this.generation;
+    const gaps = this.conn?.view().gaps;
+    if (!this.active()) return;
+    const stillCurrent = () => generation === this.generation && this.active();
     void this.deps
       .apply(
         { messageId: n.messageId, sentAt: n.sentAt, event: n.event },
@@ -180,10 +214,22 @@ export class TwitchEventFeed {
         if (outcome === 'applied' || outcome === 'paused' || outcome === 'ignored') {
           this.processed++;
         }
+        // Count committed receipts, not deliveries or QP payouts. Gift
+        // recipients have separate channel.subscribe notices.
+        if (outcome === 'applied' || outcome === 'paused') {
+          if (
+            n.event.type === 'channel.subscribe' ||
+            n.event.type === 'channel.subscription.message'
+          )
+            this.subscriptions++;
+          if (n.event.type === 'channel.subscription.gift') this.giftBundles++;
+          if (outcome === 'paused') this.paused++;
+        }
         // Stream state follows EVENT time, and only once the event was accepted (E2/E4).
         if (
           (n.event.type === 'stream.online' || n.event.type === 'stream.offline') &&
           (outcome === 'applied' || outcome === undefined) &&
+          gaps === this.conn?.view().gaps &&
           n.sentAt >= this.lastStreamAt
         ) {
           this.lastStreamAt = n.sentAt;
@@ -195,11 +241,13 @@ export class TwitchEventFeed {
         // Only broadcaster events have the atomic receipt/effect contract.
         // Leave chat cooldowns and delivery alone. Never request a replay.
         if (this.deps.role !== 'bot') inbox.allowRedelivery(n);
+        this.processingErrors++;
         this.error = 'processing';
       });
   }
 
   info(): Omit<TwitchEventsDto, 'chat' | 'presence'> {
+    if (!this.active()) return { state: 'off', stream: 'unknown', error: null };
     const v = this.conn?.view();
     const state: TwitchEventsDto['state'] = !v
       ? 'off'
@@ -213,6 +261,20 @@ export class TwitchEventFeed {
               ? 'off'
               : 'reconnecting';
     return { state, stream: state === 'connected' ? this.stream : 'unknown', error: this.error };
+  }
+
+  /** Read-only, aggregate evidence for the current broadcaster session. */
+  diagnostics(): TwitchEventsDto['eventDiagnostics'] {
+    if (!this.conn || this.deps.role === 'bot' || !this.active()) return undefined;
+    const { gaps, protocolErrors } = this.conn.view();
+    return {
+      subscriptions: this.subscriptions,
+      giftBundles: this.giftBundles,
+      paused: this.paused,
+      gaps,
+      protocolErrors,
+      processingErrors: this.processingErrors,
+    };
   }
 
   /** Diagnostics for tests and logs (no identifiers). */

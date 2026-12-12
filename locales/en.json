@@ -958,6 +958,18 @@
       "disconnect": "Disconnect {{role}} and revoke access?",
       "reset": "Clear Twitch configuration, credentials and both permanent account bindings? Only do this if you intend to authorize the accounts from scratch. If revocation fails, also remove access in Twitch."
     },
+    "eventDiagnostics": {
+      "title": "Channel diagnostics",
+      "demo": "Live events and Twitch chat are disabled in DEMO.",
+      "subscriptions": "New subscriptions and shared resubs",
+      "giftBundles": "Gift bundles",
+      "paused": "Events with QP paused",
+      "gaps": "Event connection gaps",
+      "protocolErrors": "Protocol errors",
+      "processingErrors": "Processing errors",
+      "help": "Counts recorded events in this session. New subscriptions include gift recipients. Each bundle counts once regardless of size. These figures do not measure QP awards.",
+      "gapWarning": "Events may be missed during a gap. Reconnecting checks the live status. Missed events are not recovered automatically."
+    },
     "chatDiagnostics": {
       "title": "Bot chat diagnostics",
       "received": "Messages received",
@@ -967,7 +979,7 @@
       "processingErrors": "Processing errors",
       "lastSend": "Last send outcome",
       "feedError": "Feed/processing error",
-      "help": "Send !qp from an account other than the bot in PRODUCTION. Observe which counters change. No messages or credentials are stored.",
+      "help": "You can check your balance with the command configured under Commands. The bot replies publicly. These counters contain no chat text.",
       "frames": "WebSocket frames",
       "notifications": "Accepted notifications",
       "ignored": "Ignored frames",

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Panel } from '../components/Panel';
+import { useUi } from '../lib/store';
 import { useAction, useApi } from '../lib/useApi';
 import type { TwitchInfoDto, TwitchRoleDto } from '../../../shared/ipc';
 
@@ -9,6 +10,7 @@ type Role = 'broadcaster' | 'bot';
 export function Twitch() {
   const { t } = useTranslation();
   const act = useAction();
+  const demo = useUi((state) => state.mode === 'demo');
   const { data: info, error, reload } = useApi<TwitchInfoDto>('twitch.info', {}, { pollMs: 2000 });
   const [clientId, setClientId] = useState('');
   const [botLogin, setBotLogin] = useState('');
@@ -116,6 +118,8 @@ export function Twitch() {
   if (error) return <p role="alert">{t('twitch.failure.storage')}</p>;
   if (!info) return <p>{t('app.loading')}</p>;
 
+  const { events } = info;
+  const counters = events.eventDiagnostics;
   return (
     <div className="flex flex-col gap-5">
       <header>
@@ -172,7 +176,57 @@ export function Twitch() {
         {rolePanel('broadcaster', info.broadcaster, info.channel)}
         {rolePanel('bot', info.bot, info.config?.botLogin ?? '—')}
       </div>
-      {info.events.chatDiagnostics && (
+      <Panel title={t('twitch.eventDiagnostics.title')}>
+        {demo ? (
+          <p className="text-[13px] text-ink-dim">{t('twitch.eventDiagnostics.demo')}</p>
+        ) : (
+          <>
+            <div className="flex flex-wrap gap-x-6 gap-y-2 text-[13px]">
+              <span className={events.state === 'connected' ? 'text-ok' : 'text-warn'}>
+                {t(`status.twitch.events.${events.state}`)}
+              </span>
+              <span className={events.chat === 'connected' ? 'text-ok' : 'text-warn'}>
+                {t(`status.twitch.chat.${events.chat}`)}
+              </span>
+              <span>{t(`status.twitch.stream.${events.stream}`)}</span>
+            </div>
+            {counters && (
+              <>
+                <dl className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3">
+                  {(
+                    [
+                      'subscriptions',
+                      'giftBundles',
+                      'paused',
+                      'gaps',
+                      'protocolErrors',
+                      'processingErrors',
+                    ] as const
+                  ).map((key) => (
+                    <div className="rounded-lg border border-cyan/20 p-3" key={key}>
+                      <dt className="text-[12px] text-ink-dim">
+                        {t(`twitch.eventDiagnostics.${key}`)}
+                      </dt>
+                      <dd
+                        className={`qr-num text-lg ${counters[key] && key !== 'subscriptions' && key !== 'giftBundles' ? 'text-warn' : 'text-cyan'}`}
+                      >
+                        {counters[key]}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mt-3 text-[12px] text-ink-dim">{t('twitch.eventDiagnostics.help')}</p>
+                {counters.gaps > 0 && (
+                  <p className="mt-2 text-[12px] text-warn">
+                    {t('twitch.eventDiagnostics.gapWarning')}
+                  </p>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </Panel>
+      {!demo && info.events.chatDiagnostics && (
         <Panel title={t('twitch.chatDiagnostics.title')}>
           <div className="grid gap-2 text-[13px]">
             {(

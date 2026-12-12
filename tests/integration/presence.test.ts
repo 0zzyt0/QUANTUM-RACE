@@ -289,10 +289,21 @@ describe('QR-013 Helix reads', () => {
     expect(list.map((x) => x.userId)).toEqual(['1', '2']);
     expect(urls[1]).toContain('after=c1');
     const live = (async () =>
-      new Response(JSON.stringify({ data: [{ type: 'live' }] }), {
+      new Response(JSON.stringify({ data: [{ type: 'live', user_id: '42' }] }), {
         status: 200,
       })) as unknown as typeof fetch;
     expect(await getStreamLive('abcdefghij1234567890', 't', '42', live)).toBe(true);
+    for (const data of [
+      [null],
+      [{}],
+      [{ type: 'live', user_id: '77' }],
+      [{ type: 'offline', user_id: '42' }],
+    ]) {
+      const malformed = async () => Response.json({ data });
+      await expect(getStreamLive('abcdefghij1234567890', 't', '42', malformed)).rejects.toThrow(
+        'Helix read failed',
+      );
+    }
     const off = (async () =>
       new Response(JSON.stringify({ data: [] }), { status: 200 })) as unknown as typeof fetch;
     expect(await getStreamLive('abcdefghij1234567890', 't', '42', off)).toBe(false);

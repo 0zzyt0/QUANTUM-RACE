@@ -89,6 +89,17 @@ export interface TwitchEventsDto {
   error: string | null;
   /** Bot chat connection (QR-012): commands and votes. */
   chat: 'off' | 'connecting' | 'connected' | 'reconnecting' | 'error';
+  /** Broadcaster receipts for this connection, including paused rewards. */
+  eventDiagnostics?:
+    | {
+        subscriptions: number;
+        giftBundles: number;
+        paused: number;
+        gaps: number;
+        protocolErrors: number;
+        processingErrors: number;
+      }
+    | undefined;
   /** Session-only counters; no chat text, user IDs or secrets. */
   chatDiagnostics?: {
     received: number;

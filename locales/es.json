@@ -958,6 +958,18 @@
       "disconnect": "¿Desconectar {{role}} y revocar su acceso?",
       "reset": "¿Borrar la configuración, las credenciales y la vinculación permanente de ambas cuentas Twitch? Solo hazlo si deseas autorizar las cuentas desde cero. Si la revocación falla, elimina también el acceso en Twitch."
     },
+    "eventDiagnostics": {
+      "title": "Diagnóstico del canal",
+      "demo": "En DEMO, los eventos reales y el chat de Twitch están desactivados.",
+      "subscriptions": "Altas y renovaciones compartidas",
+      "giftBundles": "Paquetes de regalo",
+      "paused": "Eventos con QP en pausa",
+      "gaps": "Interrupciones de eventos",
+      "protocolErrors": "Errores de protocolo",
+      "processingErrors": "Errores de procesamiento",
+      "help": "Esta sesión cuenta eventos registrados. Las altas incluyen a quienes reciben regalos. Cada paquete cuenta una vez, sea cual sea su tamaño. Estos datos no indican cuántos QP se han concedido.",
+      "gapWarning": "Durante un corte pueden faltar eventos. Al reconectar se comprueba el estado del directo. Los eventos perdidos no se recuperan automáticamente."
+    },
     "chatDiagnostics": {
       "title": "Diagnóstico del chat BOT",
       "received": "Mensajes recibidos",
@@ -967,7 +979,7 @@
       "processingErrors": "Errores de procesamiento",
       "lastSend": "Último resultado de envío",
       "feedError": "Error de conexión/procesamiento",
-      "help": "Escribe !qp desde una cuenta distinta del BOT en PRODUCCIÓN. Comprueba qué contadores cambian. No se guardan mensajes ni credenciales.",
+      "help": "Puedes consultar el saldo con el comando configurado en Comandos. El bot responde en público. Estos contadores no incluyen el texto del chat.",
       "frames": "Tramas WebSocket",
       "notifications": "Notificaciones aceptadas",
       "ignored": "Tramas ignoradas",

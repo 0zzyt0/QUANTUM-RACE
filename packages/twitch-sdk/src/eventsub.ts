@@ -268,7 +268,10 @@ function notification(type: EventType, event: Record<string, unknown>): Notifica
  */
 export class EventSubInbox {
   private readonly registered = new Map<string, Registered>();
-  private readonly seen = new Map<string, { sentAt: number; receivedAt: number; retry?: string }>();
+  private readonly seen = new Map<
+    string,
+    { sentAt: number; receivedAt: number; firstGap: number; retry?: string }
+  >();
 
   constructor(private readonly now: () => number = Date.now) {}
 
@@ -327,7 +330,7 @@ export class EventSubInbox {
     return this.now();
   }
 
-  receive(raw: string, sessionId: string | null, bufferedAt?: number): Frame {
+  receive(raw: string, sessionId: string | null, bufferedAt?: number, gaps = 0): Frame {
     if (Buffer.byteLength(raw, 'utf8') > LIMIT_BYTES) throw new Error('frame too large');
     const root = object(JSON.parse(raw));
     const meta = object(root.metadata);
@@ -424,11 +427,18 @@ export class EventSubInbox {
     if (prior) {
       if (!prior.retry || prior.sentAt !== sentAt || prior.retry !== JSON.stringify(normalized))
         return { kind: 'duplicate' };
+      // The next Helix snapshot supersedes failed stream transitions from a
+      // previous connection. Subscription receipts remain safe to retry.
+      if (
+        prior.firstGap !== gaps &&
+        (normalized.type === 'stream.online' || normalized.type === 'stream.offline')
+      )
+        return { kind: 'duplicate' };
       delete prior.retry;
     } else {
       // Never evict unexpired IDs to accept a replay. Pause and reconcile instead.
       if (this.seen.size >= SEEN_LIMIT) throw new Error('replay cache capacity');
-      this.seen.set(messageId, { sentAt, receivedAt });
+      this.seen.set(messageId, { sentAt, receivedAt, firstGap: gaps });
     }
     return {
       kind: 'notification',
