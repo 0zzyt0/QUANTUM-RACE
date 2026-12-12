@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 verified giveaway build #392
+
+- [CI #392](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49014507892) passed on 6134b15 for draft PR #76. Linux and Windows each passed 681 tests with one optional skip. The Linux smoke tests verified startup, database creation and the OBS coin and giveaway banner. Dependency audit reported no known vulnerabilities.
+- Verified the [unsigned Windows archive](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49014507892/artifacts/16633799879) against SHA-256 `a2d481b7177d9cbdc815eca7a95b3217d54c72581a5218ff0fbc3746dd2e2427` and both executables against the CI job and SHA256SUMS.txt. The app.asar files were byte-identical and included the profile checks and official launch refusal. Confirmed the PR links and checksum table. Interactive Windows acceptance, wallet activation and official authorization remain pending.
+
 ## 2026-12-12 — ChatGPT — QR-065 readiness validation
 
 - Local type checking, lint, 681 tests across 60 files (one optional skip), production desktop build and runtime import checks passed. The [handoff](docs/handoff/2026-12-12-chatgpt-QR-065-draw-readiness.md) documents the rehearsal and remaining limits. Draft PR #76 is the integration target. Windows packaging and verification pending.
