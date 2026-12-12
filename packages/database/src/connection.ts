@@ -135,6 +135,26 @@ function pendingMigrations(client: Database.Database): typeof MIGRATIONS {
   return MIGRATIONS.filter((m) => !applied.has(m.id));
 }
 
+/** Returns false for a file that has not been bound yet. */
+function checkEnvironmentBinding(client: Database.Database, expected: DataEnvironment): boolean {
+  const row = client
+    .prepare('SELECT value_json FROM application_settings WHERE key = ?')
+    .get(ENV_KEY) as { value_json: string } | undefined;
+  if (!row) return false;
+  // Use the same canonical encodings as the SQLite guard and stored-value checks.
+  if (row.value_json !== '"demo"' && row.value_json !== '"production"') {
+    throw new DomainError('INTEGRITY_ERROR', 'invalid database environment');
+  }
+  const stored = row.value_json === '"demo"' ? 'demo' : 'production';
+  if (stored !== expected) {
+    throw new DomainError(
+      stored === 'demo' ? 'DEMO_ONLY' : 'PRODUCTION_ONLY',
+      `Database file belongs to the "${stored}" environment, refused to open as "${expected}"`,
+    );
+  }
+  return true;
+}
+
 export async function openDatabase(opts: OpenDatabaseOptions): Promise<OpenedDatabase> {
   const now = opts.now ?? Date.now;
   const inMemory = opts.filename === ':memory:';
@@ -143,6 +163,15 @@ export async function openDatabase(opts: OpenDatabaseOptions): Promise<OpenedDat
 
   const client = new Database(opts.filename);
   try {
+    // WAL, automatic backups and migrations can all persist changes before open returns.
+    if (
+      existed &&
+      client
+        .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='application_settings'")
+        .get()
+    ) {
+      checkEnvironmentBinding(client, opts.environment);
+    }
     applyPragmas(client, inMemory);
     if (existed) assertIntegrity(client);
 
@@ -165,22 +194,11 @@ export async function openDatabase(opts: OpenDatabaseOptions): Promise<OpenedDat
       })();
     }
 
-    // Environment guard: bind the file to production or demo on first open.
-    const row = client
-      .prepare('SELECT value_json FROM application_settings WHERE key = ?')
-      .get(ENV_KEY) as { value_json: string } | undefined;
-    if (!row) {
+    // Bind new files and recheck the environment after any asynchronous backup.
+    if (!checkEnvironmentBinding(client, opts.environment)) {
       client
         .prepare('INSERT INTO application_settings (key, value_json, updated_at) VALUES (?, ?, ?)')
         .run(ENV_KEY, JSON.stringify(opts.environment), now());
-    } else {
-      const stored = JSON.parse(row.value_json) as DataEnvironment;
-      if (stored !== opts.environment) {
-        throw new DomainError(
-          stored === 'demo' ? 'DEMO_ONLY' : 'PRODUCTION_ONLY',
-          `Database file belongs to the "${stored}" environment, refused to open as "${opts.environment}"`,
-        );
-      }
     }
 
     assertStoredValues(client);

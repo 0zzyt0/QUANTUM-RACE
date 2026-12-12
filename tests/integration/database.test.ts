@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import {
+  MIGRATIONS,
   openDatabase,
   writeAudit,
   verifyAuditChain,
@@ -76,6 +77,87 @@ describe('database lifecycle', () => {
       /production/,
     );
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  it.each(['production', 'demo'] as const)(
+    'refuses a legacy %s file in the other mode before WAL, backup or wallet migrations',
+    async (environment) => {
+      const dir = tmp();
+      const filename = join(dir, 'legacy.sqlite');
+      const other = environment === 'demo' ? 'production' : 'demo';
+      try {
+        const legacy = new Database(filename);
+        const prior = MIGRATIONS.filter((m) => m.id < '0022');
+        try {
+          legacy.pragma('journal_mode = DELETE');
+          legacy.exec(
+            'CREATE TABLE database_migrations (id TEXT PRIMARY KEY NOT NULL, applied_at INTEGER NOT NULL)',
+          );
+          for (const migration of prior) {
+            legacy.exec(migration.sql);
+            legacy.prepare('INSERT INTO database_migrations VALUES (?, ?)').run(migration.id, T0);
+          }
+          legacy
+            .prepare(
+              "INSERT INTO application_settings (key, value_json, updated_at) VALUES ('environment', ?, ?)",
+            )
+            .run(JSON.stringify(environment), T0);
+        } finally {
+          legacy.close();
+        }
+
+        await expect(openDatabase({ filename, environment: other })).rejects.toMatchObject({
+          code: environment === 'demo' ? 'DEMO_ONLY' : 'PRODUCTION_ONLY',
+        });
+        expect(existsSync(join(dir, 'backups'))).toBe(false);
+        const unchanged = new Database(filename, { readonly: true });
+        try {
+          expect(unchanged.pragma('journal_mode', { simple: true })).toBe('delete');
+          expect(unchanged.prepare('SELECT COUNT(*) FROM database_migrations').pluck().get()).toBe(
+            prior.length,
+          );
+          expect(
+            unchanged
+              .prepare("SELECT 1 FROM sqlite_master WHERE name='ticket_wallet_transactions'")
+              .get(),
+          ).toBeUndefined();
+        } finally {
+          unchanged.close();
+        }
+
+        const upgraded = await openDatabase({ filename, environment });
+        try {
+          expect(upgraded.appliedMigrations).toContain('0022_ticket_wallet');
+          expect(upgraded.backupPath).not.toBeNull();
+        } finally {
+          upgraded.close();
+        }
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it('reports an invalid environment binding before migrating a damaged file', async () => {
+    const dir = tmp();
+    const filename = join(dir, 'damaged.sqlite');
+    try {
+      const raw = new Database(filename);
+      try {
+        raw.exec(
+          'CREATE TABLE application_settings (key TEXT PRIMARY KEY, value_json TEXT NOT NULL)',
+        );
+        raw.exec("INSERT INTO application_settings VALUES ('environment', 'broken')");
+      } finally {
+        raw.close();
+      }
+      await expect(openDatabase({ filename, environment: 'demo' })).rejects.toMatchObject({
+        code: 'INTEGRITY_ERROR',
+      });
+      expect(existsSync(join(dir, 'backups'))).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('the simulator refuses to touch a production database', async () => {

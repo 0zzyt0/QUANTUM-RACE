@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 pre-migration isolation
+
+- Both new wrong-mode tests reproduced the failure on the old loader. The loader now checks existing environment bindings before changing journal mode, creating backups or applying migrations. First-open binding and the post-migration check remain in place.
+- Local cross-agent review identified no blocker for this fix. Addressed the malformed JSON observation with a canonical stored-value check and regression test. Review scope excludes the rest of PR #76.
+- Database suite passed 13/13. All six synthetic on-disk scenarios passed, including an unchanged count of 22 migrations on wrong-mode rejection. Desktop build and main/preload bundle check passed on Linux.
+- The initial full run overlapped implementation and the desktop build. It reported three new database failures and a leaderboard timeout. Clean rerun pending. No installer or production changes.
+
 ## 2026-12-12 — ChatGPT — QR-065 migration rehearsal
 
 - Local rehearsal from 8e168d3 to f82370d with synthetic on-disk files. Open, cancelled and carried balances recovered exactly 7 and 13 tickets after restart. Checked backup restore, audit chain, unchanged historical balances, inconsistent balance rollback and production wallet refusal.
