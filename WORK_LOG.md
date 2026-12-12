@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 controlled wallet transition
+
+- Following owner approval and instruction to proceed, implement the guarded production transition on the application code from a42df79. Keep legacy behavior before activation, protect existing seasons, verify a local backup and use isolated tests. No access to the installed Windows database from this workspace.
+
 ## 2026-12-12 — Owner — QR-065 permanent wallet approved
 
 - Owner approved the permanent wallet following the Twitch and OBS acceptance. The approval is recorded for the rollout. No particular Windows build, manual test sequence or migration date was specified.

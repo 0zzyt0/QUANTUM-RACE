@@ -7,6 +7,12 @@ Agents: `claude`, `chatgpt`, `owner`
 
 _Last updated: 2026-12-12 by chatgpt (QR-065 owner wallet approval, other rows retain historical status)_
 
+## QR-065 Production wallet transition
+
+Status: CLAIMED · Claimed-by: chatgpt · 2026-12-12 19:14 Europe/Madrid
+
+Branch `feature/chatgpt/QR-065-production-wallet` for draft PR #76. Implement local verification, backup and controlled transition, with independent review before use.
+
 ## QR-065 Subscription-to-overlay rehearsal
 
 Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 18:12 Europe/Madrid
