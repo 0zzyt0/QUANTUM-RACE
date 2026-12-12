@@ -1,5 +1,6 @@
 import {
   buildAliasIndex,
+  DEMO_CHAT_COMMANDS,
   parseCommand,
   DEFAULT_ALIASES,
   validateCommandAliases,
@@ -188,10 +189,10 @@ function scopeOf(role: 'broadcaster' | 'bot'): string | null {
 const twitchFeed = new TwitchEventFeed({
   context: () => twitch.eventsContext('broadcaster'),
   production: () => current?.environment === 'production',
-  apply: (notice, stillCurrent) => {
+  apply: (notice, stillCurrent, receivedAt) => {
     const ok = fence('broadcaster', stillCurrent);
     return queue.run(() =>
-      ok() ? processTwitchNotice(db(), notice, Date.now()) : ('not_production' as const),
+      ok() ? processTwitchNotice(db(), notice, receivedAt) : ('not_production' as const),
     );
   },
   live: (c) => getStreamLive(c.clientId, c.token(), c.channelId),
@@ -1377,10 +1378,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
       );
     if (!viewer) throw new DomainError('CONFLICT', 'viewer changed');
     const command = parseCommand(p.message, buildAliasIndex(commandAliases()));
-    if (
-      !command ||
-      !['qp', 'tickets', 'redeem', 'reserve', 'release', 'raceJoin'].includes(command.command)
-    ) {
+    if (!command || !DEMO_CHAT_COMMANDS.some((c) => c === command.command)) {
       return { reply: tr('walletChat.unsupported') };
     }
     const at = Date.now();

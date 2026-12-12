@@ -1,5 +1,7 @@
 {
   "walletChat": {
+    "help": "Comandos de prueba disponibles · {{aliases}}",
+    "paused": "{{who}} el estado de participación cambió. Comprueba tus tickets y envía un nuevo comando cuando esté activa.",
     "simulator": "Simulador de chat Twitch",
     "simulatorHelp": "Prueba comandos con espectadores DEMO. Los movimientos afectan exclusivamente a la base de datos de pruebas.",
     "selectViewer": "Seleccionar espectador",
@@ -1650,8 +1652,14 @@
     "addPack": "Añadir paquete",
     "removePack": "Quitar paquete",
     "packNote": "Un regalo de N subs usa el paquete más grande que no pase de N (p. ej. 7 subs → paquete x5). Los regalos anónimos no dan QP a nadie, y quien recibe una sub regalada no recibe bonus.",
+    "unifiedRulesNote": "Con los QP permanentes, las recompensas por suscripciones y regalos se pueden canjear por tickets. Cada espectador decide cuántos reservar en el sorteo.",
+    "simViewer": "Suscriptor o autor del regalo",
+    "newViewer": "Crear un espectador de prueba",
+    "viewerChanged": "Espectador no disponible. Elige otro.",
+    "redeliver": "Repetir la entrega del mismo evento para comprobar duplicados",
+    "replayed": "+{{qp}} QP de lealtad. Se descartó la entrega duplicada.",
     "simTitle": "Simulador (DEMO)",
-    "simHint": "Prueba las recompensas sin Twitch, solo en la base de datos DEMO.",
+    "simHint": "Elige el mismo espectador en Comandos para consultar sus QP y canjearlos en DEMO. Los regalos anónimos no suman QP.",
     "simSub": "Nueva sub",
     "simResub": "Renovación",
     "simAnon": "x5 anónimo",

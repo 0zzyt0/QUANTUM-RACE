@@ -189,7 +189,14 @@ export const ipcRequests = {
   // QR-054: leaderboards page.
   'leaderboards.get': z.object({ limit: z.number().int().min(1).max(200) }),
   'subs.overview': z.object({ limit: z.number().int().min(1).max(200) }),
-  'subs.simulate': z.object({
+  'subs.simulate': z.strictObject({
+    viewer: z
+      .strictObject({
+        userId: z.number().int().positive(),
+        twitchUserId: z.string().regex(/^[0-9]{1,20}$/),
+      })
+      .optional(),
+    redeliver: z.boolean().optional(),
     kind: z.enum(['sub', 'resub', 'gift']),
     tier: z.enum(['tier1', 'tier2', 'tier3']),
     quantity: z.number().int().min(1).max(100).optional(),

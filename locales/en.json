@@ -1,5 +1,7 @@
 {
   "walletChat": {
+    "help": "Available test commands · {{aliases}}",
+    "paused": "{{who}} participation changed. Check your tickets and send a new command when participation is active.",
     "simulator": "Twitch chat simulator",
     "simulatorHelp": "Test commands with DEMO viewers. Movements affect only the test database.",
     "selectViewer": "Select viewer",
@@ -1650,8 +1652,14 @@
     "addPack": "Add package",
     "removePack": "Remove package",
     "packNote": "A gift of N subs uses the largest package not above N (e.g. 7 subs → x5 package). Anonymous gifts give QP to nobody, and receiving a gifted sub gives no bonus.",
+    "unifiedRulesNote": "With permanent QP, viewers can redeem subscription and gift rewards for tickets and choose how many to reserve in a giveaway.",
+    "simViewer": "Subscriber or gift sender",
+    "newViewer": "Create a test viewer",
+    "viewerChanged": "Viewer unavailable. Choose another.",
+    "redeliver": "Deliver the same event twice to check for duplicates",
+    "replayed": "+{{qp}} loyalty QP. Duplicate delivery ignored.",
     "simTitle": "Simulator (DEMO)",
-    "simHint": "Try the rewards without Twitch, only in the DEMO database.",
+    "simHint": "Select the same viewer in Commands to check and redeem their QP in DEMO. Anonymous gifts earn no QP.",
     "simSub": "New sub",
     "simResub": "Renewal",
     "simAnon": "x5 anonymous",

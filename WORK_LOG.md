@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 Twitch accounting and replay review
+
+- Reproduced delayed commands crossing a participation pause or disabled ticket earnings, future-dated commands becoming valid on retry and the old simulator reusing a recipient identity after restart. The DEMO chat now records timing refusals, checks the participation history and shows the configured commands, odds and rankings.
+- DEMO subscriptions and gift bundles can use the same test viewer as chat. A local duplicate-delivery option exercises the shared EventSub receipt and reward transaction, including recipient notifications. Synthetic IDs are excluded from live ingestion. No channel connections or live chat sends were used.
+- A failed broadcaster transaction previously left its notice in the replay filter. The inbox now admits a matching redelivery after rollback while preserving the original arrival time, including registration buffering. Different timestamps and changed payloads remain rejected. The independent reviewer reproduced a future-skew case across an earning switch, then verified the corrected retry awarded zero QP.
+- Passed 92 focused tests and a follow-up set of 41 including registration buffering. These suites overlap. Independent review found no remaining blockers for offline rehearsal. Full checks and Windows packaging pending for draft PR #76. Production wallet remains disabled.
+
 ## 2026-12-12 — ChatGPT — QR-065 Twitch rehearsal claim
 
 - Starting from validated build 9fd0a85, review Twitch rewards, command routing, wallet participation and replay protection. Use synthetic data only. No live messages, production activation or merge.

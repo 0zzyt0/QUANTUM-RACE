@@ -174,7 +174,13 @@ export type Frame =
   | { kind: 'keepalive' }
   | { kind: 'reconnect'; url: string }
   | { kind: 'revocation'; subscriptionId: string; reason: string }
-  | { kind: 'notification'; messageId: string; sentAt: number; event: Notification }
+  | {
+      kind: 'notification';
+      messageId: string;
+      sentAt: number;
+      receivedAt: number;
+      event: Notification;
+    }
   | { kind: 'duplicate' }
   | { kind: 'ignored' };
 
@@ -262,7 +268,7 @@ function notification(type: EventType, event: Record<string, unknown>): Notifica
  */
 export class EventSubInbox {
   private readonly registered = new Map<string, Registered>();
-  private readonly seen = new Map<string, number>();
+  private readonly seen = new Map<string, { sentAt: number; receivedAt: number; retry?: string }>();
 
   constructor(private readonly now: () => number = Date.now) {}
 
@@ -278,6 +284,26 @@ export class EventSubInbox {
       condition: { ...plan.condition },
       sessionId,
     });
+  }
+
+  /** Allow one matching redelivery after a failed atomic write. Retain the
+   * first arrival time so clock skew cannot move a retry across an earning switch.
+   * Keep the normalized payload only for pending failed broadcaster events. */
+  allowRedelivery(
+    notice: Pick<
+      Extract<Frame, { kind: 'notification' }>,
+      'messageId' | 'sentAt' | 'receivedAt' | 'event'
+    >,
+  ): void {
+    const entry = this.seen.get(notice.messageId);
+    if (
+      entry &&
+      entry.sentAt === notice.sentAt &&
+      entry.receivedAt === notice.receivedAt &&
+      notice.event.type !== 'channel.chat.message'
+    ) {
+      entry.retry = JSON.stringify(notice.event);
+    }
   }
 
   /** On a successful Twitch-directed reconnect; do not resubscribe. */
@@ -296,7 +322,12 @@ export class EventSubInbox {
     }
   }
 
-  receive(raw: string, sessionId: string | null): Frame {
+  /** Wall time for frames waiting for subscription registration. */
+  arrivalTime(): number {
+    return this.now();
+  }
+
+  receive(raw: string, sessionId: string | null, bufferedAt?: number): Frame {
     if (Buffer.byteLength(raw, 'utf8') > LIMIT_BYTES) throw new Error('frame too large');
     const root = object(JSON.parse(raw));
     const meta = object(root.metadata);
@@ -309,7 +340,13 @@ export class EventSubInbox {
     }
     const sentAt = date(meta.message_timestamp);
     const now = this.now();
-    if (sentAt < now - MAX_AGE_MS || sentAt > now + FUTURE_SKEW_MS) {
+    const receivedAt = bufferedAt ?? now;
+    if (
+      sentAt < now - MAX_AGE_MS ||
+      sentAt > now + FUTURE_SKEW_MS ||
+      sentAt < receivedAt - MAX_AGE_MS ||
+      sentAt > receivedAt + FUTURE_SKEW_MS
+    ) {
       return { kind: 'ignored' };
     }
     switch (meta.message_type) {
@@ -380,13 +417,25 @@ export class EventSubInbox {
       return { kind: 'ignored' };
     }
     const normalized = notification(registered.type, event);
-    for (const [key, expiry] of this.seen) {
-      if (expiry <= now) this.seen.delete(key);
+    for (const [key, entry] of this.seen) {
+      if (entry.sentAt + MAX_AGE_MS < now) this.seen.delete(key);
     }
-    if (this.seen.has(messageId)) return { kind: 'duplicate' };
-    // Never evict unexpired IDs to accept a replay. Pause and reconcile instead.
-    if (this.seen.size >= SEEN_LIMIT) throw new Error('replay cache capacity');
-    this.seen.set(messageId, sentAt + MAX_AGE_MS + 1);
-    return { kind: 'notification', messageId, sentAt, event: normalized };
+    const prior = this.seen.get(messageId);
+    if (prior) {
+      if (!prior.retry || prior.sentAt !== sentAt || prior.retry !== JSON.stringify(normalized))
+        return { kind: 'duplicate' };
+      delete prior.retry;
+    } else {
+      // Never evict unexpired IDs to accept a replay. Pause and reconcile instead.
+      if (this.seen.size >= SEEN_LIMIT) throw new Error('replay cache capacity');
+      this.seen.set(messageId, { sentAt, receivedAt });
+    }
+    return {
+      kind: 'notification',
+      messageId,
+      sentAt,
+      receivedAt: prior?.receivedAt ?? receivedAt,
+      event: normalized,
+    };
   }
 }

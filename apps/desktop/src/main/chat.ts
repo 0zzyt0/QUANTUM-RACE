@@ -1,6 +1,8 @@
 import { availableShips, chooseShip, shipsOf } from './hangar.js';
-import { eq } from 'drizzle-orm';
+import { eq, and, gt, lte } from 'drizzle-orm';
 import {
+  auditLogs,
+  earningEnabledThroughout,
   getActiveConfig,
   getEnvironment,
   twitchEventReceipts,
@@ -24,6 +26,7 @@ import {
 import { isDomainError } from '@quantum-race/shared';
 import {
   COMMANDS,
+  DEMO_CHAT_COMMANDS,
   DEFAULT_ALIASES,
   upgradeCommandAliases,
   type ParsedCommand,
@@ -135,12 +138,59 @@ function name(c: Chatter): string {
   return `@${c.login}`;
 }
 
-/**
- * QR-012: run one chat command against the REAL database. Every side effect
- * (redemption, vote) is idempotent on the chat message id / viewer, so a
- * redelivered message can never apply twice. Replies only show the sender's own
- * balances, public Twitch logins and public season data.
- */
+function drawReply(
+  db: Db,
+  command: 'chance' | 'ranking',
+  viewerId: number,
+  who: string,
+  at: number,
+  tr: Translate,
+): ChatReply {
+  const season = getOpenSeason(db);
+  if (!season) return tr('chat.noSeason', { who });
+  const config = getActiveConfig(db, at);
+  const st = seasonStandings(db, season.id, config);
+  switch (command) {
+    case 'chance': {
+      const mine = st.standings.find((s) => s.userId === viewerId);
+      if (!mine || st.totalTickets === 0) return tr('chat.chanceNone', { who });
+      return tr('chat.chance', {
+        who,
+        tickets: mine.drawTickets,
+        total: st.totalTickets,
+        p: formatProbability(mine.drawTickets, st.totalTickets, 2),
+      });
+    }
+    case 'ranking': {
+      if (st.standings.length === 0) return tr('chat.rankingEmpty');
+      const top = [...st.standings]
+        .sort((a, b) => b.drawTickets - a.drawTickets || a.userId - b.userId)
+        .slice(0, 5)
+        .map((s, i) => `${i + 1}. ${s.login} (${s.drawTickets})`)
+        .join(' · ');
+      return tr('chat.ranking', { top, total: st.totalTickets });
+    }
+  }
+}
+
+// A message in flight before a pause must not recreate a refunded reservation
+// or release tickets belonging to a later round of participation.
+function participationChanged(db: Db, seasonId: number, input: ChatInput) {
+  return !!db
+    .select({ id: auditLogs.id })
+    .from(auditLogs)
+    .where(
+      and(
+        eq(auditLogs.action, 'wallet.participation_control'),
+        eq(auditLogs.targetType, 'season'),
+        eq(auditLogs.targetId, String(seasonId)),
+        gt(auditLogs.createdAt, input.sentAt),
+        lte(auditLogs.createdAt, input.at),
+      ),
+    )
+    .get();
+}
+
 /** Isolated simulation of the permanent economy chat route. Never handles live Twitch. */
 export function handleWalletDemoChat(db: Db, input: ChatInput, tr: Translate): ChatReply {
   if (getEnvironment(db) !== 'demo') return null;
@@ -149,12 +199,30 @@ export function handleWalletDemoChat(db: Db, input: ChatInput, tr: Translate): C
   if (
     !Number.isSafeInteger(input.at) ||
     !Number.isSafeInteger(input.sentAt) ||
-    input.sentAt > input.at ||
-    input.at - input.sentAt > MAX_CHAT_DELAY_MS
+    input.at < 0 ||
+    input.sentAt < 0 ||
+    !input.messageId.trim()
   )
     return null;
   const viewer = db.select().from(users).where(eq(users.twitchUserId, chatter.twitchUserId)).get();
   if (!viewer || viewer.anonymizedAt !== null) return null;
+  if (input.sentAt > input.at || input.at - input.sentAt > MAX_CHAT_DELAY_MS) {
+    if (!['redeem', 'reserve', 'release', 'raceJoin'].includes(command.command)) return null;
+    return once(db, input, 'chat.wallet.' + command.command, input.sentAt, () => ({
+      outcome: 'ignored',
+      reply: null,
+    }));
+  }
+  if (command.command === 'help') {
+    const aliases = upgradeCommandAliases(
+      getSetting<unknown>(db, 'chat_command_aliases_v1') ?? DEFAULT_ALIASES,
+    );
+    return tr('walletChat.help', {
+      aliases: DEMO_CHAT_COMMANDS.map((c) => '!' + aliases[c][0]).join(' · '),
+    });
+  }
+  if (command.command === 'chance' || command.command === 'ranking')
+    return drawReply(db, command.command, viewer.id, who, input.sentAt, tr);
   const config = getActiveConfig(db, input.sentAt);
   if (command.command === 'qp') {
     const b = getQpBalance(db, viewer.id);
@@ -203,7 +271,7 @@ export function handleWalletDemoChat(db: Db, input: ChatInput, tr: Translate): C
   const count = command.arg === 'none' ? 1 : command.arg === 'count' ? command.count : null;
   if (count === null || !Number.isSafeInteger(count) || count < 1 || count > MAX_REDEEM)
     return tr('chat.redeemBadCount', { who, max: MAX_REDEEM });
-  return once(db, input, 'chat.wallet.' + command.command, input.sentAt, () => {
+  return once(db, input, 'chat.wallet.' + command.command, input.sentAt, (t) => {
     try {
       if (command.command === 'redeem') {
         const r = redeemWalletTickets(db, config, {
@@ -233,6 +301,13 @@ export function handleWalletDemoChat(db: Db, input: ChatInput, tr: Translate): C
       }
       if (command.command !== 'reserve' && command.command !== 'release')
         return { outcome: 'ignored', reply: null };
+      if (
+        participationChanged(t, season.id, input) ||
+        (command.command === 'reserve' &&
+          !earningEnabledThroughout(t, 'tickets', input.sentAt, input.at))
+      ) {
+        return { outcome: 'paused', reply: tr('walletChat.paused', { who }) };
+      }
       const r = moveWalletParticipation(db, {
         eventId: 'chat:' + input.messageId,
         userId: viewer.id,
@@ -263,6 +338,12 @@ export function handleWalletDemoChat(db: Db, input: ChatInput, tr: Translate): C
   });
 }
 
+/**
+ * QR-012: run one chat command against the REAL database. Every side effect
+ * (redemption, vote) is idempotent on the chat message id / viewer, so a
+ * redelivered message can never apply twice. Replies only show the sender's own
+ * balances, public Twitch logins and public season data.
+ */
 export function handleChatCommand(
   db: Db,
   input: ChatInput,
@@ -356,29 +437,9 @@ export function handleChatCommand(
         }
       });
     }
-    case 'chance': {
-      if (!season) return tr('chat.noSeason', { who });
-      const st = seasonStandings(db, season.id, config);
-      const mine = st.standings.find((s) => s.userId === viewer.id);
-      if (!mine || st.totalTickets === 0) return tr('chat.chanceNone', { who });
-      return tr('chat.chance', {
-        who,
-        tickets: mine.drawTickets,
-        total: st.totalTickets,
-        p: formatProbability(mine.drawTickets, st.totalTickets, 2),
-      });
-    }
-    case 'ranking': {
-      if (!season) return tr('chat.noSeason', { who });
-      const st = seasonStandings(db, season.id, config);
-      if (st.standings.length === 0) return tr('chat.rankingEmpty');
-      const top = [...st.standings]
-        .sort((a, b) => b.drawTickets - a.drawTickets || a.userId - b.userId)
-        .slice(0, 5)
-        .map((s, i) => `${i + 1}. ${s.login} (${s.drawTickets})`)
-        .join(' · ');
-      return tr('chat.ranking', { top, total: st.totalTickets });
-    }
+    case 'chance':
+    case 'ranking':
+      return drawReply(db, command.command, viewer.id, who, at, tr);
     case 'prize': {
       if (!season) return tr('chat.noSeason', { who });
       const when = new Intl.DateTimeFormat('es-ES', {

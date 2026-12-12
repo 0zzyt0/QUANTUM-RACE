@@ -178,13 +178,13 @@ function fakeTwitch() {
           session: { id: 'sess1', status: 'connected', keepalive_timeout_seconds: 30 },
         }),
       ),
-    notify: (type: string, event: Record<string, unknown>, id: string) =>
+    notify: (type: string, event: Record<string, unknown>, id: string, sentAt = now()) =>
       cb?.message(
         JSON.stringify({
           metadata: {
             message_id: id,
             message_type: 'notification',
-            message_timestamp: new Date(now()).toISOString(),
+            message_timestamp: new Date(sentAt).toISOString(),
             subscription_type: type,
             subscription_version: '1',
           },
@@ -205,6 +205,52 @@ function fakeTwitch() {
 }
 
 describe('QR-036 TwitchEventFeed', () => {
+  it('QR-065: permits redelivery after rollback and deduplicates after commit', async () => {
+    const { db } = await memoryDb('production');
+    const tw = fakeTwitch();
+    const feed = new TwitchEventFeed({
+      context: () => ({
+        clientId: 'abcdefghij1234567890',
+        channelId: '42',
+        userId: '42',
+        token: () => 't',
+      }),
+      production: () => true,
+      apply: async (n, _current, receivedAt) => processTwitchNotice(db, n, receivedAt),
+      openSocket: tw.openSocket,
+      subscribe: async (_ctx, _session, plan) => `sub-${plan.type.replaceAll('.', '_')}`,
+    });
+    feed.tick();
+    tw.welcome();
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    await tick();
+    const sentAt = Date.now();
+    const deliver = () =>
+      tw.notify(
+        'channel.subscribe',
+        { user_id: '771', user_login: 'retry', user_name: 'Retry', tier: '1000', is_gift: false },
+        'retry1',
+        sentAt,
+      );
+    db.$client.exec(
+      "CREATE TEMP TRIGGER fail_once BEFORE INSERT ON twitch_event_receipts BEGIN SELECT RAISE(ABORT,'write failure'); END",
+    );
+    deliver();
+    await tick();
+    expect(feed.info().error).toBe('processing');
+    expect(userQp(db, '771')).toBeNull();
+    expect(db.select().from(twitchEventReceipts).all()).toHaveLength(0);
+    db.$client.exec('DROP TRIGGER fail_once');
+    deliver();
+    await tick();
+    deliver();
+    await tick();
+    expect(userQp(db, '771')?.loyaltyQp).toBe(500);
+    expect(db.select().from(twitchEventReceipts).all()).toHaveLength(1);
+    expect(feed.stats()).toMatchObject({ processed: 1, duplicates: 1 });
+    feed.stop();
+  });
+
   it('connects only for a connected broadcaster on the real database, and applies notices', async () => {
     const tw = fakeTwitch();
     let production = true;

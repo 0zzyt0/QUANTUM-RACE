@@ -1,5 +1,7 @@
 import { eq } from 'drizzle-orm';
 import {
+  assertDemo,
+  subscriptionEvents,
   getActiveConfig,
   earningEnabledAt,
   getEnvironment,
@@ -14,7 +16,40 @@ import {
 } from '@quantum-race/quantum-economy';
 import type { Notification } from '@quantum-race/twitch-sdk';
 import type { SubTier } from '@quantum-race/shared';
-import { recordSubEvent } from './sub-rewards.js';
+import { DomainError } from '@quantum-race/shared';
+
+export type SubEventKind = 'sub' | 'resub' | 'gift' | 'gift_received' | 'end';
+
+export interface SubEventRow {
+  eventId: string;
+  userId: number | null;
+  kind: SubEventKind;
+  tier: SubTier | null;
+  quantity?: number | null;
+  months?: number | null;
+  anonymous?: boolean;
+  loyaltyQp: number;
+  outcome: 'applied' | 'paused' | 'demo';
+  at: number;
+}
+
+/** Record one history row (same transaction as the reward; once per event id). */
+function recordSubEvent(db: Db, row: SubEventRow): void {
+  db.insert(subscriptionEvents)
+    .values({
+      eventId: row.eventId,
+      userId: row.userId,
+      kind: row.kind,
+      tier: row.tier,
+      quantity: row.quantity ?? null,
+      months: row.months ?? null,
+      anonymous: row.anonymous ?? false,
+      loyaltyQp: Math.max(0, Math.trunc(row.loyaltyQp)),
+      outcome: row.outcome,
+      at: Math.trunc(row.at),
+    })
+    .run();
+}
 
 export interface TwitchNotice {
   messageId: string;
@@ -41,11 +76,32 @@ const TIER: Record<'1000' | '2000' | '3000', SubTier> = {
  *   event that arrived while it was off (QR-033 finding F1).
  * - Only the real (production) database receives real Twitch events. A demo
  *   database never does; those events are simply not observed.
- * - Chat messages have no economic effect yet (commands are QR-012), so they
- *   are not stored (no receipt flood).
+ * - Chat commands use the bot connection and their own chat message receipts.
  */
 export function processTwitchNotice(db: Db, n: TwitchNotice, at: number): NoticeOutcome {
   if (getEnvironment(db) !== 'production') return 'not_production';
+  if (n.messageId.startsWith('demo-sub:')) return 'ignored';
+  return applyNotice(db, n, at, false);
+}
+
+type SyntheticSubscription = Extract<
+  Notification,
+  { type: 'channel.subscribe' | 'channel.subscription.message' | 'channel.subscription.gift' }
+>;
+
+/** Only the local simulator constructs this subset. The live feed never calls this entry point. */
+export function processDemoSubscription(
+  db: Db,
+  n: TwitchNotice & { event: SyntheticSubscription },
+  at: number,
+): NoticeOutcome {
+  assertDemo(db);
+  if (!n.messageId.startsWith('demo-sub:'))
+    throw new DomainError('INVALID_ARGUMENT', 'invalid simulator event');
+  return applyNotice(db, n, at, true);
+}
+
+function applyNotice(db: Db, n: TwitchNotice, at: number, demo: boolean): NoticeOutcome {
   const e = n.event;
   if (e.type === 'channel.chat.message') return 'ignored';
   return db.transaction((tx) => {
@@ -92,7 +148,7 @@ export function processTwitchNotice(db: Db, n: TwitchNotice, at: number): Notice
           kind: e.isGift ? 'gift_received' : 'sub',
           tier: TIER[e.tier],
           loyaltyQp: r.loyaltyQp,
-          outcome: outcome === 'paused' ? 'paused' : 'applied',
+          outcome: outcome === 'paused' ? 'paused' : demo ? 'demo' : 'applied',
           at: eventAt,
         });
         break;
@@ -120,7 +176,7 @@ export function processTwitchNotice(db: Db, n: TwitchNotice, at: number): Notice
           tier: TIER[e.tier],
           months: e.months,
           loyaltyQp: r.loyaltyQp,
-          outcome: outcome === 'paused' ? 'paused' : 'applied',
+          outcome: outcome === 'paused' ? 'paused' : demo ? 'demo' : 'applied',
           at: eventAt,
         });
         break;
@@ -171,7 +227,7 @@ export function processTwitchNotice(db: Db, n: TwitchNotice, at: number): Notice
           quantity: e.quantity,
           anonymous: gifter === null,
           loyaltyQp: g.loyaltyQp,
-          outcome: outcome === 'paused' ? 'paused' : 'applied',
+          outcome: outcome === 'paused' ? 'paused' : demo ? 'demo' : 'applied',
           at: eventAt,
         });
         break;

@@ -1,10 +1,10 @@
 /**
  * QR-053 — "Recompensas de Sub": subscription history, monthly summary and the
  * DEMO simulator. Subs, resubs and gift bundles only ever give LOYALTY QP
- * (never giveaway QP, tickets or better odds); the amounts come from the
+ * (no automatic ticket or reservation). Amounts come from the
  * reward rules in force (`subscriptions.eventBonusQp`, `giftSubscriptions`).
  */
-import { randomUUID } from 'node:crypto';
+import { randomUUID, randomInt } from 'node:crypto';
 import { and, desc, eq, gt, gte, inArray, isNotNull, lt, ne, sql } from 'drizzle-orm';
 import {
   type Db,
@@ -16,11 +16,6 @@ import {
   users,
 } from '@quantum-race/database';
 import {
-  awardGiftSubscriptions,
-  onSubscription,
-  upsertViewer,
-} from '@quantum-race/quantum-economy';
-import {
   type AudioEvent,
   DomainError,
   SUB_ALERTS_KEPT,
@@ -31,38 +26,8 @@ import {
   subAlertLevel,
 } from '@quantum-race/shared';
 
-export type SubEventKind = 'sub' | 'resub' | 'gift' | 'gift_received' | 'end';
-
-export interface SubEventRow {
-  eventId: string;
-  userId: number | null;
-  kind: SubEventKind;
-  tier: SubTier | null;
-  quantity?: number | null;
-  months?: number | null;
-  anonymous?: boolean;
-  loyaltyQp: number;
-  outcome: 'applied' | 'paused' | 'demo';
-  at: number;
-}
-
-/** Record one history row (same transaction as the reward; once per event id). */
-export function recordSubEvent(db: Db, row: SubEventRow): void {
-  db.insert(subscriptionEvents)
-    .values({
-      eventId: row.eventId,
-      userId: row.userId,
-      kind: row.kind,
-      tier: row.tier,
-      quantity: row.quantity ?? null,
-      months: row.months ?? null,
-      anonymous: row.anonymous ?? false,
-      loyaltyQp: Math.max(0, Math.trunc(row.loyaltyQp)),
-      outcome: row.outcome,
-      at: Math.trunc(row.at),
-    })
-    .run();
-}
+import { processDemoSubscription, type SubEventKind } from './twitch-events.js';
+export type { SubEventKind, SubEventRow } from './twitch-events.js';
 
 export interface SubOverview {
   /**
@@ -168,30 +133,32 @@ export interface SimulateInput {
   /** Gift bundles: 1–100. */
   quantity?: number;
   anonymous?: boolean;
+  viewer?: { userId: number; twitchUserId: string };
+  redeliver?: boolean;
 }
 
-let demoSeq = 0;
-const demoViewer = (db: Db, label: string, at: number) => {
-  demoSeq++;
-  const n = Number(
-    db
-      .select({ c: sql<number>`count(*)` })
-      .from(users)
-      .get()?.c ?? 0,
-  );
-  const k = 980_000 + n + demoSeq;
-  return upsertViewer(
-    db,
-    { twitchUserId: String(k), login: `demo_${label}${k}`, displayName: `Demo${label}${k % 1000}` },
-    at,
-  );
-};
+function simulatedIdentity(db: Db, label: string, selected?: SimulateInput['viewer']) {
+  if (selected) {
+    const u = db.select().from(users).where(eq(users.id, selected.userId)).get();
+    if (!u || u.anonymizedAt !== null || u.twitchUserId !== selected.twitchUserId) {
+      throw new DomainError('CONFLICT', 'DEMO viewer changed');
+    }
+    return { userId: u.twitchUserId, login: u.login, displayName: u.displayName };
+  }
+  // The number of rows can repeat across restarts. Never reuse an existing
+  // identity when the operator asked for a new simulated viewer.
+  let userId: string;
+  do {
+    userId = String(randomInt(1000000000, 10000000000));
+  } while (db.select({ id: users.id }).from(users).where(eq(users.twitchUserId, userId)).get());
+  return {
+    userId,
+    login: `demo_${label}${userId}`.toLowerCase(),
+    displayName: `Demo${label}${userId.slice(-4)}`,
+  };
+}
 
-/**
- * DEMO only: simulate a sub, resub or gift bundle without Twitch, through the
- * same reward functions the live events use. Never available on the real
- * database.
- */
+/** Assemble synthetic notifications locally. IPC never supplies a Twitch payload or receipt key. */
 export function simulateSubEvent(db: Db, input: SimulateInput, at: number) {
   if (getEnvironment(db) !== 'demo') {
     throw new DomainError('INVALID_STATE_TRANSITION', 'simulations only exist in DEMO mode');
@@ -199,75 +166,54 @@ export function simulateSubEvent(db: Db, input: SimulateInput, at: number) {
   at = Math.trunc(at);
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
-    const config = getActiveConfig(t, at);
     const eventId = `demo-sub:${randomUUID()}`;
+    const tier = ({ tier1: '1000', tier2: '2000', tier3: '3000' } as const)[input.tier];
+    const emit = (
+      event: Parameters<typeof processDemoSubscription>[1]['event'],
+      messageId = eventId,
+    ) => {
+      const notice = { messageId, sentAt: at, event };
+      const outcome = processDemoSubscription(t, notice, at);
+      if (outcome === 'duplicate') throw new DomainError('CONFLICT', 'duplicate DEMO event');
+      if (input.redeliver && processDemoSubscription(t, notice, at) !== 'duplicate') {
+        throw new DomainError('INTEGRITY_ERROR', 'duplicate notification applied');
+      }
+    };
     if (input.kind === 'gift') {
       const quantity = input.quantity ?? 1;
       if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100) {
         throw new DomainError('INVALID_ARGUMENT', 'gift quantity must be 1–100');
       }
-      const gifter = input.anonymous ? null : demoViewer(t, 'Gifter', at);
-      const r = awardGiftSubscriptions(t, config, {
-        eventId,
-        gifterUserId: gifter?.id ?? null,
-        isAnonymous: !!input.anonymous,
-        tier: input.tier,
+      const gifter = input.anonymous ? null : simulatedIdentity(t, 'Gifter', input.viewer);
+      emit({
+        type: 'channel.subscription.gift',
+        tier,
         quantity,
-        at,
+        anonymous: !gifter,
+        userId: gifter?.userId ?? null,
+        user: gifter ? { login: gifter.login, displayName: gifter.displayName } : null,
       });
-      recordSubEvent(t, {
-        eventId,
-        userId: gifter?.id ?? null,
-        kind: 'gift',
-        tier: input.tier,
-        quantity,
-        anonymous: !!input.anonymous,
-        loyaltyQp: r.loyaltyQp,
-        outcome: 'demo',
-        at,
-      });
-      // Recipients become subscribers; a received gift never pays them.
       for (let i = 0; i < quantity; i++) {
-        const v = demoViewer(t, 'Pilot', at);
-        const rid = `${eventId}:r${i}`;
-        onSubscription(t, config, {
-          eventId: rid,
-          userId: v.id,
-          tier: input.tier,
-          isGift: true,
-          at,
-        });
-        recordSubEvent(t, {
-          eventId: rid,
-          userId: v.id,
-          kind: 'gift_received',
-          tier: input.tier,
-          loyaltyQp: 0,
-          outcome: 'demo',
-          at,
-        });
+        emit(
+          { type: 'channel.subscribe', tier, isGift: true, ...simulatedIdentity(t, 'Pilot') },
+          `${eventId}:r${i}`,
+        );
       }
-      return { loyaltyQp: r.loyaltyQp };
+    } else {
+      const identity = simulatedIdentity(t, input.kind === 'sub' ? 'Sub' : 'Resub', input.viewer);
+      emit(
+        input.kind === 'sub'
+          ? { type: 'channel.subscribe', tier, isGift: false, ...identity }
+          : { type: 'channel.subscription.message', tier, months: 2, ...identity },
+      );
     }
-    const v = demoViewer(t, input.kind === 'sub' ? 'Sub' : 'Resub', at);
-    const r = onSubscription(t, config, {
-      eventId,
-      userId: v.id,
-      tier: input.tier,
-      isGift: false,
-      at,
-    });
-    recordSubEvent(t, {
-      eventId,
-      userId: v.id,
-      kind: input.kind,
-      tier: input.tier,
-      months: input.kind === 'resub' ? 2 + (demoSeq % 23) : null,
-      loyaltyQp: r.loyaltyQp,
-      outcome: 'demo',
-      at,
-    });
-    return { loyaltyQp: r.loyaltyQp };
+    const row = t
+      .select({ loyaltyQp: subscriptionEvents.loyaltyQp })
+      .from(subscriptionEvents)
+      .where(eq(subscriptionEvents.eventId, eventId))
+      .get();
+    if (!row) throw new DomainError('INTEGRITY_ERROR', 'missing DEMO reward history');
+    return { loyaltyQp: row.loyaltyQp, duplicateIgnored: !!input.redeliver };
   });
 }
 

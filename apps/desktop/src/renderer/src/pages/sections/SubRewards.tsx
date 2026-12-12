@@ -3,7 +3,7 @@
  * 2026-12-08). Summary of the month, the loyalty reward rules (saved through
  * the native before → after confirmation), the history of events and, in DEMO,
  * a simulator. Subscriptions only ever give LOYALTY QP — never giveaway QP,
- * tickets or better odds.
+ * automatic tickets or reservations.
  */
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,7 +13,7 @@ import { Empty, Panel, Stat } from '../../components/Panel';
 import { useAction, useApi } from '../../lib/useApi';
 import { useUi } from '../../lib/store';
 import { dateTime, num } from '../../lib/format';
-import type { SubOverviewDto } from '../../../../shared/ipc';
+import type { SubOverviewDto, IpcRequest } from '../../../../shared/ipc';
 
 const TIERS = ['tier1', 'tier2', 'tier3'] as const;
 const CATEGORIES = ['regular', 'follower', 'tier1', 'tier2', 'tier3'] as const;
@@ -155,7 +155,9 @@ function RulesPanel() {
 
   return (
     <Panel className="col-span-5" title={t('subs.rules')} subtitle={`v${draft.version}`}>
-      <p className="text-[12.5px] leading-relaxed text-ink-dim">{t('subs.rulesNote')}</p>
+      <p className="text-[12.5px] leading-relaxed text-ink-dim">
+        {t(draft.tickets.unifiedQp ? 'subs.unifiedRulesNote' : 'subs.rulesNote')}
+      </p>
 
       <h3 className="qr-title mt-5 mb-2 text-[11px] text-ink-dim">
         <Star size={13} className="mr-1 inline" />
@@ -316,17 +318,75 @@ function Simulator({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation();
   const act = useAction();
   const [tier, setTier] = useState<(typeof TIERS)[number]>('tier1');
-  const run = async (payload: Record<string, unknown>) => {
-    const r = await act<{ loyaltyQp: number }>(
-      'subs.simulate',
-      { tier, ...payload } as never,
-      (x) => t('subs.simulated', { qp: num(x.loyaltyQp) }),
-    );
-    if (r) onDone();
+  const { data: viewers } = useApi<Array<{ userId: number; twitchUserId: string; login: string }>>(
+    'commands.demoViewers',
+    {},
+    { pollMs: 5000 },
+  );
+  const [selected, setSelected] = useState('');
+  const [redeliver, setRedeliver] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const viewer = viewers?.find((v) => v.twitchUserId === selected);
+  const run = async (
+    payload: Pick<IpcRequest<'subs.simulate'>, 'kind' | 'quantity' | 'anonymous'>,
+  ) => {
+    if (busy || (selected && !viewer)) return;
+    setBusy(true);
+    try {
+      const r = await act<{ loyaltyQp: number; duplicateIgnored: boolean }>(
+        'subs.simulate',
+        {
+          tier,
+          ...payload,
+          redeliver,
+          viewer:
+            viewer && !payload.anonymous
+              ? { userId: viewer.userId, twitchUserId: viewer.twitchUserId }
+              : undefined,
+        },
+        (x) => t(x.duplicateIgnored ? 'subs.replayed' : 'subs.simulated', { qp: num(x.loyaltyQp) }),
+      );
+      if (r) onDone();
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <Panel title={t('subs.simTitle')} subtitle={t('subs.simHint')}>
-      <div className="flex flex-wrap items-center gap-2">
+      <label className="mb-3 grid gap-1">
+        {t('subs.simViewer')}
+        <select
+          className="qr-input"
+          disabled={busy}
+          value={selected}
+          onChange={(e) => setSelected(e.target.value)}
+        >
+          <option value="">{t('subs.newViewer')}</option>
+          {selected && !viewer && (
+            <option value={selected} disabled>
+              {t('subs.viewerChanged')}
+            </option>
+          )}
+          {viewers?.map((v) => (
+            <option key={v.userId} value={v.twitchUserId}>
+              {v.login}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="mb-3 flex items-center gap-2 text-ink-dim">
+        <input
+          type="checkbox"
+          disabled={busy}
+          checked={redeliver}
+          onChange={(e) => setRedeliver(e.target.checked)}
+        />
+        {t('subs.redeliver')}
+      </label>
+      <fieldset
+        disabled={busy || (!!selected && !viewer)}
+        className="flex flex-wrap items-center gap-2"
+      >
         <select
           className="qr-input w-32"
           value={tier}
@@ -361,7 +421,7 @@ function Simulator({ onDone }: { onDone: () => void }) {
         >
           <Gift size={14} /> {t('subs.simAnon')}
         </button>
-      </div>
+      </fieldset>
     </Panel>
   );
 }

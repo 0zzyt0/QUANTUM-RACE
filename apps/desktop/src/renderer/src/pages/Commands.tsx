@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   COMMANDS,
+  DEMO_CHAT_COMMANDS,
   DEFAULT_ALIASES,
   validateCommandAliases,
   type CommandAliases,
@@ -98,11 +99,12 @@ function DemoChat() {
     {},
     { pollMs: 3000 },
   );
+  const { data: aliases } = useApi<CommandAliases>('commands.get');
   const [selected, setSelected] = useState('');
-  const [message, setMessage] = useState('!qp');
+  const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [lines, setLines] = useState<Array<{ message: string; reply: string }>>([]);
-  const viewer = data?.find((u) => String(u.userId) === selected);
+  const viewer = data?.find((u) => u.twitchUserId === selected);
   const send = async () => {
     if (!viewer || !message.trim() || busy) return;
     setBusy(true);
@@ -133,11 +135,30 @@ function DemoChat() {
         <select className="qr-input" value={selected} onChange={(e) => setSelected(e.target.value)}>
           <option value="">{t('walletChat.selectViewer')}</option>
           {data?.map((u) => (
-            <option key={u.userId} value={String(u.userId)}>
+            <option key={u.userId} value={u.twitchUserId}>
               {u.login}
             </option>
           ))}
         </select>
+        <div className="flex flex-wrap gap-2">
+          {aliases &&
+            DEMO_CHAT_COMMANDS.map((key) => {
+              const alias = '!' + aliases[key][0];
+              return (
+                <button
+                  type="button"
+                  className="qr-btn"
+                  key={key}
+                  title={t('commands.names.' + key)}
+                  onClick={() =>
+                    setMessage(alias + (['redeem', 'reserve', 'release'].includes(key) ? ' 1' : ''))
+                  }
+                >
+                  {alias}
+                </button>
+              );
+            })}
+        </div>
         <form
           className="flex gap-2"
           onSubmit={(e) => {
@@ -147,6 +168,7 @@ function DemoChat() {
         >
           <input
             aria-label={t('walletChat.message')}
+            placeholder={t('walletChat.message')}
             className="qr-input flex-1"
             value={message}
             maxLength={500}

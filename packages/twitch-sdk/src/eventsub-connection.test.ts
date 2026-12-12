@@ -28,7 +28,7 @@ function welcome(id: string) {
 function setup() {
   let now = 0;
   const sockets: { url: string; cb: SocketCallbacks; close: ReturnType<typeof vi.fn> }[] = [];
-  const inbox = new EventSubInbox(() => NOW);
+  const inbox = new EventSubInbox(() => NOW + now);
   const plans = subscriptionPlan('bot', '123', '456');
   const subscribe = vi.fn(async () => 'subscription-1');
   const sink = vi.fn();
@@ -83,6 +83,16 @@ function chat(messageId: string, status = 'enabled', type = 'notification') {
 }
 
 describe('EventSub connection supervisor (injected transport)', () => {
+  it('QR-065: keeps socket arrival time for frames buffered during registration', async () => {
+    const s = setup();
+    s.connection.start();
+    s.sockets[0]!.cb.message(welcome('session-1'));
+    s.sockets[0]!.cb.message(chat('buffered'));
+    s.advance(2000);
+    await vi.waitFor(() => expect(s.sink).toHaveBeenCalledOnce());
+    expect(s.sink.mock.calls[0]![0]).toMatchObject({ messageId: 'buffered', receivedAt: NOW });
+  });
+
   it('subscribes on welcome and filters duplicate chat notifications', async () => {
     const s = setup();
     await online(s);

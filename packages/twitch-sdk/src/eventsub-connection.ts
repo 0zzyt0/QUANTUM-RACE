@@ -27,7 +27,7 @@ interface Connection {
   keepaliveMs: number;
   ready: boolean;
   abort: AbortController;
-  buffered: string[];
+  buffered: { raw: string; receivedAt: number }[];
 }
 
 export type ConnectionState =
@@ -184,18 +184,18 @@ export class EventSubConnection {
     this.retryAt = this.now() + (rateLimited ? 60_000 : delay);
   }
 
-  private receive(slot: Connection, raw: string): void {
+  private receive(slot: Connection, raw: string, bufferedAt?: number): void {
     if (!this.current(slot)) return;
     try {
       if (slot.sessionId && !slot.ready) {
         if (Buffer.byteLength(raw, 'utf8') > 64 * 1024 || slot.buffered.length >= MAX_BUFFERED) {
           throw new Error('subscription buffer limit');
         }
-        slot.buffered.push(raw);
+        slot.buffered.push({ raw, receivedAt: this.inbox.arrivalTime() });
         return;
       }
       this.frames++;
-      const frame = this.inbox.receive(raw, slot.sessionId);
+      const frame = this.inbox.receive(raw, slot.sessionId, bufferedAt);
       if (slot.sessionId === null && frame.kind !== 'welcome') {
         throw new Error('welcome required');
       }
@@ -269,7 +269,7 @@ export class EventSubConnection {
       this.failures = 0;
       const buffered = slot.buffered;
       slot.buffered = [];
-      for (const raw of buffered) this.receive(slot, raw);
+      for (const { raw, receivedAt } of buffered) this.receive(slot, raw, receivedAt);
     } catch (error) {
       if (!this.current(slot)) return;
       const status = error instanceof EventSubRequestError ? error.status : 0;

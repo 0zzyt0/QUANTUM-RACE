@@ -25,6 +25,18 @@ export const COMMANDS = [
 ] as const;
 export type Command = (typeof COMMANDS)[number];
 
+export const DEMO_CHAT_COMMANDS = [
+  'qp',
+  'tickets',
+  'redeem',
+  'reserve',
+  'release',
+  'chance',
+  'ranking',
+  'raceJoin',
+  'help',
+] as const satisfies readonly Command[];
+
 /** Default aliases (ES first). Lower case, ASCII, no «!». */
 export const DEFAULT_ALIASES: Readonly<Record<Command, readonly string[]>> = {
   qp: ['qp', 'puntos'],

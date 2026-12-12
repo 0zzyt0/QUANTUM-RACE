@@ -31,7 +31,11 @@ export interface FeedDeps {
    * checked INSIDE the queue, right before writing: false once this connection
    * was torn down or rebuilt (review E3).
    */
-  apply: (notice: TwitchNotice, stillCurrent: () => boolean) => Promise<NoticeOutcome | unknown>;
+  apply: (
+    notice: TwitchNotice,
+    stillCurrent: () => boolean,
+    receivedAt: number,
+  ) => Promise<NoticeOutcome | unknown>;
   /** Initial live state when the connection comes up (Helix Get Streams, review E4). */
   live?: (ctx: FeedContext) => Promise<boolean>;
   openSocket?: SocketFactory;
@@ -156,17 +160,21 @@ export class TwitchEventFeed {
       plans,
       this.deps.openSocket ?? openEventSubSocket,
       (sessionId, plan, signal) => subscribe(ctx, sessionId, plan, signal),
-      (notice) => this.onNotice(notice),
+      (notice) => this.onNotice(notice, inbox),
       this.deps.now,
     );
     this.conn.start();
   }
 
-  private onNotice(n: TwitchNotice): void {
+  private onNotice(n: TwitchNotice & { receivedAt: number }, inbox: EventSubInbox): void {
     const generation = this.generation;
     const stillCurrent = () => generation === this.generation;
     void this.deps
-      .apply({ messageId: n.messageId, sentAt: n.sentAt, event: n.event }, stillCurrent)
+      .apply(
+        { messageId: n.messageId, sentAt: n.sentAt, event: n.event },
+        stillCurrent,
+        n.receivedAt,
+      )
       .then((outcome) => {
         if (!stillCurrent()) return;
         if (outcome === 'applied' || outcome === 'paused' || outcome === 'ignored') {
@@ -183,7 +191,10 @@ export class TwitchEventFeed {
         }
       })
       .catch(() => {
-        // Nothing was written (the transaction rolled back). Fixed category only.
+        if (!stillCurrent()) return;
+        // Only broadcaster events have the atomic receipt/effect contract.
+        // Leave chat cooldowns and delivery alone. Never request a replay.
+        if (this.deps.role !== 'bot') inbox.allowRedelivery(n);
         this.error = 'processing';
       });
   }

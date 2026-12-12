@@ -62,12 +62,32 @@ describe('EventSub protocol boundary', () => {
     expect(() => subscriptionPlan('broadcaster', '123', '456')).toThrow();
   });
 
+  it('QR-065: a failed notice retains the first receipt time and rejects changed payloads', () => {
+    let now = NOW;
+    const inbox = new EventSubInbox(() => now);
+    inbox.register('sub-1', 'session-1', plan);
+    const raw = frame(plan, {}, 'failed', NOW + 5000);
+    const first = inbox.receive(raw, 'session-1');
+    if (first.kind !== 'notification') throw new Error('expected a notification');
+    inbox.allowRedelivery(first);
+    now += 3000;
+    expect(inbox.receive(frame(plan, { total: 8 }, 'failed', NOW + 5000), 'session-1')).toEqual({
+      kind: 'duplicate',
+    });
+    expect(inbox.receive(frame(plan, {}, 'failed', NOW + 6000), 'session-1')).toEqual({
+      kind: 'duplicate',
+    });
+    expect(inbox.receive(raw, 'session-1')).toEqual(first);
+    expect(inbox.receive(raw, 'session-1')).toEqual({ kind: 'duplicate' });
+  });
+
   it('normalizes gift events and suppresses repeated message IDs', () => {
     const inbox = setup();
     expect(inbox.receive(frame(), 'session-1')).toEqual({
       kind: 'notification',
       messageId: 'msg-1',
       sentAt: NOW,
+      receivedAt: NOW,
       event: {
         type: 'channel.subscription.gift',
         userId: '456',
