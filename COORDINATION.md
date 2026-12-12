@@ -5,13 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-12 by chatgpt (QR-065 Twitch chat and recovery, other rows retain historical status)_
+_Last updated: 2026-12-12 by chatgpt (QR-065 subscription alert rehearsal, other rows retain historical status)_
 
 ## QR-065 Subscription-to-overlay rehearsal
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-12 18:12 Europe/Madrid
+Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 18:12 Europe/Madrid
 
-Branch `feature/chatgpt/QR-065-sub-alert-rehearsal` for draft PR #76. Exercise channel receipts, subscription history, loyalty QP and OBS alerts together in isolation. Leave QR-053 and QR-055 ownership unchanged.
+Independent static review covers the [OBS clock and gift count fixes](docs/handoff/2026-12-12-chatgpt-QR-065-sub-alert-rehearsal.md) in 65f989c. QR-065 remains in progress. QR-053 and QR-055 live acceptance and ownership are unchanged.
 
 ## QR-065 Twitch connection check
 

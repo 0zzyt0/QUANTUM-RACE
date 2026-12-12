@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 subscription and OBS handoff
+
+- [Reproduction and limitations](docs/handoff/2026-12-12-chatgpt-QR-065-sub-alert-rehearsal.md) for patch 65f989c. Independent static review confirmed access checks, privacy, the 20-ship rendering cap and the pinned monthly test clock. Full CI, Windows packaging and natural live evidence are pending.
+
 ## 2026-12-12 — ChatGPT — QR-065 EventSub to OBS regression checks
 
 - The combined simulation forced a failed SQLite receipt, network gap, redelivery, duplicate and fresh inbox. Five committed notices produced four alert cards, with 1,200 loyalty QP for five gifts and 500 for a shared renewal. No second bonus, gift recipient bonus or anonymous name appeared. A delayed pre-activation subscription earned zero.
