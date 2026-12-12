@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 isolation fix for draft PR #76
+
+- Integrate e51a19b and its test evidence from 04ec33b into the wallet integration branch for Windows validation. The previous CI #383 installer predates the isolation fix.
+- Scope remains DEMO. Keep the PR in draft pending the full wallet review and owner acceptance. No production activation.
+
 ## 2026-12-12 — ChatGPT — QR-065 local isolation validation
 
 - e51a19b passed the clean Linux pnpm check with TypeScript, ESLint, all 57 test files, 626 passing tests and one skipped. The leaderboard test passed with the original timeout. The final patch passed local independent review.
