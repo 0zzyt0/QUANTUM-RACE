@@ -9,9 +9,9 @@ _Last updated: 2026-12-12 by chatgpt (QR-065 wallet accepted and draw review, ot
 
 ## QR-065 Draw trust review
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-12 20:33 Europe/Madrid
+Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 20:33 Europe/Madrid
 
-Review official draw safeguards and prize confirmation on `feature/chatgpt/QR-065-draw-trust` for draft PR #76. The owner validated the wallet in the installation. Production draws remain disabled pending separate approval.
+Independent static review cleared [the prize and launch safeguards](docs/handoff/2026-12-12-chatgpt-QR-065-draw-trust.md) in 6944c99 for draft PR #76. Local checks passed 688 tests with one optional skip. The owner validated the wallet in the installation. Production draws remain disabled pending separate approval.
 
 ## QR-065 Wallet giveaway readiness
 
@@ -115,7 +115,7 @@ Local branch `fix/chatgpt/QR-065-migration-isolation` from PR #76. Local cross-a
 | QR-054 | Leaderboards (owner 2026-12-09): tickets (open season, draw tickets + chance), giveaway/loyalty QP, QUIZ! wins/podiums, coin rounds won; page + OBS `leaderboard` source (own key, quiz style, rotating)             | 2     | P1       | REVIEW_REQUIRED | claude                                         | QR-049, QR-027                   | `feature/claude/QR-054-leaderboards`                       | #70   |
 | QR-055 | Sub/gift OBS alerts (spec §10, owner 2026-12-09 "design it, I'll adjust"): `subalerts` scope (own key), alerts from committed `subscription_events` only, no replay, anonymous never named                           | 1–2   | P1       | REVIEW_REQUIRED | claude                                         | QR-053                           | `feature/claude/QR-055-sub-alerts`                         | #71   |
 | QR-056 | Ship Hangar (owner 2026-12-09: own catalog + viewers choose): 8 original ships (2D + 3D), `!nave <nombre>` / `!hangar`, `ship_preferences` (0021), shown in QUIZ! and race; cosmetic only                            | 2     | P1       | REVIEW_REQUIRED | claude                                         | QR-027, QR-016                   | `feature/claude/QR-056-hangar`                             | #72   |
-| QR-065 | Independent ticket wallet and giveaway participation controls; DEMO integration before production migration                                                                                                          | 2–4   | P0       | IN_PROGRESS     | chatgpt                                        | QR-041, QR-043, QR-064           | `feature/chatgpt/QR-065-wallet-integration`                | —     |
+| QR-065 | Independent ticket wallet and giveaway participation controls; DEMO integration before production migration                                                                                                          | 2–4   | P0       | APPROVED        | chatgpt                                        | QR-041, QR-043, QR-064           | `feature/chatgpt/QR-065-wallet-integration`                | —     |
 
 ## Cross-agent review notes
 

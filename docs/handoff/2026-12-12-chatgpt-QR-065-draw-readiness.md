@@ -17,4 +17,4 @@ A recorded Quicknet round and synthetic participants exercised the existing isol
 
 ## Remaining checks
 
-Use DEMO for a full interactive rehearsal. Production wallet activation on the owner's profile is still unconfirmed. Keep official draws disabled pending the outstanding reviews and explicit approval under ADR-0018. Twitch chat is the selected publication channel. Its historical timing cannot be independently established from the local message records alone.
+Use DEMO for a full interactive rehearsal. The [owner subsequently validated the wallet](2026-12-12-chatgpt-QR-065-draw-trust.md) on 2026-12-12. Keep official draws disabled pending the outstanding reviews and explicit approval under ADR-0018. Twitch chat is the selected publication channel. Its historical timing cannot be independently established from the local message records alone.

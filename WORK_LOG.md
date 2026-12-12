@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 draw review complete
+
+Local pnpm check passed 688 tests with one optional skip on 6944c99. The desktop build and main bundle check passed. [Handoff](docs/handoff/2026-12-12-chatgpt-QR-065-draw-trust.md) and [wallet rules](docs/giveaway-limitations.md) document the review under ADR-0018/0019. Technical approval and owner wallet acceptance do not enable official draws. Draft PR #76 remains unmerged. Windows CI for this change and a DEMO interaction on Windows are pending.
+
 ## 2026-12-12 — ChatGPT — QR-065 prize response and draw trust review
 
 - Following claim 33fad85, corrected the missing claim dialog, missing decision details, local PC time interpretation and a stale broadcaster session across asynchronous launch work. Updated the wallet cutoff disclosure. Official authorization is unchanged.
