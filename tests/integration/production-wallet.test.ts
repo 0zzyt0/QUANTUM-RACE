@@ -149,6 +149,18 @@ describe('QR-065 explicit production cutover', () => {
       expect(getWalletBalance(db, id)).toBe(100);
       expect(getQpBalance(db, id)).toEqual(balance);
       expect(getActiveConfig(db, now).tickets.unifiedQp).toBe(true);
+      const insert = db.$client.prepare('INSERT INTO reward_rules VALUES (99, ?, ?, ?)');
+      expect(() => insert.run('broken', now, 'test')).toThrow(/IMMUTABLE/);
+      expect(() =>
+        insert.run(
+          JSON.stringify({
+            version: 99,
+            tickets: { unifiedQp: false, loyaltyBonus: { enabled: false } },
+          }),
+          now,
+          'test',
+        ),
+      ).toThrow(/wallet requires unified QP/);
       expect(verifyAuditChain(db).ok).toBe(true);
     } finally {
       live.close();

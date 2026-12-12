@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 SQLite regression
+
+- The full run on bd241c8 had 676 passing tests, one optional skip and one failure. SQLite evaluated JSON extraction on invalid reward rules before the existing immutability guard. No malformed rule was accepted.
+- Added a guarded JSON type check in schema 0025 and tested both malformed rules and attempts to split QP after activation. All 21 cases in the production wallet and SQLite integrity suites passed. Independent static review confirmed the guard. The complete rerun is in progress.
+
 ## 2026-12-12 — ChatGPT — QR-065 production transition checks
 
 - Implemented an opt-in switch with a read-only preview, native confirmation, verified backup, isolated restore rehearsal and one audited transaction. Production profiles stay on the existing path until the owner activates locally. Official draws remain disabled.

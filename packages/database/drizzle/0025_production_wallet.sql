@@ -42,6 +42,8 @@ BEGIN SELECT RAISE(ABORT, 'INTEGRITY_ERROR: wallet rules required'); END;
 --> statement-breakpoint
 CREATE TRIGGER wallet_keep_combined_qp BEFORE INSERT ON reward_rules
 WHEN EXISTS (SELECT 1 FROM audit_logs WHERE action = 'wallet.production_activated')
- AND (json_extract(NEW.config_json, '$.tickets.unifiedQp') IS NOT 1
- OR json_extract(NEW.config_json, '$.tickets.loyaltyBonus.enabled') IS NOT 0)
+ AND CASE WHEN json_valid(NEW.config_json)
+     THEN json_type(NEW.config_json, '$.tickets.unifiedQp') IS NOT 'true'
+       OR json_type(NEW.config_json, '$.tickets.loyaltyBonus.enabled') IS NOT 'false'
+     ELSE 0 END
 BEGIN SELECT RAISE(ABORT, 'INTEGRITY_ERROR: wallet requires unified QP'); END;
