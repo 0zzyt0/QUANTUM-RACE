@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 CI #390, local alert clients and packaging
+
+- [CI #390](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49002631273) passed on a42df79. Linux and Windows each passed 666 tests across 59 files, one optional private quiz bank test skipped. Linux startup, migration, Chromium coin and banner rendering and the dependency audit passed. Local pnpm check, desktop build and main/preload checks passed.
+- Three local jsdom clients ran the built overlay via the actual loopback WebSocket server with an isolated DEMO database. A 25-gift anonymous bundle displayed 20 ships in full motion and none in reduced motion. A reconnect skipped the active card. The next five-gift card showed 1,200 QP on all three clients after a ping. Reset cleared all three clients.
+- Verified the [Windows ZIP](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49002631273/artifacts/16628782784) against GitHub's SHA-256 digest and the unsigned executables against the manifest and job output. Both app.asar files are identical and contain the OBS fixes and Twitch diagnostic controls. [Draft PR #76](https://github.com/0zzyt0/QUANTUM-RACE/pull/76) records the digests. Interactive Windows use, OBS Studio capture, real subscription events and live recovery remain open. No production wallet activation.
+
 ## 2026-12-12 — ChatGPT — QR-065 subscription and OBS handoff
 
 - [Reproduction and limitations](docs/handoff/2026-12-12-chatgpt-QR-065-sub-alert-rehearsal.md) for patch 65f989c. Independent static review confirmed access checks, privacy, the 20-ship rendering cap and the pinned monthly test clock. Full CI, Windows packaging and natural live evidence are pending.
