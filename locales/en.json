@@ -488,7 +488,7 @@
     "balanceSet": "Set DEMO {{kind}} balance for user {{userId}} to {{target}}. Reason: {{reason}}",
     "demoReset": "Delete all demo data?",
     "demoQuickSeason": "DEMO mode: the open season will be cancelled and a quick rehearsal with 50 pilots will be created (entries close in 90 s, draw in about 4 minutes with a real drand beacon). Continue?",
-    "giveawayPrecommit": "The secret seed and its SHA-256 commitment will be generated and the drand round fixed. This can NOT be repeated or changed. Publish the commitment in chat, Discord and GitHub BEFORE entries close. Continue?",
+    "giveawayPrecommit": "The seed, SHA-256 commitment and drand round will be fixed. Official draws require the bot to post the commitment in chat before entries close. This cannot be changed. Continue?",
     "giveawayPublications": "You confirm the commitment and snapshot are published at:\n\nManifest: {{manifest}}\nSnapshot: {{snapshot}}\n\nThis can not be changed afterwards. Continue?",
     "giveawayFinalize": "{{mode}} · {{name}}\n\nThe committed drand beacon will be downloaded, its signature verified and the OFFICIAL winner computed. The result is final and can not be repeated. Continue?",
     "rules": {
@@ -500,12 +500,14 @@
     },
     "overlayRotate": "Create a new key for the OBS overlays? The current URLs stop working and you must paste the new ones into every OBS source.",
     "raceSeekReveal": "This is the FIRST broadcast of the OFFICIAL race. Jumping to the end reveals the winner on air without the race. It will be recorded in the audit log. Continue?",
-    "giveawayCancelFailure": "{{mode}} · {{name}}\n\nPublicly cancel the draw under the failure policy? Reason: “{{note}}”. The seed will be revealed in a cancellation record that you must publish in chat, Discord and GitHub. There is no redraw with another round or seed. Tickets will be preserved under the published rules.",
+    "giveawayCancelFailure": "{{mode}} · {{name}}\n\nCancel the giveaway for “{{note}}”? Announce the cancellation in chat. If a seed was committed, also post the record with the revealed seed. Tickets will be preserved under the published rules.",
     "giveawayRevealWinner": "{{mode}} · {{name}}\n\nMark the winner as already announced on stream? Use it only if the winner was already shown (e.g. the app closed during the race). Prize delivery will open.",
     "giveawayPrize": {
-      "contacted": "{{mode}} · {{season}}\n\nRecord the contact with {{name}} now?",
-      "delivered": "{{mode}} · {{season}}\n\nMark the prize as DELIVERED to {{name}}? The season will be completed and this cannot be changed.",
-      "declined": "{{mode}} · {{season}}\n\n{{name}} does not claim the prize? It passes to the next reserve; if it was the last one, a new draw will be due. This cannot be undone."
+      "contacted": "{{mode}} · {{season}}\n{{rank}} · {{name}}\n\nRecord contact via {{medium}}?",
+      "claimed": "{{mode}} · {{season}}\n{{rank}} · {{name}}\n\nRecord this prize claim?\nResponse · {{at}}\nTheir clock will stop. Delivery will remain pending.",
+      "delivered": "{{mode}} · {{season}}\n{{rank}} · {{name}}\n\nMark the prize as DELIVERED? This will complete the season and cannot be undone.",
+      "declined": "{{mode}} · {{season}}\n{{rank}} · {{name}}\n\nReason · {{reason}}\nEnd this turn? The prize will pass to the next reserve. If none remain, a new draw will be due. This cannot be undone.",
+      "now": "at confirmation time"
     },
     "giveawayOpenSimple": "Open the giveaway «{{name}}» ({{mode}})?\n\nPrize: {{prize}}\nOpening: {{opening}}\nEntries close: {{cutoff}}\nDraw: {{draw}}\n\nPrize and dates cannot change afterwards.",
     "giveawayLaunch": "{{mode}} · {{name}}\n\nLAUNCH THE GIVEAWAY now?\n\nThe app draws the winner and two reserves once and starts the race in OBS. It cannot be repeated with another result.",
@@ -568,7 +570,7 @@
     "failureNote": "Reason (kept in the audit log)",
     "cancelForFailure": "Cancel the draw publicly",
     "cancelledTitle": "Draw cancelled · {{drawId}}",
-    "cancelledHelp": "Cancelled on {{at}}. Publish this record in chat and on Discord: anyone can check that the seed matches the commitment (SHA-256).",
+    "cancelledHelp": "Cancelled on {{at}}. Post the record in chat so viewers can compare the seed with the SHA-256 commitment.",
     "cancelledRecord": "Cancellation record (JSON)",
     "cancelledChat": "QUANTUM PLAY · {{drawId}} CANCELLED ({{reason}}) · revealed seed: {{seed}} · SHA-256 commitment: {{commitment}} · tickets preserved under the giveaway rules",
     "cancelReason": {
@@ -1531,8 +1533,12 @@
       "claimed": "Claimed the prize",
       "claimedLine": "@{{name}} claimed the prize on {{at}}: their clock is stopped, deliver it when you can.",
       "claimLate": "Their window has ended. If they answered in time, enter when they answered and how (in the note).",
-      "answeredAt": "Answered on (if you record it later):",
-      "answeredAtRequired": "Answered in time on:"
+      "answeredAt": "Record an earlier response",
+      "answeredAtRequired": "Response date and time ({{zone}})",
+      "useUtc": "Enter in UTC",
+      "invalidTime": "Enter a valid time. If the hour repeats when clocks change, use UTC.",
+      "outsideTurn": "The response must be inside this turn and cannot be in the future.",
+      "needNote": "Note how and where they answered (at least 3 characters)."
     },
     "schedule": {
       "title": "Manage scheduled giveaway",

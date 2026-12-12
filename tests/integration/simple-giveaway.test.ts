@@ -24,6 +24,7 @@ import {
   finalizeDraw,
   getChatPublications,
   getCommitment,
+  prizeAlreadyRecorded,
   lockWithSnapshot,
   recordChatPublication,
   roundReleaseUnixMs,
@@ -506,7 +507,12 @@ describe('QR-065 launch readiness and wallet prize lifecycle', () => {
         'still has time',
       );
       const late = reveal + 6 * day;
+      expect(prizeAlreadyRecorded(db, expired)).toBe(false);
       const second = svc.giveawayOps.prize(db, expired, late).prize!;
+      expect(prizeAlreadyRecorded(db, expired)).toBe(true);
+      expect(() => prizeAlreadyRecorded(db, { ...expired, reason: 'refused' })).toThrow(
+        'another action',
+      );
       expect(second).toMatchObject({ currentRank: 2, turnDeadlineAt: late + 2 * day });
       const third = svc.giveawayOps.prize(
         db,

@@ -7,6 +7,7 @@ import {
   DEMO_REF,
   getChatPublications,
   getCommitment,
+  getOfficialResult,
   roundReleaseUnixMs,
   type SeedVault,
 } from '@quantum-race/giveaway-engine';
@@ -611,6 +612,42 @@ describe('owner 2026-12-08: no «Transparencia» — failures surface on the pan
         ),
       ).rejects.toThrow(/clock is behind/);
       expect(getSeason(db, id).state).toBe('DRAW_COMMITTED');
+    }
+    // A replacement connection may still have the very same channel ID.
+    const { pinDrawChannel } = await import('../../apps/desktop/src/main/draw-guards');
+    for (const change of ['session', 'database']) {
+      const { db, id } = await ready();
+      let database: object = db;
+      let scope = '42#1';
+      const pin = () => pinDrawChannel(() => ({ database, scope, channel: '42' }));
+      await expect(
+        svc.giveawayOps.finalize(
+          db,
+          vault,
+          id,
+          () => AFTER_RELEASE,
+          pin(),
+          fetchThen(() => {
+            if (change === 'session') scope = '42#2';
+            else database = {};
+          }),
+          true,
+        ),
+      ).rejects.toThrow('draw connection changed');
+      expect(getSeason(db, id).state).toBe('DRAW_COMMITTED');
+      expect(getOfficialResult(db, id)).toBeNull();
+      // Only a new request with the current authorization may retry this round.
+      database = db;
+      const retry = await svc.giveawayOps.finalize(
+        db,
+        vault,
+        id,
+        () => AFTER_RELEASE,
+        pin(),
+        fetchThen(() => undefined),
+        true,
+      );
+      expect(retry.result).not.toBeNull();
     }
     // 4. Positive control: same channel, sane clock → finalized once.
     {

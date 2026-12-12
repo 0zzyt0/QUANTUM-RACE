@@ -337,44 +337,8 @@ export function updatePrizeClaim(
     const t = tx as unknown as Db;
     const claim = getPrizeClaim(t, input.seasonId);
     if (!claim) throw new DomainError('INVALID_STATE_TRANSITION', 'no prize claim yet');
-    // Idempotent retry of the SAME owner action (same id AND same payload):
-    // nothing more happens. A changed payload under a used id is refused.
-    const intent = createHash('sha256')
-      .update(
-        canonicalJson({
-          claimId: String(claim.id),
-          action: input.action,
-          reason: input.reason ?? null,
-          medium: input.medium ?? null,
-          note,
-          // Only present for a late record, so older operation digests stay valid.
-          ...(input.respondedAt !== undefined ? { respondedAt: String(input.respondedAt) } : {}),
-          expect: {
-            drawId: input.expect.drawId,
-            rank: String(input.expect.rank),
-            revision: String(input.expect.revision),
-          },
-        }),
-      )
-      .digest('hex');
-    const done = t.select().from(prizeOperations).where(eq(prizeOperations.opId, input.opId)).get();
-    if (done) {
-      if (
-        done.claimId !== claim.id ||
-        done.action !== input.action ||
-        done.intentSha256 !== intent
-      ) {
-        // Review J3: an operation recorded before 0013 has no payload digest:
-        // a replay is ambiguous, so it is refused too (never re-applied).
-        throw new DomainError(
-          'DUPLICATE_EVENT',
-          done.intentSha256 === null
-            ? 'this operation id predates payload checks: reload and act again'
-            : 'this operation id was used for another action',
-        );
-      }
-      return claim;
-    }
+    const { replayed, intent } = checkPrizeOperation(t, claim, input);
+    if (replayed) return claim;
     if (claim.status === 'delivered' || claim.status === 'forfeited') {
       throw new DomainError('INVALID_STATE_TRANSITION', `prize already ${claim.status}`);
     }
@@ -537,6 +501,52 @@ export function getPrizeContacts(db: Db, claimId: number) {
     .where(eq(prizeContacts.claimId, claimId))
     .orderBy(prizeContacts.id)
     .all();
+}
+
+type PrizeIntent = Omit<Parameters<typeof updatePrizeClaim>[1], 'actor' | 'at'>;
+
+/** Read-only check before a native dialog. A retry must never prompt for the next person. */
+export function prizeAlreadyRecorded(db: Db, input: PrizeIntent) {
+  const claim = getPrizeClaim(db, input.seasonId);
+  return !!claim && checkPrizeOperation(db, claim, input).replayed;
+}
+
+function checkPrizeOperation(t: Db, claim: { id: number }, input: PrizeIntent) {
+  // Idempotent retry of the SAME owner action (same id AND same payload):
+  // nothing more happens. A changed payload under a used id is refused.
+  const intent = createHash('sha256')
+    .update(
+      canonicalJson({
+        claimId: String(claim.id),
+        action: input.action,
+        reason: input.reason ?? null,
+        medium: input.medium ?? null,
+        note: input.note.trim(),
+        // Only present for a late record, so older operation digests stay valid.
+        ...(input.respondedAt !== undefined ? { respondedAt: String(input.respondedAt) } : {}),
+        expect: {
+          drawId: input.expect.drawId,
+          rank: String(input.expect.rank),
+          revision: String(input.expect.revision),
+        },
+      }),
+    )
+    .digest('hex');
+  const done = t.select().from(prizeOperations).where(eq(prizeOperations.opId, input.opId)).get();
+  if (done) {
+    if (done.claimId !== claim.id || done.action !== input.action || done.intentSha256 !== intent) {
+      // Review J3: an operation recorded before 0013 has no payload digest:
+      // a replay is ambiguous, so it is refused too (never re-applied).
+      throw new DomainError(
+        'DUPLICATE_EVENT',
+        done.intentSha256 === null
+          ? 'this operation id predates payload checks: reload and act again'
+          : 'this operation id was used for another action',
+      );
+    }
+    return { replayed: true, intent };
+  }
+  return { replayed: false, intent };
 }
 
 export function getPrizeClaim(db: Db, seasonId: number) {

@@ -488,7 +488,7 @@
     "balanceSet": "Establecer saldo DEMO de {{kind}} del usuario {{userId}} en {{target}}. Motivo: {{reason}}",
     "demoReset": "¿Borrar todos los datos de la demo?",
     "demoQuickSeason": "Modo DEMO: se cancelará la temporada abierta y se creará un ensayo rápido con 50 pilotos (entradas cierran en 90 s, sorteo en unos 4 minutos con una baliza drand real). ¿Continuar?",
-    "giveawayPrecommit": "Se generará la semilla secreta y su compromiso SHA-256, y se fijará la ronda de drand. Esto NO se puede repetir ni cambiar. Publica el compromiso en el chat, Discord y GitHub ANTES del cierre de entradas. ¿Continuar?",
+    "giveawayPrecommit": "Se fijarán la semilla, su compromiso SHA-256 y la ronda de drand. Para un sorteo oficial el bot debe publicar el compromiso en el chat antes del cierre. No podrás cambiarlo. ¿Continuar?",
     "giveawayPublications": "Confirmas que el compromiso y la instantánea están publicados en:\n\nManifiesto: {{manifest}}\nInstantánea: {{snapshot}}\n\nDespués no se puede cambiar. ¿Continuar?",
     "giveawayFinalize": "{{mode}} · {{name}}\n\nSe descargará la baliza drand comprometida, se verificará su firma y se calculará el ganador OFICIAL. El resultado es definitivo y no se puede repetir. ¿Continuar?",
     "rules": {
@@ -500,12 +500,14 @@
     },
     "overlayRotate": "¿Crear una clave nueva para los overlays de OBS? Las URL actuales dejarán de funcionar y tendrás que volver a copiarlas en cada fuente de OBS.",
     "raceSeekReveal": "Estás en la PRIMERA emisión de la carrera OFICIAL. Saltar al final revela al ganador en directo sin ver la carrera. Quedará en la auditoría. ¿Continuar?",
-    "giveawayCancelFailure": "{{mode}} · {{name}}\n\n¿Cancelar públicamente el sorteo según la política de fallo? Motivo: «{{note}}». Se revelará la semilla en un registro de cancelación que debes publicar en el chat, Discord y GitHub. No habrá otro sorteo con otra ronda ni otra semilla. Se conservarán los tickets según las reglas publicadas.",
+    "giveawayCancelFailure": "{{mode}} · {{name}}\n\n¿Cancelar el sorteo por «{{note}}»? Anuncia la cancelación en el chat. Si existe una semilla comprometida, publica también el registro con la semilla revelada. Los tickets se conservarán según las reglas publicadas.",
     "giveawayRevealWinner": "{{mode}} · {{name}}\n\n¿Marcar al ganador como ya anunciado en directo? Úsalo solo si el ganador ya se mostró (por ejemplo, la app se cerró durante la carrera). Se abrirá la entrega del premio.",
     "giveawayPrize": {
-      "contacted": "{{mode}} · {{season}}\n\n¿Registrar el contacto con {{name}} ahora?",
-      "delivered": "{{mode}} · {{season}}\n\n¿Marcar el premio como ENTREGADO a {{name}}? La temporada quedará completada y no se podrá cambiar.",
-      "declined": "{{mode}} · {{season}}\n\n¿{{name}} no reclama el premio? Pasará al siguiente reserva; si era el último, quedará pendiente de un nuevo sorteo. No se puede deshacer."
+      "contacted": "{{mode}} · {{season}}\n{{rank}} · {{name}}\n\n¿Registrar el contacto por {{medium}}?",
+      "claimed": "{{mode}} · {{season}}\n{{rank}} · {{name}}\n\n¿Registrar que ha reclamado el premio?\nRespuesta · {{at}}\nSe detiene su plazo. La entrega quedará pendiente.",
+      "delivered": "{{mode}} · {{season}}\n{{rank}} · {{name}}\n\n¿Marcar el premio como ENTREGADO? Se cerrará la temporada. Esta acción es irreversible.",
+      "declined": "{{mode}} · {{season}}\n{{rank}} · {{name}}\n\nMotivo · {{reason}}\n¿Cerrar este turno? El premio pasará al siguiente reserva. Si no quedan reservas, habrá que repetir el sorteo. Esta acción es irreversible.",
+      "now": "en el momento de confirmar"
     },
     "giveawayOpenSimple": "¿Abrir el sorteo «{{name}}» ({{mode}})?\n\nPremio: {{prize}}\nApertura: {{opening}}\nCierre de participaciones: {{cutoff}}\nSorteo: {{draw}}\n\nEl premio y las fechas ya no se podrán cambiar.",
     "giveawayLaunch": "{{mode}} · {{name}}\n\n¿LANZAR EL SORTEO ahora?\n\nLa app saca el ganador y dos reservas una sola vez y empieza la carrera en OBS. No se puede repetir con otro resultado.",
@@ -568,7 +570,7 @@
     "failureNote": "Motivo (se guarda en la auditoría)",
     "cancelForFailure": "Cancelar el sorteo públicamente",
     "cancelledTitle": "Sorteo cancelado · {{drawId}}",
-    "cancelledHelp": "Cancelado el {{at}}. Publica este registro en el chat y en Discord: cualquiera puede comprobar que la semilla corresponde al compromiso (SHA-256).",
+    "cancelledHelp": "Cancelado el {{at}}. Publica el registro en el chat para que los espectadores puedan comparar la semilla con el compromiso SHA-256.",
     "cancelledRecord": "Registro de cancelación (JSON)",
     "cancelledChat": "QUANTUM PLAY · {{drawId}} CANCELADO ({{reason}}) · semilla revelada: {{seed}} · compromiso SHA-256: {{commitment}} · tus tickets se conservan según las reglas del sorteo",
     "cancelReason": {
@@ -1531,8 +1533,12 @@
       "claimed": "Ha reclamado el premio",
       "claimedLine": "@{{name}} reclamó el premio el {{at}}: su plazo queda parado, entrégalo cuando puedas.",
       "claimLate": "Su plazo ha terminado. Si contestó a tiempo, indica cuándo contestó y cómo (en la nota).",
-      "answeredAt": "Contestó el (si lo apuntas más tarde):",
-      "answeredAtRequired": "Contestó a tiempo el:"
+      "answeredAt": "Registrar una respuesta anterior",
+      "answeredAtRequired": "Fecha y hora de respuesta ({{zone}})",
+      "useUtc": "Introducir en UTC",
+      "invalidTime": "Indica una hora válida. Si la hora se repite al cambiar el reloj, usa UTC.",
+      "outsideTurn": "La respuesta debe estar dentro del turno y no puede ser futura.",
+      "needNote": "Anota cómo y dónde respondió (mínimo 3 caracteres)."
     },
     "schedule": {
       "title": "Gestionar sorteo programado",

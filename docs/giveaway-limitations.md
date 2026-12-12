@@ -40,36 +40,52 @@ before any real-prize giveaway._
   publish it anywhere durable by itself.
 - Presence is estimated from chat snapshots, not verified watch time.
 
-## When a ticket counts (exact cutoff)
+## Ticket eligibility with the permanent wallet (production rules v6)
 
-- A ticket counts for a giveaway only if the action that earned it happened
-  **before the published closing time**: the chat message's send time
-  (`!reclamar`), Twitch's event time, the end of a presence interval, or the
-  moment a Heads-or-Tails vote closed. Exactly at the closing time it no longer
-  counts. Times come from Twitch or this PC; they are not independently
-  authenticated.
-- A message sent before the closing time but processed by the app **after the
-  entry list was frozen** is refused (the list never changes once frozen), and
-  no QP is spent. If the app is closed around the cutoff, such late messages
-  can be lost; the app does not catch up or backdate them.
-- Manual corrections are never backdated: after the closing time no correction
-  can change that giveaway's tickets.
-- If a draw is cancelled while the next giveaway is still open but already past
-  its own closing time, its tickets are not added to that giveaway; they wait
-  and move in full to the giveaway after it when it opens (audited).
+- With the default aliases, `!reclamar 1` spends QP to add one available ticket.
+  This can happen outside a giveaway. Earning tickets or buying them with QP
+  does not enter a viewer. QP from subscriptions and gifts can increase the
+  number of tickets a viewer can reserve and therefore their chances.
+- `!participar 1` reserves an available ticket and `!retirar 1` releases one.
+  Check the channel's configured aliases. The application must process the
+  movement while entries are open, strictly before the published cutoff.
+  Sending a message earlier does not guarantee its inclusion. The app does
+  not backdate an entry after a delay or outage.
+- Only eligible reservations in the frozen list count, subject to the
+  published cap. The draw consumes the counted weight. Unused excess and
+  cancelled reservations return to the wallet once. Future entry requires
+  a new reservation.
 
-## Suggested text for the official rules (Spanish)
+Earlier commitments retain their own published rules. In particular, legacy
+season tickets could be credited directly by redemption or rewards before
+cutoff and carried to a later season on cancellation. Wallet activation does
+not reinterpret those draws.
 
-> El ganador se elige con un sorteo ponderado por tickets: cada ticket que cuenta
-> para el sorteo es una oportunidad (con el tope por espectador publicado, si lo
-> hay). Antes de cerrar las participaciones, el bot publica en el chat la
-> huella de una semilla secreta; al cerrar, la huella de la lista; el resultado
-> depende además de una ronda pública de drand posterior. Tras el sorteo se
-> revela la semilla. Los registros los guarda el organizador en su equipo, los
-> mensajes del chat no son un archivo permanente y no se ofrece una herramienta
-> de verificación independiente. Si un sorteo se cancela, el organizador lo
-> anuncia con su semilla y los tickets pasan al mes siguiente.
+## Suggested rules for a wallet giveaway (Spanish)
 
-Official draws stay disabled (`OFFICIAL_DRAWS_ENABLED = false`) until the
-remaining integrity work, real Twitch and Windows tests, and the owner's
-explicit acceptance of this limited trust model.
+> Con los comandos predeterminados, `!reclamar 1` convierte QP en un ticket del
+> monedero. Para entrar en este sorteo usa `!participar 1`. Puedes recuperar un
+> ticket con `!retirar 1`. El sistema tiene que procesar la reserva o retirada
+> antes del cierre. Comprueba tu saldo con `!tickets`. Los QP de suscripciones
+> y regalos también se pueden canjear y pueden aumentar tus probabilidades.
+>
+> Cada ticket reservado que cuente según las reglas y el límite publicado da
+> una oportunidad. Los tickets que cuentan se consumen. El exceso y las
+> reservas de sorteos cancelados vuelven al monedero. Para entrar en otro
+> sorteo tendrás que reservar de nuevo.
+>
+> Antes del cierre, el bot publica en el chat la huella de una semilla secreta.
+> Al cerrar, publica la huella de la lista. El resultado depende también de una
+> ronda posterior de drand. Se revela la semilla al finalizar. La carrera
+> muestra el resultado ya calculado. El ganador tiene tres días para responder
+> y cada reserva tiene dos desde que empieza su turno. Si acepta a tiempo, su
+> plazo se detiene aunque la entrega sea posterior.
+>
+> El organizador conserva los registros en su equipo y anuncia las cancelaciones
+> en el chat, con la semilla cuando exista un compromiso. Los mensajes pueden
+> desaparecer. No hay una prueba independiente de cuándo se publicó la lista
+> ni de que incluya a todos los participantes. El proyecto no proporciona un
+> verificador independiente.
+
+Official launch remains disabled (`OFFICIAL_DRAWS_ENABLED = false`).
+Wallet acceptance does not authorize an official draw.

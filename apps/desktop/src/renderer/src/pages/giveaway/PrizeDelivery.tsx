@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { HandHeart, Mail, Megaphone, OctagonX, PackageCheck } from 'lucide-react';
 import { Panel } from '../../components/Panel';
 import { useAction, useApi } from '../../lib/useApi';
-import { dateTime } from '../../lib/format';
+import { answerTime, prizeTime } from '../../../../shared/prize-time';
 import type { GiveawayStatusDto } from '../../../../shared/ipc';
 
 type Medium = 'twitch_whisper' | 'discord' | 'email' | 'other';
@@ -34,11 +34,15 @@ export function PrizeDelivery({ seasonId }: { seasonId: number }) {
   const [medium, setMedium] = useState<Medium>('twitch_whisper');
   const [reason, setReason] = useState<Reason>('refused');
   /** QR-052: when the person answered, if recorded later (local date-time input). */
+  const [specifyTime, setSpecifyTime] = useState(false);
+  const [utc, setUtc] = useState(false);
   const [answeredAt, setAnsweredAt] = useState('');
   // Review: a stated answer time and note belong to ONE person's turn: clear
   // them whenever the draw, the person, the giveaway or the mode changes.
   const turnKey = `${viewSeason}:${st?.mode ?? ''}:${st?.prize?.drawId ?? ''}:${st?.prize?.currentRank ?? 0}`;
   useEffect(() => {
+    setSpecifyTime(false);
+    setUtc(false);
     setAnsweredAt('');
     setNote('');
   }, [turnKey]);
@@ -76,19 +80,20 @@ export function PrizeDelivery({ seasonId }: { seasonId: number }) {
       (r === 'expired' && now <= prize.turnDeadlineAt) ||
       (r === 'no_response' && prize.perPersonWindows && now <= prize.turnDeadlineAt));
   const windowOver = !!prize && now > prize.turnDeadlineAt;
-  const answeredMs = answeredAt ? new Date(answeredAt).getTime() : null;
-  // A late record needs the answer time inside the person's turn and a note.
-  const lateClaimOk =
-    !!prize &&
-    answeredMs !== null &&
-    Number.isFinite(answeredMs) &&
-    answeredMs >= prize.turnStartedAt &&
-    answeredMs <= Math.min(prize.turnDeadlineAt, now) &&
-    note.trim().length >= 3;
-  const toLocalInput = (ms: number) => {
-    const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60_000);
-    return d.toISOString().slice(0, 16);
-  };
+  const recordTime = specifyTime || windowOver;
+  const zone = utc ? 'UTC' : s.timezone;
+  const dateTime = (ms: number) => prizeTime(ms, s.timezone);
+  const answeredMs = recordTime ? answerTime(answeredAt, zone) : null;
+  const answerError =
+    !recordTime || !prize
+      ? null
+      : answeredMs === null
+        ? 'gw.prize.invalidTime'
+        : answeredMs < prize.turnStartedAt || answeredMs > Math.min(prize.turnDeadlineAt, now)
+          ? 'gw.prize.outsideTurn'
+          : note.trim().length < 3
+            ? 'gw.prize.needNote'
+            : null;
   const current = prize ? prize.candidates[prize.currentRank - 1] : undefined;
 
   return (
@@ -263,7 +268,7 @@ export function PrizeDelivery({ seasonId }: { seasonId: number }) {
                   <button
                     type="button"
                     className="qr-btn"
-                    disabled={busy || (windowOver && !lateClaimOk)}
+                    disabled={busy || !!answerError}
                     title={windowOver ? t('gw.prize.claimLate') : undefined}
                     onClick={() =>
                       run(() =>
@@ -272,9 +277,7 @@ export function PrizeDelivery({ seasonId }: { seasonId: number }) {
                           seasonId: s.id,
                           action: 'claimed',
                           note,
-                          ...(answeredMs !== null && Number.isFinite(answeredMs)
-                            ? { respondedAt: answeredMs }
-                            : {}),
+                          ...(answeredMs !== null ? { respondedAt: answeredMs } : {}),
                         }),
                       )
                     }
@@ -282,18 +285,54 @@ export function PrizeDelivery({ seasonId }: { seasonId: number }) {
                     <HandHeart size={16} /> {t('gw.prize.claimed')}
                   </button>
                 )}
-                {!claimed && (
+                {!claimed && !windowOver && (
                   <label className="flex items-center gap-2 text-[12px] text-ink-dim">
-                    {t(windowOver ? 'gw.prize.answeredAtRequired' : 'gw.prize.answeredAt')}
                     <input
-                      type="datetime-local"
-                      className="qr-input w-auto"
-                      value={answeredAt}
-                      min={toLocalInput(prize.turnStartedAt)}
-                      max={toLocalInput(Math.min(prize.turnDeadlineAt, now))}
-                      onChange={(e) => setAnsweredAt(e.target.value)}
+                      type="checkbox"
+                      checked={specifyTime}
+                      onChange={(e) => {
+                        setSpecifyTime(e.target.checked);
+                        setAnsweredAt('');
+                      }}
                     />
+                    {t('gw.prize.answeredAt')}
                   </label>
+                )}
+                {!claimed && recordTime && (
+                  <div className="grid gap-1 text-[12px] text-ink-dim">
+                    <label className="flex flex-wrap items-center gap-2">
+                      {t('gw.prize.answeredAtRequired', { zone })}
+                      <input
+                        type="datetime-local"
+                        step="1"
+                        className="qr-input w-auto"
+                        value={answeredAt}
+                        onChange={(e) => setAnsweredAt(e.target.value)}
+                      />
+                    </label>
+                    {s.timezone !== 'UTC' && (
+                      <label className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={utc}
+                          onChange={(e) => {
+                            setUtc(e.target.checked);
+                            setAnsweredAt('');
+                          }}
+                        />
+                        {t('gw.prize.useUtc')}
+                      </label>
+                    )}
+                    <span>
+                      {prizeTime(prize.turnStartedAt, zone)} –{' '}
+                      {prizeTime(Math.min(prize.turnDeadlineAt, now), zone)}
+                    </span>
+                    {answerError && (
+                      <span role="status" className="text-warn">
+                        {t(answerError)}
+                      </span>
+                    )}
+                  </div>
                 )}
                 <button
                   type="button"

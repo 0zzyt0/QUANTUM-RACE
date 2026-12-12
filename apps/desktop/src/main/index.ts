@@ -76,6 +76,7 @@ import {
   type OpenedDatabase,
 } from '@quantum-race/database';
 import { upsertViewer } from '@quantum-race/quantum-economy';
+import { prizeAlreadyRecorded } from '@quantum-race/giveaway-engine';
 import { getOpenSeason, getSeason } from '@quantum-race/ticket-engine';
 
 /** Actor recorded for owner actions taken from the panel. */
@@ -86,6 +87,7 @@ import {
   IPC_CHANNEL,
   ipcRequests,
   type IpcMethod,
+  type IpcRequest,
   type IpcResult,
   type NovaSettingsDto,
   type SimpleGiveawayDto,
@@ -99,6 +101,7 @@ import {
   isTrustedSender,
   type ExpectedRenderer,
 } from './ipc-security.js';
+import { pinDrawChannel, prizeConfirmation } from './draw-guards.js';
 import * as svc from './services.js';
 import * as recreation from './recreational-race.js';
 import * as recreationLobby from './recreation-lobby.js';
@@ -358,6 +361,14 @@ async function openMode(mode: DataEnvironment): Promise<void> {
   pushSubAlerts();
 }
 
+function pinLaunch() {
+  return pinDrawChannel(() => ({
+    database: current,
+    scope: current?.environment === 'production' ? scopeOf('broadcaster') : null,
+    channel: current?.environment === 'production' ? broadcasterChannel() : null,
+  }));
+}
+
 function db() {
   if (!current) throw new Error('database not open');
   return current.db;
@@ -394,9 +405,10 @@ const vault: SeedVault = {
 function tr(key: string, vars: Record<string, string | number> = {}): string {
   let node: unknown = lang === 'en' ? en : es;
   for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
-  let text = typeof node === 'string' ? node : key;
-  for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{{${k}}}`, String(v));
-  return text;
+  const text = typeof node === 'string' ? node : key;
+  return text.replace(/\{\{(\w+)\}\}/g, (token, k: string) =>
+    Object.hasOwn(vars, k) ? String(vars[k]) : token,
+  );
 }
 
 /** A string in the NOVA voice language (which may differ from the app language). */
@@ -506,16 +518,12 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
         mode: tr('status.mode.' + getEnvironment(db())),
         name: getSeason(db(), Number(p.seasonId)).name,
       });
-    case 'giveaway.prize': {
-      // Name the person whose turn it is, so the owner confirms the right one.
-      const claim = current ? svc.giveawayStatus(db(), Date.now(), Number(p.seasonId)).prize : null;
-      const who = claim?.candidates[claim.currentRank - 1]?.name ?? '?';
-      return tr(`confirm.giveawayPrize.${String(p.action)}`, {
-        mode: tr('status.mode.' + getEnvironment(db())),
-        season: getSeason(db(), Number(p.seasonId)).name,
-        name: who,
-      });
-    }
+    case 'giveaway.prize':
+      return prizeConfirmation(
+        svc.giveawayStatus(db(), Date.now(), Number(p.seasonId)),
+        p as IpcRequest<'giveaway.prize'>,
+        tr,
+      );
     case 'giveaway.cancelForFailure':
       return tr('confirm.giveawayCancelFailure', {
         mode: tr('status.mode.' + getEnvironment(db())),
@@ -1266,7 +1274,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
     launching = true;
     try {
       // Same verified, idempotent finalisation as before: never a second draw.
-      await svc.giveawayOps.finalize(d, vault, p.seasonId, Date.now, broadcasterChannel);
+      await svc.giveawayOps.finalize(d, vault, p.seasonId, Date.now, pinLaunch());
       if (p.hideBanner) simple.updateBanner(d, p.seasonId, { visible: false }, Date.now());
       pushBanner();
       // The existing official race (Race Director, OBS, NOVA) from the stored result.
@@ -1727,7 +1735,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
     snapshotUrl: string;
   }) => svc.giveawayOps.confirmPublications(db(), p, Date.now()),
   'giveaway.finalize': (p: { seasonId: number }) =>
-    svc.giveawayOps.finalize(db(), vault, p.seasonId, Date.now, broadcasterChannel),
+    svc.giveawayOps.finalize(db(), vault, p.seasonId, Date.now, pinLaunch()),
   'demo.reset': async () => {
     if (current?.environment !== 'demo') throw new DomainError('DEMO_ONLY', 'demo only');
     current.close();
@@ -2247,10 +2255,17 @@ async function dispatch(m: IpcMethod, payload: unknown): Promise<unknown> {
   ) {
     const d = db();
     const target = { mode: input.mode, seasonId: input.seasonId, opensAt: input.opensAt };
-    svc.assertGiveawayTarget(d, m, target, Date.now(), broadcasterChannel());
+    const channel =
+      m === 'giveaway.launch' || m === 'giveaway.finalize' ? pinLaunch() : broadcasterChannel;
+    svc.assertGiveawayTarget(d, m, target, Date.now(), channel());
+    if (m === 'giveaway.prize') {
+      const request = input as IpcRequest<'giveaway.prize'>;
+      if (prizeAlreadyRecorded(d, request))
+        return svc.giveawayStatus(d, Date.now(), request.seasonId);
+    }
     await confirmInMain(m, input);
     if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
-    svc.assertGiveawayTarget(d, m, target, Date.now(), broadcasterChannel());
+    svc.assertGiveawayTarget(d, m, target, Date.now(), channel());
   } else if (m === 'season.createMonthly') {
     svc.assertGiveawayTarget(db(), m, { mode: input.mode }, Date.now(), null);
   } else if (SENSITIVE_METHODS.has(m)) {

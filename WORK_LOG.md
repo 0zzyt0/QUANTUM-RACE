@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 prize response and draw trust review
+
+- Following claim 33fad85, corrected the missing claim dialog, missing decision details, local PC time interpretation and a stale broadcaster session across asynchronous launch work. Updated the wallet cutoff disclosure. Official authorization is unchanged.
+- The initial five suites passed 84 cases. Independent static review then found the year 9999 input boundary and a changed response on exact IPC retries. Guarded the date conversion, extracted the existing operation digest check for read-only preflight and added regressions. Independent re-review found no remaining blocker in scope.
+- React/jsdom with mocked IPC first typed before the turn reset effect ran. Waiting for the initial reset reproduced the intended interaction in Spanish and English, including refusal of a repeated hour, UTC entry and a second-precision claim for the reserve. Typecheck, lint and changed-file formatting passed. Full checks in progress. Draft PR #76.
+
 ## 2026-12-12 — Owner — QR-065 wallet validation
 
 Owner confirmed the wallet works in the installation. This supersedes pending wallet acceptance in earlier handoffs. No particular build, migration date, balances or transaction sequence inferred. ChatGPT claimed the follow-up draw trust review on feature/chatgpt/QR-065-draw-trust for draft #76. No permission to release an official draw inferred.

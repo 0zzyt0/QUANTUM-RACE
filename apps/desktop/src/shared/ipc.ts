@@ -455,21 +455,28 @@ export const ipcRequests = {
   'giveaway.finalize': drawTarget,
   // QR-007: public cancellation under the published failure policy.
   'giveaway.revealWinner': drawTarget,
-  'giveaway.prize': drawTarget.extend({
-    action: z.enum(['contacted', 'claimed', 'delivered', 'declined']),
-    note: z.string().max(500),
-    medium: z.enum(['twitch_whisper', 'discord', 'email', 'other']).optional(),
-    reason: z.enum(['refused', 'ineligible', 'no_response', 'expired']).optional(),
-    // QR-052: when the person answered, for a timely claim recorded later.
-    respondedAt: z.number().int().positive().optional(),
-    // Review A1: what the owner saw, and one id per owner action.
-    expect: z.object({
-      drawId: z.string().min(1).max(80),
-      rank: z.number().int().min(1).max(10),
-      revision: z.number().int().min(0),
-    }),
-    opId: z.string().regex(/^[A-Za-z0-9-]{16,64}$/),
-  }),
+  'giveaway.prize': drawTarget
+    .extend({
+      action: z.enum(['contacted', 'claimed', 'delivered', 'declined']),
+      note: z.string().max(500),
+      medium: z.enum(['twitch_whisper', 'discord', 'email', 'other']).optional(),
+      reason: z.enum(['refused', 'ineligible', 'no_response', 'expired']).optional(),
+      // QR-052: when the person answered, for a timely claim recorded later.
+      respondedAt: z.number().int().positive().max(8_640_000_000_000_000).optional(),
+      // Review A1: what the owner saw, and one id per owner action.
+      expect: z.object({
+        drawId: z.string().min(1).max(80),
+        rank: z.number().int().min(1).max(10),
+        revision: z.number().int().min(0),
+      }),
+      opId: z.string().regex(/^[A-Za-z0-9-]{16,64}$/),
+    })
+    .refine(
+      (p) =>
+        (p.action === 'contacted') === (p.medium !== undefined) &&
+        (p.action === 'declined') === (p.reason !== undefined) &&
+        (p.respondedAt === undefined || (p.action === 'claimed' && p.note.trim().length >= 3)),
+    ),
   'giveaway.cancelForFailure': drawTarget.extend({
     note: z.string().trim().min(3).max(500),
   }),
