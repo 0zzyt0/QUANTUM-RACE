@@ -479,9 +479,9 @@
     "ok": "Confirm",
     "cancel": "Cancel",
     "setMode": "Switch to {{mode}} data? The current database will be closed.",
-    "seasonOpen": "Open the season? Viewers will be able to redeem tickets. Tickets owed by the previous season move in: the surplus above the cap or, if it was cancelled, all of them.",
-    "seasonLock": "Lock entries: afterwards NOBODY can add, remove or modify tickets for this season. Continue?",
-    "seasonCancel": "Cancel the season for “{{reason}}”? The reason will be recorded and tickets preserved.",
+    "seasonOpen": "{{mode}} · {{name}}\n\nOpen the season? Viewers will be able to redeem tickets. Tickets owed by the previous season move in: the surplus above the cap or, if it was cancelled, all of them.",
+    "seasonLock": "{{mode}} · {{name}}\n\nLock entries: afterwards NOBODY can add, remove or modify tickets for this season. Continue?",
+    "seasonCancel": "{{mode}} · {{name}}\n\nCancel the season for “{{reason}}”? The reason will be recorded and tickets preserved.",
     "qpAdjust": "Adjust {{amount}} {{kind}} QP for pilot #{{userId}}? Reason: “{{reason}}”.",
     "ticketsAdjust": "Adjust {{amount}} tickets for pilot #{{userId}}? Reason: “{{reason}}”.",
     "walletAdjust": "Adjust {{mode}} wallet for user {{userId}} by {{amount}} tickets. Reason: {{reason}}",
@@ -490,7 +490,7 @@
     "demoQuickSeason": "DEMO mode: the open season will be cancelled and a quick rehearsal with 50 pilots will be created (entries close in 90 s, draw in about 4 minutes with a real drand beacon). Continue?",
     "giveawayPrecommit": "The secret seed and its SHA-256 commitment will be generated and the drand round fixed. This can NOT be repeated or changed. Publish the commitment in chat, Discord and GitHub BEFORE entries close. Continue?",
     "giveawayPublications": "You confirm the commitment and snapshot are published at:\n\nManifest: {{manifest}}\nSnapshot: {{snapshot}}\n\nThis can not be changed afterwards. Continue?",
-    "giveawayFinalize": "The committed drand beacon will be downloaded, its signature verified and the OFFICIAL winner computed. The result is final and can not be repeated. Continue?",
+    "giveawayFinalize": "{{mode}} · {{name}}\n\nThe committed drand beacon will be downloaded, its signature verified and the OFFICIAL winner computed. The result is final and can not be repeated. Continue?",
     "rules": {
       "header": "You are about to save rules version {{version}} with these changes:",
       "more": "…and {{count}} more changes",
@@ -500,16 +500,16 @@
     },
     "overlayRotate": "Create a new key for the OBS overlays? The current URLs stop working and you must paste the new ones into every OBS source.",
     "raceSeekReveal": "This is the FIRST broadcast of the OFFICIAL race. Jumping to the end reveals the winner on air without the race. It will be recorded in the audit log. Continue?",
-    "giveawayCancelFailure": "Publicly cancel the draw under the failure policy? Reason: “{{note}}”. The seed will be revealed in a cancellation record that you must publish in chat, Discord and GitHub. There is no redraw with another round or seed. Tickets will be preserved under the published rules.",
-    "giveawayRevealWinner": "Mark the winner as already announced on stream? Use it only if the winner was already shown (e.g. the app closed during the race). Prize delivery will open.",
+    "giveawayCancelFailure": "{{mode}} · {{name}}\n\nPublicly cancel the draw under the failure policy? Reason: “{{note}}”. The seed will be revealed in a cancellation record that you must publish in chat, Discord and GitHub. There is no redraw with another round or seed. Tickets will be preserved under the published rules.",
+    "giveawayRevealWinner": "{{mode}} · {{name}}\n\nMark the winner as already announced on stream? Use it only if the winner was already shown (e.g. the app closed during the race). Prize delivery will open.",
     "giveawayPrize": {
-      "contacted": "Record the contact with {{name}} now?",
-      "delivered": "Mark the prize as DELIVERED to {{name}}? The season will be completed and this cannot be changed.",
-      "declined": "{{name}} does not claim the prize? It passes to the next reserve; if it was the last one, a new draw will be due. This cannot be undone."
+      "contacted": "{{mode}} · {{season}}\n\nRecord the contact with {{name}} now?",
+      "delivered": "{{mode}} · {{season}}\n\nMark the prize as DELIVERED to {{name}}? The season will be completed and this cannot be changed.",
+      "declined": "{{mode}} · {{season}}\n\n{{name}} does not claim the prize? It passes to the next reserve; if it was the last one, a new draw will be due. This cannot be undone."
     },
-    "giveawayOpenSimple": "Open the giveaway «{{name}}» ({{mode}})?\n\nPrize: {{prize}}\nOpening: {{opening}}\nEntries close: {{cutoff}}\nDraw: {{draw}}\n\n0zzy_bot will register the giveaway in chat. Prize and dates cannot change afterwards.",
-    "giveawayLaunch": "LAUNCH THE GIVEAWAY now?\n\nThe app draws the winner and two reserves once and starts the race in OBS. It cannot be repeated with another result.",
-    "giveawayCloseEntries": "Close entries now?\n\nParticipants: {{count}}\nTickets in play: {{tickets}}\n\nNo more entries will be accepted. The list is frozen as it is and the draw is prepared."
+    "giveawayOpenSimple": "Open the giveaway «{{name}}» ({{mode}})?\n\nPrize: {{prize}}\nOpening: {{opening}}\nEntries close: {{cutoff}}\nDraw: {{draw}}\n\nPrize and dates cannot change afterwards.",
+    "giveawayLaunch": "{{mode}} · {{name}}\n\nLAUNCH THE GIVEAWAY now?\n\nThe app draws the winner and two reserves once and starts the race in OBS. It cannot be repeated with another result.",
+    "giveawayCloseEntries": "{{mode}} · {{name}}\n\nClose entries now?\n\nParticipants: {{count}}\nTickets in play: {{tickets}}\n\nNo more entries will be accepted. The list is frozen as it is and the draw is prepared."
   },
   "giveaway": {
     "title": "Monthly giveaway",
@@ -1112,11 +1112,11 @@
     "kicker": "Community giveaway",
     "open": "Entries open",
     "closed": "Entries closed",
-    "ready": "Giveaway ready to start",
+    "ready": "Entry list closed",
     "drawn": "Giveaway drawn!",
     "cancelled": "Giveaway cancelled",
     "closesIn": "Entries close in {{time}}",
-    "drawIn": "The draw starts in {{time}}",
+    "drawIn": "Scheduled in {{time}}",
     "prize": "Prize",
     "drawDate": "Draw: {{when}}",
     "howTo": "Earn tickets by watching the stream · !qp · !redeem · !tickets · !rules",
@@ -1160,7 +1160,7 @@
       "scheduled": "Scheduled",
       "open": "Open",
       "closed": "Closed · preparing",
-      "ready": "Ready to launch",
+      "ready": "List prepared",
       "drawn": "Drawn",
       "cancelled": "Cancelled"
     },
@@ -1171,7 +1171,7 @@
       "closed": "Entries closed and list frozen",
       "list": "List published in chat",
       "listDemo": "List registered (DEMO)",
-      "ready": "Ready to launch",
+      "ready": "Draw prepared",
       "drawn": "Giveaway drawn"
     },
     "dash": {
@@ -1185,7 +1185,7 @@
       "status": "Status",
       "opensIn": "Opens in",
       "closesIn": "Closes in",
-      "launchIn": "Can launch in",
+      "launchIn": "Scheduled in",
       "participants": "Participants",
       "tickets": "Tickets in play",
       "close": "Close entries",
@@ -1198,7 +1198,7 @@
       "helpOpen": "Entries close by themselves on {{at}}. You can also press «Close entries» from that time.",
       "helpClosed": "Preparing the giveaway and publishing the list…",
       "helpReady": "All set! Press «LAUNCH GIVEAWAY» when you want to start the race.",
-      "helpWaitLaunch": "Ready. «LAUNCH GIVEAWAY» unlocks at {{at}}."
+      "helpWaitLaunch": "Scheduled draw time · {{at}}"
     },
     "note": {
       "waiting_bot": "Waiting for 0zzy_bot: connect it in «Settings & Connections › Twitch» to post in chat. Retried automatically.",
@@ -1546,6 +1546,15 @@
       "confirmCancel": "Cancel giveaway #{{id}}? Active giveaway tickets carry forward. Reason: {{reason}}",
       "activeHelp": "Postponing an active giveaway cancels its commitment and creates a new scheduled giveaway. Tickets are preserved under the giveaway rules. Publish the cancellation record from History. Time zone: {{tz}}.",
       "cancelActive": "Cancel giveaway and preserve tickets"
+    },
+    "launchCheck": {
+      "title": "Official launch disabled",
+      "approval": "In production, the bot can post in live Twitch chat and entries affect real balances. Drawing a winner still requires approval. Use DEMO to rehearse the full process.",
+      "blocked": "The list is prepared. Official launch remains blocked.",
+      "channel": "Reconnect the broadcaster account under Settings and connections to check the chat posts.",
+      "records": "The posts and rules could not be verified. Check the connected channel and system clock.",
+      "paused": "Launch is paused. The draw deadline still applies.",
+      "expired": "The 24-hour window has closed. Review the failure cancellation before continuing."
     }
   },
   "quiz": {

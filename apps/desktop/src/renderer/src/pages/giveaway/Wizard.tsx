@@ -108,6 +108,7 @@ export function Wizard({
     setBusy(true);
     try {
       await api('giveaway.openSimple', {
+        mode: dto.mode,
         name: name.trim(),
         prize: {
           name: prize.name.trim(),

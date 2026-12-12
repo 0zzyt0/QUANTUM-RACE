@@ -479,9 +479,9 @@
     "ok": "Confirmar",
     "cancel": "Cancelar",
     "setMode": "¿Cambiar a los datos de {{mode}}? La base de datos actual se cerrará.",
-    "seasonOpen": "¿Abrir la temporada? Los espectadores podrán canjear tickets. Se traspasan los tickets que deba la temporada anterior: el sobrante del tope o, si se canceló, todos.",
-    "seasonLock": "Bloquear entradas: después NADIE podrá añadir, quitar ni modificar tickets de esta temporada. ¿Continuar?",
-    "seasonCancel": "¿Cancelar la temporada por «{{reason}}»? El motivo quedará registrado y se conservarán los tickets.",
+    "seasonOpen": "{{mode}} · {{name}}\n\n¿Abrir la temporada? Los espectadores podrán canjear tickets. Se traspasan los tickets que deba la temporada anterior: el sobrante del tope o, si se canceló, todos.",
+    "seasonLock": "{{mode}} · {{name}}\n\nBloquear entradas: después NADIE podrá añadir, quitar ni modificar tickets de esta temporada. ¿Continuar?",
+    "seasonCancel": "{{mode}} · {{name}}\n\n¿Cancelar la temporada por «{{reason}}»? El motivo quedará registrado y se conservarán los tickets.",
     "qpAdjust": "¿Ajustar {{amount}} QP de {{kind}} al piloto #{{userId}}? Motivo: «{{reason}}».",
     "ticketsAdjust": "¿Ajustar {{amount}} tickets al piloto #{{userId}}? Motivo: «{{reason}}».",
     "walletAdjust": "Modificar cartera {{mode}} del usuario {{userId}} en {{amount}} Tickets. Motivo: {{reason}}",
@@ -490,7 +490,7 @@
     "demoQuickSeason": "Modo DEMO: se cancelará la temporada abierta y se creará un ensayo rápido con 50 pilotos (entradas cierran en 90 s, sorteo en unos 4 minutos con una baliza drand real). ¿Continuar?",
     "giveawayPrecommit": "Se generará la semilla secreta y su compromiso SHA-256, y se fijará la ronda de drand. Esto NO se puede repetir ni cambiar. Publica el compromiso en el chat, Discord y GitHub ANTES del cierre de entradas. ¿Continuar?",
     "giveawayPublications": "Confirmas que el compromiso y la instantánea están publicados en:\n\nManifiesto: {{manifest}}\nInstantánea: {{snapshot}}\n\nDespués no se puede cambiar. ¿Continuar?",
-    "giveawayFinalize": "Se descargará la baliza drand comprometida, se verificará su firma y se calculará el ganador OFICIAL. El resultado es definitivo y no se puede repetir. ¿Continuar?",
+    "giveawayFinalize": "{{mode}} · {{name}}\n\nSe descargará la baliza drand comprometida, se verificará su firma y se calculará el ganador OFICIAL. El resultado es definitivo y no se puede repetir. ¿Continuar?",
     "rules": {
       "header": "Vas a guardar las reglas versión {{version}} con estos cambios:",
       "more": "…y {{count}} cambios más",
@@ -500,16 +500,16 @@
     },
     "overlayRotate": "¿Crear una clave nueva para los overlays de OBS? Las URL actuales dejarán de funcionar y tendrás que volver a copiarlas en cada fuente de OBS.",
     "raceSeekReveal": "Estás en la PRIMERA emisión de la carrera OFICIAL. Saltar al final revela al ganador en directo sin ver la carrera. Quedará en la auditoría. ¿Continuar?",
-    "giveawayCancelFailure": "¿Cancelar públicamente el sorteo según la política de fallo? Motivo: «{{note}}». Se revelará la semilla en un registro de cancelación que debes publicar en el chat, Discord y GitHub. No habrá otro sorteo con otra ronda ni otra semilla. Se conservarán los tickets según las reglas publicadas.",
-    "giveawayRevealWinner": "¿Marcar al ganador como ya anunciado en directo? Úsalo solo si el ganador ya se mostró (por ejemplo, la app se cerró durante la carrera). Se abrirá la entrega del premio.",
+    "giveawayCancelFailure": "{{mode}} · {{name}}\n\n¿Cancelar públicamente el sorteo según la política de fallo? Motivo: «{{note}}». Se revelará la semilla en un registro de cancelación que debes publicar en el chat, Discord y GitHub. No habrá otro sorteo con otra ronda ni otra semilla. Se conservarán los tickets según las reglas publicadas.",
+    "giveawayRevealWinner": "{{mode}} · {{name}}\n\n¿Marcar al ganador como ya anunciado en directo? Úsalo solo si el ganador ya se mostró (por ejemplo, la app se cerró durante la carrera). Se abrirá la entrega del premio.",
     "giveawayPrize": {
-      "contacted": "¿Registrar el contacto con {{name}} ahora?",
-      "delivered": "¿Marcar el premio como ENTREGADO a {{name}}? La temporada quedará completada y no se podrá cambiar.",
-      "declined": "¿{{name}} no reclama el premio? Pasará al siguiente reserva; si era el último, quedará pendiente de un nuevo sorteo. No se puede deshacer."
+      "contacted": "{{mode}} · {{season}}\n\n¿Registrar el contacto con {{name}} ahora?",
+      "delivered": "{{mode}} · {{season}}\n\n¿Marcar el premio como ENTREGADO a {{name}}? La temporada quedará completada y no se podrá cambiar.",
+      "declined": "{{mode}} · {{season}}\n\n¿{{name}} no reclama el premio? Pasará al siguiente reserva; si era el último, quedará pendiente de un nuevo sorteo. No se puede deshacer."
     },
-    "giveawayOpenSimple": "¿Abrir el sorteo «{{name}}» ({{mode}})?\n\nPremio: {{prize}}\nApertura: {{opening}}\nCierre de participaciones: {{cutoff}}\nSorteo: {{draw}}\n\n0zzy_bot registrará el sorteo en el chat. El premio y las fechas ya no se podrán cambiar.",
-    "giveawayLaunch": "¿LANZAR EL SORTEO ahora?\n\nLa app saca el ganador y dos reservas una sola vez y empieza la carrera en OBS. No se puede repetir con otro resultado.",
-    "giveawayCloseEntries": "¿Cerrar participaciones ahora?\n\nParticipantes: {{count}}\nTickets en juego: {{tickets}}\n\nNo se aceptarán más participaciones. La lista queda congelada tal cual y se prepara el sorteo."
+    "giveawayOpenSimple": "¿Abrir el sorteo «{{name}}» ({{mode}})?\n\nPremio: {{prize}}\nApertura: {{opening}}\nCierre de participaciones: {{cutoff}}\nSorteo: {{draw}}\n\nEl premio y las fechas ya no se podrán cambiar.",
+    "giveawayLaunch": "{{mode}} · {{name}}\n\n¿LANZAR EL SORTEO ahora?\n\nLa app saca el ganador y dos reservas una sola vez y empieza la carrera en OBS. No se puede repetir con otro resultado.",
+    "giveawayCloseEntries": "{{mode}} · {{name}}\n\n¿Cerrar participaciones ahora?\n\nParticipantes: {{count}}\nTickets en juego: {{tickets}}\n\nNo se aceptarán más participaciones. La lista queda congelada tal cual y se prepara el sorteo."
   },
   "giveaway": {
     "title": "Sorteo mensual",
@@ -1112,11 +1112,11 @@
     "kicker": "Sorteo de la comunidad",
     "open": "Participaciones abiertas",
     "closed": "Participaciones cerradas",
-    "ready": "Sorteo listo para empezar",
+    "ready": "Lista de participantes cerrada",
     "drawn": "¡Sorteo realizado!",
     "cancelled": "Sorteo cancelado",
     "closesIn": "Cierre de participaciones en {{time}}",
-    "drawIn": "El sorteo empieza en {{time}}",
+    "drawIn": "Hora prevista en {{time}}",
     "prize": "Premio",
     "drawDate": "Sorteo: {{when}}",
     "howTo": "Consigue tickets viendo el directo · !qp · !reclamar · !tickets · !reglas",
@@ -1160,7 +1160,7 @@
       "scheduled": "Programado",
       "open": "Abierto",
       "closed": "Cerrado · preparando",
-      "ready": "Listo para lanzar",
+      "ready": "Lista preparada",
       "drawn": "Sorteado",
       "cancelled": "Cancelado"
     },
@@ -1171,7 +1171,7 @@
       "closed": "Participaciones cerradas y lista congelada",
       "list": "Lista publicada en el chat",
       "listDemo": "Lista registrada (DEMO)",
-      "ready": "Todo listo para lanzar",
+      "ready": "Sorteo preparado",
       "drawn": "Sorteo realizado"
     },
     "dash": {
@@ -1185,7 +1185,7 @@
       "status": "Estado",
       "opensIn": "Abre en",
       "closesIn": "Cierre en",
-      "launchIn": "Se puede lanzar en",
+      "launchIn": "Cuenta atrás",
       "participants": "Participantes",
       "tickets": "Tickets en juego",
       "close": "Cerrar participaciones",
@@ -1198,7 +1198,7 @@
       "helpOpen": "Las participaciones se cierran solas el {{at}}. También puedes pulsar «Cerrar participaciones» a partir de esa hora.",
       "helpClosed": "Preparando el sorteo y publicando la lista…",
       "helpReady": "¡Todo listo! Pulsa «LANZAR SORTEO» cuando quieras empezar la carrera.",
-      "helpWaitLaunch": "Listo. «LANZAR SORTEO» se activa a las {{at}}."
+      "helpWaitLaunch": "Hora prevista del sorteo · {{at}}"
     },
     "note": {
       "waiting_bot": "Esperando a 0zzy_bot: conéctalo en «Ajustes y Conexiones › Twitch» para publicar en el chat. Se reintenta solo.",
@@ -1546,6 +1546,15 @@
       "confirmCancel": "¿Anular el sorteo #{{id}}? Los tickets de un sorteo abierto se conservan para el siguiente. Motivo: {{reason}}",
       "activeHelp": "Para aplazar un sorteo abierto se anula el compromiso anterior y se crea otro sorteo programado. Se conservan los tickets según las reglas del sorteo. Publica el registro de cancelación desde Historial. Zona horaria: {{tz}}.",
       "cancelActive": "Anular sorteo y conservar tickets"
+    },
+    "launchCheck": {
+      "title": "Lanzamiento oficial deshabilitado",
+      "approval": "En producción, el bot puede publicar en el chat real de Twitch y las participaciones afectan a los saldos reales. La elección del ganador sigue pendiente de aprobación. Usa DEMO para ensayar el proceso completo.",
+      "blocked": "La lista está preparada. El lanzamiento oficial sigue bloqueado.",
+      "channel": "Vuelve a conectar la cuenta del canal en Ajustes y Conexiones para comprobar las publicaciones.",
+      "records": "No se han podido validar las publicaciones y las reglas. Revisa el canal conectado y la hora del equipo.",
+      "paused": "El lanzamiento está en pausa. El plazo del sorteo sigue corriendo.",
+      "expired": "Ha vencido el plazo de 24 horas. Revisa la cancelación por fallo antes de continuar."
     }
   },
   "quiz": {

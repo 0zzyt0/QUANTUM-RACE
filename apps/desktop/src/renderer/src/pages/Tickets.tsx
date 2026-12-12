@@ -15,7 +15,8 @@ export function Tickets() {
   const { data: wallet } = useApi<{ active: boolean }>('wallet.status');
   const [prize, setPrize] = useState('');
   const [cancelReason, setCancelReason] = useState('');
-  const s = data?.season ?? null;
+  if (!data) return null;
+  const s = data.season;
 
   return (
     <div className="grid grid-cols-12 gap-5">
@@ -44,7 +45,12 @@ export function Tickets() {
                 <button
                   type="button"
                   className="qr-btn"
-                  onClick={() => act('season.createMonthly', prize ? { prizeSummary: prize } : {})}
+                  onClick={() =>
+                    act('season.createMonthly', {
+                      mode: data.mode,
+                      ...(prize ? { prizeSummary: prize } : {}),
+                    })
+                  }
                 >
                   <CalendarPlus size={16} /> {t('tickets.createMonthly')}
                 </button>
@@ -70,7 +76,9 @@ export function Tickets() {
                 <button
                   type="button"
                   className="qr-btn"
-                  onClick={() => act('season.open', { seasonId: s.id })}
+                  onClick={() =>
+                    act('season.open', { mode: data.mode, opensAt: s.opensAt, seasonId: s.id })
+                  }
                 >
                   <PlayCircle size={16} /> {t('tickets.open')}
                 </button>
@@ -80,7 +88,9 @@ export function Tickets() {
                   type="button"
                   className="qr-btn qr-btn-violet"
                   // The main process shows a native confirmation dialog (QR-025).
-                  onClick={() => act('season.lock', { seasonId: s.id })}
+                  onClick={() =>
+                    act('season.lock', { mode: data.mode, opensAt: s.opensAt, seasonId: s.id })
+                  }
                 >
                   <Lock size={16} /> {t('tickets.lock')}
                 </button>
@@ -101,6 +111,8 @@ export function Tickets() {
                   disabled={cancelReason.trim().length < 3}
                   onClick={async () => {
                     const r = await act('season.cancel', {
+                      mode: data.mode,
+                      opensAt: s.opensAt,
                       seasonId: s.id,
                       reason: cancelReason.trim(),
                     });

@@ -2,7 +2,13 @@
  * Application service layer used by the IPC handlers. Pure functions of an open
  * database — no Electron imports — so they can be unit-tested headless.
  */
-import { busyGiveaway, getSimple } from './simple-giveaway.js';
+import {
+  busyGiveaway,
+  closeEntries,
+  getSimple,
+  isGiveawayLaunchPaused,
+  latestSimpleSeasonId,
+} from './simple-giveaway.js';
 import { shipsByLogin } from './hangar.js';
 import { desc, eq } from 'drizzle-orm';
 import {
@@ -95,6 +101,7 @@ import {
 } from '@quantum-race/giveaway-engine';
 import { giveawayPublications, assertDemo } from '@quantum-race/database';
 import type {
+  LaunchReadiness,
   AuditRow,
   GiveawayStatusDto,
   DashboardDto,
@@ -637,6 +644,7 @@ export const seasonOps = {
   },
   // Official lock = reconcile + freeze + immutable draw snapshot (requires the precommitment).
   lock: (db: Db, id: number, now: number) => {
+    if (getSimple(db, id)) return toSeasonDto(closeEntries(db, id, now));
     lockWithSnapshot(db, { seasonId: id, actor: ADMIN, at: now });
     return toSeasonDto(getSeason(db, id));
   },
@@ -679,10 +687,12 @@ export function getStandings(db: Db, seasonId?: number): StandingsDto {
       .get() as { id: number } | undefined;
     if (pending) season = getSeason(db, pending.id);
   }
-  if (!season) return { season: null, canOpen: false, totalTickets: 0, rows: [] };
+  if (!season)
+    return { mode: getEnvironment(db), season: null, canOpen: false, totalTickets: 0, rows: [] };
   // Probabilities use the tickets that count in the draw (cap, QR-041).
   const st = seasonStandings(db, season.id, getActiveConfig(db, Date.now()));
   return {
+    mode: getEnvironment(db),
     season: toSeasonDto(season),
     canOpen: season.state === 'DRAFT' && !legacyOpeningBlocked(db) && !getSimple(db, season.id),
     totalTickets: st.totalTickets,
@@ -1431,6 +1441,68 @@ export function revealFromRace(db: Db, drawId: string, now: number): boolean {
  */
 export const OFFICIAL_DRAWS_ENABLED = false;
 
+// Only state from the selected database is trusted. A prepared snapshot
+// and permission to launch are separate facts, even after the timer expires.
+export function launchReadiness(
+  db: Db,
+  seasonId: number | null,
+  at: number,
+  channelId: string | null,
+): LaunchReadiness {
+  const production = getEnvironment(db) === 'production';
+  const approvalRequired = production && !OFFICIAL_DRAWS_ENABLED;
+  const report = (status: LaunchReadiness['status'], deadlineAt: number | null = null) => ({
+    approvalRequired,
+    status,
+    deadlineAt,
+  });
+  if (seasonId === null || getSeason(db, seasonId).state !== 'DRAW_COMMITTED')
+    return report('pending');
+  const commitment = getCommitment(db, seasonId);
+  if (!commitment) return report('records');
+  const release = Number(roundReleaseUnixMs(BigInt(commitment.targetRound)));
+  const deadline = release + BEACON_RETRY_WINDOW_MS;
+  if (at > deadline) return report('expired', deadline);
+  if (isGiveawayLaunchPaused(db, seasonId)) return report('paused', deadline);
+  if (production && !channelId) return report('channel', deadline);
+  try {
+    assertChatRecord(db, seasonId, { at, channelId });
+    if (production) assertOfficialRules(commitment.manifestJson);
+  } catch (error) {
+    if (!(error instanceof DomainError)) throw error;
+    return report('records', deadline);
+  }
+  return report(at < release ? 'waiting' : 'ready', deadline);
+}
+
+export function assertGiveawayTarget(
+  db: Db,
+  method: string,
+  target: { mode: unknown; seasonId?: unknown; opensAt?: unknown },
+  at: number,
+  channelId: string | null,
+) {
+  if (target.mode !== getEnvironment(db))
+    throw new DomainError('CONFLICT', 'giveaway profile changed');
+  if (method === 'giveaway.openSimple' || method === 'season.createMonthly') return;
+  const id = Number(target.seasonId);
+  if (
+    ((method === 'giveaway.launch' ||
+      method === 'giveaway.closeEntries' ||
+      (method === 'season.lock' && getSimple(db, id))) &&
+      latestSimpleSeasonId(db) !== id) ||
+    getSeason(db, id).opensAt !== target.opensAt
+  )
+    throw new DomainError('CONFLICT', 'giveaway changed');
+  if (method === 'giveaway.launch') {
+    const check = launchReadiness(db, id, at, channelId);
+    if (check.approvalRequired)
+      throw new DomainError('OFFICIAL_NOT_APPROVED', 'official launch is disabled');
+    if (check.status !== 'ready')
+      throw new DomainError('INVALID_STATE_TRANSITION', 'draw cannot launch');
+  }
+}
+
 export function assertOfficialDrawAllowed(
   db: Db,
   seasonId: number,
@@ -1554,11 +1626,15 @@ export const giveawayOps = {
     if (!c) throw new DomainError('INVALID_STATE_TRANSITION', 'no commitment');
     const existing = getOfficialResult(db, seasonId);
     if (!existing) {
+      if (isGiveawayLaunchPaused(db, seasonId))
+        throw new DomainError('INVALID_STATE_TRANSITION', 'giveaway launch is paused');
       const beacon = await fetchVerifiedBeacon(BigInt(c.targetRound), fetchImpl);
       // Review K1: the fetch awaited the network; the connection, the clock and
       // the evidence are checked again with fresh values before anything is stored.
       const at = now();
       assertOfficialDrawAllowed(db, seasonId, { channelId: channel(), at }, officialEnabled);
+      if (isGiveawayLaunchPaused(db, seasonId))
+        throw new DomainError('INVALID_STATE_TRANSITION', 'giveaway launch is paused');
       finalizeDraw(db, vault, { seasonId, beacon, actor: ADMIN, at });
     }
     return giveawayStatus(db, now());

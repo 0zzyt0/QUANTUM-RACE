@@ -43,7 +43,7 @@ export function PrizeDelivery({ seasonId }: { seasonId: number }) {
     setNote('');
   }, [turnKey]);
 
-  if (!st || !st.season) return null;
+  if (!st || !st.season || st.season.id !== viewSeason) return null;
   const s = st.season;
   const others = st.unfinished.filter((u) => u.seasonId !== s.id);
   const finalized = !!st.result;
@@ -58,7 +58,9 @@ export function PrizeDelivery({ seasonId }: { seasonId: number }) {
       setBusy(false);
     }
   };
+  const target = { mode: st.mode, opensAt: s.opensAt };
   const intent = () => ({
+    ...target,
     expect: {
       drawId: prize?.drawId ?? '',
       rank: prize?.currentRank ?? 1,
@@ -129,7 +131,7 @@ export function PrizeDelivery({ seasonId }: { seasonId: number }) {
               type="button"
               className="qr-btn"
               disabled={busy}
-              onClick={() => run(() => act('giveaway.revealWinner', { seasonId: s.id }))}
+              onClick={() => run(() => act('giveaway.revealWinner', { ...target, seasonId: s.id }))}
             >
               <Megaphone size={16} /> {t('giveaway.revealWinner')}
             </button>

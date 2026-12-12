@@ -12,6 +12,9 @@ import {
   activateProductionWallet,
   previewWalletTransition,
 } from '../../apps/desktop/src/main/wallet-transition.js';
+import * as svc from '../../apps/desktop/src/main/services.js';
+import { ipcRequests } from '../../apps/desktop/src/shared/ipc.js';
+import { verifyAuditChain } from '@quantum-race/database';
 import beacons from '../fixtures/quicknet-beacons.json';
 import {
   DEMO_REF,
@@ -49,6 +52,7 @@ import {
 import { DEFAULT_BANNER_TEMPLATE, parseZonedLocal } from '@quantum-race/shared';
 import {
   autopilotStep,
+  setGiveawayLaunchPaused,
   cancelOrPostponeActive,
   cancelScheduled,
   rescheduleScheduled,
@@ -315,6 +319,227 @@ describe('QR-058 schedule management', () => {
       db.$client.prepare('SELECT SUM(amount) AS total FROM ticket_wallet_transactions').get(),
     ).toEqual({ total: 4 });
   });
+});
+
+describe('QR-065 launch readiness and wallet prize lifecycle', () => {
+  const day = 86400000;
+  it('keeps the Tickets close action behind the same chat and cutoff checks', async () => {
+    const { db } = await memoryDb('production');
+    const { id } = open(db);
+    entries(db, id, [3, 2, 1]);
+    expect(() => svc.seasonOps.lock(db, id, CUTOFF)).toThrow('not published');
+    expect(getSeason(db, id).state).toBe('OPEN');
+    await autopilotStep(deps(db, { t: DURING + 1 }));
+    expect(() => svc.seasonOps.lock(db, id, CUTOFF - 1)).toThrow('closing time');
+    expect(svc.seasonOps.lock(db, id, CUTOFF)?.state).toBe('ENTRIES_LOCKED');
+  });
+  it('binds native actions to the selected profile, opening time and current giveaway', async () => {
+    const { db } = await memoryDb('demo');
+    const season = open(db);
+    const target = { mode: 'demo', seasonId: season.id, opensAt: season.opensAt };
+    for (const method of [
+      'giveaway.revealWinner',
+      'season.open',
+      'season.lock',
+      'giveaway.closeEntries',
+      'giveaway.launch',
+      'giveaway.finalize',
+    ] as const) {
+      const request = method === 'giveaway.launch' ? { ...target, hideBanner: true } : target;
+      expect(ipcRequests[method].safeParse(request).success).toBe(true);
+      expect(ipcRequests[method].safeParse({ ...request, mode: undefined }).success).toBe(false);
+      expect(ipcRequests[method].safeParse({ ...request, officialEnabled: true }).success).toBe(
+        false,
+      );
+      expect(() =>
+        svc.assertGiveawayTarget(db, method, { ...target, mode: 'production' }, DURING, null),
+      ).toThrow('profile changed');
+      expect(() =>
+        svc.assertGiveawayTarget(db, method, { ...target, opensAt: OPENS - 1 }, DURING, null),
+      ).toThrow('giveaway changed');
+    }
+    for (const method of [
+      'giveaway.prize',
+      'giveaway.cancelForFailure',
+      'season.cancel',
+    ] as const) {
+      expect(() =>
+        svc.assertGiveawayTarget(db, method, { ...target, mode: 'production' }, DURING, null),
+      ).toThrow('profile changed');
+    }
+    expect(() =>
+      svc.assertGiveawayTarget(db, 'giveaway.openSimple', { mode: 'production' }, DURING, null),
+    ).toThrow('profile changed');
+    expect(() => svc.assertGiveawayTarget(db, 'giveaway.launch', target, DURING, null)).toThrow(
+      'cannot launch',
+    );
+  });
+  it.each(['demo', 'production'] as const)(
+    '%s verifies commitments, pause, replay, full claim windows and exactly one delivery',
+    async (mode) => {
+      const { db } = await memoryDb(mode);
+      const production = mode === 'production';
+      const channel = production ? '42' : null;
+      expect(svc.launchReadiness(db, null, OPENS, channel)).toMatchObject({
+        approvalRequired: production,
+        status: 'pending',
+      });
+      if (production) {
+        const dir = mkdtempSync(join(tmpdir(), 'wallet-prize-'));
+        cleanup.push(() => rmSync(dir, { recursive: true, force: true }));
+        const p = previewWalletTransition(db, OPENS - 2);
+        if (p.state !== 'ready') throw new Error(p.state);
+        await activateProductionWallet(db, dir, p.digest, () => OPENS - 2);
+      }
+      const seasonId = open(db).id;
+      const target = { mode, seasonId, opensAt: OPENS };
+      const ids = [1, 2, 3, 4].map((count) => {
+        const userId = upsertViewer(
+          db,
+          {
+            twitchUserId: String(301 + count),
+            login: 'pilot' + count,
+            displayName: 'Pilot' + count,
+          },
+          OPENS,
+        ).id;
+        const base = { userId, actor: 'owner', at: DURING };
+        recordWalletMovement(db, {
+          ...base,
+          eventId: 'credit-' + count,
+          amount: count + 1,
+          source: 'admin_adjustment',
+        });
+        moveWalletParticipation(db, {
+          ...base,
+          eventId: 'reserve-' + count,
+          seasonId,
+          count,
+          direction: 'reserve',
+        });
+        return userId;
+      });
+      await autopilotStep(deps(db, { t: DURING + 1 }));
+      await autopilotStep(deps(db, { t: CUTOFF + 1 }));
+      const at = RELEASE + 5000;
+      const check = (time: number) => svc.launchReadiness(db, seasonId, time, channel);
+      const before = db.$client.prepare('SELECT total_changes()').get();
+      expect(check(RELEASE - 1).status).toBe('waiting');
+      expect(check(RELEASE)).toMatchObject({ approvalRequired: production, status: 'ready' });
+      const deadline = check(at).deadlineAt!;
+      expect(check(deadline).status).toBe('ready');
+      expect(check(deadline + 1).status).toBe('expired');
+      if (production) {
+        expect(svc.launchReadiness(db, seasonId, at, null).status).toBe('channel');
+        expect(svc.launchReadiness(db, seasonId, at, '88').status).toBe('records');
+        expect(() => svc.assertGiveawayTarget(db, 'giveaway.launch', target, at, channel)).toThrow(
+          'disabled',
+        );
+        await expect(
+          svc.giveawayOps.finalize(
+            db,
+            vault,
+            seasonId,
+            () => at,
+            () => channel,
+          ),
+        ).rejects.toThrow('not approved');
+      } else svc.assertGiveawayTarget(db, 'giveaway.launch', target, at, channel);
+      expect(db.$client.prepare('SELECT total_changes()').get()).toEqual(before);
+      let requests = 0;
+      const fetchProof = async () => {
+        requests++;
+        if (requests === 1) setGiveawayLaunchPaused(db, seasonId, true, 'paused during fetch', at);
+        return {
+          ok: true,
+          json: async () => ({
+            round: real.round,
+            randomness: real.randomness,
+            signature: real.signature,
+          }),
+        };
+      };
+      // Exercise the existing test-only seam on an isolated database and a recorded beacon.
+      const finalize = () =>
+        svc.giveawayOps.finalize(
+          db,
+          vault,
+          seasonId,
+          () => at,
+          () => channel,
+          fetchProof,
+          true,
+        );
+      await expect(finalize()).rejects.toThrow('paused');
+      expect(check(at).status).toBe('paused');
+      await expect(finalize()).rejects.toThrow('paused');
+      expect(requests).toBe(1);
+      expect(getSeason(db, seasonId).state).toBe('DRAW_COMMITTED');
+      setGiveawayLaunchPaused(db, seasonId, false, 'resume test', at);
+      const result = (await finalize()).result!;
+      expect((await finalize()).result).toEqual(result);
+      expect(requests).toBe(2);
+      const race = svc.officialRaceInput(db, seasonId);
+      expect(race.input.winnerName).toBe(result.winnerLogin);
+      expect(race.input.participants).toHaveLength(4);
+      const drawId = race.drawId!;
+      const kind = production ? 'official' : 'rehearsal';
+      expect(svc.markRaceStarted(db, drawId, kind, at + 1)).toBe(true);
+      expect(svc.markRaceStarted(db, drawId, kind, at + 2)).toBe(false);
+      const reveal = at + 100000;
+      const winner = svc.giveawayOps.revealWinner(db, seasonId, reveal).prize!;
+      expect(winner.candidates).toHaveLength(3);
+      expect(winner.candidates[0]!.name).toBe(result.winnerLogin);
+      expect(winner.turnDeadlineAt).toBe(reveal + 3 * day);
+      const action = (rank: number, revision: number, opId: string) => ({
+        seasonId,
+        note: 'synthetic test',
+        opId,
+        expect: { drawId, rank, revision },
+      });
+      const expired = {
+        ...action(1, winner.revision, 'winner-expired-001'),
+        action: 'declined',
+        reason: 'no_response',
+      } as const;
+      expect(() => svc.giveawayOps.prize(db, expired, winner.turnDeadlineAt)).toThrow(
+        'still has time',
+      );
+      const late = reveal + 6 * day;
+      const second = svc.giveawayOps.prize(db, expired, late).prize!;
+      expect(second).toMatchObject({ currentRank: 2, turnDeadlineAt: late + 2 * day });
+      const third = svc.giveawayOps.prize(
+        db,
+        {
+          ...action(2, second.revision, 'reserve-expired-002'),
+          action: 'declined',
+          reason: 'expired',
+        },
+        late + 2 * day + 1,
+      ).prize!;
+      expect(third).toMatchObject({ currentRank: 3, turnDeadlineAt: late + 4 * day + 1 });
+      const claimed = svc.giveawayOps.prize(
+        db,
+        {
+          ...action(3, third.revision, 'reserve-claimed-003'),
+          action: 'claimed',
+          respondedAt: third.turnDeadlineAt,
+        },
+        late + 5 * day,
+      ).prize!;
+      const delivery = {
+        ...action(3, claimed.revision, 'reserve-delivery-003'),
+        action: 'delivered',
+      } as const;
+      const delivered = svc.giveawayOps.prize(db, delivery, late + 6 * day);
+      expect(delivered.prize?.status).toBe('delivered');
+      expect(svc.giveawayOps.prize(db, delivery, late + 7 * day).prize).toEqual(delivered.prize);
+      expect(delivered.season?.state).toBe('COMPLETED');
+      expect(delivered.result).toEqual(result);
+      expect(ids.map((id) => getWalletBalance(db, id))).toEqual([1, 1, 1, 1]);
+      expect(verifyAuditChain(db).ok).toBe(true);
+    },
+  );
 });
 
 describe('QR-043 simple giveaway flow', () => {

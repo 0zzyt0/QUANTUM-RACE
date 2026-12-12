@@ -1,7 +1,7 @@
 /**
  * QR-043: the running giveaway — status cards, the two main actions
  * («Cerrar participaciones», «LANZAR SORTEO»), the OBS announcement and the podium.
- * No hashes, rounds or identifiers here: those live in «Transparencia y verificación».
+ * Launch eligibility comes from the main process.
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -88,18 +88,40 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
   const tpl = edit ?? dto.template ?? DEFAULT_BANNER_TEMPLATE;
 
   const left = (at: number | null) => (at === null ? 0 : Math.max(0, at - now));
-  const canClose = phase === 'open' && dto.cutoffAt !== null && now >= dto.cutoffAt;
+  const canClose =
+    phase === 'open' && dto.steps.published && dto.cutoffAt !== null && now >= dto.cutoffAt;
+  const { approvalRequired, status, deadlineAt } = dto.readiness;
+  const expired = deadlineAt !== null && now > deadlineAt;
   const canLaunch =
+    !approvalRequired &&
+    status === 'ready' &&
+    !expired &&
     phase === 'ready' &&
     dto.launchAt !== null &&
     now >= dto.launchAt &&
     !dto.launching &&
     !dto.launchPaused;
 
+  function actionHelp() {
+    if (phase === 'scheduled')
+      return t('gw.dash.helpScheduled', { at: dto.opensAt ? dateTime(dto.opensAt) : '' });
+    if (phase === 'open')
+      return t('gw.dash.helpOpen', { at: dto.cutoffAt ? dateTime(dto.cutoffAt) : '' });
+    if (phase === 'closed') return t('gw.dash.helpClosed');
+    if (expired || status === 'expired') return t('gw.launchCheck.expired');
+    if (status === 'channel' || status === 'records' || status === 'paused')
+      return t('gw.launchCheck.' + status);
+    if (approvalRequired) return t('gw.launchCheck.blocked');
+    if (canLaunch) return t('gw.dash.helpReady');
+    if (dto.launching) return t('app.loading');
+    return t('gw.dash.helpWaitLaunch', { at: dto.launchAt ? dateTime(dto.launchAt) : '' });
+  }
+
   const run = async (method: 'giveaway.closeEntries' | 'giveaway.launch', okKey: string) => {
     setBusy(true);
     try {
-      await api(method, method === 'giveaway.launch' ? { seasonId, hideBanner } : { seasonId });
+      const target = { mode: dto.mode, seasonId, opensAt: dto.opensAt! };
+      await api(method, method === 'giveaway.launch' ? { ...target, hideBanner } : target);
       toast('ok', t(okKey));
       refresh();
     } catch (e) {
@@ -272,18 +294,8 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
               </label>
             </div>
           </div>
-          <p className="mt-3 text-[12px] text-ink-faint">
-            {phase === 'scheduled'
-              ? t('gw.dash.helpScheduled', { at: dto.opensAt ? dateTime(dto.opensAt) : '' })
-              : phase === 'open'
-                ? t('gw.dash.helpOpen', { at: dto.cutoffAt ? dateTime(dto.cutoffAt) : '' })
-                : phase === 'closed'
-                  ? t('gw.dash.helpClosed')
-                  : canLaunch
-                    ? t('gw.dash.helpReady')
-                    : t('gw.dash.helpWaitLaunch', {
-                        at: dto.launchAt ? dateTime(dto.launchAt) : '',
-                      })}
+          <p role="status" className="mt-3 text-[12.5px] text-ink-dim">
+            {actionHelp()}
           </p>
           {note && note !== 'ok' && (
             <p

@@ -157,6 +157,14 @@ export interface CoinDto {
 
 export const IPC_CHANNEL = 'qr:invoke';
 
+const drawTarget = z
+  .object({
+    mode: z.enum(['production', 'demo']),
+    seasonId: z.number().int().positive(),
+    opensAt: z.number().int().nonnegative(),
+  })
+  .strict();
+
 export const ipcRequests = {
   'app.info': z.object({}),
   'audio.frame': z.object({}),
@@ -279,11 +287,13 @@ export const ipcRequests = {
   }),
   'qp.recent': z.object({ limit: z.number().int().min(1).max(200).default(50) }),
   'season.current': z.object({}),
-  'season.createMonthly': z.object({ prizeSummary: z.string().max(500).optional() }),
-  'season.open': z.object({ seasonId: z.number().int().positive() }),
-  'season.lock': z.object({ seasonId: z.number().int().positive() }),
-  'season.cancel': z.object({
-    seasonId: z.number().int().positive(),
+  'season.createMonthly': z.object({
+    mode: z.enum(['production', 'demo']),
+    prizeSummary: z.string().max(500).optional(),
+  }),
+  'season.open': drawTarget,
+  'season.lock': drawTarget,
+  'season.cancel': drawTarget.extend({
     reason: z.string().min(3).max(500),
   }),
   'balances.set': z.object({
@@ -442,11 +452,10 @@ export const ipcRequests = {
     manifestUrl: z.string().url().max(500),
     snapshotUrl: z.string().url().max(500),
   }),
-  'giveaway.finalize': z.object({ seasonId: z.number().int().positive() }),
+  'giveaway.finalize': drawTarget,
   // QR-007: public cancellation under the published failure policy.
-  'giveaway.revealWinner': z.object({ seasonId: z.number().int().positive() }),
-  'giveaway.prize': z.object({
-    seasonId: z.number().int().positive(),
+  'giveaway.revealWinner': drawTarget,
+  'giveaway.prize': drawTarget.extend({
     action: z.enum(['contacted', 'claimed', 'delivered', 'declined']),
     note: z.string().max(500),
     medium: z.enum(['twitch_whisper', 'discord', 'email', 'other']).optional(),
@@ -461,8 +470,7 @@ export const ipcRequests = {
     }),
     opId: z.string().regex(/^[A-Za-z0-9-]{16,64}$/),
   }),
-  'giveaway.cancelForFailure': z.object({
-    seasonId: z.number().int().positive(),
+  'giveaway.cancelForFailure': drawTarget.extend({
     note: z.string().trim().min(3).max(500),
   }),
   // ---- QR-043 simplified giveaway
@@ -470,6 +478,7 @@ export const ipcRequests = {
   'giveaway.pickImage': z.object({ purpose: z.enum(['image', 'logo']) }),
   'giveaway.image': z.object({ id: z.string().regex(BANNER_IMAGE_ID_RE) }),
   'giveaway.openSimple': z.object({
+    mode: z.enum(['production', 'demo']),
     name: z.string().trim().min(1).max(80),
     prize: z.object({
       name: z.string().trim().min(1).max(120),
@@ -526,8 +535,8 @@ export const ipcRequests = {
   }),
   'giveaway.exportBanner': z.object({ variant: z.enum(['overlay', 'poster']) }),
   'giveaway.exportCancellation': z.object({ seasonId: z.number().int().positive() }),
-  'giveaway.closeEntries': z.object({ seasonId: z.number().int().positive() }),
-  'giveaway.launch': z.object({ seasonId: z.number().int().positive(), hideBanner: z.boolean() }),
+  'giveaway.closeEntries': drawTarget,
+  'giveaway.launch': drawTarget.extend({ hideBanner: z.boolean() }),
   'giveaway.history': z.object({}),
   // ---- QR-045 public verification repository (owner set-up)
   'giveaway.calendar': z.object({
@@ -606,6 +615,7 @@ export interface ViewerRow {
 }
 
 export interface StandingsDto {
+  mode: 'demo' | 'production';
   canOpen: boolean;
   season: SeasonDto | null;
   totalTickets: number;
@@ -651,7 +661,14 @@ export type WalletTransitionPreview =
       rate: number;
     };
 
+export interface LaunchReadiness {
+  approvalRequired: boolean;
+  status: 'pending' | 'paused' | 'channel' | 'records' | 'waiting' | 'expired' | 'ready';
+  deadlineAt: number | null;
+}
+
 export interface SimpleGiveawayDto {
+  readiness: LaunchReadiness;
   walletEnabled: boolean;
   now: number;
   mode: 'production' | 'demo';

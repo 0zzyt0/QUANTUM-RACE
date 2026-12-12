@@ -32,6 +32,7 @@ import { getSeason } from '@quantum-race/ticket-engine';
 import {
   PRIZE_CLAIM_DAYS_TOTAL,
   committedRules,
+  usesWalletRules,
   getCommitment,
   getOfficialResult,
 } from './lifecycle.js';
@@ -231,9 +232,8 @@ export function revealWinner(
 }
 
 /**
- * End of the current person's window (review A2). Rules v3 publish one window
- * per person, counted from the start of their turn and never past the total
- * claim deadline; older draws only have the total deadline.
+ * Rules v3 cap each turn at the shared deadline. Rules v4 and both wallet
+ * versions preserve each person's full turn. Earlier draws use one deadline.
  */
 export function turnDeadlineOf(
   db: Db,
@@ -248,8 +248,8 @@ export function turnDeadlineOf(
   const c = getCommitment(db, claim.seasonId);
   const rules = c ? committedRules(c.manifestJson) : null;
   if (
-    (rules?.version !== '3' && rules?.version !== '4' && rules?.version !== '6') ||
-    !rules.candidateDays
+    !rules?.candidateDays ||
+    (rules.version !== '3' && rules.version !== '4' && !usesWalletRules(rules))
   ) {
     return { at: claim.claimDeadlineAt, perPerson: false };
   }

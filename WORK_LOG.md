@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 launch checks and delivery rehearsal
+
+- Main-process readiness separates draw preparation from official authorization and checks chat evidence, channel, pause and timing. Profile and opening-time checks protect sensitive actions across native confirmation. Independent review identified the Tickets close path, which now uses the same commitment and cutoff checks for simplified giveaways. The official gate remains closed.
+- The first lifecycle rehearsal passed production fixtures but failed in DEMO, where v5 returned a shared seven-day deadline despite the published per-person windows. Fixed v5 and reran the four suites. All 77 cases passed, including pause during beacon retrieval, replay, delayed reserve handoffs and idempotent delivery.
+- Independent static review reported no remaining blockers. Cleared stale failure notes on giveaway changes. The jsdom harness needed a font readiness stub and then exposed a duplicate component key. After correcting that key, Spanish and English UI checks passed for blocked launch, disconnected channel, unverifiable posts, pause, expiration and an isolated DEMO launch request. No real Twitch posts, OBS broadcast, award or change to the owner's data.
+
 ## 2026-12-12 — ChatGPT — QR-065 wallet giveaway readiness
 
 - The owner asked to continue after CI #391. The simplified dashboard can present a prepared draw as launchable even while the official gate is closed. Review the operator flow and exercise the wallet-to-prize lifecycle using synthetic data, without opening a real draw or assuming activation on the owner's profile.

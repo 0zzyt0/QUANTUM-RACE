@@ -441,11 +441,21 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
         mode: tr(`status.mode.${p.mode === 'demo' ? 'demo' : 'production'}`),
       });
     case 'season.open':
-      return tr('confirm.seasonOpen');
+      return tr('confirm.seasonOpen', {
+        mode: tr('status.mode.' + getEnvironment(db())),
+        name: getSeason(db(), Number(p.seasonId)).name,
+      });
     case 'season.lock':
-      return tr('confirm.seasonLock');
+      return tr('confirm.seasonLock', {
+        mode: tr('status.mode.' + getEnvironment(db())),
+        name: getSeason(db(), Number(p.seasonId)).name,
+      });
     case 'season.cancel':
-      return tr('confirm.seasonCancel', { reason: String(p.reason) });
+      return tr('confirm.seasonCancel', {
+        mode: tr('status.mode.' + getEnvironment(db())),
+        name: getSeason(db(), Number(p.seasonId)).name,
+        reason: String(p.reason),
+      });
     case 'qp.adjust':
       return tr('confirm.qpAdjust', {
         amount: Number(p.amount),
@@ -487,17 +497,31 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
         snapshot: String(p.snapshotUrl),
       });
     case 'giveaway.finalize':
-      return tr('confirm.giveawayFinalize');
+      return tr('confirm.giveawayFinalize', {
+        mode: tr('status.mode.' + getEnvironment(db())),
+        name: getSeason(db(), Number(p.seasonId)).name,
+      });
     case 'giveaway.revealWinner':
-      return tr('confirm.giveawayRevealWinner');
+      return tr('confirm.giveawayRevealWinner', {
+        mode: tr('status.mode.' + getEnvironment(db())),
+        name: getSeason(db(), Number(p.seasonId)).name,
+      });
     case 'giveaway.prize': {
       // Name the person whose turn it is, so the owner confirms the right one.
       const claim = current ? svc.giveawayStatus(db(), Date.now(), Number(p.seasonId)).prize : null;
       const who = claim?.candidates[claim.currentRank - 1]?.name ?? '?';
-      return tr(`confirm.giveawayPrize.${String(p.action)}`, { name: who });
+      return tr(`confirm.giveawayPrize.${String(p.action)}`, {
+        mode: tr('status.mode.' + getEnvironment(db())),
+        season: getSeason(db(), Number(p.seasonId)).name,
+        name: who,
+      });
     }
     case 'giveaway.cancelForFailure':
-      return tr('confirm.giveawayCancelFailure', { note: String(p.note) });
+      return tr('confirm.giveawayCancelFailure', {
+        mode: tr('status.mode.' + getEnvironment(db())),
+        name: getSeason(db(), Number(p.seasonId)).name,
+        note: String(p.note),
+      });
     case 'giveaway.openSimple': {
       const tz = getActiveConfig(db(), Date.now()).timezone;
       const now = Date.now();
@@ -506,7 +530,7 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
       const draw = parseLocal(String(p.drawLocal), 'draw', tz);
       simple.validateDates(now, opening <= now + 60_000 ? now : opening, cutoff, draw);
       const prize = p.prize as { name: string };
-      return tr('confirm.giveawayOpenSimple', {
+      const question = tr('confirm.giveawayOpenSimple', {
         name: String(p.name),
         prize: prize.name,
         opening: opening <= now + 60_000 ? tr('giveawaySimple.now') : formatWhen(opening, tz),
@@ -514,16 +538,25 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
         draw: formatWhen(draw, tz),
         mode: tr(`status.mode.${current?.environment === 'demo' ? 'demo' : 'production'}`),
       });
+      if (current?.environment === 'demo') return question + '\n\n' + tr('gw.demoBanner');
+      return svc.OFFICIAL_DRAWS_ENABLED
+        ? question
+        : question + '\n\n' + tr('gw.launchCheck.approval');
     }
     case 'giveaway.closeEntries': {
       const r = simple.roster(db(), Number(p.seasonId), Date.now());
       return tr('confirm.giveawayCloseEntries', {
+        mode: tr('status.mode.' + getEnvironment(db())),
+        name: getSeason(db(), Number(p.seasonId)).name,
         count: r.participants,
         tickets: r.totalDrawTickets,
       });
     }
     case 'giveaway.launch':
-      return tr('confirm.giveawayLaunch');
+      return tr('confirm.giveawayLaunch', {
+        mode: tr('status.mode.' + getEnvironment(db())),
+        name: getSeason(db(), Number(p.seasonId)).name,
+      });
     case 'quiz.reward': {
       // Re-review L1: the dialog names the EXACT session that will be rewarded.
       const e = quiz.rewardExpectation(db(), String(p.id), appNow());
@@ -1005,7 +1038,14 @@ const handlers: { [M in IpcMethod]: Handler } = {
   'season.createMonthly': (p: { prizeSummary?: string }) =>
     svc.createMonthly(db(), p.prizeSummary, Date.now()),
   'season.open': (p: { seasonId: number }) => svc.seasonOps.open(db(), p.seasonId, Date.now()),
-  'season.lock': (p: { seasonId: number }) => svc.seasonOps.lock(db(), p.seasonId, Date.now()),
+  'season.lock': (p: { seasonId: number }) => {
+    const season = svc.seasonOps.lock(db(), p.seasonId, Date.now());
+    if (simple.getSimple(db(), p.seasonId)) {
+      pushBanner();
+      void runAutopilot();
+    }
+    return season;
+  },
   'season.cancel': (p: { seasonId: number; reason: string }) =>
     svc.seasonOps.cancel(db(), vault, p.seasonId, p.reason, Date.now()),
   'giveaway.revealWinner': (p: { seasonId: number }) =>
@@ -2049,6 +2089,7 @@ function simpleView(): SimpleGiveawayDto {
   return {
     now,
     mode: current!.environment,
+    readiness: svc.launchReadiness(d, id, now, broadcasterChannel()),
     walletEnabled: walletEnabled(db()),
     timezone: season?.timezone ?? tz,
     suggest: suggestDates(now, season?.timezone ?? tz),
@@ -2192,6 +2233,26 @@ async function dispatch(m: IpcMethod, payload: unknown): Promise<unknown> {
     await confirmInMain(m, input);
     if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
     svc.assertAdjustmentContext(d, context, m === 'tickets.adjust');
+  } else if (
+    m === 'giveaway.cancelForFailure' ||
+    m === 'giveaway.revealWinner' ||
+    m === 'giveaway.prize' ||
+    m === 'season.open' ||
+    m === 'season.cancel' ||
+    m === 'season.lock' ||
+    m === 'giveaway.openSimple' ||
+    m === 'giveaway.launch' ||
+    m === 'giveaway.closeEntries' ||
+    m === 'giveaway.finalize'
+  ) {
+    const d = db();
+    const target = { mode: input.mode, seasonId: input.seasonId, opensAt: input.opensAt };
+    svc.assertGiveawayTarget(d, m, target, Date.now(), broadcasterChannel());
+    await confirmInMain(m, input);
+    if (db() !== d) throw new DomainError('CONFLICT', 'database changed');
+    svc.assertGiveawayTarget(d, m, target, Date.now(), broadcasterChannel());
+  } else if (m === 'season.createMonthly') {
+    svc.assertGiveawayTarget(db(), m, { mode: input.mode }, Date.now(), null);
   } else if (SENSITIVE_METHODS.has(m)) {
     await confirmInMain(m, input);
   }

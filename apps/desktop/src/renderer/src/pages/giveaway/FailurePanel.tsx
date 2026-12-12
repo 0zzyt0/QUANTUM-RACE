@@ -2,7 +2,7 @@
  * Shown ONLY when something went wrong (owner decision 2026-12-08): the
  * commitment or the list was not published in time, or the beacon never
  * arrived. One button cancels the draw publicly (native confirmation; the
- * seed is revealed and the tickets move to the next month). After a recent
+ * seed is revealed and the committed ticket policy applies). After a recent
  * cancellation, the text to post is shown for copying.
  */
 import { useState } from 'react';
@@ -25,7 +25,8 @@ export function FailurePanel({ seasonId }: { seasonId: number }) {
   );
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  if (!st || !st.season) return null;
+  if (!st || !st.season || st.season.id !== seasonId) return null;
+  const target = { mode: st.mode, opensAt: st.season.opensAt, seasonId };
 
   const lc = st.lastCancellation;
   if (st.season.state === 'CANCELLED' && lc && st.now - lc.at < 30 * 86_400_000) {
@@ -82,7 +83,7 @@ export function FailurePanel({ seasonId }: { seasonId: number }) {
           onClick={async () => {
             setBusy(true);
             try {
-              await act('giveaway.cancelForFailure', { seasonId, note: note.trim() });
+              await act('giveaway.cancelForFailure', { ...target, note: note.trim() });
             } finally {
               setBusy(false);
             }

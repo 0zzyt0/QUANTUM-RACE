@@ -80,6 +80,18 @@ export function SimpleGiveaway() {
         </p>
       )}
 
+      {tab === 'giveaway' &&
+        dto.readiness.approvalRequired &&
+        (running || showWizard || canCreate) && (
+          <aside
+            role="status"
+            className="rounded border border-warn/40 bg-warn/10 px-4 py-3 text-[13px]"
+          >
+            <strong className="text-warn">{t('gw.launchCheck.title')}</strong>
+            <p className="mt-1 text-ink">{t('gw.launchCheck.approval')}</p>
+          </aside>
+        )}
+
       {tab === 'quantumPoints' && <QuantumPoints />}
       {tab === 'tickets' && (
         <>
@@ -110,7 +122,7 @@ export function SimpleGiveaway() {
           )}
           {showWizard && (
             <Wizard
-              key={seed?.n ?? 0}
+              key={dto.mode + ':' + (seed?.n ?? 0)}
               dto={dto}
               seedTemplate={seed?.tpl ?? null}
               onDone={() => {
@@ -121,7 +133,12 @@ export function SimpleGiveaway() {
               onCancel={phase !== null ? () => setCreating(false) : undefined}
             />
           )}
-          {!showWizard && dto.seasonId !== null && <FailurePanel seasonId={dto.seasonId} />}
+          {!showWizard && dto.seasonId !== null && (
+            <FailurePanel
+              key={'failure:' + dto.mode + ':' + dto.seasonId + ':' + dto.opensAt}
+              seasonId={dto.seasonId}
+            />
+          )}
           {!showWizard && dto.seasonId !== null && (
             <Dashboard key={dto.mode + ':' + dto.seasonId + ':' + dto.opensAt} dto={dto} />
           )}
