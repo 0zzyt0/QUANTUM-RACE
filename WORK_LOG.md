@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 Twitch rehearsal handoff
+
+- Patch c31e405 passed local Linux pnpm check with 657 tests across 59 files, one optional skip. The desktop build and main/preload bundle inspection passed. A separate React/jsdom check with mocked IPC passed in ES and EN, including the duplicate-delivery control and DEMO-only visibility.
+- [Handoff and acceptance steps](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-rehearsal.md) for [draft PR #76](https://github.com/0zzyt0/QUANTUM-RACE/pull/76). Independent review covers the offline changes. Windows CI, interactive validation and live acceptance are pending. The production wallet remains disabled.
+
 ## 2026-12-12 — ChatGPT — QR-065 Twitch accounting and replay review
 
 - Reproduced delayed commands crossing a participation pause or disabled ticket earnings, future-dated commands becoming valid on retry and the old simulator reusing a recipient identity after restart. The DEMO chat now records timing refusals, checks the participation history and shows the configured commands, odds and rankings.

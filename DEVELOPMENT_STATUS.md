@@ -1,10 +1,12 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-12 by chatgpt (QR-065 DEMO accounting review)_
+_Last updated: 2026-12-12 by chatgpt (QR-065 offline Twitch rehearsal)_
 
 ## QR-065 — Draft PR #76
 
-The [migration rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-migration-isolation.md) led to e51a19b. Linux and Windows CI #385 passed on 3e13d20. The [wallet review](docs/handoff/2026-12-12-chatgpt-QR-065-wallet-review.md) led to bf76928. Independent DEMO review, the Linux desktop build and local pnpm check passed with 644 tests and one optional skip. Check the draft PR for the latest Windows build. Interactive Windows acceptance and production approval remain pending.
+The [migration rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-migration-isolation.md) led to e51a19b. Linux and Windows CI #385 passed on 3e13d20. The [wallet review](docs/handoff/2026-12-12-chatgpt-QR-065-wallet-review.md) led to bf76928. Independent DEMO review, the Linux desktop build and local pnpm check passed with 644 tests and one optional skip. Windows CI #387 also passed and the owner reported that build worked.
+
+The [offline Twitch rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-rehearsal.md) in c31e405 passed independent review and 657 tests locally with one optional skip. Check the draft PR for Windows CI evidence. The new build still needs interactive validation. Live Twitch validation and production approval remain pending.
 
 The earlier project baseline follows.
 

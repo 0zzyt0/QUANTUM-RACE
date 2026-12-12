@@ -5,13 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-12 by chatgpt (QR-065 wallet review, other rows retain historical status)_
+_Last updated: 2026-12-12 by chatgpt (QR-065 Twitch rehearsal, other rows retain historical status)_
 
 ## QR-065 Twitch integration rehearsal
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-12 13:35 Europe/Madrid
+Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 13:35 Europe/Madrid
 
-Branch `feature/chatgpt/QR-065-twitch-rehearsal` for draft PR #76. Exercise subscriptions, gifts, chat, wallet reservations and durable receipts with synthetic events. Keep live Twitch out of DEMO and the production wallet disabled.
+Independent review covers only the [offline Twitch rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-rehearsal.md) in c31e405 for draft PR #76. QR-065 remains in progress. Live validation and production approval are pending.
 
 ## QR-065 wallet accounting review
 
