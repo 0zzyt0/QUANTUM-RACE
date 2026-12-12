@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — Owner feedback recorded by ChatGPT — QR-065
+
+- After receiving the Windows build link for CI #387, Owner reported that Quantum Play works correctly. The package variant and scenarios tested were unspecified.
+- The next review covers Twitch integration. The wallet remains in DEMO and PR #76 remains a draft. Merge and production activation still require approval.
+
 ## 2026-12-12 — ChatGPT — QR-065 wallet CI #387 and package verification
 
 - [CI #387](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/48972519624) passed for 9fd0a85 on [draft PR #76](https://github.com/0zzyt0/QUANTUM-RACE/pull/76). Local pnpm check, Linux CI and Windows CI each passed 644 tests with one optional quiz bank test skipped. The leaderboard test took 4.657 seconds in Linux CI and 4.342 seconds on Windows. The startup, database migration, OBS browser and dependency checks passed.
