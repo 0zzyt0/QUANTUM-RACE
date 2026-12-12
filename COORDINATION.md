@@ -5,13 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-12 by chatgpt (QR-065 Twitch rehearsal, other rows retain historical status)_
+_Last updated: 2026-12-12 by chatgpt (QR-065 Twitch chat and recovery, other rows retain historical status)_
 
 ## QR-065 Twitch connection check
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-12 14:06 Europe/Madrid
+Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 14:06 Europe/Madrid
 
-Branch `feature/chatgpt/QR-065-twitch-check` for draft PR #76. Validate account, stream and EventSub connectivity without chat sends, production wallet activation or balance changes.
+Independent review covers the [channel diagnostics and stream recovery fix](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-check.md) in 2d67bb8. Owner confirmed chat on the installed version. Live subscriptions, reconnect validation and production wallet approval remain pending. QR-065 stays in progress.
 
 ## QR-065 Twitch integration rehearsal
 

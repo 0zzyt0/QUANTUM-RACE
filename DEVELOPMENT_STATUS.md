@@ -1,12 +1,14 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-12 by chatgpt (QR-065 offline Twitch rehearsal)_
+_Last updated: 2026-12-12 by chatgpt (QR-065 Twitch channel diagnostics)_
 
 ## QR-065 — Draft PR #76
 
 The [migration rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-migration-isolation.md) led to e51a19b. Linux and Windows CI #385 passed on 3e13d20. The [wallet review](docs/handoff/2026-12-12-chatgpt-QR-065-wallet-review.md) led to bf76928. Independent DEMO review, the Linux desktop build and local pnpm check passed with 644 tests and one optional skip. Windows CI #387 also passed and the owner reported that build worked.
 
-The [offline Twitch rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-rehearsal.md) in c31e405 passed independent review and 657 tests locally with one optional skip. Check the draft PR for Windows CI evidence. The new build still needs interactive validation. Live Twitch validation and production approval remain pending.
+The [offline Twitch rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-rehearsal.md) in c31e405 passed independent review and 657 tests locally with one optional skip. CI #388 passed on Linux and Windows.
+
+The owner confirmed real channel and bot connections, a successful `!qp` reply and viewer command use on the installed version. [Channel diagnostics and stream recovery](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-check.md) in 2d67bb8 passed 50 focused tests and independent static review. See draft PR #76 for full CI and package evidence. Interactive validation of this patch, live subscriptions and reconnects remain pending. The permanent wallet stays in DEMO.
 
 The earlier project baseline follows.
 

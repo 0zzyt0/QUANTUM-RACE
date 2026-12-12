@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 channel diagnostic handoff
+
+- [Scope and live acceptance notes](docs/handoff/2026-12-12-chatgpt-QR-065-twitch-check.md) for patch 2d67bb8 on [draft PR #76](https://github.com/0zzyt0/QUANTUM-RACE/pull/76). Independent static review confirmed the fourth recovery regression was resolved. Owner feedback applies to installed chat functionality. New Windows package acceptance, natural subscription events and live recovery remain open.
+
 ## 2026-12-12 — Owner and ChatGPT — QR-065 Twitch chat acceptance and recovery
 
 - Owner supplied a screenshot from the production profile showing both roles validated, Events and Chat connected and stream offline. Owner confirmed a public balance reply to `!qp` and successful command use by viewers. Build identity and the exact viewer commands were not established. No actual subscription or live reconnect was reported. ChatGPT did not send messages or receive credentials. The separate cloud socket check ended before welcome.
