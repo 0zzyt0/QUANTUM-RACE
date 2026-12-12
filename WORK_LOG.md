@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 wallet CI #387 and package verification
+
+- [CI #387](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/48972519624) passed for 9fd0a85 on [draft PR #76](https://github.com/0zzyt0/QUANTUM-RACE/pull/76). Local pnpm check, Linux CI and Windows CI each passed 644 tests with one optional quiz bank test skipped. The leaderboard test took 4.657 seconds in Linux CI and 4.342 seconds on Windows. The startup, database migration, OBS browser and dependency checks passed.
+- The [Windows ZIP](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/48972519624/artifacts/16615982966) matched GitHub’s SHA-256 digest. Both unsigned x64 executables matched the CI log and packaged manifest. Static inspection confirmed identical app.asar files with the environment guard, wallet migrations and accounting changes. The PR description contains the full hashes and results.
+- Interactive Windows acceptance, live route review and owner approval remain pending. The wallet stays in DEMO. No merge or production rollout.
+
 ## 2026-12-12 — ChatGPT — QR-065 persistence rehearsal and Windows CI follow-up
 
 - Using a disposable DEMO database, seven processes exercised redemption, reservation, pause, re-entry, lock, capped settlement and replay. A second run interrupted SQLite transactions during the second refund and the surplus credit. Each restart recovered the previous balances and audit chain. Retries returned the exact surplus once.
