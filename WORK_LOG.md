@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 EventSub to OBS regression checks
+
+- The combined simulation forced a failed SQLite receipt, network gap, redelivery, duplicate and fresh inbox. Five committed notices produced four alert cards, with 1,200 loyalty QP for five gifts and 500 for a shared renewal. No second bonus, gift recipient bonus or anonymous name appeared. A delayed pre-activation subscription earned zero.
+- Reproduced two independent alert failures. A real loopback socket returned the wall clock on ping instead of the card clock. The OBS hub rejected the largest synthetic bundle accepted by the existing SDK and dropped the entire batch. The hub now shares the SDK upper bound. Rendering stays capped at 20 ships. Authorization, earnings and the Twitch parser are unchanged.
+- The initial access assertion incorrectly expected 401 for a key valid in another scope. Confirmed the documented 403 before testing the clock. All 64 tests across six focused suites passed after fixes. Pinned the simulated date to avoid month-boundary flakiness and reran all 10 QR-065 cases in the two affected test suites. Independent review found no runtime blocker. Full checks in progress.
+
 ## 2026-12-12 — ChatGPT — QR-065 CI #389 and subscription-to-overlay rehearsal
 
 - [CI #389](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/48978791556) passed on 3d7b69e. Linux and Windows each passed 663 tests in 59 files, one optional skip. The Linux startup, migration, OBS browser checks and audit passed. Local pnpm check, desktop build and bundle checks passed.

@@ -4,7 +4,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   openDatabase,
   setEarningControl,
@@ -14,6 +14,13 @@ import {
 } from '@quantum-race/database';
 import { getQpBalance } from '@quantum-race/quantum-economy';
 import type { Notification, SocketCallbacks } from '@quantum-race/twitch-sdk';
+import { SubAlertHub } from '@quantum-race/overlay-server';
+import {
+  lastSubEventId,
+  subAlertsSince,
+  subAlertAudioEvents,
+  subOverview,
+} from '../../apps/desktop/src/main/sub-rewards';
 import { processTwitchNotice } from '../../apps/desktop/src/main/twitch-events';
 import { TwitchEventFeed } from '../../apps/desktop/src/main/twitch-feed';
 import { memoryDb, T0 } from '../helpers/db.js';
@@ -205,10 +212,8 @@ function fakeTwitch() {
 }
 
 describe('QR-036 TwitchEventFeed', () => {
-  it('QR-065: permits redelivery after rollback and deduplicates after commit', async () => {
-    const { db } = await memoryDb('production');
-    const tw = fakeTwitch();
-    const feed = new TwitchEventFeed({
+  function databaseFeed(db: Db, tw: ReturnType<typeof fakeTwitch>, now = () => performance.now()) {
+    return new TwitchEventFeed({
       context: () => ({
         clientId: 'abcdefghij1234567890',
         channelId: '42',
@@ -219,7 +224,160 @@ describe('QR-036 TwitchEventFeed', () => {
       apply: async (n, _current, receivedAt) => processTwitchNotice(db, n, receivedAt),
       openSocket: tw.openSocket,
       subscribe: async (_ctx, _session, plan) => `sub-${plan.type.replaceAll('.', '_')}`,
+      now,
     });
+  }
+
+  it('QR-065: keeps rewards, history and OBS in sync across rollback, reconnect and replay', async () => {
+    const { db } = await memoryDb('production', { earnings: 'default' });
+    const tw = fakeTwitch();
+    let now = 0;
+    const feed = databaseFeed(db, tw, () => now);
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const at = T0 + 10_000;
+    const start = lastSubEventId(db);
+    const viewer = { user_id: '501', user_login: 'pilot', user_name: 'Pilot', tier: '1000' };
+    const gift = () =>
+      tw.notify(
+        'channel.subscription.gift',
+        { ...viewer, total: 5, is_anonymous: false },
+        'gift',
+        at - 200,
+      );
+    // Keep all notices inside one Madrid month, even on a month boundary in CI.
+    const wall = vi.spyOn(Date, 'now').mockReturnValue(at);
+    try {
+      setEarningControl(db, 'qp', true, 'owner', at - 500);
+      feed.tick();
+      tw.welcome();
+      await settle();
+      db.$client.exec(
+        "CREATE TEMP TRIGGER fail_gift BEFORE INSERT ON twitch_event_receipts BEGIN SELECT RAISE(ABORT,'write failure'); END",
+      );
+      gift();
+      await settle();
+      expect(lastSubEventId(db)).toBe(start);
+      expect(userQp(db, '501')).toBeNull();
+      db.$client.exec('DROP TRIGGER fail_gift');
+      tw.drop();
+      now += 1100;
+      feed.tick();
+      tw.welcome();
+      await settle();
+      gift();
+      gift();
+      tw.notify('channel.subscribe', { ...viewer, is_gift: false }, 'paused', at - 600);
+      tw.notify(
+        'channel.subscription.message',
+        { ...viewer, cumulative_months: 8 },
+        'resub',
+        at - 100,
+      );
+      tw.notify(
+        'channel.subscribe',
+        {
+          ...viewer,
+          user_id: '502',
+          user_login: 'recipient',
+          user_name: 'Recipient',
+          is_gift: true,
+        },
+        'received',
+        at - 90,
+      );
+      tw.notify(
+        'channel.subscription.gift',
+        { ...viewer, user_name: 'Hidden', total: 20, is_anonymous: true },
+        'anonymous',
+        at - 80,
+      );
+      await settle();
+      expect(feed.diagnostics()).toMatchObject({
+        subscriptions: 3,
+        giftBundles: 2,
+        paused: 1,
+        gaps: 1,
+        processingErrors: 1,
+      });
+      expect(db.select().from(twitchEventReceipts).all()).toHaveLength(5);
+      expect(userQp(db, '501')).toMatchObject({ loyaltyQp: 1700, giveawayQp: 0 });
+      expect(userQp(db, '502')?.loyaltyQp).toBe(0);
+      expect(subOverview(db, at).month).toEqual({
+        subs: 1,
+        resubs: 1,
+        giftBundles: 2,
+        giftedSubs: 25,
+        anonymousBundles: 1,
+        loyaltyQp: 1700,
+      });
+      const { alerts, lastId } = subAlertsSince(db, start, 'g1', { now: at, nextFree: 0 });
+      expect(alerts.map((a) => [a.kind, a.name, a.loyaltyQp])).toEqual([
+        ['gift', 'Pilot', 1200],
+        ['sub', 'Pilot', 0],
+        ['resub', 'Pilot', 500],
+        ['gift', null, 0],
+      ]);
+      const hub = new SubAlertHub(() => at);
+      hub.update({ mode: 'production', alerts });
+      expect(JSON.stringify(hub.current())).not.toMatch(/Hidden|Recipient|user_id|messageId/);
+      expect(subAlertAudioEvents(alerts, 'g1', at).map((e) => e.cue)).toEqual(['subs.boost']);
+      expect(subAlertAudioEvents(alerts, 'g1', alerts[3]!.showAt).map((e) => e.cue)).toEqual([
+        'subs.boost',
+        'subs.surge',
+        'subs.surge',
+        'subs.legendary',
+      ]);
+      feed.stop();
+      feed.tick();
+      tw.welcome();
+      await settle();
+      gift(); // New inbox, same durable receipt.
+      await settle();
+      expect(feed.diagnostics()?.giftBundles).toBe(0);
+      expect(userQp(db, '501')?.loyaltyQp).toBe(1700);
+      expect(subAlertsSince(db, lastId, 'g2', { now: at, nextFree: 0 }).alerts).toEqual([]);
+    } finally {
+      wall.mockRestore();
+      feed.stop();
+    }
+  });
+
+  it('QR-065: an accepted maximum gift size does not blank the OBS queue', async () => {
+    const { db } = await memoryDb('production');
+    const tw = fakeTwitch();
+    const feed = databaseFeed(db, tw);
+    try {
+      feed.tick();
+      tw.welcome();
+      await new Promise((r) => setTimeout(r, 0));
+      tw.notify(
+        'channel.subscription.gift',
+        { tier: '1000', is_anonymous: true, total: 10_000 },
+        'large',
+      );
+      tw.notify(
+        'channel.subscribe',
+        { user_id: '503', user_login: 'pilot', user_name: 'Pilot', tier: '1000', is_gift: false },
+        'later',
+      );
+      await new Promise((r) => setTimeout(r, 0));
+      const { alerts } = subAlertsSince(db, 0, 'g1', { now: Date.now(), nextFree: 0 });
+      expect(alerts.map((a) => a.quantity)).toEqual([10_000, null]);
+      const hub = new SubAlertHub();
+      hub.update({ mode: 'production', alerts });
+      expect(hub.current().alerts).toHaveLength(2);
+      expect(() =>
+        hub.update({ mode: 'production', alerts: [{ ...alerts[0]!, quantity: 10_001 }] }),
+      ).toThrow(/invalid/);
+    } finally {
+      feed.stop();
+    }
+  });
+
+  it('QR-065: permits redelivery after rollback and deduplicates after commit', async () => {
+    const { db } = await memoryDb('production');
+    const tw = fakeTwitch();
+    const feed = databaseFeed(db, tw);
     feed.tick();
     tw.welcome();
     const tick = () => new Promise((r) => setTimeout(r, 0));

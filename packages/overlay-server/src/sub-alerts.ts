@@ -56,8 +56,10 @@ function validate(s: SubAlertsInput): void {
           (typeof a.name === 'string' && a.name.length > 0 && a.name.length <= 25)) &&
         (a.tier === 1 || a.tier === 2 || a.tier === 3) &&
         // Review S3: kind, quantity, months, name and level must agree.
+        // Match the EventSub parser's upper bound. The renderer separately
+        // caps the number of ships at 20, regardless of purchase quantity.
         (a.kind === 'gift'
-          ? int(a.quantity) && (a.quantity as number) >= 1 && (a.quantity as number) <= 1000
+          ? int(a.quantity) && (a.quantity as number) >= 1 && (a.quantity as number) <= 10_000
           : a.quantity === null && a.name !== null) &&
         (a.kind === 'resub'
           ? a.months === null || (int(a.months) && a.months >= 1)

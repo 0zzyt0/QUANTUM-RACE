@@ -337,7 +337,9 @@ export async function startOverlayServer(opts: OverlayServerOptions): Promise<Ov
                 ? opts.coin!.clock()
                 : auth.scope === 'quiz'
                   ? opts.quiz!.clock()
-                  : Date.now(),
+                  : auth.scope === 'subalerts'
+                    ? opts.subalerts!.clock()
+                    : Date.now(),
           });
         else socket.close(1008, 'read-only');
       });

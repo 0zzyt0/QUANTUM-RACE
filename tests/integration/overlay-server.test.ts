@@ -10,6 +10,7 @@ import WebSocket from 'ws';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   SessionHub,
+  SubAlertHub,
   startOverlayServer,
   tokenMatches,
   type OverlayServer,
@@ -49,7 +50,8 @@ afterEach(async () => {
   cleanup = [];
 });
 
-async function setup() {
+const ALERT_TOKEN = 'a'.repeat(48);
+async function setup(subalerts?: SubAlertHub) {
   let now = 1_000_000;
   const released: ReleasedEvent[] = [];
   const hub = new SessionHub({
@@ -62,7 +64,13 @@ async function setup() {
   writeFileSync(join(dir, 'index.html'), '<!doctype html><title>overlay</title>');
   writeFileSync(join(dir, 'assets', 'app.js'), 'console.log(1)');
   writeFileSync(join(dir, 'secret.txt'), 'do not serve');
-  const server = await startOverlayServer({ hub, tokens: TOKENS, staticDir: join(dir), port: 0 });
+  const server = await startOverlayServer({
+    hub,
+    ...(subalerts ? { subalerts } : {}),
+    tokens: subalerts ? { ...TOKENS, subalerts: ALERT_TOKEN } : TOKENS,
+    staticDir: join(dir),
+    port: 0,
+  });
   cleanup.push(
     () => server.close(),
     () => rmSync(dir, { recursive: true, force: true }),
@@ -214,6 +222,19 @@ describe('QR-017 overlay server: WebSocket access', () => {
     await expect(connect(server, { token: TOKEN, scope: 'race' }, null)).rejects.toThrow(/403/);
     await expect(connect(server, { token: TOKEN, scope: 'admin' })).rejects.toThrow(/403/);
     expect(server.clientCount()).toBe(0);
+  });
+
+  it('QR-065: the alert socket keeps the presentation clock across pings', async () => {
+    let now = 100_000;
+    const { server } = await setup(new SubAlertHub(() => now));
+    await expect(connect(server, { token: HUD_TOKEN, scope: 'subalerts' })).rejects.toThrow(/403/);
+    const c = await connect(server, { token: ALERT_TOKEN, scope: 'subalerts' });
+    await until(() => c.messages.length > 0);
+    expect(c.messages[0]).toMatchObject({ scope: 'subalerts', serverNow: now });
+    now += 5000;
+    c.ws.send(JSON.stringify({ type: 'ping' }));
+    await until(() => c.messages.some((m) => m.type === 'pong'));
+    expect(c.messages.find((m) => m.type === 'pong')?.serverNow).toBe(now);
   });
 
   it('is read-only: anything but a ping closes the socket', async () => {
