@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — Owner — QR-065 wallet validation
+
+Owner confirmed the wallet works in the installation. This supersedes pending wallet acceptance in earlier handoffs. No particular build, migration date, balances or transaction sequence inferred. ChatGPT claimed the follow-up draw trust review on feature/chatgpt/QR-065-draw-trust for draft #76. No permission to release an official draw inferred.
+
 ## 2026-12-12 — ChatGPT — QR-065 verified giveaway build #392
 
 - [CI #392](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49014507892) passed on 6134b15 for draft PR #76. Linux and Windows each passed 681 tests with one optional skip. The Linux smoke tests verified startup, database creation and the OBS coin and giveaway banner. Dependency audit reported no known vulnerabilities.

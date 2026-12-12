@@ -5,7 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-12 by chatgpt (QR-065 wallet giveaway rehearsal, other rows retain historical status)_
+_Last updated: 2026-12-12 by chatgpt (QR-065 wallet accepted and draw review, other rows retain historical status)_
+
+## QR-065 Draw trust review
+
+Status: CLAIMED · Claimed-by: chatgpt · 2026-12-12 20:33 Europe/Madrid
+
+Review official draw safeguards and prize confirmation on `feature/chatgpt/QR-065-draw-trust` for draft PR #76. The owner validated the wallet in the installation. Production draws remain disabled pending separate approval.
 
 ## QR-065 Wallet giveaway readiness
 
@@ -17,7 +23,7 @@ Independent static review covered the [launch readiness and prize rehearsal](doc
 
 Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 19:14 Europe/Madrid
 
-Independent static review found no remaining blocker in the [production transition](docs/handoff/2026-12-12-chatgpt-QR-065-production-wallet.md) on `feature/chatgpt/QR-065-production-wallet` (bd241c8 and cadd337) for draft PR #76. Approval here covers the scoped technical review. QR-065 remains in progress pending Windows validation on the intended profile. Official draws remain disabled.
+Independent static review found no remaining blocker in the [production transition](docs/handoff/2026-12-12-chatgpt-QR-065-production-wallet.md) on `feature/chatgpt/QR-065-production-wallet` (bd241c8 and cadd337) for draft PR #76. Approval here covers the scoped technical review. The owner confirmed wallet validation on 2026-12-12. Official draws remain disabled.
 
 ## QR-065 Subscription-to-overlay rehearsal
 
