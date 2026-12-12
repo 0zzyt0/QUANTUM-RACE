@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-12 — ChatGPT — QR-065 wallet giveaway readiness
+
+- The owner asked to continue after CI #391. The simplified dashboard can present a prepared draw as launchable even while the official gate is closed. Review the operator flow and exercise the wallet-to-prize lifecycle using synthetic data, without opening a real draw or assuming activation on the owner's profile.
+
 ## 2026-12-12 — ChatGPT — QR-065 Windows verification
 
 - [CI #391](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49011299114) passed on 3868b2c for draft PR #76. Linux and Windows each passed 677 tests with one optional skip. The Linux startup, OBS Chromium checks, package import checks and dependency audit passed.

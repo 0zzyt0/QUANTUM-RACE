@@ -7,6 +7,12 @@ Agents: `claude`, `chatgpt`, `owner`
 
 _Last updated: 2026-12-12 by chatgpt (QR-065 production wallet review, other rows retain historical status)_
 
+## QR-065 Wallet giveaway readiness
+
+Status: CLAIMED · Claimed-by: chatgpt · 2026-12-12 20:03 Europe/Madrid
+
+Branch `feature/chatgpt/QR-065-draw-readiness` for draft PR #76. Correct misleading launch readiness, bind actions to the selected profile and rehearse the version 6 draw through prize delivery. Official production authorization remains disabled.
+
 ## QR-065 Production wallet transition
 
 Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 19:14 Europe/Madrid
