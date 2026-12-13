@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-13 — ChatGPT — QR-066 version 1.0.0 delivered in draft
+
+- [Main CI #399](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49091743845) and [Windows release #1](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49091769187) succeeded. The release ran 701 tests with the private bank check skipped. Both PRs are merged. Verified the remote tag v1.0.0 and main commit 31da9c4 against the reviewed tree.
+- Downloaded the three draft assets and verified SHA256SUMS.txt and GitHub asset digests. Setup SHA-256 `13a01eb238fde7fc0751f997910076730321122c21b4f9c21c22ce1682365c79` and Portable `2d71eaef19cbd12e50d3ec419943a9fd770a8fd438b393bde1d17645310b5f66`. Both app.asar files are identical. Static checks found the expected production launch safeguards and QR-066 fixes. After a notes update changed the draft tag field, explicitly restored v1.0.0 and rechecked the target, asset IDs, hashes and unpublished status of draft 480254981.
+- Owner controls publication. The Windows builds are unsigned. No physical Windows installation, production data changes or live giveaways were part of the checks. Post-tag documentation stays on the evidence branch so the tested release stays intact.
+
 ## 2026-12-13 — ChatGPT — QR-066 main and tag
 
 [CI #397](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49090964537) and [CI #398](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49090978994) passed. Under the owner's conditional authorization, [PR #77](https://github.com/0zzyt0/QUANTUM-RACE/pull/77) merged into main at 31da9c4. Main and develop both match the tested tree 5edb7e3. Verified the remote annotated tag v1.0.0 points to 31da9c4. [Windows release workflow](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49091769187) and main CI #399 running. Package and draft status checks pending.
