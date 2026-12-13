@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-13 — Owner and ChatGPT — QR-067 release scope and review
+
+- Owner authorized integration into develop and main and a draft v1.0.1 conditional on successful checks. Do not publish or replace the 1.0.0 draft.
+- Independent static review approved 8f73f06 against 2c96f31. Confirmed local-only paths, unchanged Electron security boundaries and application identity, ten ICO entries, NSIS bitmap structures and identical renderer PNG. Local typecheck and lint passed. See the [handoff](docs/handoff/2026-12-13-chatgpt-QR-067-branding.md) and integration PR for the build evidence. Full tests and artifact inspection are still in progress.
+
 ## 2026-12-13 — ChatGPT — QR-067 adapted desktop and Windows emblem
 
 - Adapted the chat reference to transparent artwork with owner consent. Fine details may differ. Added a 512 px PNG, ten ICO sizes, NSIS header and sidebar artwork and local window icons. Prepared the 1.0.1 candidate to keep the 1.0.0 artifacts distinct. Application and data identities are unchanged.

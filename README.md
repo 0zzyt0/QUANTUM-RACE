@@ -2,7 +2,7 @@
 
 > Watch. Earn. Survive. Win.
 
-**Version 1.0.0 · Windows x64** · [Release notes](CHANGELOG.md) · [Installation and operator checks](docs/RELEASING.md) · [Giveaway rules and limits](docs/giveaway-limitations.md)
+**Version 1.0.1 · Windows x64** · [Release notes](CHANGELOG.md) · [Installation and operator checks](docs/RELEASING.md) · [Giveaway rules and limits](docs/giveaway-limitations.md)
 
 QUANTUM PLAY is a desktop app for Twitch communities. The operator manages viewer rewards, independent games and manual prize draws. Local browser sources show the results in OBS. The default UI language is Spanish. English is also available.
 
