@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-13 — ChatGPT — QR-066 project consolidation
+
+Owner requested project closure after the QR-065 preview. Claiming the integration audit, outstanding fixes, regression suite and Windows packaging on feature/chatgpt/QR-066-release. The last verified preview is CI #395. Production activity and publication are outside the build checks.
+
 ## 2026-12-13 — ChatGPT — QR-065 Windows build #395
 
 - Local pnpm check, desktop build and main-bundle check passed. [CI #395](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49046828342) passed on 94cfcf7. Local, Linux and Windows each passed 697 tests with one optional quiz bank check skipped. Startup, coin and OBS banner smoke tests passed on Linux.

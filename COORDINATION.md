@@ -7,6 +7,12 @@ Agents: `claude`, `chatgpt`, `owner`
 
 _Last updated: 2026-12-13 by chatgpt (QR-065 official activation, other rows retain historical status)_
 
+## QR-066 — Project consolidation
+
+Status: CLAIMED · Claimed-by: chatgpt · 2026-12-13 02:53 Europe/Madrid
+
+Audit outstanding branch differences, validate integrated functionality, resolve release blockers and produce a Windows candidate on `feature/chatgpt/QR-066-release`.
+
 ## QR-065 Official activation
 
 Status: APPROVED · Claimed-by: chatgpt · 2026-12-13 01:31 Europe/Madrid
