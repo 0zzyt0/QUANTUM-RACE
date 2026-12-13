@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-13 — ChatGPT — QR-065 Windows build #394
+
+- [CI #394](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49043119690) passed on 4549824. Linux and Windows each passed 696 tests with only the optional quiz bank check skipped. Startup, database creation and OBS coin and banner checks passed. The dependency audit reported no known vulnerabilities.
+- Verified the [unsigned Windows ZIP](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49043119690/artifacts/16646317579) against SHA-256 `c2fda024f60937243d698503d15e9ccefd0a2988d1717c5898fcb55c40660f90` and both executables against the CI log and SHA256SUMS.txt. The app.asar files are identical and include the independent queue, cancellation and race display checks. Confirmed the handoff, links and checksums in draft PR #76. Windows interaction with this new build remains pending. Official draws stay disabled.
+
 ## 2026-12-13 — ChatGPT — QR-065 independent giveaway checks
 
 Local pnpm check passed 696 tests with one optional quiz bank check skipped. Desktop build and main-bundle verification passed. Recorded [handoff](docs/handoff/2026-12-13-chatgpt-QR-065-draw-independence.md) and scoped approval of e49ffcc. Draft PR #76 is unmerged. Windows packaging and interactive acceptance of the independence changes remain pending.
