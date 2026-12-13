@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [1.0.1] — 2026-12-13
+
+### Changed
+
+- Applied the QUANTUM PLAY emblem to the desktop sidebar, windows, Windows executables and installation wizard. The sidebar adapts to short windows and the collapsed view.
+- The Windows application ID, executable, data folder and existing balances are unchanged. Both x64 packages are unsigned.
+
 ## [1.0.0] — 2026-12-13
 
 ### Integration and upgrade notes

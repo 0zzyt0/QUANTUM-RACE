@@ -12,6 +12,36 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-13 — Owner and ChatGPT — QR-067 release scope and review
+
+- Owner authorized integration into develop and main and a draft v1.0.1 conditional on successful checks. Do not publish or replace the 1.0.0 draft.
+- Independent static review approved 8f73f06 against 2c96f31. Confirmed local-only paths, unchanged Electron security boundaries and application identity, ten ICO entries, NSIS bitmap structures and identical renderer PNG. Local typecheck and lint passed. See the [handoff](docs/handoff/2026-12-13-chatgpt-QR-067-branding.md) and integration PR for the build evidence. Full tests and artifact inspection are still in progress.
+
+## 2026-12-13 — ChatGPT — QR-067 adapted desktop and Windows emblem
+
+- Adapted the chat reference to transparent artwork with owner consent. Fine details may differ. Added a 512 px PNG, ten ICO sizes, NSIS header and sidebar artwork and local window icons. Prepared the 1.0.1 candidate to keep the 1.0.0 artifacts distinct. Application and data identities are unchanged.
+- The initial 665 px viewport clipped the last navigation entry. Removing group margins alone still left 3 px of scroll. Adjusted small-window spacing and reran Chromium against the built renderer with mocked IPC. All nine entries fit at 665 px in both languages and themes tested and at 865 px in Spanish, including the collapsed menu. Build, bundle guard and six focused packaging tests passed.
+- Full checks and inspection of the Windows artifacts remain pending. No new release or publication yet.
+
+## 2026-12-13 — Owner and ChatGPT — QR-067 desktop branding
+
+Owner supplied a QUANTUM PLAY emblem and authorized adapting its background and sizes from the chat image. Claimed the desktop and Windows installer branding work on feature/chatgpt/QR-067-branding. Preserve the existing profile, application identity and v1.0.0 tag. The original attachment was visible inline only. Use a transparent adaptation and size-specific exports.
+
+## 2026-12-13 — ChatGPT — QR-066 version 1.0.0 delivered in draft
+
+- [Main CI #399](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49091743845) and [Windows release #1](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49091769187) succeeded. The release ran 701 tests with the private bank check skipped. Both PRs are merged. Verified the remote tag v1.0.0 and main commit 31da9c4 against the reviewed tree.
+- Downloaded the three draft assets and verified SHA256SUMS.txt and GitHub asset digests. Setup SHA-256 `13a01eb238fde7fc0751f997910076730321122c21b4f9c21c22ce1682365c79` and Portable `2d71eaef19cbd12e50d3ec419943a9fd770a8fd438b393bde1d17645310b5f66`. Both app.asar files are identical. Static checks found the expected production launch safeguards and QR-066 fixes. After a notes update changed the draft tag field, explicitly restored v1.0.0 and rechecked the target, asset IDs, hashes and unpublished status of draft 480254981.
+- Owner controls publication. The Windows builds are unsigned. No physical Windows installation, production data changes or live giveaways were part of the checks. Post-tag documentation stays on the evidence branch so the tested release stays intact.
+
+## 2026-12-13 — ChatGPT — QR-066 main and tag
+
+[CI #397](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49090964537) and [CI #398](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49090978994) passed. Under the owner's conditional authorization, [PR #77](https://github.com/0zzyt0/QUANTUM-RACE/pull/77) merged into main at 31da9c4. Main and develop both match the tested tree 5edb7e3. Verified the remote annotated tag v1.0.0 points to 31da9c4. [Windows release workflow](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49091769187) and main CI #399 running. Package and draft status checks pending.
+
+## 2026-12-13 — ChatGPT — QR-066 integration approved and merged
+
+- Local pnpm check, desktop build and main-bundle check passed. [CI #396](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49090140943) passed on 00d4e3f. Local, Linux and Windows each passed 701 tests with the private bank check skipped. Linux startup, coin, custom wallet banner and dependency checks passed. Both unsigned Windows x64 targets built.
+- [PR #76](https://github.com/0zzyt0/QUANTUM-RACE/pull/76) merged into develop at 073fa19. Compared the complete Git tree to 00d4e3f and confirmed an exact match. Opened [PR #77](https://github.com/0zzyt0/QUANTUM-RACE/pull/77) to promote develop to main. Main, tag, draft assets and final checks remain pending.
+
 ## 2026-12-13 — ChatGPT — QR-066 release preparation
 
 Prepared [handoff](docs/handoff/2026-12-13-chatgpt-QR-066-release.md) for 1aace4d and updated the 1.0.0 release notes, roadmap and operator checks. Independent reviews approved the corrected scope. The format check flagged the new browser assertion in the .mts smoke script. Applied Prettier and included it in the recheck. Historical board entries below the current section retain their individual checkpoint states. Full checks, integration and draft package verification pending on PR #76.

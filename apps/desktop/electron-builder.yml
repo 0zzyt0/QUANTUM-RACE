@@ -22,6 +22,7 @@ asarUnpack:
 # better-sqlite3 >= 13 ships N-API prebuilds (ABI-independent): no rebuild needed.
 npmRebuild: false
 win:
+  icon: branding/quantum-play.ico
   target:
     - target: nsis
       arch: [x64]
@@ -31,6 +32,11 @@ win:
   # Version info and icon are still written into the .exe.
   signExecutable: false
 nsis:
+  installerIcon: branding/quantum-play.ico
+  uninstallerIcon: branding/quantum-play.ico
+  installerHeader: branding/header.bmp
+  installerSidebar: branding/sidebar.bmp
+  uninstallerSidebar: branding/sidebar.bmp
   artifactName: QUANTUM-PLAY-Setup-${version}-${arch}.${ext}
   oneClick: false
   perMachine: false

@@ -1,6 +1,6 @@
 {
   "name": "@quantum-race/nova-connector",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "NOVA AI race commentator over NOVA's local QUIZ! bridge (protocol v1). Sends only already-released, public race events.",

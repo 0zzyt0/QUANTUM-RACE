@@ -26,6 +26,7 @@ export default defineConfig({
     },
   },
   renderer: {
+    publicDir: resolve(import.meta.dirname, 'src/renderer/public'),
     resolve: {
       alias: {
         '@locales': resolve(import.meta.dirname, '../../locales'),
