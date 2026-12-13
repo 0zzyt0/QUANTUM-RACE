@@ -299,6 +299,7 @@ export interface BannerPublicState {
   description: string;
   value: string;
   instructions: string;
+  entryCommands?: { reserve: string; release: string };
   timezone: string;
   opensAt: number | null;
   cutoffAt: number | null;

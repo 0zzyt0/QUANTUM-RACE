@@ -1,6 +1,6 @@
 {
   "name": "@quantum-race/race-renderer",
-  "version": "0.1.0-alpha.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Three.js renderer that plays a race plan. Read-only: it cannot choose or change a winner.",

@@ -15,11 +15,27 @@ import {
   demoRandomShips,
   hangarOverview,
   setShipEnabled,
+  raceShips,
   shipsByLogin,
   shipsOf,
 } from '../../apps/desktop/src/main/hangar';
 import { memoryDb, T0, viewer } from '../helpers/db.js';
 
+it('QR-066: recreational races respect ship choices and expose only roster names', async () => {
+  const { db } = await memoryDb('demo');
+  const a = viewer(db, 1),
+    b = viewer(db, 2);
+  chooseShip(db, a.id, 'lanza', T0);
+  const pilots = [
+    { name: 'PilotB', userId: b.id },
+    { name: 'PilotA', userId: a.id },
+  ];
+  const frozen = raceShips(db, pilots);
+  expect(frozen).toEqual({ PilotA: 'lance', PilotB: DEFAULT_SHIP });
+  setShipEnabled(db, 'lance', false, 'owner', T0 + 1);
+  expect(raceShips(db, pilots).PilotA).toBe(DEFAULT_SHIP);
+  expect(frozen.PilotA).toBe('lance');
+});
 const tr = (k: string, v?: Record<string, unknown>) => `${k}${v?.ship ? `:${String(v.ship)}` : ''}`;
 const chatter = (n: number) => ({
   twitchUserId: String(100000 + n),

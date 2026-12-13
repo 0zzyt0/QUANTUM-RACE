@@ -270,6 +270,7 @@ try {
     description: 'Nave de inicio',
     value: '',
     instructions: '',
+    entryCommands:{reserve:'entrar',release:'salir'},
     timezone: 'Europe/Madrid',
     opensAt: Date.now(),
     cutoffAt: Date.now() + 3_600_000,
@@ -284,6 +285,7 @@ try {
   await sleep(1500);
   const bt = await bannerView.eval<string>(`document.body.innerText`);
   check(await bannerShown(), 'a visible banner must render');
+  check(bt.includes('!entrar 1') && bt.includes('!salir 1'), 'wallet commands missing from banner');
   check(bt.includes('Aurora MR') && bt.includes('Sorteo de prueba'), 'banner text missing');
   check(
     await bannerView.eval<boolean>(

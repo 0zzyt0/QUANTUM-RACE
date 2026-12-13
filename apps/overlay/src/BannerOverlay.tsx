@@ -186,6 +186,7 @@ export function BannerOverlay({ params }: { params: OverlayParams }) {
         description={shown.description}
         value={shown.value}
         instructions={shown.instructions}
+        entryCommands={shown.entryCommands}
         phase={shown.phase}
         mode={shown.mode}
         timezone={shown.timezone}

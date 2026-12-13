@@ -9,7 +9,11 @@ import { join } from 'node:path';
 import WebSocket from 'ws';
 import { getActiveConfig, saveConfig, type Db } from '@quantum-race/database';
 import { reconcileBalances, recordQp } from '@quantum-race/quantum-economy';
-import { awardCommunityTickets, awardQuizPodium } from '@quantum-race/ticket-engine';
+import {
+  awardCommunityTickets,
+  awardQuizPodium,
+  awardStandaloneQuizPodium,
+} from '@quantum-race/ticket-engine';
 import { LeaderboardHub, SessionHub, startOverlayServer } from '@quantum-race/overlay-server';
 import { leaderboardPublic, leaderboards } from '../../apps/desktop/src/main/leaderboards';
 import { memoryDb, openDecemberSeason, T0, viewer } from '../helpers/db.js';
@@ -47,6 +51,31 @@ const board = (db: Db, key: string) =>
   leaderboards(db, T0 + 100).boards.find((b) => b.key === key)!;
 
 describe('QR-054 leaderboards', () => {
+  it('QR-066: combines wallet and historical podiums once on desktop and OBS', async () => {
+    const { db, season, ids, cfg } = await setup();
+    const round = (id: string, order: number[]) => ({
+      quizId: id,
+      eventId: 'game-' + id,
+      completedAt: T0,
+      at: T0 + 20,
+      results: order.map((userId, i) => ({ userId, position: i + 1, score: 100 - i })),
+    });
+    awardQuizPodium(db, cfg, { ...round('old', [ids[0]!, ids[1]!]), seasonId: season.id });
+    const payout = round('new', [ids[1]!, ids[0]!, ids[2]!]);
+    expect(awardStandaloneQuizPodium(db, cfg, payout).status).toBe('applied');
+    expect(awardStandaloneQuizPodium(db, cfg, payout).status).toBe('duplicate');
+    awardStandaloneQuizPodium(db, cfg, round('another', [ids[1]!]));
+    const expected = [
+      { rank: 1, name: 'Pilot2', value: 2, extra: 3 },
+      { rank: 2, name: 'Pilot1', value: 1, extra: 2 },
+      { rank: 3, name: 'Pilot3', value: 0, extra: 1 },
+    ];
+    expect(board(db, 'quiz').rows).toEqual(expected);
+    expect(leaderboardPublic(db, T0 + 100).boards.find((b) => b.key === 'quiz')?.rows).toEqual(
+      expected,
+    );
+  });
+
   it('QR-064: ranks combined balances before the cutoff and publishes one QP board', async () => {
     const { db, ids, cfg, qp } = await setup();
     qp(ids[0]!, 'giveaway', 60, 'unified:g');

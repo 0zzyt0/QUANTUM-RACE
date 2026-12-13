@@ -194,3 +194,12 @@ export function demoRandomShips(db: Db, at: number): number {
   });
   return ids.length;
 }
+
+/** Keep stable user ids private and freeze only the cosmetic mapping for the race. */
+export function raceShips(db: Db, participants: readonly { userId: number; name: string }[]) {
+  const ships = shipsOf(
+    db,
+    participants.map((p) => p.userId),
+  );
+  return Object.fromEntries(participants.map((p) => [p.name, ships.get(p.userId) ?? DEFAULT_SHIP]));
+}

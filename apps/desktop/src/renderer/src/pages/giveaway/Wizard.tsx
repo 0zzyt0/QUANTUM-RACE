@@ -150,6 +150,7 @@ export function Wizard({
       prize={prize.name || t('gw.wizard.prizePh')}
       description={prize.description}
       value={prize.value}
+      entryCommands={dto.walletEnabled ? dto.entryCommands : undefined}
       instructions={prize.instructions}
       phase={opening ? 'scheduled' : 'open'}
       mode={dto.mode}
@@ -251,7 +252,9 @@ export function Wizard({
               className="qr-input"
               value={prize.instructions}
               maxLength={160}
-              placeholder={t('banner.howTo')}
+              placeholder={
+                dto.walletEnabled ? t('banner.walletHowTo', dto.entryCommands) : t('banner.howTo')
+              }
               onChange={(e) => setPrize({ ...prize, instructions: e.target.value })}
             />
           </label>

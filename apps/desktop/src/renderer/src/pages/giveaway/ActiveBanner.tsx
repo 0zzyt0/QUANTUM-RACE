@@ -53,6 +53,7 @@ export function ActiveBanner({ className }: { className?: string }) {
             prize={dto.prize?.name ?? ''}
             description={dto.prize?.description}
             value={dto.prize?.value}
+            entryCommands={dto.walletEnabled ? dto.entryCommands : undefined}
             instructions={dto.prize?.instructions}
             phase={dto.phase!}
             mode={dto.mode}

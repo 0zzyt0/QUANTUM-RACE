@@ -9,6 +9,7 @@ import {
   activateProductionWallet,
   previewWalletTransition,
 } from '../../apps/desktop/src/main/wallet-transition.js';
+import { DEFAULT_ALIASES } from '@quantum-race/chat-commands';
 import { describe, expect, it } from 'vitest';
 import {
   DEMO_REF,
@@ -197,6 +198,28 @@ describe('QR-043 v2 — scheduled opening and closing entries', () => {
 
 describe('QR-043 v2 — OBS display modes (presentation only)', () => {
   const base = { bannerVisible: true, shownAt: 1_000_000 };
+  it('exposes only the two active wallet entry aliases to OBS', async () => {
+    const { db } = await memoryDb('demo');
+    open(db);
+    expect(bannerInput(db, NOW)?.entryCommands).toEqual({
+      reserve: 'participar',
+      release: 'retirar',
+    });
+    setSetting(
+      db,
+      'chat_command_aliases_v1',
+      { ...DEFAULT_ALIASES, reserve: ['entrar', 'reservar'], release: ['salir'] },
+      NOW + 1,
+    );
+    expect(bannerInput(db, NOW + 1)?.entryCommands).toEqual({
+      reserve: 'entrar',
+      release: 'salir',
+    });
+    const legacy = await memoryDb('production');
+    open(legacy.db);
+    expect(bannerInput(legacy.db, NOW)?.entryCommands).toBeUndefined();
+  });
+
   it('permanent, temporary and periodic', () => {
     const perm = {
       ...base,

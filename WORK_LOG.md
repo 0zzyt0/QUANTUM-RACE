@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-13 — Owner and ChatGPT — QR-066 version 1.0.0
+
+- Owner explicitly authorized integration into develop and main and tag v1.0.0 if tests and review pass. The Windows release must remain a draft. No permission to conduct a giveaway or publish a release.
+- Compared branch tips against #395. Independent review identified no missing critical patches in the eight divergent histories. Retained the integrated tree and the Windows data identity. Bumped workspace versions to 1.0.0.
+- Fixed aggregation of wallet and legacy QUIZ! podiums, hangar selection in recreational races, wallet entry instructions in OBS and previews, invalid chat quantities and the Tickets page. Independent re-review approved those five changes. Added a Tickets refresh and reset its form on profile or giveaway change.
+- The first focused run failed because the new hangar fixture omitted the actor. Corrected it, then 116 tests passed across nine suites. Typecheck and lint passed. An isolated Chromium Web Audio check measured six cue families, volume and mute, imported a generated MP3, measured one loop and measured voice attenuation and recovery with simulated NOVA status. No physical Windows output or OBS audio capture was tested. Full validation pending.
+
 ## 2026-12-13 — ChatGPT — QR-066 project consolidation
 
 Owner requested project closure after the QR-065 preview. Claiming the integration audit, outstanding fixes, regression suite and Windows packaging on feature/chatgpt/QR-066-release. The last verified preview is CI #395. Production activity and publication are outside the build checks.

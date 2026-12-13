@@ -4,19 +4,21 @@ import { CalendarPlus, Lock, PlayCircle, XCircle } from 'lucide-react';
 import { Panel, Empty } from '../components/Panel';
 import { useAction, useApi } from '../lib/useApi';
 import { dateTime, num, pct } from '../lib/format';
-import type { StandingsDto } from '../../../shared/ipc';
+import type { SimpleGiveawayDto, StandingsDto } from '../../../shared/ipc';
 import type { EconomyConfig } from '@quantum-race/shared/config';
 
-export function Tickets() {
+export function Tickets({ giveaway }: { giveaway: SimpleGiveawayDto }) {
   const { t } = useTranslation();
   const act = useAction();
-  const { data } = useApi<StandingsDto>('tickets.standings', {});
+  const { data } = useApi<StandingsDto>('tickets.standings', {}, { pollMs: 3000 });
   const { data: cfg } = useApi<EconomyConfig>('config.get');
   const { data: wallet } = useApi<{ active: boolean }>('wallet.status');
   const [prize, setPrize] = useState('');
   const [cancelReason, setCancelReason] = useState('');
-  if (!data) return null;
+  if (!data || data.mode !== giveaway.mode) return null;
   const s = data.season;
+  const walletDraw = giveaway.walletEnabled && giveaway.seasonId === s?.id;
+  const showLock = !walletDraw || (giveaway.cutoffAt !== null && giveaway.now >= giveaway.cutoffAt);
 
   return (
     <div className="grid grid-cols-12 gap-5">
@@ -24,14 +26,22 @@ export function Tickets() {
         {cfg && (
           <div className="mb-4 rounded-lg border border-cyan/20 bg-cyan/5 px-4 py-3">
             <div className="qr-num text-[15px] text-cyan">
-              {t('tickets.rate', { qp: num(cfg.tickets.giveawayQpPerTicket) })}
+              {t(cfg.tickets.unifiedQp ? 'tickets.unifiedRate' : 'tickets.rate', {
+                qp: num(cfg.tickets.giveawayQpPerTicket),
+              })}
             </div>
-            <div className="mt-1 text-[12px] text-ink-dim">{t('tickets.command')}</div>
+            <div className="mt-1 text-[12px] text-ink-dim">
+              {giveaway.walletEnabled
+                ? t('banner.walletHowTo', giveaway.entryCommands)
+                : t('tickets.command')}
+            </div>
           </div>
         )}
         {!s || s.state === 'CANCELLED' ? (
           <div className="space-y-3">
-            <p className="text-[13px] text-ink-dim">{t('tickets.noSeason')}</p>
+            <p className="text-[13px] text-ink-dim">
+              {t(data.mode === 'production' ? 'tickets.noGiveaway' : 'tickets.noSeason')}
+            </p>
             {data.mode === 'production' && wallet && !wallet.active && (
               <p>{t('gw.launchCheck.wallet')}</p>
             )}
@@ -86,7 +96,7 @@ export function Tickets() {
                   <PlayCircle size={16} /> {t('tickets.open')}
                 </button>
               )}
-              {s.state === 'OPEN' && (
+              {s.state === 'OPEN' && showLock && (
                 <button
                   type="button"
                   className="qr-btn qr-btn-violet"

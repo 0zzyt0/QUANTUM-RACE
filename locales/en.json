@@ -37,7 +37,8 @@
     "redeemed": "{{who}} redeemed {{count}} tickets. Available: {{available}}.",
     "reserve": "{{who}} reserved {{count}} tickets. Available: {{available}}.",
     "release": "{{who}} released {{count}} tickets. Available: {{available}}.",
-    "refused": "{{who}} operation refused ({{code}})."
+    "refused": "{{who}} operation refused ({{code}}).",
+    "badCount": "{{who}} choose a quantity from 1 to {{max}}. Try !{{alias}} 1"
   },
   "walletRedeem": {
     "title": "Redeem Quantum Points",
@@ -383,7 +384,9 @@
       "COMPLETED": "Completed",
       "CANCELLED": "Cancelled"
     },
-    "cancelReasonPlaceholder": "Cancellation reason"
+    "cancelReasonPlaceholder": "Cancellation reason",
+    "unifiedRate": "{{qp}} QP = 1 ticket",
+    "noGiveaway": "There is no active giveaway."
   },
   "audit": {
     "title": "Audit Logs",
@@ -1129,7 +1132,8 @@
     "participants_one": "{{count}} participant",
     "participants_other": "{{count}} participants",
     "tickets": "{{tickets}} tickets",
-    "value": "Estimated value: {{value}}"
+    "value": "Estimated value: {{value}}",
+    "walletHowTo": "Reserve tickets with !{{reserve}} 1 · Withdraw with !{{release}} 1"
   },
   "giveawaySimple": {
     "pickImage": "Choose prize image",

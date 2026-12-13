@@ -17,7 +17,6 @@ import {
   getActiveConfig,
   getEnvironment,
   quantumBalances,
-  quizResults,
   users,
 } from '@quantum-race/database';
 import { getOpenSeason, seasonStandings } from '@quantum-race/ticket-engine';
@@ -114,18 +113,33 @@ function qpBoard(
 }
 
 function quizBoard(db: Db): BoardEntry[] {
-  return db
-    .select({
-      displayName: users.displayName,
-      login: users.login,
-      wins: sql<number>`sum(case when ${quizResults.position} = 1 then 1 else 0 end)`,
-      podiums: sql<number>`count(*)`,
-      points: sql<number>`sum(${quizResults.score})`,
-    })
-    .from(quizResults)
-    .innerJoin(users, eq(users.id, quizResults.userId))
-    .groupBy(quizResults.userId)
-    .all()
+  // The wallet transition keeps historical session results in place. New
+  // receipts contain one JSON podium per game, including zero-ticket places.
+  // Aggregate both stores by stable user id before ranking and projecting.
+  const rows = db.$client
+    .prepare(
+      `
+    WITH podiums AS (
+      SELECT user_id, position, score FROM quiz_results WHERE position BETWEEN 1 AND 3
+      UNION ALL
+      SELECT j.value ->> '$.userId', j.value ->> '$.position', j.value ->> '$.score'
+        FROM quiz_wallet_rewards w, json_each(w.results_json) j
+        WHERE j.value ->> '$.position' BETWEEN 1 AND 3
+    )
+    SELECT u.display_name AS displayName, u.login AS login, sum(p.position = 1) AS wins,
+           count(*) AS podiums, sum(p.score) AS points
+      FROM podiums p JOIN users u ON u.id = p.user_id
+      GROUP BY p.user_id
+  `,
+    )
+    .all() as Array<{
+    displayName: string | null;
+    login: string;
+    wins: number;
+    podiums: number;
+    points: number;
+  }>;
+  return rows
     .map((r) => ({
       name: name(r.displayName, r.login),
       value: Number(r.wins),

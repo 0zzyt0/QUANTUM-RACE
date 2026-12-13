@@ -37,7 +37,8 @@
     "redeemed": "{{who}} has canjeado {{count}} Tickets. Disponibles: {{available}}.",
     "reserve": "{{who}} has reservado {{count}} Tickets. Disponibles: {{available}}.",
     "release": "{{who}} has recuperado {{count}} Tickets. Disponibles: {{available}}.",
-    "refused": "{{who}} operación rechazada ({{code}})."
+    "refused": "{{who}} operación rechazada ({{code}}).",
+    "badCount": "{{who}} indica una cantidad del 1 al {{max}}. Prueba con !{{alias}} 1"
   },
   "walletRedeem": {
     "title": "Canjear Quantum Points",
@@ -383,7 +384,9 @@
       "COMPLETED": "Completada",
       "CANCELLED": "Cancelada"
     },
-    "cancelReasonPlaceholder": "Motivo de la cancelación"
+    "cancelReasonPlaceholder": "Motivo de la cancelación",
+    "unifiedRate": "{{qp}} QP = 1 ticket",
+    "noGiveaway": "No hay ningún sorteo activo."
   },
   "audit": {
     "title": "Registro de Auditoría",
@@ -1129,7 +1132,8 @@
     "participants_one": "{{count}} participante",
     "participants_other": "{{count}} participantes",
     "tickets": "{{tickets}} tickets",
-    "value": "Valor estimado: {{value}}"
+    "value": "Valor estimado: {{value}}",
+    "walletHowTo": "Reserva tickets con !{{reserve}} 1 · Retíralos con !{{release}} 1"
   },
   "giveawaySimple": {
     "pickImage": "Elegir imagen del premio",

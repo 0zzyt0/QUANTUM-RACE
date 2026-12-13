@@ -17,6 +17,7 @@
  * When a step cannot happen in time the giveaway stops with a clear status and
  * the existing public-cancellation path, never a hidden fallback.
  */
+import { DEFAULT_ALIASES, upgradeCommandAliases } from '@quantum-race/chat-commands';
 import { randomUUID } from 'node:crypto';
 import {
   DomainError,
@@ -751,6 +752,13 @@ export function phaseOf(state: string): BannerPhase | null {
             : 'drawn';
 }
 
+export function entryCommands(db: Db) {
+  const aliases = upgradeCommandAliases(
+    getSetting<unknown>(db, 'chat_command_aliases_v1') ?? DEFAULT_ALIASES,
+  );
+  return { reserve: aliases.reserve[0]!, release: aliases.release[0]! };
+}
+
 export function bannerInput(db: Db, now: number): BannerInput | null {
   const id = latestSimpleSeasonId(db);
   if (id === null) return null;
@@ -773,6 +781,7 @@ export function bannerInput(db: Db, now: number): BannerInput | null {
     description: prize.description,
     value: prize.value,
     instructions: prize.instructions,
+    ...(walletEnabled(db) ? { entryCommands: entryCommands(db) } : {}),
     timezone: s.timezone,
     opensAt: s.opensAt,
     cutoffAt: s.closesAt,

@@ -14,6 +14,7 @@ export interface GiveawayBannerProps {
   description?: string;
   value?: string;
   instructions?: string;
+  entryCommands?: { reserve: string; release: string };
   phase: BannerPhase;
   mode: 'production' | 'demo' | null;
   timezone: string;
@@ -223,7 +224,9 @@ export function GiveawayBanner(p: GiveawayBannerProps) {
       : tpl.textPosition === 'bottom'
         ? 'flex-end'
         : 'center';
-  const instructions = p.instructions?.trim() || t('banner.howTo');
+  const instructions =
+    p.instructions?.trim() ||
+    (p.entryCommands ? t('banner.walletHowTo', p.entryCommands) : t('banner.howTo'));
   const totals =
     p.participants !== null && (tpl.showParticipants || tpl.showTickets)
       ? [

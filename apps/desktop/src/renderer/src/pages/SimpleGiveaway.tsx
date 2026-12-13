@@ -110,7 +110,7 @@ export function SimpleGiveaway() {
       {tab === 'quantumPoints' && <QuantumPoints />}
       {tab === 'tickets' && (
         <>
-          <Tickets />
+          <Tickets key={dto.mode + ':' + dto.seasonId} giveaway={dto} />
           {dto.walletEnabled && <WalletRedemption key={dto.mode} mode={dto.mode} />}
           {dto.mode === 'demo' && <WalletRecovery />}
         </>

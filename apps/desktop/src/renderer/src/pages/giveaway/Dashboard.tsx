@@ -429,6 +429,7 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
           prize={dto.prize?.name ?? ''}
           description={dto.prize?.description}
           value={dto.prize?.value}
+          entryCommands={dto.walletEnabled ? dto.entryCommands : undefined}
           instructions={dto.prize?.instructions}
           phase={phase}
           mode={dto.mode}

@@ -210,6 +210,18 @@ describe('QR-065 Twitch rehearsal', () => {
     expect(getQpBalance(db, id).loyaltyQp).toBe(0);
     expect(receipts(db)).toMatchObject([{ outcome: 'paused' }]);
   });
+  it('uses the requested wallet alias for invalid counts and never redirects entries to QP redemption', async () => {
+    const { db, id, season } = await withDraw();
+    const before = getQpBalance(db, id);
+    for (const alias of ['entrar', 'reserve', 'retirar', 'reclamar']) {
+      const reply = send(db, '!' + alias + ' 0', 'invalid-' + alias);
+      expect(reply).toContain('walletChat.badCount');
+      expect(reply).toContain('"alias":"' + alias + '"');
+    }
+    expect(getWalletBalance(db, id)).toBe(2);
+    expect(getTicketBalance(db, id, season).tickets).toBe(0);
+    expect(getQpBalance(db, id)).toEqual(before);
+  });
   it('shows only reserved tickets in odds and rankings, and handles releases once', async () => {
     const { db, id, season } = await withDraw();
     expect(send(db, '!chance', 'q')).toContain('chat.chanceNone');

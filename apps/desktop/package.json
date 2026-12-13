@@ -1,9 +1,9 @@
 {
   "name": "@quantum-race/desktop",
-  "version": "0.1.0-alpha.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "QUANTUM RACE desktop application (Electron).",
+  "description": "QUANTUM PLAY desktop application (Electron).",
   "author": "0zzyt0",
   "license": "MIT",
   "main": "./out/main/index.js",

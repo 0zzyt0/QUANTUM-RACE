@@ -1542,6 +1542,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
         at,
       });
     });
+    pushBanner();
     return aliases;
   },
   'config.get': () => getLatestConfig(db()),
@@ -1628,6 +1629,7 @@ const handlers: { [M in IpcMethod]: Handler } = {
               displayName,
               weight,
             })),
+            ships: hangar.raceShips(d, race.participants),
             winnerName: winner.name,
             seed: race.seed,
             durationMs: p.durationMs,
@@ -2134,7 +2136,6 @@ function simpleView(): SimpleGiveawayDto {
   const info = overlayRuntime?.info();
   const claim = st?.prize ?? null;
   const drawn = phase === 'drawn';
-  const aliases = commandAliases();
   return {
     now,
     mode: current!.environment,
@@ -2184,7 +2185,7 @@ function simpleView(): SimpleGiveawayDto {
     participants: totals?.participants ?? 0,
     totalDrawTickets: totals?.totalDrawTickets ?? '0',
     launching: phase === 'ready' && id !== null && drawScheduler.busy(d, id),
-    entryCommands: { reserve: aliases.reserve[0]!, release: aliases.release[0]! },
+    entryCommands: simple.entryCommands(d),
     raceBusy: raceInUse(overlayRuntime?.hub.current ?? null),
     // Never before the race shows the winner: the claim chain opens at the reveal.
     podium: drawn && claim ? claim.candidates.map((c) => ({ rank: c.rank, name: c.name })) : null,

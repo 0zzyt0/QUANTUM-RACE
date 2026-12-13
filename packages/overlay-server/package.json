@@ -1,6 +1,6 @@
 {
   "name": "@quantum-race/overlay-server",
-  "version": "0.1.0-alpha.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Localhost read-only overlay server and the authoritative race playback session.",

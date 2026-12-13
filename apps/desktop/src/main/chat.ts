@@ -275,7 +275,7 @@ function handleWalletCommand(db: Db, input: ChatInput, tr: Translate): ChatReply
     return null;
   const count = command.arg === 'none' ? 1 : command.arg === 'count' ? command.count : null;
   if (count === null || !Number.isSafeInteger(count) || count < 1 || count > MAX_REDEEM)
-    return tr('chat.redeemBadCount', { who, max: MAX_REDEEM });
+    return tr('walletChat.badCount', { who, max: MAX_REDEEM, alias: command.alias });
   return once(db, input, 'chat.wallet.' + command.command, input.sentAt, (t) => {
     try {
       if (command.command === 'redeem') {
