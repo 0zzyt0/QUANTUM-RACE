@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-13 — ChatGPT — QR-066 main and tag
+
+[CI #397](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49090964537) and [CI #398](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49090978994) passed. Under the owner's conditional authorization, [PR #77](https://github.com/0zzyt0/QUANTUM-RACE/pull/77) merged into main at 31da9c4. Main and develop both match the tested tree 5edb7e3. Verified the remote annotated tag v1.0.0 points to 31da9c4. [Windows release workflow](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49091769187) and main CI #399 running. Package and draft status checks pending.
+
 ## 2026-12-13 — ChatGPT — QR-066 integration approved and merged
 
 - Local pnpm check, desktop build and main-bundle check passed. [CI #396](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49090140943) passed on 00d4e3f. Local, Linux and Windows each passed 701 tests with the private bank check skipped. Linux startup, coin, custom wallet banner and dependency checks passed. Both unsigned Windows x64 targets built.
