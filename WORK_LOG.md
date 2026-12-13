@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-13 — ChatGPT — QR-065 Windows build #395
+
+- Local pnpm check, desktop build and main-bundle check passed. [CI #395](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49046828342) passed on 94cfcf7. Local, Linux and Windows each passed 697 tests with one optional quiz bank check skipped. Startup, coin and OBS banner smoke tests passed on Linux.
+- Verified the [unsigned Windows package](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49046828342/artifacts/16647782982) with ZIP SHA-256 `f0717a57b0a6dd10177cabb69baed6e17f8349c8bf8c9b479922549d46df8c1c`. Both executables matched CI and the included checksums. Extracted app.asar files were byte-identical and contained manual production activation, wallet v6, chat and clock guards and the ES/EN controls. Recorded evidence in [draft PR #76](https://github.com/0zzyt0/QUANTUM-RACE/pull/76). No installation on the owner's PC, live message, real prize selection, migration or release was performed.
+
 ## 2026-12-13 — ChatGPT — QR-065 activation handoff
 
 Recorded [implementation and operating limits](docs/handoff/2026-12-13-chatgpt-QR-065-official-launch.md) for edd9a76. Prettier and patch whitespace checks passed. Board approval covers the independently reviewed manual launch changes. Full local checks and CI on draft PR #76 will supply build evidence.
