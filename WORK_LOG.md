@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-13 — ChatGPT — QR-066 integration approved and merged
+
+- Local pnpm check, desktop build and main-bundle check passed. [CI #396](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49090140943) passed on 00d4e3f. Local, Linux and Windows each passed 701 tests with the private bank check skipped. Linux startup, coin, custom wallet banner and dependency checks passed. Both unsigned Windows x64 targets built.
+- [PR #76](https://github.com/0zzyt0/QUANTUM-RACE/pull/76) merged into develop at 073fa19. Compared the complete Git tree to 00d4e3f and confirmed an exact match. Opened [PR #77](https://github.com/0zzyt0/QUANTUM-RACE/pull/77) to promote develop to main. Main, tag, draft assets and final checks remain pending.
+
 ## 2026-12-13 — ChatGPT — QR-066 release preparation
 
 Prepared [handoff](docs/handoff/2026-12-13-chatgpt-QR-066-release.md) for 1aace4d and updated the 1.0.0 release notes, roadmap and operator checks. Independent reviews approved the corrected scope. The format check flagged the new browser assertion in the .mts smoke script. Applied Prettier and included it in the recheck. Historical board entries below the current section retain their individual checkpoint states. Full checks, integration and draft package verification pending on PR #76.
