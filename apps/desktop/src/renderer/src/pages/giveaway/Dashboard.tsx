@@ -109,6 +109,7 @@ export function Dashboard({ dto }: { dto: SimpleGiveawayDto }) {
     !dto.launchPaused;
 
   function actionHelp() {
+    if (status === 'wallet') return t('gw.launchCheck.wallet');
     if (phase === 'scheduled')
       return t('gw.dash.helpScheduled', { at: dto.opensAt ? dateTime(dto.opensAt) : '' });
     if (phase === 'open' && dto.walletEnabled && !canClose && dto.cutoffAt && now < dto.cutoffAt)

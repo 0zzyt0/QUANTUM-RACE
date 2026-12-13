@@ -92,5 +92,7 @@ not reinterpret those draws.
 > ni de que incluya a todos los participantes. El proyecto no proporciona un
 > verificador independiente.
 
-Official launch remains disabled (`OFFICIAL_DRAWS_ENABLED = false`).
-Wallet acceptance does not authorize an official draw.
+The owner authorized [manual official launch](adr/0022-official-wallet-launch.md)
+on 2026-12-13 for production wallet giveaways with version 6 rules. Updating
+the app never activates a wallet or starts a draw. The operator must confirm
+the launch after the committed round becomes available.

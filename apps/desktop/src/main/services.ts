@@ -1441,12 +1441,9 @@ export function revealFromRace(db: Db, drawId: string, now: number): boolean {
   return revealWinner(db, { drawId, actor: 'system', at: now }).changed;
 }
 
-/**
- * Official (production) draws stay disabled in code until the cross-reviews of
- * QR-007, QR-009, ADR-0016 and ADR-0017 and the owner approve them. Changing
- * this needs a reviewed commit; nothing at runtime can switch it on.
- */
-export const OFFICIAL_DRAWS_ENABLED = false;
+// Owner authorization 2026-12-13 (ADR-0022). This build permits manual
+// production launches under the permanent wallet rules. No runtime override.
+export const OFFICIAL_DRAWS_ENABLED = true;
 
 // Only state from the selected database is trusted. A prepared snapshot
 // and permission to launch are separate facts, even after the timer expires.
@@ -1463,6 +1460,7 @@ export function launchReadiness(
     status,
     deadlineAt,
   });
+  if (production && !walletEnabled(db)) return report('wallet');
   if (seasonId === null || getSeason(db, seasonId).state !== 'DRAW_COMMITTED')
     return report('pending');
   const commitment = getCommitment(db, seasonId);
@@ -1473,8 +1471,8 @@ export function launchReadiness(
   if (isGiveawayLaunchPaused(db, seasonId)) return report('paused', deadline);
   if (production && !channelId) return report('channel', deadline);
   try {
-    assertChatRecord(db, seasonId, { at, channelId });
-    if (production) assertOfficialRules(commitment.manifestJson);
+    if (production) assertOfficialDrawAllowed(db, seasonId, { at, channelId });
+    else assertChatRecord(db, seasonId, { at, channelId });
   } catch (error) {
     if (!(error instanceof DomainError)) throw error;
     return report('records', deadline);
@@ -1496,6 +1494,17 @@ export function assertGiveawayTarget(
 ) {
   if (target.mode !== getEnvironment(db))
     throw new DomainError('CONFLICT', 'giveaway profile changed');
+  if (
+    target.mode === 'production' &&
+    !walletEnabled(db) &&
+    ['giveaway.openSimple', 'giveaway.reschedule', 'season.createMonthly', 'season.open'].includes(
+      method,
+    )
+  )
+    throw new DomainError(
+      'OFFICIAL_NOT_APPROVED',
+      'official giveaway requires the permanent wallet',
+    );
   if (method === 'giveaway.openSimple' || method === 'season.createMonthly') return;
   const id = Number(target.seasonId);
   if (
@@ -1509,9 +1518,12 @@ export function assertGiveawayTarget(
     getSeason(db, id).opensAt !== target.opensAt
   )
     throw new DomainError('CONFLICT', 'giveaway changed');
+  // Production uses the single, fully confirmed launch path with OBS and race guards.
+  if (method === 'giveaway.finalize' && target.mode === 'production')
+    throw new DomainError('INVALID_STATE_TRANSITION', 'use the confirmed giveaway launch');
   if (method === 'giveaway.launch') {
     const check = launchReadiness(db, id, at, channelId);
-    if (check.approvalRequired)
+    if (check.approvalRequired || check.status === 'wallet')
       throw new DomainError('OFFICIAL_NOT_APPROVED', 'official launch is disabled');
     if (check.status !== 'ready')
       throw new DomainError('INVALID_STATE_TRANSITION', 'draw cannot launch');
@@ -1527,30 +1539,22 @@ export function assertOfficialDrawAllowed(
    * gate then refuses in production); `at` is the caller's clock now.
    */
   opts: { channelId: string | null; at: number },
-  /**
-   * Test seam (QR-050 review K1): lets tests exercise the production gate in an
-   * isolated database without switching the real constant on. Production code
-   * never passes it.
-   */
-  officialEnabled: boolean = OFFICIAL_DRAWS_ENABLED,
 ): void {
   if (getEnvironment(db) !== 'production') return;
-  if (!officialEnabled) {
+  const since = productionWalletSince(db);
+  if (!OFFICIAL_DRAWS_ENABLED || since === null)
     throw new DomainError(
       'OFFICIAL_NOT_APPROVED',
-      'official draws are not approved yet: rehearse in DEMO',
+      'official giveaway requires the permanent wallet',
     );
-  }
-  // Even once enabled: only with both chat publications by the bot, in order
-  // and in time (owner decision 2026-12-08: no public repository, no
-  // timestamps). Pasted links never stand in for them in production.
-  // Review J1: same channel (the connected broadcaster's when known), no
-  // replayed message, exact texts against the stored records, clock order.
+  if (!opts.channelId || !Number.isSafeInteger(opts.at))
+    throw new DomainError('INTEGRITY_ERROR', 'missing broadcaster or invalid clock');
+  // Both bot posts must match this channel, draw and chronology. Pasted
+  // links can never substitute for the recorded Twitch receipts.
   assertChatRecord(db, seasonId, opts);
-  // Review D2: complete v2 rules in the committed manifest (never legacy).
   const c = getCommitment(db, seasonId);
-  if (!c) throw new DomainError('INVALID_STATE_TRANSITION', 'no commitment');
-  assertOfficialRules(c.manifestJson);
+  if (!c || c.createdAt < since || assertOfficialRules(c.manifestJson).version !== '6')
+    throw new DomainError('OFFICIAL_NOT_APPROVED', 'official draw requires wallet rules v6');
 }
 
 export const giveawayOps = {
@@ -1639,10 +1643,8 @@ export async function prepareFinalization(
   /** Review K1: the pinned broadcaster channel, read again at each check. */
   channel: () => string | null,
   fetchImpl?: FetchLike,
-  /** Test seam only (see `assertOfficialDrawAllowed`). */
-  officialEnabled: boolean = OFFICIAL_DRAWS_ENABLED,
 ): Promise<() => GiveawayStatusDto> {
-  assertOfficialDrawAllowed(db, seasonId, { channelId: channel(), at: now() }, officialEnabled);
+  assertOfficialDrawAllowed(db, seasonId, { channelId: channel(), at: now() });
   const c = getCommitment(db, seasonId);
   if (!c) throw new DomainError('INVALID_STATE_TRANSITION', 'no commitment');
   if (getOfficialResult(db, seasonId))
@@ -1650,6 +1652,7 @@ export async function prepareFinalization(
       channel();
       return giveawayStatus(db, now(), seasonId);
     };
+  const release = Number(roundReleaseUnixMs(BigInt(c.targetRound)));
   const checkActive = () => {
     const state = getSeason(db, seasonId).state;
     if (state === 'CANCELLED') throw new DomainError('CANCELLED', 'giveaway cancelled');
@@ -1659,13 +1662,19 @@ export async function prepareFinalization(
       throw new DomainError('INVALID_STATE_TRANSITION', 'giveaway launch is paused');
   };
   checkActive();
+  // Refuse a premature or expired request before any network access.
+  const requestedAt = now();
+  if (!Number.isSafeInteger(requestedAt) || requestedAt < release)
+    throw new DomainError('INVALID_STATE_TRANSITION', 'the committed round is not released yet');
+  if (requestedAt > release + BEACON_RETRY_WINDOW_MS)
+    throw new DomainError('DRAW_WINDOW_EXPIRED', 'the beacon window has passed');
   const beacon = await fetchVerifiedBeacon(BigInt(c.targetRound), fetchImpl);
   return () => {
     // Revalidate the open database and sign-in before touching the captured handle.
     const channelId = channel();
     checkActive();
     const at = now();
-    assertOfficialDrawAllowed(db, seasonId, { channelId, at }, officialEnabled);
+    assertOfficialDrawAllowed(db, seasonId, { channelId, at });
     finalizeDraw(db, vault, { seasonId, beacon, actor: ADMIN, at });
     return giveawayStatus(db, now(), seasonId);
   };

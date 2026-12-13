@@ -665,7 +665,7 @@ export type WalletTransitionPreview =
 
 export interface LaunchReadiness {
   approvalRequired: boolean;
-  status: 'pending' | 'paused' | 'channel' | 'records' | 'waiting' | 'expired' | 'ready';
+  status: 'pending' | 'wallet' | 'paused' | 'channel' | 'records' | 'waiting' | 'expired' | 'ready';
   deadlineAt: number | null;
 }
 

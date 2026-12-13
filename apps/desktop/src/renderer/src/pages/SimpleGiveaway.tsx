@@ -46,7 +46,8 @@ export function SimpleGiveaway() {
 
   if (!dto) return <p className="text-ink-faint">{t('app.loading')}</p>;
   const running = phase !== null && phase !== 'cancelled' && phase !== 'drawn';
-  const canCreate = !running && !dto.otherActive;
+  const needsWallet = dto.mode === 'production' && !dto.walletEnabled;
+  const canCreate = !needsWallet && !running && !dto.otherActive;
   const showWizard = canCreate && (creating || phase === null);
 
   const tabs: Array<TabDef<Tab>> = [
@@ -80,17 +81,31 @@ export function SimpleGiveaway() {
         </p>
       )}
 
-      {tab === 'giveaway' &&
-        dto.readiness.approvalRequired &&
-        (running || showWizard || canCreate) && (
-          <aside
-            role="status"
-            className="rounded border border-warn/40 bg-warn/10 px-4 py-3 text-[13px]"
-          >
-            <strong className="text-warn">{t('gw.launchCheck.title')}</strong>
-            <p className="mt-1 text-ink">{t('gw.launchCheck.approval')}</p>
-          </aside>
-        )}
+      {tab === 'giveaway' && dto.mode === 'production' && (
+        <aside
+          role="status"
+          className="rounded border border-warn/40 bg-warn/10 px-4 py-3 text-[13px]"
+        >
+          <strong className="text-warn">
+            {t(
+              needsWallet
+                ? 'gw.launchCheck.walletTitle'
+                : dto.readiness.approvalRequired
+                  ? 'gw.launchCheck.title'
+                  : 'gw.launchCheck.enabled',
+            )}
+          </strong>
+          <p className="mt-1 text-ink">
+            {t(
+              needsWallet
+                ? 'gw.launchCheck.wallet'
+                : dto.readiness.approvalRequired
+                  ? 'gw.launchCheck.approval'
+                  : 'gw.launchCheck.production',
+            )}
+          </p>
+        </aside>
+      )}
 
       {tab === 'quantumPoints' && <QuantumPoints />}
       {tab === 'tickets' && (

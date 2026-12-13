@@ -492,8 +492,8 @@ describe('QR-065 launch readiness and wallet prize lifecycle', () => {
       const production = mode === 'production';
       const channel = production ? '42' : null;
       expect(svc.launchReadiness(db, null, OPENS, channel)).toMatchObject({
-        approvalRequired: production,
-        status: 'pending',
+        approvalRequired: false,
+        status: production ? 'wallet' : 'pending',
       });
       if (production) {
         const dir = mkdtempSync(join(tmpdir(), 'wallet-prize-'));
@@ -533,29 +533,54 @@ describe('QR-065 launch readiness and wallet prize lifecycle', () => {
       await autopilotStep(deps(db, { t: DURING + 1 }));
       await autopilotStep(deps(db, { t: CUTOFF + 1 }));
       const at = RELEASE + 5000;
+      await autopilotStep(deps(db, { t: at }));
+      expect(getSeason(db, seasonId).state).toBe('DRAW_COMMITTED');
+      expect(getOfficialResult(db, seasonId)).toBeNull();
       const check = (time: number) => svc.launchReadiness(db, seasonId, time, channel);
       const before = db.$client.prepare('SELECT total_changes()').get();
       expect(check(RELEASE - 1).status).toBe('waiting');
-      expect(check(RELEASE)).toMatchObject({ approvalRequired: production, status: 'ready' });
+      expect(check(RELEASE)).toMatchObject({ approvalRequired: false, status: 'ready' });
       const deadline = check(at).deadlineAt!;
       expect(check(deadline).status).toBe('ready');
       expect(check(deadline + 1).status).toBe('expired');
       if (production) {
         expect(svc.launchReadiness(db, seasonId, at, null).status).toBe('channel');
         expect(svc.launchReadiness(db, seasonId, at, '88').status).toBe('records');
-        expect(() => svc.assertGiveawayTarget(db, 'giveaway.launch', target, at, channel)).toThrow(
-          'disabled',
-        );
-        await expect(
-          svc.giveawayOps.finalize(
-            db,
-            vault,
-            seasonId,
-            () => at,
-            () => channel,
-          ),
-        ).rejects.toThrow('not approved');
-      } else svc.assertGiveawayTarget(db, 'giveaway.launch', target, at, channel);
+        expect(() =>
+          svc.assertGiveawayTarget(db, 'giveaway.finalize', target, at, channel),
+        ).toThrow('confirmed giveaway launch');
+        for (const [time, connected] of [
+          [at, null],
+          [at, '88'],
+          [RELEASE - 1, channel],
+          [deadline + 1, channel],
+        ] as const) {
+          expect(() =>
+            svc.assertGiveawayTarget(db, 'giveaway.launch', target, time, connected),
+          ).toThrow('cannot launch');
+        }
+        let attempted = false;
+        for (const [time, reason] of [
+          [RELEASE - 1, 'not released'],
+          [deadline + 1, 'beacon window'],
+        ] as const) {
+          await expect(
+            svc.giveawayOps.finalize(
+              db,
+              vault,
+              seasonId,
+              () => time,
+              () => channel,
+              async () => {
+                attempted = true;
+                throw new Error('unexpected network');
+              },
+            ),
+          ).rejects.toThrow(reason);
+        }
+        expect(attempted).toBe(false);
+      }
+      svc.assertGiveawayTarget(db, 'giveaway.launch', target, at, channel);
       expect(db.$client.prepare('SELECT total_changes()').get()).toEqual(before);
       let requests = 0;
       const fetchProof = async () => {
@@ -570,7 +595,7 @@ describe('QR-065 launch readiness and wallet prize lifecycle', () => {
           }),
         };
       };
-      // Exercise the existing test-only seam on an isolated database and a recorded beacon.
+      // Use the shipping gate with an isolated database and a recorded beacon.
       const finalize = () =>
         svc.giveawayOps.finalize(
           db,
@@ -579,7 +604,6 @@ describe('QR-065 launch readiness and wallet prize lifecycle', () => {
           () => at,
           () => channel,
           fetchProof,
-          true,
         );
       await expect(finalize()).rejects.toThrow('paused');
       expect(check(at).status).toBe('paused');

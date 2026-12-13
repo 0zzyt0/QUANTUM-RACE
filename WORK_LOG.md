@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-13 — ChatGPT — QR-065 manual production launch
+
+- Implemented the owner decision in [ADR-0022](docs/adr/0022-official-wallet-launch.md) for draft PR #76. The permanent wallet, version 6 rules, matching Twitch records, native confirmation and original drand window are required. Removed the test override and refused standalone production finalization.
+- Independent review found a legacy rescheduling path. Blocked new legacy production openings, kept cancellation available and held unactivated scheduled drafts. Corrected a conditional rendering syntax error flagged by Prettier and review. The second static review approved the updated scope.
+- Seven focused suites passed 113 tests initially and 114 after the regression case. Mocked React checks in Spanish and English passed for manual launch, profile and time restrictions, cancellation, rescheduling visibility, race priority and DEMO. No real chat, viewer database, winner or OBS broadcast was used. Full local checks and Windows packaging pending.
+
 ## 2026-12-13 — Owner — QR-065 production draw authorization
 
 Owner confirmed the independence changes work and explicitly authorized activating official draws in production under the proposed conditions. Weighted tickets, precommitment, drand, Twitch chat announcements and local audit remain in force without external certification. ChatGPT claimed implementation on feature/chatgpt/QR-065-official-launch for draft PR #76. Activation enables a manual action. This is not a request to create or conduct a real draw.

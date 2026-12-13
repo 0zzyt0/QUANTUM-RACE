@@ -459,7 +459,7 @@
     "GIVEAWAY_RUNNING": "Ya hay un sorteo en curso: termínalo o cancélalo antes de abrir otro.",
     "ENTRIES_STILL_OPEN": "Todavía no ha llegado la hora de cierre publicada.",
     "PUBLICATION_MISSING": "El sorteo no se publicó en el chat a tiempo: no se puede cerrar. Cancélalo con el botón que aparece en el panel.",
-    "OFFICIAL_NOT_APPROVED": "Los sorteos oficiales aún no están aprobados. Ensaya en modo DEMO; se activarán tras las revisiones y tu aprobación.",
+    "OFFICIAL_NOT_APPROVED": "Este sorteo no cumple los requisitos para el lanzamiento oficial. Comprueba el monedero permanente y las reglas de participación.",
     "EXPORT_NOT_READY": "No se pudo preparar la imagen del anuncio (la imagen o la letra no cargaron). Inténtalo de nuevo.",
     "PUBLICATION_FAILED": "No se pudo publicar el mensaje en el chat.",
     "SECURE_STORAGE_UNAVAILABLE": "No hay almacenamiento seguro de Windows en este equipo."
@@ -510,9 +510,11 @@
       "now": "en el momento de confirmar"
     },
     "giveawayOpenSimple": "¿Abrir el sorteo «{{name}}» ({{mode}})?\n\nPremio: {{prize}}\nApertura: {{opening}}\nCierre de participaciones: {{cutoff}}\nSorteo: {{draw}}\n\nEl premio y las fechas ya no se podrán cambiar.",
-    "giveawayLaunch": "{{mode}} · {{name}}\n\n¿LANZAR EL SORTEO ahora?\n\nLa app saca el ganador y dos reservas una sola vez y empieza la carrera en OBS. No se puede repetir con otro resultado.",
+    "giveawayLaunch": "{{mode}} · {{name}} (#{{id}})\n\n{{count}} participantes · {{tickets}} tickets\n{{banner}}\n\n¿Lanzar el sorteo ahora? Se guardarán el ganador y hasta dos reservas y comenzará la carrera en OBS. El resultado es definitivo.",
     "giveawayCloseEntries": "{{mode}} · {{name}}\n\n¿Cerrar participaciones ahora?\n\nParticipantes: {{count}}\nTickets en juego: {{tickets}}\n\nNo se aceptarán más participaciones. La lista queda congelada tal cual y se prepara el sorteo.",
-    "walletCancel": "{{mode}} · {{name}}\n\n¿Cancelar este sorteo y devolver todos los tickets reservados al monedero de cada participante? Los QP y las partidas en curso se mantienen. Publica el registro de cancelación desde el historial.\n\nMotivo · {{reason}}"
+    "walletCancel": "{{mode}} · {{name}}\n\n¿Cancelar este sorteo y devolver todos los tickets reservados al monedero de cada participante? Los QP y las partidas en curso se mantienen. Publica el registro de cancelación desde el historial.\n\nMotivo · {{reason}}",
+    "hideBanner": "Se ocultará el banner.",
+    "keepBanner": "El banner conservará su configuración."
   },
   "giveaway": {
     "title": "Sorteo mensual",
@@ -972,7 +974,7 @@
     "cancel": "Cancelar",
     "connect": "Conectar",
     "disconnect": "Desconectar",
-    "previewWarning": "Vista previa. Con las cuentas conectadas y la base de datos real abierta: eventos en directo (inicio/fin del directo, subs y regalos), bot de chat con comandos (!qp, !tickets, !reclamar, !chance, !ranking, !sorteo, !reglas, !ayuda, !cara/!cruz) y presencia estimada (recuento del chat cada intervalo mientras estás en directo; no es tiempo de visualización). Cada evento se guarda una sola vez y nunca se paga dos veces. No usar para sorteos oficiales. Si la revocación remota falla, elimina la aplicación desde los ajustes de conexiones de Twitch.",
+    "previewWarning": "Vista previa. Con las cuentas conectadas y la base de datos real abierta: eventos en directo (inicio/fin del directo, subs y regalos), bot de chat con comandos (!qp, !tickets, !reclamar, !chance, !ranking, !sorteo, !reglas, !ayuda, !cara/!cruz) y presencia estimada (recuento del chat cada intervalo mientras estás en directo; no es tiempo de visualización). Cada evento se guarda una sola vez y nunca se paga dos veces. Los mensajes del sorteo se publican en el chat real. El chat no es un archivo permanente. Si la revocación remota falla, elimina la aplicación desde los ajustes de conexiones de Twitch.",
     "confirmConfig": "¿Guardar Client ID {{clientId}} y bot {{bot}}? Solo se aceptará el canal 0zzyt0 y esta cuenta separada.",
     "confirm": {
       "start": "¿Iniciar autorización de Twitch para {{role}}?",
@@ -1565,7 +1567,11 @@
       "channel": "Vuelve a conectar la cuenta del canal en Ajustes y Conexiones para comprobar las publicaciones.",
       "records": "No se han podido validar las publicaciones y las reglas. Revisa el canal conectado y la hora del equipo.",
       "paused": "El lanzamiento está en pausa. El plazo del sorteo sigue corriendo.",
-      "expired": "Ha vencido el plazo de 24 horas. Revisa la cancelación por fallo antes de continuar."
+      "expired": "Ha vencido el plazo de 24 horas. Revisa la cancelación por fallo antes de continuar.",
+      "enabled": "Sorteos oficiales activados · Producción",
+      "production": "El bot publicará en el chat real de Twitch. Solo cuentan los tickets que reserve cada participante. El lanzamiento requiere tu confirmación. El registro local y el chat no tienen certificación externa.",
+      "walletTitle": "Activa el monedero permanente",
+      "wallet": "Ve a Ajustes y conexiones → General y reglas → Monedero permanente · Producción. Si hay un sorteo anterior pendiente, revísalo antes de cambiar de sistema."
     }
   },
   "quiz": {

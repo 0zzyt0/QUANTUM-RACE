@@ -24,6 +24,7 @@ function local(at: number | null, timezone: string): string {
 export function ScheduleControls({ dto }: { dto: SimpleGiveawayDto }) {
   const { t } = useTranslation();
   const act = useAction();
+  const canSchedule = dto.mode === 'demo' || dto.walletEnabled;
   const scheduled = dto.phase === 'scheduled';
   const [openingLocal, setOpening] = useState(
     scheduled ? local(dto.opensAt, dto.timezone) : dto.suggest.openingLocal,
@@ -58,28 +59,32 @@ export function ScheduleControls({ dto }: { dto: SimpleGiveawayDto }) {
   return (
     <Panel title={t('gw.schedule.title')}>
       <p className="text-ink-dim">
-        {t(scheduled ? 'gw.schedule.help' : 'gw.schedule.activeHelp', { tz: dto.timezone })}
+        {canSchedule
+          ? t(scheduled ? 'gw.schedule.help' : 'gw.schedule.activeHelp', { tz: dto.timezone })
+          : t('gw.launchCheck.wallet')}
       </p>
       <fieldset disabled={busy} className="mt-3 grid gap-3">
-        <div className="grid gap-3 md:grid-cols-3">
-          {(
-            [
-              ['opening', openingLocal, setOpening],
-              ['cutoff', cutoffLocal, setCutoff],
-              ['draw', drawLocal, setDraw],
-            ] as const
-          ).map(([field, value, set]) => (
-            <label key={field}>
-              {t('gw.wizard.' + field)}
-              <input
-                type="datetime-local"
-                className="qr-input"
-                value={value}
-                onChange={(e) => set(e.target.value)}
-              />
-            </label>
-          ))}
-        </div>
+        {canSchedule && (
+          <div className="grid gap-3 md:grid-cols-3">
+            {(
+              [
+                ['opening', openingLocal, setOpening],
+                ['cutoff', cutoffLocal, setCutoff],
+                ['draw', drawLocal, setDraw],
+              ] as const
+            ).map(([field, value, set]) => (
+              <label key={field}>
+                {t('gw.wizard.' + field)}
+                <input
+                  type="datetime-local"
+                  className="qr-input"
+                  value={value}
+                  onChange={(e) => set(e.target.value)}
+                />
+              </label>
+            ))}
+          </div>
+        )}
         <input
           className="qr-input"
           value={reason}
@@ -88,14 +93,16 @@ export function ScheduleControls({ dto }: { dto: SimpleGiveawayDto }) {
           onChange={(e) => setReason(e.target.value)}
         />
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            className="qr-btn qr-btn-violet"
-            disabled={reason.trim().length < 3 || !openingLocal || !cutoffLocal || !drawLocal}
-            onClick={() => void run(false)}
-          >
-            {t('gw.schedule.reschedule')}
-          </button>
+          {canSchedule && (
+            <button
+              type="button"
+              className="qr-btn qr-btn-violet"
+              disabled={reason.trim().length < 3 || !openingLocal || !cutoffLocal || !drawLocal}
+              onClick={() => void run(false)}
+            >
+              {t('gw.schedule.reschedule')}
+            </button>
+          )}
           <button
             type="button"
             className="qr-btn qr-btn-danger"

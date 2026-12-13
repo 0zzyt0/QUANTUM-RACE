@@ -2,6 +2,13 @@
  * QR-043 (owner spec v2): scheduled opening, manual close, OBS display modes,
  * saved designs, presets, history, calendar and the public JSON list.
  */
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  activateProductionWallet,
+  previewWalletTransition,
+} from '../../apps/desktop/src/main/wallet-transition.js';
 import { describe, expect, it } from 'vitest';
 import {
   DEMO_REF,
@@ -11,7 +18,12 @@ import {
   roundReleaseUnixMs,
   type SeedVault,
 } from '@quantum-race/giveaway-engine';
-import { getSeason, redeemTickets } from '@quantum-race/ticket-engine';
+import {
+  getSeason,
+  redeemTickets,
+  recordWalletMovement,
+  moveWalletParticipation,
+} from '@quantum-race/ticket-engine';
 import { recordQp, upsertViewer } from '@quantum-race/quantum-economy';
 import { getActiveConfig, setSetting, type Db } from '@quantum-race/database';
 import {
@@ -355,16 +367,46 @@ describe('QR-043 review fixes (S2, S4, S5, S6)', () => {
     expect(open(db).state).toBe('OPEN'); // and a clean retry works
   });
 
-  it('S5: real draws are refused in code until approved; DEMO rehearsals are allowed', async () => {
-    const { assertOfficialDrawAllowed, OFFICIAL_DRAWS_ENABLED } =
+  it('S5: official draws require the permanent wallet and DEMO rehearsals remain available', async () => {
+    const { assertOfficialDrawAllowed, OFFICIAL_DRAWS_ENABLED, assertGiveawayTarget } =
       await import('../../apps/desktop/src/main/services');
-    expect(OFFICIAL_DRAWS_ENABLED).toBe(false);
+    expect(OFFICIAL_DRAWS_ENABLED).toBe(true);
     const prod = await memoryDb('production');
     expect(() => assertOfficialDrawAllowed(prod.db, 1, { channelId: '42', at: 0 })).toThrow(
-      /not approved/,
+      /permanent wallet/,
     );
+    expect(() =>
+      assertGiveawayTarget(prod.db, 'giveaway.openSimple', { mode: 'production' }, NOW, '42'),
+    ).toThrow('permanent wallet');
     const demo = await memoryDb('demo');
     expect(() => assertOfficialDrawAllowed(demo.db, 1, { channelId: null, at: 0 })).not.toThrow();
+  });
+
+  it('holds a legacy production draft without posting, permits cancellation and blocks replacement', async () => {
+    const svc = await import('../../apps/desktop/src/main/services');
+    const { db } = await memoryDb('production');
+    const s = open(db, LATER);
+    const target = { mode: 'production', seasonId: s.id, opensAt: LATER };
+    for (const method of ['giveaway.reschedule', 'season.createMonthly', 'season.open']) {
+      expect(() => svc.assertGiveawayTarget(db, method, target, NOW, null)).toThrow(
+        'permanent wallet',
+      );
+    }
+    let posted = false;
+    await autopilotStep({
+      ...deps(db, { t: LATER + 1 }),
+      chatScope: () => 'scope',
+      publish: async () => {
+        posted = true;
+        throw new Error('unexpected post');
+      },
+    });
+    expect(posted).toBe(false);
+    expect(getSeason(db, s.id).state).toBe('DRAFT');
+    expect(getCommitment(db, s.id)).toBeNull();
+    svc.assertGiveawayTarget(db, 'giveaway.cancelScheduled', target, LATER + 2, null);
+    cancelScheduled(db, s.id, 'retire legacy draft', LATER + 2);
+    expect(getSeason(db, s.id).state).toBe('CANCELLED');
   });
 
   it('S6: the frozen list keeps season tickets and the committed cap next to the draw weights', async () => {
@@ -429,7 +471,7 @@ describe('owner 2026-12-08: no «Transparencia» — failures surface on the pan
     expect(st.lastCancellation).toMatchObject({ reason: 'publication_missed' });
   });
 
-  it('the official gate (once enabled) needs both chat posts by the bot, in order', async () => {
+  it('both posts can be valid but cannot authorize a legacy production draw', async () => {
     const { assertChatRecord } = await import('@quantum-race/giveaway-engine');
     const { db } = await memoryDb('production');
     const s = open(db);
@@ -450,6 +492,10 @@ describe('owner 2026-12-08: no «Transparencia» — failures surface on the pan
     await autopilotStep(d);
     expect(getSeason(db, s.id).state).toBe('DRAW_COMMITTED');
     expect(assertChatRecord(db, s.id).commitment.ref).toBe('twitch-chat:42:message-1');
+    const { assertOfficialDrawAllowed } = await import('../../apps/desktop/src/main/services');
+    expect(() => assertOfficialDrawAllowed(db, s.id, { channelId: '42', at: RELEASE })).toThrow(
+      'permanent wallet',
+    );
   });
 
   it('QR-048 (J1): wrong channel, replayed message, altered text and clock rollback are refused', async () => {
@@ -536,8 +582,36 @@ describe('owner 2026-12-08: no «Transparencia» — failures surface on the pan
     const real = beacons.rounds.find((r) => BigInt(r.round) === ROUND)!;
     const ready = async () => {
       const { db } = await memoryDb('production');
+      const dir = mkdtempSync(join(tmpdir(), 'wallet-official-'));
+      try {
+        const p = previewWalletTransition(db, NOW - 2);
+        if (p.state !== 'ready') throw new Error(p.state);
+        await activateProductionWallet(db, dir, p.digest, () => NOW - 2);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
       const s = open(db);
-      entries(db, s.id, [2, 1], NOW + 1000);
+      [2, 1].forEach((count, i) => {
+        const userId = upsertViewer(
+          db,
+          { twitchUserId: String(500 + i), login: 'pilot' + i, displayName: 'Pilot' + i },
+          NOW,
+        ).id;
+        const base = { userId, actor: 'owner', at: NOW + 1000 };
+        recordWalletMovement(db, {
+          ...base,
+          eventId: 'credit-' + i,
+          amount: count,
+          source: 'admin_adjustment',
+        });
+        moveWalletParticipation(db, {
+          ...base,
+          eventId: 'reserve-' + i,
+          seasonId: s.id,
+          count,
+          direction: 'reserve',
+        });
+      });
       const clock = { t: NOW + 2000 };
       let n = 0;
       const d: AutopilotDeps = {
@@ -566,18 +640,24 @@ describe('owner 2026-12-08: no «Transparencia» — failures surface on the pan
       };
     };
     const AFTER_RELEASE = RELEASE + 5_000;
-    // 1. The real constant stays off: refused before anything.
+    // 1. No connected broadcaster means no network request.
     {
       const { db, id } = await ready();
+      let attempted = false;
       await expect(
         svc.giveawayOps.finalize(
           db,
           vault,
           id,
           () => AFTER_RELEASE,
-          () => '42',
+          () => null,
+          fetchThen(() => {
+            attempted = true;
+          }),
         ),
-      ).rejects.toThrow(/not approved/);
+      ).rejects.toThrow('missing broadcaster');
+      expect(attempted).toBe(false);
+      expect(getOfficialResult(db, id)).toBeNull();
     }
     // 2. Broadcaster disconnected (or another channel) while the beacon was fetched.
     {
@@ -591,7 +671,6 @@ describe('owner 2026-12-08: no «Transparencia» — failures surface on the pan
           () => AFTER_RELEASE,
           () => channel,
           fetchThen(() => (channel = '99')),
-          true,
         ),
       ).rejects.toThrow(/broadcaster/);
       expect(getSeason(db, id).state).toBe('DRAW_COMMITTED'); // nothing stored
@@ -608,7 +687,6 @@ describe('owner 2026-12-08: no «Transparencia» — failures surface on the pan
           () => clock.t,
           () => '42',
           fetchThen(() => (clock.t = CUTOFF)),
-          true,
         ),
       ).rejects.toThrow(/clock is behind/);
       expect(getSeason(db, id).state).toBe('DRAW_COMMITTED');
@@ -631,7 +709,6 @@ describe('owner 2026-12-08: no «Transparencia» — failures surface on the pan
             if (change === 'session') scope = '42#2';
             else database = {};
           }),
-          true,
         ),
       ).rejects.toThrow('draw connection changed');
       expect(getSeason(db, id).state).toBe('DRAW_COMMITTED');
@@ -645,7 +722,6 @@ describe('owner 2026-12-08: no «Transparencia» — failures surface on the pan
         () => AFTER_RELEASE,
         pin(),
         fetchThen(() => undefined),
-        true,
       );
       expect(retry.result).not.toBeNull();
     }
@@ -659,7 +735,6 @@ describe('owner 2026-12-08: no «Transparencia» — failures surface on the pan
         () => AFTER_RELEASE,
         () => '42',
         fetchThen(() => undefined),
-        true,
       );
       expect(st.result).not.toBeNull();
       expect(getSeason(db, id).state).toBe('DRAW_FINALIZED');

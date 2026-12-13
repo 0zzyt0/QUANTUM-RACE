@@ -554,9 +554,7 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
         mode: tr(`status.mode.${current?.environment === 'demo' ? 'demo' : 'production'}`),
       });
       if (current?.environment === 'demo') return question + '\n\n' + tr('gw.demoBanner');
-      return svc.OFFICIAL_DRAWS_ENABLED
-        ? question
-        : question + '\n\n' + tr('gw.launchCheck.approval');
+      return question + '\n\n' + tr('gw.launchCheck.production');
     }
     case 'giveaway.closeEntries': {
       const r = simple.roster(db(), Number(p.seasonId), Date.now());
@@ -567,11 +565,18 @@ function confirmationText(method: IpcMethod, p: Record<string, unknown>): string
         tickets: r.totalDrawTickets,
       });
     }
-    case 'giveaway.launch':
+    case 'giveaway.launch': {
+      const id = Number(p.seasonId);
+      const roster = simple.roster(db(), id, Date.now());
       return tr('confirm.giveawayLaunch', {
         mode: tr('status.mode.' + getEnvironment(db())),
-        name: getSeason(db(), Number(p.seasonId)).name,
+        name: getSeason(db(), id).name,
+        id,
+        count: roster.participants,
+        tickets: roster.totalDrawTickets,
+        banner: tr(p.hideBanner ? 'confirm.hideBanner' : 'confirm.keepBanner'),
       });
+    }
     case 'quiz.reward': {
       // Re-review L1: the dialog names the EXACT session that will be rewarded.
       const e = quiz.rewardExpectation(db(), String(p.id), appNow());

@@ -459,7 +459,7 @@
     "GIVEAWAY_RUNNING": "A giveaway is already running: finish or cancel it before opening another.",
     "ENTRIES_STILL_OPEN": "The published closing time has not arrived yet.",
     "PUBLICATION_MISSING": "The draw was not published in chat in time: it cannot be closed. Cancel it with the button shown on the panel.",
-    "OFFICIAL_NOT_APPROVED": "Official draws are not approved yet. Rehearse in DEMO mode; they will be enabled after the reviews and your approval.",
+    "OFFICIAL_NOT_APPROVED": "This giveaway is ineligible for official launch. Check the permanent wallet and entry rules.",
     "EXPORT_NOT_READY": "The announcement image could not be prepared (image or font did not load). Try again.",
     "PUBLICATION_FAILED": "Could not publish the message in chat.",
     "SECURE_STORAGE_UNAVAILABLE": "No secure OS storage on this computer."
@@ -510,9 +510,11 @@
       "now": "at confirmation time"
     },
     "giveawayOpenSimple": "Open the giveaway «{{name}}» ({{mode}})?\n\nPrize: {{prize}}\nOpening: {{opening}}\nEntries close: {{cutoff}}\nDraw: {{draw}}\n\nPrize and dates cannot change afterwards.",
-    "giveawayLaunch": "{{mode}} · {{name}}\n\nLAUNCH THE GIVEAWAY now?\n\nThe app draws the winner and two reserves once and starts the race in OBS. It cannot be repeated with another result.",
+    "giveawayLaunch": "{{mode}} · {{name}} (#{{id}})\n\n{{count}} participants · {{tickets}} tickets\n{{banner}}\n\nLaunch the draw now? The app will save the winner and up to two reserves and start the race in OBS. The result is final.",
     "giveawayCloseEntries": "{{mode}} · {{name}}\n\nClose entries now?\n\nParticipants: {{count}}\nTickets in play: {{tickets}}\n\nNo more entries will be accepted. The list is frozen as it is and the draw is prepared.",
-    "walletCancel": "{{mode}} · {{name}}\n\nCancel this giveaway and return all reserved tickets to each participant’s wallet? QP and games in progress are unaffected. Post the cancellation record from History.\n\nReason · {{reason}}"
+    "walletCancel": "{{mode}} · {{name}}\n\nCancel this giveaway and return all reserved tickets to each participant’s wallet? QP and games in progress are unaffected. Post the cancellation record from History.\n\nReason · {{reason}}",
+    "hideBanner": "The banner will be hidden.",
+    "keepBanner": "The banner settings will stay unchanged."
   },
   "giveaway": {
     "title": "Monthly giveaway",
@@ -972,7 +974,7 @@
     "cancel": "Cancel",
     "connect": "Connect",
     "disconnect": "Disconnect",
-    "previewWarning": "Preview. With the accounts connected and the real database open: live events (stream start/end, subs and gifts), chat bot with commands (!qp, !tickets, !redeem, !chance, !ranking, !prize, !rules, !help, !heads/!tails) and estimated presence (chat count every interval while live; not watch time). Each event is stored once and never paid twice. Do not use for official giveaways. If remote revocation fails, remove the application from your Twitch connection settings.",
+    "previewWarning": "Preview. With the accounts connected and the real database open: live events (stream start/end, subs and gifts), chat bot with commands (!qp, !tickets, !redeem, !chance, !ranking, !prize, !rules, !help, !heads/!tails) and estimated presence (chat count every interval while live; not watch time). Each event is stored once and never paid twice. Giveaway messages go to live chat. Chat is not a permanent archive. If remote revocation fails, remove the application from your Twitch connection settings.",
     "confirmConfig": "Save Client ID {{clientId}} and bot {{bot}}? Only channel 0zzyt0 and this separate account will be accepted.",
     "confirm": {
       "start": "Start Twitch authorization for {{role}}?",
@@ -1565,7 +1567,11 @@
       "channel": "Reconnect the broadcaster account under Settings and connections to check the chat posts.",
       "records": "The posts and rules could not be verified. Check the connected channel and system clock.",
       "paused": "Launch is paused. The draw deadline still applies.",
-      "expired": "The 24-hour window has closed. Review the failure cancellation before continuing."
+      "expired": "The 24-hour window has closed. Review the failure cancellation before continuing.",
+      "enabled": "Official draws enabled · Production",
+      "production": "The bot will post in live Twitch chat. Only tickets each participant reserves count. Launching requires your confirmation. Local records and chat have no independent certification.",
+      "walletTitle": "Enable the permanent wallet",
+      "wallet": "Go to Settings and connections → General and rules → Permanent wallet · Production. Review any pending older giveaway before switching systems."
     }
   },
   "quiz": {

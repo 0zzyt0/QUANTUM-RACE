@@ -32,7 +32,10 @@ export function Tickets() {
         {!s || s.state === 'CANCELLED' ? (
           <div className="space-y-3">
             <p className="text-[13px] text-ink-dim">{t('tickets.noSeason')}</p>
-            {wallet && !wallet.active && (
+            {data.mode === 'production' && wallet && !wallet.active && (
+              <p>{t('gw.launchCheck.wallet')}</p>
+            )}
+            {data.mode === 'demo' && wallet && !wallet.active && (
               <>
                 {' '}
                 <input
@@ -72,7 +75,7 @@ export function Tickets() {
             <div className="text-ink-dim">{t('tickets.draw', { at: dateTime(s.drawAt) })}</div>
             {s.prizeSummary && <div className="text-warn">{s.prizeSummary}</div>}
             <div className="flex flex-wrap gap-2 pt-3">
-              {data?.canOpen && (
+              {data.mode === 'demo' && data.canOpen && (
                 <button
                   type="button"
                   className="qr-btn"

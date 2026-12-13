@@ -845,6 +845,7 @@ export async function autopilotStep(deps: AutopilotDeps): Promise<AutopilotRepor
         opensAt: s.opensAt,
         cutoff: s.closesAt,
         env: getEnvironment(db),
+        hasWallet: walletEnabled(db),
         drawId: c?.drawId ?? null,
         release: c ? Number(roundReleaseUnixMs(BigInt(c.targetRound))) : null,
         pubs: getChatPublications(db, id).map((p) => p.kind),
@@ -858,6 +859,9 @@ export async function autopilotStep(deps: AutopilotDeps): Promise<AutopilotRepor
     if (view.state === 'DRAFT') {
       if (now < view.opensAt) return { seasonId, note: 'ok' };
       if (now >= view.cutoff - MIN_CUTOFF_TO_BEACON_MS) return { seasonId, note: 'opening_missed' };
+      // A legacy draft may be cancelled, but must never silently open under
+      // rules that cannot be launched. The dashboard explains the wallet requirement.
+      if (!view.hasWallet) return { seasonId, note: 'ok' };
       await deps.run((db) => openNow(db, deps.vault, view.id, SYSTEM, deps.now()));
       continue;
     }
