@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-13 — Owner and ChatGPT — QR-067 desktop branding
+
+Owner supplied a QUANTUM PLAY emblem and authorized adapting its background and sizes from the chat image. Claimed the desktop and Windows installer branding work on feature/chatgpt/QR-067-branding. Preserve the existing profile, application identity and v1.0.0 tag. The original attachment was visible inline only. Use a transparent adaptation and size-specific exports.
+
 ## 2026-12-13 — ChatGPT — QR-066 version 1.0.0 delivered in draft
 
 - [Main CI #399](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49091743845) and [Windows release #1](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49091769187) succeeded. The release ran 701 tests with the private bank check skipped. Both PRs are merged. Verified the remote tag v1.0.0 and main commit 31da9c4 against the reviewed tree.

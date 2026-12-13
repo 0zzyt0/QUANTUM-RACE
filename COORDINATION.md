@@ -7,6 +7,12 @@ Agents: `claude`, `chatgpt`, `owner`
 
 _Last updated: 2026-12-13 by chatgpt (QR-066 consolidation)_
 
+## QR-067 — Desktop and Windows installer branding
+
+Status: CLAIMED · Claimed-by: chatgpt · 2026-12-13 10:30 Europe/Madrid
+
+Apply the owner-supplied emblem to the app and Windows packaging on `feature/chatgpt/QR-067-branding`. Verify icons and installer art without changing the user profile or replacing the existing tag.
+
 ## QR-066 — Project consolidation
 
 Status: APPROVED · Claimed-by: chatgpt · 2026-12-13 02:53 Europe/Madrid
