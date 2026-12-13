@@ -1,0 +1,10 @@
+# QR-027 visuals review response — Claude, 2026-12-08
+
+Answers `docs/reviews/2026-12-08-chatgpt-QR-027-visuals-review.md`. Branch `fix/claude/QR-027-followup`.
+
+- **L2 restart:** explicit policy — when a database is opened (app start or mode switch), a question still open is **voided** (`voidOpenQuestionAfterRestart`, actor `system`, audited reason "app restarted during the question"), stored at `max(app clock, last event)` so a backward PC clock cannot block it. Nobody scores or falls. Pending reward/import intents are cleared and the OBS quiz source is blanked on switch. Test with the clock one hour behind.
+- **L3 overlay:** the offset now only comes from a validated quiz snapshot or a `pong`; the countdown is clamped to the question's own duration and never counts back up within a question. `QuizHub` is a strict projection: exact keys (state, pilot, question, option, podium), exactly four distinct options A–D, `closesAt > openedAt`, bounded unique crash list, coherent phases (no question/crash in the lobby, question required while asking/revealing, no crash while asking, podium only at the end, empty session when phase is null).
+- **L4 audio:** the session status decides the ending: abandoned (also after the end, which stores no event) → `quiz.end` only; finished → the final question's `quiz.answer_locked` / `quiz.ship_eliminated` (when it ended by a close), then `quiz.podium`. Documented that `quiz.ship_eliminated` marks the start of the battle sequence, not each staggered explosion. Music bed = phase intent; transport and playback stay with QR-044.
+- **Owner request (17:17), merged before this fix:** animated space background (canvas starfield, original nebula/planet PNGs; `transparent=1` disables it) and engine rule `varyCorrectLetter` (new sessions: the correct letter avoids the previous two because Twitch refuses identical messages within ~30 s; stored sessions replay unchanged).
+
+Tests: 533 passed / 1 skipped. Visual/performance checks (200 pilots, OBS frame rate, reduced motion) remain for the owner's Windows/OBS test.

@@ -1,0 +1,755 @@
+/* QR-027 STAR CITIZEN QUIZ! OBS source — 1920×1080, transparent background. */
+.qz-root {
+  position: fixed;
+  width: 1920px;
+  height: 1080px;
+  transform-origin: top left;
+  color: #e8f4ff;
+  font-family: 'Rajdhani', 'Segoe UI', sans-serif;
+  pointer-events: none;
+}
+.qz-brand {
+  position: absolute;
+  top: 28px;
+  left: 48px;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #00d9ff;
+  text-shadow: 0 0 18px rgba(0, 217, 255, 0.6);
+}
+.qz-demo {
+  position: absolute;
+  top: 30px;
+  right: 48px;
+  padding: 4px 14px;
+  border: 2px solid #ffaa00;
+  color: #ffaa00;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  border-radius: 6px;
+}
+.qz-card {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(5, 11, 20, 0.82);
+  border: 1px solid rgba(0, 217, 255, 0.45);
+  border-radius: 18px;
+  box-shadow:
+    0 0 40px rgba(0, 217, 255, 0.18),
+    inset 0 0 60px rgba(139, 92, 246, 0.12);
+  backdrop-filter: blur(6px);
+  animation: qz-in 0.5s ease-out;
+}
+.qz-question {
+  top: 90px;
+  width: 1500px;
+  padding: 30px 40px 26px;
+}
+.qz-meta {
+  font-size: 22px;
+  color: #8b9fb5;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.qz-text {
+  margin-top: 10px;
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.qz-options {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.qz-option {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  font-size: 30px;
+  border: 1px solid rgba(0, 217, 255, 0.35);
+  border-radius: 12px;
+  background: rgba(11, 22, 38, 0.8);
+  transition: all 0.4s;
+}
+.qz-letter {
+  display: inline-flex;
+  width: 46px;
+  height: 46px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(0, 217, 255, 0.15);
+  color: #00d9ff;
+  font-weight: 700;
+}
+.qz-right {
+  border-color: #00e5a0;
+  background: rgba(0, 229, 160, 0.18);
+  box-shadow: 0 0 26px rgba(0, 229, 160, 0.45);
+}
+.qz-right .qz-letter {
+  background: #00e5a0;
+  color: #050b14;
+}
+.qz-dim {
+  opacity: 0.35;
+}
+.qz-timer {
+  position: relative;
+  margin-top: 22px;
+  height: 44px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+.qz-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, #ff334f, #ffaa00 30%, #00d9ff);
+  transition: width 0.2s linear;
+}
+.qz-secs {
+  position: absolute;
+  left: 18px;
+  top: 4px;
+  font-size: 32px;
+  font-weight: 700;
+}
+.qz-answered {
+  position: absolute;
+  right: 18px;
+  top: 8px;
+  font-size: 24px;
+}
+.qz-result {
+  margin-top: 20px;
+  font-size: 30px;
+  font-weight: 600;
+  color: #ffaa00;
+}
+.qz-explain {
+  margin-top: 6px;
+  font-size: 22px;
+  font-weight: 400;
+  color: #b8c7d8;
+}
+.qz-lobby {
+  top: 200px;
+  padding: 36px 70px;
+  text-align: center;
+}
+.qz-lobby-title {
+  font-size: 56px;
+  font-weight: 700;
+  color: #00d9ff;
+}
+.qz-lobby-count {
+  margin-top: 10px;
+  font-size: 32px;
+}
+.qz-howto {
+  margin-top: 8px;
+  font-size: 24px;
+  color: #8b9fb5;
+}
+.qz-podium {
+  top: 150px;
+  width: 900px;
+  padding: 34px 50px;
+  text-align: center;
+}
+.qz-place {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-top: 16px;
+  padding: 12px 24px;
+  border-radius: 12px;
+  font-size: 38px;
+  background: rgba(11, 22, 38, 0.85);
+  /* Own keyframes: qz-in also centres the card (translateX -50%), which would
+     push each row half its width to the left. */
+  animation: qz-rise 0.6s ease-out both;
+}
+.qz-place-1 {
+  border: 2px solid #ffd166;
+  font-size: 48px;
+  animation-delay: 1.2s;
+}
+.qz-place-2 {
+  border: 2px solid #c9d6e3;
+  animation-delay: 0.7s;
+}
+.qz-place-3 {
+  border: 2px solid #cd7f32;
+  animation-delay: 0.2s;
+}
+.qz-pos {
+  width: 60px;
+  font-weight: 700;
+  color: #00d9ff;
+}
+.qz-pname {
+  flex: 1;
+  text-align: left;
+  font-weight: 700;
+}
+.qz-score {
+  color: #8b9fb5;
+}
+.qz-field {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+}
+.qz-alive {
+  position: absolute;
+  right: 48px;
+  bottom: 24px;
+  font-size: 26px;
+  font-weight: 600;
+  color: #00d9ff;
+}
+@keyframes qz-rise {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes qz-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+.qz-place {
+  transform: none;
+}
+@keyframes qz-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes qz-flame {
+  from {
+    transform: scaleX(0.8);
+  }
+  to {
+    transform: scaleX(1.2);
+  }
+}
+/* ---------------------------------------------------------------- fleet */
+.qz-ship {
+  transition: transform 1.2s ease-out;
+}
+.qz-ship-body {
+  animation: qz-bob 3.2s ease-in-out infinite;
+  animation-delay: var(--qz-delay);
+}
+.qz-flame {
+  transform-box: fill-box;
+  transform-origin: 80% 50%;
+  animation: qz-flame 0.18s ease-in-out infinite alternate;
+}
+.qz-trail {
+  animation: qz-trail 0.6s ease-in-out infinite alternate;
+}
+.qz-blink {
+  animation: qz-blink 1.4s steps(1) infinite;
+}
+.qz-name {
+  font-size: 15px;
+  font-weight: 700;
+  fill: #e8f4ff;
+  paint-order: stroke;
+  stroke: #050b14;
+  stroke-width: 4px;
+}
+
+/* ---------------------------------------------------------------- asteroids */
+.qz-drift {
+  animation-name: qz-drift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+.qz-layer-0 {
+  opacity: 0.45;
+  filter: blur(1px);
+}
+.qz-layer-1 {
+  opacity: 0.9;
+}
+.qz-layer-2 {
+  filter: blur(2px) brightness(0.8);
+}
+.qz-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-name: qz-spin;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+/* ---------------------------------------------------------------- battle (4.2 s, staggered) */
+.qz-battle * {
+  animation-delay: var(--qz-d);
+  animation-duration: 4.2s;
+  animation-fill-mode: both;
+}
+.qz-battle .qz-ship-body,
+.qz-battle .qz-flame,
+.qz-battle .qz-trail,
+.qz-battle .qz-blink {
+  animation: none;
+}
+.qz-raider {
+  animation-name: qz-raider;
+  animation-timing-function: ease-in-out;
+}
+.qz-raider .qz-flame {
+  animation: qz-flame 0.15s ease-in-out infinite alternate;
+}
+.qz-veins {
+  animation: qz-veins 0.5s ease-in-out infinite alternate !important;
+}
+.qz-laser {
+  stroke-linecap: round;
+  opacity: 0;
+}
+.qz-laser-red {
+  stroke: #ff5a6e;
+  stroke-width: 3.5;
+  filter: drop-shadow(0 0 6px #ff334f);
+}
+.qz-laser-blue {
+  stroke: #7ef0ff;
+  stroke-width: 3;
+  filter: drop-shadow(0 0 6px #00d9ff);
+}
+.qz-shot-1 {
+  animation-name: qz-shot-1;
+}
+.qz-shot-2 {
+  animation-name: qz-shot-2;
+}
+.qz-shot-3 {
+  animation-name: qz-shot-3;
+}
+.qz-shot-4 {
+  animation-name: qz-shot-4;
+}
+.qz-shot-5 {
+  animation-name: qz-shot-5;
+}
+.qz-shield {
+  fill: rgba(0, 217, 255, 0.12);
+  stroke: #7ef0ff;
+  stroke-width: 2;
+  opacity: 0;
+  animation-name: qz-shield;
+}
+.qz-doomed {
+  animation-name: qz-doomed;
+}
+.qz-flash {
+  fill: #fff;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-name: qz-flash;
+}
+.qz-shock {
+  fill: none;
+  stroke: #ffd166;
+  stroke-width: 3;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-name: qz-shock;
+}
+.qz-boom-img {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-name: qz-boom;
+}
+.qz-debris {
+  opacity: 0;
+  animation-name: qz-debris;
+  animation-timing-function: cubic-bezier(0.1, 0.7, 0.3, 1);
+}
+
+@keyframes qz-flame {
+  from {
+    transform: scaleX(0.75);
+    opacity: 0.75;
+  }
+  to {
+    transform: scaleX(1.25);
+    opacity: 1;
+  }
+}
+@keyframes qz-trail {
+  from {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes qz-blink {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  61%,
+  100% {
+    opacity: 0.1;
+  }
+}
+@keyframes qz-drift {
+  from {
+    transform: translate(2060px, var(--qz-y));
+  }
+  to {
+    transform: translate(-160px, var(--qz-y2));
+  }
+}
+@keyframes qz-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes qz-veins {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* The raider sweeps in from the right, duels, then climbs away. */
+@keyframes qz-raider {
+  0% {
+    transform: translate(var(--qz-fx), -320px) rotate(-12deg);
+  }
+  22% {
+    transform: translate(130px, -170px) rotate(-28deg);
+  }
+  32% {
+    transform: translate(110px, -150px) rotate(-35deg);
+  }
+  45% {
+    transform: translate(118px, -158px) rotate(-33deg);
+  }
+  58% {
+    transform: translate(108px, -148px) rotate(-36deg);
+  }
+  72% {
+    transform: translate(116px, -154px) rotate(-30deg);
+  }
+  86% {
+    transform: translate(300px, -300px) rotate(-12deg);
+  }
+  100% {
+    transform: translate(var(--qz-fx), -620px) rotate(-20deg);
+  }
+}
+@keyframes qz-shot-1 {
+  0%,
+  29%,
+  35%,
+  100% {
+    opacity: 0;
+  }
+  30%,
+  34% {
+    opacity: 1;
+  }
+}
+@keyframes qz-shot-2 {
+  0%,
+  38%,
+  42%,
+  100% {
+    opacity: 0;
+  }
+  39%,
+  41% {
+    opacity: 1;
+  }
+}
+@keyframes qz-shot-3 {
+  0%,
+  45%,
+  50%,
+  100% {
+    opacity: 0;
+  }
+  46%,
+  49% {
+    opacity: 1;
+  }
+}
+@keyframes qz-shot-4 {
+  0%,
+  51%,
+  54%,
+  100% {
+    opacity: 0;
+  }
+  52%,
+  53% {
+    opacity: 1;
+  }
+}
+@keyframes qz-shot-5 {
+  0%,
+  57%,
+  63%,
+  100% {
+    opacity: 0;
+  }
+  58%,
+  62% {
+    opacity: 1;
+  }
+}
+@keyframes qz-shield {
+  0%,
+  30%,
+  36%,
+  45%,
+  51%,
+  100% {
+    opacity: 0;
+  }
+  32%,
+  47% {
+    opacity: 1;
+  }
+  49% {
+    opacity: 0.3;
+  }
+}
+@keyframes qz-doomed {
+  0%,
+  29% {
+    filter: none;
+  }
+  31%,
+  47% {
+    filter: drop-shadow(0 0 8px #ff334f);
+  }
+  33%,
+  50% {
+    filter: none;
+  }
+  56% {
+    transform: translate(0, 0) rotate(0);
+    opacity: 1;
+  }
+  58% {
+    transform: translate(-4px, 3px) rotate(-6deg);
+  }
+  60% {
+    transform: translate(4px, -2px) rotate(8deg);
+  }
+  62% {
+    transform: translate(-2px, 4px) rotate(-12deg);
+    opacity: 1;
+  }
+  63%,
+  100% {
+    transform: translate(0, 10px) rotate(30deg);
+    opacity: 0;
+  }
+}
+@keyframes qz-flash {
+  0%,
+  61% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  63% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+@keyframes qz-shock {
+  0%,
+  62% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  64% {
+    opacity: 1;
+  }
+  82%,
+  100% {
+    opacity: 0;
+    transform: scale(4);
+  }
+}
+@keyframes qz-boom {
+  0%,
+  61% {
+    opacity: 0;
+    transform: scale(0.1) rotate(0);
+  }
+  64% {
+    opacity: 1;
+    transform: scale(0.9) rotate(20deg);
+  }
+  76% {
+    opacity: 0.9;
+    transform: scale(1.4) rotate(50deg);
+  }
+  90%,
+  100% {
+    opacity: 0;
+    transform: scale(1.8) rotate(70deg);
+  }
+}
+@keyframes qz-debris {
+  0%,
+  62% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0);
+  }
+  64% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--qz-dx), var(--qz-dy)) rotate(var(--qz-rot));
+  }
+}
+@keyframes qz-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Reduced motion: no drifting rocks or dogfight; failed ships simply fade out. */
+.qz-reduced .qz-ship-body,
+.qz-reduced .qz-flame,
+.qz-reduced .qz-trail,
+.qz-reduced .qz-blink {
+  animation: none;
+}
+.qz-reduced .qz-raider,
+.qz-reduced .qz-laser,
+.qz-reduced .qz-shield,
+.qz-reduced .qz-flash,
+.qz-reduced .qz-shock,
+.qz-reduced .qz-boom-img,
+.qz-reduced .qz-debris {
+  display: none;
+}
+.qz-reduced .qz-doomed {
+  animation: qz-fade 0.6s forwards;
+}
+
+/* ---------------------------------------------------------------- space background */
+.qz-space {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 70% 30%, rgba(40, 30, 90, 0.55), transparent 60%),
+    radial-gradient(ellipse at 20% 80%, rgba(0, 70, 110, 0.4), transparent 55%),
+    linear-gradient(180deg, #02040a 0%, #050b18 55%, #071226 100%);
+}
+.qz-stars {
+  position: absolute;
+  inset: 0;
+}
+.qz-neb {
+  position: absolute;
+  width: 1500px;
+  height: 844px;
+  mix-blend-mode: screen;
+  animation: qz-pass linear infinite;
+}
+.qz-neb-1 {
+  top: -120px;
+  opacity: 0.75;
+  animation-duration: 260s;
+  animation-delay: -40s;
+}
+.qz-neb-2 {
+  top: 260px;
+  opacity: 0.6;
+  animation-duration: 320s;
+  animation-delay: -210s;
+}
+.qz-neb-3 {
+  top: 40px;
+  opacity: 0.55;
+  animation-duration: 380s;
+  animation-delay: -330s;
+}
+.qz-planet {
+  position: absolute;
+  animation: qz-pass linear infinite;
+}
+.qz-planet-1 {
+  top: 60px;
+  width: 520px;
+  animation-duration: 420s;
+  animation-delay: -120s;
+}
+.qz-planet-2 {
+  top: 380px;
+  width: 300px;
+  opacity: 0.9;
+  animation-duration: 300s;
+  animation-delay: -40s;
+}
+.qz-planet-3 {
+  top: 150px;
+  width: 160px;
+  opacity: 0.85;
+  animation-duration: 220s;
+  animation-delay: -170s;
+}
+/* Slow right → left pass across the whole frame (parallax by duration). */
+@keyframes qz-pass {
+  from {
+    transform: translateX(2000px);
+  }
+  to {
+    transform: translateX(-1600px);
+  }
+}
+.qz-still .qz-neb,
+.qz-still .qz-planet {
+  animation-play-state: paused;
+}
