@@ -1,6 +1,10 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13 by chatgpt (QR-066 release)_
+_Last updated: 2026-12-13 by chatgpt (QR-067 branding)_
+
+## 1.0.1 — Desktop and Windows package artwork
+
+[Branding handoff](docs/handoff/2026-12-13-chatgpt-QR-067-branding.md) covers the local window and sidebar images and Windows wizard assets. Install and data identities remain stable. See [PR #78](https://github.com/0zzyt0/QUANTUM-RACE/pull/78) for build verification.
 
 ## 1.0.0 — Windows x64
 

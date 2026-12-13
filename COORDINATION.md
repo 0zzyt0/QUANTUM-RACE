@@ -5,7 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-13 by chatgpt (QR-066 consolidation)_
+_Last updated: 2026-12-13 by chatgpt (QR-067 branding)_
+
+## QR-067 — Desktop and Windows installer branding
+
+Status: APPROVED · Claimed-by: chatgpt · 2026-12-13 10:30 Europe/Madrid
+
+[PR #78](https://github.com/0zzyt0/QUANTUM-RACE/pull/78) applies the [owner emblem](docs/handoff/2026-12-13-chatgpt-QR-067-branding.md) in 8f73f06. Owner authorized integration and a draft v1.0.1 after successful checks. Preserve v1.0.0 and leave publication to the owner.
 
 ## QR-066 — Project consolidation
 

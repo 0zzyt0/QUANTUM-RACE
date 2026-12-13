@@ -18,6 +18,12 @@ body {
   overflow: hidden;
 }
 
+.qp-emblem {
+  width: clamp(86px, calc(100vh - 606px), 154px);
+  height: auto;
+  filter: drop-shadow(0 0 10px rgb(0 190 255 / 14%));
+}
+
 ::selection {
   background: color-mix(in oklab, var(--color-cyan) 35%, transparent);
 }

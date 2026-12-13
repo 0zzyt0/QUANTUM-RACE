@@ -30,3 +30,8 @@ if (bad.length > 0) {
   process.exit(1);
 }
 console.log('main/preload bundles: no runtime workspace imports');
+
+const icon = readFileSync(join(root, '../src/renderer/public/quantum-play.png'));
+if (!icon.equals(readFileSync(join(root, 'renderer/quantum-play.png')))) {
+  throw new Error('The desktop build must include the original window and sidebar emblem');
+}

@@ -3,8 +3,8 @@
 ## Install or upgrade
 
 1. Close the running app after recording the current giveaway and game status. Keep a database backup. Export the audio archive separately if you use custom tracks or mixer profiles. Twitch credentials are outside the database backup.
-2. Download the Setup or Portable x64 executable and SHA256SUMS.txt from the same build. In PowerShell, run `Get-FileHash .\QUANTUM-PLAY-Setup-1.0.0-x64.exe -Algorithm SHA256` or use the Portable filename. Compare the complete hash to the matching line in the file. The packages are unsigned. Stop if the digest differs.
-3. Install or run one copy. Keep the existing application identity and data directory. Windows still uses `QuantumRace.exe` and the existing QUANTUM RACE profile. Verify version 1.0.0, the selected mode and balances. Automatic database upgrades and the optional wallet transition are separate. The interactive database restore targets DEMO.
+2. Download the Setup or Portable x64 executable and SHA256SUMS.txt from the same build. In PowerShell, run `Get-FileHash .\QUANTUM-PLAY-Setup-1.0.1-x64.exe -Algorithm SHA256` or use the Portable filename. Compare the complete hash to the matching line in the file. The packages are unsigned. Stop if the digest differs.
+3. Install or run one copy. Keep the existing application identity and data directory. Windows still uses `QuantumRace.exe` and the existing QUANTUM RACE profile. Verify version 1.0.1, the QUANTUM PLAY emblem in the sidebar, the selected mode and balances. Automatic database upgrades and the optional wallet transition are separate. The interactive database restore targets DEMO.
 4. In DEMO, rehearse a reservation, withdrawal and cancellation. Confirm that wallet tickets return and QP is unchanged. Check the banner, leaderboard, selected ship, game controls and speaker output. Use one OBS application audio capture for the desktop mixer. Duplicate desktop capture can cause echo. The visual browser sources are silent.
 
 ## Before the first production draw
