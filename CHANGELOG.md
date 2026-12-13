@@ -2,7 +2,17 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
-## [Unreleased]
+## [1.0.0] — 2026-12-13
+
+### Integration and upgrade notes
+
+- The Windows display name is QUANTUM PLAY. Existing installation and data identifiers stay unchanged. Both x64 packages are unsigned.
+- Production wallet activation requires an explicit backup and transition. Once enabled, combined QP can be exchanged for tickets. Entry and withdrawal are independent of earning controls. Only explicitly reserved, counted tickets are spent at finalization.
+- Manual official launches require production wallet rules v6, Twitch bot records for the same channel, a valid drand round and operator confirmation. Pre-result cancellation refunds outstanding wallet reservations. Existing results stay final.
+- Unified QUIZ! rankings now include historical and wallet podiums. Recreational races respect hangar choices. The banner shows current reservation and withdrawal commands. Invalid counts keep the viewer's original command.
+- [Operating limits](docs/giveaway-limitations.md) and [upgrade checks](docs/RELEASING.md) apply. The development notes below describe the evolution of this release.
+
+## Development history
 
 ### Added — 2026-12-09 (QR-056, Hangar de Naves)
 

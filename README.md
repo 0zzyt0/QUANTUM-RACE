@@ -1,28 +1,21 @@
-# QUANTUM RACE — Escape the Solar Storm
+# QUANTUM PLAY
 
-> **Watch. Earn. Survive. Win.**
+> Watch. Earn. Survive. Win.
 
-A futuristic Twitch loyalty and cinematic giveaway platform featuring Quantum Points, weighted tickets, automated spaceship races, Star Citizen quiz integration, and OBS broadcasting.
+**Version 1.0.0 · Windows x64** · [Release notes](CHANGELOG.md) · [Installation and operator checks](docs/RELEASING.md) · [Giveaway rules and limits](docs/giveaway-limitations.md)
 
-QUANTUM RACE replaces the classic giveaway wheel with an animated spaceship race in which every eligible ticket is a real, mathematically fair chance to win. The official winner is selected by a ticket-weighted cryptographic draw (secret seed committed in advance + public drand beacon) **before** the race is rendered; the race is only a presentation of that result. Records are kept by the operator and the project provides no independent verification tool (ADR-0019, see `docs/giveaway-limitations.md`).
+QUANTUM PLAY is a desktop app for Twitch communities. The operator manages viewer rewards, independent games and manual prize draws. Local browser sources show the results in OBS. The default UI language is Spanish. English is also available.
 
-> **Status: `v0.1.0-alpha` — Phase 1 (foundation).** Twitch integration, the fair draw engine and the 3D race are **not implemented yet**. See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) and [ROADMAP.md](ROADMAP.md).
+## What's included
 
-> QUANTUM RACE is a fan-made community tool. It is **not** an official Cloud Imperium Games or Roberts Space Industries product and ships no Star Citizen assets.
+- Separate DEMO and production SQLite databases, append-only ledgers, a hash-chained local audit log and backup controls.
+- Twitch channel and bot authorization, chat commands, stream status, estimated presence, subscription and gift rewards and alerts.
+- A permanent ticket wallet with an explicit activation step. Redeeming QP for tickets and reserving tickets for a giveaway are separate actions.
+- Weighted giveaways with an advance seed commitment, a frozen roster, two Twitch chat publications and a future drand round. The operator confirms launch. The race presents the saved result. Delivery supports a winner and up to two reserves.
+- Heads or Tails, QUIZ!, ship selection, rankings and OBS overlays. Recreational races with wallet payouts remain DEMO-only. Quiz question banks stay private.
+- A desktop audio mixer with optional custom tracks, audio archive export and music attenuation during NOVA speech. Capture application audio once in OBS.
 
----
-
-## What works today
-
-- Windows/Linux desktop app (Electron + React) with a holographic Command Center, Spanish UI by default and English available.
-- SQLite database with migrations, automatic pre-migration backups and integrity checks.
-- **Two separate Quantum Point balances:** free _giveaway QP_ (same rate for everybody) and _loyalty QP_ (subscription and gifted-sub bonuses).
-- Append-only QP and ticket ledgers, enforced by database triggers; idempotent event handling (no double rewards, no double spending).
-- Monthly seasons (Europe/Madrid) with `DRAFT → OPEN → ENTRIES_LOCKED`; once locked, tickets cannot change — not even with raw SQL.
-- Ticket redemption (`!reclamar`), quiz podium rewards (6/4/2 tickets), exact integer-based probabilities.
-- Hash-chained audit log for every administrative action.
-- Isolated **demo mode** (separate database file) with a simulator for 10–1,000 viewers.
-- Payment-linked advantages (loyalty QP → extra tickets, quiz subscriber shield) exist as **owner-controlled switches, OFF by default**, with an explicit acknowledgement and an audit entry.
+QUANTUM PLAY is a fan-made community tool. It is independent of Cloud Imperium Games and Roberts Space Industries and ships no Star Citizen assets.
 
 ## Requirements
 
@@ -34,14 +27,14 @@ QUANTUM RACE replaces the classic giveaway wheel with an animated spaceship race
 
 ```bash
 corepack enable
-pnpm install
+pnpm install --frozen-lockfile
 pnpm test                 # unit + integration tests
 pnpm dev                  # start the desktop app
 ```
 
 `better-sqlite3` 13 ships N-API prebuilt binaries, so the same build works for Node (tests) and Electron (app) — no native rebuild step.
 
-Start in demo mode with `QR_DEMO_MODE=true pnpm dev`, or switch in **Ajustes → Datos**.
+For development, use a fresh data directory and verify the DEMO indicator before simulating activity.
 
 ### Useful scripts
 
@@ -62,7 +55,7 @@ packages/quantum-economy  viewers, QP ledger, presence / sub / gift rewards
 packages/ticket-engine    seasons, redemption, quiz rewards, standings
 packages/simulator    demo-only event simulator
 locales/              es.json, en.json (all UI strings)
-tests/                unit, integration (statistical & e2e come with later phases)
+tests/                unit and integration suites
 docs/adr              architecture decision records
 docs/handoff          dated hand-off notes between agents
 ```
@@ -73,17 +66,17 @@ This project is built by the owner together with Claude and ChatGPT. **Every con
 
 ## Fairness, privacy and legal notes
 
-- The official draw will use cryptographically secure randomness with a published commitment (Phase 3). `Math.random()` is banned by lint.
+- Draw evidence stays on the operator’s PC and in Twitch chat. Chat history is ephemeral. There is no independent timestamp or external certification. `Math.random()` is banned by lint.
 - Presence-based rewards measure _estimated eligible presence_, not verified watch time — Twitch does not expose per-viewer watch time.
-- Running a real-prize giveaway has legal, tax and platform implications that depend on where you live. Free participation is the default for a reason. This software does not make a giveaway legal.
+- Running a real-prize giveaway has legal, tax and platform implications that depend on where you live. With the permanent wallet, subscription QP can also be redeemed. Review applicable rules before offering prizes. This software does not make a giveaway legal.
 
 ---
 
 ## En español
 
-QUANTUM RACE es una plataforma de fidelización y sorteos para Twitch: los espectadores ganan **Quantum Points** por estar presentes, los canjean por **tickets** con `!reclamar` y cada mes se sortea un premio con una **carrera de naves** cinemática. El ganador se decide antes con un sorteo criptográfico ponderado por tickets (semilla comprometida + baliza pública drand); la carrera solo lo representa. Los registros los guarda el organizador y el proyecto no ofrece una herramienta de verificación independiente (ver `docs/giveaway-limitations.md`).
+En **Sorteo Mensual**, comprueba el perfil y las reglas antes de abrir las inscripciones. Con el monedero activo, `!reclamar 2` canjea QP por dos tickets. Para entrar en el sorteo con un ticket disponible, usa `!participar 1`. Para retirarlo antes del cierre, usa `!retirar 1`. El canal puede personalizar estos comandos.
 
-Estado actual: **Fase 1 (base)**. La interfaz está en español por defecto. Consulta `DEVELOPMENT_STATUS.md` para ver qué funciona y qué falta.
+La cancelación antes de guardar el resultado devuelve los tickets reservados. La carrera muestra el resultado ya calculado. Consulta las [reglas para participantes](docs/giveaway-limitations.md#suggested-rules-for-a-wallet-giveaway-spanish) antes de ofrecer premios.
 
 ## License
 

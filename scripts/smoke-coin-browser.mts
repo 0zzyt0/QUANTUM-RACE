@@ -270,7 +270,7 @@ try {
     description: 'Nave de inicio',
     value: '',
     instructions: '',
-    entryCommands:{reserve:'entrar',release:'salir'},
+    entryCommands: { reserve: 'entrar', release: 'salir' },
     timezone: 'Europe/Madrid',
     opensAt: Date.now(),
     cutoffAt: Date.now() + 3_600_000,

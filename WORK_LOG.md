@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-13 — ChatGPT — QR-066 release preparation
+
+Prepared [handoff](docs/handoff/2026-12-13-chatgpt-QR-066-release.md) for 1aace4d and updated the 1.0.0 release notes, roadmap and operator checks. Independent reviews approved the corrected scope. The format check flagged the new browser assertion in the .mts smoke script. Applied Prettier and included it in the recheck. Historical board entries below the current section retain their individual checkpoint states. Full checks, integration and draft package verification pending on PR #76.
+
 ## 2026-12-13 — Owner and ChatGPT — QR-066 version 1.0.0
 
 - Owner explicitly authorized integration into develop and main and tag v1.0.0 if tests and review pass. The Windows release must remain a draft. No permission to conduct a giveaway or publish a release.

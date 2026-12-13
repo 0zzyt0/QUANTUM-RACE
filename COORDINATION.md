@@ -5,13 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-13 by chatgpt (QR-065 official activation, other rows retain historical status)_
+_Last updated: 2026-12-13 by chatgpt (QR-066 consolidation)_
 
 ## QR-066 — Project consolidation
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-13 02:53 Europe/Madrid
+Status: APPROVED · Claimed-by: chatgpt · 2026-12-13 02:53 Europe/Madrid
 
-Audit outstanding branch differences, validate integrated functionality, resolve release blockers and produce a Windows candidate on `feature/chatgpt/QR-066-release`.
+Independent reviews cleared the [1.0.0 integration changes](docs/handoff/2026-12-13-chatgpt-QR-066-release.md) in 1aace4d. The current build incorporates QR-044 audio, QR-054 leaderboards, QR-055 subscription alerts, QR-056 hangar and QR-065 wallet draws. Older rows record historical scope. Review approval covers the software changes. See [PR #76](https://github.com/0zzyt0/QUANTUM-RACE/pull/76) for build and integration evidence. The owner authorized a draft release conditional on successful checks.
 
 ## QR-065 Official activation
 

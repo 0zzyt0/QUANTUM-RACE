@@ -1,25 +1,13 @@
-# ROADMAP
+# QUANTUM PLAY roadmap
 
-Milestones are tracked as phases. Task-level status lives in [COORDINATION.md](COORDINATION.md).
+## 1.0.0
 
-| Phase | Name                                        | Status              | Key tasks                                                 |
-| ----- | ------------------------------------------- | ------------------- | --------------------------------------------------------- |
-| 1     | Project foundation                          | **In review**       | QR-001, QR-002, QR-003, QR-014                            |
-| 2     | Economy & ticket engine                     | Core done in QR-001 | QR-019 (admin UI), viewer portal later                    |
-| 3     | Fair giveaway engine                        | Next                | QR-004 → QR-005 / QR-006 / QR-007 → QR-008, QR-009        |
-| 4     | Twitch integration                          | Planned             | QR-010 → QR-011 → QR-012, QR-013                          |
-| 5     | Cinematic race engine                       | Planned             | QR-016 (after QR-005)                                     |
-| 6     | OBS integration                             | Planned             | QR-017                                                    |
-| 7     | External ecosystem (QUIZ! rebuild, NOVA AI) | Planned             | QR-015, QR-018                                            |
-| 8     | Production preparation                      | Planned             | QR-020, performance, accessibility, signed installer      |
-| 9     | Future expansion                            | Ideas               | more scenarios, viewer portal, tournaments, multi-channel |
+The first integrated Windows version covers the desktop console, Twitch accounts and commands, wallet, independent giveaways, OBS sources, race presentation, coin voting, QUIZ!, hangar, rankings, subscription alerts, audio mixer, backup and audit. See [release notes](CHANGELOG.md), [operator checks](docs/RELEASING.md) and [project status](DEVELOPMENT_STATUS.md).
 
-Gate: **Phase 3 must be complete and cross-verified before the official draw is connected to the graphical race.**
+## Follow-up work
 
-## Releases
+- Validate the operator's audio device, OBS capture and real GPU with the installed version.
+- Review the owner's private quiz bank locally, including SCQ-200. Keep answers outside the repository.
+- Consider a Windows signing certificate, dedicated OBS audio output and further accessibility testing.
 
-- `v0.1.0-alpha` — foundation (this phase)
-- `v0.2.0-alpha` — fair draw engine + verifier
-- `v0.3.0-alpha` — Twitch integration
-- `v0.5.0-beta` — race + OBS overlays
-- `v1.0.0` — production-ready (spec §36 definition of done)
+Ideas such as a viewer portal or tournaments require separate scoping. The historical task board and dated handoffs record individual reviews and limitations.

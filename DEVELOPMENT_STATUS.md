@@ -1,6 +1,10 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13 by chatgpt (QR-065 manual official launch)_
+_Last updated: 2026-12-13 by chatgpt (QR-066 release)_
+
+## 1.0.0 — Windows x64
+
+The [consolidation handoff](docs/handoff/2026-12-13-chatgpt-QR-066-release.md) supersedes the older checkpoints below. The operator approved integration and a draft release conditional on green tests and review. Use [PR #76](https://github.com/0zzyt0/QUANTUM-RACE/pull/76) for checks and [release instructions](docs/RELEASING.md) for installation, limitations and manual validation. Windows packages are unsigned.
 
 ## QR-065 — Draft PR #76
 
