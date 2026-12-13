@@ -9,9 +9,9 @@ _Last updated: 2026-12-13 by chatgpt (QR-065 official activation, other rows ret
 
 ## QR-065 Official activation
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-13 01:31 Europe/Madrid
+Status: APPROVED · Claimed-by: chatgpt · 2026-12-13 01:31 Europe/Madrid
 
-Owner validated independent giveaways and expressly authorized manual official draws in production under the disclosed trust limits. Branch `feature/chatgpt/QR-065-official-launch` for draft PR #76. No actual giveaway, message or prize authorized by this change.
+Owner authorized [manual official production launch](docs/handoff/2026-12-13-chatgpt-QR-065-official-launch.md) with the permanent wallet. Independent static review cleared edd9a76 after the legacy scheduling fix. All 114 targeted checks passed. See draft PR #76 for full checks and build evidence. No automatic selection, migration or live giveaway.
 
 ## QR-065 Independent giveaways
 

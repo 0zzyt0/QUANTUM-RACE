@@ -1,8 +1,10 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13 by chatgpt (QR-065 independent giveaways)_
+_Last updated: 2026-12-13 by chatgpt (QR-065 manual official launch)_
 
 ## QR-065 — Draft PR #76
+
+**Current status.** Owner authorized [manual production launches](docs/handoff/2026-12-13-chatgpt-QR-065-official-launch.md) for permanent wallet giveaways. Patch edd9a76 passed independent static review and 114 targeted tests. Version 6 rules, confirmed chat publications and drand remain mandatory. Earlier entries below describe prior builds. See draft PR #76 for final CI and Windows package evidence.
 
 The [migration rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-migration-isolation.md) led to e51a19b. Linux and Windows CI #385 passed on 3e13d20. The [wallet review](docs/handoff/2026-12-12-chatgpt-QR-065-wallet-review.md) led to bf76928. Independent DEMO review, the Linux desktop build and local pnpm check passed with 644 tests and one optional skip. Windows CI #387 also passed and the owner reported that build worked.
 

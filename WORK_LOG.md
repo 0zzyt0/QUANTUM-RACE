@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-13 — ChatGPT — QR-065 activation handoff
+
+Recorded [implementation and operating limits](docs/handoff/2026-12-13-chatgpt-QR-065-official-launch.md) for edd9a76. Prettier and patch whitespace checks passed. Board approval covers the independently reviewed manual launch changes. Full local checks and CI on draft PR #76 will supply build evidence.
+
 ## 2026-12-13 — ChatGPT — QR-065 manual production launch
 
 - Implemented the owner decision in [ADR-0022](docs/adr/0022-official-wallet-launch.md) for draft PR #76. The permanent wallet, version 6 rules, matching Twitch records, native confirmation and original drand window are required. Removed the test override and refused standalone production finalization.
