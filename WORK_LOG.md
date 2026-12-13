@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-13 — Owner — QR-065 production draw authorization
+
+Owner confirmed the independence changes work and explicitly authorized activating official draws in production under the proposed conditions. Weighted tickets, precommitment, drand, Twitch chat announcements and local audit remain in force without external certification. ChatGPT claimed implementation on feature/chatgpt/QR-065-official-launch for draft PR #76. Activation enables a manual action. This is not a request to create or conduct a real draw.
+
 ## 2026-12-13 — ChatGPT — QR-065 Windows build #394
 
 - [CI #394](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49043119690) passed on 4549824. Linux and Windows each passed 696 tests with only the optional quiz bank check skipped. Startup, database creation and OBS coin and banner checks passed. The dependency audit reported no known vulnerabilities.

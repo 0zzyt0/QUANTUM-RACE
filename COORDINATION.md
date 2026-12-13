@@ -5,7 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-13 by chatgpt (QR-065 independent giveaways, other rows retain historical status)_
+_Last updated: 2026-12-13 by chatgpt (QR-065 official activation, other rows retain historical status)_
+
+## QR-065 Official activation
+
+Status: CLAIMED · Claimed-by: chatgpt · 2026-12-13 01:31 Europe/Madrid
+
+Owner validated independent giveaways and expressly authorized manual official draws in production under the disclosed trust limits. Branch `feature/chatgpt/QR-065-official-launch` for draft PR #76. No actual giveaway, message or prize authorized by this change.
 
 ## QR-065 Independent giveaways
 
