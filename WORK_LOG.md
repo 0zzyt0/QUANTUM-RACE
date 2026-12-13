@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-13 — ChatGPT — QR-067 adapted desktop and Windows emblem
+
+- Adapted the chat reference to transparent artwork with owner consent. Fine details may differ. Added a 512 px PNG, ten ICO sizes, NSIS header and sidebar artwork and local window icons. Prepared the 1.0.1 candidate to keep the 1.0.0 artifacts distinct. Application and data identities are unchanged.
+- The initial 665 px viewport clipped the last navigation entry. Removing group margins alone still left 3 px of scroll. Adjusted small-window spacing and reran Chromium against the built renderer with mocked IPC. All nine entries fit at 665 px in both languages and themes tested and at 865 px in Spanish, including the collapsed menu. Build, bundle guard and six focused packaging tests passed.
+- Full checks and inspection of the Windows artifacts remain pending. No new release or publication yet.
+
 ## 2026-12-13 — Owner and ChatGPT — QR-067 desktop branding
 
 Owner supplied a QUANTUM PLAY emblem and authorized adapting its background and sizes from the chat image. Claimed the desktop and Windows installer branding work on feature/chatgpt/QR-067-branding. Preserve the existing profile, application identity and v1.0.0 tag. The original attachment was visible inline only. Use a transparent adaptation and size-specific exports.

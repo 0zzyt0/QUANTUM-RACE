@@ -2386,6 +2386,14 @@ function registerIpc() {
 // Window
 // ---------------------------------------------------------------------------
 
+// Vite copies the renderer public directory unchanged into out/renderer.
+// Keep this path local and independent of the selected profile and OBS sources.
+function windowIcon() {
+  const renderer =
+    app.isPackaged || !process.env.ELECTRON_RENDERER_URL ? 'out/renderer' : 'src/renderer/public';
+  return join(app.getAppPath(), renderer, 'quantum-play.png');
+}
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1440,
@@ -2394,6 +2402,7 @@ function createWindow() {
     minHeight: 700,
     backgroundColor: '#050B14',
     title: 'QUANTUM PLAY',
+    icon: windowIcon(),
     show: false,
     autoHideMenuBar: true,
     webPreferences: {
@@ -2458,6 +2467,7 @@ function openOverlayPreview(
     height: 540,
     useContentSize: true,
     title: tr(`overlays.view.${view}`),
+    icon: windowIcon(),
     backgroundColor: '#20262f',
     autoHideMenuBar: true,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },

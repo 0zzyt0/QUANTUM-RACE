@@ -1,6 +1,6 @@
 {
   "name": "@quantum-race/overlay-app",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "OBS browser-source pages served read-only by the desktop app on 127.0.0.1.",

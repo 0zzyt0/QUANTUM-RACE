@@ -12,21 +12,11 @@ export function Sidebar() {
     <aside
       className={`relative z-10 flex h-full shrink-0 flex-col border-r border-cyan/10 bg-deck/80 backdrop-blur-md transition-[width] duration-200 ${collapsed ? 'w-[68px]' : 'w-[264px]'}`}
     >
-      <div className="flex h-[72px] items-center gap-3 px-4">
-        <Logo size={36} />
-        {!collapsed && (
-          <div className="min-w-0">
-            <div className="qr-title qr-glow text-[15px] font-bold text-cyan">{t('app.title')}</div>
-            <div className="truncate text-[11px] tracking-wide text-ink-dim">
-              {t('app.subtitle')}
-            </div>
-          </div>
-        )}
-      </div>
+      <Logo collapsed={collapsed} />
 
       <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-2" aria-label="main">
         {NAV_GROUPS.map(({ group, items }) => (
-          <div key={group} className="mb-2">
+          <div key={group} className="mb-2 [@media(max-height:710px)]:mb-1">
             {collapsed ? (
               <div className="mx-3 my-2 border-t border-cyan/10" />
             ) : (
@@ -43,7 +33,7 @@ export function Sidebar() {
                   onClick={() => go(r)}
                   title={collapsed ? t(`nav.${r}`) : undefined}
                   aria-current={active ? 'page' : undefined}
-                  className={`qr-nav group relative mb-0.5 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13.5px] transition-colors ${
+                  className={`qr-nav group relative mb-0.5 flex w-full items-center gap-3 rounded-lg px-3 py-2 [@media(max-height:710px)]:py-1.5 text-left text-[13.5px] transition-colors ${
                     active ? 'bg-cyan/12 text-ink' : 'text-ink-dim hover:bg-cyan/6 hover:text-ink'
                   }`}
                 >

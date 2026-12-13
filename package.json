@@ -1,6 +1,6 @@
 {
   "name": "quantum-race",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "A futuristic Twitch loyalty and cinematic giveaway platform featuring Quantum Points, weighted tickets, automated spaceship races, Star Citizen quiz integration, and OBS broadcasting.",
