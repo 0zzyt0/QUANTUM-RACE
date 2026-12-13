@@ -1,0 +1,1 @@
+ALTER TABLE `giveaway_publications` ADD `evidence_json` text;

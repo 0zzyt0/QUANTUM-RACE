@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `users_alias_uq` ON `users` (`alias`);
