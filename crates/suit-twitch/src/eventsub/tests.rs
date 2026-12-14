@@ -27,6 +27,11 @@ pub(super) fn notice(i: usize, session: &str) -> Value {
         "followed_at":"2026-01-01T10:00:00Z","started_at":"2026-01-01T10:00:00Z",
         "expires_at":"2026-01-01T10:05:00Z","ended_at":"2026-01-01T10:07:00Z"
     });
+    if kind == "stream.online" {
+        v["payload"]["event"] = json!({"broadcaster_user_id":"456","id":"789","type":"live","started_at":"2025-01-01T10:00:00Z"});
+    } else if kind == "stream.offline" {
+        v["payload"]["event"] = json!({"broadcaster_user_id":"456"});
+    }
     v
 }
 
@@ -41,7 +46,7 @@ fn read(v: &Value) -> Result<Ingress<Event>> {
 
 #[test]
 fn normalizes_all_topics_without_free_text_or_anonymous_identity() {
-    for i in 0..10 {
+    for i in 0..TOPICS.len() {
         let v = notice(i, "s");
         let event = read(&v).unwrap();
         assert!(!format!("{event:?}").contains("discard this"));
@@ -95,6 +100,8 @@ fn normalizes_all_topics_without_free_text_or_anonymous_identity() {
                         ..
                     }
                 )
+                | (10, Event::StreamOnline { .. })
+                | (11, Event::StreamOffline)
         ));
     }
     for i in [4, 5] {
@@ -139,6 +146,8 @@ fn rejects_stale_misdirected_revoked_and_invalid_notifications() {
 
 #[derive(Default)]
 pub(super) struct Policy {
+    pub(super) states: Vec<StreamState>,
+    pub(super) changes: Option<tokio::sync::mpsc::UnboundedSender<StreamState>>,
     pub(super) commits: Vec<Outcome>,
     pub(super) ready: Option<tokio::sync::oneshot::Sender<()>>,
     pub(super) fail: bool,
@@ -146,6 +155,12 @@ pub(super) struct Policy {
 }
 
 impl Effects for Policy {
+    fn stream_state(&mut self, state: StreamState) {
+        if let Some(changes) = &self.changes {
+            let _ = changes.send(state.clone());
+        }
+        self.states.push(state);
+    }
     async fn apply(&mut self, c: &mut SqliteConnection, _: &Ingress<Event>) -> Result<Outcome> {
         sqlx::query("INSERT INTO application_settings(key,value_json,updated_at) VALUES('test_effect','1',1)
             ON CONFLICT(key) DO UPDATE SET updated_at=updated_at+1").execute(c).await.map_err(storage)?;
@@ -393,4 +408,29 @@ async fn busy_writer_retries_the_same_event_and_reports_exhaustion_without_effec
         .unwrap(),
         1
     );
+}
+
+#[test]
+fn validates_live_transitions_and_never_treats_the_channel_as_a_viewer() {
+    for index in [10, 11] {
+        let v = notice(index, "s");
+        assert_eq!(read(&v).unwrap().twitch_user_id, None);
+        assert_eq!(
+            v["payload"]["subscription"]["condition"],
+            json!({"broadcaster_user_id":"456"})
+        );
+        let mut other = v;
+        other["payload"]["event"]["broadcaster_user_id"] = json!("457");
+        assert!(read(&other).is_err());
+    }
+    for (field, value) in [
+        ("type", json!("rerun")),
+        ("id", json!("0")),
+        ("started_at", json!("2099-01-01T00:00:00Z")),
+        ("started_at", Value::Null),
+    ] {
+        let mut v = notice(10, "s");
+        v["payload"]["event"][field] = value;
+        assert!(read(&v).is_err());
+    }
 }

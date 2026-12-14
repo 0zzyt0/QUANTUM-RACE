@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — ChatGPT — SQP-007b EventSub
+
+[Stream state work](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717128400) adds the two v1 stream topics and a fail-closed callback. New sessions and transfers check Helix. Online messages wait for a matching stream ID. Offline closes the interval before the receipt write. Loss, stop and cancellation clear the observation. The retry timer originally conflicted with the borrowed stop receiver. Moving the refresh outside the select resolved it. All 130 tests across five Rust crates passed including 75 Twitch tests, one economy fixture ignored. Rustfmt and Twitch/commands Clippy passed for Linux and Windows GNU. No live credentials used.
+
 ## 2026-12-15 — ChatGPT — SQP-007b Helix
 
 [Chatters read](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717101841) uses the verified broadcaster as moderator and returns a private, profile-bound snapshot. Ten Helix read tests passed with HTTP fixtures, including both profiles, duplicate and partial pages, wrong identity, insufficient scope and a future stream start. No balances or live accounts used.

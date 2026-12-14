@@ -1,5 +1,5 @@
 //! https://dev.twitch.tv/docs/eventsub/handling-websocket-events
-use super::{Effects, begin_event, process, protocol::*};
+use super::{Effects, Event, StreamState, begin_event, process, protocol::*};
 use crate::{
     auth::{TokenSource, TwitchAuth},
     helix::{Helix, valid_id},
@@ -115,27 +115,134 @@ async fn subscribe(h: &Helix<impl TokenSource>, channel: &str, id: &str) -> Resu
     Ok(ids)
 }
 
-struct Worker<'a, E> {
+/// Helix can briefly lag behind stream.online. Keep servicing the socket
+/// between probes so an offline event cancels the outstanding check.
+struct OnlineProbe {
+    id: String,
+    started_at: suit_core::Millis,
+    next: Instant,
+    retries: usize,
+}
+
+struct Worker<'a, E: Effects> {
     channel: &'a str,
-    environment: suit_core::DataEnvironment,
+    helix: &'a Helix<TwitchAuth>,
+    stream: StreamState,
+    ended_through: Option<suit_core::Millis>,
+    probe: Option<OnlineProbe>,
     pool: &'a SqlitePool,
     effects: &'a mut E,
     stop: watch::Receiver<bool>,
 }
+impl<E: Effects> Drop for Worker<'_, E> {
+    fn drop(&mut self) {
+        // Also runs when the host aborts the task or drops the future.
+        self.publish(StreamState::Unknown);
+    }
+}
+
 impl<E: Effects> Worker<'_, E> {
+    fn publish(&mut self, next: StreamState) {
+        if self.stream != next {
+            self.stream = next.clone();
+            self.effects.stream_state(next);
+        }
+    }
+
+    /// Subscribe first so transitions during the Helix request are buffered.
+    /// A delayed online notice is only a hint. Never reopen on its own.
+    async fn refresh(&mut self) -> Result<()> {
+        self.publish(StreamState::Unknown);
+        let current = tokio::select! {
+            biased;
+            _ = self.stop.wait_for(|b| *b) => return Ok(()),
+            result = self.helix.stream_status(self.channel) => result?,
+        };
+        if let Some(probe) = &mut self.probe
+            && current.as_ref().is_none_or(|stream| stream.id != probe.id)
+        {
+            let Some(delay) = [1, 3, 5].get(probe.retries) else {
+                return Err(Error::internal(
+                    "Twitch stream state could not be confirmed",
+                ));
+            };
+            probe.next = Instant::now() + Duration::from_secs(*delay);
+            probe.retries += 1;
+            return Ok(());
+        }
+        self.probe = None;
+        let state = match current {
+            None => StreamState::Offline,
+            Some(stream)
+                if self
+                    .ended_through
+                    .is_some_and(|end| stream.started_at <= end) =>
+            {
+                return Err(invalid());
+            }
+            Some(stream) => StreamState::Live {
+                id: stream.id,
+                started_at: stream.started_at,
+                verified_at: now_millis(),
+            },
+        };
+        self.publish(state);
+        Ok(())
+    }
+
     async fn dispatch(&mut self, v: Value, session: &str, ids: &Registry) -> Result<()> {
         if v["metadata"]["message_type"] == "session_keepalive" {
             return Ok(());
         }
         let event = notification(&v, self.channel, session, ids, now_millis())?;
-        process(
+        // A stop takes effect even while SQLite is busy. An old end from
+        // before the current stream started cannot close the newer stream.
+        if matches!(event.payload, Event::StreamOffline)
+            && self
+                .probe
+                .as_ref()
+                .is_none_or(|p| event.sent_at >= p.started_at)
+            && !matches!(&self.stream, StreamState::Live { started_at, .. } if event.sent_at < *started_at)
+        {
+            self.ended_through = Some(
+                self.ended_through
+                    .map_or(event.sent_at, |t| t.max(event.sent_at)),
+            );
+            self.probe = None;
+            self.publish(StreamState::Offline);
+        }
+        let promotion = match &event.payload {
+            Event::StreamOnline { id, started_at }
+                if self.ended_through.is_none_or(|end| *started_at > end)
+                    && self
+                        .probe
+                        .as_ref()
+                        .is_none_or(|p| *started_at > p.started_at)
+                    && !matches!(&self.stream, StreamState::Live { id: current, started_at: since, .. }
+                        if current == id || since > started_at) =>
+            {
+                Some((id.clone(), *started_at))
+            }
+            _ => None,
+        };
+        let fresh = process(
             self.pool,
             self.channel,
-            self.environment,
+            self.helix.environment(),
             &event,
             self.effects,
         )
-        .await
+        .await?;
+        if fresh && let Some((id, started_at)) = promotion {
+            self.probe = Some(OnlineProbe {
+                id,
+                started_at,
+                next: Instant::now(),
+                retries: 0,
+            });
+            self.refresh().await?;
+        }
+        Ok(())
     }
 
     /// Keep processing the old socket until the replacement welcome. Twitch
@@ -155,7 +262,10 @@ impl<E: Effects> Worker<'_, E> {
                 value=frame(&mut old.socket),if alive=>value,
             };
             match item {
-                Err(Fault::Lost) => alive = false,
+                Err(Fault::Lost) => {
+                    self.publish(StreamState::Unknown);
+                    alive = false;
+                }
                 Err(other) => return Err(other),
                 Ok(v) => self.dispatch(v, &old.id, ids).await?,
             }
@@ -164,9 +274,15 @@ impl<E: Effects> Worker<'_, E> {
 
     async fn listen(&mut self, mut session: Session, ids: Registry) -> Link<()> {
         loop {
-            let v = tokio::select! {
-                _=self.stop.wait_for(|b|*b)=>return Ok(()),
-                item=timeout(session.idle,frame(&mut session.socket))=>item.map_err(|_|Fault::Lost)??,
+            let retry = self.probe.as_ref().map(|probe| probe.next);
+            let frame = tokio::select! {
+                _ = self.stop.wait_for(|b| *b) => return Ok(()),
+                item = timeout(session.idle, frame(&mut session.socket)) => Some(item.map_err(|_|Fault::Lost)??),
+                _ = tokio::time::sleep_until(retry.unwrap_or_else(Instant::now)), if retry.is_some() => None,
+            };
+            let Some(v) = frame else {
+                self.refresh().await?;
+                continue;
             };
             if v["metadata"]["message_type"] == "session_reconnect" {
                 let info = &v["payload"]["session"];
@@ -178,6 +294,7 @@ impl<E: Effects> Worker<'_, E> {
                     return Ok(());
                 };
                 session = next;
+                self.refresh().await?;
             } else {
                 self.dispatch(v, &session.id, &ids).await?;
             }
@@ -206,11 +323,15 @@ async fn supervise(
     stop: watch::Receiver<bool>,
     url: &str,
 ) -> Result<()> {
+    effects.stream_state(StreamState::Unknown);
     if !valid_id(channel) {
         return Err(Error::new(ErrorCode::InvalidArgument, "Invalid channel"));
     }
     let mut worker = Worker {
-        environment: h.environment(),
+        helix: h,
+        stream: StreamState::Unknown,
+        ended_through: None,
+        probe: None,
         channel,
         pool,
         effects,
@@ -237,6 +358,10 @@ async fn supervise(
         };
         let result = match attempt {
             Ok((session, ids)) => {
+                worker.refresh().await?;
+                if *worker.stop.borrow() || worker.stop.has_changed().is_err() {
+                    return Ok(());
+                }
                 worker.effects.connected();
                 worker.listen(session, ids).await
             }
@@ -246,6 +371,8 @@ async fn supervise(
             Ok(()) => return Ok(()),
             Err(Fault::Stop(e)) => return Err(e),
             Err(Fault::Lost) => {
+                worker.probe = None;
+                worker.publish(StreamState::Unknown);
                 if started.elapsed() >= Duration::from_secs(60) {
                     delay = 1
                 }

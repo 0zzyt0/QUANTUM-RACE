@@ -7,7 +7,7 @@ use tokio::{net::TcpListener, sync::oneshot};
 use tokio_tungstenite::accept_async;
 use wiremock::{
     Mock, ResponseTemplate,
-    matchers::{body_json, header, method, path},
+    matchers::{body_json, header, method, path, query_param},
 };
 
 fn text(v: Value) -> Message {
@@ -48,21 +48,8 @@ async fn subscribes_with_broadcaster_handles_ping_and_revocation() {
 
 async fn exercise_subscriptions(environment: DataEnvironment) {
     let (h, api) = helix_for(environment).await;
-    for (i, (kind, version)) in TOPICS.iter().enumerate() {
-        let body = subscription(kind, version, "456", "session");
-        let mut response = body.clone();
-        response["id"] = json!(format!("sub-{i}"));
-        response["status"] = json!("enabled");
-        Mock::given(method("POST"))
-            .and(path("/eventsub/subscriptions"))
-            .and(body_json(body))
-            .and(header("Authorization", "Bearer fake-access"))
-            .and(header("Client-Id", "testpublicclient"))
-            .respond_with(ResponseTemplate::new(202).set_body_json(json!({"data":[response]})))
-            .expect(1)
-            .mount(&api)
-            .await;
-    }
+    streams(&api, live()).await;
+    mock_subscriptions(&api, "session").await;
     let (_dir, pool) = database(environment).await;
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("ws://{}/ws", listener.local_addr().unwrap());
@@ -93,6 +80,9 @@ async fn exercise_subscriptions(environment: DataEnvironment) {
     .unwrap();
     assert_eq!(result.unwrap_err().code, ErrorCode::InvalidStateTransition);
     assert_eq!(policy.commits.len(), 1);
+    assert!(
+        matches!(policy.states.as_slice(), [StreamState::Unknown,StreamState::Live{id,..},StreamState::Unknown] if id == "789")
+    );
 }
 
 #[tokio::test]
@@ -113,8 +103,12 @@ async fn reconnect_drains_old_socket_then_recognizes_redelivery() {
         ..Policy::default()
     };
     let ids = Registry::from([("sub-1".into(), "channel.subscribe")]);
+    let (h, _api) = helix_for(environment).await;
     let mut worker = Worker {
-        environment,
+        helix: &h,
+        stream: StreamState::Unknown,
+        ended_through: None,
+        probe: None,
         channel: "456",
         pool: &pool,
         effects: &mut policy,
@@ -144,6 +138,7 @@ async fn reconnect_drains_old_socket_then_recognizes_redelivery() {
     })
     .await
     .unwrap();
+    drop(worker);
     assert_eq!(policy.commits.len(), 1);
 }
 
@@ -168,4 +163,245 @@ async fn profile_mismatch_stops_before_socket_or_subscription_setup() {
                 .all(|r| r.url.path() == "/validate")
         );
     }
+}
+
+fn live() -> Value {
+    json!({"data":[{"type":"live","user_id":"456","id":"789","viewer_count":7,"started_at":"2025-01-01T10:00:00Z"}]})
+}
+
+async fn streams(api: &wiremock::MockServer, response: Value) {
+    Mock::given(method("GET"))
+        .and(path("/streams"))
+        .and(query_param("user_id", "456"))
+        .and(query_param("type", "live"))
+        .and(header("Authorization", "Bearer fake-access"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(response))
+        .up_to_n_times(1)
+        .expect(1)
+        .mount(api)
+        .await;
+}
+
+#[tokio::test]
+async fn online_requires_confirmation_and_old_notices_cannot_reopen_after_offline() {
+    let (h, api) = helix_for(Demo).await;
+    let (_d, pool) = database(Demo).await;
+    let (_tx, stop) = watch::channel(false);
+    let mut policy = Policy::default();
+    let ids = Registry::from([
+        ("sub-10".into(), "stream.online"),
+        ("sub-11".into(), "stream.offline"),
+    ]);
+    let mut worker = Worker {
+        channel: "456",
+        helix: &h,
+        stream: StreamState::Unknown,
+        ended_through: None,
+        probe: None,
+        pool: &pool,
+        effects: &mut policy,
+        stop,
+    };
+    streams(&api, json!({"data":[]})).await;
+    worker.refresh().await.unwrap();
+    assert_eq!(worker.stream, StreamState::Offline);
+    streams(&api, live()).await;
+    let mut start = notice(10, "s");
+    worker.dispatch(start.clone(), "s", &ids).await.unwrap();
+    worker.dispatch(start.clone(), "s", &ids).await.unwrap();
+    assert!(
+        matches!(&worker.stream,StreamState::Live{id,started_at,verified_at} if id=="789" && started_at<=verified_at)
+    );
+    let mut end = notice(11, "s");
+    end["metadata"]["message_id"] = json!("end-1");
+    worker.dispatch(end.clone(), "s", &ids).await.unwrap();
+    worker.dispatch(end, "s", &ids).await.unwrap();
+    start["metadata"]["message_id"] = json!("late-start");
+    worker.dispatch(start, "s", &ids).await.unwrap();
+    assert_eq!(worker.stream, StreamState::Offline);
+    assert_eq!(worker.effects.commits.len(), 3);
+    assert_eq!(worker.effects.states.len(), 4);
+    assert_eq!(
+        api.received_requests()
+            .await
+            .unwrap()
+            .iter()
+            .filter(|r| r.url.path() == "/streams")
+            .count(),
+        2
+    );
+    drop(worker);
+    assert_eq!(policy.states.last(), Some(&StreamState::Unknown));
+}
+
+#[tokio::test]
+async fn a_failed_stream_check_clears_live_state_without_claiming_offline() {
+    let (h, api) = helix_for(Production).await;
+    let (_d, pool) = database(Production).await;
+    let (_tx, stop) = watch::channel(false);
+    let mut policy = Policy::default();
+    let mut worker = Worker {
+        channel: "456",
+        helix: &h,
+        stream: StreamState::Unknown,
+        ended_through: None,
+        probe: None,
+        pool: &pool,
+        effects: &mut policy,
+        stop,
+    };
+    streams(&api, live()).await;
+    worker.refresh().await.unwrap();
+    Mock::given(path("/streams"))
+        .respond_with(ResponseTemplate::new(503))
+        .expect(1)
+        .mount(&api)
+        .await;
+    assert!(worker.refresh().await.is_err());
+    assert_eq!(worker.stream, StreamState::Unknown);
+    assert!(matches!(
+        worker.effects.states.as_slice(),
+        [StreamState::Live { .. }, StreamState::Unknown]
+    ));
+}
+
+async fn mock_subscriptions(api: &wiremock::MockServer, session: &str) {
+    for (i, (kind, version)) in TOPICS.iter().enumerate() {
+        let body = subscription(kind, version, "456", session);
+        let mut response = body.clone();
+        response["id"] = json!(format!("sub-{i}"));
+        response["status"] = json!("enabled");
+        Mock::given(method("POST"))
+            .and(path("/eventsub/subscriptions"))
+            .and(body_json(body))
+            .and(header("Authorization", "Bearer fake-access"))
+            .and(header("Client-Id", "testpublicclient"))
+            .respond_with(ResponseTemplate::new(202).set_body_json(json!({"data":[response]})))
+            .expect(1)
+            .mount(api)
+            .await;
+    }
+}
+
+#[tokio::test]
+async fn connection_loss_closes_live_interval_and_checks_again_after_reconnect() {
+    let (h, api) = helix_for(Production).await;
+    let (_dir, pool) = database(Production).await;
+    let (_tx, stop) = watch::channel(false);
+    let mut policy = Policy::default();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/ws", listener.local_addr().unwrap());
+    mock_subscriptions(&api, "before").await;
+    mock_subscriptions(&api, "after").await;
+    streams(&api, live()).await;
+    streams(&api, json!({"data":[]})).await;
+    let server = async {
+        let mut ws = welcome(&listener, "before").await;
+        ws.close(None).await.unwrap();
+        let mut next = welcome(&listener, "after").await;
+        let mut stop = notice(0, "after");
+        stop["metadata"]["message_type"] = json!("revocation");
+        next.send(text(stop)).await.unwrap();
+    };
+    let worker = supervise(&h, "456", &pool, &mut policy, stop, &url);
+    let ((), result) = timeout(Duration::from_secs(8), async {
+        tokio::join!(server, worker)
+    })
+    .await
+    .unwrap();
+    assert_eq!(result.unwrap_err().code, ErrorCode::InvalidStateTransition);
+    assert!(matches!(
+        policy.states.as_slice(),
+        [
+            StreamState::Unknown,
+            StreamState::Live { .. },
+            StreamState::Unknown,
+            StreamState::Offline,
+            StreamState::Unknown
+        ]
+    ));
+}
+
+#[tokio::test]
+async fn lagging_helix_retries_only_the_matching_stream_and_offline_cancels_the_probe() {
+    let (h, api) = helix_for(Demo).await;
+    let (_d, pool) = database(Demo).await;
+    let (_tx, stop) = watch::channel(false);
+    let mut policy = Policy::default();
+    let ids = Registry::from([
+        ("sub-10".into(), "stream.online"),
+        ("sub-11".into(), "stream.offline"),
+    ]);
+    let mut w = Worker {
+        channel: "456",
+        helix: &h,
+        stream: StreamState::Unknown,
+        ended_through: None,
+        probe: None,
+        pool: &pool,
+        effects: &mut policy,
+        stop,
+    };
+    streams(&api, json!({"data":[]})).await;
+    w.dispatch(notice(10, "s"), "s", &ids).await.unwrap();
+    assert_eq!(w.stream, StreamState::Unknown);
+    assert_eq!(w.probe.as_ref().unwrap().retries, 1);
+    let mut wrong = live();
+    wrong["data"][0]["id"] = json!("1000");
+    streams(&api, wrong).await;
+    w.refresh().await.unwrap();
+    assert_eq!(w.stream, StreamState::Unknown);
+    assert_eq!(w.probe.as_ref().unwrap().retries, 2);
+    streams(&api, live()).await;
+    w.refresh().await.unwrap();
+    assert!(matches!(w.stream, StreamState::Live { .. }));
+    assert!(w.probe.is_none());
+    let mut newer = notice(10, "s");
+    newer["metadata"]["message_id"] = json!("other");
+    newer["payload"]["event"]["id"] = json!("790");
+    newer["payload"]["event"]["started_at"] = json!("2025-01-02T10:00:00Z");
+    streams(&api, json!({"data":[]})).await;
+    w.dispatch(newer, "s", &ids).await.unwrap();
+    assert_eq!(w.stream, StreamState::Unknown);
+    let mut end = notice(11, "s");
+    end["metadata"]["message_id"] = json!("end");
+    w.dispatch(end, "s", &ids).await.unwrap();
+    assert_eq!(w.stream, StreamState::Offline);
+    assert!(w.probe.is_none());
+}
+
+#[tokio::test]
+async fn delayed_online_is_rechecked_on_the_socket_and_shutdown_clears_the_interval() {
+    let (h, api) = helix_for(Demo).await;
+    let (_dir, pool) = database(Demo).await;
+    let (tx, stop) = watch::channel(false);
+    let (changes, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let mut policy = Policy {
+        changes: Some(changes),
+        ..Policy::default()
+    };
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/ws", listener.local_addr().unwrap());
+    mock_subscriptions(&api, "session").await;
+    streams(&api, json!({"data":[]})).await;
+    streams(&api, json!({"data":[]})).await;
+    streams(&api, live()).await;
+    let server = async {
+        let mut ws = welcome(&listener, "session").await;
+        assert_eq!(rx.recv().await, Some(StreamState::Unknown));
+        assert_eq!(rx.recv().await, Some(StreamState::Offline));
+        ws.send(text(notice(10, "session"))).await.unwrap();
+        assert_eq!(rx.recv().await, Some(StreamState::Unknown));
+        assert!(matches!(rx.recv().await,Some(StreamState::Live{id,..}) if id=="789"));
+        tx.send(true).unwrap();
+        assert_eq!(rx.recv().await, Some(StreamState::Unknown));
+    };
+    let worker = supervise(&h, "456", &pool, &mut policy, stop, &url);
+    let ((), result) = timeout(Duration::from_secs(8), async {
+        tokio::join!(server, worker)
+    })
+    .await
+    .unwrap();
+    result.unwrap();
+    assert_eq!(policy.commits.len(), 1);
 }
