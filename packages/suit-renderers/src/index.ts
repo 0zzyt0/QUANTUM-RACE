@@ -36,3 +36,24 @@ export {
   type HangarSlotPhase,
 } from './hangar-timeline';
 export { HangarShowcase, type HangarShowcaseProps } from './HangarShowcase';
+export {
+  RACE_DEMO_CYCLE_MS,
+  RACE_FINISH_PADDING_X,
+  RACE_WORLD_START_X,
+  computeRaceCamera,
+  createRaceDemoSnapshot,
+  getTrackMetrics,
+  interpolatePilotProgress,
+  projectPilotToTrack,
+  rankRacePilots,
+  sanitizeRacePayload,
+  type ProjectedPilot,
+  type RaceOverlayPayload,
+  type RacePhase,
+  type RacePilotTelemetry,
+  type RacePodiumEntry,
+  type SanitizedRacePayload,
+  type SanitizedRacePilot,
+  type SanitizedRacePodiumEntry,
+  type TrackMetrics,
+} from './race-model';

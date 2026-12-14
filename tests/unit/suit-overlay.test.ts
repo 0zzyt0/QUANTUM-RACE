@@ -161,6 +161,7 @@ describe('SQP-012 PixiJS CSP safety & v1 isolation', () => {
     ) as { dependencies?: Record<string, string> };
 
     expect(pkg.dependencies?.['pixi.js']).toBeDefined();
+    expect(pkg.dependencies?.['@quantum-race/suit-renderers']).toBe('workspace:*');
     expect(pkg.dependencies?.['@quantum-race/ui']).toBeUndefined();
     expect(pkg.dependencies?.['@quantum-race/race-renderer']).toBeUndefined();
   });
