@@ -1,0 +1,336 @@
+use super::*;
+use serde_json::{Value, json};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{body_string_contains, header, method, path},
+};
+
+const CLIENT: &str = "testpublicclient";
+const BOT: Role = Role::Bot;
+
+async fn fixture() -> (TwitchAuth, MockServer) {
+    let server = MockServer::start().await;
+    let mut auth = TwitchAuth::load(
+        CLIENT,
+        "pilot",
+        "bot",
+        Vault::Memory {
+            data: None,
+            fail: false,
+        },
+    )
+    .await
+    .unwrap();
+    auth.oauth.base = server.uri();
+    (auth, server)
+}
+
+async fn reply(s: &MockServer, endpoint: &'static str, status: u16, body: Value) {
+    Mock::given(path(endpoint))
+        .respond_with(ResponseTemplate::new(status).set_body_json(body))
+        .up_to_n_times(1)
+        .expect(1)
+        .mount(s)
+        .await;
+}
+
+fn grant() -> Value {
+    json!({"device_code":"private-code","user_code":"SHOW-123","interval":1,"expires_in":300,
+        "verification_uri":"https://untrusted.invalid"})
+}
+
+fn tokens() -> Value {
+    json!({"access_token":"fake-access","refresh_token":"fake-refresh","token_type":"bearer","expires_in":3600})
+}
+
+fn identity() -> Value {
+    json!({"client_id":CLIENT,"login":"bot","user_id":"123","scopes":BOT.scopes(),"expires_in":7200})
+}
+
+async fn start(auth: &mut TwitchAuth, s: &MockServer) -> Activation {
+    reply(s, "/device", 200, grant()).await;
+    auth.begin(BOT).await.unwrap()
+}
+
+async fn poll_now(auth: &mut TwitchAuth) -> Result<Poll> {
+    auth.pending[1].as_mut().unwrap().next = Instant::now();
+    auth.poll(BOT).await
+}
+
+async fn login(auth: &mut TwitchAuth, s: &MockServer, v: Value) -> Result<Poll> {
+    start(auth, s).await;
+    reply(s, "/token", 200, tokens()).await;
+    reply(s, "/validate", 200, v).await;
+    poll_now(auth).await
+}
+
+#[tokio::test]
+async fn respects_poll_floor_rate_limit_and_cancel() {
+    let (mut auth, s) = fixture().await;
+    let ui = start(&mut auth, &s).await;
+    assert_eq!(
+        ui.url,
+        "https://www.twitch.tv/activate?public=true&device-code=SHOW-123"
+    );
+    assert_eq!(ui.poll_after, Duration::from_secs(5));
+    assert!(matches!(auth.begin(BOT).await, Err(Error::Busy)));
+    assert!(matches!(auth.poll(BOT).await, Ok(Poll::Wait(_))));
+    assert_eq!(s.received_requests().await.unwrap().len(), 1);
+    reply(
+        &s,
+        "/token",
+        400,
+        json!({"message":"authorization_pending"}),
+    )
+    .await;
+    assert!(matches!(poll_now(&mut auth).await, Ok(Poll::Wait(_))));
+    reply(&s, "/token", 429, json!({})).await;
+    assert!(matches!(poll_now(&mut auth).await,Ok(Poll::Wait(d)) if d>Duration::from_secs(9)));
+    auth.cancel(BOT);
+    assert_eq!(auth.poll(BOT).await, Err(Error::Disconnected));
+}
+
+#[tokio::test]
+async fn expires_locally_before_sending() {
+    let (mut auth, s) = fixture().await;
+    start(&mut auth, &s).await;
+    auth.pending[1].as_mut().unwrap().deadline = Instant::now();
+    assert_eq!(auth.poll(BOT).await, Err(Error::Expired));
+    assert_eq!(s.received_requests().await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn public_client_uses_form_and_distinct_scopes() {
+    let (mut auth, s) = fixture().await;
+    login(&mut auth, &s, identity()).await.unwrap();
+    reply(&s, "/device", 200, grant()).await;
+    auth.begin(Role::Broadcaster).await.unwrap();
+    let seen = s.received_requests().await.unwrap();
+    for r in &seen {
+        assert!(!String::from_utf8_lossy(&r.body).contains("client_secret"));
+        assert!(r.url.query().is_none());
+    }
+    assert!(String::from_utf8_lossy(&seen[0].body).contains("chat%3Aedit"));
+    assert!(String::from_utf8_lossy(&seen[1].body).contains("device_code=private-code"));
+    assert_eq!(seen[2].headers["authorization"], "OAuth fake-access");
+    let channel = String::from_utf8_lossy(&seen[3].body);
+    assert!(channel.contains("moderator%3Aread%3Afollowers") && !channel.contains("chat%3Aedit"));
+    assert_eq!(auth.access(BOT).await.unwrap().bearer(), "fake-access");
+    assert!(matches!(
+        auth.access(Role::Broadcaster).await,
+        Err(Error::Disconnected)
+    ));
+}
+
+#[tokio::test]
+async fn rejects_client_identity_scope_and_role_mismatch() {
+    let (mut auth, s) = fixture().await;
+    for (field, wrong) in [
+        ("client_id", json!("different")),
+        ("user_id", json!("0")),
+        ("login", json!("other")),
+        ("scopes", json!(["chat:read"])),
+    ] {
+        let mut v = identity();
+        v[field] = wrong;
+        assert_eq!(login(&mut auth, &s, v).await, Err(Error::Denied));
+        assert!(auth.accounts[1].tokens.is_none());
+    }
+    auth.accounts[0].pin = Some("123".to_owned());
+    assert_eq!(login(&mut auth, &s, identity()).await, Err(Error::Denied));
+}
+
+#[tokio::test]
+async fn pin_survives_disconnect_and_allows_rename_only() {
+    let (mut auth, s) = fixture().await;
+    login(&mut auth, &s, identity()).await.unwrap();
+    reply(&s, "/revoke", 503, json!({})).await;
+    assert_eq!(auth.disconnect(BOT).await, Err(Error::RevokeFailed));
+    let mut restored = TwitchAuth::load(CLIENT, "pilot", "bot", auth.vault)
+        .await
+        .unwrap();
+    restored.oauth.base = s.uri();
+    assert!(matches!(
+        restored.access(BOT).await,
+        Err(Error::Disconnected)
+    ));
+    let mut v = identity();
+    v["user_id"] = json!("987");
+    assert_eq!(login(&mut restored, &s, v).await, Err(Error::Denied));
+    let mut v = identity();
+    v["login"] = json!("renamed");
+    assert!(
+        matches!(login(&mut restored,&s,v).await,Ok(Poll::Connected(id)) if id.login=="renamed")
+    );
+}
+
+#[tokio::test]
+async fn startup_revalidates_and_rotates_once_then_rechecks_before_an_hour() {
+    let (mut auth, s) = fixture().await;
+    login(&mut auth, &s, identity()).await.unwrap();
+    let mut restored = TwitchAuth::load(CLIENT, "pilot", "bot", auth.vault)
+        .await
+        .unwrap();
+    restored.oauth.base = s.uri();
+    reply(&s, "/validate", 401, json!({})).await;
+    let mut next = tokens();
+    next["access_token"] = json!("rotated");
+    next["refresh_token"] = json!("new-refresh");
+    Mock::given(method("POST"))
+        .and(path("/token"))
+        .and(body_string_contains("refresh_token=fake-refresh"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(next))
+        .expect(1)
+        .mount(&s)
+        .await;
+    Mock::given(path("/validate"))
+        .and(header("authorization", "OAuth rotated"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(identity()))
+        .expect(2)
+        .mount(&s)
+        .await;
+    for _ in 0..2 {
+        assert_eq!(restored.access(BOT).await.unwrap().bearer(), "rotated");
+    }
+    assert!(
+        restored.verified[1].as_ref().unwrap().check_at
+            <= Instant::now() + Duration::from_secs(3300)
+    );
+    restored.verified[1].as_mut().unwrap().check_at = Instant::now();
+    assert_eq!(restored.access(BOT).await.unwrap().bearer(), "rotated");
+    let stored = TwitchAuth::load(CLIENT, "pilot", "bot", restored.vault)
+        .await
+        .unwrap();
+    assert_eq!(
+        stored.accounts[1].tokens.as_ref().unwrap().refresh_token,
+        "new-refresh"
+    );
+}
+
+#[tokio::test]
+async fn no_cached_access_after_network_gap_or_invalid_refresh() {
+    let (mut auth, s) = fixture().await;
+    login(&mut auth, &s, identity()).await.unwrap();
+    auth.invalidate(BOT);
+    reply(&s, "/validate", 500, json!({})).await;
+    assert!(matches!(auth.access(BOT).await, Err(Error::Network)));
+    reply(&s, "/validate", 401, json!({})).await;
+    reply(&s, "/token", 400, json!({})).await;
+    assert!(matches!(auth.access(BOT).await, Err(Error::Unauthorized)));
+    assert!(matches!(auth.access(BOT).await, Err(Error::Disconnected)));
+    assert_eq!(auth.accounts[1].pin.as_deref(), Some("123"));
+}
+
+#[tokio::test]
+async fn bad_storage_fails_closed() {
+    let (mut auth, s) = fixture().await;
+    auth.vault = Vault::Memory {
+        data: None,
+        fail: true,
+    };
+    assert_eq!(login(&mut auth, &s, identity()).await, Err(Error::Storage));
+    assert!(matches!(auth.access(BOT).await, Err(Error::Storage)));
+    let corrupt = Vault::Memory {
+        data: Some(b"broken".to_vec()),
+        fail: false,
+    };
+    assert!(matches!(
+        TwitchAuth::load(CLIENT, "pilot", "bot", corrupt).await,
+        Err(Error::Storage)
+    ));
+}
+
+#[tokio::test]
+async fn limits_provider_payload_and_refuses_redirects_and_invalid_tokens() {
+    let (mut auth, s) = fixture().await;
+    reply(&s, "/device", 200, json!({"bad":"x".repeat(65536)})).await;
+    assert!(matches!(auth.begin(BOT).await, Err(Error::InvalidResponse)));
+    Mock::given(path("/device"))
+        .respond_with(
+            ResponseTemplate::new(307)
+                .insert_header("location", format!("{}/other", s.uri()).as_str()),
+        )
+        .up_to_n_times(1)
+        .expect(1)
+        .mount(&s)
+        .await;
+    assert!(matches!(auth.begin(BOT).await, Err(Error::Network)));
+    assert_eq!(s.received_requests().await.unwrap().len(), 2);
+    start(&mut auth, &s).await;
+    let mut bad = tokens();
+    bad["access_token"] = json!("bad\nheader");
+    reply(&s, "/token", 200, bad).await;
+    assert_eq!(poll_now(&mut auth).await, Err(Error::InvalidResponse));
+}
+
+#[tokio::test]
+async fn rotation_cannot_change_the_bound_account() {
+    let (mut auth, s) = fixture().await;
+    login(&mut auth, &s, identity()).await.unwrap();
+    auth.invalidate(BOT);
+    reply(&s, "/validate", 401, json!({})).await;
+    reply(&s, "/token", 200, tokens()).await;
+    let mut switched = identity();
+    switched["user_id"] = json!("789");
+    reply(&s, "/validate", 200, switched).await;
+    assert!(matches!(auth.access(BOT).await, Err(Error::Denied)));
+    let mut restored = TwitchAuth::load(CLIENT, "pilot", "bot", auth.vault)
+        .await
+        .unwrap();
+    assert!(matches!(
+        restored.access(BOT).await,
+        Err(Error::Disconnected)
+    ));
+    assert_eq!(restored.accounts[1].pin.as_deref(), Some("123"));
+}
+
+#[tokio::test]
+async fn rejects_unpinned_credentials_and_duplicate_account_ids() {
+    for record in [
+        json!([{"pin":"10"},{"pin":"10"}]),
+        json!([{},{"tokens":{"access_token":"fake","refresh_token":"fake"}}]),
+    ] {
+        let vault = Vault::Memory {
+            data: Some(serde_json::to_vec(&record).unwrap()),
+            fail: false,
+        };
+        assert!(matches!(
+            TwitchAuth::load(CLIENT, "pilot", "bot", vault).await,
+            Err(Error::Storage)
+        ));
+    }
+}
+
+#[tokio::test]
+async fn denial_ends_polling_without_leaking_provider_text() {
+    let (mut auth, s) = fixture().await;
+    start(&mut auth, &s).await;
+    reply(
+        &s,
+        "/token",
+        400,
+        json!({"message":"sensitive provider text"}),
+    )
+    .await;
+    assert_eq!(poll_now(&mut auth).await, Err(Error::Denied));
+    assert_eq!(auth.poll(BOT).await, Err(Error::Disconnected));
+}
+
+#[tokio::test]
+async fn broadcaster_and_bot_remain_independent() {
+    let (mut auth, s) = fixture().await;
+    login(&mut auth, &s, identity()).await.unwrap();
+    let role = Role::Broadcaster;
+    reply(&s, "/device", 200, grant()).await;
+    auth.begin(role).await.unwrap();
+    auth.pending[0].as_mut().unwrap().next = Instant::now();
+    let mut channel = tokens();
+    channel["access_token"] = json!("channel-access");
+    reply(&s, "/token", 200, channel).await;
+    reply(&s, "/validate", 200, json!({"client_id":CLIENT,"login":"pilot","user_id":"456","scopes":role.scopes(),"expires_in":900})).await;
+    assert!(matches!(auth.poll(role).await,Ok(Poll::Connected(id)) if id.login=="pilot"));
+    reply(&s, "/revoke", 200, json!({})).await;
+    auth.disconnect(BOT).await.unwrap();
+    assert_eq!(auth.access(role).await.unwrap().bearer(), "channel-access");
+    assert!(matches!(auth.access(BOT).await, Err(Error::Disconnected)));
+}

@@ -1,0 +1,386 @@
+//! Device authorization for a public client. Keep one owner per app/profile.
+//! Drive each role from a serialized backend task. Complete each async operation
+//! before cancellation or shutdown, especially during single-use token rotation.
+mod http;
+#[cfg(test)]
+mod tests;
+mod vault;
+
+use http::{Exchange, OAuth};
+use serde::{Deserialize, Serialize};
+use std::time::Duration;
+use tokio::time::Instant;
+use vault::Vault;
+use zeroize::{ZeroizeOnDrop, Zeroizing};
+
+type Result<T> = std::result::Result<T, Error>;
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum Error {
+    InvalidConfiguration,
+    Network,
+    InvalidResponse,
+    Denied,
+    Unauthorized,
+    Expired,
+    Busy,
+    Disconnected,
+    Storage,
+    RevokeFailed,
+}
+
+#[derive(Clone, Copy)]
+pub enum Environment {
+    Demo,
+    Production,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Role {
+    Broadcaster,
+    Bot,
+}
+
+impl Role {
+    fn scopes(self) -> &'static [&'static str] {
+        match self {
+            Self::Broadcaster => &[
+                "channel:read:subscriptions",
+                "moderator:read:chatters",
+                "moderator:read:followers",
+                "bits:read",
+                "channel:read:hype_train",
+            ],
+            Self::Bot => &["chat:read", "chat:edit", "user:manage:whispers"],
+        }
+    }
+    fn index(self) -> usize {
+        usize::from(self == Self::Bot)
+    }
+}
+
+#[derive(Serialize, Deserialize, ZeroizeOnDrop)]
+struct Tokens {
+    access_token: String,
+    refresh_token: String,
+}
+
+impl Tokens {
+    fn valid(&self) -> bool {
+        http::secret_valid(&self.access_token) && http::secret_valid(&self.refresh_token)
+    }
+}
+
+#[derive(Serialize, Deserialize, Default)]
+struct Account {
+    pin: Option<String>,
+    tokens: Option<Tokens>,
+}
+
+fn valid_id(id: &str) -> bool {
+    (1..=32).contains(&id.len()) && !id.starts_with('0') && id.bytes().all(|c| c.is_ascii_digit())
+}
+
+fn valid_login(login: &str) -> bool {
+    (1..=25).contains(&login.len())
+        && login
+            .bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+}
+
+/// Only the short-lived user code and fixed Twitch activation URL go to the UI.
+pub struct Activation {
+    pub user_code: String,
+    pub url: String,
+    pub expires_in: Duration,
+    pub poll_after: Duration,
+}
+
+struct Pending {
+    code: Zeroizing<String>,
+    deadline: Instant,
+    next: Instant,
+    interval: Duration,
+}
+
+#[derive(Debug, PartialEq, Eq, Clone)]
+pub struct Identity {
+    pub user_id: String,
+    pub login: String,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Poll {
+    Wait(Duration),
+    Connected(Identity),
+}
+
+struct Verified {
+    identity: Identity,
+    check_at: Instant,
+}
+
+/// A short-lived backend borrow. No Debug, Clone or Serialize implementation.
+pub struct Access<'a> {
+    pub identity: &'a Identity,
+    token: &'a str,
+}
+
+impl Access<'_> {
+    pub fn bearer(&self) -> &str {
+        self.token
+    }
+}
+
+pub struct TwitchAuth {
+    oauth: OAuth,
+    vault: Vault,
+    expected: [String; 2],
+    accounts: [Account; 2],
+    pending: [Option<Pending>; 2],
+    verified: [Option<Verified>; 2],
+    storage_failed: bool,
+}
+
+impl TwitchAuth {
+    /// Load pins and untrusted credentials. Call access on startup and at least
+    /// every 55 minutes while connected. The first call always validates online.
+    pub async fn open(
+        client_id: &str,
+        environment: Environment,
+        broadcaster: &str,
+        bot: &str,
+    ) -> Result<Self> {
+        let profile = match environment {
+            Environment::Demo => "demo",
+            Environment::Production => "production",
+        };
+        Self::load(
+            client_id,
+            broadcaster,
+            bot,
+            Vault::platform(format!("suit.twitch.v1.{profile}.{client_id}")),
+        )
+        .await
+    }
+
+    async fn load(client_id: &str, broadcaster: &str, bot: &str, vault: Vault) -> Result<Self> {
+        if !(10..=100).contains(&client_id.len())
+            || !client_id.bytes().all(|b| b.is_ascii_alphanumeric())
+            || !valid_login(broadcaster)
+            || !valid_login(bot)
+            || broadcaster == bot
+        {
+            return Err(Error::InvalidConfiguration);
+        }
+        let accounts: [Account; 2] = match vault.load().await? {
+            None => Default::default(),
+            Some(data) => {
+                serde_json::from_slice(&Zeroizing::new(data)).map_err(|_| Error::Storage)?
+            }
+        };
+        if accounts.iter().any(|a| {
+            a.pin.as_deref().is_some_and(|p| !valid_id(p))
+                || a.tokens
+                    .as_ref()
+                    .is_some_and(|t| a.pin.is_none() || !t.valid())
+        }) || (accounts[0].pin.is_some() && accounts[0].pin == accounts[1].pin)
+        {
+            return Err(Error::Storage);
+        }
+        Ok(Self {
+            oauth: OAuth::new(client_id.to_owned())?,
+            vault,
+            accounts,
+            expected: [broadcaster.to_owned(), bot.to_owned()],
+            pending: [None, None],
+            verified: [None, None],
+            storage_failed: false,
+        })
+    }
+
+    fn ready(&self) -> Result<()> {
+        if self.storage_failed {
+            Err(Error::Storage)
+        } else {
+            Ok(())
+        }
+    }
+
+    async fn persist(&mut self) -> Result<()> {
+        // On any ambiguous write, require a fresh read before using either role.
+        self.storage_failed = true;
+        let bytes = Zeroizing::new(serde_json::to_vec(&self.accounts).map_err(|_| Error::Storage)?);
+        self.vault.save(bytes).await?;
+        self.storage_failed = false;
+        Ok(())
+    }
+
+    pub async fn begin(&mut self, role: Role) -> Result<Activation> {
+        self.ready()?;
+        let i = role.index();
+        let now = Instant::now();
+        if self.accounts[i].tokens.is_some()
+            || self.pending[i].as_ref().is_some_and(|p| p.deadline > now)
+        {
+            return Err(Error::Busy);
+        }
+        let grant = self.oauth.start(role).await?;
+        let interval = Duration::from_secs(grant.interval.max(5));
+        let deadline = now + Duration::from_secs(grant.expires_in);
+        if deadline <= Instant::now() {
+            return Err(Error::Expired);
+        }
+        self.pending[i] = Some(Pending {
+            code: grant.device_code,
+            deadline,
+            next: Instant::now() + interval,
+            interval,
+        });
+        Ok(Activation {
+            url: format!(
+                "https://www.twitch.tv/activate?public=true&device-code={}",
+                grant.user_code
+            ),
+            user_code: grant.user_code,
+            expires_in: deadline.saturating_duration_since(Instant::now()),
+            poll_after: interval,
+        })
+    }
+
+    pub fn cancel(&mut self, role: Role) {
+        self.pending[role.index()] = None;
+    }
+
+    pub async fn poll(&mut self, role: Role) -> Result<Poll> {
+        self.ready()?;
+        let i = role.index();
+        let mut p = self.pending[i].take().ok_or(Error::Disconnected)?;
+        let now = Instant::now();
+        if now >= p.deadline {
+            return Err(Error::Expired);
+        }
+        if now < p.next {
+            let wait = p.next.min(p.deadline) - now;
+            self.pending[i] = Some(p);
+            return Ok(Poll::Wait(wait));
+        }
+        let result = self.oauth.exchange(role, &p.code).await;
+        if Instant::now() >= p.deadline {
+            return Err(Error::Expired);
+        }
+        match result {
+            Ok(Exchange::Authorized(tokens)) => {
+                let verified = self.verify(role, &tokens).await?;
+                self.accounts[i].pin = Some(verified.identity.user_id.clone());
+                self.accounts[i].tokens = Some(tokens);
+                self.persist().await?;
+                let identity = verified.identity.clone();
+                self.verified[i] = Some(verified);
+                return Ok(Poll::Connected(identity));
+            }
+            Ok(Exchange::Pending) => (),
+            Ok(Exchange::SlowDown) | Err(Error::Network) => p.interval += Duration::from_secs(5),
+            Err(e) => return Err(e),
+        }
+        p.next = (Instant::now() + p.interval).min(p.deadline);
+        let wait = p.next.saturating_duration_since(Instant::now());
+        self.pending[i] = Some(p);
+        Ok(Poll::Wait(wait))
+    }
+
+    async fn verify(&self, role: Role, tokens: &Tokens) -> Result<Verified> {
+        let i = role.index();
+        let now = Instant::now();
+        let (identity, ttl) = self.oauth.validate(role, &tokens.access_token).await?;
+        let matches = match &self.accounts[i].pin {
+            Some(pin) => pin == &identity.user_id,
+            None => identity.login == self.expected[i],
+        };
+        if !matches || self.accounts[1 - i].pin.as_ref() == Some(&identity.user_id) {
+            return Err(Error::Denied);
+        }
+        let check_at = now + ttl.min(Duration::from_secs(55 * 60));
+        if check_at <= Instant::now() {
+            return Err(Error::Unauthorized);
+        }
+        Ok(Verified { identity, check_at })
+    }
+
+    /// Invalidate cached verification immediately after a backend API returns 401.
+    pub fn invalidate(&mut self, role: Role) {
+        self.verified[role.index()] = None;
+    }
+
+    async fn revalidate(&mut self, role: Role) -> Result<Verified> {
+        let i = role.index();
+        let tokens = self.accounts[i]
+            .tokens
+            .as_ref()
+            .ok_or(Error::Disconnected)?;
+        match self.verify(role, tokens).await {
+            Err(Error::Unauthorized) => {
+                let rotated = self.oauth.refresh(&tokens.refresh_token).await?;
+                // Persist the replacement before a network interruption can lose
+                // the one-use refresh token. The pin remains unchanged.
+                self.accounts[i].tokens = Some(rotated);
+                self.persist().await?;
+                self.verify(
+                    role,
+                    self.accounts[i]
+                        .tokens
+                        .as_ref()
+                        .ok_or(Error::Disconnected)?,
+                )
+                .await
+            }
+            result => result,
+        }
+    }
+
+    pub async fn access(&mut self, role: Role) -> Result<Access<'_>> {
+        self.ready()?;
+        let i = role.index();
+        if self.verified[i]
+            .as_ref()
+            .is_none_or(|v| Instant::now() >= v.check_at)
+        {
+            self.verified[i] = None;
+            match self.revalidate(role).await {
+                Ok(verified) => self.verified[i] = Some(verified),
+                Err(e @ (Error::Unauthorized | Error::Denied)) => {
+                    self.accounts[i].tokens = None;
+                    self.persist().await?;
+                    return Err(e);
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(Access {
+            identity: &self.verified[i]
+                .as_ref()
+                .ok_or(Error::Disconnected)?
+                .identity,
+            token: &self.accounts[i]
+                .tokens
+                .as_ref()
+                .ok_or(Error::Disconnected)?
+                .access_token,
+        })
+    }
+
+    /// Preserve identity pins, remove credentials locally before remote revocation.
+    pub async fn disconnect(&mut self, role: Role) -> Result<()> {
+        self.ready()?;
+        self.cancel(role);
+        self.invalidate(role);
+        if let Some(tokens) = self.accounts[role.index()].tokens.take() {
+            self.persist().await?;
+            self.oauth
+                .revoke(&tokens.access_token)
+                .await
+                .map_err(|_| Error::RevokeFailed)?;
+        }
+        Ok(())
+    }
+}
