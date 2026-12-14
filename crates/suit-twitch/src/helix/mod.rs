@@ -15,9 +15,12 @@ use tokio::{sync::Mutex, time::Instant};
 pub enum WhisperOutcome {
     /// Twitch returned 204. Its moderation system may still drop the message.
     Accepted,
-    /// Twitch refused the request. Never echo the private body in chat.
+    /// HTTP 400, 403 or 404. Privacy settings and account restrictions can
+    /// cause 403. Never echo the private body in chat.
     Rejected,
-    /// The bot needs revalidation, permission or a verified phone number.
+    /// HTTP 401 invalidates the cached verification. Twitch also returns
+    /// 401 for a missing scope or an unverified sender phone, so pause
+    /// whispers instead of retrying authentication in a loop.
     Unauthorized,
     RateLimited {
         retry_after: Duration,
@@ -68,6 +71,10 @@ impl<T: TokenSource> Helix<T> {
         })
     }
 
+    /// Dispatch from a worker outside the IRC read loop. Sends are serialized
+    /// through the HTTP response so that a 429 also delays queued requests.
+    /// Each HTTP call has a ten-second timeout.
+    ///
     /// One send attempt. Use the first-contact limit because the bot has no
     /// reliable record of prior inbound whispers. Never send text via the URL.
     pub async fn send_whisper(&self, to: &str, text: &str) -> Result<WhisperOutcome> {

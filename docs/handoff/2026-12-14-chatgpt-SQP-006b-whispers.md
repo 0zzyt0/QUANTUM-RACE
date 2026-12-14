@@ -10,13 +10,15 @@ Merge #83 first. This branch is stacked on the reviewed OAuth implementation and
 
 Construct `suit_twitch::helix::Helix::new(client_id, auth.clone())` once per active bot. Share it through an Arc. Use the same public client ID as OAuth. The sender is the verified bot. Pass the recipient’s numeric Twitch ID as a string and a private notice to `send_whisper(to, text).await`. Never pass the internal database ID or a login.
 
-| Outcome      | Meaning and suggested routing                                                                                                     |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| Accepted     | HTTP 204. Twitch can silently drop a message. Stop here.                                                                          |
-| Rejected     | HTTP 400, 403 or 404. Use a separate generic chat reply if suitable.                                                              |
-| Unauthorized | HTTP 401. The credential has been invalidated for revalidation. Check the phone verification and permission before the next send. |
-| RateLimited  | No new attempts until the indicated delay elapses. The router may choose a generic chat reply instead.                            |
-| Unknown      | Transport failure or unexpected status. Delivery is uncertain. Avoid automatic retry and public duplication.                      |
+Run the sender outside the IRC read loop. Each Helix request can take up to ten seconds. Sends share a lock through the response so queued requests respect server backoff.
+
+| Outcome      | Meaning and suggested routing                                                                                                       |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Accepted     | HTTP 204. Twitch can silently drop a message. Stop here.                                                                            |
+| Rejected     | HTTP 400, 403 or 404. A 403 can reflect privacy or account restrictions. Use a separate generic chat reply if suitable.             |
+| Unauthorized | HTTP 401 clears cached verification. Pause sends and check the bot’s token, scope, client ID and verified phone. Avoid retry loops. |
+| RateLimited  | No new attempts until the indicated delay elapses. The router may choose a generic chat reply instead.                              |
+| Unknown      | Transport failure or unexpected status. Delivery is uncertain. Avoid automatic retry and public duplication.                        |
 
 Keep the ten-minute cooldown per viewer in the router. A public fallback must never contain the private body, account state, staff reason or balance. A shared error means input, configuration or token service failure. Never log the body or token. No renderer or IPC changes are required.
 
