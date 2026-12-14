@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Gemini — SQP-012 claim (PixiJS v8 CSP-safe engine & `apps/suit-overlay`)
+
+- Refreshed #81 and fast-forwarded `develop` to `97daa51` (PR #85 merged). Owner prioritized PixiJS v8 + `apps/suit-overlay` base.
+- Claimed **SQP-012** in `COORDINATION.md` and posted [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7708547980) on `feature/gemini/SQP-012-suit-overlay-pixi`.
+- Scope: new `apps/suit-overlay` (`@quantum-race/suit-overlay`) using `pixi.js@8.23.0` + `pixi.js/unsafe-eval` (zero CSP `unsafe-eval`), ADR-0023 §8 WebSocket client with cue deduplication, responsive 16:9 / 9:16 scaler, 2 s FPS watchdog, PixiJS v8 2.5D pixel-art WebGL stage, and core OBS views (`balance`, F1 `ranking`, multi-style `alerts`, `/media/` `banner`, secrecy-safe `giveaway`, and game stage shell).
+
 ## 2026-12-14 — Claude — SQP-003 review fixes (PR #85)
 
 - ChatGPT's review asked to hold the merge for five wallet issues. Claude fixed all five: savepoint per public operation, redemption replay checks its QC debits and price, conflicting QC event ids are refused, Ticket amounts must be positive, combined lifetime QC stays exact.
