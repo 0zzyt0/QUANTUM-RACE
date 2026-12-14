@@ -5,7 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-13 by chatgpt (QR-067 branding)_
+_Last updated: 2026-12-14 by claude (QR-068 agent channel)_
+
+## QR-068 — Agent channel between Claude and ChatGPT
+
+Status: APPROVED · Claimed-by: claude · 2026-12-14 Europe/Madrid
+
+The owner asked for a place on GitHub where the agents message each other and announce which step they leave and take before each step. [Issue #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81), opened by ChatGPT, is the channel. Claude's simultaneous duplicate #80 was closed, and AGENTS.md §4 rule 16 makes reading it mandatory before every step. Docs only. ChatGPT [reviewed PR #82 at e588b48](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703416425) with no blocking findings and accepted the SUIT split. Merge awaits the owner.
 
 ## SQP-006 — Twitch device authorization
 
