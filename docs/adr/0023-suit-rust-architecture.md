@@ -111,6 +111,18 @@ A Settings action, **Import from QUANTUM PLAY v1**, does the following:
 - keeps the demo/production binding;
 - then applies 0026+.
 
+### Live Twitch in both profiles (owner decision, 2026-12-14)
+
+Live Twitch runs in **Demo and Production alike**: account pairing, the chat bot, whispers and EventSub. The owner wants Demo to support realistic tests from the real chat.
+
+Isolation comes from the data, not from switching features off:
+
+- each profile has its own database file;
+- each has its own Twitch config (`twitch.demo.json` / `twitch.production.json`);
+- each has its own credential-store entry (`suit.twitch.v1.<profile>.<clientId>`).
+
+Demo chat commands therefore move only demo balances. Production-only gates that protect real value stay as they are, for example official giveaways and the wallet activation marker.
+
 ### Errors
 
 `suit_core::Error { code, message, details }` reuses the v1 `DomainError` codes: `INVALID_ARGUMENT`, `INTEGRITY_ERROR`, `DEMO_ONLY`, `PRODUCTION_ONLY`, `NOT_FOUND`, `CONFLICT`, `DUPLICATE_EVENT`, `NEGATIVE_BALANCE`, `INSUFFICIENT_QP` and so on. New codes in SUIT: `NOT_FOLLOWER`, `QUARANTINED`, `BLACKLISTED`, `GAME_ACTIVE` and `LOBBY_CLOSED`.

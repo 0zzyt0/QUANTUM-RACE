@@ -1,0 +1,1379 @@
+//! Desktop Twitch wiring (SQP-004c): the per-profile config, the account
+//! pairing flow and the live chat service.
+//!
+//! Credentials stay inside `suit_twitch::auth::TwitchAuth` (OS credential
+//! store). Nothing here serializes a token or a device code: the UI only gets
+//! the short user code, the fixed activation URL, logins and states.
+
+use std::future::Future;
+use std::path::{Path, PathBuf};
+use std::pin::Pin;
+use std::sync::Arc;
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use sqlx::SqlitePool;
+use suit_commands::{ChatService, ChatStatus, HelixWhisperer, Router};
+use suit_core::{DataEnvironment, Error, ErrorCode, Result};
+use suit_twitch::auth::{Activation, Identity, Poll, Role, TokenSource, TwitchAuth};
+use suit_twitch::helix::Helix;
+use suit_twitch::irc::{DisconnectReason, IrcClient};
+use tokio::sync::{Mutex, watch};
+use tokio::task::JoinHandle;
+
+/// The owner's channel, fixed as in QUANTUM PLAY v1.
+pub const CHANNEL: &str = "0zzyt0";
+
+/// A config file is a few dozen bytes; anything bigger is not ours.
+const MAX_CONFIG_BYTES: u64 = 4096;
+/// How long a clean chat stop may take (PART + task exit).
+const STOP_TIMEOUT: Duration = Duration::from_secs(5);
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TwitchConfig {
+    pub client_id: String,
+    pub bot_login: String,
+}
+
+impl TwitchConfig {
+    /// Same rules as v1: client ID `[A-Za-z0-9]{10,100}`, bot login
+    /// `[a-z0-9_]{1,25}` and never the owner's channel.
+    pub fn new(client_id: &str, bot_login: &str) -> Result<Self> {
+        let client_id = client_id.trim();
+        let bot_login = bot_login.trim().to_ascii_lowercase();
+        if !(10..=100).contains(&client_id.len())
+            || !client_id.bytes().all(|b| b.is_ascii_alphanumeric())
+        {
+            return Err(invalid("clientId", "Invalid Twitch client ID"));
+        }
+        if !suit_twitch::irc::valid_login(&bot_login) {
+            return Err(invalid("botLogin", "Invalid bot login"));
+        }
+        if bot_login == CHANNEL {
+            return Err(invalid(
+                "botLogin",
+                "The bot must be a different account from the channel",
+            ));
+        }
+        Ok(Self {
+            client_id: client_id.to_owned(),
+            bot_login,
+        })
+    }
+}
+
+fn invalid(field: &str, message: &str) -> Error {
+    Error::new(ErrorCode::InvalidArgument, message)
+        .with_details(serde_json::json!({ "field": field }))
+}
+
+/// Demo and production never share a Twitch config (or credentials: the
+/// vault entry is keyed by profile too).
+pub fn config_path(dir: &Path, environment: DataEnvironment) -> PathBuf {
+    dir.join(match environment {
+        DataEnvironment::Demo => "twitch.demo.json",
+        DataEnvironment::Production => "twitch.production.json",
+    })
+}
+
+fn storage_error(what: &str) -> Error {
+    Error::internal(format!("Twitch config {what} failed"))
+}
+
+/// `Ok(None)` when there is no config yet. A damaged file is an error: the
+/// streamer re-enters the values, which overwrites it.
+pub fn load_config(path: &Path) -> Result<Option<TwitchConfig>> {
+    let meta = match std::fs::metadata(path) {
+        Ok(m) => m,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err(storage_error("read")),
+    };
+    if !meta.is_file() || meta.len() > MAX_CONFIG_BYTES {
+        return Err(storage_error("read"));
+    }
+    let bytes = std::fs::read(path).map_err(|_| storage_error("read"))?;
+    let stored: TwitchConfig = serde_json::from_slice(&bytes).map_err(|_| storage_error("read"))?;
+    // Re-validate: the file is outside our control.
+    TwitchConfig::new(&stored.client_id, &stored.bot_login).map(Some)
+}
+
+/// Write to a temporary file, then rename over the old one, so a crash
+/// leaves either the old or the new config, never half of one.
+pub fn save_config(path: &Path, config: &TwitchConfig) -> Result<()> {
+    let dir = path.parent().ok_or_else(|| storage_error("write"))?;
+    std::fs::create_dir_all(dir).map_err(|_| storage_error("write"))?;
+    let tmp = path.with_extension("json.tmp");
+    let bytes = serde_json::to_vec_pretty(config).map_err(|_| storage_error("write"))?;
+    std::fs::write(&tmp, bytes).map_err(|_| storage_error("write"))?;
+    std::fs::rename(&tmp, path).map_err(|_| {
+        let _ = std::fs::remove_file(&tmp);
+        storage_error("write")
+    })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RoleName {
+    Broadcaster,
+    Bot,
+}
+
+impl RoleName {
+    fn role(self) -> Role {
+        match self {
+            Self::Broadcaster => Role::Broadcaster,
+            Self::Bot => Role::Bot,
+        }
+    }
+    fn index(self) -> usize {
+        usize::from(self == Self::Bot)
+    }
+}
+
+#[derive(Debug, Clone)]
+enum RoleState {
+    /// The stored credentials are being validated with Twitch.
+    Checking,
+    Disconnected(Option<Error>),
+    /// A pairing this hub started, numbered per attempt.
+    Pending(u64),
+    Connected(String),
+    Unavailable(Error),
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RoleStatus {
+    /// `checking`, `disconnected`, `pending`, `connected` or `unavailable`.
+    pub state: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub login: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<Error>,
+}
+
+impl From<&RoleState> for RoleStatus {
+    fn from(state: &RoleState) -> Self {
+        let (state, login, error) = match state {
+            RoleState::Checking => ("checking", None, None),
+            RoleState::Disconnected(e) => ("disconnected", None, e.clone()),
+            RoleState::Pending(_) => ("pending", None, None),
+            RoleState::Connected(login) => ("connected", Some(login.clone()), None),
+            RoleState::Unavailable(e) => ("unavailable", None, Some(e.clone())),
+        };
+        Self {
+            state,
+            login,
+            error,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatState {
+    /// `stopped`, `connecting` or `connected`.
+    pub state: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub connected_as: Option<String>,
+    /// `noToken`, `authRejected`, `reconnect` or `network`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_disconnect: Option<&'static str>,
+    pub failed_messages: u64,
+    pub dropped_replies: u64,
+}
+
+fn reason_name(reason: DisconnectReason) -> &'static str {
+    match reason {
+        DisconnectReason::NoToken => "noToken",
+        DisconnectReason::AuthRejected => "authRejected",
+        DisconnectReason::Reconnect => "reconnect",
+        DisconnectReason::Network => "network",
+    }
+}
+
+fn chat_state(running: bool, status: &ChatStatus) -> ChatState {
+    let state = match (running, &status.connected_as) {
+        (false, _) => "stopped",
+        (true, None) => "connecting",
+        (true, Some(_)) => "connected",
+    };
+    ChatState {
+        state,
+        connected_as: status.connected_as.clone().filter(|_| running),
+        last_disconnect: status.last_disconnect.map(reason_name),
+        failed_messages: status.failed_messages,
+        dropped_replies: status.dropped_replies,
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TwitchStatus {
+    pub channel: &'static str,
+    pub client_id: Option<String>,
+    pub bot_login: Option<String>,
+    /// Why the saved config could not be loaded, if it could not.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub config_error: Option<Error>,
+    pub broadcaster: RoleStatus,
+    pub bot: RoleStatus,
+    pub chat: ChatState,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActivationDto {
+    pub user_code: String,
+    pub url: String,
+    pub expires_in_ms: u64,
+    pub poll_after_ms: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "state", rename_all = "camelCase")]
+pub enum PollDto {
+    #[serde(rename_all = "camelCase")]
+    Pending { retry_in_ms: u64 },
+    #[serde(rename_all = "camelCase")]
+    Connected { login: String },
+}
+
+fn millis(d: Duration) -> u64 {
+    u64::try_from(d.as_millis()).unwrap_or(u64::MAX)
+}
+
+/// The `TwitchAuth` reason code (`DISCONNECTED`, `EXPIRED`, ...), if any.
+fn auth_reason(e: &Error) -> Option<&str> {
+    e.details.as_ref()?.get("twitchAuth")?.as_str()
+}
+
+/// What a failed token lookup or pairing step means for the account state.
+fn state_after_error(e: Error) -> RoleState {
+    match auth_reason(&e) {
+        Some("DISCONNECTED") => RoleState::Disconnected(None),
+        // The auth service dropped the tokens; the streamer pairs again.
+        Some("UNAUTHORIZED" | "DENIED" | "EXPIRED") => RoleState::Disconnected(Some(e)),
+        _ => RoleState::Unavailable(e),
+    }
+}
+
+struct ChatRuntime {
+    irc: IrcClient,
+    stop: watch::Sender<bool>,
+    status: watch::Receiver<ChatStatus>,
+    task: JoinHandle<()>,
+}
+
+impl ChatRuntime {
+    fn running(&self) -> bool {
+        !self.task.is_finished()
+    }
+
+    async fn stop(self) {
+        // PART first, while the client is still up, then end the service.
+        let _ = tokio::time::timeout(STOP_TIMEOUT, self.irc.shutdown()).await;
+        let _ = self.stop.send(true);
+        let mut task = self.task;
+        if tokio::time::timeout(STOP_TIMEOUT, &mut task).await.is_err() {
+            task.abort();
+        }
+    }
+}
+
+/// What the hub needs from the authorization service. [`TwitchAuth`] is the
+/// real one; tests use a fake. `identity` hands out the verified login
+/// only, never the token.
+pub trait AuthService: TokenSource + Clone + Send + Sync + 'static {
+    fn begin(&self, role: Role) -> impl Future<Output = Result<Activation>> + Send;
+    fn poll(&self, role: Role) -> impl Future<Output = Result<Poll>> + Send;
+    fn cancel(&self, role: Role) -> impl Future<Output = Result<()>> + Send;
+    fn disconnect(&self, role: Role) -> impl Future<Output = Result<()>> + Send;
+    fn shutdown(&self) -> impl Future<Output = Result<()>> + Send;
+    fn identity(&self, role: Role) -> impl Future<Output = Result<Identity>> + Send;
+}
+
+impl AuthService for TwitchAuth {
+    async fn begin(&self, role: Role) -> Result<Activation> {
+        TwitchAuth::begin(self, role).await
+    }
+    async fn poll(&self, role: Role) -> Result<Poll> {
+        TwitchAuth::poll(self, role).await
+    }
+    async fn cancel(&self, role: Role) -> Result<()> {
+        TwitchAuth::cancel(self, role).await
+    }
+    async fn disconnect(&self, role: Role) -> Result<()> {
+        TwitchAuth::disconnect(self, role).await
+    }
+    async fn shutdown(&self) -> Result<()> {
+        TwitchAuth::shutdown(self).await
+    }
+    async fn identity(&self, role: Role) -> Result<Identity> {
+        let token = match role {
+            Role::Bot => self.bot_token().await?,
+            Role::Broadcaster => self.broadcaster_token().await?,
+        };
+        // The token is dropped (and zeroized) here.
+        Ok(token.identity().clone())
+    }
+}
+
+type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
+/// Opens the auth service for a config and profile.
+pub type Opener<A> =
+    Arc<dyn Fn(TwitchConfig, DataEnvironment) -> BoxFuture<Result<A>> + Send + Sync>;
+
+struct Inner<A> {
+    config: Option<TwitchConfig>,
+    config_error: Option<Error>,
+    auth: Option<A>,
+    /// Bumped whenever `auth` is replaced, so late answers from an old
+    /// service never overwrite the state of a new one.
+    generation: u64,
+    /// Numbers pairing attempts, so a poll only completes its own attempt.
+    attempts: u64,
+    roles: [Option<RoleState>; 2],
+    chat: Option<ChatRuntime>,
+    /// The last status of a chat that has stopped.
+    last_chat: ChatStatus,
+}
+
+impl<A> Default for Inner<A> {
+    fn default() -> Self {
+        Self {
+            config: None,
+            config_error: None,
+            auth: None,
+            generation: 0,
+            attempts: 0,
+            roles: [None, None],
+            chat: None,
+            last_chat: ChatStatus::default(),
+        }
+    }
+}
+
+impl<A> Inner<A> {
+    fn role(&self, role: RoleName) -> RoleState {
+        self.roles[role.index()]
+            .clone()
+            .unwrap_or(RoleState::Disconnected(None))
+    }
+
+    /// The login a role must have: the fixed channel, or the configured bot.
+    fn expected(&self, role: RoleName) -> Option<&str> {
+        match role {
+            RoleName::Broadcaster => Some(CHANNEL),
+            RoleName::Bot => self.config.as_ref().map(|c| c.bot_login.as_str()),
+        }
+    }
+
+    /// A connected account that is not the expected one. Twitch logins can
+    /// be renamed while the pinned user ID stays: the streamer reconciles by
+    /// updating the config (or by switching accounts), never silently.
+    fn mismatch(&self, role: RoleName) -> Option<Error> {
+        let RoleState::Connected(login) = self.role(role) else {
+            return None;
+        };
+        let expected = self.expected(role)?;
+        (login != expected).then(|| {
+            let (code, what) = match role {
+                RoleName::Bot => ("BOT_MISMATCH", "bot"),
+                RoleName::Broadcaster => ("BROADCASTER_MISMATCH", "broadcaster"),
+            };
+            Error::new(
+                ErrorCode::InvalidStateTransition,
+                format!("The connected {what} account is {login}, not {expected}"),
+            )
+            .with_details(serde_json::json!({
+                "twitch": code, "expected": expected, "actual": login
+            }))
+        })
+    }
+
+    fn role_status(&self, role: RoleName) -> RoleStatus {
+        let mut status = RoleStatus::from(&self.role(role));
+        if let Some(e) = self.mismatch(role) {
+            status.error = Some(e);
+        }
+        status
+    }
+}
+
+/// Owns the Twitch side of one profile. All methods are safe to call
+/// concurrently; network calls run without holding the state lock.
+pub struct TwitchHub<A = TwitchAuth> {
+    dir: PathBuf,
+    environment: DataEnvironment,
+    opener: Opener<A>,
+    inner: Arc<Mutex<Inner<A>>>,
+    /// One pairing operation (begin, poll, cancel, disconnect) per role at a time.
+    pairing: [Mutex<()>; 2],
+}
+
+/// Checks the stored credentials of both roles once after the auth service
+/// opens. Only a role still in `Checking` is updated: a pairing the streamer
+/// started meanwhile keeps its own state.
+async fn probe<A: AuthService>(auth: A, generation: u64, inner: Arc<Mutex<Inner<A>>>) {
+    for role in [RoleName::Bot, RoleName::Broadcaster] {
+        let state = match auth.identity(role.role()).await {
+            Ok(identity) => RoleState::Connected(identity.login),
+            Err(e) => state_after_error(e),
+        };
+        let mut inner = inner.lock().await;
+        if inner.generation == generation && matches!(inner.role(role), RoleState::Checking) {
+            inner.roles[role.index()] = Some(state);
+        }
+    }
+}
+
+fn not_configured() -> Error {
+    Error::new(
+        ErrorCode::InvalidStateTransition,
+        "Twitch is not configured",
+    )
+    .with_details(serde_json::json!({ "twitch": "NOT_CONFIGURED" }))
+}
+
+fn not_pairing() -> Error {
+    Error::new(
+        ErrorCode::InvalidStateTransition,
+        "No pairing in progress for this account",
+    )
+    .with_details(serde_json::json!({ "twitch": "NOT_PAIRING" }))
+}
+
+fn auth_unavailable(state: &RoleState) -> Error {
+    match state {
+        RoleState::Unavailable(e) => e.clone(),
+        _ => not_configured(),
+    }
+}
+
+impl TwitchHub<TwitchAuth> {
+    pub fn new(dir: PathBuf, environment: DataEnvironment) -> Self {
+        Self::with_opener(
+            dir,
+            environment,
+            Arc::new(|config: TwitchConfig, environment| {
+                Box::pin(async move {
+                    TwitchAuth::open(&config.client_id, environment, CHANNEL, &config.bot_login)
+                        .await
+                })
+            }),
+        )
+    }
+}
+
+impl<A: AuthService> TwitchHub<A> {
+    pub fn with_opener(dir: PathBuf, environment: DataEnvironment, opener: Opener<A>) -> Self {
+        Self {
+            dir,
+            environment,
+            opener,
+            inner: Arc::new(Mutex::new(Inner::default())),
+            pairing: [Mutex::new(()), Mutex::new(())],
+        }
+    }
+
+    fn path(&self) -> PathBuf {
+        config_path(&self.dir, self.environment)
+    }
+
+    /// Loads the saved config and opens the auth service (app start).
+    pub async fn open(&self) {
+        let mut inner = self.inner.lock().await;
+        match load_config(&self.path()) {
+            Ok(config) => inner.config = config,
+            Err(e) => {
+                tracing::warn!(error = %e, "Twitch config could not be loaded");
+                inner.config_error = Some(e);
+            }
+        }
+        self.start_auth(&mut inner).await;
+    }
+
+    /// Saves new values, then stops the chat and reopens the auth service.
+    /// A failed save changes nothing. The same values reopen a service that
+    /// is not running (e.g. after the credential store was unavailable).
+    pub async fn configure(&self, client_id: &str, bot_login: &str) -> Result<TwitchStatus> {
+        let config = TwitchConfig::new(client_id, bot_login)?;
+        let mut inner = self.inner.lock().await;
+        let changed = inner.config.as_ref() != Some(&config);
+        if changed {
+            save_config(&self.path(), &config)?;
+        }
+        if changed || inner.auth.is_none() {
+            Self::stop_all(&mut inner).await;
+            inner.config = Some(config);
+            inner.config_error = None;
+            self.start_auth(&mut inner).await;
+        }
+        Ok(self.snapshot(&inner))
+    }
+
+    async fn start_auth(&self, inner: &mut Inner<A>) {
+        inner.generation += 1;
+        inner.auth = None;
+        let Some(config) = inner.config.clone() else {
+            inner.roles = [None, None];
+            return;
+        };
+        match (self.opener)(config, self.environment).await {
+            Ok(auth) => {
+                inner.roles = [Some(RoleState::Checking), Some(RoleState::Checking)];
+                inner.auth = Some(auth.clone());
+                // Validating stored tokens goes online: never block the caller.
+                tokio::spawn(probe(auth, inner.generation, self.inner.clone()));
+            }
+            Err(e) => {
+                tracing::warn!(error = %e, "Twitch authorization is unavailable");
+                inner.roles = [
+                    Some(RoleState::Unavailable(e.clone())),
+                    Some(RoleState::Unavailable(e)),
+                ];
+            }
+        }
+    }
+
+    async fn stop_all(inner: &mut Inner<A>) {
+        if let Some(chat) = inner.chat.take() {
+            inner.last_chat = chat.status.borrow().clone();
+            chat.stop().await;
+        }
+        if let Some(auth) = inner.auth.take() {
+            let _ = auth.shutdown().await;
+        }
+    }
+
+    fn snapshot(&self, inner: &Inner<A>) -> TwitchStatus {
+        let chat = match &inner.chat {
+            Some(c) => chat_state(c.running(), &c.status.borrow()),
+            None => chat_state(false, &inner.last_chat),
+        };
+        TwitchStatus {
+            channel: CHANNEL,
+            client_id: inner.config.as_ref().map(|c| c.client_id.clone()),
+            bot_login: inner.config.as_ref().map(|c| c.bot_login.clone()),
+            config_error: inner.config_error.clone(),
+            broadcaster: inner.role_status(RoleName::Broadcaster),
+            bot: inner.role_status(RoleName::Bot),
+            chat,
+        }
+    }
+
+    pub async fn status(&self) -> TwitchStatus {
+        let inner = self.inner.lock().await;
+        self.snapshot(&inner)
+    }
+
+    /// The auth handle and its generation, or why there is none.
+    async fn auth(&self, role: RoleName) -> Result<(A, u64)> {
+        let inner = self.inner.lock().await;
+        match &inner.auth {
+            Some(auth) => Ok((auth.clone(), inner.generation)),
+            None => Err(auth_unavailable(&inner.role(role))),
+        }
+    }
+
+    pub async fn begin(&self, role: RoleName) -> Result<ActivationDto> {
+        let _pairing = self.pairing[role.index()].lock().await;
+        let (auth, generation) = self.auth(role).await?;
+        let activation = auth.begin(role.role()).await?;
+        {
+            let mut inner = self.inner.lock().await;
+            if inner.generation == generation {
+                inner.attempts += 1;
+                inner.roles[role.index()] = Some(RoleState::Pending(inner.attempts));
+            }
+        }
+        Ok(ActivationDto {
+            user_code: activation.user_code,
+            url: activation.url,
+            expires_in_ms: millis(activation.expires_in),
+            poll_after_ms: millis(activation.poll_after),
+        })
+    }
+
+    /// Only a pairing this hub started can be polled, and the answer only
+    /// completes that same attempt: a late or duplicate poll never changes
+    /// a connected account.
+    pub async fn poll(&self, role: RoleName) -> Result<PollDto> {
+        let _pairing = self.pairing[role.index()].lock().await;
+        let (auth, generation, attempt) = {
+            let inner = self.inner.lock().await;
+            let Some(auth) = &inner.auth else {
+                return Err(auth_unavailable(&inner.role(role)));
+            };
+            let RoleState::Pending(attempt) = inner.role(role) else {
+                return Err(not_pairing());
+            };
+            (auth.clone(), inner.generation, attempt)
+        };
+        let result = auth.poll(role.role()).await;
+        let next = match &result {
+            Ok(Poll::Wait(_)) => None,
+            Ok(Poll::Connected(identity)) => Some(RoleState::Connected(identity.login.clone())),
+            Err(e) => Some(state_after_error(e.clone())),
+        };
+        if let Some(next) = next {
+            let mut inner = self.inner.lock().await;
+            if inner.generation == generation
+                && matches!(inner.role(role), RoleState::Pending(a) if a == attempt)
+            {
+                inner.roles[role.index()] = Some(next);
+            }
+        }
+        match result? {
+            Poll::Wait(wait) => Ok(PollDto::Pending {
+                retry_in_ms: millis(wait),
+            }),
+            Poll::Connected(identity) => Ok(PollDto::Connected {
+                login: identity.login,
+            }),
+        }
+    }
+
+    pub async fn cancel(&self, role: RoleName) -> Result<TwitchStatus> {
+        let _pairing = self.pairing[role.index()].lock().await;
+        let (auth, generation) = self.auth(role).await?;
+        auth.cancel(role.role()).await?;
+        {
+            let mut inner = self.inner.lock().await;
+            if inner.generation == generation && matches!(inner.role(role), RoleState::Pending(_)) {
+                inner.roles[role.index()] = Some(RoleState::Disconnected(None));
+            }
+        }
+        Ok(self.status().await)
+    }
+
+    /// Revokes and forgets a role's tokens. Disconnecting the bot stops the chat.
+    pub async fn disconnect(&self, role: RoleName) -> Result<TwitchStatus> {
+        let _pairing = self.pairing[role.index()].lock().await;
+        if role == RoleName::Bot {
+            self.chat_stop().await;
+        }
+        let (auth, generation) = self.auth(role).await?;
+        let result = auth.disconnect(role.role()).await;
+        let state = match &result {
+            Ok(()) => RoleState::Disconnected(None),
+            // Tokens are gone locally even if Twitch did not confirm the revoke.
+            Err(e) if auth_reason(e) == Some("REVOKE_FAILED") => {
+                RoleState::Disconnected(Some(e.clone()))
+            }
+            Err(e) => state_after_error(e.clone()),
+        };
+        {
+            let mut inner = self.inner.lock().await;
+            if inner.generation == generation {
+                inner.roles[role.index()] = Some(state);
+            }
+        }
+        result?;
+        Ok(self.status().await)
+    }
+
+    /// Joins the owner's channel as the configured bot and starts answering
+    /// commands. Refused while the connected bot is another account.
+    pub async fn chat_start(&self, pool: SqlitePool) -> Result<TwitchStatus> {
+        let mut inner = self.inner.lock().await;
+        if inner.chat.as_ref().is_some_and(ChatRuntime::running) {
+            return Ok(self.snapshot(&inner));
+        }
+        if let Some(old) = inner.chat.take() {
+            inner.last_chat = old.status.borrow().clone();
+            old.stop().await;
+        }
+        let (auth, config) = match (&inner.auth, &inner.config) {
+            (Some(auth), Some(config)) => (auth.clone(), config.clone()),
+            _ => return Err(auth_unavailable(&inner.role(RoleName::Bot))),
+        };
+        if !matches!(inner.role(RoleName::Bot), RoleState::Connected(_)) {
+            return Err(Error::new(
+                ErrorCode::InvalidStateTransition,
+                "Connect the bot account first",
+            )
+            .with_details(serde_json::json!({ "twitch": "BOT_NOT_CONNECTED" })));
+        }
+        if let Some(e) = inner.mismatch(RoleName::Bot) {
+            return Err(e);
+        }
+        let helix = Helix::new(&config.client_id, auth.clone())?;
+        let (irc, events) = IrcClient::spawn(auth, CHANNEL)?;
+        let service = ChatService::new(
+            pool,
+            Router::default(),
+            irc.clone(),
+            HelixWhisperer::new(helix),
+        );
+        let status = service.status();
+        let (stop, stop_rx) = watch::channel(false);
+        let task = tokio::spawn(service.run(events, stop_rx));
+        inner.chat = Some(ChatRuntime {
+            irc,
+            stop,
+            status,
+            task,
+        });
+        tracing::info!("Twitch chat started");
+        Ok(self.snapshot(&inner))
+    }
+
+    pub async fn chat_stop(&self) -> TwitchStatus {
+        let mut inner = self.inner.lock().await;
+        if let Some(chat) = inner.chat.take() {
+            inner.last_chat = chat.status.borrow().clone();
+            chat.stop().await;
+            tracing::info!("Twitch chat stopped");
+        }
+        self.snapshot(&inner)
+    }
+
+    /// App exit or profile switch: leave the channel and close the auth
+    /// service, so queued credential writes finish first.
+    pub async fn shutdown(&self) {
+        let mut inner = self.inner.lock().await;
+        Self::stop_all(&mut inner).await;
+        inner.generation += 1;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    const CLIENT: &str = "abcdefghij0123456789";
+
+    fn code(e: &Error) -> ErrorCode {
+        e.code
+    }
+
+    #[test]
+    fn config_follows_the_v1_rules() {
+        let c = TwitchConfig::new(&format!("  {CLIENT} "), " QuantumBot ").unwrap();
+        assert_eq!(c.client_id, CLIENT);
+        assert_eq!(c.bot_login, "quantumbot", "trimmed and lowercased");
+
+        for (client, bot, field) in [
+            ("short", "bot", "clientId"),
+            ("abcdefghij-123", "bot", "clientId"),
+            (&"a".repeat(101), "bot", "clientId"),
+            (CLIENT, "", "botLogin"),
+            (CLIENT, "bot name", "botLogin"),
+            (CLIENT, &"b".repeat(26), "botLogin"),
+            (CLIENT, "0zzyt0", "botLogin"),
+            (CLIENT, "0ZZYT0", "botLogin"),
+        ] {
+            let e = TwitchConfig::new(client, bot).unwrap_err();
+            assert_eq!(code(&e), ErrorCode::InvalidArgument, "{client} / {bot}");
+            assert_eq!(
+                e.details,
+                Some(json!({ "field": field })),
+                "{client} / {bot}"
+            );
+        }
+    }
+
+    #[test]
+    fn config_files_are_per_profile_and_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        let demo = config_path(dir.path(), DataEnvironment::Demo);
+        let prod = config_path(dir.path(), DataEnvironment::Production);
+        assert_ne!(demo, prod);
+        assert_eq!(load_config(&demo).unwrap(), None, "no file yet");
+
+        let c = TwitchConfig::new(CLIENT, "quantumbot").unwrap();
+        save_config(&demo, &c).unwrap();
+        assert_eq!(load_config(&demo).unwrap(), Some(c.clone()));
+        assert_eq!(
+            load_config(&prod).unwrap(),
+            None,
+            "demo never feeds production"
+        );
+        assert!(
+            !demo.with_extension("json.tmp").exists(),
+            "no temp file left"
+        );
+
+        // Overwrite in place.
+        let other = TwitchConfig::new(CLIENT, "otherbot").unwrap();
+        save_config(&demo, &other).unwrap();
+        assert_eq!(load_config(&demo).unwrap(), Some(other));
+    }
+
+    #[test]
+    fn a_damaged_or_foreign_config_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = config_path(dir.path(), DataEnvironment::Demo);
+        for bad in [
+            "not json".to_owned(),
+            json!({ "clientId": CLIENT }).to_string(),
+            json!({ "clientId": CLIENT, "botLogin": "bot", "token": "x" }).to_string(),
+            json!({ "clientId": CLIENT, "botLogin": "0zzyt0" }).to_string(),
+            format!(
+                "{{\"clientId\":\"{CLIENT}\",\"botLogin\":\"bot\"}}{}",
+                " ".repeat(5000)
+            ),
+        ] {
+            std::fs::write(&path, bad).unwrap();
+            assert!(load_config(&path).is_err());
+        }
+        std::fs::remove_file(&path).unwrap();
+        std::fs::create_dir(&path).unwrap();
+        assert!(load_config(&path).is_err(), "a directory is not a config");
+    }
+
+    #[test]
+    fn errors_map_to_account_states() {
+        let auth = |reason: &str| {
+            Error::new(ErrorCode::InvalidStateTransition, "x")
+                .with_details(json!({ "twitchAuth": reason }))
+        };
+        let status = |e| RoleStatus::from(&state_after_error(e));
+        assert_eq!(status(auth("DISCONNECTED")).state, "disconnected");
+        assert!(status(auth("DISCONNECTED")).error.is_none());
+        for r in ["UNAUTHORIZED", "DENIED", "EXPIRED"] {
+            let s = status(auth(r));
+            assert_eq!(s.state, "disconnected", "{r}");
+            assert!(s.error.is_some(), "{r}: the UI says why");
+        }
+        for r in ["NETWORK", "STORAGE", "INVALID_RESPONSE"] {
+            assert_eq!(status(auth(r)).state, "unavailable", "{r}");
+        }
+        assert_eq!(status(Error::internal("closed")).state, "unavailable");
+    }
+
+    #[test]
+    fn ipc_shapes_carry_no_secrets() {
+        let poll = serde_json::to_value(PollDto::Pending { retry_in_ms: 5000 }).unwrap();
+        assert_eq!(poll, json!({ "state": "pending", "retryInMs": 5000 }));
+        let poll = serde_json::to_value(PollDto::Connected {
+            login: "quantumbot".into(),
+        })
+        .unwrap();
+        assert_eq!(poll, json!({ "state": "connected", "login": "quantumbot" }));
+
+        let role =
+            serde_json::to_value(RoleStatus::from(&RoleState::Connected("bot".into()))).unwrap();
+        assert_eq!(role, json!({ "state": "connected", "login": "bot" }));
+        let role: RoleName = serde_json::from_value(json!("broadcaster")).unwrap();
+        assert_eq!(role, RoleName::Broadcaster);
+        assert!(serde_json::from_value::<RoleName>(json!("Bot")).is_err());
+
+        let activation = serde_json::to_value(ActivationDto {
+            user_code: "ABCD-EFGH".into(),
+            url: "https://www.twitch.tv/activate".into(),
+            expires_in_ms: 1,
+            poll_after_ms: 2,
+        })
+        .unwrap();
+        let keys: Vec<_> = activation.as_object().unwrap().keys().cloned().collect();
+        assert_eq!(keys, ["expiresInMs", "pollAfterMs", "url", "userCode"]);
+    }
+
+    #[test]
+    fn chat_state_follows_the_service() {
+        let mut s = ChatStatus::default();
+        assert_eq!(chat_state(false, &s).state, "stopped");
+        assert_eq!(chat_state(true, &s).state, "connecting");
+        s.connected_as = Some("quantumbot".into());
+        let c = chat_state(true, &s);
+        assert_eq!(
+            (c.state, c.connected_as.as_deref()),
+            ("connected", Some("quantumbot"))
+        );
+        // A stopped service never reports a login, even a stale one.
+        let c = chat_state(false, &s);
+        assert_eq!((c.state, c.connected_as), ("stopped", None));
+        s.last_disconnect = Some(DisconnectReason::AuthRejected);
+        s.dropped_replies = 3;
+        let v = serde_json::to_value(chat_state(false, &s)).unwrap();
+        assert_eq!(
+            v,
+            json!({ "state": "stopped", "lastDisconnect": "authRejected",
+                    "failedMessages": 0, "droppedReplies": 3 })
+        );
+    }
+
+    #[tokio::test]
+    async fn without_a_config_nothing_starts() {
+        let dir = tempfile::tempdir().unwrap();
+        let hub = TwitchHub::new(dir.path().to_path_buf(), DataEnvironment::Demo);
+        hub.open().await;
+        let s = hub.status().await;
+        assert_eq!(s.channel, "0zzyt0");
+        assert_eq!((s.client_id, s.bot_login), (None, None));
+        assert_eq!(
+            (s.broadcaster.state, s.bot.state),
+            ("disconnected", "disconnected")
+        );
+        assert_eq!(s.chat.state, "stopped");
+
+        for e in [
+            hub.begin(RoleName::Bot).await.unwrap_err(),
+            hub.poll(RoleName::Broadcaster)
+                .await
+                .map(|_| ())
+                .unwrap_err(),
+            hub.cancel(RoleName::Bot).await.map(|_| ()).unwrap_err(),
+            hub.disconnect(RoleName::Bot).await.map(|_| ()).unwrap_err(),
+        ] {
+            assert_eq!(e.details, Some(json!({ "twitch": "NOT_CONFIGURED" })));
+        }
+        assert_eq!(
+            hub.chat_stop().await.chat.state,
+            "stopped",
+            "stop is idempotent"
+        );
+        hub.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn a_damaged_config_is_reported_and_replaced_by_configure() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = config_path(dir.path(), DataEnvironment::Production);
+        std::fs::write(&path, "{").unwrap();
+        let hub = TwitchHub::new(dir.path().to_path_buf(), DataEnvironment::Production);
+        hub.open().await;
+        let s = hub.status().await;
+        assert!(s.config_error.is_some());
+        assert_eq!(s.client_id, None);
+
+        // Invalid values change nothing.
+        assert!(hub.configure(CLIENT, "0zzyt0").await.is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{");
+
+        let s = hub.configure(CLIENT, "QuantumBot").await.unwrap();
+        assert!(s.config_error.is_none());
+        assert_eq!(s.bot_login.as_deref(), Some("quantumbot"));
+        assert_eq!(
+            load_config(&path).unwrap(),
+            Some(TwitchConfig::new(CLIENT, "quantumbot").unwrap())
+        );
+        hub.shutdown().await;
+    }
+
+    /// Off Windows there is no credential store: the accounts read as
+    /// unavailable with the auth service's own reason, never as connected,
+    /// and the chat refuses to start.
+    #[cfg(not(windows))]
+    #[tokio::test]
+    async fn without_a_credential_store_accounts_are_unavailable() {
+        let dir = tempfile::tempdir().unwrap();
+        let hub = TwitchHub::new(dir.path().to_path_buf(), DataEnvironment::Demo);
+        hub.open().await;
+        let s = hub.configure(CLIENT, "quantumbot").await.unwrap();
+        for role in [&s.broadcaster, &s.bot] {
+            assert_eq!(role.state, "unavailable");
+            let e = role.error.as_ref().unwrap();
+            assert_eq!(auth_reason(e), Some("STORAGE"));
+        }
+        let e = hub.begin(RoleName::Bot).await.unwrap_err();
+        assert_eq!(auth_reason(&e), Some("STORAGE"));
+
+        let db = suit_db::open_database(suit_db::OpenOptions::new(
+            dir.path().join("suit.demo.sqlite"),
+            DataEnvironment::Demo,
+        ))
+        .await
+        .unwrap();
+        let e = hub.chat_start(db.pool.clone()).await.unwrap_err();
+        assert_eq!(auth_reason(&e), Some("STORAGE"));
+        assert_eq!(hub.status().await.chat.state, "stopped");
+
+        // Same values again: nothing is rewritten or reopened.
+        let before = std::fs::metadata(config_path(dir.path(), DataEnvironment::Demo))
+            .unwrap()
+            .modified()
+            .unwrap();
+        hub.configure(CLIENT, "quantumbot").await.unwrap();
+        let after = std::fs::metadata(config_path(dir.path(), DataEnvironment::Demo))
+            .unwrap()
+            .modified()
+            .unwrap();
+        assert_eq!(before, after);
+        hub.shutdown().await;
+    }
+}
+
+/// The hub against a fake auth service: ChatGPT's #94 review scenarios.
+#[cfg(test)]
+mod hub_tests {
+    use super::*;
+    use serde_json::json;
+    use std::sync::Mutex as StdMutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use suit_twitch::auth::SecretToken;
+
+    const CLIENT: &str = "abcdefghij0123456789";
+
+    fn auth_error(reason: &str) -> Error {
+        Error::new(ErrorCode::InvalidStateTransition, reason)
+            .with_details(json!({ "twitchAuth": reason }))
+    }
+
+    fn id(user_id: &str, login: &str) -> Identity {
+        Identity {
+            user_id: user_id.into(),
+            login: login.into(),
+        }
+    }
+
+    /// Stored identities stay pinned across reopen and config changes, as in
+    /// the real vault (keyed by profile and client ID, not by bot login).
+    #[derive(Default)]
+    struct Vault {
+        verified: [Option<Identity>; 2],
+        pending: [bool; 2],
+        /// Who the next poll connects, once the streamer approves.
+        approves_as: [Option<Identity>; 2],
+        polls: usize,
+        shutdowns: usize,
+    }
+
+    #[derive(Clone, Default)]
+    struct Fake(Arc<StdMutex<Vault>>);
+
+    impl Fake {
+        fn with<T>(&self, f: impl FnOnce(&mut Vault) -> T) -> T {
+            f(&mut self.0.lock().unwrap())
+        }
+    }
+
+    fn ix(role: Role) -> usize {
+        usize::from(role == Role::Bot)
+    }
+
+    impl TokenSource for Fake {
+        // No real token exists: the IRC client reports NoToken and never dials.
+        async fn bot_token(&self) -> Result<SecretToken> {
+            Err(auth_error("NETWORK"))
+        }
+        async fn broadcaster_token(&self) -> Result<SecretToken> {
+            Err(auth_error("NETWORK"))
+        }
+        async fn invalidate(&self, _rejected: SecretToken) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    impl AuthService for Fake {
+        async fn begin(&self, role: Role) -> Result<Activation> {
+            self.with(|v| {
+                let i = ix(role);
+                if v.verified[i].is_some() || v.pending[i] {
+                    return Err(auth_error("BUSY"));
+                }
+                v.pending[i] = true;
+                Ok(Activation {
+                    user_code: "ABCD-EFGH".into(),
+                    url: "https://www.twitch.tv/activate".into(),
+                    expires_in: Duration::from_secs(600),
+                    poll_after: Duration::from_secs(5),
+                })
+            })
+        }
+        async fn poll(&self, role: Role) -> Result<Poll> {
+            // Yield so overlapping callers really overlap.
+            tokio::task::yield_now().await;
+            self.with(|v| {
+                let i = ix(role);
+                v.polls += 1;
+                if !v.pending[i] {
+                    return Err(auth_error("DISCONNECTED"));
+                }
+                match v.approves_as[i].take() {
+                    Some(identity) => {
+                        v.pending[i] = false;
+                        v.verified[i] = Some(identity.clone());
+                        Ok(Poll::Connected(identity))
+                    }
+                    None => Ok(Poll::Wait(Duration::from_secs(5))),
+                }
+            })
+        }
+        async fn cancel(&self, role: Role) -> Result<()> {
+            self.with(|v| v.pending[ix(role)] = false);
+            Ok(())
+        }
+        async fn disconnect(&self, role: Role) -> Result<()> {
+            self.with(|v| v.verified[ix(role)] = None);
+            Ok(())
+        }
+        async fn shutdown(&self) -> Result<()> {
+            self.with(|v| v.shutdowns += 1);
+            Ok(())
+        }
+        async fn identity(&self, role: Role) -> Result<Identity> {
+            self.with(|v| v.verified[ix(role)].clone())
+                .ok_or_else(|| auth_error("DISCONNECTED"))
+        }
+    }
+
+    struct Setup {
+        hub: TwitchHub<Fake>,
+        fake: Fake,
+        opens: Arc<AtomicUsize>,
+        fail_open: Arc<StdMutex<bool>>,
+        dir: tempfile::TempDir,
+    }
+
+    fn setup() -> Setup {
+        let dir = tempfile::tempdir().unwrap();
+        let fake = Fake::default();
+        let opens = Arc::new(AtomicUsize::new(0));
+        let fail_open = Arc::new(StdMutex::new(false));
+        let opener: Opener<Fake> = {
+            let (fake, opens, fail_open) = (fake.clone(), opens.clone(), fail_open.clone());
+            Arc::new(move |_config, _env| {
+                let (fake, opens, fail) = (fake.clone(), opens.clone(), *fail_open.lock().unwrap());
+                Box::pin(async move {
+                    opens.fetch_add(1, Ordering::SeqCst);
+                    if fail {
+                        Err(auth_error("STORAGE"))
+                    } else {
+                        Ok(fake)
+                    }
+                })
+            })
+        };
+        let hub = TwitchHub::with_opener(dir.path().to_path_buf(), DataEnvironment::Demo, opener);
+        Setup {
+            hub,
+            fake,
+            opens,
+            fail_open,
+            dir,
+        }
+    }
+
+    /// Waits for the background probe to settle both roles.
+    async fn settled(hub: &TwitchHub<Fake>) -> TwitchStatus {
+        for _ in 0..200 {
+            let s = hub.status().await;
+            if s.bot.state != "checking" && s.broadcaster.state != "checking" {
+                return s;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        panic!("probe did not settle");
+    }
+
+    async fn pool(dir: &Path) -> SqlitePool {
+        suit_db::open_database(suit_db::OpenOptions::new(
+            dir.join("suit.demo.sqlite"),
+            DataEnvironment::Demo,
+        ))
+        .await
+        .unwrap()
+        .pool
+    }
+
+    fn twitch_code(e: &Error) -> Option<&str> {
+        e.details.as_ref()?.get("twitch")?.as_str()
+    }
+
+    /// Finding 1: changing `botLogin` keeps the pinned old bot connected. The
+    /// status flags it and the chat refuses to start as the wrong account.
+    #[tokio::test]
+    async fn a_connected_bot_that_is_not_the_configured_one_blocks_the_chat() {
+        let t = setup();
+        t.fake.with(|v| {
+            v.verified[1] = Some(id("11", "oldbot"));
+            v.verified[0] = Some(id("10", "0zzyt0"));
+        });
+        t.hub.configure(CLIENT, "oldbot").await.unwrap();
+        let s = settled(&t.hub).await;
+        assert_eq!(
+            (s.bot.state, s.bot.login.as_deref()),
+            ("connected", Some("oldbot"))
+        );
+        assert!(s.bot.error.is_none() && s.broadcaster.error.is_none());
+
+        t.hub.configure(CLIENT, "otherbot").await.unwrap();
+        let s = settled(&t.hub).await;
+        assert_eq!(s.bot_login.as_deref(), Some("otherbot"));
+        assert_eq!(
+            (s.bot.state, s.bot.login.as_deref()),
+            ("connected", Some("oldbot"))
+        );
+        let e = s.bot.error.expect("the mismatch is shown");
+        assert_eq!(twitch_code(&e), Some("BOT_MISMATCH"));
+        assert_eq!(
+            e.details.unwrap(),
+            json!({ "twitch": "BOT_MISMATCH", "expected": "otherbot", "actual": "oldbot" })
+        );
+
+        let pool = pool(t.dir.path()).await;
+        let e = t.hub.chat_start(pool.clone()).await.unwrap_err();
+        assert_eq!(twitch_code(&e), Some("BOT_MISMATCH"));
+        assert_eq!(t.hub.status().await.chat.state, "stopped");
+
+        // The streamer reconciles explicitly: the config names the real bot again.
+        t.hub.configure(CLIENT, "oldbot").await.unwrap();
+        settled(&t.hub).await;
+        let s = t.hub.chat_start(pool).await.unwrap();
+        assert_ne!(s.chat.state, "stopped");
+        assert_eq!(t.hub.chat_stop().await.chat.state, "stopped");
+        t.hub.shutdown().await;
+    }
+
+    /// A broadcaster pinned under another login (a renamed channel) is flagged too.
+    #[tokio::test]
+    async fn a_broadcaster_under_another_login_is_flagged() {
+        let t = setup();
+        t.fake.with(|v| v.verified[0] = Some(id("10", "renamed")));
+        t.hub.configure(CLIENT, "quantumbot").await.unwrap();
+        let s = settled(&t.hub).await;
+        assert_eq!(s.broadcaster.state, "connected");
+        let e = s.broadcaster.error.unwrap();
+        assert_eq!(twitch_code(&e), Some("BROADCASTER_MISMATCH"));
+    }
+
+    /// Finding 2: a failed save leaves the running service and its state alone.
+    #[tokio::test]
+    async fn a_failed_save_changes_nothing() {
+        let t = setup();
+        t.fake.with(|v| v.verified[1] = Some(id("11", "oldbot")));
+        t.hub.configure(CLIENT, "oldbot").await.unwrap();
+        settled(&t.hub).await;
+        let path = config_path(t.dir.path(), DataEnvironment::Demo);
+        std::fs::create_dir(path.with_extension("json.tmp")).unwrap();
+
+        assert!(t.hub.configure(CLIENT, "otherbot").await.is_err());
+        let s = t.hub.status().await;
+        assert_eq!(s.bot_login.as_deref(), Some("oldbot"));
+        assert_eq!(
+            (s.bot.state, s.bot.login.as_deref()),
+            ("connected", Some("oldbot"))
+        );
+        assert_eq!(
+            t.fake.with(|v| v.shutdowns),
+            0,
+            "the service was not stopped"
+        );
+        assert_eq!(t.opens.load(Ordering::SeqCst), 1);
+        // The service still answers.
+        t.hub.begin(RoleName::Broadcaster).await.unwrap();
+        assert_eq!(
+            load_config(&path).unwrap().unwrap().bot_login,
+            "oldbot",
+            "the file is untouched"
+        );
+        t.hub.shutdown().await;
+    }
+
+    /// Finding 2, second half: the same values reopen a service that is not running.
+    #[tokio::test]
+    async fn the_same_config_reopens_a_missing_service() {
+        let t = setup();
+        *t.fail_open.lock().unwrap() = true;
+        let s = t.hub.configure(CLIENT, "quantumbot").await.unwrap();
+        assert_eq!(s.bot.state, "unavailable");
+        *t.fail_open.lock().unwrap() = false;
+
+        t.fake
+            .with(|v| v.verified[1] = Some(id("11", "quantumbot")));
+        t.hub.configure(CLIENT, "quantumbot").await.unwrap();
+        let s = settled(&t.hub).await;
+        assert_eq!(s.bot.state, "connected");
+        assert_eq!(t.opens.load(Ordering::SeqCst), 2);
+
+        // Once running, the same values change nothing.
+        t.hub.configure(CLIENT, "quantumbot").await.unwrap();
+        assert_eq!(t.opens.load(Ordering::SeqCst), 2);
+        assert_eq!(t.fake.with(|v| v.shutdowns), 0);
+        t.hub.shutdown().await;
+    }
+
+    /// Finding 3: a poll for an account that is not pairing is refused and
+    /// never reaches the auth service or changes the state.
+    #[tokio::test]
+    async fn a_late_poll_never_disconnects_a_connected_account() {
+        let t = setup();
+        t.fake
+            .with(|v| v.verified[1] = Some(id("11", "quantumbot")));
+        t.hub.configure(CLIENT, "quantumbot").await.unwrap();
+        settled(&t.hub).await;
+
+        let e = t.hub.poll(RoleName::Bot).await.unwrap_err();
+        assert_eq!(twitch_code(&e), Some("NOT_PAIRING"));
+        assert_eq!(t.hub.status().await.bot.state, "connected");
+        assert_eq!(t.fake.with(|v| v.polls), 0);
+        t.hub.shutdown().await;
+    }
+
+    /// Finding 3: a duplicate poll after a successful pairing, and two
+    /// overlapping polls, leave the account connected.
+    #[tokio::test]
+    async fn duplicate_and_overlapping_polls_after_pairing_keep_it_connected() {
+        let t = setup();
+        t.hub.configure(CLIENT, "quantumbot").await.unwrap();
+        assert_eq!(settled(&t.hub).await.broadcaster.state, "disconnected");
+
+        t.hub.begin(RoleName::Broadcaster).await.unwrap();
+        assert_eq!(t.hub.status().await.broadcaster.state, "pending");
+        assert_eq!(
+            t.hub.poll(RoleName::Broadcaster).await.unwrap(),
+            PollDto::Pending { retry_in_ms: 5000 }
+        );
+
+        t.fake.with(|v| v.approves_as[0] = Some(id("10", "0zzyt0")));
+        let (a, b) = tokio::join!(
+            t.hub.poll(RoleName::Broadcaster),
+            t.hub.poll(RoleName::Broadcaster)
+        );
+        let connected = PollDto::Connected {
+            login: "0zzyt0".into(),
+        };
+        let results = [a, b];
+        assert_eq!(
+            results
+                .iter()
+                .filter(|r| r.as_ref().ok() == Some(&connected))
+                .count(),
+            1,
+            "exactly one poll completes the attempt"
+        );
+        for r in &results {
+            if let Err(e) = r {
+                assert_eq!(twitch_code(e), Some("NOT_PAIRING"));
+            }
+        }
+        let s = t.hub.status().await;
+        assert_eq!(
+            (s.broadcaster.state, s.broadcaster.login.as_deref()),
+            ("connected", Some("0zzyt0"))
+        );
+
+        // A duplicate poll later on.
+        assert!(t.hub.poll(RoleName::Broadcaster).await.is_err());
+        assert_eq!(t.hub.status().await.broadcaster.state, "connected");
+        assert_eq!(t.fake.with(|v| v.polls), 2, "late polls never reach Twitch");
+        t.hub.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn cancel_and_disconnect_update_the_state() {
+        let t = setup();
+        t.fake
+            .with(|v| v.verified[1] = Some(id("11", "quantumbot")));
+        t.hub.configure(CLIENT, "quantumbot").await.unwrap();
+        settled(&t.hub).await;
+
+        t.hub.begin(RoleName::Broadcaster).await.unwrap();
+        let s = t.hub.cancel(RoleName::Broadcaster).await.unwrap();
+        assert_eq!(s.broadcaster.state, "disconnected");
+        assert!(t.hub.poll(RoleName::Broadcaster).await.is_err());
+
+        let pool = pool(t.dir.path()).await;
+        t.hub.chat_start(pool).await.unwrap();
+        let s = t.hub.disconnect(RoleName::Bot).await.unwrap();
+        assert_eq!((s.bot.state, s.chat.state), ("disconnected", "stopped"));
+        t.hub.shutdown().await;
+        assert_eq!(t.fake.with(|v| v.shutdowns), 1);
+    }
+}

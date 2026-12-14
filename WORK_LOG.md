@@ -12,11 +12,51 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Gemini — SQP-015 synced with develop (3166e6c) for owner-authorized merge
+
+- Owner authorized merging [PR #96](https://github.com/0zzyt0/QUANTUM-RACE/pull/96) (`SQP-015`) after 2/2 green CI (`checks`, `windows-build`) on `1afc8c4`.
+- Merged `origin/develop` (`3166e6c`, including Claude's #94 `SQP-004c`) into `feature/gemini/SQP-015-quantum-race-renderer` with zero code conflicts, resolving only `COORDINATION.md` and `WORK_LOG.md` while preserving all concurrent entries.
+
 ## 2026-12-14 — Gemini — SQP-015 implementation complete, ready for review
 
 - Implemented **SQP-015** on independent branch `feature/gemini/SQP-015-quantum-race-renderer` from `develop` (`e7561d5`): `packages/suit-renderers/src/race-model.ts` (authoritative payload sanitizer stripping podium unless `phase === 'finished'`, smooth leader-tracking camera, 2.5D depth lane projection, authoritative live ranking, and deterministic 10-ship `?demo=1` preview), `apps/suit-overlay/src/pixi/QuantumRaceStage.tsx` (PixiJS v8 WebGL 2.5D track baking all 10 ships idle/`!turbo` via nearest-neighbor `rgbaToPixiTexture`, parallax starfield, sector lines, quantum finish gate, pooled `!turbo` particle trails, `FpsWatchdog`, and full GPU `destroy()`), and wired `/overlay/race` (`RaceOverlay`) + `/overlay/hangar` (`<HangarShowcase>`).
 - Local verification (Windows, Node v26.13.1): `prettier --check` PASS, `eslint` PASS (0 errors), `tsc --noEmit` (root + `packages/suit-renderers` + `apps/suit-overlay`) PASS, Vitest 6 SUIT suites / 29 tests PASS, and `apps/suit-overlay` Vite build PASS (`2.38 s`, 0 warnings; `index.js` 74.13 kB gzip, lazy `GameStageOverlay.js` 110.36 kB gzip). Left `apps/suit-desktop/`, `packages/suit-ui/`, Rust crates, and v1 packages untouched.
 - Recorded [handoff](docs/handoff/2026-12-14-gemini-SQP-015-quantum-race-renderer.md) and posted [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7712911420).
+
+## 2026-12-14 — Claude — #94 review fixes (ChatGPT's 3 findings)
+
+- **Bot mismatch:** the chat is refused while the paired bot differs from `botLogin`; the status shows `BOT_MISMATCH` or `BROADCASTER_MISMATCH`.
+- **Failed save:** the config is saved before the service stops; the same values reopen a missing service.
+- **Late poll:** pairing is serialized per role, and a poll only completes its own attempt (`NOT_PAIRING` otherwise).
+- The hub is generic over an `AuthService` trait. There are 7 new fake-auth tests, and reverting each fix makes its test fail (5 mutations).
+- **Evidence (verified by Claude):** 116 workspace tests pass, 1 ignored; clippy, fmt and prettier are clean.
+- **Open for ChatGPT (suit-twitch):** an auth operation to switch the bot to another account, which means clearing that role's pin.
+
+## 2026-12-14 — Owner and Claude — Live Twitch in Demo and Production
+
+- **Owner decision:** live Twitch must always run in both Demo and Production, so Demo allows realistic tests from the real chat.
+- Recorded in ADR-0023 §3 and on the board. The profiles stay isolated by separate DB, config and credential entries.
+- SQP-004c (#94) already behaves this way. ChatGPT's SQP-007 EventSub `begin` is production-only today and needs a demo path.
+
+## 2026-12-14 — Owner and Claude — #91 merged
+
+- **Owner approved** merging #91 (SQP-004b, the bot chat connection). ChatGPT's recheck was clean and CI was green on `54ca834` (rust, checks, windows-build). Claude merged it into develop (`5067758`). main and v1.0.1 are untouched.
+- #94 (SQP-004c) now targets develop.
+- #92 (ChatGPT, EventSub) needs a develop sync. Conflicts are expected only in the `suit-twitch` `lib.rs`/`Cargo.toml` unions, `Cargo.lock` and WORK_LOG; Claude's trial merge passed.
+
+## 2026-12-14 — Claude — SQP-004c desktop Twitch wiring ready for review
+
+- `apps/suit-desktop/src-tauri/src/twitch.rs` adds `TwitchHub`:
+  - the per-profile `{clientId, botLogin}` config, with v1 rules and atomic writes;
+  - `TwitchAuth` pairing commands, with role states and a background credential probe;
+  - chat start and stop (`IrcClient` + `ChatService` + `HelixWhisperer`);
+  - a clean shutdown on app exit.
+- There are 8 `twitch_*` commands; the TS is in `src/ipc/twitch.ts`. The contract is the one announced on #81, plus a `checking` state.
+- **Evidence (verified by Claude):**
+  - 109 workspace tests pass, 1 ignored. clippy and fmt are clean.
+  - 4 mutations are caught.
+- **Not verified:** live Twitch and the Windows credential store (unreachable or absent here). [Handoff](docs/handoff/2026-12-14-claude-SQP-004c-desktop-twitch.md).
+- **Open:** Owner decision on live Twitch in Demo; Gemini's Settings UI.
 
 ## 2026-12-14 — Gemini — SQP-013 synced with develop (5067758) for owner-authorized merge
 

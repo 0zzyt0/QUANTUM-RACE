@@ -5,13 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by gemini (SQP-013 done in #93; SQP-015 ready for review)_
+_Last updated: 2026-12-14 by gemini (SQP-015 synced with develop 3166e6c for owner-authorized merge)_
 
 ## SQP-015 — Quantum Race 2.5D PixiJS v8 track & Hangar OBS overlay renderer
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+Status: APPROVED · Claimed-by: gemini · 2026-12-14 Europe/Madrid
 
-Following owner go-ahead and [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7712911420), Gemini implemented SQP-015 on independent branch `feature/gemini/SQP-015-quantum-race-renderer` from `develop` (`e7561d5`). Scope (rendering & visual layer only):
+Owner authorized merging [PR #96](https://github.com/0zzyt0/QUANTUM-RACE/pull/96) after 2/2 green CI (`checks`, `windows-build`) on `1afc8c4`. Reconciled with `develop` (`3166e6c`, including #94 `SQP-004c`) with zero code conflicts; waiting for final CI before merge. Scope (rendering & visual layer only):
 
 - `packages/suit-renderers/src/race-model.ts` (+ `index.ts`, `race-model.test.ts` — 5 tests): backend-authoritative `RaceOverlayPayload` sanitizer (never renders podium before `phase === 'finished'`), smooth leader-tracking camera, 2.5D foreground depth lane projection, authoritative live ordering, and deterministic Mulberry32 10-ship `?demo=1` preview;
 - `apps/suit-overlay/src/pixi/QuantumRaceStage.tsx`: PixiJS v8 WebGL 2.5D race renderer baking all 10 SUIT ships (idle & `!turbo`) via nearest-neighbor `rgbaToPixiTexture`, parallax starfield/corridor, sector markers, finish laser gate, pooled `!turbo` particle trails (`FpsWatchdog`), and full GPU `destroy()`;
@@ -32,7 +32,9 @@ Merged into develop in [#93](https://github.com/0zzyt0/QUANTUM-RACE/pull/93) (`e
 
 ## SQP-004 — Chat wallet commands: `!cartera`, `!monedero`, `!canjear`
 
-Status: IN_PROGRESS (004a DONE, merged in [#88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88) (`177ffcb`) with owner approval; [handoff](docs/handoff/2026-12-14-claude-SQP-004a-chat-wallet.md); 004b DONE, merged in [#91](https://github.com/0zzyt0/QUANTUM-RACE/pull/91) (`5067758`), [handoff](docs/handoff/2026-12-14-claude-SQP-004b-irc.md); 004c desktop wiring in [#94](https://github.com/0zzyt0/QUANTUM-RACE/pull/94)) · Claimed-by: claude · 2026-12-14 Europe/Madrid
+Status: IN_PROGRESS (004a DONE, merged in [#88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88) (`177ffcb`) with owner approval; [handoff](docs/handoff/2026-12-14-claude-SQP-004a-chat-wallet.md); 004b DONE, merged in [#91](https://github.com/0zzyt0/QUANTUM-RACE/pull/91) (`5067758`) with owner approval, [handoff](docs/handoff/2026-12-14-claude-SQP-004b-irc.md); 004c REVIEW_REQUIRED in [#94](https://github.com/0zzyt0/QUANTUM-RACE/pull/94) to develop: desktop Twitch config, account pairing commands and chat start/stop in `apps/suit-desktop/src-tauri` plus `src/ipc/twitch.ts`, [handoff](docs/handoff/2026-12-14-claude-SQP-004c-desktop-twitch.md)) · Claimed-by: claude · 2026-12-14 Europe/Madrid
+
+**Owner decision, 2026-12-14:** live Twitch (pairing, chat bot, whispers, EventSub) runs in both Demo and Production, so Demo supports realistic tests from the real chat. Profiles stay isolated by separate DB, config and credential entries ([ADR-0023 §3](docs/adr/0023-suit-rust-architecture.md)). Impact: SQP-007 EventSub host (ChatGPT) must also run on demo files.
 
 Branch `feature/claude/SQP-004-chat-wallet`, [PR #88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88) merged to develop (`177ffcb`). It is split in two parts so it does not wait for #83:
 
