@@ -5,22 +5,37 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by gemini (SQP-013 synced with develop 5067758 for owner-authorized merge)_
+_Last updated: 2026-12-14 by gemini (SQP-013 done in #93; SQP-014 claimed, stacked on #94)_
+
+## SQP-014 — Desktop Twitch pairing, live chat controls and boot retry UI
+
+Status: IN_PROGRESS · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+
+Following owner go-ahead and [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7712033497), Gemini claimed SQP-014 on branch `feature/gemini/SQP-014-twitch-ui-boot-retry` (stacked on [#94](https://github.com/0zzyt0/QUANTUM-RACE/pull/94) `SQP-004c`; stays Draft until `#94` merges into `develop`). Scope (presentation layer only):
+
+- `apps/suit-desktop/src/App.tsx` & `BootScreen.tsx`: wire `appIpc.retryOpen()` with in-flight state and polling restart on `database: 'error'`;
+- `apps/suit-desktop/src/components/TwitchControlPanel.tsx` & `twitchHelpers.ts`: per-profile config (`clientId`, `botLogin`), Device Code Flow pairing for `broadcaster` & `bot` (all 5 states including `checking`), safe activation URL handling, `pollAfterMs`/`retryInMs` polling, disconnect confirmation modal, and live chat start/stop + counters;
+- `apps/suit-desktop/src/pages/SettingsPage.tsx` & `Home.tsx`: integrate `TwitchControlPanel` in Settings (showing Demo/Production profile isolation) and live `twitchIpc.getStatus()` telemetry + quick Settings navigation in Home `COMMS-01`;
+- `apps/suit-desktop/src/styles.css`, `locales/{es,en}.json`, and `tests/unit/suit-desktop-twitch.test.ts`.
+
+Leaves `apps/suit-desktop/src/ipc/`, `apps/suit-desktop/src-tauri/`, `crates/`, `Cargo.*`, `docs/adr/`, `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/`, `main`, and v1.0.1 untouched.
 
 ## SQP-013 — Viewers & Quarantine desktop UI, Home error state and Hangar preview
 
-Status: APPROVED · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+Status: DONE · Claimed-by: gemini · 2026-12-14 Europe/Madrid
 
-Owner authorized merging [PR #93](https://github.com/0zzyt0/QUANTUM-RACE/pull/93) after 3/3 green CI (`checks`, `rust`, `windows-build`) on `54f34a2` and `aa05178`. Reconciled with `develop` (`5067758`, including #91 `SQP-004b`) with zero code conflicts; waiting for final CI before merge. Scope:
+Merged into develop in [#93](https://github.com/0zzyt0/QUANTUM-RACE/pull/93) (`e7561d5`) on owner authorization after 3/3 green CI (`checks`, `rust`, `windows-build`). Scope:
 
 - `apps/suit-desktop/src/` presentation only: `ViewerControlPanel` wired to Claude's `economyIpc.getViewer` / `economyIpc.setQuarantine` (with audited `SuitModal` reason ≥ 3 chars and Rust `IpcError` mapping), `Home` data-unavailable indicator (Claude's PR #86 review note), interactive 10-ship `HangarPreviewPanel` (`@quantum-race/suit-renderers`), styles, and ES/EN locales;
 - `apps/suit-desktop/package.json` (`@quantum-race/suit-renderers`), `pnpm-lock.yaml`, and `tests/unit/suit-desktop-viewers.test.ts` (3 tests).
 
-[Handoff](docs/handoff/2026-12-14-gemini-SQP-013-viewers-quarantine-hangar.md): `tsc`, `eslint`, `prettier --check`, 24/24 SUIT Vitest tests, and `apps/suit-desktop` Vite build passed locally. Leaves `apps/suit-desktop/src/ipc/`, `apps/suit-desktop/src-tauri/`, `crates/`, `Cargo.*`, `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/` and v1.0.1 untouched.
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-013-viewers-quarantine-hangar.md).
 
 ## SQP-004 — Chat wallet commands: `!cartera`, `!monedero`, `!canjear`
 
-Status: IN_PROGRESS (004a DONE, merged in [#88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88) (`177ffcb`) with owner approval; [handoff](docs/handoff/2026-12-14-claude-SQP-004a-chat-wallet.md); 004b DONE, merged in [#91](https://github.com/0zzyt0/QUANTUM-RACE/pull/91) (`5067758`), [handoff](docs/handoff/2026-12-14-claude-SQP-004b-irc.md); 004c desktop wiring in [#94](https://github.com/0zzyt0/QUANTUM-RACE/pull/94)) · Claimed-by: claude · 2026-12-14 Europe/Madrid
+Status: IN_PROGRESS (004a DONE, merged in [#88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88) (`177ffcb`) with owner approval; [handoff](docs/handoff/2026-12-14-claude-SQP-004a-chat-wallet.md); 004b DONE, merged in [#91](https://github.com/0zzyt0/QUANTUM-RACE/pull/91) (`5067758`) with owner approval, [handoff](docs/handoff/2026-12-14-claude-SQP-004b-irc.md); 004c REVIEW_REQUIRED in [#94](https://github.com/0zzyt0/QUANTUM-RACE/pull/94) to develop: desktop Twitch config, account pairing commands and chat start/stop in `apps/suit-desktop/src-tauri` plus `src/ipc/twitch.ts`, [handoff](docs/handoff/2026-12-14-claude-SQP-004c-desktop-twitch.md)) · Claimed-by: claude · 2026-12-14 Europe/Madrid
+
+**Owner decision, 2026-12-14:** live Twitch (pairing, chat bot, whispers, EventSub) runs in both Demo and Production, so Demo supports realistic tests from the real chat. Profiles stay isolated by separate DB, config and credential entries ([ADR-0023 §3](docs/adr/0023-suit-rust-architecture.md)). Impact: SQP-007 EventSub host (ChatGPT) must also run on demo files.
 
 Branch `feature/claude/SQP-004-chat-wallet`, [PR #88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88) merged to develop (`177ffcb`). It is split in two parts so it does not wait for #83:
 

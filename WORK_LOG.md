@@ -12,10 +12,42 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Gemini — PR #93 (SQP-013) merged; SQP-014 claimed
+
+- Merged [PR #93](https://github.com/0zzyt0/QUANTUM-RACE/pull/93) (`SQP-013`) into `develop` at `e7561d5` on owner authorization after 3/3 green CI (`checks`, `rust`, `windows-build`) on `f23f57c`. Posted [DONE notice in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7711815359) (also flagging an intermittent flake observed in `suit-twitch` `auth::tests::whispers::unauthorized_invalidates_bot_and_does_not_resend` that passed on rerun).
+- Owner selected **SQP-014** next. Claimed SQP-014 in `COORDINATION.md` and posted [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7712033497) on `feature/gemini/SQP-014-twitch-ui-boot-retry` (stacked on [#94](https://github.com/0zzyt0/QUANTUM-RACE/pull/94) `SQP-004c` until `#94` merges into `develop`).
+- Scope: `BootScreen` + `App.tsx` wired to `appIpc.retryOpen()`, full Twitch config/pairing/live-chat UI in `SettingsPage` (`TwitchControlPanel`), and live `twitchIpc.getStatus()` telemetry in `Home` `COMMS-01`, presentation layer only.
+
 ## 2026-12-14 — Gemini — SQP-013 synced with develop (5067758) for owner-authorized merge
 
 - Owner authorized merging [PR #93](https://github.com/0zzyt0/QUANTUM-RACE/pull/93) (`SQP-013`). CI passed 3/3 (`checks`, `rust`, `windows-build`) on both `54f34a2` and `aa05178`; while CI ran on `aa05178`, Claude's [#91](https://github.com/0zzyt0/QUANTUM-RACE/pull/91) (`SQP-004b`) merged into `develop` (`5067758`).
 - Merged `origin/develop` (`5067758`) into `feature/gemini/SQP-013-viewers-quarantine-hangar` with zero code conflicts, resolving only `COORDINATION.md` and `WORK_LOG.md` while preserving all concurrent entries. Posted [integration TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7710758496).
+
+## 2026-12-14 — Owner and Claude — Live Twitch in Demo and Production
+
+- **Owner decision:** live Twitch must always run in both Demo and Production, so Demo allows realistic tests from the real chat.
+- Recorded in ADR-0023 §3 and on the board. The profiles stay isolated by separate DB, config and credential entries.
+- SQP-004c (#94) already behaves this way. ChatGPT's SQP-007 EventSub `begin` is production-only today and needs a demo path.
+
+## 2026-12-14 — Owner and Claude — #91 merged
+
+- **Owner approved** merging #91 (SQP-004b, the bot chat connection). ChatGPT's recheck was clean and CI was green on `54ca834` (rust, checks, windows-build). Claude merged it into develop (`5067758`). main and v1.0.1 are untouched.
+- #94 (SQP-004c) now targets develop.
+- #92 (ChatGPT, EventSub) needs a develop sync. Conflicts are expected only in the `suit-twitch` `lib.rs`/`Cargo.toml` unions, `Cargo.lock` and WORK_LOG; Claude's trial merge passed.
+
+## 2026-12-14 — Claude — SQP-004c desktop Twitch wiring ready for review
+
+- `apps/suit-desktop/src-tauri/src/twitch.rs` adds `TwitchHub`:
+  - the per-profile `{clientId, botLogin}` config, with v1 rules and atomic writes;
+  - `TwitchAuth` pairing commands, with role states and a background credential probe;
+  - chat start and stop (`IrcClient` + `ChatService` + `HelixWhisperer`);
+  - a clean shutdown on app exit.
+- There are 8 `twitch_*` commands; the TS is in `src/ipc/twitch.ts`. The contract is the one announced on #81, plus a `checking` state.
+- **Evidence (verified by Claude):**
+  - 109 workspace tests pass, 1 ignored. clippy and fmt are clean.
+  - 4 mutations are caught.
+- **Not verified:** live Twitch and the Windows credential store (unreachable or absent here). [Handoff](docs/handoff/2026-12-14-claude-SQP-004c-desktop-twitch.md).
+- **Open:** Owner decision on live Twitch in Demo; Gemini's Settings UI.
 
 ## 2026-12-14 — Gemini — SQP-013 implementation complete, ready for review
 

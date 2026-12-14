@@ -109,3 +109,65 @@ pub async fn economy_set_quarantine(
     tx.commit().await.map_err(db_error)?;
     Ok(updated)
 }
+
+// ---- Twitch (SQP-004c). No token or device code ever crosses IPC. ----
+
+use crate::twitch::{ActivationDto, PollDto, RoleName, TwitchStatus};
+
+#[tauri::command]
+pub async fn twitch_get_status(state: State<'_, AppState>) -> Result<TwitchStatus, Error> {
+    Ok(state.twitch.status().await)
+}
+
+/// Saves `{clientId, botLogin}` for this profile and reopens the auth service.
+/// The channel is fixed (`0zzyt0`). Stops the chat if the values change.
+#[tauri::command]
+pub async fn twitch_configure(
+    state: State<'_, AppState>,
+    client_id: String,
+    bot_login: String,
+) -> Result<TwitchStatus, Error> {
+    state.twitch.configure(&client_id, &bot_login).await
+}
+
+/// Starts device pairing: the UI shows `userCode` and opens `url`.
+#[tauri::command]
+pub async fn twitch_begin(
+    state: State<'_, AppState>,
+    role: RoleName,
+) -> Result<ActivationDto, Error> {
+    state.twitch.begin(role).await
+}
+
+/// Call no sooner than `pollAfterMs` / `retryInMs`.
+#[tauri::command]
+pub async fn twitch_poll(state: State<'_, AppState>, role: RoleName) -> Result<PollDto, Error> {
+    state.twitch.poll(role).await
+}
+
+#[tauri::command]
+pub async fn twitch_cancel(
+    state: State<'_, AppState>,
+    role: RoleName,
+) -> Result<TwitchStatus, Error> {
+    state.twitch.cancel(role).await
+}
+
+#[tauri::command]
+pub async fn twitch_disconnect(
+    state: State<'_, AppState>,
+    role: RoleName,
+) -> Result<TwitchStatus, Error> {
+    state.twitch.disconnect(role).await
+}
+
+#[tauri::command]
+pub async fn twitch_chat_start(state: State<'_, AppState>) -> Result<TwitchStatus, Error> {
+    let pool = open_db(&state)?.pool.clone();
+    state.twitch.chat_start(pool).await
+}
+
+#[tauri::command]
+pub async fn twitch_chat_stop(state: State<'_, AppState>) -> Result<TwitchStatus, Error> {
+    Ok(state.twitch.chat_stop().await)
+}
