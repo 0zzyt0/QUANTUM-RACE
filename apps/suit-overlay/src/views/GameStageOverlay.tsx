@@ -1,7 +1,10 @@
+import { useEffect, useState } from 'react';
+import { HANGAR_SHOWCASE_DURATION_MS, HangarShowcase } from '@quantum-race/suit-renderers';
 import { useSuitOverlay } from '../connection';
 import type { SuitOverlayParams } from '../params';
 import { PixelSceneView } from '../pixi/PixelSceneView';
 import type { GameStagePayload } from '../protocol';
+import { RaceOverlay } from './RaceOverlay';
 
 const ACCENT_BY_GAME: Record<GameStagePayload['game'], number> = {
   coin: 0xffb020,
@@ -46,11 +49,53 @@ export interface GameStageOverlayProps {
   reducedMotion: boolean;
 }
 
+function HangarStageOverlay({
+  params,
+  reducedMotion,
+}: {
+  params: SuitOverlayParams;
+  reducedMotion: boolean;
+}) {
+  const [elapsedMs, setElapsedMs] = useState(0);
+
+  useEffect(() => {
+    const startedAt = Date.now();
+    const id = window.setInterval(() => {
+      setElapsedMs((Date.now() - startedAt) % HANGAR_SHOWCASE_DURATION_MS);
+    }, 50);
+    return () => window.clearInterval(id);
+  }, []);
+
+  return (
+    <section className="ov-stage ov-hangar-stage" aria-label={TITLES.hangar[params.lang]}>
+      <HangarShowcase
+        elapsedMs={elapsedMs}
+        locale={params.lang}
+        transparent={params.transparent}
+        reducedMotion={reducedMotion}
+        artMode="pixel"
+      />
+    </section>
+  );
+}
+
 /**
  * PixiJS v8 WebGL arena + read-only HUD shell for SUIT minigames & Hangar.
- * Specific per-game visual renderers mount inside this stage in SQP-013+.
+ * Routes Quantum Race to the dedicated PixiJS 2.5D renderer (`RaceOverlay`)
+ * and Hangar to the deterministic 10-ship `<HangarShowcase>`.
  */
 export function GameStageOverlay({ game, params, reducedMotion }: GameStageOverlayProps) {
+  if (game === 'race') {
+    return <RaceOverlay params={params} reducedMotion={reducedMotion} />;
+  }
+  if (game === 'hangar') {
+    return <HangarStageOverlay params={params} reducedMotion={reducedMotion} />;
+  }
+
+  return <GenericGameStageOverlay game={game} params={params} reducedMotion={reducedMotion} />;
+}
+
+function GenericGameStageOverlay({ game, params, reducedMotion }: GameStageOverlayProps) {
   const demoFallback: GameStagePayload | undefined = params.demo
     ? {
         game,
