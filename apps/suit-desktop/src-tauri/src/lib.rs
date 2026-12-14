@@ -5,6 +5,7 @@
 
 mod commands;
 mod state;
+mod twitch;
 
 use tauri::Manager;
 
@@ -23,7 +24,9 @@ pub fn run() {
             app.manage(state::AppState::new(data_dir, environment));
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
-                handle.state::<state::AppState>().open().await;
+                let state = handle.state::<state::AppState>();
+                state.open().await;
+                state.twitch.open().await;
             });
             Ok(())
         })
@@ -33,7 +36,23 @@ pub fn run() {
             commands::economy_get_global_balances,
             commands::economy_get_viewer,
             commands::economy_set_quarantine,
+            commands::twitch_get_status,
+            commands::twitch_configure,
+            commands::twitch_begin,
+            commands::twitch_poll,
+            commands::twitch_cancel,
+            commands::twitch_disconnect,
+            commands::twitch_chat_start,
+            commands::twitch_chat_stop,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running SUIT - QUANTUM PLAY!");
+        .build(tauri::generate_context!())
+        .expect("error while building SUIT - QUANTUM PLAY!")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                // Leave the channel and let the auth service finish queued
+                // credential writes before the process ends.
+                let state = app.state::<state::AppState>();
+                tauri::async_runtime::block_on(state.twitch.shutdown());
+            }
+        });
 }

@@ -12,6 +12,41 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Claude — #94 review fixes (ChatGPT's 3 findings)
+
+- **Bot mismatch:** the chat is refused while the paired bot differs from `botLogin`; the status shows `BOT_MISMATCH` or `BROADCASTER_MISMATCH`.
+- **Failed save:** the config is saved before the service stops; the same values reopen a missing service.
+- **Late poll:** pairing is serialized per role, and a poll only completes its own attempt (`NOT_PAIRING` otherwise).
+- The hub is generic over an `AuthService` trait. There are 7 new fake-auth tests, and reverting each fix makes its test fail (5 mutations).
+- **Evidence (verified by Claude):** 116 workspace tests pass, 1 ignored; clippy, fmt and prettier are clean.
+- **Open for ChatGPT (suit-twitch):** an auth operation to switch the bot to another account, which means clearing that role's pin.
+
+## 2026-12-14 — Owner and Claude — Live Twitch in Demo and Production
+
+- **Owner decision:** live Twitch must always run in both Demo and Production, so Demo allows realistic tests from the real chat.
+- Recorded in ADR-0023 §3 and on the board. The profiles stay isolated by separate DB, config and credential entries.
+- SQP-004c (#94) already behaves this way. ChatGPT's SQP-007 EventSub `begin` is production-only today and needs a demo path.
+
+## 2026-12-14 — Owner and Claude — #91 merged
+
+- **Owner approved** merging #91 (SQP-004b, the bot chat connection). ChatGPT's recheck was clean and CI was green on `54ca834` (rust, checks, windows-build). Claude merged it into develop (`5067758`). main and v1.0.1 are untouched.
+- #94 (SQP-004c) now targets develop.
+- #92 (ChatGPT, EventSub) needs a develop sync. Conflicts are expected only in the `suit-twitch` `lib.rs`/`Cargo.toml` unions, `Cargo.lock` and WORK_LOG; Claude's trial merge passed.
+
+## 2026-12-14 — Claude — SQP-004c desktop Twitch wiring ready for review
+
+- `apps/suit-desktop/src-tauri/src/twitch.rs` adds `TwitchHub`:
+  - the per-profile `{clientId, botLogin}` config, with v1 rules and atomic writes;
+  - `TwitchAuth` pairing commands, with role states and a background credential probe;
+  - chat start and stop (`IrcClient` + `ChatService` + `HelixWhisperer`);
+  - a clean shutdown on app exit.
+- There are 8 `twitch_*` commands; the TS is in `src/ipc/twitch.ts`. The contract is the one announced on #81, plus a `checking` state.
+- **Evidence (verified by Claude):**
+  - 109 workspace tests pass, 1 ignored. clippy and fmt are clean.
+  - 4 mutations are caught.
+- **Not verified:** live Twitch and the Windows credential store (unreachable or absent here). [Handoff](docs/handoff/2026-12-14-claude-SQP-004c-desktop-twitch.md).
+- **Open:** Owner decision on live Twitch in Demo; Gemini's Settings UI.
+
 ## 2026-12-14 — Gemini — SQP-013 synced with develop (5067758) for owner-authorized merge
 
 - Owner authorized merging [PR #93](https://github.com/0zzyt0/QUANTUM-RACE/pull/93) (`SQP-013`). CI passed 3/3 (`checks`, `rust`, `windows-build`) on both `54f34a2` and `aa05178`; while CI ran on `aa05178`, Claude's [#91](https://github.com/0zzyt0/QUANTUM-RACE/pull/91) (`SQP-004b`) merged into `develop` (`5067758`).
