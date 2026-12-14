@@ -1,0 +1,148 @@
+/* SQP-011 — Hangar 20 s showcase styles (OBS browser source & desktop preview). */
+
+.suit-hangar {
+  --ship-accent: #00e0ff;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in oklab, var(--ship-accent) 36%, transparent);
+  background:
+    radial-gradient(
+      620px 260px at 50% 45%,
+      color-mix(in oklab, var(--ship-accent) 16%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(180deg, rgb(9 19 35 / 0.92), rgb(4 9 18 / 0.95));
+  color: #eaf5ff;
+  overflow: hidden;
+  font-family: var(--suit-font-sans, 'Exo 2', system-ui, sans-serif);
+}
+.suit-hangar-transparent {
+  background: linear-gradient(180deg, rgb(6 14 28 / 0.78), rgb(4 9 18 / 0.84));
+}
+.suit-hangar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgb(0 224 255 / 0.16);
+}
+.suit-hangar-eyebrow {
+  font-family: var(--suit-font-display, 'Orbitron', sans-serif);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ship-accent);
+}
+.suit-hangar-counter,
+.suit-hangar-hint {
+  font-family: var(--suit-font-mono, 'JetBrains Mono', monospace);
+  font-size: 12px;
+  color: #8ba6c4;
+}
+.suit-hangar-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 230px;
+}
+.suit-hangar-actor {
+  will-change: transform, opacity;
+  filter: drop-shadow(0 0 20px color-mix(in oklab, var(--ship-accent) 42%, transparent));
+}
+.suit-hangar-callout {
+  text-align: center;
+}
+.suit-hangar-ship-name {
+  margin: 0;
+  font-family: var(--suit-font-display, 'Orbitron', sans-serif);
+  font-size: 24px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #eaf5ff;
+  text-shadow: 0 0 14px color-mix(in oklab, var(--ship-accent) 55%, transparent);
+}
+.suit-hangar-ship-role {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #8ba6c4;
+}
+.suit-hangar-cmd {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: #8ba6c4;
+}
+.suit-hangar-cmd code,
+.suit-hangar-card-cmd,
+.suit-hangar-hint code {
+  font-family: var(--suit-font-mono, 'JetBrains Mono', monospace);
+  color: var(--ship-accent);
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in oklab, var(--ship-accent) 40%, transparent);
+  background: color-mix(in oklab, var(--ship-accent) 10%, transparent);
+}
+.suit-hangar-roster {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.suit-hangar-pill {
+  font-family: var(--suit-font-mono, 'JetBrains Mono', monospace);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid rgb(139 166 196 / 0.22);
+  color: #526c8a;
+  background: rgb(4 9 18 / 0.55);
+}
+.suit-hangar-pill.is-seen {
+  color: #8ba6c4;
+  border-color: rgb(0 224 255 / 0.24);
+}
+.suit-hangar-pill.is-active {
+  color: #eaf5ff;
+  border-color: var(--ship-accent);
+  background: color-mix(in oklab, var(--ship-accent) 18%, transparent);
+}
+.suit-hangar-static-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.suit-hangar-static-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 10px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in oklab, var(--ship-accent) 30%, transparent);
+  background: rgb(4 9 18 / 0.55);
+  text-align: center;
+}
+.suit-hangar-card-name {
+  margin: 0;
+  font-family: var(--suit-font-display, 'Orbitron', sans-serif);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.suit-hangar-card-role {
+  margin: 0;
+  font-size: 11px;
+  color: #8ba6c4;
+}
+.suit-hangar-card-cmd {
+  font-size: 11px;
+}
