@@ -1,0 +1,33 @@
+{
+  "name": "@quantum-race/suit-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SUIT - QUANTUM PLAY! desktop UI (Tauri 2 + React, ADR-0023).",
+  "author": "0zzyt0",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@quantum-race/ui": "workspace:*",
+    "@tauri-apps/api": "^2.13.0",
+    "i18next": "^27.2.10",
+    "lucide-react": "^1.85.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-i18next": "^18.0.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.0"
+  }
+}

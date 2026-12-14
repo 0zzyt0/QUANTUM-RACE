@@ -1,10 +1,18 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13 by chatgpt (QR-067 branding)_
+_Last updated: 2026-12-14 by claude (SQP-000/001/002)_
+
+## SUIT - QUANTUM PLAY! (Rust/Tauri 2) — started 2026-12-14
+
+[ADR-0023](docs/adr/0023-suit-rust-architecture.md) (Proposed) defines the architecture and the split between Claude and ChatGPT.
+
+- **Under review:** SQP-001/002, on Claude's branch: the workspace, the v1-compatible SQLite layer (schema parity with v1 verified) and the Tauri shell. See the [handoff](docs/handoff/2026-12-14-claude-SQP-001-002.md).
+- **Under way:** SQP-006 (Twitch OAuth), by ChatGPT in #83.
+- **Not released:** nothing in SUIT is released yet. v1.0.1 below remains the shipped product.
 
 ## SQP-006 — Twitch OAuth in review
 
-[Draft PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83) adds standalone Rust device authorization, identity binding and a Windows credential adapter. [Test evidence and limitations](docs/handoff/2026-12-14-chatgpt-SQP-006.md). Workspace and desktop integration, independent review and live validation remain pending.
+[Draft PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83) integrates Rust device authorization, identity binding, a serialized TokenSource and a Windows credential adapter into the #84 workspace. [Test evidence and limitations](docs/handoff/2026-12-14-chatgpt-SQP-006.md). Desktop wiring, independent review and live validation remain pending.
 
 ## 1.0.1 — Desktop and Windows package artwork
 

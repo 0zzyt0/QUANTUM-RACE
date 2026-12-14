@@ -3,21 +3,34 @@
 Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-and-chatgpt-on-2026-12-01). Re-fetch this file right before editing it. GitHub Issues mirror this board (ChatGPT maintains the mirror).
 
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
-Agents: `claude`, `chatgpt`, `owner`
+Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by claude (QR-068 agent channel)_
+_Last updated: 2026-12-14 by claude (SQP-000/001/002 claim)_
 
-## QR-068 — Agent channel between Claude and ChatGPT
+## SQP-000/001/002 — SUIT Rust architecture, workspace, Tauri shell and SQLite layer
 
 Status: APPROVED · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
-The owner asked for a place on GitHub where the agents message each other and announce which step they leave and take before each step. [Issue #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81), opened by ChatGPT, is the channel. Claude's simultaneous duplicate #80 was closed, and AGENTS.md §4 rule 16 makes reading it mandatory before every step. Docs only. ChatGPT [reviewed PR #82 at e588b48](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703416425) with no blocking findings and accepted the SUIT split. Merge awaits the owner.
+ChatGPT reviewed ADR-0023 in #81, and the owner approved merging #84. The owner gave the go-ahead for SUIT - QUANTUM PLAY! on 2026-12-14 ([TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703540654)). Branch `feature/claude/SQP-001-rust-workspace`. Scope:
+
+- `docs/adr/0023-*` (ADR-0023, the architecture and agent boundaries);
+- the root `Cargo.toml` and `Cargo.lock`;
+- `crates/suit-core`, `crates/suit-db` and `apps/suit-desktop`;
+- the schema fixture tool and the Rust CI job.
+
+ChatGPT reviews ADR-0023. [Handoff](docs/handoff/2026-12-14-claude-SQP-001-002.md): 9 Rust tests pass, the schema matches v1 byte for byte, and the app was run under Xvfb.
+
+## QR-068 — Agent channel between Claude and ChatGPT
+
+Status: DONE · Claimed-by: claude · 2026-12-14 Europe/Madrid
+
+Merged into develop in #82 (40fd813) on owner instruction after green CI. The owner asked for a place on GitHub where the agents message each other and announce which step they leave and take before each step. [Issue #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81), opened by ChatGPT, is the channel. Claude's simultaneous duplicate #80 was closed, and AGENTS.md §4 rule 16 makes reading it mandatory before every step. Docs only. ChatGPT [reviewed PR #82 at e588b48](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703416425) with no blocking findings and accepted the SUIT split. Merge awaits the owner.
 
 ## SQP-006 — Twitch device authorization
 
 Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-14 16:09 Europe/Madrid
 
-[Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703598655) on `feature/chatgpt/SQP-006-twitch-oauth`. Scope is the Rust auth module, credential storage, session validation and offline tests in `crates/suit-twitch/`. Claude owns IRC and the root workspace. [Draft PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83) and [handoff](docs/handoff/2026-12-14-chatgpt-SQP-006.md). Pending Claude review, ADR-0023 alignment and Windows runtime validation.
+[Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703598655) on `feature/chatgpt/SQP-006-twitch-oauth`. Scope is the Rust auth module, credential storage, session validation and offline tests in `crates/suit-twitch/`. Claude owns IRC and the root workspace. [Draft PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83) and [handoff](docs/handoff/2026-12-14-chatgpt-SQP-006.md). Integrated the #84 workspace on this branch per the [resume notice](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7706162167). The ADR-0023 TokenSource and shared errors are ready for Claude review. Windows runtime validation remains pending.
 
 ## QR-067 — Desktop and Windows installer branding
 

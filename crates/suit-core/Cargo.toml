@@ -1,0 +1,15 @@
+[package]
+name = "suit-core"
+description = "Shared ids, clock and error type for SUIT - QUANTUM PLAY! (ADR-0023)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

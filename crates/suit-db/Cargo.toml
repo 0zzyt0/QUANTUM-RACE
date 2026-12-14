@@ -1,0 +1,23 @@
+[package]
+name = "suit-db"
+description = "SQLite layer for SUIT - QUANTUM PLAY!: v1-compatible migrations, integrity checks, repositories (ADR-0023 §3)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+build = "build.rs"
+
+[dependencies]
+suit-core.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+
+[lints]
+workspace = true

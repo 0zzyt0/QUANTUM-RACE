@@ -1,6 +1,8 @@
 //! Device authorization for a public client. Keep one owner per app/profile.
-//! Drive each role from a serialized backend task. Complete each async operation
-//! before cancellation or shutdown, especially during single-use token rotation.
+//! Clone the service handle for consumers. Its task owns both roles and the vault.
+mod service;
+pub use service::{SecretToken, TokenSource, TwitchAuth};
+use suit_core::DataEnvironment;
 mod http;
 #[cfg(test)]
 mod tests;
@@ -16,7 +18,7 @@ use zeroize::{ZeroizeOnDrop, Zeroizing};
 type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
-pub enum Error {
+enum Error {
     InvalidConfiguration,
     Network,
     InvalidResponse,
@@ -27,12 +29,6 @@ pub enum Error {
     Disconnected,
     Storage,
     RevokeFailed,
-}
-
-#[derive(Clone, Copy)]
-pub enum Environment {
-    Demo,
-    Production,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -121,18 +117,18 @@ struct Verified {
 }
 
 /// A short-lived backend borrow. No Debug, Clone or Serialize implementation.
-pub struct Access<'a> {
+struct Access<'a> {
     pub identity: &'a Identity,
     token: &'a str,
 }
 
 impl Access<'_> {
-    pub fn bearer(&self) -> &str {
+    fn bearer(&self) -> &str {
         self.token
     }
 }
 
-pub struct TwitchAuth {
+struct Session {
     oauth: OAuth,
     vault: Vault,
     expected: [String; 2],
@@ -142,18 +138,18 @@ pub struct TwitchAuth {
     storage_failed: bool,
 }
 
-impl TwitchAuth {
+impl Session {
     /// Load pins and untrusted credentials. Call access on startup and at least
     /// every 55 minutes while connected. The first call always validates online.
-    pub async fn open(
+    async fn open(
         client_id: &str,
-        environment: Environment,
+        environment: DataEnvironment,
         broadcaster: &str,
         bot: &str,
     ) -> Result<Self> {
         let profile = match environment {
-            Environment::Demo => "demo",
-            Environment::Production => "production",
+            DataEnvironment::Demo => "demo",
+            DataEnvironment::Production => "production",
         };
         Self::load(
             client_id,
@@ -216,7 +212,7 @@ impl TwitchAuth {
         Ok(())
     }
 
-    pub async fn begin(&mut self, role: Role) -> Result<Activation> {
+    async fn begin(&mut self, role: Role) -> Result<Activation> {
         self.ready()?;
         let i = role.index();
         let now = Instant::now();
@@ -248,11 +244,11 @@ impl TwitchAuth {
         })
     }
 
-    pub fn cancel(&mut self, role: Role) {
+    fn cancel(&mut self, role: Role) {
         self.pending[role.index()] = None;
     }
 
-    pub async fn poll(&mut self, role: Role) -> Result<Poll> {
+    async fn poll(&mut self, role: Role) -> Result<Poll> {
         self.ready()?;
         let i = role.index();
         let mut p = self.pending[i].take().ok_or(Error::Disconnected)?;
@@ -308,7 +304,7 @@ impl TwitchAuth {
     }
 
     /// Invalidate cached verification immediately after a backend API returns 401.
-    pub fn invalidate(&mut self, role: Role) {
+    fn invalidate(&mut self, role: Role) {
         self.verified[role.index()] = None;
     }
 
@@ -338,7 +334,7 @@ impl TwitchAuth {
         }
     }
 
-    pub async fn access(&mut self, role: Role) -> Result<Access<'_>> {
+    async fn access(&mut self, role: Role) -> Result<Access<'_>> {
         self.ready()?;
         let i = role.index();
         if self.verified[i]
@@ -370,7 +366,7 @@ impl TwitchAuth {
     }
 
     /// Preserve identity pins, remove credentials locally before remote revocation.
-    pub async fn disconnect(&mut self, role: Role) -> Result<()> {
+    async fn disconnect(&mut self, role: Role) -> Result<()> {
         self.ready()?;
         self.cancel(role);
         self.invalidate(role);
