@@ -13,11 +13,14 @@ pub struct AppState {
     open_error: RwLock<Option<Error>>,
     /// Serializes open attempts: two must never touch the file at once.
     opening: Mutex<()>,
+    /// Twitch config, account pairing and live chat for this profile.
+    pub twitch: crate::twitch::TwitchHub,
 }
 
 impl AppState {
     pub fn new(data_dir: PathBuf, environment: DataEnvironment) -> Self {
         Self {
+            twitch: crate::twitch::TwitchHub::new(data_dir.clone(), environment),
             data_dir,
             environment,
             db: OnceCell::new(),
