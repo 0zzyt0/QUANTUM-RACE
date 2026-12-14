@@ -75,6 +75,7 @@ type Reply<T> = oneshot::Sender<super::Result<T>>;
 
 enum Request {
     Begin(Role, Reply<Activation>),
+    BeginBotSwitch(String, Reply<Activation>),
     Poll(Role, Reply<Poll>),
     Cancel(Role, Reply<()>),
     Disconnect(Role, Reply<()>),
@@ -143,6 +144,14 @@ impl TwitchAuth {
                             session.cancel(role).await;
                         }
                     }
+                    Request::BeginBotSwitch(login, reply) => {
+                        if reply
+                            .send(session.begin_bot_switch(&login).await)
+                            .is_err_and(|r| r.is_ok())
+                        {
+                            session.cancel(Role::Bot).await;
+                        }
+                    }
                     Request::Poll(role, reply) => {
                         let _ = reply.send(session.poll(role).await);
                     }
@@ -194,6 +203,14 @@ impl TwitchAuth {
 
     pub async fn begin(&self, role: Role) -> Result<Activation> {
         self.call(|reply| Request::Begin(role, reply)).await
+    }
+
+    /// After explicit user confirmation, stop IRC, disconnect the bot and
+    /// reopen with the new configured login. Poll or cancel as Role::Bot.
+    /// Only a new, verified identity matching that login can replace the pin.
+    pub async fn begin_bot_switch(&self, expected_login: &str) -> Result<Activation> {
+        self.call(|reply| Request::BeginBotSwitch(expected_login.to_owned(), reply))
+            .await
     }
 
     pub async fn poll(&self, role: Role) -> Result<Poll> {

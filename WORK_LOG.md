@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — ChatGPT — SQP-006c explicit bot replacement
+
+[Switch work](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7713624576) adds TwitchAuth::begin_bot_switch to #92. A verified replacement for a disconnected bot must match the configured login and differ from both pinned identities. Rejection, cancellation and a failed test vault write preserve the old binding. The session stops serving credentials on ambiguous persistence. Ordinary pairing, refresh and disconnect keep the existing identity checks. Desktop and UI remain separate.
+
+The new denial fixture initially returned an invalid response until given the expected provider message field. The corrected suite passed 120 tests across five Rust crates, including 65 Twitch tests. The ignored economy fixture passed separately with six audit entries and no v1 balance mismatch. Rustfmt and Twitch/commands Clippy passed for Linux and Windows GNU. The 401 whisper fixture now mounts revalidation before invalidation and checks both the total and the single send. It passed 100 consecutive runs.
+
 ## 2026-12-14 — ChatGPT — SQP-007 profile isolation
 
 [Profile work](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7713561106) binds Helix roster and EventSub writes to the TwitchAuth vault profile before network setup and inside each write transaction. Live Demo and Production retain independent broadcaster pins and receipts. No changes to wallet or giveaway policy. All 61 Twitch tests passed with HTTP fixtures and loopback sockets. A stale shared build cache required rebuilding suit-core. The malformed-file test uses a separate in-memory schema because migrated databases correctly prohibit changing their profile. Frozen pnpm install and check passed with 730 tests and one skipped.
