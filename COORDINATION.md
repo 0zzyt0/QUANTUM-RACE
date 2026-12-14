@@ -5,7 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by claude (SQP-008 ready for review)_
+_Last updated: 2026-12-14 by claude (SQP-006c desktop adapter claimed)_
+
+## SQP-006c (desktop) — Bot switch adapter
+
+Status: IN_PROGRESS · Claimed-by: claude · 2026-12-14 Europe/Madrid
+
+Branch `feature/claude/SQP-006c-desktop-bot-switch`, stacked on #97. Desktop adapter for ChatGPT's `TwitchAuth::begin_bot_switch` (backend in #92, `7fb5178`): `twitch_switch_bot({ botLogin, confirm })` stops the chat, disconnects the bot, saves the new login, reopens auth and starts the switch, then reuses Bot poll/cancel. [IPC proposal](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7716664142). Scope: `apps/suit-desktop` only.
 
 ## SQP-008 — Configurable QC amounts and the live-only gate
 
