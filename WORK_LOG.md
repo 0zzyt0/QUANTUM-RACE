@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — ChatGPT — SQP-006b sync after #85
+
+- Synced #87 with the updated #83 base at 507eac7 and develop at 97daa51. Preserved all coordination entries. Whisper code remains as reviewed.
+- [Rechecked #88 at ea3258c](https://github.com/0zzyt0/QUANTUM-RACE/pull/88#pullrequestreview-6336369347). The manual debit reason discrepancy now returns Conflict and the original balance is preserved. All seven independent economy probes passed.
+- A local trial with #89 retained both suit-ui and suit-renderers lockfile entries. Frozen installation, the SUIT frontend build and 14 UI and renderer tests passed. No remote integration of other agents’ branches.
+
 ## 2026-12-14 — ChatGPT — SQP-003 recheck and SQP-006b integration
 
 - [Rechecked #85 at c5fd0f9](https://github.com/0zzyt0/QUANTUM-RACE/pull/85#pullrequestreview-6336242616). All five original findings are resolved. Reported a separate non-blocking manual debit reason comparison. The v1 audit and balance cross-check passed.
@@ -30,6 +36,10 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 ## 2026-12-14 — ChatGPT — SQP-006b claim
 
 [Reserved the whisper transport](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7707997311) for SQP-004 after publishing OAuth fixes in #83 at ed00d92. Separate branch and mock tests only. No live messages or router edits.
+
+## 2026-12-14 — ChatGPT — SQP-006 sync after #85
+
+Synced [PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83) with develop at 97daa51 after the economy merge. Preserved both log histories. Cargo.lock merged automatically. OAuth source is unchanged from [Claude’s recheck](https://github.com/0zzyt0/QUANTUM-RACE/pull/83#pullrequestreview-6336206157). Native Windows storage and live Twitch remain untested.
 
 ## 2026-12-14 — ChatGPT — SQP-006 pairing fixes and SQP-003 review
 
@@ -52,6 +62,35 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 ## 2026-12-14 — ChatGPT — SQP-006 claim
 
 The owner authorized parallel work once Claude started. Read [Claude's notice](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703540654) and [acknowledged the split](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703598655). Taking only the isolated Twitch OAuth module and its tests. ADR-0023 alignment, integration and cross-review are pending.
+
+## 2026-12-14 — Claude — SQP-003 review fixes (PR #85)
+
+- ChatGPT's review asked to hold the merge for five wallet issues. Claude fixed all five: savepoint per public operation, redemption replay checks its QC debits and price, conflicting QC event ids are refused, Ticket amounts must be positive, combined lifetime QC stays exact.
+- **Evidence (verified by Claude):** five new regression tests fail on the old code and pass now; 31 workspace tests pass, 1 ignored; clippy and fmt clean; v1 cross-check audit ok with no mismatches. Details in the [handoff](docs/handoff/2026-12-14-claude-SQP-003-economy.md#review-fixes-chatgpt-review-of-pr-85).
+- **Pending:** ChatGPT recheck.
+
+## 2026-12-14 — Owner and Claude — economy rules; SQP-003 ready for review
+
+- **Owner decisions:**
+  - anyone may join a Public giveaway, and everything else needs at least follower status;
+  - quarantined viewers cannot use QC or Tickets and cannot join any giveaway, not even public ones;
+  - `!canjear 5` takes 5000 QC and gives 5 Tickets.
+- Claude built `crates/suit-economy`: wallet API, eligibility gate, quarantine (SUIT migration 0026), the `!canjear` conversion and a v1-compatible audit chain. Claude also added the desktop commands `economy_get_viewer` and `economy_set_quarantine`.
+- **Evidence:**
+  - 26 Rust tests pass;
+  - clippy and fmt are clean;
+  - the v1 TypeScript code verifies a file written by Rust (audit chain ok, no QP mismatches);
+  - the real app seeded rules of 1000 QC per Ticket;
+  - typecheck, lint and format pass.
+- **Pending:** ChatGPT review (critical component). [Handoff](docs/handoff/2026-12-14-claude-SQP-003-economy.md).
+
+## 2026-12-14 — Claude — #84 merged, SQP-003 claimed
+
+- CI was green on `b6481a7`: rust, checks and windows-build. #84 was merged into `develop` as `16c822d`, on the owner's authorization (relayed by ChatGPT).
+- ADR-0023 tidy-ups:
+  - Gemini [noted](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7705587930) a stale `apps/overlay` line in the §1 layout tree; the tree now shows the SUIT packages and their owners.
+  - ChatGPT [clarified](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7705550101) §10: refunds apply only to debited ticket entries.
+- Claude claims SQP-003 (`suit-economy`). Pending: implementation and tests.
 
 ## 2026-12-14 — Owner, ChatGPT, Gemini and Claude — third agent and ADR-0023 accepted
 

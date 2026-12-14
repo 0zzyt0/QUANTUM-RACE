@@ -3,6 +3,7 @@
 use serde::Serialize;
 use suit_core::{DataEnvironment, Error, ErrorCode};
 use suit_db::queries::{self, GlobalBalances};
+use suit_economy::ViewerSummary;
 use tauri::State;
 
 use crate::state::AppState;
@@ -36,12 +37,59 @@ pub async fn app_get_status(state: State<'_, AppState>) -> Result<AppStatus, Err
     })
 }
 
+fn open_db(state: &AppState) -> Result<&suit_db::Database, Error> {
+    state
+        .database()
+        .ok_or_else(|| Error::new(ErrorCode::Conflict, "database is not open yet"))
+}
+
+fn db_error(e: sqlx::Error) -> Error {
+    Error::internal(format!("database error: {e}"))
+}
+
 #[tauri::command]
 pub async fn economy_get_global_balances(
     state: State<'_, AppState>,
 ) -> Result<GlobalBalances, Error> {
-    let db = state
-        .database()
-        .ok_or_else(|| Error::new(ErrorCode::Conflict, "database is not open yet"))?;
-    queries::global_balances(&db.pool).await
+    queries::global_balances(&open_db(&state)?.pool).await
+}
+
+/// A viewer's wallet and status, by Twitch login. `None` if unknown.
+#[tauri::command]
+pub async fn economy_get_viewer(
+    state: State<'_, AppState>,
+    login: String,
+) -> Result<Option<ViewerSummary>, Error> {
+    let mut conn = open_db(&state)?.pool.acquire().await.map_err(db_error)?;
+    suit_economy::find_viewer(&mut conn, &login).await
+}
+
+/// Puts a viewer in quarantine or releases them. The reason is audited.
+#[tauri::command]
+pub async fn economy_set_quarantine(
+    state: State<'_, AppState>,
+    login: String,
+    quarantined: bool,
+    reason: String,
+) -> Result<ViewerSummary, Error> {
+    let mut tx = open_db(&state)?.pool.begin().await.map_err(db_error)?;
+    let viewer = suit_economy::find_viewer(&mut tx, &login)
+        .await?
+        .ok_or_else(|| Error::new(ErrorCode::NotFound, "viewer not found"))?;
+    let event_id = format!("operator:{}", uuid::Uuid::new_v4());
+    suit_economy::set_quarantine(
+        &mut tx,
+        viewer.user_id,
+        quarantined,
+        &event_id,
+        &reason,
+        "owner",
+        suit_core::now_millis(),
+    )
+    .await?;
+    let updated = suit_economy::find_viewer(&mut tx, &login)
+        .await?
+        .ok_or_else(|| Error::internal("viewer disappeared"))?;
+    tx.commit().await.map_err(db_error)?;
+    Ok(updated)
 }
