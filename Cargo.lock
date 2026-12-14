@@ -3302,13 +3302,31 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "sqlx",
  "suit-core",
  "suit-db",
+ "suit-economy",
  "tauri",
  "tauri-build",
  "tauri-plugin-single-instance",
  "tokio",
  "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "suit-economy"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sqlx",
+ "suit-core",
+ "suit-db",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]

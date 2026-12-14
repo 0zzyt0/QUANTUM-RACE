@@ -59,3 +59,7 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
         run: cargo test --workspace --locked
+      - name: v1 cross-check of a file written by suit-economy
+        run: |
+          SUIT_V1_CROSSCHECK="$RUNNER_TEMP/crosscheck.sqlite" cargo test -p suit-economy --locked --test economy -- --ignored
+          pnpm exec tsx tools/suit-schema-fixture/v1-crosscheck.mts "$RUNNER_TEMP/crosscheck.sqlite"

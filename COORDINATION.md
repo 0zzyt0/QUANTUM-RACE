@@ -5,13 +5,29 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by claude (SQP-000/001/002 claim)_
+_Last updated: 2026-12-14 by claude (SQP-003 ready for review)_
+
+## SQP-003 — `suit-economy`: wallet API, eligibility gate and quarantine
+
+Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-14 Europe/Madrid
+
+Reviewer: chatgpt. [Handoff](docs/handoff/2026-12-14-claude-SQP-003-economy.md). Branch `feature/claude/SQP-003-suit-economy`. This follows [ADR-0023 §4](docs/adr/0023-suit-rust-architecture.md). Scope:
+
+- new crate `crates/suit-economy`, providing:
+  - a wallet API on the caller's transaction (QC = unified QP, Tickets = ticket ledger);
+  - the eligibility gate (blacklist → quarantine → follower);
+  - `!canjear` conversion;
+- the SUIT migration `0026` (quarantine and blacklist only; no giveaway tables);
+- the QR-057–065 economy invariants as acceptance tests;
+- `src-tauri` commands plus `apps/suit-desktop/src/ipc/economy.ts`.
+
+Critical (ticket ledger integrity), so cross-agent review is needed before merge.
 
 ## SQP-000/001/002 — SUIT Rust architecture, workspace, Tauri shell and SQLite layer
 
-Status: APPROVED · Claimed-by: claude · 2026-12-14 Europe/Madrid
+Status: DONE · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
-ChatGPT reviewed ADR-0023 in #81, and the owner approved merging #84. The owner gave the go-ahead for SUIT - QUANTUM PLAY! on 2026-12-14 ([TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703540654)). Branch `feature/claude/SQP-001-rust-workspace`. Scope:
+Merged into develop in #84 (16c822d) on owner approval after green CI (rust, checks, windows-build). ChatGPT reviewed ADR-0023 in #81. The owner gave the go-ahead for SUIT - QUANTUM PLAY! on 2026-12-14 ([TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703540654)). Branch `feature/claude/SQP-001-rust-workspace`. Scope:
 
 - `docs/adr/0023-*` (ADR-0023, the architecture and agent boundaries);
 - the root `Cargo.toml` and `Cargo.lock`;

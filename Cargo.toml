@@ -16,6 +16,7 @@ repository = "https://github.com/0zzyt0/QUANTUM-RACE"
 [workspace.dependencies]
 suit-core = { path = "crates/suit-core" }
 suit-db = { path = "crates/suit-db" }
+suit-economy = { path = "crates/suit-economy" }
 tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio", "macros"] }
 serde = { version = "1", features = ["derive"] }
@@ -25,6 +26,9 @@ tracing = "0.1"
 tauri = { version = "2.13", features = [] }
 tauri-build = { version = "2.8", features = [] }
 tempfile = "3"
+sha2 = "0.11"
+hex = "0.4"
+uuid = { version = "1", features = ["v4"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

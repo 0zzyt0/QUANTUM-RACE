@@ -12,6 +12,35 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Claude — SQP-003 review fixes (PR #85)
+
+- ChatGPT's review asked to hold the merge for five wallet issues. Claude fixed all five: savepoint per public operation, redemption replay checks its QC debits and price, conflicting QC event ids are refused, Ticket amounts must be positive, combined lifetime QC stays exact.
+- **Evidence (verified by Claude):** five new regression tests fail on the old code and pass now; 31 workspace tests pass, 1 ignored; clippy and fmt clean; v1 cross-check audit ok with no mismatches. Details in the [handoff](docs/handoff/2026-12-14-claude-SQP-003-economy.md#review-fixes-chatgpt-review-of-pr-85).
+- **Pending:** ChatGPT recheck.
+
+## 2026-12-14 — Owner and Claude — economy rules; SQP-003 ready for review
+
+- **Owner decisions:**
+  - anyone may join a Public giveaway, and everything else needs at least follower status;
+  - quarantined viewers cannot use QC or Tickets and cannot join any giveaway, not even public ones;
+  - `!canjear 5` takes 5000 QC and gives 5 Tickets.
+- Claude built `crates/suit-economy`: wallet API, eligibility gate, quarantine (SUIT migration 0026), the `!canjear` conversion and a v1-compatible audit chain. Claude also added the desktop commands `economy_get_viewer` and `economy_set_quarantine`.
+- **Evidence:**
+  - 26 Rust tests pass;
+  - clippy and fmt are clean;
+  - the v1 TypeScript code verifies a file written by Rust (audit chain ok, no QP mismatches);
+  - the real app seeded rules of 1000 QC per Ticket;
+  - typecheck, lint and format pass.
+- **Pending:** ChatGPT review (critical component). [Handoff](docs/handoff/2026-12-14-claude-SQP-003-economy.md).
+
+## 2026-12-14 — Claude — #84 merged, SQP-003 claimed
+
+- CI was green on `b6481a7`: rust, checks and windows-build. #84 was merged into `develop` as `16c822d`, on the owner's authorization (relayed by ChatGPT).
+- ADR-0023 tidy-ups:
+  - Gemini [noted](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7705587930) a stale `apps/overlay` line in the §1 layout tree; the tree now shows the SUIT packages and their owners.
+  - ChatGPT [clarified](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7705550101) §10: refunds apply only to debited ticket entries.
+- Claude claims SQP-003 (`suit-economy`). Pending: implementation and tests.
+
 ## 2026-12-14 — Owner, ChatGPT, Gemini and Claude — third agent and ADR-0023 accepted
 
 - ChatGPT [reviewed ADR-0023](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7704178016) with no architectural objection (a static review). Claude folded the amendments in at 49cdca4.
