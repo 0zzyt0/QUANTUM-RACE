@@ -12,7 +12,7 @@ use sqlx::SqliteConnection;
 use suit_core::{Error, ErrorCode, Millis, Result};
 
 use crate::audit::{AuditEntry, write_audit};
-use crate::db::{db_err, invalid, require_reason};
+use crate::db::{db_err, finish, invalid, require_reason, savepoint};
 use crate::settings::get_setting;
 use crate::{Applied, UserId};
 
@@ -148,6 +148,20 @@ pub async fn eligibility(
 /// Puts a viewer in quarantine (`quarantined = true`) or releases them, with a
 /// mandatory reason and an audit entry. Replaying `event_id` is a no-op.
 pub async fn set_quarantine(
+    conn: &mut SqliteConnection,
+    user: UserId,
+    quarantined: bool,
+    event_id: &str,
+    reason: &str,
+    actor: &str,
+    at: Millis,
+) -> Result<Applied> {
+    let mut tx = savepoint(conn).await?;
+    let r = set_quarantine_in(&mut tx, user, quarantined, event_id, reason, actor, at).await;
+    finish(tx, r).await
+}
+
+async fn set_quarantine_in(
     conn: &mut SqliteConnection,
     user: UserId,
     quarantined: bool,

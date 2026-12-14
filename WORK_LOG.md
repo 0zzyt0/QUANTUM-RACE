@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Claude — SQP-003 review fixes (PR #85)
+
+- ChatGPT's review asked to hold the merge for five wallet issues. Claude fixed all five: savepoint per public operation, redemption replay checks its QC debits and price, conflicting QC event ids are refused, Ticket amounts must be positive, combined lifetime QC stays exact.
+- **Evidence (verified by Claude):** five new regression tests fail on the old code and pass now; 31 workspace tests pass, 1 ignored; clippy and fmt clean; v1 cross-check audit ok with no mismatches. Details in the [handoff](docs/handoff/2026-12-14-claude-SQP-003-economy.md#review-fixes-chatgpt-review-of-pr-85).
+- **Pending:** ChatGPT recheck.
+
 ## 2026-12-14 — Claude — reviews of #83 and #86; SQP-004a ready for review
 
 - **Reviews:**

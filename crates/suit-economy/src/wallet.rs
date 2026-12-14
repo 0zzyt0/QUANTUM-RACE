@@ -4,7 +4,9 @@
 //! eligibility gate in front of every viewer-facing operation.
 //!
 //! Every function takes the caller's connection or transaction, so a game or
-//! giveaway can compose several operations atomically. Nothing here commits.
+//! giveaway can compose several operations atomically. Each public operation
+//! runs in its own savepoint: it is all-or-nothing on a plain connection, and
+//! inside a caller's transaction nothing is final until the caller commits.
 
 use serde::Serialize;
 use serde_json::json;
@@ -12,9 +14,11 @@ use sqlx::SqliteConnection;
 use suit_core::{Error, ErrorCode, Millis, Result};
 
 use crate::audit::{AuditEntry, write_audit};
-use crate::db::{db_err, exact, exact_mul, exact_sum, invalid, require_reason};
+use crate::db::{db_err, exact, exact_mul, exact_sum, finish, invalid, require_reason, savepoint};
 use crate::eligibility::{Purpose, eligibility, is_blacklisted};
-use crate::settings::{EarningKind, active_rules, assert_earning_enabled, assert_wallet_enabled};
+use crate::settings::{
+    EarningKind, active_rules, assert_earning_enabled, assert_wallet_enabled, rules_at_version,
+};
 use crate::{Applied, UserId};
 
 /// v1 `MAX_TICKETS_PER_REQUEST`.
@@ -155,13 +159,26 @@ async fn record_qc(conn: &mut SqliteConnection, e: &QcEntry<'_>) -> Result<Appli
     if e.amount == 0 {
         return Err(invalid("amount must be non-zero"));
     }
-    let dup: Option<i64> =
-        sqlx::query_scalar("SELECT id FROM quantum_transactions WHERE event_id = ?")
-            .bind(&e.event_id)
-            .fetch_optional(&mut *conn)
-            .await
-            .map_err(db_err)?;
-    if dup.is_some() {
+    let stored: Option<(i64, String, i64, String, String, Option<String>)> = sqlx::query_as(
+        "SELECT user_id, kind, amount, source, actor, reason FROM quantum_transactions WHERE event_id = ?",
+    )
+    .bind(&e.event_id)
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    if let Some((user, kind, amount, source, actor, reason)) = stored {
+        let same = user == e.user
+            && kind == e.bucket.kind()
+            && amount == e.amount
+            && source == e.source
+            && actor == e.actor
+            && reason.as_deref() == e.reason;
+        if !same {
+            return Err(Error::new(
+                ErrorCode::Conflict,
+                "QC event id reused for a different transaction",
+            ));
+        }
         return Ok(Applied::Duplicate);
     }
     if e.amount > 0 && e.source != ADMIN_ADJUSTMENT {
@@ -171,9 +188,19 @@ async fn record_qc(conn: &mut SqliteConnection, e: &QcEntry<'_>) -> Result<Appli
         assert_earning_enabled(conn, EarningKind::Qc, e.at).await?;
     }
     let bal = qc_balance(conn, e.user).await?;
-    let (current, other, lifetime) = match e.bucket {
-        Bucket::Giveaway => (bal.giveaway, bal.loyalty, bal.lifetime_giveaway),
-        Bucket::Loyalty => (bal.loyalty, bal.giveaway, bal.lifetime_loyalty),
+    let (current, other, lifetime, other_lifetime) = match e.bucket {
+        Bucket::Giveaway => (
+            bal.giveaway,
+            bal.loyalty,
+            bal.lifetime_giveaway,
+            bal.lifetime_loyalty,
+        ),
+        Bucket::Loyalty => (
+            bal.loyalty,
+            bal.giveaway,
+            bal.lifetime_loyalty,
+            bal.lifetime_giveaway,
+        ),
     };
     let next = exact_sum(&[current, e.amount], "balance")?;
     if e.amount > 0 {
@@ -182,6 +209,8 @@ async fn record_qc(conn: &mut SqliteConnection, e: &QcEntry<'_>) -> Result<Appli
     }
     let credit = e.amount.max(0);
     let next_lifetime = exact_sum(&[lifetime, credit], "lifetime total")?;
+    // `balances` reports the combined lifetime, so it must stay exact too.
+    exact_sum(&[next_lifetime, other_lifetime], "lifetime QC")?;
     if next < 0 {
         return Err(
             Error::new(ErrorCode::InsufficientQp, "balance would become negative").with_details(
@@ -267,6 +296,17 @@ pub async fn credit_qc(
     amount: i64,
     op: Op<'_>,
 ) -> Result<Applied> {
+    let mut tx = savepoint(conn).await?;
+    let r = credit_qc_in(&mut tx, user, amount, op).await;
+    finish(tx, r).await
+}
+
+async fn credit_qc_in(
+    conn: &mut SqliteConnection,
+    user: UserId,
+    amount: i64,
+    op: Op<'_>,
+) -> Result<Applied> {
     op.check()?;
     check_amount(amount, "QC amount")?;
     let reason = if op.is_admin() {
@@ -337,6 +377,17 @@ async fn split_replay(
 /// Debits QC, giveaway bucket first, then loyalty (QR-064). The two ledger rows
 /// use the keys `<event_id>:g` and `<event_id>:l`, as in v1.
 pub async fn debit_qc(
+    conn: &mut SqliteConnection,
+    user: UserId,
+    amount: i64,
+    op: Op<'_>,
+) -> Result<Applied> {
+    let mut tx = savepoint(conn).await?;
+    let r = debit_qc_in(&mut tx, user, amount, op).await;
+    finish(tx, r).await
+}
+
+async fn debit_qc_in(
     conn: &mut SqliteConnection,
     user: UserId,
     amount: i64,
@@ -538,7 +589,10 @@ pub async fn credit_tickets(
     tickets: i64,
     op: Op<'_>,
 ) -> Result<Applied> {
-    move_tickets(conn, user, tickets, op).await
+    check_amount(tickets, "ticket amount")?;
+    let mut tx = savepoint(conn).await?;
+    let r = move_tickets(&mut tx, user, tickets, op).await;
+    finish(tx, r).await
 }
 
 /// Debits Tickets (eligibility: spend).
@@ -549,7 +603,9 @@ pub async fn debit_tickets(
     op: Op<'_>,
 ) -> Result<Applied> {
     check_amount(tickets, "ticket amount")?;
-    move_tickets(conn, user, -tickets, op).await
+    let mut tx = savepoint(conn).await?;
+    let r = move_tickets(&mut tx, user, -tickets, op).await;
+    finish(tx, r).await
 }
 
 async fn move_tickets(
@@ -559,7 +615,11 @@ async fn move_tickets(
     op: Op<'_>,
 ) -> Result<Applied> {
     op.check()?;
-    check_amount(amount.abs(), "ticket amount")?;
+    // Callers pass a checked positive count, negated for a debit.
+    exact(amount, "ticket amount")?;
+    if amount == 0 {
+        return Err(invalid("ticket amount must be non-zero"));
+    }
     assert_wallet_enabled(conn).await?;
     if op.is_admin() {
         require_reason(op.reason)?;
@@ -637,11 +697,67 @@ async fn legacy_redemption_exists(
     Ok(true)
 }
 
+/// The QC debits `redeem:<id>:g|l` of a redemption: total QC paid and the rule
+/// version priced at. Rows under those keys must all belong to this request.
+async fn redemption_qc_legs(
+    conn: &mut SqliteConnection,
+    event_id: &str,
+    user: UserId,
+    actor: &str,
+) -> Result<Option<(i64, i64)>> {
+    let g = format!("redeem:{event_id}:g");
+    let l = format!("redeem:{event_id}:l");
+    let rows: Vec<(String, i64, String, i64, String, String, i64)> = sqlx::query_as(
+        "SELECT event_id, user_id, kind, amount, source, actor, rule_version \
+         FROM quantum_transactions WHERE event_id IN (?, ?)",
+    )
+    .bind(&g)
+    .bind(&l)
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    let Some(first) = rows.first() else {
+        return Ok(None);
+    };
+    let version = first.6;
+    let consistent = rows.iter().all(|(e, u, k, a, src, ac, v)| {
+        let kind = if *e == g { "giveaway" } else { "loyalty" };
+        *u == user
+            && k == kind
+            && *a < 0
+            && src == "ticket_redemption"
+            && ac == actor
+            && *v == version
+    });
+    if !consistent {
+        return Err(Error::new(
+            ErrorCode::Conflict,
+            "redemption QC event reused",
+        ));
+    }
+    let amounts: Vec<i64> = rows.iter().map(|r| r.3).collect();
+    let paid = exact_sum(&amounts, "redemption cost")?;
+    Ok(Some((-paid, version)))
+}
+
 /// `!canjear N`: converts QC into N wallet Tickets at the active price
 /// (default 1 Ticket = 1000 QC). Both QC debits and the Ticket credit are
 /// written together; replaying `event_id` returns `Duplicate` and changes
 /// nothing (v1 `redeemWalletTickets`, same ledger keys).
 pub async fn convert_qc_to_tickets(
+    conn: &mut SqliteConnection,
+    user: UserId,
+    tickets: i64,
+    event_id: &str,
+    actor: &str,
+    at: Millis,
+) -> Result<Conversion> {
+    let mut tx = savepoint(conn).await?;
+    let r = convert_qc_to_tickets_in(&mut tx, user, tickets, event_id, actor, at).await;
+    finish(tx, r).await
+}
+
+async fn convert_qc_to_tickets_in(
     conn: &mut SqliteConnection,
     user: UserId,
     tickets: i64,
@@ -665,8 +781,8 @@ pub async fn convert_qc_to_tickets(
         return Err(invalid("invalid wallet redemption"));
     }
     let wallet_key = format!("wallet:redeem:{event_id}");
-    let existing: Option<(i64, i64, String, String)> = sqlx::query_as(
-        "SELECT user_id, amount, actor, source FROM ticket_wallet_transactions WHERE event_id = ?",
+    let existing: Option<(i64, i64, String, String, Option<String>)> = sqlx::query_as(
+        "SELECT user_id, amount, actor, source, reference FROM ticket_wallet_transactions WHERE event_id = ?",
     )
     .bind(&wallet_key)
     .fetch_optional(&mut *conn)
@@ -676,14 +792,34 @@ pub async fn convert_qc_to_tickets(
     if existing.is_some() && legacy {
         return Err(Error::integrity("redemption exists in both ticket ledgers"));
     }
+    let legs = redemption_qc_legs(conn, event_id, user, actor).await?;
     if existing.is_some() || legacy {
-        if let Some(row) = existing
-            && row != (user, tickets, actor.to_owned(), "redeem_qp".to_owned())
-        {
-            return Err(Error::new(
-                ErrorCode::Conflict,
-                "wallet redemption event reused",
-            ));
+        if let Some(row) = &existing {
+            let expected = (
+                user,
+                tickets,
+                actor.to_owned(),
+                "redeem_qp".to_owned(),
+                Some(event_id.to_owned()),
+            );
+            if *row != expected {
+                return Err(Error::new(
+                    ErrorCode::Conflict,
+                    "wallet redemption event reused",
+                ));
+            }
+        }
+        // A recorded redemption must have paid for its Tickets.
+        let Some((paid, rule_version)) = legs else {
+            return Err(Error::integrity("redemption has no QC debits"));
+        };
+        if existing.is_some() {
+            let rate = rules_at_version(conn, rule_version).await?.qc_per_ticket;
+            if paid != exact_mul(tickets, rate, "ticket cost")? {
+                return Err(Error::integrity(
+                    "redemption QC debits do not match its price",
+                ));
+            }
         }
         let w = balances(conn, user).await?;
         return Ok(Conversion {
@@ -693,6 +829,12 @@ pub async fn convert_qc_to_tickets(
             ticket_balance: w.tickets,
             qc_balance: w.qc,
         });
+    }
+    if legs.is_some() {
+        return Err(Error::new(
+            ErrorCode::Conflict,
+            "QC redemption debits exist without a Ticket credit",
+        ));
     }
     eligibility(conn, user, Purpose::Spend).await?.require()?;
     assert_earning_enabled(conn, EarningKind::Tickets, at).await?;

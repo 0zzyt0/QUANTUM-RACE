@@ -304,6 +304,18 @@ pub async fn active_rules(conn: &mut SqliteConnection, at: Millis) -> Result<Rul
     parse_rules(version, &json)
 }
 
+/// The rules saved as `version`, used to check a recorded redemption.
+pub(crate) async fn rules_at_version(conn: &mut SqliteConnection, version: i64) -> Result<Rules> {
+    let json: Option<String> =
+        sqlx::query_scalar("SELECT config_json FROM reward_rules WHERE version = ?")
+            .bind(version)
+            .fetch_optional(&mut *conn)
+            .await
+            .map_err(db_err)?;
+    let json = json.ok_or_else(|| Error::integrity("unknown reward rules version"))?;
+    parse_rules(version, &json)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
