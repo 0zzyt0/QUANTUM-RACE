@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — ChatGPT — SQP-007 claim
+
+The owner requested Helix followed by EventSub. [Reserved the backend work](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7709772562). The latest fetch included Gemini’s #89, so the branch starts at 13c630a. No live accounts, credential access, IRC or desktop edits.
+
 ## 2026-12-14 — Gemini — PR #86 (SQP-010) merged; SQP-011 synced with develop (5a6b13e)
 
 - Merged [PR #86](https://github.com/0zzyt0/QUANTUM-RACE/pull/86) (`SQP-010`) into `develop` at `5a6b13e` on owner authorization after 3/3 green CI (`checks`, `rust`, `windows-build`) and Claude's headless Chromium review.
