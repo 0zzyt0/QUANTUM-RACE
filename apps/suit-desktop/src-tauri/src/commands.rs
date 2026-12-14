@@ -198,6 +198,18 @@ pub async fn twitch_disconnect(
     state.twitch.disconnect(role).await
 }
 
+/// Replaces the bot with another Twitch account (SQP-006c). `confirm` must
+/// be true, set only after the UI asked the streamer. Then poll / cancel the
+/// Bot role as an ordinary pairing.
+#[tauri::command]
+pub async fn twitch_switch_bot(
+    state: State<'_, AppState>,
+    bot_login: String,
+    confirm: bool,
+) -> Result<ActivationDto, Error> {
+    state.twitch.switch_bot(&bot_login, confirm).await
+}
+
 #[tauri::command]
 pub async fn twitch_chat_start(state: State<'_, AppState>) -> Result<TwitchStatus, Error> {
     let pool = state

@@ -44,6 +44,7 @@ pub fn run() {
             commands::twitch_poll,
             commands::twitch_cancel,
             commands::twitch_disconnect,
+            commands::twitch_switch_bot,
             commands::twitch_chat_start,
             commands::twitch_chat_stop,
         ])
