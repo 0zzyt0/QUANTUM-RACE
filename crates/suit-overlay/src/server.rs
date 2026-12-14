@@ -1,0 +1,384 @@
+//! The HTTP and WebSocket server (ported from v1 `packages/overlay-server`).
+
+use std::net::{Ipv4Addr, SocketAddr};
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
+
+use axum::Router;
+use axum::body::Body;
+use axum::extract::rejection::QueryRejection;
+use axum::extract::ws::{
+    CloseFrame, Message, WebSocket, WebSocketUpgrade, rejection::WebSocketUpgradeRejection,
+};
+use axum::extract::{Path, Query, Request, State};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use serde::Deserialize;
+use tokio::sync::{broadcast, watch};
+
+use crate::OverlayError;
+use crate::hub::OverlayHub;
+use crate::keys::OverlayKeys;
+use crate::static_files::StaticFiles;
+use crate::views::View;
+
+/// The v1 port, so existing OBS sources keep working.
+pub const DEFAULT_OVERLAY_PORT: u16 = 8787;
+/// Pages connected at once (v1 limit).
+pub const MAX_CLIENTS: usize = 32;
+/// Largest message a page may send (v1 limit); only pings are accepted.
+pub const MAX_CLIENT_MESSAGE: usize = 512;
+/// A page that cannot take a message for this long is disconnected.
+const SEND_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// How to start the server.
+pub struct ServerConfig {
+    /// `0` picks a free port (tests).
+    pub port: u16,
+    /// The `apps/suit-overlay` build (`index.html` plus `assets/`).
+    pub static_dir: PathBuf,
+    pub keys: OverlayKeys,
+}
+
+/// The v1 page CSP, for the bound port.
+pub fn overlay_csp(port: u16) -> String {
+    format!(
+        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; \
+         img-src 'self' data:; connect-src ws://127.0.0.1:{port} ws://localhost:{port}; \
+         base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    )
+}
+
+struct Shared {
+    hub: OverlayHub,
+    keys: OverlayKeys,
+    files: StaticFiles,
+    port: u16,
+    clients: AtomicUsize,
+    shutdown: watch::Receiver<bool>,
+}
+
+/// A running server. Dropping it does not stop it: call [`Self::close`].
+pub struct OverlayServer {
+    port: u16,
+    shared: Arc<Shared>,
+    stop: watch::Sender<bool>,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl OverlayServer {
+    pub fn port(&self) -> u16 {
+        self.port
+    }
+
+    /// Pages connected now.
+    pub fn client_count(&self) -> usize {
+        self.shared.clients.load(Ordering::SeqCst)
+    }
+
+    /// Stops listening and disconnects every page (close code 1001).
+    pub async fn close(self) {
+        let _ = self.stop.send(true);
+        let _ = self.task.await;
+    }
+}
+
+/// Binds `127.0.0.1:<port>` and serves the overlay pages and the WebSocket.
+pub async fn start(config: ServerConfig, hub: OverlayHub) -> Result<OverlayServer, OverlayError> {
+    config.keys.validate()?;
+    let files = StaticFiles::load(&config.static_dir)?;
+    let listener =
+        tokio::net::TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, config.port)))
+            .await
+            .map_err(|source| OverlayError::Bind {
+                port: config.port,
+                source,
+            })?;
+    let port = listener
+        .local_addr()
+        .map_err(|source| OverlayError::Bind {
+            port: config.port,
+            source,
+        })?
+        .port();
+    let (stop, shutdown) = watch::channel(false);
+    let shared = Arc::new(Shared {
+        hub,
+        keys: config.keys,
+        files,
+        port,
+        clients: AtomicUsize::new(0),
+        shutdown: shutdown.clone(),
+    });
+    let app = Router::new()
+        .route("/overlay/{view}", get(page))
+        .route("/assets/{*path}", get(asset))
+        .route("/health", get(health))
+        .route("/ws", get(ws))
+        .fallback(not_found)
+        .layer(middleware::from_fn_with_state(shared.clone(), guard))
+        .with_state(shared.clone());
+    let mut wait = shutdown;
+    let task = tokio::spawn(async move {
+        let served = axum::serve(listener, app)
+            .with_graceful_shutdown(async move {
+                let _ = wait.wait_for(|stop| *stop).await;
+            })
+            .await;
+        if let Err(e) = served {
+            tracing::warn!(error = %e, "overlay server stopped");
+        }
+    });
+    Ok(OverlayServer {
+        port,
+        shared,
+        stop,
+        task,
+    })
+}
+
+fn no_store(mut res: Response) -> Response {
+    res.headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    res
+}
+
+fn status(code: StatusCode) -> Response {
+    no_store(code.into_response())
+}
+
+/// Every request: loopback Host only (DNS rebinding), GET/HEAD only, and
+/// the v1 hardening headers.
+async fn guard(State(s): State<Arc<Shared>>, req: Request, next: Next) -> Response {
+    let host = req
+        .headers()
+        .get(header::HOST)
+        .and_then(|h| h.to_str().ok())
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
+    let port = s.port;
+    if host != format!("127.0.0.1:{port}")
+        && host != format!("localhost:{port}")
+        && host != format!("[::1]:{port}")
+    {
+        return status(StatusCode::MISDIRECTED_REQUEST);
+    }
+    if req.method() != Method::GET && req.method() != Method::HEAD {
+        return status(StatusCode::METHOD_NOT_ALLOWED);
+    }
+    let mut res = next.run(req).await;
+    let h = res.headers_mut();
+    h.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    h.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    h.insert(
+        "cross-origin-resource-policy",
+        HeaderValue::from_static("same-origin"),
+    );
+    h.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    res
+}
+
+async fn not_found() -> Response {
+    status(StatusCode::NOT_FOUND)
+}
+
+async fn health() -> Response {
+    no_store(
+        (
+            [(header::CONTENT_TYPE, "application/json")],
+            r#"{"ok":true}"#,
+        )
+            .into_response(),
+    )
+}
+
+async fn page(State(s): State<Arc<Shared>>, Path(name): Path<String>, req: Request) -> Response {
+    if View::parse(&name).is_none() {
+        let Some(view) = View::from_v1_alias(&name) else {
+            return status(StatusCode::NOT_FOUND);
+        };
+        // A v1 OBS source: same keys, the SUIT page name.
+        let query = req
+            .uri()
+            .query()
+            .map(|q| format!("?{q}"))
+            .unwrap_or_default();
+        let location = format!("/overlay/{}{query}", view.as_str());
+        let Ok(location) = HeaderValue::from_str(&location) else {
+            return status(StatusCode::NOT_FOUND);
+        };
+        let mut res = status(StatusCode::PERMANENT_REDIRECT);
+        res.headers_mut().insert(header::LOCATION, location);
+        return res;
+    }
+    let csp = HeaderValue::from_str(&overlay_csp(s.port)).expect("the CSP is ASCII");
+    let mut res = Response::new(Body::from(s.files.index_html.clone()));
+    let h = res.headers_mut();
+    h.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/html; charset=utf-8"),
+    );
+    h.insert(header::CONTENT_SECURITY_POLICY, csp);
+    no_store(res)
+}
+
+async fn asset(State(s): State<Arc<Shared>>, req: Request) -> Response {
+    match s.files.assets.get(req.uri().path()) {
+        Some(a) => (
+            [
+                (header::CONTENT_TYPE, a.content_type),
+                (header::CACHE_CONTROL, "no-cache"),
+            ],
+            a.bytes.clone(),
+        )
+            .into_response(),
+        None => status(StatusCode::NOT_FOUND),
+    }
+}
+
+#[derive(Deserialize)]
+struct WsQuery {
+    token: Option<String>,
+    view: Option<String>,
+}
+
+/// Releases a client slot when the connection ends (or never upgrades).
+struct Slot(Arc<Shared>);
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        self.0.clients.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+fn take_slot(s: &Arc<Shared>) -> Option<Slot> {
+    s.clients
+        .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| {
+            (n < MAX_CLIENTS).then_some(n + 1)
+        })
+        .ok()
+        .map(|_| Slot(s.clone()))
+}
+
+/// Authorization happens before the upgrade, so a refused page never gets
+/// a socket: wrong Origin 403, wrong key 401, view outside the key's scope
+/// 403, too many pages 429.
+async fn ws(
+    State(s): State<Arc<Shared>>,
+    headers: HeaderMap,
+    query: Result<Query<WsQuery>, QueryRejection>,
+    upgrade: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
+) -> Response {
+    let origin = headers
+        .get(header::ORIGIN)
+        .and_then(|h| h.to_str().ok())
+        .unwrap_or_default();
+    let port = s.port;
+    if origin != format!("http://127.0.0.1:{port}") && origin != format!("http://localhost:{port}")
+    {
+        return status(StatusCode::FORBIDDEN);
+    }
+    let Ok(Query(q)) = query else {
+        return status(StatusCode::UNAUTHORIZED);
+    };
+    let Some(scope) = q.token.as_deref().and_then(|t| s.keys.scope_of(t)) else {
+        return status(StatusCode::UNAUTHORIZED);
+    };
+    let Some(view) = q.view.as_deref().and_then(View::parse) else {
+        return status(StatusCode::FORBIDDEN);
+    };
+    if view.scope() != scope {
+        return status(StatusCode::FORBIDDEN);
+    }
+    let upgrade = match upgrade {
+        Ok(u) => u,
+        Err(rejection) => return rejection.into_response(),
+    };
+    let Some(slot) = take_slot(&s) else {
+        return status(StatusCode::TOO_MANY_REQUESTS);
+    };
+    upgrade
+        .max_message_size(MAX_CLIENT_MESSAGE)
+        .max_frame_size(MAX_CLIENT_MESSAGE)
+        .on_upgrade(move |socket| serve_page(socket, view, slot))
+}
+
+async fn close(socket: &mut WebSocket, code: u16, reason: &'static str) {
+    let frame = CloseFrame {
+        code,
+        reason: reason.into(),
+    };
+    let _ = tokio::time::timeout(SEND_TIMEOUT, socket.send(Message::Close(Some(frame)))).await;
+}
+
+/// Sends one text message; false when the page is gone or too slow.
+async fn send(socket: &mut WebSocket, text: String) -> bool {
+    matches!(
+        tokio::time::timeout(SEND_TIMEOUT, socket.send(Message::Text(text.into()))).await,
+        Ok(Ok(()))
+    )
+}
+
+fn is_ping(text: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(text)
+        .ok()
+        .and_then(|v| v.get("type").and_then(|t| t.as_str()).map(|t| t == "ping"))
+        .unwrap_or(false)
+}
+
+async fn serve_page(mut socket: WebSocket, view: View, slot: Slot) {
+    let s = slot.0.clone();
+    let mut shutdown = s.shutdown.clone();
+    let (snapshot, mut rx) = s.hub.subscribe(view);
+    if let Some(env) = snapshot
+        && !send(&mut socket, env.to_wire(s.hub.now())).await
+    {
+        return close(&mut socket, 1013, "too slow").await;
+    }
+    loop {
+        tokio::select! {
+            () = async { let _ = shutdown.wait_for(|stop| *stop).await; } => {
+                return close(&mut socket, 1001, "server closing").await;
+            }
+            incoming = socket.recv() => match incoming {
+                Some(Ok(Message::Text(text))) => {
+                    if !is_ping(text.as_str()) {
+                        return close(&mut socket, 1008, "read-only").await;
+                    }
+                    let pong = format!(r#"{{"type":"pong","serverNow":{}}}"#, s.hub.now());
+                    if !send(&mut socket, pong).await {
+                        return close(&mut socket, 1013, "too slow").await;
+                    }
+                }
+                Some(Ok(Message::Binary(_))) => {
+                    return close(&mut socket, 1008, "read-only").await;
+                }
+                Some(Ok(Message::Ping(_) | Message::Pong(_))) => {}
+                // Closed, or a protocol error such as an oversized message.
+                Some(Ok(Message::Close(_))) | Some(Err(_)) | None => return,
+            },
+            published = rx.recv() => match published {
+                Ok(env) => {
+                    if !send(&mut socket, env.to_wire(s.hub.now())).await {
+                        return close(&mut socket, 1013, "too slow").await;
+                    }
+                }
+                // Fell behind: the page reconnects and gets a fresh snapshot.
+                Err(broadcast::error::RecvError::Lagged(_)) => {
+                    return close(&mut socket, 1013, "too slow").await;
+                }
+                Err(broadcast::error::RecvError::Closed) => return,
+            },
+        }
+    }
+}
