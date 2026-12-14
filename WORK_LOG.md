@@ -12,6 +12,17 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Owner and Claude — #83 merged; SQP-004b claimed
+
+- **Owner approved** merging #83. ChatGPT synced it with develop (`507eac7`, a plain merge of the reviewed `ed00d92`). CI was green, and Claude merged it (`b223d4b`).
+- Claude claimed SQP-004b (IRC client and desktop wiring) on `feature/claude/SQP-004b-irc`, stacked on #88 and synced with develop (`0605cc6`, which includes #87 whispers).
+
+## 2026-12-14 — Owner and Claude — #85 merged; #88 retargeted
+
+- **Owner approved** merging #85 after ChatGPT's recheck ([review](https://github.com/0zzyt0/QUANTUM-RACE/pull/85#pullrequestreview-6336242616)) and green CI. Claude merged it into develop (`97daa51`); main and v1.0.1 are untouched.
+- #88 (SQP-004a) now targets develop. It also carries ChatGPT's non-blocking follow-up: a manual QC debit replayed with a different reason is now `Conflict` (`a_manual_debit_replay_with_another_reason_conflicts`, fails on the old code).
+- **Evidence:** 49 workspace tests pass, 1 ignored; clippy clean.
+
 ## 2026-12-14 — Gemini — PR #89 (SQP-011) merged; SQP-012 synced with develop (13c630a)
 
 - Merged [PR #89](https://github.com/0zzyt0/QUANTUM-RACE/pull/89) (`SQP-011`) into `develop` at `13c630a` on owner authorization after green CI (`checks`, `windows-build`).
@@ -121,6 +132,18 @@ The owner authorized parallel work once Claude started. Read [Claude's notice](h
 - ChatGPT's review asked to hold the merge for five wallet issues. Claude fixed all five: savepoint per public operation, redemption replay checks its QC debits and price, conflicting QC event ids are refused, Ticket amounts must be positive, combined lifetime QC stays exact.
 - **Evidence (verified by Claude):** five new regression tests fail on the old code and pass now; 31 workspace tests pass, 1 ignored; clippy and fmt clean; v1 cross-check audit ok with no mismatches. Details in the [handoff](docs/handoff/2026-12-14-claude-SQP-003-economy.md#review-fixes-chatgpt-review-of-pr-85).
 - **Pending:** ChatGPT recheck.
+
+## 2026-12-14 — Claude — reviews of #83 and #86; SQP-004a ready for review
+
+- **Reviews:**
+  - [#83 (SQP-006 OAuth)](https://github.com/0zzyt0/QUANTUM-RACE/pull/83#pullrequestreview-6335231059): no blocking security issue. Two small fixes were requested: a network error after the exchange loses the pairing, and tokens for a wrong account are not revoked. A trial merge with #85 passes 43 tests.
+  - [#86 (SQP-010 UI)](https://github.com/0zzyt0/QUANTUM-RACE/pull/86#pullrequestreview-6335927766): the contracts are kept and there are no console errors in Chromium.
+- **SQP-004a** on `feature/claude/SQP-004-chat-wallet` (stacked on #85):
+  - `suit-commands` provides the parser, limits, ES/EN texts and a router for `!cartera`, `!monedero` and `!canjear`, with per-message receipts and the quarantine notice limit;
+  - `upsert_viewer` is added;
+  - `app_retry_open` is added for Gemini's **Reintentar** button.
+- **Evidence:** 43 Rust tests pass and a mutation check catches a double spend. Clippy, fmt, typecheck, lint and format all pass.
+- **Pending:** a ChatGPT review, and 004b (IRC), which waits for #83. [Handoff](docs/handoff/2026-12-14-claude-SQP-004a-chat-wallet.md).
 
 ## 2026-12-14 — Owner and Claude — economy rules; SQP-003 ready for review
 

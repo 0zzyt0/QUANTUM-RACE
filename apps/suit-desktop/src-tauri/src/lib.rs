@@ -29,6 +29,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_get_status,
+            commands::app_retry_open,
             commands::economy_get_global_balances,
             commands::economy_get_viewer,
             commands::economy_set_quarantine,
