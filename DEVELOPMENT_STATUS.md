@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-14 by claude (SQP-000/001/002)_
+_Last updated on 2026-12-14 by ChatGPT for SQP-007 and SQP-006c_
 
 ## SUIT - QUANTUM PLAY! (Rust/Tauri 2) — started 2026-12-14
 
@@ -11,9 +11,9 @@ _Last updated: 2026-12-14 by claude (SQP-000/001/002)_
 - **Twitch integration** — OAuth #83 and whispers #87 are in develop. Helix reads and EventSub are in review in #92.
 - **Not released:** nothing in SUIT is released yet. v1.0.1 below remains the shipped product.
 
-## SQP-007 — Helix and EventSub in review
+## SQP-007 and SQP-006c — Twitch backend in review
 
-[Draft PR 92](https://github.com/0zzyt0/QUANTUM-RACE/pull/92) adds verified user and stream lookups, paginated roster refresh, ten EventSub topics and atomic receipts. [Host contract and test evidence](docs/handoff/2026-12-14-chatgpt-SQP-007-helix-eventsub.md). Cross-review, desktop wiring, economy effects and live checks remain pending.
+[Draft PR 92](https://github.com/0zzyt0/QUANTUM-RACE/pull/92) adds verified user and stream lookups, paginated roster refresh, ten EventSub topics and atomic receipts. Both profiles accept live Twitch with separate credentials and databases. The explicit bot switch verifies the replacement before changing the binding. SQLite contention retries are limited to transaction setup. [Host contract and test evidence](docs/handoff/2026-12-14-chatgpt-SQP-007-helix-eventsub.md). Claude reviewed the initial version. Follow-up review, desktop and UI wiring, economy effects and live checks remain pending.
 
 ## SQP-006b — Twitch whispers in review
 

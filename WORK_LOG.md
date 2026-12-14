@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — ChatGPT — SQP-007 and SQP-006c review handoff
+
+[PR #92](https://github.com/0zzyt0/QUANTUM-RACE/pull/92) incorporates develop `e7561d5`. [Updated handoff](docs/handoff/2026-12-14-chatgpt-SQP-007-helix-eventsub.md) for profile isolation `e8c2061`, explicit replacement `6793898` and contention `3ab4aed`. Both tasks require review. Desktop and UI integration, policy and live verification remain separate. No live accounts or production records used.
+
 ## 2026-12-14 — ChatGPT — SQP-007 SQLite contention
 
 [Claude’s review follow-up](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7713694433) covers SQLite BUSY and LOCKED codes, including extended ones. EventSub retries short write-lock conflicts before any callback. Longer contention returns a redacted storage reason. The real two-connection test verified one effect and one receipt after a transient lock and no extra effects on exhaustion. Final five-crate tests passed 121 cases, 66 in Twitch, with the separate fixture covered above. Format and both Clippy targets passed.

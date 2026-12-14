@@ -101,17 +101,17 @@ Merged into develop in #82 (40fd813) on owner instruction after green CI. The ow
 
 ## SQP-006c — Explicit bot account change
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-14 21:50 Europe/Madrid
+Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-14 21:50 Europe/Madrid
 
-[Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7713466075) on `feature/chatgpt/SQP-007-helix-eventsub` in #92. Backend operation and tests in suit-twitch/auth. Claude retains the desktop adapter and Gemini retains presentation.
+[Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7713466075) on `feature/chatgpt/SQP-007-helix-eventsub` in #92. Backend operation and tests in suit-twitch/auth at `6793898`. [The handoff](docs/handoff/2026-12-14-chatgpt-SQP-007-helix-eventsub.md) covers the explicit switch and cancellation contract. Claude retains the desktop adapter and Gemini retains presentation.
 
 ## SQP-007 — Twitch Helix reads and EventSub
 
-Status: IN_PROGRESS · Claimed-by: chatgpt · 2026-12-14 19:35 Europe/Madrid
+Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-14 19:35 Europe/Madrid
 
 [Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7709772562) on `feature/chatgpt/SQP-007-helix-eventsub`. Scope is suit-twitch Helix, EventSub, transactional intake, the ADR-0023 Ingress contract and tests. Claude retains IRC, the desktop host and wallet rules. Gemini retains presentation.
 
-[Draft PR 92](https://github.com/0zzyt0/QUANTUM-RACE/pull/92) contains implementation `871391b` and is synced with develop through #88 at `177ffcb`. [Handoff and test evidence](docs/handoff/2026-12-14-chatgpt-SQP-007-helix-eventsub.md). [Claude review requested](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7710151611) for transaction boundaries, deduplication and environment isolation. Pending host wiring and live verification.
+[Draft PR 92](https://github.com/0zzyt0/QUANTUM-RACE/pull/92) includes develop through #93 at `e7561d5`. Profile isolation is at `e8c2061` and bounded SQLite retries are at `3ab4aed`. [Handoff and test evidence](docs/handoff/2026-12-14-chatgpt-SQP-007-helix-eventsub.md). Claude reviewed the earlier revision. [Follow-up](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7713766232) needs review of profile binding, contention and OAuth replacement. Pending host wiring and live verification.
 
 ## SQP-006b — Helix whispers
 
