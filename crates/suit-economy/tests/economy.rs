@@ -495,6 +495,243 @@ async fn spending_qc_goes_giveaway_first_and_replays_once() {
     assert_eq!(err.code, ErrorCode::InsufficientQp);
 }
 
+// Review of PR #85 (ChatGPT, 2026-12-14): five regressions.
+
+async fn qc_rows(conn: &mut SqliteConnection, like: &str) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM quantum_transactions WHERE event_id LIKE ?")
+        .bind(like)
+        .fetch_one(&mut *conn)
+        .await
+        .unwrap()
+}
+
+async fn fail_wallet_inserts(conn: &mut SqliteConnection, on: bool) {
+    let sql = if on {
+        "CREATE TEMP TRIGGER boom BEFORE INSERT ON ticket_wallet_transactions \
+         BEGIN SELECT RAISE(ABORT, 'late failure'); END"
+    } else {
+        "DROP TRIGGER temp.boom"
+    };
+    sqlx::query(sql).execute(&mut *conn).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_late_failure_rolls_back_the_whole_operation() {
+    let e = env(DataEnvironment::Demo).await;
+
+    // On a plain connection (no caller transaction): nothing is half-written.
+    let mut c = e.pool.acquire().await.unwrap();
+    let id = funded(&mut c, "plain", 3_000, 0).await;
+    fail_wallet_inserts(&mut c, true).await;
+    convert_qc_to_tickets(&mut c, id, 1, "late-1", "chat", T0)
+        .await
+        .unwrap_err();
+    let w = balances(&mut c, id).await.unwrap();
+    assert_eq!((w.qc, w.tickets), (3_000, 0));
+    assert_eq!(qc_rows(&mut c, "redeem:late-1:%").await, 0);
+    let err = credit_tickets(&mut c, id, 2, admin("late-2"))
+        .await
+        .unwrap_err();
+    assert_eq!(err.code, ErrorCode::Internal);
+    fail_wallet_inserts(&mut c, false).await;
+    let r = convert_qc_to_tickets(&mut c, id, 1, "late-1", "chat", T0)
+        .await
+        .unwrap();
+    assert_eq!(
+        (r.applied, r.qc_balance, r.ticket_balance),
+        (Applied::Applied, 2_000, 1)
+    );
+    drop(c);
+
+    // Inside a caller transaction: only the failed operation is undone.
+    let mut tx = e.pool.begin().await.unwrap();
+    let id = funded(&mut tx, "nested", 3_000, 0).await;
+    fail_wallet_inserts(&mut tx, true).await;
+    convert_qc_to_tickets(&mut tx, id, 1, "late-3", "chat", T0)
+        .await
+        .unwrap_err();
+    fail_wallet_inserts(&mut tx, false).await;
+    assert_eq!(balances(&mut tx, id).await.unwrap().qc, 3_000);
+    tx.commit().await.unwrap();
+    let mut c = e.pool.acquire().await.unwrap();
+    assert_eq!(balances(&mut c, id).await.unwrap().qc, 3_000);
+}
+
+#[tokio::test]
+async fn a_redemption_replay_needs_matching_qc_debits() {
+    let e = env(DataEnvironment::Demo).await;
+    let mut tx = e.pool.begin().await.unwrap();
+    let id = funded(&mut tx, "pilot", 10_000, 0).await;
+    let wallet_row = |key: &'static str, reference: &'static str, amount: i64| {
+        sqlx::query(
+            "INSERT INTO ticket_wallet_transactions (event_id, user_id, amount, source, reference, actor, created_at) \
+             VALUES (?, ?, ?, 'redeem_qp', ?, 'chat', ?)",
+        )
+        .bind(key)
+        .bind(id)
+        .bind(amount)
+        .bind(reference)
+        .bind(T0)
+    };
+    let qc_leg = |key: &'static str, amount: i64| {
+        sqlx::query(
+            "INSERT INTO quantum_transactions (event_id, user_id, kind, amount, source, rule_version, actor, created_at) \
+             VALUES (?, ?, 'giveaway', ?, 'ticket_redemption', 1, 'chat', ?)",
+        )
+        .bind(key)
+        .bind(id)
+        .bind(amount)
+        .bind(T0)
+    };
+
+    // Ticket credit with no QC debit: not a valid duplicate.
+    wallet_row("wallet:redeem:first", "first", 2)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    let err = convert_qc_to_tickets(&mut tx, id, 2, "first", "chat", T0)
+        .await
+        .unwrap_err();
+    assert_eq!(err.code, ErrorCode::IntegrityError);
+
+    // QC debits that do not add up to the recorded price.
+    wallet_row("wallet:redeem:cheap", "cheap", 2)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    qc_leg("redeem:cheap:g", -1_000)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    let err = convert_qc_to_tickets(&mut tx, id, 2, "cheap", "chat", T0)
+        .await
+        .unwrap_err();
+    assert_eq!(err.code, ErrorCode::IntegrityError);
+
+    // Reference pointing at another request.
+    wallet_row("wallet:redeem:moved", "other", 1)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    qc_leg("redeem:moved:g", -1_000)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    let err = convert_qc_to_tickets(&mut tx, id, 1, "moved", "chat", T0)
+        .await
+        .unwrap_err();
+    assert_eq!(err.code, ErrorCode::Conflict);
+
+    // QC debits with no Ticket credit: refused, not paid twice.
+    qc_leg("redeem:orphan:g", -1_000)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    let err = convert_qc_to_tickets(&mut tx, id, 1, "orphan", "chat", T0)
+        .await
+        .unwrap_err();
+    assert_eq!(err.code, ErrorCode::Conflict);
+
+    // A debit_qc that took the redemption keys is not a redemption.
+    debit_qc(&mut tx, id, 500, op("redeem:taken", "shop"))
+        .await
+        .unwrap();
+    let err = convert_qc_to_tickets(&mut tx, id, 1, "taken", "test", T0)
+        .await
+        .unwrap_err();
+    assert_eq!(err.code, ErrorCode::Conflict);
+
+    // A genuine split redemption still replays as a duplicate.
+    let id2 = funded(&mut tx, "split", 1_500, 1_500).await;
+    let r = convert_qc_to_tickets(&mut tx, id2, 3, "ok", "chat", T0)
+        .await
+        .unwrap();
+    assert_eq!((r.applied, r.qc_balance), (Applied::Applied, 0));
+    let r = convert_qc_to_tickets(&mut tx, id2, 3, "ok", "chat", T0)
+        .await
+        .unwrap();
+    assert_eq!((r.applied, r.ticket_balance), (Applied::Duplicate, 3));
+}
+
+#[tokio::test]
+async fn a_reused_qc_event_id_with_other_data_conflicts() {
+    let e = env(DataEnvironment::Demo).await;
+    let mut tx = e.pool.begin().await.unwrap();
+    let a = viewer(&mut tx, "alpha", true).await;
+    let b = viewer(&mut tx, "beta", true).await;
+    assert_eq!(
+        credit_qc(&mut tx, a, 100, op("ev", "presence"))
+            .await
+            .unwrap(),
+        Applied::Applied
+    );
+    assert_eq!(
+        credit_qc(&mut tx, a, 100, op("ev", "presence"))
+            .await
+            .unwrap(),
+        Applied::Duplicate
+    );
+    for (user, amount, source) in [(a, 200, "presence"), (b, 100, "presence"), (a, 100, "bits")] {
+        let err = credit_qc(&mut tx, user, amount, op("ev", source))
+            .await
+            .unwrap_err();
+        assert_eq!(err.code, ErrorCode::Conflict, "{user} {amount} {source}");
+    }
+    let mut other_actor = op("ev", "presence");
+    other_actor.actor = "someone";
+    let err = credit_qc(&mut tx, a, 100, other_actor).await.unwrap_err();
+    assert_eq!(err.code, ErrorCode::Conflict);
+    assert_eq!(balances(&mut tx, a).await.unwrap().qc, 100);
+    assert_eq!(balances(&mut tx, b).await.unwrap().qc, 0);
+}
+
+#[tokio::test]
+async fn ticket_amounts_must_be_positive() {
+    let e = env(DataEnvironment::Demo).await;
+    let mut tx = e.pool.begin().await.unwrap();
+    let id = viewer(&mut tx, "pilot", true).await;
+    credit_tickets(&mut tx, id, 5, admin("seed")).await.unwrap();
+    for n in [0, -1, -5, i64::MIN, MAX_EXACT + 1] {
+        for credit in [true, false] {
+            let ev = format!("bad-{credit}-{n}");
+            let r = if credit {
+                credit_tickets(&mut tx, id, n, admin(&ev)).await
+            } else {
+                debit_tickets(&mut tx, id, n, admin(&ev)).await
+            };
+            let err = r.unwrap_err();
+            assert!(
+                matches!(err.code, ErrorCode::InvalidArgument | ErrorCode::OutOfRange),
+                "{credit} {n}: {err}"
+            );
+        }
+    }
+    assert_eq!(balances(&mut tx, id).await.unwrap().tickets, 5);
+}
+
+#[tokio::test]
+async fn combined_lifetime_qc_stays_exact() {
+    let e = env(DataEnvironment::Demo).await;
+    let mut tx = e.pool.begin().await.unwrap();
+    let id = viewer(&mut tx, "veteran", true).await;
+    sqlx::query(
+        "INSERT INTO quantum_balances (user_id, giveaway_qp, loyalty_qp, lifetime_giveaway_qp, lifetime_loyalty_qp, updated_at) \
+         VALUES (?, 0, 0, 0, ?, ?)",
+    )
+    .bind(id)
+    .bind(MAX_EXACT)
+    .bind(T0)
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+    let err = credit_qc(&mut tx, id, 1, op("one-more", "presence"))
+        .await
+        .unwrap_err();
+    assert_eq!(err.code, ErrorCode::OutOfRange);
+    assert_eq!(qc_rows(&mut tx, "one-more").await, 0);
+    assert_eq!(balances(&mut tx, id).await.unwrap().lifetime_qc, MAX_EXACT);
+}
+
 /// Writes a file with every kind of SUIT economy write for the v1 cross-check:
 /// `SUIT_V1_CROSSCHECK=<path> cargo test -p suit-economy -- --ignored`, then
 /// `pnpm exec tsx tools/suit-schema-fixture/v1-crosscheck.mts <path>`.

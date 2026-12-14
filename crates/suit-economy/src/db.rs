@@ -1,6 +1,29 @@
 //! Shared helpers: error mapping and exact integer arithmetic (QR-024).
 
+use sqlx::{Connection, Sqlite, SqliteConnection, Transaction};
 use suit_core::{Error, ErrorCode, MAX_EXACT, Result};
+
+/// Opens a savepoint (a transaction when `conn` has none) so that a public
+/// operation is all-or-nothing even when the caller passes a plain connection.
+pub(crate) async fn savepoint(conn: &mut SqliteConnection) -> Result<Transaction<'_, Sqlite>> {
+    conn.begin().await.map_err(db_err)
+}
+
+/// Commits the savepoint on success and rolls it back on failure.
+pub(crate) async fn finish<T>(tx: Transaction<'_, Sqlite>, r: Result<T>) -> Result<T> {
+    match r {
+        Ok(v) => {
+            tx.commit().await.map_err(db_err)?;
+            Ok(v)
+        }
+        Err(e) => {
+            // A failed rollback leaves the outer transaction to the caller,
+            // and the original error is the one worth reporting.
+            let _ = tx.rollback().await;
+            Err(e)
+        }
+    }
+}
 
 /// Maps a storage error. Guards raised by SQLite triggers (`INTEGRITY_ERROR: …`,
 /// `APPEND_ONLY: …`) become integrity errors; anything else is internal.

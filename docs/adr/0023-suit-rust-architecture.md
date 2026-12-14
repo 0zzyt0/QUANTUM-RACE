@@ -126,7 +126,7 @@ A Settings action, **Import from QUANTUM PLAY v1**, does the following:
 
 ### Wallet operations
 
-Every operation runs on a caller-supplied transaction, so a game or giveaway can compose several operations atomically:
+Every operation runs on a caller-supplied connection or transaction, so a game or giveaway can compose several operations atomically. Each public operation opens its own savepoint: on a plain connection it is all-or-nothing, and inside a caller's transaction a failed operation is undone while nothing becomes final until the caller commits:
 
 ```rust
 // `user` is the internal `users.id`; `conn` is the caller's connection or transaction.
