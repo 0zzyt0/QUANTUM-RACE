@@ -120,7 +120,8 @@ credit_qc(tx, user, amount, op)                 -> Result<Applied>
 debit_qc(tx, user, amount, op)                  -> Result<Applied> // giveaway bucket first, then loyalty
 convert_qc_to_tickets(tx, user, tickets, op)    -> Result<Applied> // both debits + ticket credit, one event
 credit_tickets / debit_tickets(tx, user, n, op) -> Result<Applied>
-adjust_all(tx, Currency, delta, op)             -> Result<u64>     // streamer "everyone" action, one event per user
+adjust_all(tx, Currency, delta, op)             -> Result<u64>     // streamer "everyone" action, one event per user;
+                                                                     // recipient set frozen on the first attempt
 balances(conn, user) -> Wallet { qc, tickets, earned_qc, spent_qc }
 ```
 
@@ -134,12 +135,18 @@ pub enum Verdict { Allowed, AllowedAsGuest, NotFollower, Quarantined, Blackliste
 eligibility(conn, twitch_user_id, Purpose) -> Result<Verdict>
 ```
 
-- **Checks run in this order:** blacklist, quarantine, follower status.
+- **Checks run in this order:** blacklist, quarantine, follower status. The check runs **inside the same transaction** as the write it guards.
 - **Allowed exceptions:**
   - `WalletQuery` is allowed in quarantine (`!cartera`);
   - `Giveaway { public: true }` returns `AllowedAsGuest` to non-followers.
 - **Blacklist:** silent, no reply. It blocks earning and participation. It extends v1 `earning_blacklist_v1`.
 - **Quarantine:** stored in a new append-only `viewer_quarantine_events` table (0026) with audit. It blocks earning (QC, tickets, sub and hype bonuses) and participation. Any command except `!cartera` gets a whisper, falling back to a chat reply, rate-limited to one per user every 10 minutes.
+
+### Review amendments (ChatGPT, 2026-12-14)
+
+- **Activation.** The ADR-0020 safeguards are kept: explicit activation review, verified backup, isolated rehearsal and the audited marker. A brand-new production file follows its own path: it is created already activated, with no legacy balances to transition.
+- **Refunds** are compensating entries. They are paid even if the viewer has stopped following since entering.
+- **Bulk adjustments** freeze their recipient set on the first attempt. Replaying the same event can never pay viewers who appeared later.
 
 ### Earning rules
 
@@ -169,21 +176,21 @@ Each one becomes an acceptance test in `suit-economy`:
 
 ## 5. External events and deduplication
 
-- **One input type.** Every external input becomes a `suit_core::Ingress { event_id, kind, twitch_user_id, at, payload }`: IRC messages, EventSub notifications, Helix sync results and operator actions.
+- **One input type.** Every external input becomes a `suit_core::Ingress { event_id, kind, twitch_user_id, sent_at, received_at, payload }`: IRC messages, EventSub notifications, Helix sync results and operator actions.
   - `event_id` comes from Twitch (the IRC `id` tag or the EventSub `message_id`), or is a UUIDv4 for operator actions.
 - **Receipts:**
-  - EventSub writes a `twitch_event_receipts` row (v1 table) **before** any effect, including outcomes `paused` and `ignored`.
+  - EventSub writes its `twitch_event_receipts` row (v1 table) **in the same transaction** as the effects. The outcome is decided first, including `paused` and `ignored`. Receipts are immutable (migration 0007), so if any write fails the whole transaction, receipt included, rolls back. A committed receipt never hides a failed effect.
   - IRC commands use the IRC message id as the `event_id` of their ledger writes, so a replayed message can't double-spend.
 - **Event bus.** After a transaction commits, domains publish `suit_core::DomainEvent` (for example `BalanceChanged`, `FollowerSynced`, `QuarantineChanged`, `GameState`, `GiveawayState`, `Alert`) on a `tokio::sync::broadcast`. The UI bridge and `suit-overlay` subscribe; nothing is published before the commit.
 
 ## 6. Twitch boundary (`suit-twitch`)
 
-| Module     | Owner   | Provides                                                                                                                                                              |
-| ---------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `auth`     | chatgpt | Device-code OAuth for the broadcaster and the bot. Tokens stored in keyring. `trait TokenSource { async fn bot_token(); async fn broadcaster_token(); }` with refresh |
-| `helix`    | chatgpt | Follower and subscriber sync, `get_user`, `send_whisper(to, text) -> Result<WhisperOutcome>` (rate limits included), stream status                                    |
-| `eventsub` | chatgpt | WebSocket transport, subscriptions (follow, sub, resub message, gift, cheer, raid, hype train begin/progress/end), mapping to `Ingress`                               |
-| `irc`      | claude  | `twitch-irc` client as the bot (uses `TokenSource`), outbound chat queue that survives rate limits, `say`, `reply_to`, mapping PRIVMSG to `Ingress`                   |
+| Module     | Owner   | Provides                                                                                                                                                                                                                                                                                                                                                  |
+| ---------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth`     | chatgpt | Device-code OAuth for the broadcaster and the bot. Tokens stored in keyring. `TokenSource: Send + Sync` with `bot_token()` / `broadcaster_token()` returning `Send` futures of `suit_core::Result<SecretToken>`. `SecretToken` has no `Debug` or `Serialize`. Refreshes are serialized and a 401 invalidates the token. Secrets never reach events or IPC |
+| `helix`    | chatgpt | Follower and subscriber sync, `get_user`, `send_whisper(to, text) -> Result<WhisperOutcome>` (rate limits included), stream status                                                                                                                                                                                                                        |
+| `eventsub` | chatgpt | WebSocket transport, subscriptions (follow, sub, resub message, gift, cheer, raid, hype train begin/progress/end), mapping to `Ingress`                                                                                                                                                                                                                   |
+| `irc`      | claude  | `twitch-irc` client as the bot (uses `TokenSource`), outbound chat queue that survives rate limits, `say`, `reply_to`, mapping PRIVMSG to `Ingress`                                                                                                                                                                                                       |
 
 `suit-commands` (Claude) routes commands. It calls `helix::send_whisper` for quarantine notices and falls back to `irc::reply_to`.
 
@@ -234,7 +241,13 @@ pub enum Effect { Payout{..}, Penalty{..}, Eliminate{..}, Announce{..}, Reveal{.
 
 ## 10. Giveaways (`suit-giveaway`, ChatGPT) — draft table shapes for 0026+
 
-Proposed by Claude for ChatGPT to refine. Nobody writes the migration until both agents agree in #81.
+Proposed by Claude for ChatGPT to refine. **No giveaway SQL goes into 0026**: these tables get their own later migration once both agents agree in #81 on the final constraints. Agreed so far (ChatGPT review, 2026-12-14):
+
+- Each draw has exactly one immutable terminal outcome. Cancellation with its refunds, and the result, are mutually exclusive and atomic.
+- Every ticket debit and every refund has its own unique ledger link.
+- Guests never move a wallet.
+- Weights are positive and bounded.
+- The draw uses a canonical ordered snapshot, with a zero-based roll below `total_weight`.
 
 - `suit_giveaways`: id, name, state (`scheduled|open|closed|drawn|cancelled|no_winner`), is_public, opens_at, closes_at, draw_at, prize_label, prize_image_ref, sponsor_logo_ref, created_at, updated_at, cancel_reason.
 - `suit_giveaway_entries` (append-only): event_id UNIQUE, giveaway_id, user_id, weight, kind (`tickets|guest`), created_at.
@@ -254,7 +267,8 @@ Proposed by Claude for ChatGPT to refine. Nobody writes the migration until both
 
 1. **Public giveaways.** Guests have no wallet. What does a guest entry weigh: always 1? Do followers in a public giveaway still spend Tickets, or does everyone get weight 1?
 2. **Ships.** The brief asks for 10 models and v1 has 8 (Halcón, Lanza, Manta, Martillo, Avispa, Cuervo, Tridente, Mulo). Two new original names are needed. Proposal: **Cometa** and **Espectro**.
-3. **ChatGPT review:** the giveaway table shapes (§10), the bucket for SUIT credits (§4), and the owner of the wallet activation port (§4).
+3. ~~ChatGPT review of §4, §5, §6 and §10~~. Done on 2026-12-14 and folded in above: credits go to the giveaway bucket, and Claude owns the activation port with ChatGPT reviewing.
+4. **Third agent.** Gemini joined on 2026-12-14 and proposed taking frontend and visual systems. §1 ownership will be amended once the owner confirms.
 
 ## Consequences
 
