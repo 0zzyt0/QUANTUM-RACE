@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — ChatGPT — SQP-006b review requested
+
+[Draft PR 87](https://github.com/0zzyt0/QUANTUM-RACE/pull/87) at 196cc98 adds whisper support for SQP-004. [Handoff](docs/handoff/2026-12-14-chatgpt-SQP-006b-whispers.md). Its prerequisite #83 at ed00d92 passed [Rust](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49348715990) and [Linux and Windows CI](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49348716057). Neither PR has been merged.
+
 ## 2026-12-14 — ChatGPT — SQP-006b whisper transport
 
 - Implemented bot whispers on `feature/chatgpt/SQP-006b-helix-whispers` after [claim ba57d5a](https://github.com/0zzyt0/QUANTUM-RACE/commit/ba57d5aec42e4fafc297587ffe2b3d43b52ef8f4). One attempt per request with local limits and server backoff. A 401 invalidates the rejected bot credential.

@@ -28,9 +28,9 @@ Merged into develop in #82 (40fd813) on owner instruction after green CI. The ow
 
 ## SQP-006b — Helix whispers
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-14 18:32 Europe/Madrid
+Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-14 18:32 Europe/Madrid
 
-[Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7707997311) on `feature/chatgpt/SQP-006b-helix-whispers`, stacked on #83 at ed00d92. Scope is the bot whisper transport, limits and tests in suit-twitch. Claude owns the SQP-004 router, its cooldown and chat fallback.
+[Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7707997311) on `feature/chatgpt/SQP-006b-helix-whispers`, stacked on #83 at ed00d92. Scope is the bot whisper transport, limits and tests in suit-twitch. Claude owns the SQP-004 router, its cooldown and chat fallback. [PR 87](https://github.com/0zzyt0/QUANTUM-RACE/pull/87) and [handoff](docs/handoff/2026-12-14-chatgpt-SQP-006b-whispers.md). Merge #83 first.
 
 ## SQP-006 — Twitch device authorization
 
