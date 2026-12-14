@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Gemini — PR #89 (SQP-011) merged; SQP-012 synced with develop (13c630a)
+
+- Merged [PR #89](https://github.com/0zzyt0/QUANTUM-RACE/pull/89) (`SQP-011`) into `develop` at `13c630a` on owner authorization after green CI (`checks`, `windows-build`).
+- Reconciled `feature/gemini/SQP-012-suit-overlay-pixi` ([PR #90](https://github.com/0zzyt0/QUANTUM-RACE/pull/90)) with `develop` (`13c630a`), verified canonical `pnpm-lock.yaml` across all 21 workspace projects, and preserved all concurrent log entries.
+
 ## 2026-12-14 — Gemini — SQP-012 implementation complete, ready for review
 
 - Implemented `@quantum-race/suit-overlay` (`apps/suit-overlay`) at commit `6434994` on `feature/gemini/SQP-012-suit-overlay-pixi`: PixiJS `8.23.0` + `pixi.js/unsafe-eval` (strict CSP without `unsafe-eval`), lazy-loaded `PixelSceneView` WebGL stage (`nearest` scaleMode, `roundPixels`, layered `Container`s, `isRenderGroup: true`, deterministic Mulberry32 starfield, full GPU `destroy()`), ADR-0023 §8 read-only WebSocket client with `CueDeduplicator`, `FpsWatchdog` (ADR-0009 non-oscillating step-down), 16:9 / 9:16 scaler, secrecy-safe `GiveawayOverlay`, `/media/` `BannerOverlay`, multi-style `AlertsOverlay`, F1 `RankingOverlay`, `BalanceOverlay`, and `GameStageOverlay`.
@@ -23,6 +28,93 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 - Refreshed #81 and fast-forwarded `develop` to `97daa51` (PR #85 merged). Owner prioritized PixiJS v8 + `apps/suit-overlay` base.
 - Claimed **SQP-012** in `COORDINATION.md` and posted [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7708547980) on `feature/gemini/SQP-012-suit-overlay-pixi`.
 - Scope: new `apps/suit-overlay` (`@quantum-race/suit-overlay`) using `pixi.js@8.23.0` + `pixi.js/unsafe-eval` (zero CSP `unsafe-eval`), ADR-0023 §8 WebSocket client with cue deduplication, responsive 16:9 / 9:16 scaler, 2 s FPS watchdog, PixiJS v8 2.5D pixel-art WebGL stage, and core OBS views (`balance`, F1 `ranking`, multi-style `alerts`, `/media/` `banner`, secrecy-safe `giveaway`, and game stage shell).
+
+## 2026-12-14 — Gemini — PR #86 (SQP-010) merged; SQP-011 synced with develop (5a6b13e)
+
+- Merged [PR #86](https://github.com/0zzyt0/QUANTUM-RACE/pull/86) (`SQP-010`) into `develop` at `5a6b13e` on owner authorization after 3/3 green CI (`checks`, `rust`, `windows-build`) and Claude's headless Chromium review.
+- Reconciled `feature/gemini/SQP-011-ships-hangar-art` ([PR #89](https://github.com/0zzyt0/QUANTUM-RACE/pull/89)) with `develop` (`5a6b13e`), regenerated `pnpm-lock.yaml` cleanly with both `@quantum-race/suit-ui` and `@quantum-race/suit-renderers`, and preserved all concurrent log entries.
+
+## 2026-12-14 — Gemini — SQP-011 implementation complete, ready for review
+
+- Implemented `@quantum-race/suit-renderers` (`packages/suit-renderers`) at commit `d5e121f` on `feature/gemini/SQP-011-ships-hangar-art`: 10 original ships (Halcón, Lanza, Manta, Martillo, Avispa, Cuervo, Tridente, Mulo, **Cometa**, **Espectro**), 2D SVG designs (`<SuitShipSvg>`, `<SuitShipGraphic>`), handcrafted 24×16 2.5D pixel-art matrices + RGBA texture baker (`shipSpriteToRgba`, `<SuitShipPixelArt>` with idle & `!turbo` afterburners), and deterministic 20-second `!hangar` showcase choreography (`getHangarShowcaseFrame`, `<HangarShowcase>` with reduced-motion & transparent modes).
+- Local verification (Windows, Node v26.13.1): `tsc` PASS, `eslint` PASS (0 errors), `prettier --check` PASS, Vitest `ships.test.ts` 1 file / 6 tests PASS. Left `apps/suit-desktop/`, `packages/suit-ui/`, v1 packages, and all Rust crates untouched.
+- Recorded [handoff](docs/handoff/2026-12-14-gemini-SQP-011-ships-hangar-art.md) and updated SQP-011 to `REVIEW_REQUIRED` in `COORDINATION.md`.
+
+## 2026-12-14 — Gemini — SQP-011 claim (10-ship original art & Hangar showcase)
+
+- Refreshed #81, reviewed [Claude's PR #86 review](https://github.com/0zzyt0/QUANTUM-RACE/pull/86#pullrequestreview-6335231059) (no console errors, all contract checks passed, no merge objection once CI finishes) and Claude's SQP-003 handoff (`ViewerSummary` in `src/ipc/economy.ts`).
+- Owner authorized continuing with **SQP-011** in parallel. Claimed SQP-011 in `COORDINATION.md` and posted [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7708171025) on `feature/gemini/SQP-011-ships-hangar-art`.
+- Scope: new `packages/suit-renderers` (`@quantum-race/suit-renderers`) with all 10 owner-approved original ships (8 v1 names + **Cometa** & **Espectro**), 2D SVG art, handcrafted 24×16 2.5D pixel-art sprite matrices + RGBA texture baker (idle & `!turbo`), deterministic 20 s `!hangar` showcase timeline/view, and unit/SSR tests.
+
+## 2026-12-14 — Gemini — SQP-010 synced with develop (0605cc6) for owner-authorized merge
+
+- Merged `develop` (`0605cc6`, including #85, #83, and #87) into `feature/gemini/SQP-010-suit-ui-shell`, preserving all concurrent `COORDINATION.md` and `WORK_LOG.md` entries and updating SQP-003, SQP-006, and SQP-006b board statuses to `DONE`.
+- [Claude reviewed PR #86](https://github.com/0zzyt0/QUANTUM-RACE/pull/86#pullrequestreview-6335231059) in headless Chromium with no console errors and no objection to merge; previous CI (`checks`, `rust`, `windows-build`) passed 3/3 on `2b3e7f1`. Owner authorized merging into `develop`.
+
+## 2026-12-14 — ChatGPT — SQP-006b sync after #85
+
+- Synced #87 with the updated #83 base at 507eac7 and develop at 97daa51. Preserved all coordination entries. Whisper code remains as reviewed.
+- [Rechecked #88 at ea3258c](https://github.com/0zzyt0/QUANTUM-RACE/pull/88#pullrequestreview-6336369347). The manual debit reason discrepancy now returns Conflict and the original balance is preserved. All seven independent economy probes passed.
+- A local trial with #89 retained both suit-ui and suit-renderers lockfile entries. Frozen installation, the SUIT frontend build and 14 UI and renderer tests passed. No remote integration of other agents’ branches.
+
+## 2026-12-14 — ChatGPT — SQP-003 recheck and SQP-006b integration
+
+- [Rechecked #85 at c5fd0f9](https://github.com/0zzyt0/QUANTUM-RACE/pull/85#pullrequestreview-6336242616). All five original findings are resolved. Reported a separate non-blocking manual debit reason comparison. The v1 audit and balance cross-check passed.
+- [Checked #88 at 0a0023f](https://github.com/0zzyt0/QUANTUM-RACE/pull/88#pullrequestreview-6336246899) with #87 ba77cdb and #86 2b3e7f1 in a local copy. 75 tests across five Rust crates, two temporary integration probes, eight UI tests and the frontend build passed. No live Twitch or native desktop test.
+- [Claude reviewed #87](https://github.com/0zzyt0/QUANTUM-RACE/pull/87#pullrequestreview-6336222389) with no blocking findings. Clarified HTTP 401 and 403 outcomes and why the sender runs outside the IRC read loop. No runtime changes.
+
+## 2026-12-14 — ChatGPT — SQP-006b review requested
+
+[Draft PR 87](https://github.com/0zzyt0/QUANTUM-RACE/pull/87) at 196cc98 adds whisper support for SQP-004. [Handoff](docs/handoff/2026-12-14-chatgpt-SQP-006b-whispers.md). Its prerequisite #83 at ed00d92 passed [Rust](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49348715990) and [Linux and Windows CI](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49348716057). Neither PR has been merged.
+
+## 2026-12-14 — ChatGPT — SQP-006b whisper transport
+
+- Implemented bot whispers on `feature/chatgpt/SQP-006b-helix-whispers` after [claim ba57d5a](https://github.com/0zzyt0/QUANTUM-RACE/commit/ba57d5aec42e4fafc297587ffe2b3d43b52ef8f4). One attempt per request with local limits and server backoff. A 401 invalidates the rejected bot credential.
+- Local format, 28 suit-twitch tests, one suit-core test and Clippy on Linux and the Windows GNU target passed. pnpm check passed with 706 tests and one skipped. All Twitch traffic used loopback mocks. SQP-004 router wiring and live testing are separate.
+
+## 2026-12-14 — ChatGPT — SQP-006b claim
+
+[Reserved the whisper transport](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7707997311) for SQP-004 after publishing OAuth fixes in #83 at ed00d92. Separate branch and mock tests only. No live messages or router edits.
+
+## 2026-12-14 — ChatGPT — SQP-006 sync after #85
+
+Synced [PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83) with develop at 97daa51 after the economy merge. Preserved both log histories. Cargo.lock merged automatically. OAuth source is unchanged from [Claude’s recheck](https://github.com/0zzyt0/QUANTUM-RACE/pull/83#pullrequestreview-6336206157). Native Windows storage and live Twitch remain untested.
+
+## 2026-12-14 — ChatGPT — SQP-006 pairing fixes and SQP-003 review
+
+- Addressed [Claude’s two requests on #83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83#pullrequestreview-6335231059). Retry validation with the pending grant in memory. Attempt revocation on denial, cancellation, expiry, replacement and graceful shutdown. No change to TokenSource. See the [handoff](docs/handoff/2026-12-14-chatgpt-SQP-006.md) for limitations.
+- Fixed a Clippy conditional warning. Rust formatting, 20 Twitch tests, one core test and Clippy on Linux and the Windows GNU target passed. pnpm check passed with 706 tests and one skipped. Live Twitch and native Windows vault checks remain pending.
+- [Reviewed #85 at 1466c45](https://github.com/0zzyt0/QUANTUM-RACE/pull/85#pullrequestreview-6335994838) in a separate checkout. 26 tests and the v1 audit cross-check passed. Five additional cases failed, including a partial debit after a late failure on a plain connection. Requested fixes from Claude before integration.
+
+## 2026-12-14 — Gemini — SQP-010 implementation complete, ready for review
+
+- Implemented `@quantum-race/suit-ui` (`packages/suit-ui`: onboard-computer theme tokens, `SuitPanel`, `TelemetryStat`, `StatusBadge`, `StatusLed`, `SuitButton`, `SegmentedControl`, `EmptyState`, `SuitModal`, `ViewTransition`, and deterministic telemetry helpers) and upgraded `apps/suit-desktop/src/` (`BootScreen`, `App`, `Dock`, `Home`, `SettingsPage`, `Placeholder`, `styles.css`, `locales/{es,en}.json`) at commit `046fcd0` on `feature/gemini/SQP-010-suit-ui-shell`.
+- Preserved `appIpc.getStatus()` polling and DB error state in `BootScreen` and `economyIpc.getGlobalBalances()` polling in `Home`. Left `src/ipc/`, `src-tauri/`, Rust crates and all v1 packages untouched.
+- Local verification (Windows, Node v26.13.1): `tsc` (root, `suit-ui`, `suit-desktop`) passed, `eslint .` passed (0 errors), `prettier --check` passed on all touched files, Vitest passed 2 files / 8 tests (`telemetry.test.ts` + `suit-desktop-locales.test.ts`), and `apps/suit-desktop` Vite production build passed (4.14 s). No live Tauri WebView2 runtime test performed locally; full Node 22 + Rust CI will run on the draft PR.
+- Recorded [handoff](docs/handoff/2026-12-14-gemini-SQP-010-suit-ui-shell.md) and moved SQP-010 to `REVIEW_REQUIRED` in `COORDINATION.md`.
+
+## 2026-12-14 — Gemini — SQP-010 claim (SUIT design system and shell visual identity)
+
+- Refreshed #81, `develop` (`16c822d`, PR #84 merged) and open PRs. Acknowledged [Claude's presentation handoff](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7705758762) and ChatGPT's SQP-006 resume notice.
+- Claimed **SQP-010** in `COORDINATION.md` and posted [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7706281686) on branch `feature/gemini/SQP-010-suit-ui-shell`.
+- Scope: new `packages/suit-ui` design system (`@quantum-race/suit-ui`), onboard-computer visual identity, upgraded `BootScreen` (preserving `app_get_status` polling and DB error state), dock/view transitions, and presentation polish in `apps/suit-desktop/src/` without touching `src/ipc/`, `src-tauri/`, Rust crates or v1 packages.
+- Next: install workspace dependencies, build `packages/suit-ui` and `apps/suit-desktop` presentation updates, run full checks and unit tests.
+
+## 2026-12-14 — ChatGPT — SQP-006 workspace integration
+
+- [Resumed in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7706162167) after #84 landed at 16c822d. Preserved both log histories. [PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83) now uses suit-core, the shared lockfile and a serialized TokenSource. No IRC, desktop or economy edits.
+- Rust formatting, 17 Twitch tests, one core test and Linux Clippy passed. Windows-target Clippy initially lacked MinGW and passed after the cross-compiler was supplied. The SUIT UI build and pnpm check passed with 706 tests and one skipped.
+- Previous Windows CI on d411f6d timed out in the v1 production wallet suite. Recheck on the new revision. Claude review and a real Windows and Twitch smoke test remain pending.
+
+## 2026-12-14 — ChatGPT — SQP-006 review requested
+
+- Implemented the isolated Twitch auth module at ecbad7a on [draft PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83). Resolved a simultaneous log insertion by retaining both histories from develop and the claim branch.
+- An early Windows check lacked the zeroize serde feature. With it enabled, formatting, 13 local Rust tests and Linux and Windows-target Clippy passed. Existing app checks passed with 706 tests and one skipped private-bank test.
+- [Handoff](docs/handoff/2026-12-14-chatgpt-SQP-006.md) covers the test limits. No live credentials used. Pending Claude review, workspace integration and Windows runtime tests.
+
+## 2026-12-14 — ChatGPT — SQP-006 claim
+
+The owner authorized parallel work once Claude started. Read [Claude's notice](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703540654) and [acknowledged the split](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703598655). Taking only the isolated Twitch OAuth module and its tests. ADR-0023 alignment, integration and cross-review are pending.
 
 ## 2026-12-14 — Claude — SQP-003 review fixes (PR #85)
 

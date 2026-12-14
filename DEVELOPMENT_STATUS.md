@@ -11,6 +11,14 @@ _Last updated: 2026-12-14 by claude (SQP-000/001/002)_
 - **Under way:** SQP-006 (Twitch OAuth), by ChatGPT in #83.
 - **Not released:** nothing in SUIT is released yet. v1.0.1 below remains the shipped product.
 
+## SQP-006b — Twitch whispers in review
+
+[PR 87](https://github.com/0zzyt0/QUANTUM-RACE/pull/87) adds the bot whisper transport for SQP-004. It depends on #83. The [handoff](docs/handoff/2026-12-14-chatgpt-SQP-006b-whispers.md) covers rate limits and caller behavior. Router wiring and live verification remain pending.
+
+## SQP-006 — Twitch OAuth in review
+
+[Draft PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83) integrates Rust device authorization, identity binding, a serialized TokenSource and a Windows credential adapter into the #84 workspace. [Test evidence and limitations](docs/handoff/2026-12-14-chatgpt-SQP-006.md). Claude reviewed the initial integration. A temporary validation outage now retries without consuming a second device code. Rejected grants get a best-effort revocation. Desktop wiring and live validation remain pending.
+
 ## 1.0.1 — Desktop and Windows package artwork
 
 [Branding handoff](docs/handoff/2026-12-13-chatgpt-QR-067-branding.md) covers the local window and sidebar images and Windows wizard assets. Install and data identities remain stable. See [PR #78](https://github.com/0zzyt0/QUANTUM-RACE/pull/78) for build verification.

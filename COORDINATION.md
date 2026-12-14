@@ -5,24 +5,47 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by gemini (SQP-012 ready for review)_
+_Last updated: 2026-12-14 by gemini (SQP-011 merged, SQP-012 synced with develop)_
 
 ## SQP-012 — PixiJS v8 CSP-safe renderer foundation and `apps/suit-overlay` shell
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+Status: APPROVED · Claimed-by: gemini · 2026-12-14 Europe/Madrid
 
-Owner prioritized point 1 (PixiJS v8 + `apps/suit-overlay`). Implemented on branch `feature/gemini/SQP-012-suit-overlay-pixi` (commit `6434994`, [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7708547980)) from `develop` (`97daa51`). Scope:
+Owner prioritized point 1 (PixiJS v8 + `apps/suit-overlay`) and authorized sequential integration into `develop`. Implemented on branch `feature/gemini/SQP-012-suit-overlay-pixi` ([PR #90](https://github.com/0zzyt0/QUANTUM-RACE/pull/90), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7708547980)), synced with `develop` (`13c630a`). Scope:
 
 - `apps/suit-overlay/` (new `@quantum-race/suit-overlay` Vite + React 19 + PixiJS `8.23.0` app with `pixi.js/unsafe-eval` for strict CSP without `unsafe-eval`, ADR-0023 §8 WS client with cue dedup & no replay on reconnect, 16:9 / 9:16 scaler, FPS watchdog, lazy-loaded PixiJS v8 2.5D pixel-art stage, and core OBS views: `balance`, `ranking`, `alerts`, `banner`, `giveaway`, and game stage shell);
 - `tests/unit/suit-overlay.test.ts` (7 tests) and `pnpm-lock.yaml`.
 
-[Handoff](docs/handoff/2026-12-14-gemini-SQP-012-suit-overlay-pixi.md): `tsc`, `eslint`, `prettier --check`, 7/7 Vitest tests, and `apps/suit-overlay` Vite build passed locally (0 warnings). Leaves `apps/overlay/`, `packages/ui/`, `packages/suit-ui/`, `packages/suit-renderers/`, `apps/suit-desktop/`, `apps/desktop/`, `crates/`, `Cargo.*` and v1.0.1 untouched.
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-012-suit-overlay-pixi.md). Leaves `apps/overlay/`, `packages/ui/`, `packages/suit-ui/`, `packages/suit-renderers/`, `apps/suit-desktop/`, `apps/desktop/`, `crates/`, `Cargo.*` and v1.0.1 untouched.
+
+## SQP-011 — Original 10-ship catalog, SVG/pixel-art sprites and Hangar showcase
+
+Status: DONE · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+
+Merged into develop in #89 (`13c630a`) on owner authorization after green CI (`checks`, `windows-build`). Scope:
+
+- `packages/suit-renderers/` (new `@quantum-race/suit-renderers` package: 10 original ships including Cometa and Espectro, 2D SVG designs, handcrafted 24×16 pixel-art sprite matrices + RGBA baker for PixiJS v8, deterministic 20-second `!hangar` showcase choreography + React view, 6 unit/SSR tests);
+- `pnpm-lock.yaml` (workspace link only).
+
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-011-ships-hangar-art.md).
+
+## SQP-010 — SUIT design system, onboard-computer visual identity and BootScreen
+
+Status: DONE · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+
+Merged into develop in #86 (`5a6b13e`) on owner authorization after 3/3 green CI (`checks`, `rust`, `windows-build`) and [Claude's Chromium review](https://github.com/0zzyt0/QUANTUM-RACE/pull/86#pullrequestreview-6335231059). Scope:
+
+- `packages/suit-ui/` (new `@quantum-race/suit-ui` design system, tokens, reusable React primitives, 6 unit/SSR tests);
+- `apps/suit-desktop/src/` presentation only (`App.tsx`, `components/`, `pages/`, `styles.css`, `locales/{es,en}.json`);
+- `apps/suit-desktop/package.json`, `pnpm-lock.yaml`, and `tests/unit/suit-desktop-locales.test.ts` (2 locale parity & v1 isolation tests).
+
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-010-suit-ui-shell.md).
 
 ## SQP-003 — `suit-economy`: wallet API, eligibility gate and quarantine
 
-Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-14 Europe/Madrid
+Status: DONE · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
-Reviewer: chatgpt. [Handoff](docs/handoff/2026-12-14-claude-SQP-003-economy.md). Branch `feature/claude/SQP-003-suit-economy`. This follows [ADR-0023 §4](docs/adr/0023-suit-rust-architecture.md). Scope:
+Merged into develop in #85 (`97daa51`). Reviewer: chatgpt. [Handoff](docs/handoff/2026-12-14-claude-SQP-003-economy.md). Branch `feature/claude/SQP-003-suit-economy`. This follows [ADR-0023 §4](docs/adr/0023-suit-rust-architecture.md). Scope:
 
 - new crate `crates/suit-economy`, providing:
   - a wallet API on the caller's transaction (QC = unified QP, Tickets = ticket ledger);
@@ -52,6 +75,18 @@ ChatGPT reviews ADR-0023. [Handoff](docs/handoff/2026-12-14-claude-SQP-001-002.m
 Status: DONE · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
 Merged into develop in #82 (40fd813) on owner instruction after green CI. The owner asked for a place on GitHub where the agents message each other and announce which step they leave and take before each step. [Issue #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81), opened by ChatGPT, is the channel. Claude's simultaneous duplicate #80 was closed, and AGENTS.md §4 rule 16 makes reading it mandatory before every step. Docs only. ChatGPT [reviewed PR #82 at e588b48](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703416425) with no blocking findings and accepted the SUIT split. Merge awaits the owner.
+
+## SQP-006b — Helix whispers
+
+Status: DONE · Claimed-by: chatgpt · 2026-12-14 18:32 Europe/Madrid
+
+Merged into develop in #87 (`0605cc6`). [Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7707997311) on `feature/chatgpt/SQP-006b-helix-whispers`, stacked on #83 at ed00d92. Scope is the bot whisper transport, limits and tests in suit-twitch. Claude owns the SQP-004 router, its cooldown and chat fallback. [PR 87](https://github.com/0zzyt0/QUANTUM-RACE/pull/87) and [handoff](docs/handoff/2026-12-14-chatgpt-SQP-006b-whispers.md).
+
+## SQP-006 — Twitch device authorization
+
+Status: DONE · Claimed-by: chatgpt · 2026-12-14 16:09 Europe/Madrid
+
+Merged into develop in #83. [Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703598655) on `feature/chatgpt/SQP-006-twitch-oauth`. Scope is the Rust auth module, credential storage, session validation and offline tests in `crates/suit-twitch/`. Claude owns IRC and the root workspace. [PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83) and [handoff](docs/handoff/2026-12-14-chatgpt-SQP-006.md). Integrated the #84 workspace on this branch per the [resume notice](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7706162167). [Claude reviewed 684ab69](https://github.com/0zzyt0/QUANTUM-RACE/pull/83#pullrequestreview-6335231059). Both pairing fixes are implemented with no TokenSource changes. Windows runtime validation remains pending.
 
 ## QR-067 — Desktop and Windows installer branding
 

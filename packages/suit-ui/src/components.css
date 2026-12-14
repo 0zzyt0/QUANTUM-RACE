@@ -1,0 +1,432 @@
+/* SUIT - QUANTUM PLAY! reusable onboard-computer UI primitives. */
+
+/* ---- Atmospheric Flight-Deck Backdrop ----------------------------------- */
+.suit-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(1100px 560px at 88% -8%, rgb(149 104 255 / 0.16), transparent 62%),
+    radial-gradient(900px 520px at 8% 112%, rgb(0 224 255 / 0.13), transparent 62%),
+    radial-gradient(640px 360px at 50% 48%, rgb(0 224 255 / 0.04), transparent 72%),
+    linear-gradient(180deg, #030710 0%, #06101f 55%, #040a16 100%);
+}
+.suit-backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgb(0 224 255 / 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(0 224 255 / 0.045) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at 50% 42%, black 26%, transparent 82%);
+}
+.suit-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgb(255 255 255 / 0.014) 0px,
+    rgb(255 255 255 / 0.014) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  opacity: 0.7;
+}
+
+/* ---- Tone Variables ----------------------------------------------------- */
+.suit-tone-cyan {
+  --suit-accent: var(--suit-cyan);
+}
+.suit-tone-amber {
+  --suit-accent: var(--suit-amber);
+}
+.suit-tone-emerald {
+  --suit-accent: var(--suit-emerald);
+}
+.suit-tone-crimson {
+  --suit-accent: var(--suit-crimson);
+}
+.suit-tone-violet {
+  --suit-accent: var(--suit-violet);
+}
+
+/* ---- MFD Panel ---------------------------------------------------------- */
+.suit-panel {
+  --suit-accent: var(--suit-cyan);
+  position: relative;
+  padding: 18px 20px;
+  border: 1px solid color-mix(in oklab, var(--suit-accent) 22%, transparent);
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgb(16 33 56 / 0.62) 0%, rgb(10 20 36 / 0.72) 100%);
+  box-shadow:
+    0 12px 32px rgb(0 0 0 / 0.34),
+    inset 0 1px 0 rgb(255 255 255 / 0.05);
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
+  transition: border-color var(--suit-dur-fast) var(--suit-ease-out);
+}
+.suit-panel:hover {
+  border-color: color-mix(in oklab, var(--suit-accent) 36%, transparent);
+}
+.suit-panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 56px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--suit-accent), transparent);
+  pointer-events: none;
+}
+.suit-panel::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 18px;
+  height: 18px;
+  background: linear-gradient(
+    225deg,
+    color-mix(in oklab, var(--suit-accent) 45%, transparent) 0%,
+    color-mix(in oklab, var(--suit-accent) 45%, transparent) 50%,
+    transparent 51%
+  );
+  pointer-events: none;
+  opacity: 0.4;
+}
+.suit-panel-compact {
+  padding: 14px 16px;
+}
+.suit-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgb(0 224 255 / 0.1);
+}
+.suit-panel-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.suit-panel-code {
+  font-family: var(--suit-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: color-mix(in oklab, var(--suit-accent) 75%, var(--suit-ink-faint));
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in oklab, var(--suit-accent) 26%, transparent);
+  background: color-mix(in oklab, var(--suit-accent) 8%, transparent);
+}
+.suit-panel-title {
+  margin: 0;
+  font-size: 11px;
+  color: var(--suit-accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.suit-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* ---- Telemetry Stat ----------------------------------------------------- */
+.suit-stat-card {
+  --suit-accent: var(--suit-cyan);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px 12px 16px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.12);
+  background: rgb(4 9 18 / 0.52);
+  overflow: hidden;
+}
+.suit-stat-card::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--suit-accent);
+  box-shadow: 0 0 10px color-mix(in oklab, var(--suit-accent) 65%, transparent);
+}
+.suit-stat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--suit-accent);
+}
+.suit-stat-label {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--suit-ink-dim);
+}
+.suit-stat-value {
+  margin: 4px 0 0;
+  font-size: 26px;
+  line-height: 1.1;
+  font-weight: 600;
+  color: var(--suit-ink);
+  text-shadow: 0 0 14px color-mix(in oklab, var(--suit-accent) 42%, transparent);
+}
+.suit-stat-sub {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--suit-ink-faint);
+}
+
+/* ---- Status LED & Badge ------------------------------------------------- */
+.suit-led {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.suit-led-online,
+.suit-led-production {
+  background: var(--suit-emerald);
+  box-shadow: 0 0 8px var(--suit-emerald);
+}
+.suit-led-offline,
+.suit-led-error {
+  background: var(--suit-crimson);
+  box-shadow: 0 0 8px var(--suit-crimson);
+}
+.suit-led-standby,
+.suit-led-warning,
+.suit-led-demo {
+  background: var(--suit-amber);
+  box-shadow: 0 0 8px var(--suit-amber);
+}
+.suit-led-pulse {
+  animation: suit-led-pulse 2.2s ease-in-out infinite;
+}
+
+.suit-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--suit-font-display);
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  padding: 4px 9px;
+  border-radius: 4px;
+  border: 1px solid;
+  line-height: 1;
+}
+.suit-badge-online,
+.suit-badge-production {
+  color: var(--suit-emerald);
+  border-color: rgb(0 229 160 / 0.48);
+  background: rgb(0 229 160 / 0.09);
+}
+.suit-badge-offline,
+.suit-badge-error {
+  color: var(--suit-crimson);
+  border-color: rgb(255 59 92 / 0.48);
+  background: rgb(255 59 92 / 0.09);
+}
+.suit-badge-standby,
+.suit-badge-warning,
+.suit-badge-demo {
+  color: var(--suit-amber);
+  border-color: rgb(255 176 32 / 0.48);
+  background: rgb(255 176 32 / 0.09);
+}
+.suit-badge-info {
+  color: var(--suit-cyan);
+  border-color: rgb(0 224 255 / 0.42);
+  background: rgb(0 224 255 / 0.08);
+}
+
+/* ---- Buttons & Segmented Controls --------------------------------------- */
+.suit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.25);
+  background: rgb(0 224 255 / 0.05);
+  color: var(--suit-ink-dim);
+  font-family: var(--suit-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    color var(--suit-dur-fast) var(--suit-ease-out),
+    background var(--suit-dur-fast) var(--suit-ease-out),
+    border-color var(--suit-dur-fast) var(--suit-ease-out),
+    box-shadow var(--suit-dur-fast) var(--suit-ease-out);
+}
+.suit-btn:hover:not(:disabled),
+.suit-btn:focus-visible {
+  color: var(--suit-ink);
+  border-color: rgb(0 224 255 / 0.55);
+  background: rgb(0 224 255 / 0.1);
+  outline: none;
+}
+.suit-btn:focus-visible {
+  box-shadow: 0 0 0 2px rgb(0 224 255 / 0.35);
+}
+.suit-btn.is-active,
+.suit-btn-primary {
+  color: var(--suit-cyan);
+  border-color: var(--suit-cyan);
+  background: rgb(0 224 255 / 0.14);
+  box-shadow: 0 0 14px rgb(0 224 255 / 0.18);
+}
+.suit-btn-danger {
+  color: var(--suit-crimson);
+  border-color: rgb(255 59 92 / 0.5);
+  background: rgb(255 59 92 / 0.1);
+}
+.suit-btn-danger:hover:not(:disabled),
+.suit-btn-danger:focus-visible {
+  color: #fff;
+  border-color: var(--suit-crimson);
+  background: rgb(255 59 92 / 0.24);
+}
+.suit-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.suit-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid rgb(0 224 255 / 0.14);
+  background: rgb(4 9 18 / 0.55);
+}
+.suit-segmented .suit-btn {
+  border-color: transparent;
+  background: transparent;
+  padding: 7px 12px;
+}
+.suit-segmented .suit-btn.is-active {
+  border-color: rgb(0 224 255 / 0.5);
+  background: rgb(0 224 255 / 0.14);
+}
+
+/* ---- Standby / Empty State ---------------------------------------------- */
+.suit-standby {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 6px;
+  border: 1px dashed rgb(0 224 255 / 0.2);
+  background: rgb(4 9 18 / 0.42);
+}
+.suit-standby-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid rgb(0 224 255 / 0.22);
+  background: rgb(0 224 255 / 0.06);
+  color: var(--suit-cyan);
+  flex-shrink: 0;
+}
+.suit-standby-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--suit-ink);
+}
+.suit-standby-desc {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--suit-ink-dim);
+  line-height: 1.45;
+}
+.suit-standby-meta {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--suit-ink-faint);
+}
+
+/* ---- Modal Dialog ------------------------------------------------------- */
+.suit-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(3 7 16 / 0.78);
+  backdrop-filter: blur(6px);
+  animation: suit-view-enter var(--suit-dur-fast) var(--suit-ease-out);
+}
+.suit-modal {
+  width: min(520px, 100%);
+  max-height: 85vh;
+  overflow: auto;
+}
+.suit-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgb(0 224 255 / 0.12);
+}
+
+/* ---- View Transition ---------------------------------------------------- */
+.suit-view-transition {
+  animation: suit-view-enter var(--suit-dur-med) var(--suit-ease-out);
+}
+
+/* ---- Keyframes & Reduced Motion ----------------------------------------- */
+@keyframes suit-view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes suit-led-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.42;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
