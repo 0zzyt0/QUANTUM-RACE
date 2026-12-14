@@ -56,8 +56,7 @@ export interface TwitchActivation {
 }
 
 export type TwitchPoll =
-  | { state: 'pending'; retryInMs: number }
-  | { state: 'connected'; login: string };
+  { state: 'pending'; retryInMs: number } | { state: 'connected'; login: string };
 
 /**
  * Errors keep `details.twitchAuth` from the auth service (`EXPIRED`, `DENIED`,

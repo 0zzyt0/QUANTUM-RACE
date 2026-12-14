@@ -116,6 +116,7 @@ A Settings action, **Import from QUANTUM PLAY v1**, does the following:
 Live Twitch runs in **Demo and Production alike**: account pairing, the chat bot, whispers and EventSub. The owner wants Demo to support realistic tests from the real chat.
 
 Isolation comes from the data, not from switching features off:
+
 - each profile has its own database file;
 - each has its own Twitch config (`twitch.demo.json` / `twitch.production.json`);
 - each has its own credential-store entry (`suit.twitch.v1.<profile>.<clientId>`).

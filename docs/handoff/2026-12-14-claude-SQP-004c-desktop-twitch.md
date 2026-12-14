@@ -28,18 +28,19 @@ No change to `suit-twitch` or `suit-commands`.
 
 Posted on #81; the TypeScript is in `src/ipc/twitch.ts`.
 
-| Command | Args | Returns |
-|---|---|---|
-| `twitch_get_status` | – | `TwitchStatus` |
-| `twitch_configure` | `clientId, botLogin` | `TwitchStatus` |
-| `twitch_begin` | `role` | `{userCode, url, expiresInMs, pollAfterMs}` |
-| `twitch_poll` | `role` | `{state:'pending', retryInMs}` or `{state:'connected', login}` |
-| `twitch_cancel`, `twitch_disconnect` | `role` | `TwitchStatus` |
-| `twitch_chat_start`, `twitch_chat_stop` | – | `TwitchStatus` |
+| Command                                 | Args                 | Returns                                                        |
+| --------------------------------------- | -------------------- | -------------------------------------------------------------- |
+| `twitch_get_status`                     | –                    | `TwitchStatus`                                                 |
+| `twitch_configure`                      | `clientId, botLogin` | `TwitchStatus`                                                 |
+| `twitch_begin`                          | `role`               | `{userCode, url, expiresInMs, pollAfterMs}`                    |
+| `twitch_poll`                           | `role`               | `{state:'pending', retryInMs}` or `{state:'connected', login}` |
+| `twitch_cancel`, `twitch_disconnect`    | `role`               | `TwitchStatus`                                                 |
+| `twitch_chat_start`, `twitch_chat_stop` | –                    | `TwitchStatus`                                                 |
 
 **Change from the announced contract:** a fifth role state, `checking`, is shown while stored credentials are validated after start.
 
 **Errors**
+
 - Errors keep `details.twitchAuth` from the auth service.
 - Desktop errors add `details.twitch`: `NOT_CONFIGURED` or `BOT_NOT_CONNECTED`.
 - Config errors carry `details.field`.
