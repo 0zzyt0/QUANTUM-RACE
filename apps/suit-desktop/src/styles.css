@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import '@quantum-race/suit-ui/theme.css';
 @import '@quantum-race/suit-ui/components.css';
+@import '@quantum-race/suit-renderers/hangar.css';
 
 /* SUIT - QUANTUM PLAY! desktop shell layout, boot sequence and cockpit dock. */
 
@@ -558,6 +559,236 @@ body {
 .suit-dl dd {
   margin: 0;
   color: var(--suit-ink);
+}
+
+/* ---- Viewer Control & Quarantine (SQP-013) ------------------------------ */
+.suit-mb-12 {
+  margin-bottom: 12px;
+}
+.suit-inline-icon {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 4px;
+  color: var(--suit-cyan);
+}
+.suit-inline-alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 12.5px;
+}
+.suit-inline-alert span {
+  flex: 1;
+}
+.suit-inline-alert.is-error {
+  color: var(--suit-ink);
+  border: 1px solid rgb(255 59 92 / 0.45);
+  background: rgb(255 59 92 / 0.1);
+}
+.suit-viewer-ctrl {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.suit-search-bar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.suit-input-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 220px;
+}
+.suit-input-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--suit-ink-faint);
+  pointer-events: none;
+}
+.suit-input,
+.suit-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.24);
+  background: rgb(4 9 18 / 0.72);
+  color: var(--suit-ink);
+  font-family: var(--suit-font-sans);
+  font-size: 13px;
+  user-select: text;
+}
+.suit-input {
+  padding: 8px 12px 8px 36px;
+}
+.suit-textarea {
+  padding: 9px 12px;
+  resize: vertical;
+}
+.suit-input:focus,
+.suit-textarea:focus {
+  outline: none;
+  border-color: var(--suit-cyan);
+  box-shadow: 0 0 0 2px rgb(0 224 255 / 0.22);
+}
+.suit-viewer-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.16);
+  background: rgb(4 9 18 / 0.48);
+}
+.suit-viewer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.suit-viewer-name {
+  margin: 0;
+  font-size: 16px;
+  color: var(--suit-ink);
+}
+.suit-viewer-login {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--suit-ink-faint);
+}
+.suit-viewer-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.suit-viewer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgb(0 224 255 / 0.1);
+}
+.suit-viewer-policy {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--suit-ink-dim);
+}
+.suit-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.suit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.suit-field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--suit-ink-dim);
+}
+
+/* ---- Interactive Hangar Preview (SQP-013) ------------------------------- */
+.suit-hangar-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.suit-hangar-playback {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.suit-hangar-bay {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.suit-hangar-spotlight {
+  --ship-accent: var(--suit-cyan);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: 18px 22px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in oklab, var(--ship-accent) 34%, transparent);
+  background:
+    radial-gradient(
+      360px 180px at 20% 50%,
+      color-mix(in oklab, var(--ship-accent) 16%, transparent),
+      transparent 72%
+    ),
+    rgb(4 9 18 / 0.68);
+}
+.suit-hangar-stage-art {
+  display: grid;
+  place-items: center;
+  min-width: 220px;
+  min-height: 140px;
+  filter: drop-shadow(0 0 18px color-mix(in oklab, var(--ship-accent) 36%, transparent));
+}
+.suit-hangar-details {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.suit-hangar-selected-name {
+  margin: 0;
+  font-size: 20px;
+  color: var(--suit-ink);
+}
+.suit-hangar-fleet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 8px;
+}
+.suit-ship-tile {
+  --ship-accent: var(--suit-cyan);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 8px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.14);
+  background: rgb(4 9 18 / 0.56);
+  color: var(--suit-ink-dim);
+  cursor: pointer;
+  transition:
+    border-color var(--suit-dur-fast) var(--suit-ease-out),
+    background var(--suit-dur-fast) var(--suit-ease-out),
+    color var(--suit-dur-fast) var(--suit-ease-out);
+}
+.suit-ship-tile:hover,
+.suit-ship-tile:focus-visible {
+  color: var(--suit-ink);
+  border-color: color-mix(in oklab, var(--ship-accent) 55%, transparent);
+  background: color-mix(in oklab, var(--ship-accent) 10%, rgb(4 9 18 / 0.7));
+  outline: none;
+}
+.suit-ship-tile.is-active {
+  color: var(--suit-ink);
+  border-color: var(--ship-accent);
+  background: color-mix(in oklab, var(--ship-accent) 16%, rgb(4 9 18 / 0.76));
+  box-shadow: 0 0 14px color-mix(in oklab, var(--ship-accent) 24%, transparent);
+}
+.suit-ship-tile-name {
+  font-family: var(--suit-font-display);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 /* ---- Motion ------------------------------------------------------------- */

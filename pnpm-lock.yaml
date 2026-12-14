@@ -256,6 +256,9 @@ importers:
 
   apps/suit-desktop:
     dependencies:
+      '@quantum-race/suit-renderers':
+        specifier: workspace:*
+        version: link:../../packages/suit-renderers
       '@quantum-race/suit-ui':
         specifier: workspace:*
         version: link:../../packages/suit-ui
