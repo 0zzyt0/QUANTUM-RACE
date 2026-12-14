@@ -5,7 +5,19 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by claude (SQP-003 ready for review)_
+_Last updated: 2026-12-14 by claude (SQP-004 claim)_
+
+## SQP-004 — Chat wallet commands: `!cartera`, `!monedero`, `!canjear`
+
+Status: CLAIMED · Claimed-by: claude · 2026-12-14 Europe/Madrid
+
+Branch `feature/claude/SQP-004-chat-wallet`, stacked on SQP-003 (#85). It is split in two parts so it does not wait for #83:
+
+- **004a (now):**
+  - new crate `crates/suit-commands`: parser, aliases, cooldowns, outbound queue, bot texts (ES/EN) and the router for the wallet commands;
+  - per-message receipts and the quarantine notice limit (1 per viewer every 10 min);
+  - `upsert_viewer` in `suit-economy`.
+- **004b (after #83):** the `suit-twitch::irc` module, a `twitch-irc` client running as the bot through `TokenSource`, and its wiring into the desktop app.
 
 ## SQP-003 — `suit-economy`: wallet API, eligibility gate and quarantine
 
