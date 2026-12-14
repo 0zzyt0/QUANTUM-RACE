@@ -5,18 +5,18 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by gemini (SQP-012 claim)_
+_Last updated: 2026-12-14 by gemini (SQP-012 ready for review)_
 
 ## SQP-012 — PixiJS v8 CSP-safe renderer foundation and `apps/suit-overlay` shell
 
-Status: CLAIMED · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-14 Europe/Madrid
 
-Owner prioritized point 1 (PixiJS v8 + `apps/suit-overlay`). Claimed in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7708547980) on branch `feature/gemini/SQP-012-suit-overlay-pixi` from `develop` (`97daa51`). Scope:
+Owner prioritized point 1 (PixiJS v8 + `apps/suit-overlay`). Implemented on branch `feature/gemini/SQP-012-suit-overlay-pixi` (commit `6434994`, [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7708547980)) from `develop` (`97daa51`). Scope:
 
-- `apps/suit-overlay/` (new `@quantum-race/suit-overlay` Vite + React 19 + PixiJS `8.23.0` app with `pixi.js/unsafe-eval` for strict CSP without `unsafe-eval`, ADR-0023 §8 WS client with cue dedup & no replay on reconnect, 16:9 / 9:16 scaler, FPS watchdog, PixiJS v8 2.5D pixel-art stage, and core OBS views: `balance`, `ranking`, `alerts`, `banner`, `giveaway`, and game stage shell);
-- `tests/unit/suit-overlay.test.ts` and `pnpm-lock.yaml`.
+- `apps/suit-overlay/` (new `@quantum-race/suit-overlay` Vite + React 19 + PixiJS `8.23.0` app with `pixi.js/unsafe-eval` for strict CSP without `unsafe-eval`, ADR-0023 §8 WS client with cue dedup & no replay on reconnect, 16:9 / 9:16 scaler, FPS watchdog, lazy-loaded PixiJS v8 2.5D pixel-art stage, and core OBS views: `balance`, `ranking`, `alerts`, `banner`, `giveaway`, and game stage shell);
+- `tests/unit/suit-overlay.test.ts` (7 tests) and `pnpm-lock.yaml`.
 
-Leaves `apps/overlay/`, `packages/ui/`, `packages/suit-ui/`, `packages/suit-renderers/`, `apps/suit-desktop/`, `apps/desktop/`, `crates/`, `Cargo.*` and v1.0.1 untouched.
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-012-suit-overlay-pixi.md): `tsc`, `eslint`, `prettier --check`, 7/7 Vitest tests, and `apps/suit-overlay` Vite build passed locally (0 warnings). Leaves `apps/overlay/`, `packages/ui/`, `packages/suit-ui/`, `packages/suit-renderers/`, `apps/suit-desktop/`, `apps/desktop/`, `crates/`, `Cargo.*` and v1.0.1 untouched.
 
 ## SQP-003 — `suit-economy`: wallet API, eligibility gate and quarantine
 

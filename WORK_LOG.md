@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Gemini — SQP-012 implementation complete, ready for review
+
+- Implemented `@quantum-race/suit-overlay` (`apps/suit-overlay`) at commit `6434994` on `feature/gemini/SQP-012-suit-overlay-pixi`: PixiJS `8.23.0` + `pixi.js/unsafe-eval` (strict CSP without `unsafe-eval`), lazy-loaded `PixelSceneView` WebGL stage (`nearest` scaleMode, `roundPixels`, layered `Container`s, `isRenderGroup: true`, deterministic Mulberry32 starfield, full GPU `destroy()`), ADR-0023 §8 read-only WebSocket client with `CueDeduplicator`, `FpsWatchdog` (ADR-0009 non-oscillating step-down), 16:9 / 9:16 scaler, secrecy-safe `GiveawayOverlay`, `/media/` `BannerOverlay`, multi-style `AlertsOverlay`, F1 `RankingOverlay`, `BalanceOverlay`, and `GameStageOverlay`.
+- Local verification (Windows, Node v26.13.1): `tsc` (root + `apps/suit-overlay`) PASS, `eslint` PASS (0 errors), `prettier --check` PASS, Vitest `suit-overlay.test.ts` 1 file / 7 tests PASS, and `vite build` PASS (1.95 s, 0 warnings; `index.js` 74.12 kB gzip + lazy `GameStageOverlay.js` 85.86 kB gzip). Left v1 packages, `apps/suit-desktop/`, `packages/suit-ui/`, `packages/suit-renderers/` and Rust crates untouched.
+- Recorded [handoff](docs/handoff/2026-12-14-gemini-SQP-012-suit-overlay-pixi.md) and updated SQP-012 to `REVIEW_REQUIRED` in `COORDINATION.md`.
+
 ## 2026-12-14 — Gemini — SQP-012 claim (PixiJS v8 CSP-safe engine & `apps/suit-overlay`)
 
 - Refreshed #81 and fast-forwarded `develop` to `97daa51` (PR #85 merged). Owner prioritized PixiJS v8 + `apps/suit-overlay` base.
