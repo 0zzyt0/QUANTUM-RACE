@@ -327,3 +327,70 @@ async fn overlapping_snapshot_does_not_clear_newer_live_memberships() {
         ("tier3".into(), true)
     );
 }
+
+#[tokio::test]
+async fn busy_writer_retries_the_same_event_and_reports_exhaustion_without_effects() {
+    use std::{sync::Arc, time::Duration};
+    use tokio::sync::Notify;
+    let (_dir, pool) = database(Production).await;
+    let released = Arc::new(Notify::new());
+    let signal = released.clone();
+    // Force immediate SQLITE_BUSY on a second real connection. Wait for
+    // the failed checkout to return before releasing the competing writer.
+    let reader = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .after_release(move |_, _| {
+            signal.notify_one();
+            Box::pin(async { Ok(true) })
+        })
+        .connect_with(
+            (*pool.connect_options())
+                .clone()
+                .busy_timeout(Duration::ZERO),
+        )
+        .await
+        .unwrap();
+    let mut policy = Policy::default();
+    let mut event = read(&notice(0, "s")).unwrap();
+    let writer = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    let release = async {
+        released.notified().await;
+        writer.rollback().await.unwrap();
+    };
+    let (result, ()) = tokio::time::timeout(Duration::from_secs(5), async {
+        tokio::join!(
+            process(&reader, "456", Production, &event, &mut policy),
+            release
+        )
+    })
+    .await
+    .unwrap();
+    result.unwrap();
+    assert_eq!(policy.commits, [Outcome::Applied]);
+
+    let writer = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    event.event_id = "second".into();
+    let err = process(&reader, "456", Production, &event, &mut policy)
+        .await
+        .unwrap_err();
+    assert_eq!(err.details, Some(json!({"storage":"busy"})));
+    assert_eq!(err.message, "Twitch storage operation failed");
+    writer.rollback().await.unwrap();
+    assert_eq!(policy.commits, [Outcome::Applied]);
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM twitch_event_receipts")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        1
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT updated_at FROM application_settings WHERE key='test_effect'"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        1
+    );
+}

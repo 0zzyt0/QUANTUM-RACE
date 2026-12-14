@@ -1,9 +1,9 @@
 //! https://dev.twitch.tv/docs/eventsub/handling-websocket-events
-use super::{Effects, process, protocol::*};
+use super::{Effects, begin_event, process, protocol::*};
 use crate::{
     auth::{TokenSource, TwitchAuth},
     helix::{Helix, valid_id},
-    membership::{begin, invalid, storage},
+    membership::{invalid, storage},
 };
 use futures_util::{SinkExt, StreamExt, future::try_join_all};
 use serde_json::Value;
@@ -222,7 +222,7 @@ async fn supervise(
         let setup = async {
             h.verified_channel(channel).await?;
             // Check the database before creating any live subscriptions.
-            begin(pool, channel, h.environment())
+            begin_event(pool, channel, h.environment())
                 .await?
                 .rollback()
                 .await

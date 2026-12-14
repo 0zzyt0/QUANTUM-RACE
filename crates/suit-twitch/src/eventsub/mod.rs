@@ -133,6 +133,30 @@ pub trait Effects: Send {
     fn committed(&mut self, event: &Ingress<Event>, outcome: Outcome);
 }
 
+// Retry only before any policy invocation. The standard connection already
+// waits up to five seconds on BUSY. Never repeat a full native timeout or
+// replay a hook on a failed or ambiguous commit.
+async fn begin_event(
+    pool: &SqlitePool,
+    channel: &str,
+    environment: suit_core::DataEnvironment,
+) -> Result<sqlx::Transaction<'static, sqlx::Sqlite>> {
+    use tokio::time::{Duration, Instant, sleep};
+    let started = Instant::now();
+    for delay in [50, 150, 300] {
+        match begin(pool, channel, environment).await {
+            Err(e)
+                if e.details.as_ref().is_some_and(|d| d["storage"] == "busy")
+                    && started.elapsed() < Duration::from_secs(1) =>
+            {
+                sleep(Duration::from_millis(delay)).await
+            }
+            result => return result,
+        }
+    }
+    begin(pool, channel, environment).await
+}
+
 async fn process(
     pool: &SqlitePool,
     channel: &str,
@@ -140,7 +164,7 @@ async fn process(
     event: &Ingress<Event>,
     effects: &mut impl Effects,
 ) -> Result<()> {
-    let mut tx = begin(pool, channel, environment).await?;
+    let mut tx = begin_event(pool, channel, environment).await?;
     let previous: Option<(String, Option<String>, Millis)> = sqlx::query_as(
         "SELECT event_type,twitch_user_id,sent_at FROM twitch_event_receipts WHERE message_id=?",
     )

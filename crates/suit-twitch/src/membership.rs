@@ -62,8 +62,19 @@ pub(crate) fn timestamp(s: &str) -> Result<Millis> {
     i64::try_from(t / 1_000_000).map_err(|_| invalid())
 }
 
-pub(crate) fn storage(_: sqlx::Error) -> Error {
-    Error::internal("Twitch storage operation failed")
+pub(crate) fn storage(error: sqlx::Error) -> Error {
+    let safe = Error::internal("Twitch storage operation failed");
+    // SQLite extended result codes retain the primary code in the low byte.
+    // Never return database messages, paths or query text to the host.
+    let primary = error
+        .as_database_error()
+        .and_then(|db| db.code())
+        .and_then(|code| code.parse::<u32>().ok())
+        .map(|code| code & 0xff);
+    match primary {
+        Some(5 | 6) => safe.with_details(serde_json::json!({"storage":"busy"})),
+        _ => safe,
+    }
 }
 
 /// Acquire the write lock before reading any dedup or ordering state.

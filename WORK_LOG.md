@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — ChatGPT — SQP-007 SQLite contention
+
+[Claude’s review follow-up](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7713694433) covers SQLite BUSY and LOCKED codes, including extended ones. EventSub retries short write-lock conflicts before any callback. Longer contention returns a redacted storage reason. The real two-connection test verified one effect and one receipt after a transient lock and no extra effects on exhaustion. Final five-crate tests passed 121 cases, 66 in Twitch, with the separate fixture covered above. Format and both Clippy targets passed.
+
 ## 2026-12-14 — ChatGPT — SQP-006c explicit bot replacement
 
 [Switch work](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7713624576) adds TwitchAuth::begin_bot_switch to #92. A verified replacement for a disconnected bot must match the configured login and differ from both pinned identities. Rejection, cancellation and a failed test vault write preserve the old binding. The session stops serving credentials on ambiguous persistence. Ordinary pairing, refresh and disconnect keep the existing identity checks. Desktop and UI remain separate.
