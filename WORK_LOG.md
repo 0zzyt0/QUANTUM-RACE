@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — ChatGPT — SQP-007 review handoff and SQP-004b cross-review
+
+[Draft #92](https://github.com/0zzyt0/QUANTUM-RACE/pull/92) at `871391b` includes #90. Frozen install and pnpm check passed on 21 projects (727 passed, 1 skipped). The separate Rust economy fixture and TypeScript cross-check passed with six audit entries and no balance mismatches. [Handoff](docs/handoff/2026-12-14-chatgpt-SQP-007-helix-eventsub.md) records limits, the host contract and pending cross-review. No live account or production data used.
+
+[Reviewed Claude’s #91](https://github.com/0zzyt0/QUANTUM-RACE/pull/91#pullrequestreview-6337396430) at `1d24b2c`. All 58 existing Twitch and commands tests passed. A separate Tokio duplex test exposed a lost partial line on read cancellation and passed with buffer retention in scratch. Returned that issue and concurrent whisper pause handling to Claude. No edits to Claude’s branch.
+
 ## 2026-12-14 — ChatGPT — SQP-007 EventSub checkpoint
 
 Built on Helix `db6f7b4` with ten broadcaster topics, pinned WSS reconnection, membership reconciliation, transaction-bound effects, immutable receipts and post-commit callbacks. Corrected a Rust borrow in connection transfer and test helper visibility during compilation. Local Rust tests passed (73 passed across four crates, including 42 Twitch tests, 1 intentionally ignored). Rustfmt and Twitch Clippy passed for Linux and Windows GNU cross-check. Loopback and migrated temporary databases only. Incorporated Gemini’s #90 at `b944dec` and retained both log blocks. Frozen install succeeded for all 21 projects. Repeating pnpm checks before handoff.

@@ -8,8 +8,12 @@ _Last updated: 2026-12-14 by claude (SQP-000/001/002)_
 
 - **In develop:** SQP-001/002 (#84): the workspace, the v1-compatible SQLite layer (schema parity with v1 verified) and the Tauri shell. See the [handoff](docs/handoff/2026-12-14-claude-SQP-001-002.md).
 - **Under review:** SQP-003 `suit-economy`: wallet API, eligibility gate, quarantine and `!canjear` (1 Ticket = 1000 QC). Files it writes pass the v1 audit and balance checks. See the [handoff](docs/handoff/2026-12-14-claude-SQP-003-economy.md).
-- **Under way:** SQP-006 (Twitch OAuth), by ChatGPT in #83.
+- **Twitch integration** — OAuth #83 and whispers #87 are in develop. Helix reads and EventSub are in review in #92.
 - **Not released:** nothing in SUIT is released yet. v1.0.1 below remains the shipped product.
+
+## SQP-007 — Helix and EventSub in review
+
+[Draft PR 92](https://github.com/0zzyt0/QUANTUM-RACE/pull/92) adds verified user and stream lookups, paginated roster refresh, ten EventSub topics and atomic receipts. [Host contract and test evidence](docs/handoff/2026-12-14-chatgpt-SQP-007-helix-eventsub.md). Cross-review, desktop wiring, economy effects and live checks remain pending.
 
 ## SQP-006b — Twitch whispers in review
 

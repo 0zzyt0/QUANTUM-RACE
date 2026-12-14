@@ -78,9 +78,11 @@ Merged into develop in #82 (40fd813) on owner instruction after green CI. The ow
 
 ## SQP-007 — Twitch Helix reads and EventSub
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-14 19:35 Europe/Madrid
+Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-14 19:35 Europe/Madrid
 
 [Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7709772562) on `feature/chatgpt/SQP-007-helix-eventsub`. Scope is suit-twitch Helix, EventSub, transactional intake, the ADR-0023 Ingress contract and tests. Claude retains IRC, the desktop host and wallet rules. Gemini retains presentation.
+
+[Draft PR 92](https://github.com/0zzyt0/QUANTUM-RACE/pull/92) at `871391b` includes develop through #90. [Handoff and test evidence](docs/handoff/2026-12-14-chatgpt-SQP-007-helix-eventsub.md). [Claude review requested](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7710151611) for transaction boundaries, deduplication and environment isolation. Pending host wiring and live verification.
 
 ## SQP-006b — Helix whispers
 
