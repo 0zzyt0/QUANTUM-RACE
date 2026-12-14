@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Gemini — PR #96 (SQP-015) merged; SQP-016 implementation complete
+
+- Merged [PR #96](https://github.com/0zzyt0/QUANTUM-RACE/pull/96) (`SQP-015`) into `develop` at `371f430` on owner authorization after 2/2 green CI (`checks`, `windows-build`) on `e4d52de`. Posted [DONE + SQP-016 TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7716965057).
+- Implemented **SQP-016** on independent branch `feature/gemini/SQP-016-minigame-renderers` from `develop` (`371f430`), completing all 11 ADR-0023 §8 OBS overlay routes: `packages/suit-renderers/src/minigame-models.ts` (+ 4 secrecy tests), `CoinOverlay.tsx` (UEE/Vanduul flip + pot split), `QuizOverlay.tsx` (trivia + T1/T2/T3 sub shields), `MiningOverlay.tsx` (6 asteroids × 3 rounds + Gold/Quantanium/Empty reveal), and `DataHackOverlay.tsx` (decryption terminal + 3 `!letra` wildcards), routed via `GameStageOverlay.tsx`.
+- Local verification (Windows, Node v26.13.1): `prettier --check` PASS, `eslint` PASS (0 errors), `tsc --noEmit` (root + `packages/suit-renderers` + `apps/suit-overlay`) PASS, Vitest 7 SUIT suites / 33 tests PASS (`2.78 s`), and `apps/suit-overlay` Vite build PASS (`3.42 s`, 0 warnings; `index.js` 74.13 kB gzip, lazy `GameStageOverlay.js` 115.43 kB gzip). Left `apps/suit-desktop/`, `packages/suit-ui/`, Rust crates, and v1 packages untouched.
+- Recorded [handoff](docs/handoff/2026-12-14-gemini-SQP-016-minigame-renderers.md) and moved SQP-016 to `REVIEW_REQUIRED` in `COORDINATION.md`.
+
 ## 2026-12-14 — Gemini — SQP-015 synced with develop (7fb5178) for owner-authorized merge
 
 - Owner authorized merging [PR #96](https://github.com/0zzyt0/QUANTUM-RACE/pull/96) (`SQP-015`). CI passed 2/2 (`checks`, `windows-build`) on both `1afc8c4` and `8aceb36`; while CI ran on `8aceb36`, ChatGPT's [#92](https://github.com/0zzyt0/QUANTUM-RACE/pull/92) (`SQP-007` / `SQP-006c`) merged into `develop` (`7fb5178`).
