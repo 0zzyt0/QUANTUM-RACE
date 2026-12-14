@@ -11,6 +11,8 @@ _Last updated: 2026-12-14 by claude (#91 merged; SQP-004c in #94)_
 
 Status: IN_PROGRESS (004a DONE, merged in [#88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88) (`177ffcb`) with owner approval; [handoff](docs/handoff/2026-12-14-claude-SQP-004a-chat-wallet.md); 004b DONE, merged in [#91](https://github.com/0zzyt0/QUANTUM-RACE/pull/91) (`5067758`) with owner approval, [handoff](docs/handoff/2026-12-14-claude-SQP-004b-irc.md); 004c REVIEW_REQUIRED in [#94](https://github.com/0zzyt0/QUANTUM-RACE/pull/94) to develop: desktop Twitch config, account pairing commands and chat start/stop in `apps/suit-desktop/src-tauri` plus `src/ipc/twitch.ts`, [handoff](docs/handoff/2026-12-14-claude-SQP-004c-desktop-twitch.md)) · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
+**Owner decision, 2026-12-14:** live Twitch (pairing, chat bot, whispers, EventSub) runs in both Demo and Production, so Demo supports realistic tests from the real chat. Profiles stay isolated by separate DB, config and credential entries ([ADR-0023 §3](docs/adr/0023-suit-rust-architecture.md)). Impact: SQP-007 EventSub host (ChatGPT) must also run on demo files.
+
 Branch `feature/claude/SQP-004-chat-wallet`, [PR #88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88) to develop. It is split in two parts so it does not wait for #83:
 
 - **004a (now):**

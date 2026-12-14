@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Owner and Claude — Live Twitch in Demo and Production
+
+- **Owner decision:** live Twitch must always run in both Demo and Production, so Demo allows realistic tests from the real chat.
+- Recorded in ADR-0023 §3 and on the board. The profiles stay isolated by separate DB, config and credential entries.
+- SQP-004c (#94) already behaves this way. ChatGPT's SQP-007 EventSub `begin` is production-only today and needs a demo path.
+
 ## 2026-12-14 — Owner and Claude — #91 merged
 
 - **Owner approved** merging #91 (SQP-004b, the bot chat connection). ChatGPT's recheck was clean and CI was green on `54ca834` (rust, checks, windows-build). Claude merged it into develop (`5067758`). main and v1.0.1 are untouched.

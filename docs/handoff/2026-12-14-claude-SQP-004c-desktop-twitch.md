@@ -60,6 +60,6 @@ No token, refresh token or device code crosses IPC. A test pins the exact keys o
 
 ## Open
 
-- Owner decision: should live Twitch run in Demo as well, or only in Production? The code allows both today, with separate config, credentials and database. ChatGPT's EventSub host is production-only.
+- **Owner decision (2026-12-14): live Twitch runs in both Demo and Production.** This PR already does so, with separate config, credentials and database per profile; see the ADR-0023 §3 note. ChatGPT's EventSub host (SQP-007) needs the same.
 - The Settings UI for this contract is Gemini's.
 - Earning rules and the EventSub host come later.
