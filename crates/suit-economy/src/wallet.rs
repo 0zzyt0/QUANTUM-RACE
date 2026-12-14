@@ -350,9 +350,10 @@ async fn split_replay(
     total: i64,
     source: &str,
     actor: &str,
+    reason: Option<&str>,
 ) -> Result<bool> {
-    let rows: Vec<(String, i64, i64, String, String)> = sqlx::query_as(
-        "SELECT event_id, user_id, amount, source, actor FROM quantum_transactions WHERE event_id IN (?, ?)",
+    let rows: Vec<(String, i64, i64, String, String, Option<String>)> = sqlx::query_as(
+        "SELECT event_id, user_id, amount, source, actor, reason FROM quantum_transactions WHERE event_id IN (?, ?)",
     )
     .bind(keys[0])
     .bind(keys[1])
@@ -363,10 +364,9 @@ async fn split_replay(
         return Ok(false);
     }
     let amounts: Vec<i64> = rows.iter().map(|r| r.2).collect();
-    let consistent = rows
-        .iter()
-        .all(|(_, u, a, s, ac)| *u == user && *a < 0 && s == source && ac == actor)
-        && exact_sum(&amounts, "debit replay")? == -total;
+    let consistent = rows.iter().all(|(_, u, a, s, ac, r)| {
+        *u == user && *a < 0 && s == source && ac == actor && r.as_deref() == reason
+    }) && exact_sum(&amounts, "debit replay")? == -total;
     if consistent {
         Ok(true)
     } else {
@@ -402,7 +402,19 @@ async fn debit_qc_in(
     };
     let g_key = format!("{}:g", op.event_id);
     let l_key = format!("{}:l", op.event_id);
-    if split_replay(conn, [&g_key, &l_key], user, amount, op.source, op.actor).await? {
+    // The legs store the normalized reason for adjustments, as `spend_qc` writes them.
+    let stored_reason = reason.as_deref().or(op.reason);
+    if split_replay(
+        conn,
+        [&g_key, &l_key],
+        user,
+        amount,
+        op.source,
+        op.actor,
+        stored_reason,
+    )
+    .await?
+    {
         return Ok(Applied::Duplicate);
     }
     if !op.is_admin() {

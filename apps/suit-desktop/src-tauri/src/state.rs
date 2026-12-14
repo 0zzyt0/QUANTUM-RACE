@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use suit_core::{DataEnvironment, Error};
 use suit_db::{Database, OpenOptions, open_database};
 use tauri::Manager;
-use tokio::sync::{OnceCell, RwLock};
+use tokio::sync::{Mutex, OnceCell, RwLock};
 
 /// Process-wide state: the open database, or why it could not be opened.
 pub struct AppState {
@@ -11,6 +11,8 @@ pub struct AppState {
     pub environment: DataEnvironment,
     db: OnceCell<Database>,
     open_error: RwLock<Option<Error>>,
+    /// Serializes open attempts: two must never touch the file at once.
+    opening: Mutex<()>,
 }
 
 impl AppState {
@@ -20,6 +22,7 @@ impl AppState {
             environment,
             db: OnceCell::new(),
             open_error: RwLock::new(None),
+            opening: Mutex::new(()),
         }
     }
 
@@ -32,6 +35,10 @@ impl AppState {
     }
 
     pub async fn open(&self) {
+        let _guard = self.opening.lock().await;
+        if self.db.get().is_some() {
+            return;
+        }
         match open_database(OpenOptions::new(self.db_path(), self.environment)).await {
             Ok(db) => {
                 tracing::info!(applied = ?db.applied_migrations, "database ready");
@@ -52,6 +59,16 @@ impl AppState {
 
     pub fn database(&self) -> Option<&Database> {
         self.db.get()
+    }
+
+    /// After a failed open: clear the error so the status reads `opening`
+    /// again. Returns false if the database is already open.
+    pub async fn reset_for_retry(&self) -> bool {
+        if self.db.get().is_some() {
+            return false;
+        }
+        *self.open_error.write().await = None;
+        true
     }
 
     pub async fn open_error(&self) -> Option<Error> {
@@ -83,5 +100,40 @@ pub fn environment_from_env() -> DataEnvironment {
     match std::env::var("SUIT_ENV").as_deref() {
         Ok("production") => DataEnvironment::Production,
         _ => DataEnvironment::Demo,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn retry_reopens_after_the_cause_is_fixed() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = AppState::new(dir.path().to_path_buf(), DataEnvironment::Production);
+        // A demo file in the production slot: refused.
+        let demo = open_database(OpenOptions::new(state.db_path(), DataEnvironment::Demo))
+            .await
+            .unwrap();
+        demo.pool.close().await;
+        state.open().await;
+        assert!(state.database().is_none());
+        assert!(state.open_error().await.is_some());
+
+        // Still broken: a retry fails again and keeps the error.
+        assert!(state.reset_for_retry().await);
+        state.open().await;
+        assert!(state.open_error().await.is_some());
+
+        // The streamer moves the wrong file away, then retries.
+        std::fs::rename(state.db_path(), dir.path().join("moved.sqlite")).unwrap();
+        for ext in ["-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{ext}", state.db_path().display()));
+        }
+        assert!(state.reset_for_retry().await);
+        assert!(state.open_error().await.is_none(), "status reads `opening`");
+        state.open().await;
+        assert!(state.database().is_some());
+        assert!(!state.reset_for_retry().await, "nothing to retry once open");
     }
 }

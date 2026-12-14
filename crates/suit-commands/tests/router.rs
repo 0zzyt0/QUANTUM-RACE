@@ -1,0 +1,300 @@
+//! SQP-004a acceptance tests: chat wallet commands against a real database.
+
+use sqlx::SqlitePool;
+use suit_commands::{ChatMessage, Delivery, Lang, Response, Router};
+use suit_core::DataEnvironment;
+use suit_db::{OpenOptions, open_database};
+use suit_economy::{Op, balances, credit_qc, set_quarantine};
+
+const T0: i64 = 1_765_700_000_000;
+
+struct Env {
+    _dir: tempfile::TempDir,
+    pool: SqlitePool,
+    router: Router,
+    seq: u32,
+}
+
+async fn env(environment: DataEnvironment) -> Env {
+    let dir = tempfile::tempdir().unwrap();
+    let mut o = OpenOptions::new(dir.path().join("suit.sqlite"), environment);
+    o.now = Some(T0);
+    let db = open_database(o).await.unwrap();
+    Env {
+        _dir: dir,
+        pool: db.pool,
+        router: Router::default(),
+        seq: 0,
+    }
+}
+
+impl Env {
+    fn msg(&mut self, twitch_id: &str, text: &str, at: i64) -> ChatMessage {
+        self.seq += 1;
+        ChatMessage {
+            message_id: format!("m{}", self.seq),
+            twitch_user_id: twitch_id.into(),
+            login: format!("Pilot{twitch_id}"),
+            display_name: format!("Pilot{twitch_id}"),
+            text: text.into(),
+            sent_at: at,
+            received_at: at + 300,
+        }
+    }
+
+    async fn say(&mut self, twitch_id: &str, text: &str, at: i64) -> Option<Response> {
+        let m = self.msg(twitch_id, text, at);
+        self.router.handle(&self.pool, &m).await.unwrap()
+    }
+
+    async fn text(&mut self, twitch_id: &str, text: &str, at: i64) -> Option<String> {
+        self.say(twitch_id, text, at).await.map(|r| r.text)
+    }
+
+    async fn user(&self, twitch_id: &str) -> i64 {
+        sqlx::query_scalar("SELECT id FROM users WHERE twitch_user_id = ?")
+            .bind(twitch_id)
+            .fetch_one(&self.pool)
+            .await
+            .unwrap()
+    }
+
+    /// A follower who has chatted once, holding `qc`.
+    async fn follower(&mut self, twitch_id: &str, qc: i64) -> i64 {
+        self.say(twitch_id, "!cartera", T0 - 60_000).await;
+        let id = self.user(twitch_id).await;
+        sqlx::query("UPDATE users SET is_follower = 1 WHERE id = ?")
+            .bind(id)
+            .execute(&self.pool)
+            .await
+            .unwrap();
+        if qc > 0 {
+            let mut c = self.pool.acquire().await.unwrap();
+            let op = Op {
+                event_id: &format!("seed-{twitch_id}"),
+                actor: "test",
+                source: "presence",
+                reason: None,
+                at: T0 - 60_000,
+            };
+            credit_qc(&mut c, id, qc, op).await.unwrap();
+        }
+        id
+    }
+
+    async fn receipts(&self) -> Vec<(String, String)> {
+        sqlx::query_as("SELECT message_id, outcome FROM twitch_event_receipts ORDER BY rowid")
+            .fetch_all(&self.pool)
+            .await
+            .unwrap()
+    }
+
+    async fn wallet(&self, user: i64) -> (i64, i64) {
+        let mut c = self.pool.acquire().await.unwrap();
+        let w = balances(&mut c, user).await.unwrap();
+        (w.qc, w.tickets)
+    }
+}
+
+#[tokio::test]
+async fn canjear_5_in_chat() {
+    let mut e = env(DataEnvironment::Demo).await;
+    let id = e.follower("101", 17_500).await;
+    let r = e.say("101", "!canjear 5", T0).await.unwrap();
+    assert_eq!(
+        r.text,
+        "@pilot101 has canjeado 5 Tickets por 5000 QC. Ahora tienes 5 Tickets y 12.500 QC."
+    );
+    assert_eq!(
+        r.delivery,
+        Delivery::Chat {
+            reply_to: Some(format!("m{}", e.seq))
+        }
+    );
+    assert_eq!(e.wallet(id).await, (12_500, 5));
+    assert_eq!(
+        e.receipts().await,
+        vec![(format!("chat:m{}", e.seq), "applied".to_owned())]
+    );
+
+    // The same message delivered twice is applied once and answered once.
+    let again = ChatMessage {
+        message_id: format!("m{}", e.seq),
+        ..e.msg("101", "!canjear 5", T0)
+    };
+    assert_eq!(e.router.handle(&e.pool, &again).await.unwrap(), None);
+    assert_eq!(e.wallet(id).await, (12_500, 5));
+
+    assert_eq!(
+        e.text("101", "!cartera", T0 + 1).await.unwrap(),
+        "@pilot101 tienes 12.500 QC y 5 Tickets. 1 Ticket = 1000 QC (!canjear N)."
+    );
+    // `!canjear` with no number buys one; `!reclamar` is an alias.
+    e.say("101", "!reclamar", T0 + 2).await.unwrap();
+    assert_eq!(e.wallet(id).await, (11_500, 6));
+}
+
+#[tokio::test]
+async fn non_followers_have_no_wallet() {
+    let mut e = env(DataEnvironment::Demo).await;
+    let expected = "@pilot202 no eres seguidor del canal: síguelo para tener tu cartera de QC y Tickets. \
+                    Sin seguir solo puedes entrar en los sorteos públicos.";
+    assert_eq!(e.text("202", "!monedero", T0).await.unwrap(), expected);
+    assert_eq!(e.text("202", "!canjear 1", T0).await.unwrap(), expected);
+    assert_eq!(e.receipts().await.len(), 1);
+    assert_eq!(e.receipts().await[0].1, "ignored");
+}
+
+#[tokio::test]
+async fn quarantine_blocks_canjear_with_one_notice_per_10_minutes() {
+    let mut e = env(DataEnvironment::Demo).await;
+    let id = e.follower("303", 9_000).await;
+    {
+        let mut c = e.pool.acquire().await.unwrap();
+        set_quarantine(&mut c, id, true, "q1", "bot account", "owner", T0)
+            .await
+            .unwrap();
+    }
+    let r = e.say("303", "!canjear 2", T0).await.unwrap();
+    assert!(
+        r.text.starts_with("@pilot303 tu cuenta está en cuarentena"),
+        "{}",
+        r.text
+    );
+    assert_eq!(
+        r.delivery,
+        Delivery::Whisper {
+            to_user_id: "303".into(),
+            fallback_reply_to: Some(format!("m{}", e.seq))
+        }
+    );
+    assert_eq!(
+        e.say("303", "!canjear 2", T0 + 60_000).await,
+        None,
+        "rate-limited"
+    );
+    assert!(
+        e.say("303", "!canjear 2", T0 + 10 * 60_000 + 1)
+            .await
+            .is_some()
+    );
+    assert_eq!(e.wallet(id).await, (9_000, 0));
+    assert!(e.receipts().await.iter().all(|(_, o)| o == "ignored"));
+    // !cartera still answers, and says why the balance cannot be used.
+    assert_eq!(
+        e.text("303", "!cartera", T0).await.unwrap(),
+        "@pilot303 tienes 9000 QC y 0 Tickets. Tu cuenta está en cuarentena: no puedes usarlos por ahora."
+    );
+}
+
+#[tokio::test]
+async fn blacklisted_viewers_get_silence() {
+    let mut e = env(DataEnvironment::Demo).await;
+    let id = e.follower("404", 5_000).await;
+    sqlx::query("INSERT INTO application_settings (key, value_json, updated_at) VALUES ('earning_blacklist_v1', ?, ?)")
+        .bind(r#"[{"login":"pilot404","twitchUserId":null,"at":1}]"#)
+        .bind(T0)
+        .execute(&e.pool)
+        .await
+        .unwrap();
+    assert_eq!(e.say("404", "!cartera", T0 + 20_000).await, None);
+    assert_eq!(e.say("404", "!canjear 1", T0).await, None);
+    assert_eq!(e.wallet(id).await, (5_000, 0));
+}
+
+#[tokio::test]
+async fn refusals_explain_themselves_and_spend_nothing() {
+    let mut e = env(DataEnvironment::Demo).await;
+    let id = e.follower("505", 2_500).await;
+    assert_eq!(
+        e.text("505", "!canjear 3", T0).await.unwrap(),
+        "@pilot505 no tienes QC suficientes: 3 Tickets cuestan 3000 QC y tienes 2500 QC."
+    );
+    for bad in ["!canjear 0", "!canjear 101", "!canjear -1", "!canjear dos"] {
+        assert_eq!(
+            e.text("505", bad, T0).await.unwrap(),
+            "@pilot505 indica una cantidad del 1 al 100, por ejemplo !canjear 5.",
+            "{bad}"
+        );
+    }
+    assert_eq!(e.wallet(id).await, (2_500, 0));
+    assert_eq!(e.receipts().await.len(), 5);
+
+    // Ticket earnings switched off by the streamer: paused, nothing spent.
+    sqlx::query("INSERT INTO application_settings (key, value_json, updated_at) VALUES ('earning_controls', ?, ?)")
+        .bind(r#"{"qp":true,"tickets":false}"#)
+        .bind(T0)
+        .execute(&e.pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        e.text("505", "!canjear 1", T0).await.unwrap(),
+        "@pilot505 los canjes de Tickets están pausados ahora mismo."
+    );
+    assert_eq!(e.receipts().await.last().unwrap().1, "paused");
+    assert_eq!(e.wallet(id).await, (2_500, 0));
+}
+
+#[tokio::test]
+async fn late_or_malformed_messages_change_nothing() {
+    let mut e = env(DataEnvironment::Demo).await;
+    let id = e.follower("606", 5_000).await;
+    let mut late = e.msg("606", "!canjear 1", T0);
+    late.received_at = T0 + 30_001;
+    assert_eq!(e.router.handle(&e.pool, &late).await.unwrap(), None);
+    assert_eq!(
+        e.receipts().await,
+        vec![(format!("chat:{}", late.message_id), "ignored".to_owned())]
+    );
+    assert_eq!(e.wallet(id).await, (5_000, 0));
+
+    let users_before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users")
+        .fetch_one(&e.pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        e.say("abc", "!cartera", T0).await,
+        None,
+        "non-numeric Twitch id"
+    );
+    assert_eq!(
+        e.say("707", "hola !cartera", T0).await,
+        None,
+        "not a command"
+    );
+    let users_after: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users")
+        .fetch_one(&e.pool)
+        .await
+        .unwrap();
+    assert_eq!(users_before, users_after);
+}
+
+#[tokio::test]
+async fn cartera_has_a_cooldown_and_english_works() {
+    let mut e = env(DataEnvironment::Demo).await;
+    e.follower("808", 10_000).await;
+    e.router.lang = Lang::En;
+    // The follower() helper already used !cartera at T0 - 60 s.
+    assert_eq!(
+        e.text("808", "!cartera", T0).await.unwrap(),
+        "@pilot808 you have 10,000 QC and 0 Tickets. 1 Ticket = 1,000 QC (!canjear N)."
+    );
+    assert_eq!(e.say("808", "!cartera", T0 + 5_000).await, None);
+    assert!(e.say("808", "!cartera", T0 + 10_000).await.is_some());
+}
+
+#[tokio::test]
+async fn production_before_wallet_activation() {
+    let mut e = env(DataEnvironment::Production).await;
+    e.follower("909", 0).await;
+    sqlx::query("INSERT INTO application_settings (key, value_json, updated_at) VALUES ('earning_controls', ?, ?)")
+        .bind(r#"{"qp":true,"tickets":true}"#)
+        .bind(T0 - 120_000)
+        .execute(&e.pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        e.text("909", "!canjear 1", T0).await.unwrap(),
+        "@pilot909 la cartera de Tickets todavía no está activada."
+    );
+}
