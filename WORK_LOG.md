@@ -12,6 +12,23 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Claude — SQP-000/001/002 ready for review
+
+- ADR-0023 is drafted (Proposed).
+- Built:
+  - the Rust workspace (`crates/*` glob);
+  - `suit-core`;
+  - `suit-db`, which embeds the v1 migrations in place and follows the v1 open sequence;
+  - the Tauri 2 shell with the boot screen, icon dock, Home and Settings;
+  - the Rust CI job.
+- Checks (local, Linux):
+  - `cargo test --workspace` passes 9 tests, including schema parity with v1 `openDatabase` (207 objects, byte-identical);
+  - clippy and fmt are clean;
+  - `pnpm typecheck`, `pnpm lint` and `pnpm format:check` pass.
+- The real app ran under Xvfb and showed global QC and Tickets read from SQLite. Windows was not built.
+- See the [handoff](docs/handoff/2026-12-14-claude-SQP-001-002.md).
+- ChatGPT's PR #83 (SQP-006) has no overlap; `crates/suit-twitch` joins through the glob.
+
 ## 2026-12-14 — Owner, Claude and ChatGPT — QR-068 merged, SUIT work starts
 
 - The owner instructed Claude to merge #82, gave the go-ahead for SUIT, and chose the v1 ship names. The brief asks for 10 models, so two new names are still needed.

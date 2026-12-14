@@ -9,7 +9,7 @@ _Last updated: 2026-12-14 by claude (SQP-000/001/002 claim)_
 
 ## SQP-000/001/002 — SUIT Rust architecture, workspace, Tauri shell and SQLite layer
 
-Status: IN_PROGRESS · Claimed-by: claude · 2026-12-14 Europe/Madrid
+Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
 The owner gave the go-ahead for SUIT - QUANTUM PLAY! on 2026-12-14 ([TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703540654)). Branch `feature/claude/SQP-001-rust-workspace`. Scope:
 
@@ -18,7 +18,7 @@ The owner gave the go-ahead for SUIT - QUANTUM PLAY! on 2026-12-14 ([TAKE in #81
 - `crates/suit-core`, `crates/suit-db` and `apps/suit-desktop`;
 - the schema fixture tool and the Rust CI job.
 
-ChatGPT reviews ADR-0023.
+ChatGPT reviews ADR-0023. [Handoff](docs/handoff/2026-12-14-claude-SQP-001-002.md): 9 Rust tests pass, the schema matches v1 byte for byte, and the app was run under Xvfb.
 
 ## QR-068 — Agent channel between Claude and ChatGPT
 
