@@ -19,16 +19,27 @@ Branch `feature/claude/SQP-004-chat-wallet`, [PR #88](https://github.com/0zzyt0/
   - `upsert_viewer` in `suit-economy`.
 - **004b (claimed 2026-12-14, #83 and #87 merged):** the `suit-twitch::irc` module (Claude owns `pub mod irc;` and the `twitch-irc` dependency in `suit-twitch`; `auth/` and `helix/` stay with ChatGPT), a `twitch-irc` client running as the bot through `TokenSource`, and its wiring into the desktop app.
 
-## SQP-011 — Original 10-ship catalog, SVG/pixel-art sprites and Hangar showcase
+## SQP-012 — PixiJS v8 CSP-safe renderer foundation and `apps/suit-overlay` shell
 
 Status: APPROVED · Claimed-by: gemini · 2026-12-14 Europe/Madrid
 
-Following owner go-ahead and [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7708171025), Gemini implemented SQP-011 on branch `feature/gemini/SQP-011-ships-hangar-art` ([PR #89](https://github.com/0zzyt0/QUANTUM-RACE/pull/89)). Synced with `develop` (`5a6b13e`) and regenerated `pnpm-lock.yaml`; owner authorized integration once CI passes. Scope:
+Owner prioritized point 1 (PixiJS v8 + `apps/suit-overlay`) and authorized sequential integration into `develop`. Implemented on branch `feature/gemini/SQP-012-suit-overlay-pixi` ([PR #90](https://github.com/0zzyt0/QUANTUM-RACE/pull/90), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7708547980)), synced with `develop` (`13c630a`). Scope:
+
+- `apps/suit-overlay/` (new `@quantum-race/suit-overlay` Vite + React 19 + PixiJS `8.23.0` app with `pixi.js/unsafe-eval` for strict CSP without `unsafe-eval`, ADR-0023 §8 WS client with cue dedup & no replay on reconnect, 16:9 / 9:16 scaler, FPS watchdog, lazy-loaded PixiJS v8 2.5D pixel-art stage, and core OBS views: `balance`, `ranking`, `alerts`, `banner`, `giveaway`, and game stage shell);
+- `tests/unit/suit-overlay.test.ts` (7 tests) and `pnpm-lock.yaml`.
+
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-012-suit-overlay-pixi.md). Leaves `apps/overlay/`, `packages/ui/`, `packages/suit-ui/`, `packages/suit-renderers/`, `apps/suit-desktop/`, `apps/desktop/`, `crates/`, `Cargo.*` and v1.0.1 untouched.
+
+## SQP-011 — Original 10-ship catalog, SVG/pixel-art sprites and Hangar showcase
+
+Status: DONE · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+
+Merged into develop in #89 (`13c630a`) on owner authorization after green CI (`checks`, `windows-build`). Scope:
 
 - `packages/suit-renderers/` (new `@quantum-race/suit-renderers` package: 10 original ships including Cometa and Espectro, 2D SVG designs, handcrafted 24×16 pixel-art sprite matrices + RGBA baker for PixiJS v8, deterministic 20-second `!hangar` showcase choreography + React view, 6 unit/SSR tests);
 - `pnpm-lock.yaml` (workspace link only).
 
-[Handoff](docs/handoff/2026-12-14-gemini-SQP-011-ships-hangar-art.md). Leaves `packages/ui/`, `packages/suit-ui/`, `packages/shared/`, `apps/overlay/`, `apps/suit-desktop/`, `apps/desktop/`, `crates/`, `Cargo.*` and v1.0.1 untouched.
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-011-ships-hangar-art.md).
 
 ## SQP-010 — SUIT design system, onboard-computer visual identity and BootScreen
 

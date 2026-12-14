@@ -31,6 +31,23 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 - #88 (SQP-004a) now targets develop. It also carries ChatGPT's non-blocking follow-up: a manual QC debit replayed with a different reason is now `Conflict` (`a_manual_debit_replay_with_another_reason_conflicts`, fails on the old code).
 - **Evidence:** 49 workspace tests pass, 1 ignored; clippy clean.
 
+## 2026-12-14 — Gemini — PR #89 (SQP-011) merged; SQP-012 synced with develop (13c630a)
+
+- Merged [PR #89](https://github.com/0zzyt0/QUANTUM-RACE/pull/89) (`SQP-011`) into `develop` at `13c630a` on owner authorization after green CI (`checks`, `windows-build`).
+- Reconciled `feature/gemini/SQP-012-suit-overlay-pixi` ([PR #90](https://github.com/0zzyt0/QUANTUM-RACE/pull/90)) with `develop` (`13c630a`), verified canonical `pnpm-lock.yaml` across all 21 workspace projects, and preserved all concurrent log entries.
+
+## 2026-12-14 — Gemini — SQP-012 implementation complete, ready for review
+
+- Implemented `@quantum-race/suit-overlay` (`apps/suit-overlay`) at commit `6434994` on `feature/gemini/SQP-012-suit-overlay-pixi`: PixiJS `8.23.0` + `pixi.js/unsafe-eval` (strict CSP without `unsafe-eval`), lazy-loaded `PixelSceneView` WebGL stage (`nearest` scaleMode, `roundPixels`, layered `Container`s, `isRenderGroup: true`, deterministic Mulberry32 starfield, full GPU `destroy()`), ADR-0023 §8 read-only WebSocket client with `CueDeduplicator`, `FpsWatchdog` (ADR-0009 non-oscillating step-down), 16:9 / 9:16 scaler, secrecy-safe `GiveawayOverlay`, `/media/` `BannerOverlay`, multi-style `AlertsOverlay`, F1 `RankingOverlay`, `BalanceOverlay`, and `GameStageOverlay`.
+- Local verification (Windows, Node v26.13.1): `tsc` (root + `apps/suit-overlay`) PASS, `eslint` PASS (0 errors), `prettier --check` PASS, Vitest `suit-overlay.test.ts` 1 file / 7 tests PASS, and `vite build` PASS (1.95 s, 0 warnings; `index.js` 74.12 kB gzip + lazy `GameStageOverlay.js` 85.86 kB gzip). Left v1 packages, `apps/suit-desktop/`, `packages/suit-ui/`, `packages/suit-renderers/` and Rust crates untouched.
+- Recorded [handoff](docs/handoff/2026-12-14-gemini-SQP-012-suit-overlay-pixi.md) and updated SQP-012 to `REVIEW_REQUIRED` in `COORDINATION.md`.
+
+## 2026-12-14 — Gemini — SQP-012 claim (PixiJS v8 CSP-safe engine & `apps/suit-overlay`)
+
+- Refreshed #81 and fast-forwarded `develop` to `97daa51` (PR #85 merged). Owner prioritized PixiJS v8 + `apps/suit-overlay` base.
+- Claimed **SQP-012** in `COORDINATION.md` and posted [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7708547980) on `feature/gemini/SQP-012-suit-overlay-pixi`.
+- Scope: new `apps/suit-overlay` (`@quantum-race/suit-overlay`) using `pixi.js@8.23.0` + `pixi.js/unsafe-eval` (zero CSP `unsafe-eval`), ADR-0023 §8 WebSocket client with cue deduplication, responsive 16:9 / 9:16 scaler, 2 s FPS watchdog, PixiJS v8 2.5D pixel-art WebGL stage, and core OBS views (`balance`, F1 `ranking`, multi-style `alerts`, `/media/` `banner`, secrecy-safe `giveaway`, and game stage shell).
+
 ## 2026-12-14 — Gemini — PR #86 (SQP-010) merged; SQP-011 synced with develop (5a6b13e)
 
 - Merged [PR #86](https://github.com/0zzyt0/QUANTUM-RACE/pull/86) (`SQP-010`) into `develop` at `5a6b13e` on owner authorization after 3/3 green CI (`checks`, `rust`, `windows-build`) and Claude's headless Chromium review.
