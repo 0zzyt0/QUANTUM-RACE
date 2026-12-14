@@ -3,6 +3,10 @@
 //! https://dev.twitch.tv/docs/api/reference/whispers#send-whisper
 
 mod limits;
+mod read;
+pub use read::{Stream, SyncSummary};
+#[cfg(test)]
+mod read_tests;
 
 use crate::auth::TokenSource;
 use limits::Limits;
@@ -35,15 +39,18 @@ pub struct Helix<T> {
     client: Client,
     client_id: String,
     limits: Mutex<Limits>,
+    broadcaster_backoff: Mutex<Option<Instant>>,
     #[cfg(test)]
     pub(crate) mock_url: String,
+    #[cfg(test)]
+    pub(crate) mock_base: String,
 }
 
 fn invalid_input() -> Error {
     Error::new(ErrorCode::InvalidArgument, "Invalid Twitch whisper input")
 }
 
-fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     (1..=32).contains(&id.len()) && !id.starts_with('0') && id.bytes().all(|b| b.is_ascii_digit())
 }
 
@@ -66,8 +73,11 @@ impl<T: TokenSource> Helix<T> {
             client,
             client_id: client_id.to_owned(),
             limits: Mutex::new(Limits::default()),
+            broadcaster_backoff: Mutex::new(None),
             #[cfg(test)]
             mock_url: String::new(),
+            #[cfg(test)]
+            mock_base: String::new(),
         })
     }
 

@@ -584,14 +584,24 @@ mod whispers {
     #[tokio::test]
     async fn unauthorized_invalidates_bot_and_does_not_resend() {
         let (helix, auth, s) = client().await;
+        // The actor's initial tick can revalidate immediately after the 401.
+        // Have the one expected response ready before triggering invalidation.
+        reply(&s, "/validate", 200, identity()).await;
         reply(&s, "/helix/whispers", 401, json!({"message":"sensitive"})).await;
         assert_eq!(
             helix.send_whisper("456", "test").await.unwrap(),
             WhisperOutcome::Unauthorized
         );
-        reply(&s, "/validate", 200, identity()).await;
         let _ = auth.bot_token().await.unwrap();
-        assert_eq!(s.received_requests().await.unwrap().len(), 5);
+        let requests = s.received_requests().await.unwrap();
+        assert_eq!(requests.len(), 5);
+        assert_eq!(
+            requests
+                .iter()
+                .filter(|r| r.url.path() == "/helix/whispers")
+                .count(),
+            1
+        );
         auth.shutdown().await.unwrap();
     }
 
@@ -649,5 +659,156 @@ mod whispers {
         );
         assert_eq!(s.received_requests().await.unwrap().len(), 6);
         auth.shutdown().await.unwrap();
+    }
+}
+
+impl TwitchAuth {
+    pub(crate) async fn broadcaster_fixture(environment: DataEnvironment) -> (Self, MockServer) {
+        let (mut auth, s) = fixture().await;
+        auth.accounts[0].pin = Some("456".into());
+        auth.accounts[0].tokens = Some(serde_json::from_value(tokens()).unwrap());
+        reply(&s, "/validate", 200, json!({"client_id":CLIENT,"login":"pilot","user_id":"456","scopes":Role::Broadcaster.scopes(),"expires_in":900})).await;
+        let service = Self::start_in(auth, environment);
+        service.broadcaster_token().await.unwrap();
+        (service, s)
+    }
+}
+
+mod bot_switch {
+    use super::*;
+
+    async fn configured() -> (Session, MockServer) {
+        let (mut old, s) = fixture().await;
+        old.accounts[0].pin = Some("456".into());
+        login(&mut old, &s, identity()).await.unwrap();
+        assert!(matches!(
+            old.begin_bot_switch("bot").await,
+            Err(Error::Busy)
+        ));
+        reply(&s, "/revoke", 200, json!({})).await;
+        old.disconnect(BOT).await.unwrap();
+        let mut auth = Session::load(CLIENT, "pilot", "otherbot", old.vault)
+            .await
+            .unwrap();
+        auth.oauth.base = s.uri();
+        (auth, s)
+    }
+
+    fn replacement() -> Value {
+        let mut v = identity();
+        v["user_id"] = json!("789");
+        v["login"] = json!("otherbot");
+        v
+    }
+
+    async fn begin(auth: &mut Session, s: &MockServer) {
+        reply(s, "/device", 200, grant()).await;
+        auth.begin_bot_switch("otherbot").await.unwrap();
+        reply(s, "/token", 200, tokens()).await;
+    }
+
+    #[tokio::test]
+    async fn only_an_explicit_verified_switch_survives_reopen() {
+        let (mut auth, s) = configured().await;
+        reply(&s, "/revoke", 200, json!({})).await;
+        assert_eq!(
+            login(&mut auth, &s, replacement()).await,
+            Err(Error::Denied)
+        );
+        begin(&mut auth, &s).await;
+        reply(&s, "/validate", 503, json!({})).await;
+        assert!(matches!(poll_now(&mut auth).await, Ok(Poll::Wait(_))));
+        assert_eq!(auth.accounts[1].pin.as_deref(), Some("123"));
+        assert!(auth.accounts[1].tokens.is_none());
+        reply(&s, "/validate", 200, replacement()).await;
+        assert!(matches!(poll_now(&mut auth).await, Ok(Poll::Connected(id)) if id.user_id=="789"));
+        let mut restored = Session::load(CLIENT, "pilot", "otherbot", auth.vault)
+            .await
+            .unwrap();
+        restored.oauth.base = s.uri();
+        assert_eq!(restored.accounts[0].pin.as_deref(), Some("456"));
+        assert_eq!(restored.accounts[1].pin.as_deref(), Some("789"));
+        reply(&s, "/validate", 200, replacement()).await;
+        assert_eq!(
+            restored.access(BOT).await.unwrap().identity.login,
+            "otherbot"
+        );
+    }
+
+    #[tokio::test]
+    async fn rejects_stale_configuration_and_cancels_only_the_requested_attempt() {
+        let (mut fresh, _) = fixture().await;
+        assert!(matches!(
+            fresh.begin_bot_switch("bot").await,
+            Err(Error::InvalidConfiguration)
+        ));
+        let (auth, s) = configured().await;
+        let service = TwitchAuth::start(auth);
+        assert!(service.begin_bot_switch("bot").await.is_err());
+        reply(&s, "/device", 200, grant()).await;
+        let activation = service.begin_bot_switch("otherbot").await.unwrap();
+        assert_eq!(activation.user_code, "SHOW-123");
+        assert!(service.begin(BOT).await.is_err());
+        assert!(service.begin_bot_switch("otherbot").await.is_err());
+        service.cancel(BOT).await.unwrap();
+        assert!(service.poll(BOT).await.is_err());
+        assert!(service.bot_token().await.is_err());
+        service.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn rejected_switch_never_releases_the_pin_or_changes_the_broadcaster() {
+        let (mut auth, s) = configured().await;
+        for (field, wrong) in [
+            ("login", json!("unrelated")),
+            ("user_id", json!("123")),
+            ("user_id", json!("456")),
+            ("client_id", json!("otherclient")),
+            ("scopes", json!(["chat:read"])),
+        ] {
+            let mut v = replacement();
+            v[field] = wrong;
+            begin(&mut auth, &s).await;
+            reply(&s, "/validate", 200, v).await;
+            reply(&s, "/revoke", 200, json!({})).await;
+            assert_eq!(poll_now(&mut auth).await, Err(Error::Denied));
+            assert_eq!(auth.accounts[0].pin.as_deref(), Some("456"));
+            assert_eq!(auth.accounts[1].pin.as_deref(), Some("123"));
+            assert!(auth.accounts[1].tokens.is_none());
+        }
+        begin(&mut auth, &s).await;
+        reply(&s, "/validate", 503, json!({})).await;
+        assert!(matches!(poll_now(&mut auth).await, Ok(Poll::Wait(_))));
+        reply(&s, "/revoke", 200, json!({})).await;
+        auth.cancel(BOT).await;
+        reply(&s, "/device", 200, grant()).await;
+        auth.begin_bot_switch("otherbot").await.unwrap();
+        reply(&s, "/token", 400, json!({"message":"access_denied"})).await;
+        assert_eq!(poll_now(&mut auth).await, Err(Error::Denied));
+        let restored = Session::load(CLIENT, "pilot", "otherbot", auth.vault)
+            .await
+            .unwrap();
+        assert_eq!(restored.accounts[1].pin.as_deref(), Some("123"));
+        assert!(restored.accounts[1].tokens.is_none());
+    }
+
+    #[tokio::test]
+    async fn failed_switch_write_revokes_the_grant_and_requires_reopen() {
+        let (mut auth, s) = configured().await;
+        begin(&mut auth, &s).await;
+        reply(&s, "/validate", 200, replacement()).await;
+        reply(&s, "/revoke", 200, json!({})).await;
+        auth.vault = Vault::Memory {
+            data: auth.vault.load().await.unwrap(),
+            fail: true,
+        };
+        assert_eq!(poll_now(&mut auth).await, Err(Error::Storage));
+        assert!(matches!(auth.access(BOT).await, Err(Error::Storage)));
+        assert_eq!(auth.accounts[1].pin.as_deref(), Some("123"));
+        let restored = Session::load(CLIENT, "pilot", "otherbot", auth.vault)
+            .await
+            .unwrap();
+        assert_eq!(restored.accounts[1].pin.as_deref(), Some("123"));
+        assert!(restored.accounts[1].tokens.is_none());
     }
 }
