@@ -16,6 +16,8 @@ pub enum ErrorCode {
     InsufficientQp,
     OutOfRange,
     InvalidStateTransition,
+    EarningPaused,
+    AuditReasonRequired,
     // SUIT
     NotFollower,
     Quarantined,
