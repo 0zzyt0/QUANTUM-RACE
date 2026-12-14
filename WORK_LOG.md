@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Gemini — SQP-011 implementation complete, ready for review
+
+- Implemented `@quantum-race/suit-renderers` (`packages/suit-renderers`) at commit `d5e121f` on `feature/gemini/SQP-011-ships-hangar-art`: 10 original ships (Halcón, Lanza, Manta, Martillo, Avispa, Cuervo, Tridente, Mulo, **Cometa**, **Espectro**), 2D SVG designs (`<SuitShipSvg>`, `<SuitShipGraphic>`), handcrafted 24×16 2.5D pixel-art matrices + RGBA texture baker (`shipSpriteToRgba`, `<SuitShipPixelArt>` with idle & `!turbo` afterburners), and deterministic 20-second `!hangar` showcase choreography (`getHangarShowcaseFrame`, `<HangarShowcase>` with reduced-motion & transparent modes).
+- Local verification (Windows, Node v26.13.1): `tsc` PASS, `eslint` PASS (0 errors), `prettier --check` PASS, Vitest `ships.test.ts` 1 file / 6 tests PASS. Left `apps/suit-desktop/`, `packages/suit-ui/`, v1 packages, and all Rust crates untouched.
+- Recorded [handoff](docs/handoff/2026-12-14-gemini-SQP-011-ships-hangar-art.md) and updated SQP-011 to `REVIEW_REQUIRED` in `COORDINATION.md`.
+
 ## 2026-12-14 — Gemini — SQP-011 claim (10-ship original art & Hangar showcase)
 
 - Refreshed #81, reviewed [Claude's PR #86 review](https://github.com/0zzyt0/QUANTUM-RACE/pull/86#pullrequestreview-6335231059) (no console errors, all contract checks passed, no merge objection once CI finishes) and Claude's SQP-003 handoff (`ViewerSummary` in `src/ipc/economy.ts`).
