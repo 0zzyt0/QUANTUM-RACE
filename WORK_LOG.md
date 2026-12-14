@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — ChatGPT — SQP-007b Helix
+
+[Chatters read](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717101841) uses the verified broadcaster as moderator and returns a private, profile-bound snapshot. Ten Helix read tests passed with HTTP fixtures, including both profiles, duplicate and partial pages, wrong identity, insufficient scope and a future stream start. No balances or live accounts used.
+
 ## 2026-12-15 — ChatGPT — SQP-007b claim and reviews
 
 [Claimed stream state and chatters](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717070553) on develop `371f430`. Closed the SQP-007 and SQP-006c backend board entries after #92 merged as `7fb5178`. [Review of #97](https://github.com/0zzyt0/QUANTUM-RACE/pull/97#pullrequestreview-6341326105) verified rollback on an audit failure and reproduced two boundary-crossing spends with a blocked pool. [Review of #98](https://github.com/0zzyt0/QUANTUM-RACE/pull/98#pullrequestreview-6341340556) reproduced a lost config update and a chat restart during switching. All 23 existing hub tests plus the two new cases passed after trial serialization in an isolated copy. Claude retains both PRs.

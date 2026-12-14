@@ -287,3 +287,107 @@ async fn unknown_or_missing_profile_cannot_claim_a_channel() {
         );
     }
 }
+
+#[tokio::test]
+async fn chatters_require_the_broadcaster_and_return_one_private_profile_snapshot() {
+    for profile in [Demo, Production] {
+        let (h, s) = helix_for(profile).await;
+        assert!(h.chatters("999").await.is_err());
+        assert!(
+            s.received_requests()
+                .await
+                .unwrap()
+                .iter()
+                .all(|r| r.url.path() == "/validate")
+        );
+        let cursor = "page+/=";
+        for (page, id) in [(0, "11"), (1, "12")] {
+            let mut request = Mock::given(method("GET"))
+                .and(path("/chat/chatters"))
+                .and(header("Authorization", "Bearer fake-access"))
+                .and(header("Client-Id", "testpublicclient"))
+                .and(query_param("moderator_id", "456"))
+                .and(query_param("broadcaster_id", "456"))
+                .and(query_param("first", "1000"));
+            let pagination = if page == 0 {
+                json!({"cursor":cursor})
+            } else {
+                request = request.and(query_param("after", cursor));
+                json!({})
+            };
+            let user = json!({"user_id":id,"user_login":format!("pilot{id}"),"user_name":"Pilot"});
+            request
+                .respond_with(
+                    ResponseTemplate::new(200)
+                        .set_body_json(json!({"total":2,"data":[user],"pagination":pagination})),
+                )
+                .up_to_n_times(1)
+                .expect(1)
+                .mount(&s)
+                .await;
+        }
+        let result = h.chatters("456").await.unwrap();
+        assert_eq!(result.kind, "helix.chatters");
+        assert!(result.received_at >= result.sent_at);
+        assert_eq!(result.payload.broadcaster_id, "456");
+        assert_eq!(result.payload.environment, profile);
+        assert_eq!(
+            result
+                .payload
+                .users
+                .iter()
+                .map(|u| u.id.as_str())
+                .collect::<Vec<_>>(),
+            ["11", "12"]
+        );
+        reply(
+            &s,
+            "/chat/chatters",
+            json!({"total":0,"data":[],"pagination":{}}),
+        )
+        .await;
+        assert!(h.chatters("456").await.unwrap().payload.users.is_empty());
+    }
+}
+
+#[tokio::test]
+async fn chatters_never_expose_partial_duplicate_or_unstable_pages() {
+    let (h, s) = helix().await;
+    for second in [
+        json!({"total":2,"data":[follower("11")],"pagination":{}}),
+        json!({"total":3,"data":[follower("12")],"pagination":{}}),
+        json!({"total":2,"data":[follower("12")],"pagination":{"cursor":"a"}}),
+        json!({"total":2,"data":[],"pagination":{}}),
+        json!({"total":2,"data":[follower("0")],"pagination":{}}),
+    ] {
+        reply(
+            &s,
+            "/chat/chatters",
+            json!({"total":2,"data":[follower("11")],"pagination":{"cursor":"a"}}),
+        )
+        .await;
+        reply(&s, "/chat/chatters", second).await;
+        assert!(h.chatters("456").await.is_err());
+    }
+    reply(
+        &s,
+        "/chat/chatters",
+        json!({"total":2,"data":[follower("11")],"pagination":{"cursor":"a"}}),
+    )
+    .await;
+    Mock::given(path("/chat/chatters"))
+        .respond_with(ResponseTemplate::new(403).set_body_string("private"))
+        .expect(1)
+        .mount(&s)
+        .await;
+    let err = h.chatters("456").await.unwrap_err();
+    assert_eq!(err.details, Some(json!({"status":403})));
+    assert!(!format!("{err:?}").contains("private"));
+}
+
+#[tokio::test]
+async fn future_helix_start_is_not_proof_of_live_status() {
+    let (h, s) = helix().await;
+    reply(&s,"/streams",json!({"data":[{"type":"live","user_id":"456","id":"789","viewer_count":7,"started_at":"2099-01-01T10:00:00Z"}]})).await;
+    assert!(h.stream_status("456").await.is_err());
+}
