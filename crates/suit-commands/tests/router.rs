@@ -39,6 +39,7 @@ impl Env {
             text: text.into(),
             sent_at: at,
             received_at: at + 300,
+            live: true,
         }
     }
 
@@ -132,6 +133,40 @@ async fn canjear_5_in_chat() {
     // `!canjear` with no number buys one; `!reclamar` is an alias.
     e.say("101", "!reclamar", T0 + 2).await.unwrap();
     assert_eq!(e.wallet(id).await, (11_500, 6));
+}
+
+/// Owner decision, 2026-12-14: no redemption while the stream is offline.
+#[tokio::test]
+async fn canjear_offline_is_refused_and_recorded() {
+    let mut e = env(DataEnvironment::Demo).await;
+    let id = e.follower("301", 9_000).await;
+    let offline = ChatMessage {
+        live: false,
+        ..e.msg("301", "!canjear 2", T0)
+    };
+    let resp = e.router.handle(&e.pool, &offline).await.unwrap().unwrap();
+    assert_eq!(
+        resp.text,
+        "@pilot301 los canjes solo están disponibles durante el directo."
+    );
+    assert_eq!(e.wallet(id).await, (9_000, 0));
+    assert_eq!(
+        e.receipts().await,
+        vec![(format!("chat:m{}", e.seq), "ignored".to_owned())]
+    );
+    // The same message delivered again once live is still not applied.
+    let replay = ChatMessage {
+        live: true,
+        ..offline
+    };
+    assert_eq!(e.router.handle(&e.pool, &replay).await.unwrap(), None);
+    assert_eq!(e.wallet(id).await, (9_000, 0));
+    // !cartera is not a redemption and keeps working offline.
+    let cartera = ChatMessage {
+        live: false,
+        ..e.msg("301", "!cartera", T0 + 1)
+    };
+    assert!(e.router.handle(&e.pool, &cartera).await.unwrap().is_some());
 }
 
 #[tokio::test]

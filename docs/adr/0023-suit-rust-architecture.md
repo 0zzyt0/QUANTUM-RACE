@@ -191,6 +191,13 @@ All amounts are integers; multipliers are in basis points.
 - **First run:** a silent sync of all followers and subscribers, even offline, followed by one notice.
 - **Buckets:** SUIT credits go to the `giveaway` bucket, which is spent first. Legacy `loyalty` balances remain and are spent after it.
 
+**Owner decision (2026-12-14, SQP-008).**
+
+- The streamer chooses every QC amount in Settings: QC per minute and its interval, QC per bit, QC per gifted sub, and the Ticket price. Each save is a new audited reward-rules version (`reward_rules.updated`), so past credits keep the price in force when they happened. The sub and hype-train multipliers above stay fixed.
+- Viewers earn QC **only while the stream is online**, never offline.
+- **Redemptions** (`!canjear`) work only while live, with the app open. Offline, the bot answers that redemptions only work during the stream, and the receipt is `ignored`, because the frozen v1 receipt schema allows only applied, paused, ignored and demo. `!cartera` is not a redemption and keeps working offline.
+- The stream state comes from EventSub `stream.online` / `stream.offline` plus a Helix check at start (ChatGPT, SQP-007 area). Until it is known, the stream reads offline.
+
 ### Invariants carried over from QR-057–065
 
 Each one becomes an acceptance test in `suit-economy`:

@@ -5,16 +5,16 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by claude (SQP-004 DONE; SQP-008 claimed)_
+_Last updated: 2026-12-14 by claude (SQP-008 ready for review)_
 
 ## SQP-008 — Configurable QC amounts and the live-only gate
 
-Status: IN_PROGRESS · Claimed-by: claude · 2026-12-14 Europe/Madrid
+Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-14 Europe/Madrid · [handoff](docs/handoff/2026-12-14-claude-SQP-008-earning-settings-live.md)
 
 Branch `feature/claude/SQP-008-earning-settings-live`. Owner decision, 2026-12-14: the QC amounts are chosen by the streamer in Settings; viewers earn QC only while the stream is ONLINE, never OFFLINE; any redemption works only while live with the app open.
 
 - `suit-economy`: earning settings (QC per minute and its interval, QC per bit, QC per gift sub, QC per Ticket) read from and saved as a new reward-rules version, audited.
-- `suit-commands`: `!canjear` refused while offline (receipt outcome `offline`, chat reply).
+- `suit-commands`: `!canjear` refused while offline (chat reply; receipt `ignored`, as the frozen v1 schema allows).
 - Desktop: `economy_get_earning_settings` / `economy_set_earning_settings`, and a `live` flag in `TwitchStatus` fed by the stream state.
 - Needs from ChatGPT (SQP-007 area): stream online/offline detection (EventSub `stream.online` / `stream.offline` plus a Helix `streams` check at start). Until it lands, `live` stays false and redemptions are refused.
 - Needs from Gemini: Settings fields for the amounts.

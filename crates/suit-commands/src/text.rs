@@ -56,6 +56,8 @@ pub enum Text {
         alias: String,
     },
     Paused,
+    /// A redemption while the stream is offline.
+    OfflineOnly,
     WalletOff,
     QuarantineNotice,
     Failed,
@@ -180,6 +182,12 @@ impl Text {
                 format!("{who} los canjes de Tickets están pausados ahora mismo.")
             }
             (Text::Paused, Lang::En) => format!("{who} Ticket redemptions are paused right now."),
+            (Text::OfflineOnly, Lang::Es) => {
+                format!("{who} los canjes solo están disponibles durante el directo.")
+            }
+            (Text::OfflineOnly, Lang::En) => {
+                format!("{who} redemptions are only available during the live stream.")
+            }
             (Text::WalletOff, Lang::Es) => {
                 format!("{who} la cartera de Tickets todavía no está activada.")
             }

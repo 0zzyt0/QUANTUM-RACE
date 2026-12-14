@@ -53,6 +53,8 @@ struct Live {
     events: mpsc::Sender<IrcEvent>,
     status: watch::Receiver<ChatStatus>,
     _stop: watch::Sender<bool>,
+    /// The stream's online state; tests start live.
+    on_air: watch::Sender<bool>,
     seq: u32,
 }
 
@@ -82,6 +84,8 @@ async fn live() -> Live {
         chat.clone(),
         whispers.clone(),
     );
+    let (on_air, live_rx) = watch::channel(true);
+    let service = service.with_live(live_rx);
     let status = service.status();
     let (events, rx) = mpsc::channel(64);
     let (stop, stop_rx) = watch::channel(false);
@@ -94,6 +98,7 @@ async fn live() -> Live {
         events,
         status,
         _stop: stop,
+        on_air,
         seq: 0,
     }
 }
@@ -191,6 +196,35 @@ async fn canjear_in_live_chat_spends_once_and_replies_in_thread() {
     let mut c = l.pool.acquire().await.unwrap();
     let w = balances(&mut c, id).await.unwrap();
     assert_eq!((w.qc, w.tickets), (1_000, 2));
+}
+
+/// Owner decision, 2026-12-14: redemptions only while the stream is live.
+#[tokio::test]
+async fn canjear_is_refused_while_offline_and_works_once_live() {
+    let mut l = live().await;
+    let id = l.follower("1101", 3_000).await;
+    l.connect().await;
+    l.on_air.send(false).unwrap();
+    let line = l.line("1101", "!canjear 1").await;
+    let sent = l.wait_sent(1).await;
+    assert_eq!(sent[0].1.as_deref(), Some(line.message_id.as_str()));
+    assert!(sent[0].0.contains("durante el directo"), "{}", sent[0].0);
+    let mut c = l.pool.acquire().await.unwrap();
+    let w = balances(&mut c, id).await.unwrap();
+    assert_eq!((w.qc, w.tickets), (3_000, 0), "nothing spent offline");
+    let outcome: String =
+        sqlx::query_scalar("SELECT outcome FROM twitch_event_receipts WHERE message_id = ?")
+            .bind(format!("chat:{}", line.message_id))
+            .fetch_one(&mut *c)
+            .await
+            .unwrap();
+    assert_eq!(outcome, "ignored");
+
+    l.on_air.send(true).unwrap();
+    l.line("1101", "!canjear 1").await;
+    l.wait_sent(2).await;
+    let w = balances(&mut c, id).await.unwrap();
+    assert_eq!((w.qc, w.tickets), (2_000, 1));
 }
 
 #[tokio::test]

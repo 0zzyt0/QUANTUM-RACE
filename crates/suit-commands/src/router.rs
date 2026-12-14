@@ -42,6 +42,9 @@ pub struct ChatMessage {
     pub sent_at: Millis,
     /// When it reached this PC.
     pub received_at: Millis,
+    /// Whether the stream was online when it arrived. Redemptions need it
+    /// (owner decision, 2026-12-14: canjes only while live, app open).
+    pub live: bool,
 }
 
 /// What the bot should send.
@@ -157,6 +160,10 @@ impl Router {
                 } else {
                     let (outcome, answer) = if delayed {
                         (Outcome::Ignored, Answer::None)
+                    } else if !msg.live {
+                        // The v1 receipt schema (frozen) allows applied, paused,
+                        // ignored and demo: an offline refusal is `ignored`.
+                        (Outcome::Ignored, Answer::Chat(Text::OfflineOnly))
                     } else {
                         redeem(&mut tx, user, &parsed, msg).await?
                     };
