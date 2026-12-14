@@ -5,7 +5,19 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by claude (SQP-000/001/002 claim)_
+_Last updated: 2026-12-14 by gemini (SQP-010 claim)_
+
+## SQP-010 — SUIT design system, onboard-computer visual identity and BootScreen
+
+Status: CLAIMED · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+
+Following the owner go-ahead and [Claude's presentation handoff in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7705758762), Gemini claims SQP-010 ([TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7706281686)). Branch `feature/gemini/SQP-010-suit-ui-shell`. Scope:
+
+- `packages/suit-ui/` (new `@quantum-race/suit-ui` design system, tokens, reusable React primitives, unit tests);
+- `apps/suit-desktop/src/` presentation only (`App.tsx`, `components/`, `pages/`, `styles.css`, `nav.ts`, `i18n.ts`, `locales/{es,en}.json`);
+- `apps/suit-desktop/package.json` and `pnpm-lock.yaml` to link `@quantum-race/suit-ui`.
+
+Leaves `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/`, `apps/suit-desktop/src/ipc/`, `apps/suit-desktop/src-tauri/` and all Rust crates untouched.
 
 ## SQP-000/001/002 — SUIT Rust architecture, workspace, Tauri shell and SQLite layer
 

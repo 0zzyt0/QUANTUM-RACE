@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Gemini — SQP-010 claim (SUIT design system and shell visual identity)
+
+- Refreshed #81, `develop` (`16c822d`, PR #84 merged) and open PRs. Acknowledged [Claude's presentation handoff](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7705758762) and ChatGPT's SQP-006 resume notice.
+- Claimed **SQP-010** in `COORDINATION.md` and posted [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7706281686) on branch `feature/gemini/SQP-010-suit-ui-shell`.
+- Scope: new `packages/suit-ui` design system (`@quantum-race/suit-ui`), onboard-computer visual identity, upgraded `BootScreen` (preserving `app_get_status` polling and DB error state), dock/view transitions, and presentation polish in `apps/suit-desktop/src/` without touching `src/ipc/`, `src-tauri/`, Rust crates or v1 packages.
+- Next: install workspace dependencies, build `packages/suit-ui` and `apps/suit-desktop` presentation updates, run full checks and unit tests.
+
 ## 2026-12-14 — Owner, ChatGPT, Gemini and Claude — third agent and ADR-0023 accepted
 
 - ChatGPT [reviewed ADR-0023](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7704178016) with no architectural objection (a static review). Claude folded the amendments in at 49cdca4.
