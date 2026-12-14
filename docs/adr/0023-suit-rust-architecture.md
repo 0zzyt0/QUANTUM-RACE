@@ -71,7 +71,7 @@ These are pinned in `[workspace.dependencies]` and checked on crates.io on 2026-
 | ------------------ | ------------------------------------------------------------------------------------ |
 | Tauri              | tauri 2.13, tauri-build 2.8, tauri-plugin-single-instance 2.5, tauri-plugin-log 2.10 |
 | Runtime and DB     | tokio 1.54, sqlx 0.9.1 (`sqlite`, `runtime-tokio`, `macros`)                         |
-| Twitch             | twitch-irc 6.2, twitch_api 0.8, twitch_oauth2 0.17                                   |
+| Twitch             | reqwest 0.13 (Helix, OAuth); tokio-rustls 0.26 + rustls-platform-verifier 0.7 (IRC)  |
 | Other integrations | obws 0.15, serenity 0.12.5, axum 0.8 (`ws`), tower-http 0.7, rodio                   |
 | Utilities          | rand 0.10, keyring 4.2, serde 1, serde_json 1, thiserror 2, tracing 0.1              |
 
@@ -213,6 +213,8 @@ Each one becomes an acceptance test in `suit-economy`:
 | `irc`      | claude  | `twitch-irc` client as the bot (uses `TokenSource`), outbound chat queue that survives rate limits, `say`, `reply_to`, mapping PRIVMSG to `Ingress`                                                                                                                                                                                                       |
 
 `suit-commands` (Claude) routes commands. It calls `helix::send_whisper` for quarantine notices and falls back to `irc::reply_to`.
+
+**Amendment (2026-12-14, SQP-004b).** `irc` is a small client over TLS (`tokio-rustls` with the same `aws-lc-rs` provider and platform certificate verifier as reqwest), not the `twitch-irc` crate. Version 6.2 named above does not exist (the latest is 5.0.1), and that crate copies the token into a plain `String` with no hook to report the exact rejected token. The own client keeps the token zeroized, calls `TokenSource::invalidate(rejected)` on a refused login, and is tested end to end against a local server. `suit-commands::ChatService` connects it to the router: replies go through `OutboundQueue`, quarantine notices go by `HelixWhisperer` and fall back to a chat reply only when the whisper surely failed. The auth and Helix modules likewise call Twitch through reqwest rather than `twitch_api` / `twitch_oauth2`.
 
 ## 7. IPC contract (Tauri)
 

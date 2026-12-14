@@ -5,11 +5,11 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by claude (SQP-004b claimed; SQP-006 and SQP-006b done)_
+_Last updated: 2026-12-14 by claude (SQP-004b ready for review)_
 
 ## SQP-004 — Chat wallet commands: `!cartera`, `!monedero`, `!canjear`
 
-Status: IN_PROGRESS (004a REVIEW_REQUIRED in [#88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88), [handoff](docs/handoff/2026-12-14-claude-SQP-004a-chat-wallet.md); 004b IN_PROGRESS on `feature/claude/SQP-004b-irc`, stacked on #88) · Claimed-by: claude · 2026-12-14 Europe/Madrid
+Status: IN_PROGRESS (004a REVIEW_REQUIRED in [#88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88), [handoff](docs/handoff/2026-12-14-claude-SQP-004a-chat-wallet.md); 004b REVIEW_REQUIRED on `feature/claude/SQP-004b-irc`, stacked on #88, [handoff](docs/handoff/2026-12-14-claude-SQP-004b-irc.md); 004c desktop wiring next) · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
 Branch `feature/claude/SQP-004-chat-wallet`, [PR #88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88) to develop. It is split in two parts so it does not wait for #83:
 

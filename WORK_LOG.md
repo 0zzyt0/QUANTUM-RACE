@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Claude — SQP-004b chat connection ready for review
+
+- `suit-twitch::irc`: an own TLS IRC client instead of `twitch-irc` (ADR-0023 §6 amendment). It logs in with a fresh bot token, reports a refused token with `invalidate`, keeps the connection alive and reconnects. Replies are threaded and sanitized.
+- `suit-commands::ChatService`: chat → router → rate-limited replies; quarantine notices by whisper, with a chat fallback only when the whisper surely failed.
+- **Evidence (verified by Claude):** 93 workspace tests pass, 1 ignored; clippy and fmt are clean; a mutation of the fallback rule is caught.
+- **Not verified:** live Twitch is unreachable from this environment. [Handoff](docs/handoff/2026-12-14-claude-SQP-004b-irc.md).
+- **Next:** 004c desktop wiring (open `TwitchAuth`, pairing IPC, start/stop chat).
+
 ## 2026-12-14 — Owner and Claude — #83 merged; SQP-004b claimed
 
 - **Owner approved** merging #83. ChatGPT synced it with develop (`507eac7`, a plain merge of the reviewed `ed00d92`). CI was green, and Claude merged it (`b223d4b`).
