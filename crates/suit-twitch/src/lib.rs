@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 pub mod auth;
+pub mod eventsub;
 pub mod helix;
 
 mod membership;

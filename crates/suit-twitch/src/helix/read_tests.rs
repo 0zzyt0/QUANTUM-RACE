@@ -174,3 +174,20 @@ async fn rate_limit_applies_to_subsequent_requests_and_redacts_body() {
         assert_eq!(e.details.unwrap()["status"], 429);
     }
 }
+
+#[tokio::test]
+async fn unauthorized_read_invalidates_broadcaster_without_automatic_resend() {
+    let (h, s) = helix().await;
+    Mock::given(path("/streams"))
+        .respond_with(ResponseTemplate::new(401).set_body_string("private"))
+        .expect(1)
+        .mount(&s)
+        .await;
+    let e = h.stream_status("456").await.unwrap_err();
+    assert_eq!(e.details.unwrap()["status"], 401);
+    // No new /validate response is configured. A cached token would
+    // incorrectly permit another HTTP request to /streams.
+    assert!(h.stream_status("456").await.is_err());
+    let calls = s.received_requests().await.unwrap();
+    assert_eq!(calls.last().unwrap().url.path(), "/validate");
+}

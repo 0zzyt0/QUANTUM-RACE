@@ -51,6 +51,14 @@ fn single(mut v: Value) -> Result<Option<Value>> {
 }
 
 impl<T: TokenSource> Helix<T> {
+    pub(crate) async fn verified_channel(&self, channel: &str) -> Result<crate::auth::SecretToken> {
+        let token = self.tokens.broadcaster_token().await?;
+        if token.identity().user_id != channel {
+            return Err(Error::new(ErrorCode::Conflict, "Wrong Twitch broadcaster"));
+        }
+        Ok(token)
+    }
+
     /// Only fixed paths from the Twitch backend. Never include a response
     /// body, headers, cursor, or a request URL in a returned error.
     pub(crate) async fn request(
@@ -68,10 +76,7 @@ impl<T: TokenSource> Helix<T> {
         {
             return Err(limited(deadline.saturating_duration_since(Instant::now())));
         }
-        let token = self.tokens.broadcaster_token().await?;
-        if token.identity().user_id != channel {
-            return Err(Error::new(ErrorCode::Conflict, "Wrong Twitch broadcaster"));
-        }
+        let token = self.verified_channel(channel).await?;
         #[cfg(not(test))]
         let base = "https://api.twitch.tv/helix";
         #[cfg(test)]
