@@ -98,7 +98,14 @@ enum Pairing {
     Expired,
 }
 
+#[derive(Clone, Copy)]
+enum Binding {
+    Preserve,
+    ReplaceBot,
+}
+
 struct Pending {
+    binding: Binding,
     phase: Pairing,
     deadline: Instant,
     next: Instant,
@@ -219,6 +226,19 @@ impl Session {
     }
 
     async fn begin(&mut self, role: Role) -> Result<Activation> {
+        self.start_pairing(role, Binding::Preserve).await
+    }
+
+    async fn begin_bot_switch(&mut self, expected_login: &str) -> Result<Activation> {
+        self.ready()?;
+        let i = Role::Bot.index();
+        if self.expected[i] != expected_login || self.accounts[i].pin.is_none() {
+            return Err(Error::InvalidConfiguration);
+        }
+        self.start_pairing(Role::Bot, Binding::ReplaceBot).await
+    }
+
+    async fn start_pairing(&mut self, role: Role, binding: Binding) -> Result<Activation> {
         self.ready()?;
         let i = role.index();
         let now = Instant::now();
@@ -236,6 +256,7 @@ impl Session {
             return Err(Error::Expired);
         }
         self.pending[i] = Some(Pending {
+            binding,
             phase: Pairing::Device(grant.device_code),
             deadline,
             next: Instant::now() + interval,
@@ -307,16 +328,29 @@ impl Session {
             return Err(Error::Expired);
         }
         if let Pairing::Verifying(tokens) = p.phase {
-            let result = self.verify(role, &tokens).await;
+            let result = self.verify(role, &tokens, p.binding).await;
             if Instant::now() >= p.deadline {
                 self.discard(Pairing::Verifying(tokens)).await;
                 return Err(Error::Expired);
             }
             match result {
                 Ok(verified) => {
-                    self.accounts[i].pin = Some(verified.identity.user_id.clone());
-                    self.accounts[i].tokens = Some(tokens);
-                    self.persist().await?;
+                    // Commit the verified identity and credentials together. There
+                    // is never a persisted state with the old pin removed first.
+                    let previous = std::mem::replace(
+                        &mut self.accounts[i],
+                        Account {
+                            pin: Some(verified.identity.user_id.clone()),
+                            tokens: Some(tokens),
+                        },
+                    );
+                    if let Err(e) = self.persist().await {
+                        let rejected = std::mem::replace(&mut self.accounts[i], previous);
+                        if let Some(tokens) = rejected.tokens {
+                            self.discard(Pairing::Verifying(tokens)).await;
+                        }
+                        return Err(e);
+                    }
                     let identity = verified.identity.clone();
                     self.verified[i] = Some(verified);
                     return Ok(Poll::Connected(identity));
@@ -337,13 +371,17 @@ impl Session {
         Ok(Poll::Wait(wait))
     }
 
-    async fn verify(&self, role: Role, tokens: &Tokens) -> Result<Verified> {
+    async fn verify(&self, role: Role, tokens: &Tokens, binding: Binding) -> Result<Verified> {
         let i = role.index();
         let now = Instant::now();
         let (identity, ttl) = self.oauth.validate(role, &tokens.access_token).await?;
-        let matches = match &self.accounts[i].pin {
-            Some(pin) => pin == &identity.user_id,
-            None => identity.login == self.expected[i],
+        let matches = match (binding, &self.accounts[i].pin) {
+            (Binding::Preserve, Some(pin)) => pin == &identity.user_id,
+            (Binding::Preserve, None) => identity.login == self.expected[i],
+            (Binding::ReplaceBot, Some(pin)) => {
+                role == Role::Bot && pin != &identity.user_id && identity.login == self.expected[i]
+            }
+            (Binding::ReplaceBot, None) => false,
         };
         if !matches || self.accounts[1 - i].pin.as_ref() == Some(&identity.user_id) {
             return Err(Error::Denied);
@@ -366,7 +404,7 @@ impl Session {
             .tokens
             .as_ref()
             .ok_or(Error::Disconnected)?;
-        match self.verify(role, tokens).await {
+        match self.verify(role, tokens, Binding::Preserve).await {
             Err(Error::Unauthorized) => {
                 let rotated = self.oauth.refresh(&tokens.refresh_token).await?;
                 // Persist the replacement before a network interruption can lose
@@ -379,6 +417,7 @@ impl Session {
                         .tokens
                         .as_ref()
                         .ok_or(Error::Disconnected)?,
+                    Binding::Preserve,
                 )
                 .await
             }

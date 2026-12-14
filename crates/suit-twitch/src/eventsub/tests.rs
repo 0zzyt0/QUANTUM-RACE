@@ -1,0 +1,396 @@
+use super::{protocol::*, *};
+use crate::fixtures::database;
+use serde_json::{Value, json};
+use suit_core::DataEnvironment::*;
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
+
+pub(super) fn message(kind: &str) -> Value {
+    json!({"metadata":{"message_id":"msg-1","message_type":kind,
+        "message_timestamp":OffsetDateTime::now_utc().format(&Rfc3339).unwrap()},"payload":{}})
+}
+
+pub(super) fn notice(i: usize, session: &str) -> Value {
+    let (kind, version) = TOPICS[i];
+    let mut v = message("notification");
+    v["metadata"]["subscription_type"] = json!(kind);
+    v["metadata"]["subscription_version"] = json!(version);
+    let mut sub = subscription(kind, version, "456", session);
+    sub["id"] = json!(format!("sub-{i}"));
+    sub["status"] = json!("enabled");
+    v["payload"]["subscription"] = sub;
+    v["payload"]["event"] = json!({
+        "user_id":"77","user_login":"alice","user_name":"Alice","broadcaster_user_id":"456",
+        "tier":"3000","is_gift":true,"is_anonymous":false,"cumulative_months":12,
+        "total":5,"bits":10,"message":"discard this","id":"train","level":2,
+        "to_broadcaster_user_id":"456","from_broadcaster_user_id":"78",
+        "from_broadcaster_user_login":"bob","from_broadcaster_user_name":"Bob","viewers":3,
+        "followed_at":"2026-01-01T10:00:00Z","started_at":"2026-01-01T10:00:00Z",
+        "expires_at":"2026-01-01T10:05:00Z","ended_at":"2026-01-01T10:07:00Z"
+    });
+    v
+}
+
+fn read(v: &Value) -> Result<Ingress<Event>> {
+    let ids = TOPICS
+        .iter()
+        .enumerate()
+        .map(|(i, (k, _))| (format!("sub-{i}"), *k))
+        .collect();
+    notification(v, "456", "s", &ids, suit_core::now_millis())
+}
+
+#[test]
+fn normalizes_all_topics_without_free_text_or_anonymous_identity() {
+    for i in 0..10 {
+        let v = notice(i, "s");
+        let event = read(&v).unwrap();
+        assert!(!format!("{event:?}").contains("discard this"));
+        assert!(matches!(
+            (i, event.payload),
+            (0, Event::Follow { .. })
+                | (
+                    1,
+                    Event::Subscribe {
+                        tier: Tier::Three,
+                        is_gift: true,
+                        ..
+                    }
+                )
+                | (2, Event::End { .. })
+                | (
+                    3,
+                    Event::Resub {
+                        cumulative_months: 12,
+                        ..
+                    }
+                )
+                | (
+                    4,
+                    Event::Gift {
+                        count: 5,
+                        giver: Some(_),
+                        ..
+                    }
+                )
+                | (5, Event::Cheer { bits: 10, .. })
+                | (6, Event::Raid { viewers: 3, .. })
+                | (
+                    7,
+                    Event::HypeTrain {
+                        phase: Phase::Begin,
+                        ..
+                    }
+                )
+                | (
+                    8,
+                    Event::HypeTrain {
+                        phase: Phase::Progress,
+                        ..
+                    }
+                )
+                | (
+                    9,
+                    Event::HypeTrain {
+                        phase: Phase::End,
+                        ..
+                    }
+                )
+        ));
+    }
+    for i in [4, 5] {
+        let mut v = notice(i, "s");
+        v["payload"]["event"]["is_anonymous"] = json!(true);
+        let event = read(&v).unwrap();
+        assert_eq!(event.twitch_user_id, None);
+        assert!(!format!("{event:?}").contains("Alice"));
+    }
+}
+
+#[test]
+fn rejects_stale_misdirected_revoked_and_invalid_notifications() {
+    let v = notice(1, "s");
+    for (path, bad) in [
+        ("/metadata/subscription_version", json!("2")),
+        ("/payload/subscription/id", json!("other")),
+        ("/payload/subscription/transport/session_id", json!("other")),
+        (
+            "/payload/subscription/condition/broadcaster_user_id",
+            json!("23"),
+        ),
+        ("/payload/event/broadcaster_user_id", json!("23")),
+        ("/payload/event/tier", json!("admin")),
+        ("/payload/event/user_id", json!("bad")),
+    ] {
+        let mut item = v.clone();
+        *item.pointer_mut(path).unwrap() = bad;
+        assert!(read(&item).is_err());
+    }
+    let raw = v.to_string();
+    let now = suit_core::now_millis();
+    assert!(envelope(&raw, now + 601_000).is_err());
+    assert!(envelope(&raw, now - 31_000).is_err());
+    let mut rev = v;
+    rev["metadata"]["message_type"] = json!("revocation");
+    assert_eq!(
+        read(&rev).unwrap_err().code,
+        ErrorCode::InvalidStateTransition
+    );
+}
+
+#[derive(Default)]
+pub(super) struct Policy {
+    pub(super) commits: Vec<Outcome>,
+    pub(super) ready: Option<tokio::sync::oneshot::Sender<()>>,
+    pub(super) fail: bool,
+    pub(super) outcome: Option<Outcome>,
+}
+
+impl Effects for Policy {
+    async fn apply(&mut self, c: &mut SqliteConnection, _: &Ingress<Event>) -> Result<Outcome> {
+        sqlx::query("INSERT INTO application_settings(key,value_json,updated_at) VALUES('test_effect','1',1)
+            ON CONFLICT(key) DO UPDATE SET updated_at=updated_at+1").execute(c).await.map_err(storage)?;
+        if self.fail {
+            return Err(Error::internal("simulated failure"));
+        }
+        Ok(self.outcome.unwrap_or(Outcome::Applied))
+    }
+    fn committed(&mut self, _: &Ingress<Event>, result: Outcome) {
+        self.commits.push(result);
+        if let Some(tx) = self.ready.take() {
+            let _ = tx.send(());
+        }
+    }
+}
+
+#[tokio::test]
+async fn rolls_back_then_deduplicates_concurrent_delivery() {
+    let (_dir, pool) = database(Production).await;
+    let event = read(&notice(1, "s")).unwrap();
+    let mut a = Policy {
+        fail: true,
+        ..Policy::default()
+    };
+    assert!(
+        process(&pool, "456", Production, &event, &mut a)
+            .await
+            .is_err()
+    );
+    assert!(a.commits.is_empty());
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT (SELECT COUNT(*) FROM users)+(SELECT COUNT(*) FROM twitch_event_receipts)
+        +(SELECT COUNT(*) FROM application_settings WHERE key='test_effect')"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        0
+    );
+    a.fail = false;
+    let mut b = Policy::default();
+    let (x, y) = tokio::join!(
+        process(&pool, "456", Production, &event, &mut a),
+        process(&pool, "456", Production, &event, &mut b)
+    );
+    x.unwrap();
+    y.unwrap();
+    assert_eq!(a.commits.len() + b.commits.len(), 1);
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT updated_at FROM application_settings WHERE key='test_effect'"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        1
+    );
+    let mut older = read(&notice(2, "s")).unwrap();
+    older.sent_at = event.sent_at - 1;
+    assert_eq!(
+        process(&pool, "456", Production, &older, &mut a)
+            .await
+            .unwrap_err()
+            .code,
+        ErrorCode::Conflict
+    );
+    older.event_id = "end".into();
+    process(&pool, "456", Production, &older, &mut a)
+        .await
+        .unwrap();
+    assert_eq!(
+        sqlx::query_scalar::<_, String>("SELECT tier FROM subscription_status")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        "tier3"
+    );
+}
+
+#[tokio::test]
+async fn receipts_are_independent_and_reject_crossed_profiles() {
+    let (_d, pool) = database(Production).await;
+    let (_e, demo) = database(Demo).await;
+    for (label, outcome) in [("paused", Outcome::Paused), ("ignored", Outcome::Ignored)] {
+        let mut e = read(&notice(0, "s")).unwrap();
+        e.event_id = label.into();
+        let mut p = Policy {
+            outcome: Some(outcome),
+            ..Policy::default()
+        };
+        assert_eq!(
+            process(&demo, "456", Production, &e, &mut p)
+                .await
+                .unwrap_err()
+                .code,
+            ErrorCode::Conflict
+        );
+        process(&pool, "456", Production, &e, &mut p).await.unwrap();
+        process(&pool, "456", Production, &e, &mut p).await.unwrap();
+        assert_eq!(p.commits, [outcome]);
+        assert_eq!(
+            process(&pool, "456", Demo, &e, &mut p)
+                .await
+                .unwrap_err()
+                .code,
+            ErrorCode::Conflict
+        );
+        process(&demo, "456", Demo, &e, &mut p).await.unwrap();
+        process(&demo, "456", Demo, &e, &mut p).await.unwrap();
+        assert_eq!(p.commits, [outcome, outcome]);
+        assert_eq!(
+            sqlx::query_scalar::<_, String>(
+                "SELECT outcome FROM twitch_event_receipts WHERE message_id=?"
+            )
+            .bind(label)
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+            label
+        );
+    }
+}
+
+#[tokio::test]
+async fn receipt_failure_rolls_back_policy_and_membership() {
+    let (_dir, pool) = database(Production).await;
+    sqlx::query(
+        "CREATE TRIGGER test_failure BEFORE INSERT ON twitch_event_receipts
+        BEGIN SELECT RAISE(ABORT,'simulated receipt failure'); END",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let mut policy = Policy::default();
+    let e = read(&notice(0, "s")).unwrap();
+    assert!(
+        process(&pool, "456", Production, &e, &mut policy)
+            .await
+            .is_err()
+    );
+    assert!(policy.commits.is_empty());
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT (SELECT COUNT(*) FROM users)
+        +(SELECT COUNT(*) FROM application_settings WHERE key='test_effect')"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        0
+    );
+}
+
+#[tokio::test]
+async fn overlapping_snapshot_does_not_clear_newer_live_memberships() {
+    let (_dir, pool) = database(Production).await;
+    let mut policy = Policy::default();
+    for (topic, roster) in [(0, Roster::Followers), (1, Roster::Subscribers)] {
+        let mut e = read(&notice(topic, "s")).unwrap();
+        e.event_id = format!("event-{topic}");
+        process(&pool, "456", Production, &e, &mut policy)
+            .await
+            .unwrap();
+        let mut tx = begin(&pool, "456", Production).await.unwrap();
+        roster
+            .apply(&mut tx, &[], e.sent_at - 1, true)
+            .await
+            .unwrap();
+        tx.commit().await.unwrap();
+    }
+    assert_eq!(
+        sqlx::query_as::<_, (String, bool)>(
+            "SELECT tier,is_follower FROM users u JOIN subscription_status s ON s.user_id=u.id"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        ("tier3".into(), true)
+    );
+}
+
+#[tokio::test]
+async fn busy_writer_retries_the_same_event_and_reports_exhaustion_without_effects() {
+    use std::{sync::Arc, time::Duration};
+    use tokio::sync::Notify;
+    let (_dir, pool) = database(Production).await;
+    let released = Arc::new(Notify::new());
+    let signal = released.clone();
+    // Force immediate SQLITE_BUSY on a second real connection. Wait for
+    // the failed checkout to return before releasing the competing writer.
+    let reader = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .after_release(move |_, _| {
+            signal.notify_one();
+            Box::pin(async { Ok(true) })
+        })
+        .connect_with(
+            (*pool.connect_options())
+                .clone()
+                .busy_timeout(Duration::ZERO),
+        )
+        .await
+        .unwrap();
+    let mut policy = Policy::default();
+    let mut event = read(&notice(0, "s")).unwrap();
+    let writer = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    let release = async {
+        released.notified().await;
+        writer.rollback().await.unwrap();
+    };
+    let (result, ()) = tokio::time::timeout(Duration::from_secs(5), async {
+        tokio::join!(
+            process(&reader, "456", Production, &event, &mut policy),
+            release
+        )
+    })
+    .await
+    .unwrap();
+    result.unwrap();
+    assert_eq!(policy.commits, [Outcome::Applied]);
+
+    let writer = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    event.event_id = "second".into();
+    let err = process(&reader, "456", Production, &event, &mut policy)
+        .await
+        .unwrap_err();
+    assert_eq!(err.details, Some(json!({"storage":"busy"})));
+    assert_eq!(err.message, "Twitch storage operation failed");
+    writer.rollback().await.unwrap();
+    assert_eq!(policy.commits, [Outcome::Applied]);
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM twitch_event_receipts")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        1
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT updated_at FROM application_settings WHERE key='test_effect'"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        1
+    );
+}
