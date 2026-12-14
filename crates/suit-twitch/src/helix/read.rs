@@ -171,6 +171,13 @@ impl<T: TokenSource> Helix<T> {
             })
             .transpose()
     }
+}
+
+// Persistent operations require a profile bound to the OAuth vault.
+impl Helix<crate::auth::TwitchAuth> {
+    pub(crate) fn environment(&self) -> suit_core::DataEnvironment {
+        self.tokens.environment()
+    }
 
     pub async fn sync_followers(
         &self,
@@ -194,6 +201,13 @@ impl<T: TokenSource> Helix<T> {
         pool: &SqlitePool,
         roster: Roster,
     ) -> Result<Ingress<SyncSummary>> {
+        // Reject crossed profiles before fetching private data. Recheck under
+        // the write lock after pagination without holding it during network I/O.
+        begin(pool, channel, self.environment())
+            .await?
+            .rollback()
+            .await
+            .map_err(storage)?;
         let start = now_millis();
         let path = match roster {
             Roster::Followers => "channels/followers",
@@ -202,7 +216,7 @@ impl<T: TokenSource> Helix<T> {
         let rows = timeout(Duration::from_secs(60), self.pages(channel, path, roster))
             .await
             .map_err(|_| Error::internal("Twitch snapshot timed out"))??;
-        let mut tx = begin(pool, channel).await?;
+        let mut tx = begin(pool, channel, self.environment()).await?;
         roster.apply(&mut tx, &rows, start, true).await?;
         tx.commit().await.map_err(storage)?;
         Ok(Ingress {

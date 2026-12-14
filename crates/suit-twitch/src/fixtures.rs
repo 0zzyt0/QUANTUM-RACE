@@ -4,7 +4,11 @@ use suit_core::DataEnvironment;
 use wiremock::MockServer;
 
 pub(crate) async fn helix() -> (Helix<TwitchAuth>, MockServer) {
-    let (auth, s) = TwitchAuth::broadcaster_fixture().await;
+    helix_for(DataEnvironment::Production).await
+}
+
+pub(crate) async fn helix_for(environment: DataEnvironment) -> (Helix<TwitchAuth>, MockServer) {
+    let (auth, s) = TwitchAuth::broadcaster_fixture(environment).await;
     let mut h = Helix::new("testpublicclient", auth).unwrap();
     h.mock_base = s.uri();
     (h, s)

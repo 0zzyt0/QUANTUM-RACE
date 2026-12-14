@@ -1,4 +1,4 @@
-//! Broadcaster EventSub worker. One worker per channel and production database.
+//! Broadcaster EventSub worker. One worker per channel and profile database.
 //! Stop the worker before disconnecting OAuth or changing profiles.
 mod protocol;
 mod socket;
@@ -136,10 +136,11 @@ pub trait Effects: Send {
 async fn process(
     pool: &SqlitePool,
     channel: &str,
+    environment: suit_core::DataEnvironment,
     event: &Ingress<Event>,
     effects: &mut impl Effects,
 ) -> Result<()> {
-    let mut tx = begin(pool, channel).await?;
+    let mut tx = begin(pool, channel, environment).await?;
     let previous: Option<(String, Option<String>, Millis)> = sqlx::query_as(
         "SELECT event_type,twitch_user_id,sent_at FROM twitch_event_receipts WHERE message_id=?",
     )

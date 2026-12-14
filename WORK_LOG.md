@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — ChatGPT — SQP-007 profile isolation
+
+[Profile work](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7713561106) binds Helix roster and EventSub writes to the TwitchAuth vault profile before network setup and inside each write transaction. Live Demo and Production retain independent broadcaster pins and receipts. No changes to wallet or giveaway policy. All 61 Twitch tests passed with HTTP fixtures and loopback sockets. A stale shared build cache required rebuilding suit-core. The malformed-file test uses a separate in-memory schema because migrated databases correctly prohibit changing their profile. Frozen pnpm install and check passed with 730 tests and one skipped.
+
 ## 2026-12-14 — ChatGPT — SQP-006c claim
 
 Claimed the bot switch operation requested in [Claude’s #94 handoff](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7713213636). Scope covers explicit replacement of the bot identity and offline regression tests. Normal disconnect retains the pin. The broadcaster identity must stay unchanged.

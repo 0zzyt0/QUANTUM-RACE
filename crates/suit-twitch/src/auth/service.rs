@@ -86,7 +86,7 @@ enum Request {
 /// A single task serializes rotations and writes, even if a caller drops its
 /// response future. Open once per profile and await shutdown before switching.
 #[derive(Clone)]
-pub struct TwitchAuth(mpsc::Sender<Request>);
+pub struct TwitchAuth(mpsc::Sender<Request>, DataEnvironment);
 
 impl TwitchAuth {
     pub async fn open(
@@ -96,10 +96,20 @@ impl TwitchAuth {
         bot: &str,
     ) -> Result<Self> {
         let session = Session::open(client_id, environment, broadcaster, bot).await?;
-        Ok(Self::start(session))
+        Ok(Self::start_in(session, environment))
     }
 
-    pub(super) fn start(mut session: Session) -> Self {
+    /// The vault profile is immutable for the lifetime of this service.
+    pub(crate) fn environment(&self) -> DataEnvironment {
+        self.1
+    }
+
+    #[cfg(test)]
+    pub(super) fn start(session: Session) -> Self {
+        Self::start_in(session, DataEnvironment::Production)
+    }
+
+    pub(super) fn start_in(mut session: Session, environment: DataEnvironment) -> Self {
         let (tx, mut rx) = mpsc::channel(32);
         tokio::spawn(async move {
             // The first tick is immediate. access() checks the TTL and 55-minute
@@ -172,7 +182,7 @@ impl TwitchAuth {
                 let _ = reply.send(Ok(()));
             }
         });
-        Self(tx)
+        Self(tx, environment)
     }
 
     async fn call<T>(&self, request: impl FnOnce(Reply<T>) -> Request) -> Result<T> {

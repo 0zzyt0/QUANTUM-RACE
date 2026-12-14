@@ -1,7 +1,7 @@
 //! https://dev.twitch.tv/docs/eventsub/handling-websocket-events
 use super::{Effects, process, protocol::*};
 use crate::{
-    auth::TokenSource,
+    auth::{TokenSource, TwitchAuth},
     helix::{Helix, valid_id},
     membership::{begin, invalid, storage},
 };
@@ -117,6 +117,7 @@ async fn subscribe(h: &Helix<impl TokenSource>, channel: &str, id: &str) -> Resu
 
 struct Worker<'a, E> {
     channel: &'a str,
+    environment: suit_core::DataEnvironment,
     pool: &'a SqlitePool,
     effects: &'a mut E,
     stop: watch::Receiver<bool>,
@@ -127,7 +128,14 @@ impl<E: Effects> Worker<'_, E> {
             return Ok(());
         }
         let event = notification(&v, self.channel, session, ids, now_millis())?;
-        process(self.pool, self.channel, &event, self.effects).await
+        process(
+            self.pool,
+            self.channel,
+            self.environment,
+            &event,
+            self.effects,
+        )
+        .await
     }
 
     /// Keep processing the old socket until the replacement welcome. Twitch
@@ -181,7 +189,7 @@ impl<E: Effects> Worker<'_, E> {
 /// with 1–60 second backoff. Invalid credentials, setup, revocation, protocol
 /// or effect errors return to the host so a missed event is never hidden.
 pub async fn run(
-    h: &Helix<impl TokenSource>,
+    h: &Helix<TwitchAuth>,
     channel: &str,
     pool: &SqlitePool,
     effects: &mut impl Effects,
@@ -191,7 +199,7 @@ pub async fn run(
 }
 
 async fn supervise(
-    h: &Helix<impl TokenSource>,
+    h: &Helix<TwitchAuth>,
     channel: &str,
     pool: &SqlitePool,
     effects: &mut impl Effects,
@@ -202,6 +210,7 @@ async fn supervise(
         return Err(Error::new(ErrorCode::InvalidArgument, "Invalid channel"));
     }
     let mut worker = Worker {
+        environment: h.environment(),
         channel,
         pool,
         effects,
@@ -213,7 +222,7 @@ async fn supervise(
         let setup = async {
             h.verified_channel(channel).await?;
             // Check the database before creating any live subscriptions.
-            begin(pool, channel)
+            begin(pool, channel, h.environment())
                 .await?
                 .rollback()
                 .await

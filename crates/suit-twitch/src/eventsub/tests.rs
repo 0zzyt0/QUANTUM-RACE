@@ -170,7 +170,11 @@ async fn rolls_back_then_deduplicates_concurrent_delivery() {
         fail: true,
         ..Policy::default()
     };
-    assert!(process(&pool, "456", &event, &mut a).await.is_err());
+    assert!(
+        process(&pool, "456", Production, &event, &mut a)
+            .await
+            .is_err()
+    );
     assert!(a.commits.is_empty());
     assert_eq!(
         sqlx::query_scalar::<_, i64>(
@@ -185,8 +189,8 @@ async fn rolls_back_then_deduplicates_concurrent_delivery() {
     a.fail = false;
     let mut b = Policy::default();
     let (x, y) = tokio::join!(
-        process(&pool, "456", &event, &mut a),
-        process(&pool, "456", &event, &mut b)
+        process(&pool, "456", Production, &event, &mut a),
+        process(&pool, "456", Production, &event, &mut b)
     );
     x.unwrap();
     y.unwrap();
@@ -203,14 +207,16 @@ async fn rolls_back_then_deduplicates_concurrent_delivery() {
     let mut older = read(&notice(2, "s")).unwrap();
     older.sent_at = event.sent_at - 1;
     assert_eq!(
-        process(&pool, "456", &older, &mut a)
+        process(&pool, "456", Production, &older, &mut a)
             .await
             .unwrap_err()
             .code,
         ErrorCode::Conflict
     );
     older.event_id = "end".into();
-    process(&pool, "456", &older, &mut a).await.unwrap();
+    process(&pool, "456", Production, &older, &mut a)
+        .await
+        .unwrap();
     assert_eq!(
         sqlx::query_scalar::<_, String>("SELECT tier FROM subscription_status")
             .fetch_one(&pool)
@@ -221,7 +227,7 @@ async fn rolls_back_then_deduplicates_concurrent_delivery() {
 }
 
 #[tokio::test]
-async fn persists_paused_and_ignored_and_rejects_demo() {
+async fn receipts_are_independent_and_reject_crossed_profiles() {
     let (_d, pool) = database(Production).await;
     let (_e, demo) = database(Demo).await;
     for (label, outcome) in [("paused", Outcome::Paused), ("ignored", Outcome::Ignored)] {
@@ -232,12 +238,25 @@ async fn persists_paused_and_ignored_and_rejects_demo() {
             ..Policy::default()
         };
         assert_eq!(
-            process(&demo, "456", &e, &mut p).await.unwrap_err().code,
-            ErrorCode::ProductionOnly
+            process(&demo, "456", Production, &e, &mut p)
+                .await
+                .unwrap_err()
+                .code,
+            ErrorCode::Conflict
         );
-        process(&pool, "456", &e, &mut p).await.unwrap();
-        process(&pool, "456", &e, &mut p).await.unwrap();
+        process(&pool, "456", Production, &e, &mut p).await.unwrap();
+        process(&pool, "456", Production, &e, &mut p).await.unwrap();
         assert_eq!(p.commits, [outcome]);
+        assert_eq!(
+            process(&pool, "456", Demo, &e, &mut p)
+                .await
+                .unwrap_err()
+                .code,
+            ErrorCode::Conflict
+        );
+        process(&demo, "456", Demo, &e, &mut p).await.unwrap();
+        process(&demo, "456", Demo, &e, &mut p).await.unwrap();
+        assert_eq!(p.commits, [outcome, outcome]);
         assert_eq!(
             sqlx::query_scalar::<_, String>(
                 "SELECT outcome FROM twitch_event_receipts WHERE message_id=?"
@@ -263,7 +282,11 @@ async fn receipt_failure_rolls_back_policy_and_membership() {
     .unwrap();
     let mut policy = Policy::default();
     let e = read(&notice(0, "s")).unwrap();
-    assert!(process(&pool, "456", &e, &mut policy).await.is_err());
+    assert!(
+        process(&pool, "456", Production, &e, &mut policy)
+            .await
+            .is_err()
+    );
     assert!(policy.commits.is_empty());
     assert_eq!(
         sqlx::query_scalar::<_, i64>(
@@ -284,8 +307,10 @@ async fn overlapping_snapshot_does_not_clear_newer_live_memberships() {
     for (topic, roster) in [(0, Roster::Followers), (1, Roster::Subscribers)] {
         let mut e = read(&notice(topic, "s")).unwrap();
         e.event_id = format!("event-{topic}");
-        process(&pool, "456", &e, &mut policy).await.unwrap();
-        let mut tx = begin(&pool, "456").await.unwrap();
+        process(&pool, "456", Production, &e, &mut policy)
+            .await
+            .unwrap();
+        let mut tx = begin(&pool, "456", Production).await.unwrap();
         roster
             .apply(&mut tx, &[], e.sent_at - 1, true)
             .await

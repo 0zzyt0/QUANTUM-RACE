@@ -122,7 +122,7 @@ async fn subscriber_status_uses_v1_tiers_and_protects_privacy_and_order() {
             .fetch_one(&pool)
     };
     assert_eq!(status().await.unwrap(), ("tier2".into(), true));
-    let mut tx = begin(&pool, "456").await.unwrap();
+    let mut tx = begin(&pool, "456", Production).await.unwrap();
     assert!(
         Roster::Subscribers
             .apply(&mut tx, &[], summary.sent_at - 1, true)
@@ -148,11 +148,11 @@ async fn subscriber_status_uses_v1_tiers_and_protects_privacy_and_order() {
             .unwrap(),
         "removed"
     );
-    assert!(begin(&pool, "999").await.is_err());
+    assert!(begin(&pool, "999", Production).await.is_err());
     let (_dir, demo) = database(Demo).await;
     assert_eq!(
-        begin(&demo, "456").await.unwrap_err().code,
-        ErrorCode::ProductionOnly
+        begin(&demo, "456", Production).await.unwrap_err().code,
+        ErrorCode::Conflict
     );
 }
 
@@ -190,4 +190,100 @@ async fn unauthorized_read_invalidates_broadcaster_without_automatic_resend() {
     assert!(h.stream_status("456").await.is_err());
     let calls = s.received_requests().await.unwrap();
     assert_eq!(calls.last().unwrap().url.path(), "/validate");
+}
+
+#[tokio::test]
+async fn each_vault_syncs_both_rosters_only_into_its_profile() {
+    let (_d, demo) = database(Demo).await;
+    let (_p, prod) = database(Production).await;
+    for (profile, pool, wrong) in [(Demo, &demo, &prod), (Production, &prod, &demo)] {
+        let (h, s) = helix_for(profile).await;
+        assert_eq!(
+            h.sync_followers("456", wrong).await.unwrap_err().code,
+            ErrorCode::Conflict
+        );
+        assert_eq!(
+            h.sync_subscribers("456", wrong).await.unwrap_err().code,
+            ErrorCode::Conflict
+        );
+        assert!(
+            s.received_requests()
+                .await
+                .unwrap()
+                .iter()
+                .all(|r| r.url.path() == "/validate")
+        );
+        reply(
+            &s,
+            "/channels/followers",
+            json!({"total":1,"data":[follower("11")],"pagination":{}}),
+        )
+        .await;
+        h.sync_followers("456", pool).await.unwrap();
+        let mut sub = follower("11");
+        sub["broadcaster_id"] = json!("456");
+        sub["tier"] = json!("1000");
+        sub["is_gift"] = json!(false);
+        reply(
+            &s,
+            "/subscriptions",
+            json!({"total":1,"data":[sub],"pagination":{}}),
+        )
+        .await;
+        h.sync_subscribers("456", pool).await.unwrap();
+        for query in [
+            "SELECT count(*) FROM users WHERE is_follower=1",
+            "SELECT count(*) FROM subscription_status",
+        ] {
+            assert_eq!(
+                sqlx::query_scalar::<_, i64>(query)
+                    .fetch_one(pool)
+                    .await
+                    .unwrap(),
+                1
+            );
+            if profile == Demo {
+                assert_eq!(
+                    sqlx::query_scalar::<_, i64>(query)
+                        .fetch_one(wrong)
+                        .await
+                        .unwrap(),
+                    0
+                );
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn unknown_or_missing_profile_cannot_claim_a_channel() {
+    // A migrated database protects this row with immutable triggers.
+    // Model an invalid file without altering those safeguards.
+    let pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .unwrap();
+    sqlx::query("CREATE TABLE application_settings(key TEXT PRIMARY KEY, value_json TEXT, updated_at INTEGER)").execute(&pool).await.unwrap();
+    for statement in [
+        r#"INSERT INTO application_settings(key,value_json) VALUES('environment','"unknown"')"#,
+        "DELETE FROM application_settings WHERE key='environment'",
+    ] {
+        sqlx::query(statement).execute(&pool).await.unwrap();
+        for profile in [Production, Demo] {
+            assert_eq!(
+                begin(&pool, "456", profile).await.unwrap_err().code,
+                ErrorCode::Conflict
+            );
+        }
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>(
+                "SELECT count(*) FROM application_settings WHERE key='suit_twitch_broadcaster'"
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+            0
+        );
+    }
 }

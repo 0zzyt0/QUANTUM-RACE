@@ -67,10 +67,11 @@ pub(crate) fn storage(_: sqlx::Error) -> Error {
 }
 
 /// Acquire the write lock before reading any dedup or ordering state.
-/// One production file belongs to one channel, including across OAuth changes.
+/// Each profile file belongs to one channel, including across OAuth changes.
 pub(crate) async fn begin(
     pool: &SqlitePool,
     channel: &str,
+    environment: DataEnvironment,
 ) -> Result<Transaction<'static, Sqlite>> {
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(storage)?;
     let env: Option<String> =
@@ -78,11 +79,8 @@ pub(crate) async fn begin(
             .fetch_optional(&mut *tx)
             .await
             .map_err(storage)?;
-    if env.as_deref() != Some(DataEnvironment::Production.as_json()) {
-        return Err(Error::new(
-            ErrorCode::ProductionOnly,
-            "Live Twitch requires production storage",
-        ));
+    if env.as_deref() != Some(environment.as_json()) {
+        return Err(Error::new(ErrorCode::Conflict, "Twitch profile mismatch"));
     }
     sqlx::query(
         "INSERT INTO application_settings(key,value_json,updated_at)
