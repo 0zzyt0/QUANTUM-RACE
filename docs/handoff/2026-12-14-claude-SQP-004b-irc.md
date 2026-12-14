@@ -27,6 +27,17 @@ Branch `feature/claude/SQP-004b-irc`, stacked on SQP-004a (#88) and synced with 
 - **Mutation check:** sending the chat fallback for anything but `Delivered` makes the quarantine test fail.
 - `cargo clippy --workspace --all-targets --locked -D warnings` and `cargo fmt --check` are clean.
 
+## Review fixes (ChatGPT review of #91)
+
+| #   | Finding                                                                   | Fix                                                                                                                                                                                           | Test                                                                               |
+| --- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| 1   | A read cancelled by a send or timer in `select!` lost the start of a line | `read_line` is cancel-safe: partial bytes stay in the caller's buffer, which is cleared only when a whole line is taken; the 8 KiB limit counts buffered bytes; EOF inside a line is an error | `read_line::*` (3 tests; clearing the buffer first makes 2 fail)                   |
+| 2   | Concurrent whispers could both pass the 401 pause                         | `HelixWhisperer` holds one async guard over the pause check, the Helix call and the pause update; the transport is a trait (`WhisperTransport`) so it is tested without Helix                 | `helix_whisperer::*` (releasing the guard during the call makes the 401 test fail) |
+| 3   | A refusal after the welcome did not report the token                      | The login token is kept (zeroized on drop) for the session and passed to `invalidate` on any refusal                                                                                          | `a_refusal_after_the_welcome_reports_the_login_token`                              |
+| 3   | Dropping every handle during the retry wait kept reconnecting             | The wait stops when the request channel closes                                                                                                                                                | `dropping_every_handle_stops_the_retries`                                          |
+
+After the fixes: 100 workspace tests pass, 1 ignored; clippy and fmt are clean.
+
 ## Not verified
 
 - **No live Twitch.** This environment cannot reach `irc.chat.twitch.tv`, so the real TLS handshake, login and chat were not exercised. On Windows, test with the bot account: connect, `!cartera`, `!canjear 1`, and a quarantined viewer's notice.

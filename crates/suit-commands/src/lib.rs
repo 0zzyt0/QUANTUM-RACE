@@ -12,7 +12,8 @@ pub mod router;
 pub mod text;
 
 pub use chat::{
-    ChatSender, ChatService, ChatStatus, HelixWhisperer, NoWhispers, WhisperResult, Whisperer,
+    ChatSender, ChatService, ChatStatus, HelixWhisperer, NoWhispers, WhisperResult,
+    WhisperTransport, Whisperer,
 };
 pub use limits::{Cooldowns, Delivery, OutboundQueue, Outgoing, Priority, QUARANTINE_NOTICE_EVERY};
 pub use parse::{Aliases, Arg, Command, Parsed};

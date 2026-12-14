@@ -209,6 +209,11 @@ enum End {
     },
 }
 
+enum Stop {
+    Retry,
+    Now(Option<oneshot::Sender<()>>),
+}
+
 struct Task<C: BotCredentials> {
     creds: C,
     channel: String,
@@ -217,26 +222,40 @@ struct Task<C: BotCredentials> {
     events: mpsc::Sender<IrcEvent>,
 }
 
-/// Reads one line, at most [`MAX_LINE`] bytes. `Ok(None)` at end of stream.
-async fn read_line<R: AsyncRead + Unpin>(
+/// Reads one line of at most [`MAX_LINE`] bytes. `Ok(None)` at a clean end
+/// of stream.
+///
+/// Cancel-safe: it runs inside `select!` next to sends and timers. Bytes of a
+/// line read before a cancellation stay in `buf` (owned by the caller across
+/// calls) and the next call continues that line; `buf` is cleared only when a
+/// whole line is taken. The size limit counts the bytes already buffered.
+pub(crate) async fn read_line<R: AsyncRead + Unpin>(
     reader: &mut BufReader<R>,
     buf: &mut Vec<u8>,
 ) -> std::io::Result<Option<String>> {
-    buf.clear();
-    let n = (&mut *reader)
-        .take(MAX_LINE as u64)
-        .read_until(b'\n', buf)
-        .await?;
-    if n == 0 {
-        return Ok(None);
+    use std::io::{Error, ErrorKind};
+    loop {
+        if buf.last() == Some(&b'\n') {
+            let line = String::from_utf8_lossy(buf).into_owned();
+            buf.clear();
+            return Ok(Some(line));
+        }
+        let remaining = MAX_LINE.saturating_sub(buf.len());
+        if remaining == 0 {
+            return Err(Error::new(ErrorKind::InvalidData, "IRC line too long"));
+        }
+        let n = (&mut *reader)
+            .take(remaining as u64)
+            .read_until(b'\n', buf)
+            .await?;
+        if n == 0 {
+            return if buf.is_empty() {
+                Ok(None)
+            } else {
+                Err(Error::new(ErrorKind::UnexpectedEof, "IRC line cut"))
+            };
+        }
     }
-    if buf.last() != Some(&b'\n') {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidData,
-            "IRC line too long or cut",
-        ));
-    }
-    Ok(Some(String::from_utf8_lossy(buf).into_owned()))
 }
 
 fn login_refused(m: &IrcMessage) -> bool {
@@ -280,24 +299,26 @@ impl<C: BotCredentials> Task<C> {
                 reason,
                 retry_in: wait,
             });
-            if let Some(reply) = self.pause(wait).await {
-                let _ = reply.send(());
+            if let Stop::Now(reply) = self.pause(wait).await {
+                if let Some(reply) = reply {
+                    let _ = reply.send(());
+                }
                 return;
             }
             retry = (retry * 2).min(MAX_RETRY);
         }
     }
 
-    /// Waits before reconnecting, refusing sends meanwhile. Returns the
-    /// shutdown reply if asked to stop.
-    async fn pause(&mut self, wait: Duration) -> Option<oneshot::Sender<()>> {
+    /// Waits before reconnecting, refusing sends meanwhile. Stops on a
+    /// shutdown request or when every [`IrcClient`] handle is gone.
+    async fn pause(&mut self, wait: Duration) -> Stop {
         let until = Instant::now() + wait;
         loop {
             tokio::select! {
-                _ = sleep_until(until) => return None,
+                _ = sleep_until(until) => return Stop::Retry,
                 req = self.requests.recv() => match req {
-                    None => return None,
-                    Some(Request::Shutdown(reply)) => return Some(reply),
+                    None => return Stop::Now(None),
+                    Some(Request::Shutdown(reply)) => return Stop::Now(Some(reply)),
                     Some(Request::Say { reply, .. }) => {
                         let _ = reply.send(Err(not_connected()));
                     }
@@ -333,11 +354,14 @@ impl<C: BotCredentials> Task<C> {
             return lost(DisconnectReason::Network);
         }
         drop(hello);
-        match self
-            .await_welcome(&mut reader, &mut write, &mut buf, token)
-            .await
-        {
+        // The token stays (zeroized on drop) until the session ends, so a
+        // refusal at any point reports the exact token this login used.
+        match self.await_welcome(&mut reader, &mut write, &mut buf).await {
             Ok(()) => {}
+            Err(DisconnectReason::AuthRejected) => {
+                self.creds.reject(token).await;
+                return lost(DisconnectReason::AuthRejected);
+            }
             Err(reason) => return lost(reason),
         }
         if write
@@ -350,6 +374,9 @@ impl<C: BotCredentials> Task<C> {
         self.emit(IrcEvent::Connected { login });
         let reason = self.connected(&mut reader, &mut write, &mut buf).await;
         let _ = write.shutdown().await;
+        if matches!(reason, Err(DisconnectReason::AuthRejected)) {
+            self.creds.reject(token).await;
+        }
         match reason {
             Ok(reply) => End::Shutdown(reply),
             Err(reason) => End::Lost {
@@ -359,13 +386,12 @@ impl<C: BotCredentials> Task<C> {
         }
     }
 
-    /// Waits for `001`. On a refused login, reports the token that was used.
+    /// Waits for `001`.
     async fn await_welcome<R, W>(
         &mut self,
         reader: &mut BufReader<R>,
         write: &mut W,
         buf: &mut Vec<u8>,
-        token: C::Token,
     ) -> std::result::Result<(), DisconnectReason>
     where
         R: AsyncRead + Unpin,
@@ -384,7 +410,6 @@ impl<C: BotCredentials> Task<C> {
                 return Ok(());
             }
             if login_refused(&m) {
-                self.creds.reject(token).await;
                 return Err(DisconnectReason::AuthRejected);
             }
             if m.command == "PING" {

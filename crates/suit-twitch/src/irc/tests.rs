@@ -268,3 +268,111 @@ async fn only_valid_channels() {
         assert!(IrcClient::spawn_at(Fake::default(), channel, Endpoint::Plain(addr)).is_err());
     }
 }
+
+// Review of #91 (ChatGPT): lines survive cancellation, refusals after the
+// welcome report the token, and dropped handles stop the retries.
+
+mod read_line {
+    use super::super::client::read_line;
+    use super::super::message::MAX_LINE;
+    use std::io::ErrorKind;
+    use tokio::io::{AsyncWriteExt, BufReader, duplex};
+
+    #[tokio::test]
+    async fn a_line_cut_by_a_cancelled_read_is_kept_whole() {
+        let (mut tx, rx) = duplex(64);
+        let mut reader = BufReader::new(rx);
+        let mut buf = Vec::new();
+        tx.write_all(b"PING :tw").await.unwrap();
+        // The read is polled once (it takes "PING :tw"), then a ready branch wins.
+        tokio::select! {
+            biased;
+            _ = read_line(&mut reader, &mut buf) => panic!("no full line yet"),
+            _ = std::future::ready(()) => {}
+        }
+        tx.write_all(b"itch\r\n").await.unwrap();
+        let line = read_line(&mut reader, &mut buf).await.unwrap();
+        assert_eq!(line.as_deref(), Some("PING :twitch\r\n"));
+        assert!(buf.is_empty());
+    }
+
+    #[tokio::test]
+    async fn the_size_limit_counts_bytes_from_cancelled_reads() {
+        let (mut tx, rx) = duplex(MAX_LINE * 2);
+        let mut reader = BufReader::new(rx);
+        let mut buf = Vec::new();
+        tx.write_all(&vec![b'x'; MAX_LINE - 10]).await.unwrap();
+        tokio::select! {
+            biased;
+            _ = read_line(&mut reader, &mut buf) => panic!("no full line yet"),
+            _ = std::future::ready(()) => {}
+        }
+        tx.write_all(&[b'x'; 20]).await.unwrap();
+        tx.write_all(b"\r\n").await.unwrap();
+        let err = read_line(&mut reader, &mut buf).await.unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::InvalidData);
+    }
+
+    #[tokio::test]
+    async fn end_of_stream_inside_a_line_is_an_error_and_clean_end_is_none() {
+        let (mut tx, rx) = duplex(64);
+        let mut reader = BufReader::new(rx);
+        let mut buf = Vec::new();
+        tx.write_all(b"PING :a\r\nPRIVMSG #c :cut").await.unwrap();
+        drop(tx);
+        assert_eq!(
+            read_line(&mut reader, &mut buf).await.unwrap().as_deref(),
+            Some("PING :a\r\n")
+        );
+        let err = read_line(&mut reader, &mut buf).await.unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::UnexpectedEof);
+
+        let (tx, rx) = duplex(64);
+        drop(tx);
+        let mut reader = BufReader::new(rx);
+        assert!(
+            read_line(&mut reader, &mut Vec::new())
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_refusal_after_the_welcome_reports_the_login_token() {
+    let creds = Fake::with(&[Some("first")]);
+    let (client, mut events, listener) = start(creds.clone()).await;
+    let mut c = Conn::accept(&listener).await;
+    c.login("first").await;
+    assert!(matches!(
+        next(&mut events).await,
+        IrcEvent::Connected { .. }
+    ));
+    c.send(":tmi.twitch.tv NOTICE * :Login authentication failed")
+        .await;
+    assert!(matches!(
+        next(&mut events).await,
+        IrcEvent::Disconnected {
+            reason: DisconnectReason::AuthRejected,
+            ..
+        }
+    ));
+    assert_eq!(*creds.rejected.lock().unwrap(), ["first"]);
+    client.shutdown().await;
+}
+
+#[tokio::test]
+async fn dropping_every_handle_stops_the_retries() {
+    let (client, mut events, _listener) = start(Fake::with(&[None])).await;
+    assert!(matches!(
+        next(&mut events).await,
+        IrcEvent::Disconnected {
+            reason: DisconnectReason::NoToken,
+            ..
+        }
+    ));
+    drop(client);
+    // The task ends, so the event channel closes instead of reconnecting.
+    assert_eq!(timeout(WAIT, events.recv()).await.unwrap(), None);
+}

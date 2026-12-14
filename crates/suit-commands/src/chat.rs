@@ -9,7 +9,7 @@ use crate::limits::{Delivery, OutboundQueue, Priority};
 use crate::router::{ChatMessage, Router};
 use sqlx::SqlitePool;
 use std::future::Future;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use suit_core::{ErrorCode, Millis, Result};
 use suit_twitch::auth::TokenSource;
@@ -58,40 +58,50 @@ impl Whisperer for NoWhispers {
     }
 }
 
-/// Whispers through Helix. After a 401 (e.g. no verified phone on the bot
-/// account) it stops trying for [`WHISPER_PAUSE`] instead of revalidating the
-/// token on every notice.
-pub struct HelixWhisperer<T> {
-    helix: Helix<T>,
-    paused_until: Mutex<Option<Instant>>,
+/// One whisper attempt. Implemented by [`Helix`]; tests use a fake.
+pub trait WhisperTransport: Send + Sync + 'static {
+    fn send_whisper(
+        &self,
+        to_user_id: &str,
+        text: &str,
+    ) -> impl Future<Output = Result<WhisperOutcome>> + Send;
 }
 
-impl<T> HelixWhisperer<T> {
-    pub fn new(helix: Helix<T>) -> Self {
+impl<T: TokenSource + 'static> WhisperTransport for Helix<T> {
+    async fn send_whisper(&self, to_user_id: &str, text: &str) -> Result<WhisperOutcome> {
+        Helix::send_whisper(self, to_user_id, text).await
+    }
+}
+
+/// Whispers through Helix. After a 401 (e.g. no verified phone on the bot
+/// account) it stops trying for [`WHISPER_PAUSE`] instead of revalidating the
+/// token on every notice. One async guard covers the pause check, the call
+/// and the pause update, so concurrent notices cannot slip past a 401.
+pub struct HelixWhisperer<H> {
+    transport: H,
+    paused_until: tokio::sync::Mutex<Option<Instant>>,
+}
+
+impl<H> HelixWhisperer<H> {
+    pub fn new(transport: H) -> Self {
         Self {
-            helix,
-            paused_until: Mutex::new(None),
+            transport,
+            paused_until: tokio::sync::Mutex::new(None),
         }
     }
 }
 
-impl<T: TokenSource + 'static> Whisperer for HelixWhisperer<T> {
+impl<H: WhisperTransport> Whisperer for HelixWhisperer<H> {
     async fn whisper(&self, to_user_id: &str, text: &str) -> WhisperResult {
-        let paused = self
-            .paused_until
-            .lock()
-            .map(|p| p.is_some_and(|until| Instant::now() < until))
-            .unwrap_or(true);
-        if paused {
+        let mut paused_until = self.paused_until.lock().await;
+        if paused_until.is_some_and(|until| Instant::now() < until) {
             return WhisperResult::Failed;
         }
-        match self.helix.send_whisper(to_user_id, text).await {
+        match self.transport.send_whisper(to_user_id, text).await {
             Ok(WhisperOutcome::Accepted) => WhisperResult::Delivered,
             Ok(WhisperOutcome::Unknown) => WhisperResult::Uncertain,
             Ok(WhisperOutcome::Unauthorized) => {
-                if let Ok(mut p) = self.paused_until.lock() {
-                    *p = Some(Instant::now() + WHISPER_PAUSE);
-                }
+                *paused_until = Some(Instant::now() + WHISPER_PAUSE);
                 WhisperResult::Failed
             }
             Ok(WhisperOutcome::Rejected | WhisperOutcome::RateLimited { .. }) | Err(_) => {

@@ -281,3 +281,71 @@ async fn status_follows_the_connection() {
         .clone();
     assert_eq!(s.last_disconnect, Some(DisconnectReason::AuthRejected));
 }
+
+mod helix_whisperer {
+    use super::*;
+    use suit_commands::{HelixWhisperer, WhisperTransport};
+    use suit_twitch::helix::WhisperOutcome;
+
+    #[derive(Clone)]
+    struct Transport {
+        outcome: WhisperOutcome,
+        calls: Arc<Mutex<u32>>,
+    }
+
+    impl WhisperTransport for Transport {
+        async fn send_whisper(&self, _to: &str, _text: &str) -> Result<WhisperOutcome> {
+            *self.calls.lock().unwrap() += 1;
+            // Long enough for a second notice to arrive meanwhile.
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            Ok(self.outcome)
+        }
+    }
+
+    fn whisperer(outcome: WhisperOutcome) -> (Arc<HelixWhisperer<Transport>>, Arc<Mutex<u32>>) {
+        let calls = Arc::new(Mutex::new(0));
+        let t = Transport {
+            outcome,
+            calls: calls.clone(),
+        };
+        (Arc::new(HelixWhisperer::new(t)), calls)
+    }
+
+    #[tokio::test]
+    async fn after_a_401_overlapping_notices_make_one_call() {
+        let (w, calls) = whisperer(WhisperOutcome::Unauthorized);
+        let (a, b) = tokio::join!(w.whisper("1", "x"), w.whisper("2", "y"));
+        assert_eq!((a, b), (WhisperResult::Failed, WhisperResult::Failed));
+        assert_eq!(
+            *calls.lock().unwrap(),
+            1,
+            "the second waited and saw the pause"
+        );
+        assert_eq!(w.whisper("3", "z").await, WhisperResult::Failed);
+        assert_eq!(*calls.lock().unwrap(), 1);
+    }
+
+    #[tokio::test]
+    async fn outcomes_map_to_delivery_results() {
+        for (outcome, expected) in [
+            (WhisperOutcome::Accepted, WhisperResult::Delivered),
+            (WhisperOutcome::Unknown, WhisperResult::Uncertain),
+            (WhisperOutcome::Rejected, WhisperResult::Failed),
+            (
+                WhisperOutcome::RateLimited {
+                    retry_after: Duration::from_secs(1),
+                },
+                WhisperResult::Failed,
+            ),
+        ] {
+            let (w, calls) = whisperer(outcome);
+            assert_eq!(w.whisper("1", "x").await, expected, "{outcome:?}");
+            assert_eq!(
+                w.whisper("1", "x").await,
+                expected,
+                "no pause for {outcome:?}"
+            );
+            assert_eq!(*calls.lock().unwrap(), 2);
+        }
+    }
+}
