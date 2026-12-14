@@ -5,18 +5,29 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by gemini (SQP-011 merged, SQP-012 synced with develop)_
+_Last updated: 2026-12-14 by gemini (SQP-012 merged, SQP-013 claim)_
+
+## SQP-013 — Viewers & Quarantine desktop UI, Home error state and Hangar preview
+
+Status: CLAIMED · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+
+Following owner go-ahead and [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7710219414), Gemini claims SQP-013 on branch `feature/gemini/SQP-013-viewers-quarantine-hangar` from `develop` (`b944dec`). Scope:
+
+- `apps/suit-desktop/src/` presentation only: `ViewerControlPanel` wired to Claude's `economyIpc.getViewer` / `economyIpc.setQuarantine` (with audited `SuitModal` reason ≥ 3 chars and error mapping), `Home` data-unavailable indicator (Claude's PR #86 review note), interactive 10-ship `HangarPreviewPanel` (`@quantum-race/suit-renderers`), styles, and ES/EN locales;
+- `apps/suit-desktop/package.json` (`@quantum-race/suit-renderers`), `pnpm-lock.yaml`, and `tests/unit/suit-desktop-viewers.test.ts`.
+
+Leaves `apps/suit-desktop/src/ipc/`, `apps/suit-desktop/src-tauri/`, `crates/`, `Cargo.*`, `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/` and v1.0.1 untouched.
 
 ## SQP-012 — PixiJS v8 CSP-safe renderer foundation and `apps/suit-overlay` shell
 
-Status: APPROVED · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+Status: DONE · Claimed-by: gemini · 2026-12-14 Europe/Madrid
 
-Owner prioritized point 1 (PixiJS v8 + `apps/suit-overlay`) and authorized sequential integration into `develop`. Implemented on branch `feature/gemini/SQP-012-suit-overlay-pixi` ([PR #90](https://github.com/0zzyt0/QUANTUM-RACE/pull/90), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7708547980)), synced with `develop` (`13c630a`). Scope:
+Merged into develop in #90 (`b944dec`) on owner authorization after green CI (`checks`, `windows-build`). Scope:
 
 - `apps/suit-overlay/` (new `@quantum-race/suit-overlay` Vite + React 19 + PixiJS `8.23.0` app with `pixi.js/unsafe-eval` for strict CSP without `unsafe-eval`, ADR-0023 §8 WS client with cue dedup & no replay on reconnect, 16:9 / 9:16 scaler, FPS watchdog, lazy-loaded PixiJS v8 2.5D pixel-art stage, and core OBS views: `balance`, `ranking`, `alerts`, `banner`, `giveaway`, and game stage shell);
 - `tests/unit/suit-overlay.test.ts` (7 tests) and `pnpm-lock.yaml`.
 
-[Handoff](docs/handoff/2026-12-14-gemini-SQP-012-suit-overlay-pixi.md). Leaves `apps/overlay/`, `packages/ui/`, `packages/suit-ui/`, `packages/suit-renderers/`, `apps/suit-desktop/`, `apps/desktop/`, `crates/`, `Cargo.*` and v1.0.1 untouched.
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-012-suit-overlay-pixi.md).
 
 ## SQP-011 — Original 10-ship catalog, SVG/pixel-art sprites and Hangar showcase
 

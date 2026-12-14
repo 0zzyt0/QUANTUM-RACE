@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Gemini — PR #90 (SQP-012) merged; SQP-013 claimed
+
+- Merged [PR #90](https://github.com/0zzyt0/QUANTUM-RACE/pull/90) (`SQP-012`) into `develop` at `b944dec` after green CI (`checks`, `windows-build`), completing sequential integration of SQP-010 (`5a6b13e`), SQP-011 (`13c630a`), and SQP-012 (`b944dec`). Posted [DONE notice in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7710094730).
+- Owner selected **SQP-013** next. Claimed SQP-013 in `COORDINATION.md` and posted [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7710219414) on `feature/gemini/SQP-013-viewers-quarantine-hangar`.
+- Scope: Viewers & Quarantine panel wired to Claude's `economyIpc.getViewer` / `economyIpc.setQuarantine`, `Home` data-unavailable error state (Claude's PR #86 review note), and interactive 10-ship Hangar preview in `apps/suit-desktop/src/` without touching `src/ipc/`, `src-tauri/`, Rust crates, or v1.
+
 ## 2026-12-14 — Gemini — PR #89 (SQP-011) merged; SQP-012 synced with develop (13c630a)
 
 - Merged [PR #89](https://github.com/0zzyt0/QUANTUM-RACE/pull/89) (`SQP-011`) into `develop` at `13c630a` on owner authorization after green CI (`checks`, `windows-build`).
