@@ -86,7 +86,7 @@ async fn respects_poll_floor_rate_limit_and_cancel() {
     assert!(matches!(poll_now(&mut auth).await, Ok(Poll::Wait(_))));
     reply(&s, "/token", 429, json!({})).await;
     assert!(matches!(poll_now(&mut auth).await,Ok(Poll::Wait(d)) if d>Duration::from_secs(9)));
-    auth.cancel(BOT);
+    auth.cancel(BOT).await;
     assert_eq!(auth.poll(BOT).await, Err(Error::Disconnected));
 }
 
@@ -430,4 +430,96 @@ async fn dropping_a_consumer_does_not_cancel_queued_rotation() {
     // another token. The mock expects both validation calls and one refresh.
     service.shutdown().await.unwrap();
     s.verify().await;
+}
+
+async fn interrupted_pairing(auth: &mut Session, s: &MockServer) {
+    start(auth, s).await;
+    reply(s, "/token", 200, tokens()).await;
+    reply(s, "/validate", 503, json!({})).await;
+    assert!(matches!(poll_now(auth).await, Ok(Poll::Wait(d)) if d > Duration::from_secs(9)));
+}
+
+async fn expect_revoke(s: &MockServer, status: u16) {
+    Mock::given(method("POST"))
+        .and(path("/revoke"))
+        .and(body_string_contains("token=fake-access"))
+        .and(body_string_contains("client_id=testpublicclient"))
+        .respond_with(ResponseTemplate::new(status))
+        .expect(1)
+        .mount(s)
+        .await;
+}
+
+#[tokio::test]
+async fn validation_retries_without_reusing_the_device_code_or_saving_early() {
+    let (mut auth, s) = fixture().await;
+    interrupted_pairing(&mut auth, &s).await;
+    assert!(matches!(auth.access(BOT).await, Err(Error::Disconnected)));
+    assert!(matches!(auth.begin(BOT).await, Err(Error::Busy)));
+    assert!(matches!(auth.poll(BOT).await, Ok(Poll::Wait(_))));
+    assert!(auth.vault.load().await.unwrap().is_none());
+    assert!(auth.accounts[1].pin.is_none());
+    assert_eq!(s.received_requests().await.unwrap().len(), 3);
+    reply(&s, "/validate", 502, json!({})).await;
+    assert!(matches!(poll_now(&mut auth).await, Ok(Poll::Wait(d)) if d > Duration::from_secs(14)));
+    reply(&s, "/validate", 200, identity()).await;
+    assert!(matches!(poll_now(&mut auth).await, Ok(Poll::Connected(id)) if id.user_id == "123"));
+    assert_eq!(auth.access(BOT).await.unwrap().bearer(), "fake-access");
+    assert!(auth.vault.load().await.unwrap().is_some());
+    let requests = s.received_requests().await.unwrap();
+    assert_eq!(
+        requests.iter().filter(|r| r.url.path() == "/token").count(),
+        1
+    );
+}
+
+#[tokio::test]
+async fn wrong_account_is_revoked_even_when_denied_after_a_retry() {
+    for status in [200, 503] {
+        let (mut auth, s) = fixture().await;
+        interrupted_pairing(&mut auth, &s).await;
+        expect_revoke(&s, status).await;
+        let mut wrong = identity();
+        wrong["login"] = json!("wrong");
+        reply(&s, "/validate", 200, wrong).await;
+        assert_eq!(poll_now(&mut auth).await, Err(Error::Denied));
+        assert_eq!(auth.poll(BOT).await, Err(Error::Disconnected));
+        assert!(auth.vault.load().await.unwrap().is_none());
+        assert!(auth.accounts[1].pin.is_none());
+    }
+}
+
+#[tokio::test]
+async fn abandoned_grants_are_revoked_once_on_cancel_expiry_or_shutdown() {
+    for action in ["cancel", "poll", "timer", "shutdown", "replace"] {
+        let (mut auth, s) = fixture().await;
+        interrupted_pairing(&mut auth, &s).await;
+        expect_revoke(&s, 200).await;
+        match action {
+            "cancel" => {
+                auth.cancel(BOT).await;
+                assert_eq!(auth.poll(BOT).await, Err(Error::Disconnected));
+            }
+            "shutdown" => {
+                TwitchAuth::start(auth).shutdown().await.unwrap();
+                s.verify().await;
+                continue;
+            }
+            _ => {
+                auth.pending[1].as_mut().unwrap().deadline = Instant::now();
+                match action {
+                    "timer" => auth.expire(BOT).await,
+                    "replace" => {
+                        start(&mut auth, &s).await;
+                        auth.cancel(BOT).await;
+                        continue;
+                    }
+                    _ => {}
+                }
+                assert_eq!(auth.poll(BOT).await, Err(Error::Expired));
+            }
+        }
+        assert!(auth.vault.load().await.unwrap().is_none());
+        auth.cancel(BOT).await;
+    }
 }

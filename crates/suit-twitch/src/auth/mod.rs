@@ -92,8 +92,14 @@ pub struct Activation {
     pub poll_after: Duration,
 }
 
+enum Pairing {
+    Device(Zeroizing<String>),
+    Verifying(Tokens),
+    Expired,
+}
+
 struct Pending {
-    code: Zeroizing<String>,
+    phase: Pairing,
     deadline: Instant,
     next: Instant,
     interval: Duration,
@@ -221,6 +227,8 @@ impl Session {
         {
             return Err(Error::Busy);
         }
+        self.cancel(role).await;
+        let now = Instant::now();
         let grant = self.oauth.start(role).await?;
         let interval = Duration::from_secs(grant.interval.max(5));
         let deadline = now + Duration::from_secs(grant.expires_in);
@@ -228,7 +236,7 @@ impl Session {
             return Err(Error::Expired);
         }
         self.pending[i] = Some(Pending {
-            code: grant.device_code,
+            phase: Pairing::Device(grant.device_code),
             deadline,
             next: Instant::now() + interval,
             interval,
@@ -244,8 +252,28 @@ impl Session {
         })
     }
 
-    fn cancel(&mut self, role: Role) {
-        self.pending[role.index()] = None;
+    // A best-effort revoke must never hide the original pairing error.
+    async fn discard(&self, phase: Pairing) {
+        if let Pairing::Verifying(tokens) = phase {
+            let _ = self.oauth.revoke(&tokens.access_token).await;
+        }
+    }
+
+    async fn cancel(&mut self, role: Role) {
+        if let Some(p) = self.pending[role.index()].take() {
+            self.discard(p.phase).await;
+        }
+    }
+
+    // Clear abandoned grants even when the UI never polls again. Keep the
+    // expired state so a late poll still gets EXPIRED instead of DISCONNECTED.
+    async fn expire(&mut self, role: Role) {
+        if let Some(p) = &mut self.pending[role.index()]
+            && Instant::now() >= p.deadline
+        {
+            let phase = std::mem::replace(&mut p.phase, Pairing::Expired);
+            self.discard(phase).await;
+        }
     }
 
     async fn poll(&mut self, role: Role) -> Result<Poll> {
@@ -254,6 +282,7 @@ impl Session {
         let mut p = self.pending[i].take().ok_or(Error::Disconnected)?;
         let now = Instant::now();
         if now >= p.deadline {
+            self.discard(p.phase).await;
             return Err(Error::Expired);
         }
         if now < p.next {
@@ -261,23 +290,46 @@ impl Session {
             self.pending[i] = Some(p);
             return Ok(Poll::Wait(wait));
         }
-        let result = self.oauth.exchange(role, &p.code).await;
+        // A successful exchange consumes the device code. Only retry
+        // validation from then on, without granting access or persisting yet.
+        if let Pairing::Device(code) = &p.phase {
+            match self.oauth.exchange(role, code).await {
+                Ok(Exchange::Authorized(tokens)) => p.phase = Pairing::Verifying(tokens),
+                Ok(Exchange::Pending) => (),
+                Ok(Exchange::SlowDown) | Err(Error::Network) => {
+                    p.interval += Duration::from_secs(5)
+                }
+                Err(e) => return Err(e),
+            }
+        }
         if Instant::now() >= p.deadline {
+            self.discard(p.phase).await;
             return Err(Error::Expired);
         }
-        match result {
-            Ok(Exchange::Authorized(tokens)) => {
-                let verified = self.verify(role, &tokens).await?;
-                self.accounts[i].pin = Some(verified.identity.user_id.clone());
-                self.accounts[i].tokens = Some(tokens);
-                self.persist().await?;
-                let identity = verified.identity.clone();
-                self.verified[i] = Some(verified);
-                return Ok(Poll::Connected(identity));
+        if let Pairing::Verifying(tokens) = p.phase {
+            let result = self.verify(role, &tokens).await;
+            if Instant::now() >= p.deadline {
+                self.discard(Pairing::Verifying(tokens)).await;
+                return Err(Error::Expired);
             }
-            Ok(Exchange::Pending) => (),
-            Ok(Exchange::SlowDown) | Err(Error::Network) => p.interval += Duration::from_secs(5),
-            Err(e) => return Err(e),
+            match result {
+                Ok(verified) => {
+                    self.accounts[i].pin = Some(verified.identity.user_id.clone());
+                    self.accounts[i].tokens = Some(tokens);
+                    self.persist().await?;
+                    let identity = verified.identity.clone();
+                    self.verified[i] = Some(verified);
+                    return Ok(Poll::Connected(identity));
+                }
+                Err(Error::Network) => {
+                    p.phase = Pairing::Verifying(tokens);
+                    p.interval += Duration::from_secs(5);
+                }
+                Err(e) => {
+                    self.discard(Pairing::Verifying(tokens)).await;
+                    return Err(e);
+                }
+            }
         }
         p.next = (Instant::now() + p.interval).min(p.deadline);
         let wait = p.next.saturating_duration_since(Instant::now());
@@ -368,7 +420,7 @@ impl Session {
     /// Preserve identity pins, remove credentials locally before remote revocation.
     async fn disconnect(&mut self, role: Role) -> Result<()> {
         self.ready()?;
-        self.cancel(role);
+        self.cancel(role).await;
         self.invalidate(role);
         if let Some(tokens) = self.accounts[role.index()].tokens.take() {
             self.persist().await?;

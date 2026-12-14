@@ -12,7 +12,7 @@ _Last updated: 2026-12-14 by claude (SQP-000/001/002)_
 
 ## SQP-006 — Twitch OAuth in review
 
-[Draft PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83) integrates Rust device authorization, identity binding, a serialized TokenSource and a Windows credential adapter into the #84 workspace. [Test evidence and limitations](docs/handoff/2026-12-14-chatgpt-SQP-006.md). Desktop wiring, independent review and live validation remain pending.
+[Draft PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83) integrates Rust device authorization, identity binding, a serialized TokenSource and a Windows credential adapter into the #84 workspace. [Test evidence and limitations](docs/handoff/2026-12-14-chatgpt-SQP-006.md). Claude reviewed the initial integration. A temporary validation outage now retries without consuming a second device code. Rejected grants get a best-effort revocation. Desktop wiring and live validation remain pending.
 
 ## 1.0.1 — Desktop and Windows package artwork
 

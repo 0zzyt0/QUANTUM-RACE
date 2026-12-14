@@ -106,10 +106,11 @@ impl TwitchAuth {
             // validation deadline before handing out any credentials.
             let mut tick = tokio::time::interval(Duration::from_secs(60));
             tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-            loop {
+            let shutdown = loop {
                 let request = tokio::select! {
                     _ = tick.tick() => {
                         for role in [Role::Bot, Role::Broadcaster] {
+                            session.expire(role).await;
                             if session.accounts[role.index()].tokens.is_some() {
                                 // A failed check leaves no verified token. The next
                                 // consumer must pass validation or receive an error.
@@ -120,7 +121,7 @@ impl TwitchAuth {
                     }
                     incoming = rx.recv() => match incoming {
                         Some(request) => request,
-                        None => break,
+                        None => break None,
                     }
                 };
                 match request {
@@ -129,14 +130,14 @@ impl TwitchAuth {
                             .send(session.begin(role).await)
                             .is_err_and(|r| r.is_ok())
                         {
-                            session.cancel(role);
+                            session.cancel(role).await;
                         }
                     }
                     Request::Poll(role, reply) => {
                         let _ = reply.send(session.poll(role).await);
                     }
                     Request::Cancel(role, reply) => {
-                        session.cancel(role);
+                        session.cancel(role).await;
                         let _ = reply.send(Ok(()));
                     }
                     Request::Disconnect(role, reply) => {
@@ -160,11 +161,15 @@ impl TwitchAuth {
                         }
                         let _ = reply.send(Ok(()));
                     }
-                    Request::Shutdown(reply) => {
-                        let _ = reply.send(Ok(()));
-                        break;
-                    }
+                    Request::Shutdown(reply) => break Some(reply),
                 }
+            };
+            rx.close();
+            for role in [Role::Bot, Role::Broadcaster] {
+                session.cancel(role).await;
+            }
+            if let Some(reply) = shutdown {
+                let _ = reply.send(Ok(()));
             }
         });
         Self(tx)

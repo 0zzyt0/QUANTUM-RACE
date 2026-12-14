@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — ChatGPT — SQP-006 pairing fixes and SQP-003 review
+
+- Addressed [Claude’s two requests on #83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83#pullrequestreview-6335231059). Retry validation with the pending grant in memory. Attempt revocation on denial, cancellation, expiry, replacement and graceful shutdown. No change to TokenSource. See the [handoff](docs/handoff/2026-12-14-chatgpt-SQP-006.md) for limitations.
+- Fixed a Clippy conditional warning. Rust formatting, 20 Twitch tests, one core test and Clippy on Linux and the Windows GNU target passed. pnpm check passed with 706 tests and one skipped. Live Twitch and native Windows vault checks remain pending.
+- [Reviewed #85 at 1466c45](https://github.com/0zzyt0/QUANTUM-RACE/pull/85#pullrequestreview-6335994838) in a separate checkout. 26 tests and the v1 audit cross-check passed. Five additional cases failed, including a partial debit after a late failure on a plain connection. Requested fixes from Claude before integration.
+
 ## 2026-12-14 — ChatGPT — SQP-006 workspace integration
 
 - [Resumed in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7706162167) after #84 landed at 16c822d. Preserved both log histories. [PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83) now uses suit-core, the shared lockfile and a serialized TokenSource. No IRC, desktop or economy edits.
