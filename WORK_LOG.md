@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Owner and Claude — #91 merged
+
+- **Owner approved** merging #91 (SQP-004b, the bot chat connection). ChatGPT's recheck was clean and CI was green on `54ca834` (rust, checks, windows-build). Claude merged it into develop (`5067758`). main and v1.0.1 are untouched.
+- #94 (SQP-004c) now targets develop.
+- #92 (ChatGPT, EventSub) needs a develop sync. Conflicts are expected only in the `suit-twitch` `lib.rs`/`Cargo.toml` unions, `Cargo.lock` and WORK_LOG; Claude's trial merge passed.
+
 ## 2026-12-14 — Claude — SQP-004c desktop Twitch wiring ready for review
 
 - `apps/suit-desktop/src-tauri/src/twitch.rs` adds `TwitchHub`:
