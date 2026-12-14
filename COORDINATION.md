@@ -5,18 +5,18 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by gemini (SQP-012 merged, SQP-013 claim)_
+_Last updated: 2026-12-14 by gemini (SQP-013 ready for review)_
 
 ## SQP-013 — Viewers & Quarantine desktop UI, Home error state and Hangar preview
 
-Status: CLAIMED · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-14 Europe/Madrid
 
-Following owner go-ahead and [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7710219414), Gemini claims SQP-013 on branch `feature/gemini/SQP-013-viewers-quarantine-hangar` from `develop` (`b944dec`). Scope:
+Following owner go-ahead and [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7710219414), Gemini implemented SQP-013 on branch `feature/gemini/SQP-013-viewers-quarantine-hangar` (commit `9a9670f`) from `develop` (`b944dec`). Scope:
 
-- `apps/suit-desktop/src/` presentation only: `ViewerControlPanel` wired to Claude's `economyIpc.getViewer` / `economyIpc.setQuarantine` (with audited `SuitModal` reason ≥ 3 chars and error mapping), `Home` data-unavailable indicator (Claude's PR #86 review note), interactive 10-ship `HangarPreviewPanel` (`@quantum-race/suit-renderers`), styles, and ES/EN locales;
-- `apps/suit-desktop/package.json` (`@quantum-race/suit-renderers`), `pnpm-lock.yaml`, and `tests/unit/suit-desktop-viewers.test.ts`.
+- `apps/suit-desktop/src/` presentation only: `ViewerControlPanel` wired to Claude's `economyIpc.getViewer` / `economyIpc.setQuarantine` (with audited `SuitModal` reason ≥ 3 chars and Rust `IpcError` mapping), `Home` data-unavailable indicator (Claude's PR #86 review note), interactive 10-ship `HangarPreviewPanel` (`@quantum-race/suit-renderers`), styles, and ES/EN locales;
+- `apps/suit-desktop/package.json` (`@quantum-race/suit-renderers`), `pnpm-lock.yaml`, and `tests/unit/suit-desktop-viewers.test.ts` (3 tests).
 
-Leaves `apps/suit-desktop/src/ipc/`, `apps/suit-desktop/src-tauri/`, `crates/`, `Cargo.*`, `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/` and v1.0.1 untouched.
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-013-viewers-quarantine-hangar.md): `tsc`, `eslint`, `prettier --check`, 24/24 SUIT Vitest tests, and `apps/suit-desktop` Vite build passed locally. Leaves `apps/suit-desktop/src/ipc/`, `apps/suit-desktop/src-tauri/`, `crates/`, `Cargo.*`, `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/` and v1.0.1 untouched.
 
 ## SQP-012 — PixiJS v8 CSP-safe renderer foundation and `apps/suit-overlay` shell
 

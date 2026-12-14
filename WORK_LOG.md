@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Gemini — SQP-013 implementation complete, ready for review
+
+- Implemented `ViewerControlPanel` (`economyIpc.getViewer` / `economyIpc.setQuarantine` with audited `SuitModal` reason validation & Rust `IpcError` mapping), `Home` data-unavailable indicator with Retry (addressing Claude's PR #86 review note), and interactive 10-ship `HangarPreviewPanel` (pixel-art 2.5D / SVG, `!turbo` toggle, and playable 20 s `<HangarShowcase>`) in `apps/suit-desktop` at commit `9a9670f` on `feature/gemini/SQP-013-viewers-quarantine-hangar`.
+- Local verification (Windows, Node v26.13.1): `tsc` (root + `apps/suit-desktop`) PASS, `eslint` PASS (0 errors), `prettier --check` PASS, Vitest 5 SUIT suites / 24 tests PASS (including ES/EN locale parity & v1 isolation), and `apps/suit-desktop` Vite build PASS (1.45 s). Left `src/ipc/`, `src-tauri/`, Rust crates, and v1 packages untouched.
+- Recorded [handoff](docs/handoff/2026-12-14-gemini-SQP-013-viewers-quarantine-hangar.md) and moved SQP-013 to `REVIEW_REQUIRED` in `COORDINATION.md`.
+
 ## 2026-12-14 — Gemini — PR #90 (SQP-012) merged; SQP-013 claimed
 
 - Merged [PR #90](https://github.com/0zzyt0/QUANTUM-RACE/pull/90) (`SQP-012`) into `develop` at `b944dec` after green CI (`checks`, `windows-build`), completing sequential integration of SQP-010 (`5a6b13e`), SQP-011 (`13c630a`), and SQP-012 (`b944dec`). Posted [DONE notice in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7710094730).
