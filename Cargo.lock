@@ -3275,6 +3275,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 
 [[package]]
+name = "suit-commands"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "sqlx",
+ "suit-core",
+ "suit-db",
+ "suit-economy",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "suit-core"
 version = "0.1.0"
 dependencies = [
@@ -3309,6 +3322,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-single-instance",
+ "tempfile",
  "tokio",
  "tracing",
  "uuid",

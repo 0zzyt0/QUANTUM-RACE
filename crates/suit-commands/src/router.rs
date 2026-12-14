@@ -1,0 +1,319 @@
+//! Routes chat commands to the economy and decides the bot's answer
+//! (port of the wallet part of v1 `apps/desktop/src/main/chat.ts`).
+//!
+//! * Every economic command runs at most once per chat message: a receipt
+//!   (`twitch_event_receipts`, key `chat:<message id>`) is written in the same
+//!   transaction as its effect, with the outcome `applied`, `paused` or `ignored`.
+//! * Blacklisted viewers get no answer at all.
+//! * Quarantined viewers get one notice per 10 minutes, as a whisper that falls
+//!   back to a chat reply. `!cartera` still answers them.
+
+use std::collections::HashMap;
+
+use sqlx::{Acquire, SqliteConnection, SqlitePool};
+use suit_core::{Error, ErrorCode, MAX_EXACT, Millis, Result};
+use suit_economy::{
+    EarningKind, Purpose, UserId, Verdict, ViewerInput, active_rules, balances,
+    convert_qc_to_tickets, eligibility, is_quarantined, settings::earning_enabled_throughout,
+    upsert_viewer,
+};
+
+use crate::limits::{Cooldowns, Delivery, QUARANTINE_NOTICE_EVERY};
+use crate::parse::{Aliases, Arg, Command, Parsed};
+use crate::text::{Lang, Text};
+
+/// Largest believable delay between sending and receiving a chat message.
+pub const MAX_CHAT_DELAY: Millis = 30_000;
+/// Most Tickets one `!canjear` may ask for (v1 `MAX_REDEEM`).
+pub const MAX_REDEEM: i64 = 100;
+/// One `!cartera` answer per viewer every 10 s.
+pub const WALLET_COOLDOWN: Millis = 10_000;
+
+/// One chat message as received from Twitch. Every field is untrusted.
+#[derive(Debug, Clone)]
+pub struct ChatMessage {
+    /// Twitch message id (IRC `id` tag): the idempotency key.
+    pub message_id: String,
+    pub twitch_user_id: String,
+    pub login: String,
+    pub display_name: String,
+    pub text: String,
+    /// When Twitch says it was sent (IRC `tmi-sent-ts`).
+    pub sent_at: Millis,
+    /// When it reached this PC.
+    pub received_at: Millis,
+}
+
+/// What the bot should send.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Response {
+    pub text: String,
+    pub delivery: Delivery,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Outcome {
+    Applied,
+    Paused,
+    Ignored,
+}
+
+impl Outcome {
+    fn as_str(self) -> &'static str {
+        match self {
+            Outcome::Applied => "applied",
+            Outcome::Paused => "paused",
+            Outcome::Ignored => "ignored",
+        }
+    }
+}
+
+enum Answer {
+    None,
+    Chat(Text),
+    QuarantineNotice,
+}
+
+pub struct Router {
+    aliases: Aliases,
+    cooldowns: Cooldowns,
+    notices: HashMap<String, Millis>,
+    pub lang: Lang,
+}
+
+impl Default for Router {
+    fn default() -> Self {
+        Self::new(Aliases::default(), Lang::Es)
+    }
+}
+
+fn db_err(e: sqlx::Error) -> Error {
+    Error::internal(format!("database error: {e}"))
+}
+
+fn receipt_key(message_id: &str) -> String {
+    format!("chat:{message_id}")
+}
+
+impl Router {
+    pub fn new(aliases: Aliases, lang: Lang) -> Self {
+        Self {
+            aliases,
+            cooldowns: Cooldowns::new(WALLET_COOLDOWN),
+            notices: HashMap::new(),
+            lang,
+        }
+    }
+
+    /// Handles one chat message. `Ok(None)`: not a command, a duplicate, or
+    /// nothing to say. Storage failures roll everything back and are returned.
+    pub async fn handle(
+        &mut self,
+        pool: &SqlitePool,
+        msg: &ChatMessage,
+    ) -> Result<Option<Response>> {
+        let Some(parsed) = self.aliases.parse(&msg.text) else {
+            return Ok(None);
+        };
+        let times_ok = [msg.sent_at, msg.received_at]
+            .iter()
+            .all(|t| (0..=MAX_EXACT).contains(t));
+        if msg.message_id.trim().is_empty() || msg.message_id.len() > 128 || !times_ok {
+            return Ok(None);
+        }
+        let delayed =
+            msg.sent_at > msg.received_at || msg.received_at - msg.sent_at > MAX_CHAT_DELAY;
+        // Event time, never later than arrival.
+        let at = msg.sent_at.min(msg.received_at);
+
+        let mut tx = pool.begin().await.map_err(db_err)?;
+        let viewer = ViewerInput {
+            twitch_user_id: &msg.twitch_user_id,
+            login: &msg.login,
+            display_name: &msg.display_name,
+            is_follower: None,
+        };
+        let user = match upsert_viewer(&mut tx, &viewer, at).await {
+            Ok(id) => id,
+            Err(e) if e.code == ErrorCode::InvalidArgument => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        let login = msg.login.to_ascii_lowercase();
+        let answer = match parsed.command {
+            Command::Wallet => {
+                if delayed
+                    || !self
+                        .cooldowns
+                        .allow(&msg.twitch_user_id, Command::Wallet, msg.received_at)
+                {
+                    Answer::None
+                } else {
+                    wallet(&mut tx, user, at).await?
+                }
+            }
+            Command::Redeem => {
+                if receipt_exists(&mut tx, &msg.message_id).await? {
+                    Answer::None
+                } else {
+                    let (outcome, answer) = if delayed {
+                        (Outcome::Ignored, Answer::None)
+                    } else {
+                        redeem(&mut tx, user, &parsed, msg).await?
+                    };
+                    write_receipt(&mut tx, msg, "chat.wallet.redeem", outcome).await?;
+                    answer
+                }
+            }
+        };
+        tx.commit().await.map_err(db_err)?;
+
+        Ok(match answer {
+            Answer::None => None,
+            Answer::Chat(text) => Some(Response {
+                text: text.render(&login, self.lang),
+                delivery: Delivery::Chat {
+                    reply_to: Some(msg.message_id.clone()),
+                },
+            }),
+            Answer::QuarantineNotice => {
+                let last = self.notices.get(&msg.twitch_user_id);
+                if last.is_some_and(|t| msg.received_at - t < QUARANTINE_NOTICE_EVERY) {
+                    None
+                } else {
+                    self.notices
+                        .insert(msg.twitch_user_id.clone(), msg.received_at);
+                    Some(Response {
+                        text: Text::QuarantineNotice.render(&login, self.lang),
+                        delivery: Delivery::Whisper {
+                            to_user_id: msg.twitch_user_id.clone(),
+                            fallback_reply_to: Some(msg.message_id.clone()),
+                        },
+                    })
+                }
+            }
+        })
+    }
+}
+
+async fn receipt_exists(conn: &mut SqliteConnection, message_id: &str) -> Result<bool> {
+    let row: Option<i64> =
+        sqlx::query_scalar("SELECT 1 FROM twitch_event_receipts WHERE message_id = ?")
+            .bind(receipt_key(message_id))
+            .fetch_optional(&mut *conn)
+            .await
+            .map_err(db_err)?;
+    Ok(row.is_some())
+}
+
+async fn write_receipt(
+    conn: &mut SqliteConnection,
+    msg: &ChatMessage,
+    event_type: &str,
+    outcome: Outcome,
+) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO twitch_event_receipts (message_id, event_type, twitch_user_id, outcome, sent_at, received_at) \
+         VALUES (?, ?, ?, ?, ?, ?)",
+    )
+    .bind(receipt_key(&msg.message_id))
+    .bind(event_type)
+    .bind(&msg.twitch_user_id)
+    .bind(outcome.as_str())
+    .bind(msg.sent_at)
+    .bind(msg.received_at)
+    .execute(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    Ok(())
+}
+
+async fn wallet(conn: &mut SqliteConnection, user: UserId, at: Millis) -> Result<Answer> {
+    Ok(match eligibility(conn, user, Purpose::WalletQuery).await? {
+        Verdict::Blacklisted => Answer::None,
+        Verdict::NotFollower => Answer::Chat(Text::NotFollower),
+        _ => {
+            let w = balances(conn, user).await?;
+            let rules = active_rules(conn, at).await?;
+            Answer::Chat(Text::Wallet {
+                qc: w.qc,
+                tickets: w.tickets,
+                rate: rules.qc_per_ticket,
+                quarantined: is_quarantined(conn, user).await?,
+            })
+        }
+    })
+}
+
+async fn redeem(
+    conn: &mut SqliteConnection,
+    user: UserId,
+    parsed: &Parsed,
+    msg: &ChatMessage,
+) -> Result<(Outcome, Answer)> {
+    let count = match parsed.arg {
+        Arg::None => 1,
+        Arg::Count(n) if (1..=MAX_REDEEM).contains(&i64::from(n)) => i64::from(n),
+        _ => {
+            return Ok((
+                Outcome::Ignored,
+                Answer::Chat(Text::BadCount {
+                    max: MAX_REDEEM,
+                    alias: parsed.alias.clone(),
+                }),
+            ));
+        }
+    };
+    match eligibility(conn, user, Purpose::Spend).await? {
+        Verdict::Blacklisted => return Ok((Outcome::Ignored, Answer::None)),
+        Verdict::NotFollower => return Ok((Outcome::Ignored, Answer::Chat(Text::NotFollower))),
+        Verdict::Quarantined => return Ok((Outcome::Ignored, Answer::QuarantineNotice)),
+        Verdict::Allowed | Verdict::AllowedAsGuest => {}
+    }
+    // The Ticket switch must have been on from sending to arrival (v1).
+    if !earning_enabled_throughout(conn, EarningKind::Tickets, msg.sent_at, msg.received_at).await?
+    {
+        return Ok((Outcome::Paused, Answer::Chat(Text::Paused)));
+    }
+    let rules = active_rules(conn, msg.sent_at).await?;
+    // A savepoint: a refusal halfway through leaves nothing behind.
+    let mut sp = conn.begin().await.map_err(db_err)?;
+    let event_id = receipt_key(&msg.message_id);
+    let result = convert_qc_to_tickets(&mut sp, user, count, &event_id, "chat", msg.sent_at).await;
+    match result {
+        Ok(c) => {
+            sp.commit().await.map_err(db_err)?;
+            Ok(match c.applied {
+                suit_economy::Applied::Applied => (
+                    Outcome::Applied,
+                    Answer::Chat(Text::Redeemed {
+                        count,
+                        cost: c.qc_spent,
+                        qc: c.qc_balance,
+                        tickets: c.ticket_balance,
+                    }),
+                ),
+                suit_economy::Applied::Duplicate => (Outcome::Applied, Answer::None),
+            })
+        }
+        Err(e) => {
+            sp.rollback().await.map_err(db_err)?;
+            let answer = match e.code {
+                ErrorCode::InsufficientQp => {
+                    let w = balances(conn, user).await?;
+                    Text::Insufficient {
+                        count,
+                        cost: count.saturating_mul(rules.qc_per_ticket),
+                        qc: w.qc,
+                    }
+                }
+                ErrorCode::EarningPaused => {
+                    return Ok((Outcome::Paused, Answer::Chat(Text::Paused)));
+                }
+                ErrorCode::InvalidStateTransition => Text::WalletOff,
+                ErrorCode::Internal | ErrorCode::IntegrityError => return Err(e),
+                _ => Text::Failed,
+            };
+            Ok((Outcome::Ignored, Answer::Chat(answer)))
+        }
+    }
+}

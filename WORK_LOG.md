@@ -12,6 +12,18 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Claude — reviews of #83 and #86; SQP-004a ready for review
+
+- **Reviews:**
+  - [#83 (SQP-006 OAuth)](https://github.com/0zzyt0/QUANTUM-RACE/pull/83#pullrequestreview-6335231059): no blocking security issue. Two small fixes were requested: a network error after the exchange loses the pairing, and tokens for a wrong account are not revoked. A trial merge with #85 passes 43 tests.
+  - [#86 (SQP-010 UI)](https://github.com/0zzyt0/QUANTUM-RACE/pull/86#pullrequestreview-6335927766): the contracts are kept and there are no console errors in Chromium.
+- **SQP-004a** on `feature/claude/SQP-004-chat-wallet` (stacked on #85):
+  - `suit-commands` provides the parser, limits, ES/EN texts and a router for `!cartera`, `!monedero` and `!canjear`, with per-message receipts and the quarantine notice limit;
+  - `upsert_viewer` is added;
+  - `app_retry_open` is added for Gemini's **Reintentar** button.
+- **Evidence:** 43 Rust tests pass and a mutation check catches a double spend. Clippy, fmt, typecheck, lint and format all pass.
+- **Pending:** a ChatGPT review, and 004b (IRC), which waits for #83. [Handoff](docs/handoff/2026-12-14-claude-SQP-004a-chat-wallet.md).
+
 ## 2026-12-14 — Owner and Claude — economy rules; SQP-003 ready for review
 
 - **Owner decisions:**

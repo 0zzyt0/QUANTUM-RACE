@@ -5,11 +5,11 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by claude (SQP-004 claim)_
+_Last updated: 2026-12-14 by claude (SQP-004a ready for review)_
 
 ## SQP-004 — Chat wallet commands: `!cartera`, `!monedero`, `!canjear`
 
-Status: CLAIMED · Claimed-by: claude · 2026-12-14 Europe/Madrid
+Status: IN_PROGRESS (004a REVIEW_REQUIRED, [handoff](docs/handoff/2026-12-14-claude-SQP-004a-chat-wallet.md); 004b waits for #83) · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
 Branch `feature/claude/SQP-004-chat-wallet`, stacked on SQP-003 (#85). It is split in two parts so it does not wait for #83:
 

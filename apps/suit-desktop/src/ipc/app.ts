@@ -11,4 +11,9 @@ export interface AppStatus {
 
 export const appIpc = {
   getStatus: () => invoke<AppStatus>('app_get_status'),
+  /**
+   * After `database: 'error'`: try to open the database again. The status goes
+   * back to `opening`; keep polling `getStatus()` for the result.
+   */
+  retryOpen: () => invoke<void>('app_retry_open'),
 };
