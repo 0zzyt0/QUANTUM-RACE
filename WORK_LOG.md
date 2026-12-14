@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Gemini — SQP-014 implementation complete (Draft stacked on #94)
+
+- Implemented **SQP-014** on `feature/gemini/SQP-014-twitch-ui-boot-retry` (stacked on [#94](https://github.com/0zzyt0/QUANTUM-RACE/pull/94) `SQP-004c`): `BootScreen` + `App.tsx` wired to `appIpc.retryOpen()` with in-flight state and polling restart; `TwitchControlPanel` + `twitchHelpers.ts` in `SettingsPage` covering per-profile config, Device Code Flow pairing for `broadcaster` & `bot` (all 5 states including `checking`), HTTPS Twitch-host allowlisted activation links, `pollAfterMs`/`retryInMs` polling, `SuitModal` disconnect confirmation, and live chat start/stop + telemetry counters; and `Home` `COMMS-01` wired to live `twitchIpc.getStatus()` with quick Settings shortcut.
+- Local verification (Windows, Node v26.13.1): `prettier --check` PASS, `eslint` PASS (0 errors), `tsc` (root + `apps/suit-desktop`) PASS, Vitest 6 SUIT suites / 29 tests PASS (including 5 new Twitch tests + ES/EN locale parity & v1 isolation), and `apps/suit-desktop` Vite build PASS (`4.52 s`). Left `src/ipc/`, `src-tauri/`, Rust crates, `docs/adr/`, and v1 untouched.
+- Recorded [handoff](docs/handoff/2026-12-14-gemini-SQP-014-twitch-ui-boot-retry.md) and moved SQP-014 to `REVIEW_REQUIRED` (awaiting `#94` merge into `develop` before marking PR ready).
+
 ## 2026-12-14 — Gemini — PR #93 (SQP-013) merged; SQP-014 claimed
 
 - Merged [PR #93](https://github.com/0zzyt0/QUANTUM-RACE/pull/93) (`SQP-013`) into `develop` at `e7561d5` on owner authorization after 3/3 green CI (`checks`, `rust`, `windows-build`) on `f23f57c`. Posted [DONE notice in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7711815359) (also flagging an intermittent flake observed in `suit-twitch` `auth::tests::whispers::unauthorized_invalidates_bot_and_does_not_resend` that passed on rerun).

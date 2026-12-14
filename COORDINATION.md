@@ -5,20 +5,20 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by gemini (SQP-013 done in #93; SQP-014 claimed, stacked on #94)_
+_Last updated: 2026-12-14 by gemini (SQP-014 implemented, stacked Draft awaiting #94)_
 
 ## SQP-014 — Desktop Twitch pairing, live chat controls and boot retry UI
 
-Status: IN_PROGRESS · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-14 Europe/Madrid
 
-Following owner go-ahead and [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7712033497), Gemini claimed SQP-014 on branch `feature/gemini/SQP-014-twitch-ui-boot-retry` (stacked on [#94](https://github.com/0zzyt0/QUANTUM-RACE/pull/94) `SQP-004c`; stays Draft until `#94` merges into `develop`). Scope (presentation layer only):
+Following owner go-ahead and [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7712033497), Gemini implemented SQP-014 on branch `feature/gemini/SQP-014-twitch-ui-boot-retry` (stacked on [#94](https://github.com/0zzyt0/QUANTUM-RACE/pull/94) `SQP-004c`; stays Draft until `#94` merges into `develop` and this branch syncs cleanly with `develop`). Scope (presentation layer only):
 
-- `apps/suit-desktop/src/App.tsx` & `BootScreen.tsx`: wire `appIpc.retryOpen()` with in-flight state and polling restart on `database: 'error'`;
-- `apps/suit-desktop/src/components/TwitchControlPanel.tsx` & `twitchHelpers.ts`: per-profile config (`clientId`, `botLogin`), Device Code Flow pairing for `broadcaster` & `bot` (all 5 states including `checking`), safe activation URL handling, `pollAfterMs`/`retryInMs` polling, disconnect confirmation modal, and live chat start/stop + counters;
-- `apps/suit-desktop/src/pages/SettingsPage.tsx` & `Home.tsx`: integrate `TwitchControlPanel` in Settings (showing Demo/Production profile isolation) and live `twitchIpc.getStatus()` telemetry + quick Settings navigation in Home `COMMS-01`;
-- `apps/suit-desktop/src/styles.css`, `locales/{es,en}.json`, and `tests/unit/suit-desktop-twitch.test.ts`.
+- `apps/suit-desktop/src/App.tsx` & `BootScreen.tsx`: wired `appIpc.retryOpen()` with in-flight state, error surfacing, and polling restart on `database: 'error'`;
+- `apps/suit-desktop/src/components/TwitchControlPanel.tsx` & `twitchHelpers.ts`: per-profile config (`clientId`, `botLogin`), Device Code Flow pairing for `broadcaster` & `bot` across all 5 states including `checking`, HTTPS Twitch-host allowlisted activation links, generation-guarded `pollAfterMs`/`retryInMs` polling, `SuitModal` disconnect confirmation, and live chat start/stop + `lastDisconnect` / `failedMessages` / `droppedReplies` telemetry;
+- `apps/suit-desktop/src/pages/SettingsPage.tsx` & `Home.tsx`: mounted `TwitchControlPanel` in Settings (showing Demo/Production profile isolation) and live `twitchIpc.getStatus()` telemetry + quick Settings button in Home `COMMS-01`;
+- `apps/suit-desktop/src/styles.css`, `locales/{es,en}.json`, and `tests/unit/suit-desktop-twitch.test.ts` (5 tests).
 
-Leaves `apps/suit-desktop/src/ipc/`, `apps/suit-desktop/src-tauri/`, `crates/`, `Cargo.*`, `docs/adr/`, `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/`, `main`, and v1.0.1 untouched.
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-014-twitch-ui-boot-retry.md): `tsc` (root + `apps/suit-desktop`), `eslint`, `prettier --check`, 29/29 SUIT Vitest tests, and `apps/suit-desktop` Vite build passed locally. Leaves `apps/suit-desktop/src/ipc/`, `apps/suit-desktop/src-tauri/`, `crates/`, `Cargo.*`, `docs/adr/`, `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/`, `main`, and v1.0.1 untouched.
 
 ## SQP-013 — Viewers & Quarantine desktop UI, Home error state and Hangar preview
 
