@@ -1,0 +1,70 @@
+/* SUIT - QUANTUM PLAY! onboard-computer design tokens (isolated from v1 packages/ui). */
+@import '@fontsource/orbitron/500.css';
+@import '@fontsource/orbitron/700.css';
+@import '@fontsource/exo-2/400.css';
+@import '@fontsource/exo-2/500.css';
+@import '@fontsource/exo-2/600.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/600.css';
+
+@theme {
+  --color-void: #040912;
+  --color-deck: #0a1424;
+  --color-hull: #102138;
+  --color-cyan: #00e0ff;
+  --color-violet: #9568ff;
+  --color-ok: #00e5a0;
+  --color-warn: #ffb020;
+  --color-crit: #ff3b5c;
+  --color-ink: #eaf5ff;
+  --color-ink-dim: #8ba6c4;
+  --color-ink-faint: #526c8a;
+  --font-display: 'Orbitron', 'Segoe UI', sans-serif;
+  --font-sans: 'Exo 2', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
+}
+
+:root {
+  --suit-void-deep: #030710;
+  --suit-void: #040912;
+  --suit-deck: #0a1424;
+  --suit-hull: #102138;
+  --suit-hull-elevated: #152b48;
+
+  --suit-cyan: #00e0ff;
+  --suit-amber: #ffb020;
+  --suit-emerald: #00e5a0;
+  --suit-crimson: #ff3b5c;
+  --suit-violet: #9568ff;
+
+  --suit-ink: #eaf5ff;
+  --suit-ink-dim: #8ba6c4;
+  --suit-ink-faint: #526c8a;
+
+  --suit-border: rgb(0 224 255 / 0.16);
+  --suit-border-strong: rgb(0 224 255 / 0.42);
+  --suit-surface-glass: rgb(9 19 35 / 0.82);
+
+  --suit-font-display: 'Orbitron', 'Segoe UI', sans-serif;
+  --suit-font-sans: 'Exo 2', 'Segoe UI', system-ui, sans-serif;
+  --suit-font-mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
+
+  --suit-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --suit-dur-fast: 140ms;
+  --suit-dur-med: 240ms;
+}
+
+@layer components {
+  .suit-title,
+  .qr-title {
+    font-family: var(--suit-font-display);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .suit-num,
+  .qr-num {
+    font-family: var(--suit-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
