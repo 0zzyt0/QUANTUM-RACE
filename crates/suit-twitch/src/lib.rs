@@ -3,3 +3,4 @@
 
 pub mod auth;
 pub mod helix;
+pub mod irc;

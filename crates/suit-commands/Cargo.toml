@@ -9,6 +9,8 @@ license.workspace = true
 [dependencies]
 suit-core.workspace = true
 suit-economy.workspace = true
+suit-twitch.workspace = true
+tokio = { workspace = true, features = ["sync", "time", "macros", "rt"] }
 sqlx.workspace = true
 serde.workspace = true
 

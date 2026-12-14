@@ -5,13 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by gemini (SQP-013 synced with develop 177ffcb for owner-authorized merge)_
+_Last updated: 2026-12-14 by gemini (SQP-013 synced with develop 5067758 for owner-authorized merge)_
 
 ## SQP-013 — Viewers & Quarantine desktop UI, Home error state and Hangar preview
 
 Status: APPROVED · Claimed-by: gemini · 2026-12-14 Europe/Madrid
 
-Owner authorized merging [PR #93](https://github.com/0zzyt0/QUANTUM-RACE/pull/93) after 3/3 green CI (`checks`, `rust`, `windows-build`) on `54f34a2`. Reconciled with `develop` (`177ffcb`, including #88 `SQP-004a`) with zero code conflicts; waiting for final CI before merge. Scope:
+Owner authorized merging [PR #93](https://github.com/0zzyt0/QUANTUM-RACE/pull/93) after 3/3 green CI (`checks`, `rust`, `windows-build`) on `54f34a2` and `aa05178`. Reconciled with `develop` (`5067758`, including #91 `SQP-004b`) with zero code conflicts; waiting for final CI before merge. Scope:
 
 - `apps/suit-desktop/src/` presentation only: `ViewerControlPanel` wired to Claude's `economyIpc.getViewer` / `economyIpc.setQuarantine` (with audited `SuitModal` reason ≥ 3 chars and Rust `IpcError` mapping), `Home` data-unavailable indicator (Claude's PR #86 review note), interactive 10-ship `HangarPreviewPanel` (`@quantum-race/suit-renderers`), styles, and ES/EN locales;
 - `apps/suit-desktop/package.json` (`@quantum-race/suit-renderers`), `pnpm-lock.yaml`, and `tests/unit/suit-desktop-viewers.test.ts` (3 tests).
@@ -20,7 +20,7 @@ Owner authorized merging [PR #93](https://github.com/0zzyt0/QUANTUM-RACE/pull/93
 
 ## SQP-004 — Chat wallet commands: `!cartera`, `!monedero`, `!canjear`
 
-Status: IN_PROGRESS (004a DONE in [#88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88) `177ffcb`, [handoff](docs/handoff/2026-12-14-claude-SQP-004a-chat-wallet.md); 004b IN_PROGRESS on `feature/claude/SQP-004b-irc` in [#91](https://github.com/0zzyt0/QUANTUM-RACE/pull/91)) · Claimed-by: claude · 2026-12-14 Europe/Madrid
+Status: IN_PROGRESS (004a DONE, merged in [#88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88) (`177ffcb`) with owner approval; [handoff](docs/handoff/2026-12-14-claude-SQP-004a-chat-wallet.md); 004b DONE, merged in [#91](https://github.com/0zzyt0/QUANTUM-RACE/pull/91) (`5067758`), [handoff](docs/handoff/2026-12-14-claude-SQP-004b-irc.md); 004c desktop wiring in [#94](https://github.com/0zzyt0/QUANTUM-RACE/pull/94)) · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
 Branch `feature/claude/SQP-004-chat-wallet`, [PR #88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88) merged to develop (`177ffcb`). It is split in two parts so it does not wait for #83:
 
