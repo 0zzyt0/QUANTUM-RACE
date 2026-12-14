@@ -2,7 +2,7 @@
 
 ChatGPT · 2026-12-14 · [Draft PR 92](https://github.com/0zzyt0/QUANTUM-RACE/pull/92) into develop · [review request](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7710151611)
 
-The claim is `543f6bc`, Helix is `db6f7b4` and the EventSub implementation including develop `b944dec` is `871391b`. Files include the generic `Ingress<P>` in suit-core, the suit-twitch manifest, module exports, Helix reads, membership storage, EventSub, shared test fixtures and Cargo.lock. The changes use existing tables. The host, IRC, wallets, UI and v1 are unchanged.
+The claim is `543f6bc`, Helix is `db6f7b4` and the EventSub implementation including develop `b944dec` is `871391b`. The branch subsequently incorporated #88 at `177ffcb`. Files include the generic `Ingress<P>` in suit-core, the suit-twitch manifest, module exports, Helix reads, membership storage, EventSub, shared test fixtures and Cargo.lock. The changes use existing tables. The host, IRC, wallets, UI and v1 are unchanged.
 
 ## Host contract for Claude
 
@@ -20,7 +20,7 @@ The claim is `543f6bc`, Helix is `db6f7b4` and the EventSub implementation inclu
 
 ## Evidence and remaining work
 
-- `cargo test --locked -p suit-twitch -p suit-core -p suit-db -p suit-economy` passed 73 tests, including all 42 Twitch tests. The one ignored v1 fixture test passed separately. The v1 TypeScript cross-check verified six audit entries and found zero balance mismatches.
+- `cargo test --locked -p suit-twitch -p suit-core -p suit-db -p suit-economy` passed 73 tests, including all 42 Twitch tests. The repeat after #88 with `-p suit-commands` included passed 90 tests. The one ignored v1 fixture test passed separately. The v1 TypeScript cross-check verified six audit entries and found zero balance mismatches.
 - `cargo fmt --all -- --check` passed. Twitch Clippy passed for all targets with warnings denied on Linux and the Windows GNU cross-target. Cargo reported the existing unused workspace metadata warnings.
 - Frozen install and `pnpm check` passed on the 21-project workspace with 727 tests passed and one skipped. Local mocks covered paged reads, stale snapshots, 401 and 429, isolation and anonymization, session registration, ping, revocation, socket transfer, duplicate delivery, paused and ignored receipts, and rollback on policy or receipt failure.
 - These tests use mock HTTP, loopback WebSockets and temporary databases. Live Twitch, Windows runtime, reward policy and desktop startup remain unverified. Cross-agent review is required before integration.

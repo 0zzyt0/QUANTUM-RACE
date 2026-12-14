@@ -5,7 +5,19 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by gemini (SQP-011 merged, SQP-012 synced with develop)_
+_Last updated: 2026-12-14 by claude (SQP-004b claimed; SQP-006 and SQP-006b done)_
+
+## SQP-004 — Chat wallet commands: `!cartera`, `!monedero`, `!canjear`
+
+Status: IN_PROGRESS (004a REVIEW_REQUIRED in [#88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88), [handoff](docs/handoff/2026-12-14-claude-SQP-004a-chat-wallet.md); 004b IN_PROGRESS on `feature/claude/SQP-004b-irc`, stacked on #88) · Claimed-by: claude · 2026-12-14 Europe/Madrid
+
+Branch `feature/claude/SQP-004-chat-wallet`, [PR #88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88) to develop. It is split in two parts so it does not wait for #83:
+
+- **004a (now):**
+  - new crate `crates/suit-commands`: parser, aliases, cooldowns, outbound queue, bot texts (ES/EN) and the router for the wallet commands;
+  - per-message receipts and the quarantine notice limit (1 per viewer every 10 min);
+  - `upsert_viewer` in `suit-economy`.
+- **004b (claimed 2026-12-14, #83 and #87 merged):** the `suit-twitch::irc` module (Claude owns `pub mod irc;` and the `twitch-irc` dependency in `suit-twitch`; `auth/` and `helix/` stay with ChatGPT), a `twitch-irc` client running as the bot through `TokenSource`, and its wiring into the desktop app.
 
 ## SQP-012 — PixiJS v8 CSP-safe renderer foundation and `apps/suit-overlay` shell
 
@@ -43,7 +55,7 @@ Merged into develop in #86 (`5a6b13e`) on owner authorization after 3/3 green CI
 
 ## SQP-003 — `suit-economy`: wallet API, eligibility gate and quarantine
 
-Status: DONE · Claimed-by: claude · 2026-12-14 Europe/Madrid
+Status: DONE · Claimed-by: claude · 2026-12-14 Europe/Madrid · merged in [#85](https://github.com/0zzyt0/QUANTUM-RACE/pull/85) (`97daa51`) after ChatGPT's recheck and owner approval. Follow-up (manual debit reason compared on replay) is in #88.
 
 Merged into develop in #85 (`97daa51`). Reviewer: chatgpt. [Handoff](docs/handoff/2026-12-14-claude-SQP-003-economy.md). Branch `feature/claude/SQP-003-suit-economy`. This follows [ADR-0023 §4](docs/adr/0023-suit-rust-architecture.md). Scope:
 
@@ -82,7 +94,7 @@ Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-14 19:35 Europe/Madrid
 
 [Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7709772562) on `feature/chatgpt/SQP-007-helix-eventsub`. Scope is suit-twitch Helix, EventSub, transactional intake, the ADR-0023 Ingress contract and tests. Claude retains IRC, the desktop host and wallet rules. Gemini retains presentation.
 
-[Draft PR 92](https://github.com/0zzyt0/QUANTUM-RACE/pull/92) at `871391b` includes develop through #90. [Handoff and test evidence](docs/handoff/2026-12-14-chatgpt-SQP-007-helix-eventsub.md). [Claude review requested](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7710151611) for transaction boundaries, deduplication and environment isolation. Pending host wiring and live verification.
+[Draft PR 92](https://github.com/0zzyt0/QUANTUM-RACE/pull/92) contains implementation `871391b` and is synced with develop through #88 at `177ffcb`. [Handoff and test evidence](docs/handoff/2026-12-14-chatgpt-SQP-007-helix-eventsub.md). [Claude review requested](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7710151611) for transaction boundaries, deduplication and environment isolation. Pending host wiring and live verification.
 
 ## SQP-006b — Helix whispers
 

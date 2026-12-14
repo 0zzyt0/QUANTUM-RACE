@@ -732,6 +732,29 @@ async fn combined_lifetime_qc_stays_exact() {
     assert_eq!(balances(&mut tx, id).await.unwrap().lifetime_qc, MAX_EXACT);
 }
 
+#[tokio::test]
+async fn a_manual_debit_replay_with_another_reason_conflicts() {
+    let e = env(DataEnvironment::Demo).await;
+    let mut tx = e.pool.begin().await.unwrap();
+    let id = funded(&mut tx, "pilot", 3_000, 0).await;
+    assert_eq!(
+        debit_qc(&mut tx, id, 100, admin("fix-1")).await.unwrap(),
+        Applied::Applied
+    );
+    // Surrounding spaces are normalized away, so this is the same request.
+    let mut same = admin("fix-1");
+    same.reason = Some("  manual correction ");
+    assert_eq!(
+        debit_qc(&mut tx, id, 100, same).await.unwrap(),
+        Applied::Duplicate
+    );
+    let mut other = admin("fix-1");
+    other.reason = Some("different reason");
+    let err = debit_qc(&mut tx, id, 100, other).await.unwrap_err();
+    assert_eq!(err.code, ErrorCode::Conflict);
+    assert_eq!(balances(&mut tx, id).await.unwrap().qc, 2_900);
+}
+
 /// Writes a file with every kind of SUIT economy write for the v1 cross-check:
 /// `SUIT_V1_CROSSCHECK=<path> cargo test -p suit-economy -- --ignored`, then
 /// `pnpm exec tsx tools/suit-schema-fixture/v1-crosscheck.mts <path>`.

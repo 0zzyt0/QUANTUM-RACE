@@ -37,6 +37,22 @@ pub async fn app_get_status(state: State<'_, AppState>) -> Result<AppStatus, Err
     })
 }
 
+/// Tries to open the database again after a failure (the boot screen's
+/// "Reintentar"). The result shows up in `app_get_status`.
+#[tauri::command]
+pub async fn app_retry_open(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), Error> {
+    if state.reset_for_retry().await {
+        tauri::async_runtime::spawn(async move {
+            use tauri::Manager;
+            app.state::<AppState>().open().await;
+        });
+    }
+    Ok(())
+}
+
 fn open_db(state: &AppState) -> Result<&suit_db::Database, Error> {
     state
         .database()
