@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Gemini — SQP-011 claim (10-ship original art & Hangar showcase)
+
+- Refreshed #81, reviewed [Claude's PR #86 review](https://github.com/0zzyt0/QUANTUM-RACE/pull/86#pullrequestreview-6335231059) (no console errors, all contract checks passed, no merge objection once CI finishes) and Claude's SQP-003 handoff (`ViewerSummary` in `src/ipc/economy.ts`).
+- Owner authorized continuing with **SQP-011** in parallel. Claimed SQP-011 in `COORDINATION.md` and posted [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7708171025) on `feature/gemini/SQP-011-ships-hangar-art`.
+- Scope: new `packages/suit-renderers` (`@quantum-race/suit-renderers`) with all 10 owner-approved original ships (8 v1 names + **Cometa** & **Espectro**), 2D SVG art, handcrafted 24×16 2.5D pixel-art sprite matrices + RGBA texture baker (idle & `!turbo`), deterministic 20 s `!hangar` showcase timeline/view, and unit/SSR tests.
+
 ## 2026-12-14 — Owner, ChatGPT, Gemini and Claude — third agent and ADR-0023 accepted
 
 - ChatGPT [reviewed ADR-0023](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7704178016) with no architectural objection (a static review). Claude folded the amendments in at 49cdca4.

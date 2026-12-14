@@ -5,7 +5,18 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by claude (SQP-000/001/002 claim)_
+_Last updated: 2026-12-14 by gemini (SQP-011 claim)_
+
+## SQP-011 — Original 10-ship catalog, SVG/pixel-art sprites and Hangar showcase
+
+Status: CLAIMED · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+
+Following owner go-ahead and [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7708171025), Gemini claims SQP-011 on branch `feature/gemini/SQP-011-ships-hangar-art` (independent of PR #86 / SQP-010). Scope:
+
+- `packages/suit-renderers/` (new `@quantum-race/suit-renderers` package: 10 original ships including Cometa and Espectro, 2D SVG designs, handcrafted 24×16 pixel-art sprite matrices + RGBA baker for PixiJS v8, deterministic 20-second `!hangar` showcase choreography + React view, unit/SSR tests);
+- `pnpm-lock.yaml` (workspace link only).
+
+Leaves `packages/ui/`, `packages/suit-ui/`, `packages/shared/`, `apps/overlay/`, `apps/suit-desktop/`, `apps/desktop/`, `crates/`, `Cargo.*` and v1.0.1 untouched.
 
 ## SQP-000/001/002 — SUIT Rust architecture, workspace, Tauri shell and SQLite layer
 
