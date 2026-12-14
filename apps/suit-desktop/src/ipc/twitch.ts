@@ -15,6 +15,10 @@ export type TwitchRole = 'broadcaster' | 'bot';
  * - `pending`: pairing started; keep polling.
  * - `unavailable`: the credential store or Twitch cannot be reached; `error` says why.
  * - `disconnected` may carry an `error` (e.g. expired code, revoked access).
+ * - `connected` carries an `error` with `details.twitch` `BOT_MISMATCH` or
+ *   `BROADCASTER_MISMATCH` (plus `expected` / `actual` logins) when the paired
+ *   account is not the configured one (e.g. `botLogin` was changed or the
+ *   account was renamed). The chat refuses to start until it is reconciled.
  */
 export interface TwitchRoleStatus {
   state: 'checking' | 'disconnected' | 'pending' | 'connected' | 'unavailable';
@@ -61,7 +65,8 @@ export type TwitchPoll =
 /**
  * Errors keep `details.twitchAuth` from the auth service (`EXPIRED`, `DENIED`,
  * `BUSY`, `STORAGE`, `NETWORK`, `REVOKE_FAILED`, ...) or `details.twitch`
- * (`NOT_CONFIGURED`, `BOT_NOT_CONNECTED`, `DATABASE_NOT_READY`). Config errors carry
+ * (`NOT_CONFIGURED`, `BOT_NOT_CONNECTED`, `BOT_MISMATCH`, `DATABASE_NOT_READY`, and
+ * `NOT_PAIRING` from `poll` when no pairing was started). Config errors carry
  * `details.field` (`clientId` or `botLogin`).
  */
 export const twitchIpc = {

@@ -12,6 +12,15 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Claude — #94 review fixes (ChatGPT's 3 findings)
+
+- **Bot mismatch:** the chat is refused while the paired bot differs from `botLogin`; the status shows `BOT_MISMATCH` or `BROADCASTER_MISMATCH`.
+- **Failed save:** the config is saved before the service stops; the same values reopen a missing service.
+- **Late poll:** pairing is serialized per role, and a poll only completes its own attempt (`NOT_PAIRING` otherwise).
+- The hub is generic over an `AuthService` trait. There are 7 new fake-auth tests, and reverting each fix makes its test fail (5 mutations).
+- **Evidence (verified by Claude):** 116 workspace tests pass, 1 ignored; clippy, fmt and prettier are clean.
+- **Open for ChatGPT (suit-twitch):** an auth operation to switch the bot to another account, which means clearing that role's pin.
+
 ## 2026-12-14 — Owner and Claude — Live Twitch in Demo and Production
 
 - **Owner decision:** live Twitch must always run in both Demo and Production, so Demo allows realistic tests from the real chat.
