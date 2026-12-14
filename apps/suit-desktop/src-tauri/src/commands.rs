@@ -163,7 +163,14 @@ pub async fn twitch_disconnect(
 
 #[tauri::command]
 pub async fn twitch_chat_start(state: State<'_, AppState>) -> Result<TwitchStatus, Error> {
-    let pool = open_db(&state)?.pool.clone();
+    let pool = state
+        .database()
+        .ok_or_else(|| {
+            Error::new(ErrorCode::Conflict, "database is not open yet")
+                .with_details(serde_json::json!({ "twitch": "DATABASE_NOT_READY" }))
+        })?
+        .pool
+        .clone();
     state.twitch.chat_start(pool).await
 }
 

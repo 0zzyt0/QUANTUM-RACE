@@ -61,7 +61,7 @@ export type TwitchPoll =
 /**
  * Errors keep `details.twitchAuth` from the auth service (`EXPIRED`, `DENIED`,
  * `BUSY`, `STORAGE`, `NETWORK`, `REVOKE_FAILED`, ...) or `details.twitch`
- * (`NOT_CONFIGURED`, `BOT_NOT_CONNECTED`). Config errors carry
+ * (`NOT_CONFIGURED`, `BOT_NOT_CONNECTED`, `DATABASE_NOT_READY`). Config errors carry
  * `details.field` (`clientId` or `botLogin`).
  */
 export const twitchIpc = {

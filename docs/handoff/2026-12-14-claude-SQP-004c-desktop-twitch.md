@@ -42,7 +42,7 @@ Posted on #81; the TypeScript is in `src/ipc/twitch.ts`.
 **Errors**
 
 - Errors keep `details.twitchAuth` from the auth service.
-- Desktop errors add `details.twitch`: `NOT_CONFIGURED` or `BOT_NOT_CONNECTED`.
+- Desktop errors add `details.twitch`: `NOT_CONFIGURED`, `BOT_NOT_CONNECTED` or `DATABASE_NOT_READY` (chat start before the database opens).
 - Config errors carry `details.field`.
 
 No token, refresh token or device code crosses IPC. A test pins the exact keys of the activation DTO.
