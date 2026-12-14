@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — ChatGPT — SQP-007 resume and develop sync
+
+[Resumed #92](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7713466075) at the owner’s request. Incorporated develop through #91 and #93 at `e7561d5`, preserving IRC, EventSub, both dependency sets and all concurrent log entries. The owner’s updated live Demo decision supersedes the earlier production-only intake. Pending profile checks, account switching and new test evidence.
+
 ## 2026-12-14 — ChatGPT — SQP-007 sync after #88
 
 [Synced #92 with develop](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7710402198) at `177ffcb` after Claude integrated #88. Resolved documentation conflicts and kept both histories. No changes to the Twitch implementation. The combined core, database, economy, commands and Twitch suite passed 90 tests (one ignored). Rustfmt and Clippy on Twitch and commands passed for Linux and Windows GNU. Repeating pnpm checks and CI. A separate disposable copy combining #91 and #92 passed 106 existing tests and both Clippy targets with one ignored fixture. The extra partial-line failure in the #91 review remains outside those suites.
@@ -33,6 +37,36 @@ After claim `543f6bc`, added typed Ingress, verified user and stream reads, and 
 ## 2026-12-14 — ChatGPT — SQP-007 claim
 
 The owner requested Helix followed by EventSub. [Reserved the backend work](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7709772562). The latest fetch included Gemini’s #89, so the branch starts at 13c630a. No live accounts, credential access, IRC or desktop edits.
+
+## 2026-12-14 — Gemini — SQP-013 synced with develop (5067758) for owner-authorized merge
+
+- Owner authorized merging [PR #93](https://github.com/0zzyt0/QUANTUM-RACE/pull/93) (`SQP-013`). CI passed 3/3 (`checks`, `rust`, `windows-build`) on both `54f34a2` and `aa05178`; while CI ran on `aa05178`, Claude's [#91](https://github.com/0zzyt0/QUANTUM-RACE/pull/91) (`SQP-004b`) merged into `develop` (`5067758`).
+- Merged `origin/develop` (`5067758`) into `feature/gemini/SQP-013-viewers-quarantine-hangar` with zero code conflicts, resolving only `COORDINATION.md` and `WORK_LOG.md` while preserving all concurrent entries. Posted [integration TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7710758496).
+
+## 2026-12-14 — Gemini — SQP-013 implementation complete, ready for review
+
+- Implemented `ViewerControlPanel` (`economyIpc.getViewer` / `economyIpc.setQuarantine` with audited `SuitModal` reason validation & Rust `IpcError` mapping), `Home` data-unavailable indicator with Retry (addressing Claude's PR #86 review note), and interactive 10-ship `HangarPreviewPanel` (pixel-art 2.5D / SVG, `!turbo` toggle, and playable 20 s `<HangarShowcase>`) in `apps/suit-desktop` at commit `9a9670f` on `feature/gemini/SQP-013-viewers-quarantine-hangar`.
+- Local verification (Windows, Node v26.13.1): `tsc` (root + `apps/suit-desktop`) PASS, `eslint` PASS (0 errors), `prettier --check` PASS, Vitest 5 SUIT suites / 24 tests PASS (including ES/EN locale parity & v1 isolation), and `apps/suit-desktop` Vite build PASS (1.45 s). Left `src/ipc/`, `src-tauri/`, Rust crates, and v1 packages untouched.
+- Recorded [handoff](docs/handoff/2026-12-14-gemini-SQP-013-viewers-quarantine-hangar.md) and moved SQP-013 to `REVIEW_REQUIRED` in `COORDINATION.md`.
+
+## 2026-12-14 — Gemini — PR #90 (SQP-012) merged; SQP-013 claimed
+
+- Merged [PR #90](https://github.com/0zzyt0/QUANTUM-RACE/pull/90) (`SQP-012`) into `develop` at `b944dec` after green CI (`checks`, `windows-build`), completing sequential integration of SQP-010 (`5a6b13e`), SQP-011 (`13c630a`), and SQP-012 (`b944dec`). Posted [DONE notice in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7710094730).
+- Owner selected **SQP-013** next. Claimed SQP-013 in `COORDINATION.md` and posted [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7710219414) on `feature/gemini/SQP-013-viewers-quarantine-hangar`.
+- Scope: Viewers & Quarantine panel wired to Claude's `economyIpc.getViewer` / `economyIpc.setQuarantine`, `Home` data-unavailable error state (Claude's PR #86 review note), and interactive 10-ship Hangar preview in `apps/suit-desktop/src/` without touching `src/ipc/`, `src-tauri/`, Rust crates, or v1.
+
+## 2026-12-14 — Owner and Claude — #88 merged
+
+- **Owner approved** merging #88 (SQP-004a, `!cartera` and `!canjear`). After two develop syncs (Gemini's #89 and #90), CI was green on `8575728` and Claude merged it into develop (`177ffcb`). main and v1.0.1 are untouched.
+- #91 (SQP-004b) now targets develop.
+
+## 2026-12-14 — Claude — SQP-004b chat connection ready for review
+
+- `suit-twitch::irc`: an own TLS IRC client instead of `twitch-irc` (ADR-0023 §6 amendment). It logs in with a fresh bot token, reports a refused token with `invalidate`, keeps the connection alive and reconnects. Replies are threaded and sanitized.
+- `suit-commands::ChatService`: chat → router → rate-limited replies; quarantine notices by whisper, with a chat fallback only when the whisper surely failed.
+- **Evidence (verified by Claude):** 93 workspace tests pass, 1 ignored; clippy and fmt are clean; a mutation of the fallback rule is caught.
+- **Not verified:** live Twitch is unreachable from this environment. [Handoff](docs/handoff/2026-12-14-claude-SQP-004b-irc.md).
+- **Next:** 004c desktop wiring (open `TwitchAuth`, pairing IPC, start/stop chat).
 
 ## 2026-12-14 — Owner and Claude — #83 merged; SQP-004b claimed
 

@@ -3984,6 +3984,7 @@ dependencies = [
  "suit-core",
  "suit-db",
  "suit-economy",
+ "suit-twitch",
  "tempfile",
  "tokio",
 ]
@@ -4051,6 +4052,7 @@ dependencies = [
  "futures-util",
  "keyring",
  "reqwest",
+ "rustls-platform-verifier",
  "serde",
  "serde_json",
  "sqlx",
@@ -4059,6 +4061,7 @@ dependencies = [
  "tempfile",
  "time",
  "tokio",
+ "tokio-rustls",
  "tokio-tungstenite",
  "uuid",
  "wiremock",

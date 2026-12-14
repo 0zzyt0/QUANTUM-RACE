@@ -145,10 +145,14 @@ impl OutboundQueue {
         Some(msg)
     }
 
-    /// Put a message back at the front (e.g. after a rate-limit refusal).
+    /// Put back a message that [`next`](Self::next) returned but that could
+    /// not be sent. It does not count against the rate window.
     pub fn requeue(&mut self, msg: Outgoing, now: Millis) {
+        self.sent.pop_back();
         if msg.expires_at > now {
             self.queue.push_front(msg);
+        } else {
+            self.dropped += 1;
         }
     }
 
@@ -169,6 +173,20 @@ impl OutboundQueue {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_requeued_message_is_not_counted_as_sent() {
+        let mut q = OutboundQueue::new(1, 30_000, 5);
+        let chat = Delivery::Chat { reply_to: None };
+        q.push("a".into(), chat.clone(), Priority::Reply, 0, 10_000);
+        let out = q.next(0).unwrap();
+        q.requeue(out, 0);
+        assert_eq!(q.next(1).unwrap().text, "a");
+        q.push("b".into(), chat, Priority::Reply, 1, 10);
+        let out = q.next(40_000);
+        assert!(out.is_none(), "expired before it could be sent");
+        assert_eq!(q.dropped, 1);
+    }
 
     fn chat() -> Delivery {
         Delivery::Chat { reply_to: None }

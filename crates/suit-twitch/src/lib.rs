@@ -4,6 +4,7 @@
 pub mod auth;
 pub mod eventsub;
 pub mod helix;
+pub mod irc;
 
 mod membership;
 pub use membership::{Tier, User};

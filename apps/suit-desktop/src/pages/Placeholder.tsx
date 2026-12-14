@@ -9,6 +9,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { EmptyState, StatusBadge, SuitPanel, type SuitTone } from '@quantum-race/suit-ui';
+import { HangarPreviewPanel } from '../components/HangarPreviewPanel';
 import type { Route } from '../nav';
 
 interface ModuleMeta {
@@ -64,7 +65,7 @@ const MODULES: Partial<Record<Route, ModuleMeta>> = {
   },
 };
 
-/** Minigame and OBS briefing panels until their backend SQP modules land. */
+/** Minigame and OBS briefing panels (plus live Hangar bay preview under Quantum Race). */
 export function Placeholder({ route }: { route: Route }) {
   const { t } = useTranslation();
   const meta = MODULES[route];
@@ -98,6 +99,7 @@ export function Placeholder({ route }: { route: Route }) {
           </div>
         )}
       </SuitPanel>
+      {route === 'race' && <HangarPreviewPanel />}
     </div>
   );
 }
