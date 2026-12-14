@@ -1,0 +1,59 @@
+{
+  "app": { "title": "SUIT // QUANTUM PLAY!", "demo": "DEMO", "production": "PRODUCTION" },
+  "boot": {
+    "core": "Initializing quantum core",
+    "data": "Verifying data integrity",
+    "link": "Establishing comms links",
+    "ready": "Systems online",
+    "failed": "Boot failure",
+    "dataError": "The database could not be opened"
+  },
+  "nav": {
+    "home": "Home",
+    "coin": "Heads or Tails",
+    "quiz": "SC Quiz!",
+    "race": "Quantum Race",
+    "mining": "Minería Loca",
+    "datahack": "DataHack",
+    "obs": "OBS Overlay",
+    "settings": "Settings"
+  },
+  "home": {
+    "links": "Links",
+    "twitch": "Twitch",
+    "obs": "OBS",
+    "notConnected": "Offline",
+    "pendingTwitch": "Available with SQP-006",
+    "pendingObs": "Available with OBS control",
+    "economy": "Global economy",
+    "qc": "Quantum Credits",
+    "tickets": "Tickets",
+    "wallets": "Wallets",
+    "giveaway": "Active giveaway",
+    "noGiveaway": "No active giveaway",
+    "viewers": "Viewer control",
+    "viewersPending": "Viewer table and charts of earnings, redemptions and participation: coming with the economy (SQP-003)."
+  },
+  "game": {
+    "pending": "Module under construction",
+    "owner": "Owner",
+    "coin": "UEE / Vanduul coin. Bet with !cara or !cruz.",
+    "quiz": "Star Citizen trivia with shields by subscription tier.",
+    "race": "2.5D pixel-art race with 3 !turbo per pilot.",
+    "mining": "6 asteroids, 3 rounds: gold nugget, unstable Quantanium or empty.",
+    "datahack": "Guess the hidden word with !hack. 3 global !letra wildcards."
+  },
+  "obs": { "pending": "OBS connection, overlays, alerts and banner generator." },
+  "settings": {
+    "dock": "Tab position",
+    "bottom": "Bottom",
+    "left": "Left",
+    "right": "Right",
+    "language": "Language",
+    "data": "Data",
+    "environment": "Environment",
+    "version": "Version",
+    "migrations": "Migrations applied at this start"
+  },
+  "error": { "retry": "Retry" }
+}

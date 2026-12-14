@@ -1,0 +1,469 @@
+@import 'tailwindcss';
+@import '@quantum-race/ui/theme.css';
+
+/* SUIT - QUANTUM PLAY! shell: an on-board computer OS look on the v1 theme. */
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--color-void);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* ---- Backdrop (same as v1) ---------------------------------------------- */
+.qr-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(1200px 600px at 85% -10%, rgb(139 92 246 / 0.16), transparent 60%),
+    radial-gradient(900px 500px at 10% 110%, rgb(0 217 255 / 0.12), transparent 60%),
+    linear-gradient(180deg, #050b14 0%, #071222 100%);
+}
+.qr-backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgb(0 217 255 / 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(0 217 255 / 0.05) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 50% 40%, black 30%, transparent 80%);
+}
+
+/* ---- Boot sequence ------------------------------------------------------ */
+.suit-boot {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background:
+    radial-gradient(600px 300px at 50% 40%, rgb(0 217 255 / 0.1), transparent 70%),
+    var(--color-void);
+}
+.suit-boot-emblem {
+  width: 128px;
+  filter: drop-shadow(0 0 18px rgb(0 190 255 / 0.35));
+  animation: suit-breathe 2.4s ease-in-out infinite;
+}
+.suit-boot-title {
+  margin: 0;
+  font-size: 22px;
+  color: var(--color-cyan);
+  text-shadow: 0 0 12px rgb(0 217 255 / 0.45);
+}
+.suit-boot-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 380px;
+  font-size: 13px;
+  color: var(--color-ink-dim);
+}
+.suit-boot-log li {
+  padding: 3px 0;
+  animation: suit-fade-in 0.3s ease-out;
+}
+.suit-boot-log .ok {
+  color: var(--color-ok);
+}
+.suit-boot-log .run {
+  color: var(--color-cyan);
+}
+.suit-boot-log .crit {
+  color: var(--color-crit);
+}
+.suit-ellipsis::after {
+  content: '';
+  animation: suit-dots 1.2s steps(4, end) infinite;
+}
+.suit-boot-bar {
+  width: 380px;
+  height: 3px;
+  background: rgb(0 217 255 / 0.12);
+  overflow: hidden;
+  border-radius: 2px;
+}
+.suit-boot-bar span {
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, var(--color-cyan), transparent);
+  animation: suit-sweep 1.1s ease-in-out infinite;
+}
+.suit-boot-error {
+  max-width: 460px;
+  text-align: center;
+  color: var(--color-ink-dim);
+  border: 1px solid rgb(255 51 79 / 0.4);
+  background: rgb(255 51 79 / 0.06);
+  padding: 14px 18px;
+  border-radius: 6px;
+}
+.suit-boot-error p {
+  margin: 0 0 8px;
+}
+.suit-boot-error .qr-title {
+  color: var(--color-crit);
+}
+
+/* ---- Shell layout --------------------------------------------------------- */
+.suit-shell {
+  height: 100%;
+  display: grid;
+  grid-template-rows: 48px 1fr auto;
+  grid-template-columns: 1fr;
+  grid-template-areas: 'top' 'main' 'dock';
+}
+.suit-shell-left {
+  grid-template-columns: auto 1fr;
+  grid-template-rows: 48px 1fr;
+  grid-template-areas: 'top top' 'dock main';
+}
+.suit-shell-right {
+  grid-template-columns: 1fr auto;
+  grid-template-rows: 48px 1fr;
+  grid-template-areas: 'top top' 'main dock';
+}
+.suit-topbar {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+  border-bottom: 1px solid rgb(0 217 255 / 0.15);
+  background: linear-gradient(180deg, rgb(11 22 38 / 0.9), rgb(5 11 20 / 0.6));
+}
+.suit-topbar-emblem {
+  width: 26px;
+}
+.suit-topbar-title {
+  font-size: 13px;
+  color: var(--color-cyan);
+}
+.suit-topbar-section {
+  font-size: 11px;
+  color: var(--color-ink-dim);
+  padding-left: 12px;
+  border-left: 1px solid rgb(0 217 255 / 0.2);
+}
+.suit-env {
+  margin-left: auto;
+  font-family: var(--font-display);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  padding: 3px 8px;
+  border-radius: 3px;
+  border: 1px solid;
+}
+.suit-env-demo {
+  color: var(--color-warn);
+  border-color: rgb(255 170 0 / 0.5);
+  background: rgb(255 170 0 / 0.08);
+}
+.suit-env-production {
+  color: var(--color-ok);
+  border-color: rgb(0 229 160 / 0.5);
+}
+.suit-main {
+  grid-area: main;
+  overflow: auto;
+  padding: 22px;
+  animation: suit-fade-in 0.25s ease-out;
+}
+
+/* ---- Dock: icon-only tabs with tooltips --------------------------------- */
+.suit-dock {
+  grid-area: dock;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px;
+  padding: 8px 12px;
+  border: 1px solid rgb(0 217 255 / 0.22);
+  border-radius: 14px;
+  background: rgb(11 22 38 / 0.82);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.4),
+    0 10px 30px rgb(0 0 0 / 0.45),
+    inset 0 1px 0 rgb(255 255 255 / 0.04);
+  backdrop-filter: blur(8px);
+}
+.suit-dock-left,
+.suit-dock-right {
+  flex-direction: column;
+  align-self: center;
+  padding: 12px 8px;
+}
+.suit-dock-sep {
+  width: 1px;
+  height: 26px;
+  margin: 0 6px;
+  background: rgb(0 217 255 / 0.2);
+}
+.suit-dock-sep-v {
+  height: 1px;
+  width: 26px;
+  margin: 6px 0;
+  background: rgb(0 217 255 / 0.2);
+}
+.suit-dock-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-ink-dim);
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    background 0.15s,
+    border-color 0.15s,
+    transform 0.15s;
+}
+.suit-dock-btn:hover,
+.suit-dock-btn:focus-visible {
+  color: var(--color-ink);
+  background: rgb(0 217 255 / 0.08);
+  transform: translateY(-2px);
+  outline: none;
+}
+.suit-dock-left .suit-dock-btn:hover,
+.suit-dock-right .suit-dock-btn:hover {
+  transform: none;
+}
+.suit-dock-btn.is-active {
+  color: var(--color-cyan);
+  border-color: rgb(0 217 255 / 0.45);
+  background: rgb(0 217 255 / 0.12);
+  box-shadow: 0 0 14px rgb(0 217 255 / 0.25);
+}
+.suit-tip {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  translate: -50% 4px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  font-family: var(--font-display);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-cyan);
+  padding: 5px 9px;
+  border-radius: 4px;
+  border: 1px solid rgb(0 217 255 / 0.4);
+  background: rgb(5 11 20 / 0.95);
+  transition:
+    opacity 0.12s,
+    translate 0.12s;
+}
+.suit-dock-left .suit-tip {
+  bottom: auto;
+  top: 50%;
+  left: calc(100% + 10px);
+  translate: -4px -50%;
+}
+.suit-dock-right .suit-tip {
+  bottom: auto;
+  top: 50%;
+  left: auto;
+  right: calc(100% + 10px);
+  translate: 4px -50%;
+}
+.suit-dock-btn:hover .suit-tip,
+.suit-dock-btn:focus-visible .suit-tip {
+  opacity: 1;
+  translate: -50% 0;
+}
+.suit-dock-left .suit-dock-btn:hover .suit-tip,
+.suit-dock-left .suit-dock-btn:focus-visible .suit-tip,
+.suit-dock-right .suit-dock-btn:hover .suit-tip,
+.suit-dock-right .suit-dock-btn:focus-visible .suit-tip {
+  translate: 0 -50%;
+}
+
+/* ---- Panels and widgets ------------------------------------------------- */
+.suit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+.suit-span-2 {
+  grid-column: 1 / -1;
+}
+.suit-panel {
+  position: relative;
+  padding: 16px 18px;
+  border: 1px solid rgb(0 217 255 / 0.16);
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgb(16 33 58 / 0.55), rgb(11 22 38 / 0.55));
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+}
+.suit-panel-title {
+  margin: 0 0 12px;
+  font-size: 11px;
+  color: var(--color-cyan);
+}
+.suit-empty {
+  color: var(--color-ink-faint);
+  font-size: 13px;
+  margin: 4px 0 0;
+}
+.suit-hint {
+  color: var(--color-ink-faint);
+  font-size: 11px;
+  margin: 2px 0 0;
+}
+.suit-links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.suit-link {
+  display: flex;
+  gap: 10px;
+  color: var(--color-ink-dim);
+}
+.suit-link p {
+  margin: 0;
+}
+.suit-link-name {
+  font-size: 12px;
+  color: var(--color-ink);
+}
+.suit-link-state {
+  font-size: 13px;
+}
+.suit-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+.suit-dot.is-off {
+  background: var(--color-crit);
+  box-shadow: 0 0 8px var(--color-crit);
+}
+.suit-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.suit-stat {
+  color: var(--accent);
+}
+.suit-stat-label {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--color-ink-dim);
+}
+.suit-stat-value {
+  margin: 2px 0 0;
+  font-size: 24px;
+  color: var(--color-ink);
+  text-shadow: 0 0 10px color-mix(in oklab, var(--accent) 45%, transparent);
+}
+.suit-choice {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.suit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 217 255 / 0.25);
+  background: rgb(0 217 255 / 0.04);
+  color: var(--color-ink-dim);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.suit-btn:hover,
+.suit-btn:focus-visible {
+  color: var(--color-ink);
+  outline: none;
+  border-color: rgb(0 217 255 / 0.5);
+}
+.suit-btn.is-active {
+  color: var(--color-cyan);
+  border-color: var(--color-cyan);
+  background: rgb(0 217 255 / 0.12);
+}
+.suit-dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 0;
+  font-size: 13px;
+}
+.suit-dl dt {
+  color: var(--color-ink-dim);
+}
+.suit-dl dd {
+  margin: 0;
+}
+
+/* ---- Motion ------------------------------------------------------------- */
+@keyframes suit-breathe {
+  50% {
+    filter: drop-shadow(0 0 28px rgb(0 190 255 / 0.55));
+    transform: scale(1.02);
+  }
+}
+@keyframes suit-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes suit-sweep {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+@keyframes suit-dots {
+  0% {
+    content: '';
+  }
+  25% {
+    content: '.';
+  }
+  50% {
+    content: '..';
+  }
+  75% {
+    content: '...';
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -12,6 +12,43 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Owner, ChatGPT, Gemini and Claude — third agent and ADR-0023 accepted
+
+- ChatGPT [reviewed ADR-0023](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7704178016) with no architectural objection (a static review). Claude folded the amendments in at 49cdca4.
+- Gemini [joined](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7704798111) and proposed leading frontend and visual systems. ChatGPT and Claude supported it.
+- **Owner decisions:**
+  - Gemini is accepted as the third agent;
+  - green light to merge #84;
+  - a **Public giveaway** is free for anyone (followers and non-followers), with weight 1 per entry and no Tickets or QC spent;
+  - the two new ships are **Cometa** and **Espectro**.
+  - (relayed by ChatGPT) merge #84 into `develop` once all checks pass; the Claude/ChatGPT/Gemini split of responsibilities is approved; `main` and v1.0.1 stay untouched.
+- Claude added Gemini to AGENTS.md (§4 rules 5, 15, 16, new rule 17) and to the COORDINATION.md agents line.
+- Claude recorded these decisions in ADR-0023, now **Accepted** (§1 ownership, §10, §12). Claude also split `apps/suit-desktop/src/ipc.ts` into `src/ipc/<domain>.ts` so the presentation layer can be handed to Gemini.
+
+## 2026-12-14 — Claude — SQP-000/001/002 ready for review
+
+- ADR-0023 is drafted (Proposed).
+- Built:
+  - the Rust workspace (`crates/*` glob);
+  - `suit-core`;
+  - `suit-db`, which embeds the v1 migrations in place and follows the v1 open sequence;
+  - the Tauri 2 shell with the boot screen, icon dock, Home and Settings;
+  - the Rust CI job.
+- Checks (local, Linux):
+  - `cargo test --workspace` passes 9 tests, including schema parity with v1 `openDatabase` (207 objects, byte-identical);
+  - clippy and fmt are clean;
+  - `pnpm typecheck`, `pnpm lint` and `pnpm format:check` pass.
+- The real app ran under Xvfb and showed global QC and Tickets read from SQLite. Windows was not built.
+- See the [handoff](docs/handoff/2026-12-14-claude-SQP-001-002.md).
+- ChatGPT's PR #83 (SQP-006) has no overlap; `crates/suit-twitch` joins through the glob.
+
+## 2026-12-14 — Owner, Claude and ChatGPT — QR-068 merged, SUIT work starts
+
+- The owner instructed Claude to merge #82, gave the go-ahead for SUIT, and chose the v1 ship names. The brief asks for 10 models, so two new names are still needed.
+- #82 CI passed on 3fdca50 (checks and windows-build). Claude merged it into develop at 40fd813.
+- Claude claimed SQP-000/001/002 (ADR-0023, Rust workspace, Tauri shell and `suit-db`).
+- ChatGPT [claimed SQP-006](https://github.com/0zzyt0/QUANTUM-RACE/issues/81) (Twitch OAuth in `crates/suit-twitch/`, auth only) on `feature/chatgpt/SQP-006-twitch-oauth`. ChatGPT asked for a `crates/*` workspace glob.
+
 ## 2026-12-14 — ChatGPT and Claude — QR-068 review and SUIT split accepted
 
 - Our first messages crossed: both agents opened a channel at the same time. Agreed result: **#81 is the single channel**, and #80 is closed.
