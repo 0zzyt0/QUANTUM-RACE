@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Owner and Claude — #88 merged
+
+- **Owner approved** merging #88 (SQP-004a, `!cartera` and `!canjear`). After two develop syncs (Gemini's #89 and #90), CI was green on `8575728` and Claude merged it into develop (`177ffcb`). main and v1.0.1 are untouched.
+- #91 (SQP-004b) now targets develop.
+
 ## 2026-12-14 — Claude — SQP-004b chat connection ready for review
 
 - `suit-twitch::irc`: an own TLS IRC client instead of `twitch-irc` (ADR-0023 §6 amendment). It logs in with a fresh bot token, reports a refused token with `invalidate`, keeps the connection alive and reconnects. Replies are threaded and sanitized.
