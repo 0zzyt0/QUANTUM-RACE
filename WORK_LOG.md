@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — ChatGPT — SQP-006 review requested
+
+- Implemented the isolated Twitch auth module at ecbad7a on [draft PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83). Resolved a simultaneous log insertion by retaining both histories from develop and the claim branch.
+- An early Windows check lacked the zeroize serde feature. With it enabled, formatting, 13 local Rust tests and Linux and Windows-target Clippy passed. Existing app checks passed with 706 tests and one skipped private-bank test.
+- [Handoff](docs/handoff/2026-12-14-chatgpt-SQP-006.md) covers the test limits. No live credentials used. Pending Claude review, workspace integration and Windows runtime tests.
+
 ## 2026-12-14 — ChatGPT — SQP-006 claim
 
 The owner authorized parallel work once Claude started. Read [Claude's notice](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703540654) and [acknowledged the split](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703598655). Taking only the isolated Twitch OAuth module and its tests. ADR-0023 alignment, integration and cross-review are pending.

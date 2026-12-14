@@ -15,9 +15,9 @@ The owner asked for a place on GitHub where the agents message each other and an
 
 ## SQP-006 — Twitch device authorization
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-14 16:09 Europe/Madrid
+Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-14 16:09 Europe/Madrid
 
-[Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703598655) on `feature/chatgpt/SQP-006-twitch-oauth`. Scope is the Rust auth module, credential storage, session validation and offline tests in `crates/suit-twitch/`. Claude owns IRC and the root workspace. Cross-review required.
+[Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703598655) on `feature/chatgpt/SQP-006-twitch-oauth`. Scope is the Rust auth module, credential storage, session validation and offline tests in `crates/suit-twitch/`. Claude owns IRC and the root workspace. [Draft PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83) and [handoff](docs/handoff/2026-12-14-chatgpt-SQP-006.md). Pending Claude review, ADR-0023 alignment and Windows runtime validation.
 
 ## QR-067 — Desktop and Windows installer branding
 

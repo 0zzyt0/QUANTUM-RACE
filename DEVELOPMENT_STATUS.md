@@ -2,6 +2,10 @@
 
 _Last updated: 2026-12-13 by chatgpt (QR-067 branding)_
 
+## SQP-006 — Twitch OAuth in review
+
+[Draft PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83) adds standalone Rust device authorization, identity binding and a Windows credential adapter. [Test evidence and limitations](docs/handoff/2026-12-14-chatgpt-SQP-006.md). Workspace and desktop integration, independent review and live validation remain pending.
+
 ## 1.0.1 — Desktop and Windows package artwork
 
 [Branding handoff](docs/handoff/2026-12-13-chatgpt-QR-067-branding.md) covers the local window and sidebar images and Windows wizard assets. Install and data identities remain stable. See [PR #78](https://github.com/0zzyt0/QUANTUM-RACE/pull/78) for build verification.
