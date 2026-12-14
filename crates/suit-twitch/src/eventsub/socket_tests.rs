@@ -158,6 +158,7 @@ async fn profile_mismatch_stops_before_socket_or_subscription_setup() {
             .await
             .unwrap_err();
         assert_eq!(err.code, ErrorCode::Conflict);
+        assert_eq!(err.details, Some(json!({"twitch":"PROFILE_MISMATCH"})));
         assert!(policy.commits.is_empty());
         assert!(
             api.received_requests()

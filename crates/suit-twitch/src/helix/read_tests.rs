@@ -148,7 +148,9 @@ async fn subscriber_status_uses_v1_tiers_and_protects_privacy_and_order() {
             .unwrap(),
         "removed"
     );
-    assert!(begin(&pool, "999", Production).await.is_err());
+    let other_channel = begin(&pool, "999", Production).await.unwrap_err();
+    assert_eq!(other_channel.code, ErrorCode::Conflict);
+    assert!(other_channel.details.is_none());
     let (_dir, demo) = database(Demo).await;
     assert_eq!(
         begin(&demo, "456", Production).await.unwrap_err().code,
@@ -198,14 +200,13 @@ async fn each_vault_syncs_both_rosters_only_into_its_profile() {
     let (_p, prod) = database(Production).await;
     for (profile, pool, wrong) in [(Demo, &demo, &prod), (Production, &prod, &demo)] {
         let (h, s) = helix_for(profile).await;
-        assert_eq!(
-            h.sync_followers("456", wrong).await.unwrap_err().code,
-            ErrorCode::Conflict
-        );
-        assert_eq!(
-            h.sync_subscribers("456", wrong).await.unwrap_err().code,
-            ErrorCode::Conflict
-        );
+        for error in [
+            h.sync_followers("456", wrong).await.unwrap_err(),
+            h.sync_subscribers("456", wrong).await.unwrap_err(),
+        ] {
+            assert_eq!(error.code, ErrorCode::Conflict);
+            assert_eq!(error.details, Some(json!({"twitch":"PROFILE_MISMATCH"})));
+        }
         assert!(
             s.received_requests()
                 .await
@@ -271,10 +272,9 @@ async fn unknown_or_missing_profile_cannot_claim_a_channel() {
     ] {
         sqlx::query(statement).execute(&pool).await.unwrap();
         for profile in [Production, Demo] {
-            assert_eq!(
-                begin(&pool, "456", profile).await.unwrap_err().code,
-                ErrorCode::Conflict
-            );
+            let error = begin(&pool, "456", profile).await.unwrap_err();
+            assert_eq!(error.code, ErrorCode::Conflict);
+            assert_eq!(error.details, Some(json!({"twitch":"PROFILE_MISMATCH"})));
         }
         assert_eq!(
             sqlx::query_scalar::<_, i64>(

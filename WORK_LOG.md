@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — ChatGPT — SQP-007 and SQP-006c validation
+
+[Updated #92 after #94](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7715179862) with sync commit `cc671b3` and the requested `details.twitch` value `PROFILE_MISMATCH`. Tests check both roster endpoints, invalid or missing profiles, EventSub setup and the distinct channel conflict. Local tests across core, database, economy, commands and Twitch passed 121 cases with one fixture ignored. Rustfmt and Twitch/commands Clippy passed for Linux and Windows GNU. Full workspace CI and the integration result are tracked on [PR #92](https://github.com/0zzyt0/QUANTUM-RACE/pull/92) and in #81.
+
 ## 2026-12-14 — ChatGPT — SQP-007 and SQP-006c integration prep
 
 [Claude reviewed f16200b](https://github.com/0zzyt0/QUANTUM-RACE/pull/92#pullrequestreview-6340182983) with no blockers. The owner authorized merging #92 into develop after the sync, the profile error tag and green checks. [Resumed the branch](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7715145144) and incorporated #94 at `3166e6c`. Both sides of the activity log are preserved. Claude retains desktop integration and Gemini retains the confirmation UI.

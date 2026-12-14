@@ -91,7 +91,8 @@ pub(crate) async fn begin(
             .await
             .map_err(storage)?;
     if env.as_deref() != Some(environment.as_json()) {
-        return Err(Error::new(ErrorCode::Conflict, "Twitch profile mismatch"));
+        return Err(Error::new(ErrorCode::Conflict, "Twitch profile mismatch")
+            .with_details(serde_json::json!({"twitch":"PROFILE_MISMATCH"})));
     }
     sqlx::query(
         "INSERT INTO application_settings(key,value_json,updated_at)
