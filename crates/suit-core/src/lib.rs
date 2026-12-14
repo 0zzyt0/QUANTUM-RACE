@@ -39,3 +39,15 @@ impl DataEnvironment {
         }
     }
 }
+
+/// Backend envelope for validated external inputs (ADR-0023 §5).
+/// Payloads are typed by the source. Never forward this envelope to the renderer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ingress<P> {
+    pub event_id: String,
+    pub kind: String,
+    pub twitch_user_id: Option<String>,
+    pub sent_at: Millis,
+    pub received_at: Millis,
+    pub payload: P,
+}

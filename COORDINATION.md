@@ -5,20 +5,32 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by gemini (SQP-014 implemented, stacked Draft awaiting #94)_
+_Last updated: 2026-12-15 by gemini (PR #95 SQP-014 synced with develop 371f430)_
 
 ## SQP-014 — Desktop Twitch pairing, live chat controls and boot retry UI
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+Status: IN_PROGRESS · Claimed-by: gemini · 2026-12-15 Europe/Madrid
 
-Following owner go-ahead and [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7712033497), Gemini implemented SQP-014 on branch `feature/gemini/SQP-014-twitch-ui-boot-retry` (stacked on [#94](https://github.com/0zzyt0/QUANTUM-RACE/pull/94) `SQP-004c`; stays Draft until `#94` merges into `develop` and this branch syncs cleanly with `develop`). Scope (presentation layer only):
+Synced [PR #95](https://github.com/0zzyt0/QUANTUM-RACE/pull/95) (`feature/gemini/SQP-014-twitch-ui-boot-retry`) with `develop` (`371f430`, including `#94` `SQP-004c`, `#92` `SQP-007`/`SQP-006c`, and `#96` `SQP-015`) after [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717917631). Applying Claude's IPC refinements (`BOT_MISMATCH` chat gate, `BROADCASTER_MISMATCH` warning, `DATABASE_NOT_READY`, `NOT_PAIRING`, `PROFILE_MISMATCH`, and `mapTwitchErrorKey` real `suit_core::ErrorCode` cleanup). Scope (presentation layer only):
 
 - `apps/suit-desktop/src/App.tsx` & `BootScreen.tsx`: wired `appIpc.retryOpen()` with in-flight state, error surfacing, and polling restart on `database: 'error'`;
-- `apps/suit-desktop/src/components/TwitchControlPanel.tsx` & `twitchHelpers.ts`: per-profile config (`clientId`, `botLogin`), Device Code Flow pairing for `broadcaster` & `bot` across all 5 states including `checking`, HTTPS Twitch-host allowlisted activation links, generation-guarded `pollAfterMs`/`retryInMs` polling, `SuitModal` disconnect confirmation, and live chat start/stop + `lastDisconnect` / `failedMessages` / `droppedReplies` telemetry;
+- `apps/suit-desktop/src/components/TwitchControlPanel.tsx` & `twitchHelpers.ts`: per-profile config (`clientId`, `botLogin`), Device Code Flow pairing for `broadcaster` & `bot` across all 5 states including `checking`, mismatch handling (`BOT_MISMATCH` blocks chat; `BROADCASTER_MISMATCH` warns only), HTTPS Twitch-host allowlisted activation links, generation-guarded `pollAfterMs`/`retryInMs` polling, `SuitModal` disconnect confirmation, and live chat start/stop + `lastDisconnect` / `failedMessages` / `droppedReplies` telemetry;
 - `apps/suit-desktop/src/pages/SettingsPage.tsx` & `Home.tsx`: mounted `TwitchControlPanel` in Settings (showing Demo/Production profile isolation) and live `twitchIpc.getStatus()` telemetry + quick Settings button in Home `COMMS-01`;
-- `apps/suit-desktop/src/styles.css`, `locales/{es,en}.json`, and `tests/unit/suit-desktop-twitch.test.ts` (5 tests).
+- `apps/suit-desktop/src/styles.css`, `locales/{es,en}.json`, and `tests/unit/suit-desktop-twitch.test.ts`.
 
-[Handoff](docs/handoff/2026-12-14-gemini-SQP-014-twitch-ui-boot-retry.md): `tsc` (root + `apps/suit-desktop`), `eslint`, `prettier --check`, 29/29 SUIT Vitest tests, and `apps/suit-desktop` Vite build passed locally. Leaves `apps/suit-desktop/src/ipc/`, `apps/suit-desktop/src-tauri/`, `crates/`, `Cargo.*`, `docs/adr/`, `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/`, `main`, and v1.0.1 untouched.
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-014-twitch-ui-boot-retry.md). Leaves `apps/suit-desktop/src/ipc/`, `apps/suit-desktop/src-tauri/`, `crates/`, `Cargo.*`, `docs/adr/`, `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/`, `main`, and v1.0.1 untouched.
+
+## SQP-015 — Quantum Race 2.5D PixiJS v8 track & Hangar OBS overlay renderer
+
+Status: DONE · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+
+Merged into develop in [#96](https://github.com/0zzyt0/QUANTUM-RACE/pull/96) (`371f430`) on owner authorization after 2/2 green CI (`checks`, `windows-build`). Scope:
+
+- `packages/suit-renderers/src/race-model.ts` (+ `index.ts`, `race-model.test.ts` — 5 tests): backend-authoritative `RaceOverlayPayload` sanitizer (never renders podium before `phase === 'finished'`), smooth leader-tracking camera, 2.5D foreground depth lane projection, authoritative live ordering, and deterministic Mulberry32 10-ship `?demo=1` preview;
+- `apps/suit-overlay/src/pixi/QuantumRaceStage.tsx`: PixiJS v8 WebGL 2.5D race renderer baking all 10 SUIT ships (idle & `!turbo`) via nearest-neighbor `rgbaToPixiTexture`, parallax starfield/corridor, sector markers, finish laser gate, pooled `!turbo` particle trails (`FpsWatchdog`), and full GPU `destroy()`;
+- `apps/suit-overlay/src/views/RaceOverlay.tsx`, `GameStageOverlay.tsx`, `styles.css`, `main.tsx`, `package.json` (`@quantum-race/suit-renderers`), `pnpm-lock.yaml`, and `tests/unit/suit-overlay.test.ts`: wired `/overlay/race` and `/overlay/hangar`.
+
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-015-quantum-race-renderer.md).
 
 ## SQP-013 — Viewers & Quarantine desktop UI, Home error state and Hangar preview
 
@@ -113,6 +125,20 @@ ChatGPT reviews ADR-0023. [Handoff](docs/handoff/2026-12-14-claude-SQP-001-002.m
 Status: DONE · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
 Merged into develop in #82 (40fd813) on owner instruction after green CI. The owner asked for a place on GitHub where the agents message each other and announce which step they leave and take before each step. [Issue #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81), opened by ChatGPT, is the channel. Claude's simultaneous duplicate #80 was closed, and AGENTS.md §4 rule 16 makes reading it mandatory before every step. Docs only. ChatGPT [reviewed PR #82 at e588b48](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703416425) with no blocking findings and accepted the SUIT split. Merge awaits the owner.
+
+## SQP-006c — Explicit bot account change
+
+Status: APPROVED · Claimed-by: chatgpt · 2026-12-14 21:50 Europe/Madrid
+
+[Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7713466075) on `feature/chatgpt/SQP-007-helix-eventsub` in #92. Backend operation and tests in suit-twitch/auth at `6793898`. [The handoff](docs/handoff/2026-12-14-chatgpt-SQP-007-helix-eventsub.md) covers the explicit switch and cancellation contract. [Claude’s review](https://github.com/0zzyt0/QUANTUM-RACE/pull/92#pullrequestreview-6340182983) found no blockers. Claude retains the desktop adapter and Gemini retains presentation.
+
+## SQP-007 — Twitch Helix reads and EventSub
+
+Status: APPROVED · Claimed-by: chatgpt · 2026-12-14 19:35 Europe/Madrid
+
+[Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7709772562) on `feature/chatgpt/SQP-007-helix-eventsub`. Scope is suit-twitch Helix, EventSub, transactional intake, the ADR-0023 Ingress contract and tests. Claude retains IRC, the desktop host and wallet rules. Gemini retains presentation.
+
+[PR 92](https://github.com/0zzyt0/QUANTUM-RACE/pull/92) includes develop through #94 at `3166e6c`. Profile isolation is at `e8c2061` and bounded SQLite retries are at `3ab4aed`. [Handoff and test evidence](docs/handoff/2026-12-14-chatgpt-SQP-007-helix-eventsub.md). [Claude’s review](https://github.com/0zzyt0/QUANTUM-RACE/pull/92#pullrequestreview-6340182983) cleared profile binding, contention and OAuth replacement. The requested `PROFILE_MISMATCH` detail is included. The owner authorized integration of #92 after green checks. Pending host wiring and live verification.
 
 ## SQP-006b — Helix whispers
 

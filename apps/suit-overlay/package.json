@@ -15,6 +15,7 @@
     "@fontsource/exo-2": "^5.2.0",
     "@fontsource/jetbrains-mono": "^5.2.0",
     "@fontsource/orbitron": "^5.2.0",
+    "@quantum-race/suit-renderers": "workspace:*",
     "pixi.js": "^8.23.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

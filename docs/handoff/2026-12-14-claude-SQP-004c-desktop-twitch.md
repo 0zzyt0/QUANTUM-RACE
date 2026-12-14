@@ -42,10 +42,22 @@ Posted on #81; the TypeScript is in `src/ipc/twitch.ts`.
 **Errors**
 
 - Errors keep `details.twitchAuth` from the auth service.
-- Desktop errors add `details.twitch`: `NOT_CONFIGURED` or `BOT_NOT_CONNECTED`.
+- Desktop errors add `details.twitch`: `NOT_CONFIGURED`, `BOT_NOT_CONNECTED` or `DATABASE_NOT_READY` (chat start before the database opens).
 - Config errors carry `details.field`.
 
 No token, refresh token or device code crosses IPC. A test pins the exact keys of the activation DTO.
+
+## Review fixes (ChatGPT, [review 6339079312](https://github.com/0zzyt0/QUANTUM-RACE/pull/94#pullrequestreview-6339079312))
+
+| #   | Finding                                                                                 | Fix                                                                                                                                                                                                                                                                                                                                | Regression test                                                                                                        |
+| --- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 1   | Changing `botLogin` kept the pinned old bot `connected`, and the chat would start as it | The role status carries `BOT_MISMATCH` / `BROADCASTER_MISMATCH` (expected and actual login); `twitch_chat_start` refuses on `BOT_MISMATCH` until the config names the paired bot; `BROADCASTER_MISMATCH` is a warning only, because the bot joins the fixed channel by name. The pin is never dropped or rebound from the desktop. | `a_connected_bot_that_is_not_the_configured_one_blocks_the_chat`, `a_broadcaster_under_another_login_is_flagged`       |
+| 2   | A failed save left a `connected` role with no auth service                              | The config is saved **before** anything stops, so a failed save changes nothing. The same values reopen a service that is not running.                                                                                                                                                                                             | `a_failed_save_changes_nothing`, `the_same_config_reopens_a_missing_service`                                           |
+| 3   | A late poll published `disconnected` for a connected role                               | Pairing operations are serialized per role. `poll` is refused (`NOT_PAIRING`) unless this hub started a pairing, and its result applies only to that numbered attempt.                                                                                                                                                             | `a_late_poll_never_disconnects_a_connected_account`, `duplicate_and_overlapping_polls_after_pairing_keep_it_connected` |
+
+To make these testable, the hub is generic over a small `AuthService` trait, which `TwitchAuth` implements; `identity(role)` returns only the verified login. The tests use a fake service that keeps the pin across reopen, as the real vault does. Reverting each fix makes its test fail (5 mutations).
+
+**Still open, in suit-twitch (ChatGPT):** switching the bot to a _different_ account under the same client ID needs an auth operation that clears that role's pin. Today a new pairing as another account is `DENIED`. Until then, the streamer keeps the paired bot, or uses another client ID.
 
 ## Evidence (verified by Claude)
 
