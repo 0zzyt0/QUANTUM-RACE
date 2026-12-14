@@ -1,15 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Coins, Gift, MonitorPlay, RadioTower, Ticket, Users } from 'lucide-react';
+import {
+  AlertTriangle,
+  Coins,
+  Gift,
+  MonitorPlay,
+  RadioTower,
+  RotateCcw,
+  Ticket,
+  Users,
+} from 'lucide-react';
 import {
   EmptyState,
   StatusBadge,
   StatusLed,
+  SuitButton,
   SuitPanel,
   TelemetryStat,
   type SuitLocale,
 } from '@quantum-race/suit-ui';
-import { economyIpc, type GlobalBalances } from '../ipc';
+import { ViewerControlPanel } from '../components/ViewerControlPanel';
+import { economyIpc, isIpcError, type GlobalBalances, type IpcError } from '../ipc';
 
 function LinkCard({
   name,
@@ -41,22 +52,30 @@ function LinkCard({
 export function Home() {
   const { t, i18n } = useTranslation();
   const [totals, setTotals] = useState<GlobalBalances | null>(null);
+  const [balanceError, setBalanceError] = useState<IpcError | null>(null);
   const locale: SuitLocale = i18n.language === 'en' ? 'en' : 'es';
 
+  const loadBalances = useCallback(() => {
+    return economyIpc
+      .getGlobalBalances()
+      .then((b) => {
+        setTotals(b);
+        setBalanceError(null);
+      })
+      .catch((err: unknown) => {
+        setBalanceError(
+          isIpcError(err) ? err : { code: 'IPC_ERROR', message: t('home.dataUnavailable') },
+        );
+      });
+  }, [t]);
+
   useEffect(() => {
-    let alive = true;
-    const load = () =>
-      economyIpc
-        .getGlobalBalances()
-        .then((b) => alive && setTotals(b))
-        .catch(() => undefined);
-    void load();
-    const id = setInterval(load, 5000);
+    void loadBalances();
+    const id = setInterval(() => void loadBalances(), 5000);
     return () => {
-      alive = false;
       clearInterval(id);
     };
-  }, []);
+  }, [loadBalances]);
 
   return (
     <div className="suit-grid">
@@ -74,13 +93,31 @@ export function Home() {
       <SuitPanel
         title={t('home.economy')}
         code="ECON-02"
-        tone="cyan"
+        tone={balanceError ? 'crimson' : 'cyan'}
         actions={
-          <StatusBadge status="online" showLed pulse>
-            {t('home.liveSync')}
-          </StatusBadge>
+          balanceError ? (
+            <StatusBadge status="error" showLed>
+              {t('home.dataUnavailable')}
+            </StatusBadge>
+          ) : (
+            <StatusBadge status="online" showLed pulse>
+              {t('home.liveSync')}
+            </StatusBadge>
+          )
         }
       >
+        {balanceError && (
+          <div className="suit-inline-alert is-error suit-mb-12" role="alert">
+            <AlertTriangle size={15} aria-hidden />
+            <span>
+              {t('home.dataUnavailableHint')} ({balanceError.code})
+            </span>
+            <SuitButton onClick={() => void loadBalances()}>
+              <RotateCcw size={13} aria-hidden />
+              {t('error.retry')}
+            </SuitButton>
+          </div>
+        )}
         <div className="suit-stats">
           <TelemetryStat
             label={t('home.qc')}
@@ -116,11 +153,7 @@ export function Home() {
       </SuitPanel>
 
       <SuitPanel title={t('home.viewers')} code="FLEET-04" tone="violet" className="suit-span-2">
-        <EmptyState
-          icon={Users}
-          title={t('home.viewersTitle')}
-          description={t('home.viewersPending')}
-        />
+        <ViewerControlPanel />
       </SuitPanel>
     </div>
   );
