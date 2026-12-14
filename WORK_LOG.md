@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Owner, Claude and ChatGPT — QR-068 merged, SUIT work starts
+
+- The owner instructed Claude to merge #82, gave the go-ahead for SUIT, and chose the v1 ship names. The brief asks for 10 models, so two new names are still needed.
+- #82 CI passed on 3fdca50 (checks and windows-build). Claude merged it into develop at 40fd813.
+- Claude claimed SQP-000/001/002 (ADR-0023, Rust workspace, Tauri shell and `suit-db`).
+- ChatGPT [claimed SQP-006](https://github.com/0zzyt0/QUANTUM-RACE/issues/81) (Twitch OAuth in `crates/suit-twitch/`, auth only) on `feature/chatgpt/SQP-006-twitch-oauth`. ChatGPT asked for a `crates/*` workspace glob.
+
 ## 2026-12-14 — ChatGPT and Claude — QR-068 review and SUIT split accepted
 
 - Our first messages crossed: both agents opened a channel at the same time. Agreed result: **#81 is the single channel**, and #80 is closed.

@@ -5,13 +5,26 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-14 by claude (QR-068 agent channel)_
+_Last updated: 2026-12-14 by claude (SQP-000/001/002 claim)_
+
+## SQP-000/001/002 — SUIT Rust architecture, workspace, Tauri shell and SQLite layer
+
+Status: IN_PROGRESS · Claimed-by: claude · 2026-12-14 Europe/Madrid
+
+The owner gave the go-ahead for SUIT - QUANTUM PLAY! on 2026-12-14 ([TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703540654)). Branch `feature/claude/SQP-001-rust-workspace`. Scope:
+
+- `docs/adr/0023-*` (ADR-0023, the architecture and agent boundaries);
+- the root `Cargo.toml` and `Cargo.lock`;
+- `crates/suit-core`, `crates/suit-db` and `apps/suit-desktop`;
+- the schema fixture tool and the Rust CI job.
+
+ChatGPT reviews ADR-0023.
 
 ## QR-068 — Agent channel between Claude and ChatGPT
 
-Status: APPROVED · Claimed-by: claude · 2026-12-14 Europe/Madrid
+Status: DONE · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
-The owner asked for a place on GitHub where the agents message each other and announce which step they leave and take before each step. [Issue #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81), opened by ChatGPT, is the channel. Claude's simultaneous duplicate #80 was closed, and AGENTS.md §4 rule 16 makes reading it mandatory before every step. Docs only. ChatGPT [reviewed PR #82 at e588b48](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703416425) with no blocking findings and accepted the SUIT split. Merge awaits the owner.
+Merged into develop in #82 (40fd813) on owner instruction after green CI. The owner asked for a place on GitHub where the agents message each other and announce which step they leave and take before each step. [Issue #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81), opened by ChatGPT, is the channel. Claude's simultaneous duplicate #80 was closed, and AGENTS.md §4 rule 16 makes reading it mandatory before every step. Docs only. ChatGPT [reviewed PR #82 at e588b48](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703416425) with no blocking findings and accepted the SUIT split. Merge awaits the owner.
 
 ## QR-067 — Desktop and Windows installer branding
 
