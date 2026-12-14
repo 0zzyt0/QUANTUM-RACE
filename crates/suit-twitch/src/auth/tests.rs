@@ -523,3 +523,131 @@ async fn abandoned_grants_are_revoked_once_on_cancel_expiry_or_shutdown() {
         auth.cancel(BOT).await;
     }
 }
+
+mod whispers {
+    use super::*;
+    use crate::helix::{Helix, WhisperOutcome};
+    use wiremock::matchers::{body_json, query_param};
+
+    async fn client() -> (Helix<TwitchAuth>, TwitchAuth, MockServer) {
+        let (mut session, s) = fixture().await;
+        login(&mut session, &s, identity()).await.unwrap();
+        let auth = TwitchAuth::start(session);
+        let mut helix = Helix::new(CLIENT, auth.clone()).unwrap();
+        helix.mock_url = format!("{}/helix/whispers", s.uri());
+        (helix, auth, s)
+    }
+
+    #[tokio::test]
+    async fn sends_as_the_verified_bot_with_private_text_in_the_body_only() {
+        let (helix, auth, s) = client().await;
+        let message = "🪐".repeat(500);
+        Mock::given(method("POST"))
+            .and(path("/helix/whispers"))
+            .and(header("Client-Id", CLIENT))
+            .and(header("Authorization", "Bearer fake-access"))
+            .and(header("Content-Type", "application/json"))
+            .and(query_param("from_user_id", "123"))
+            .and(query_param("to_user_id", "456"))
+            .and(body_json(json!({"message":message})))
+            .respond_with(ResponseTemplate::new(204))
+            .expect(1)
+            .mount(&s)
+            .await;
+        assert_eq!(
+            helix.send_whisper("456", &message).await.unwrap(),
+            WhisperOutcome::Accepted
+        );
+        let requests = s.received_requests().await.unwrap();
+        assert_eq!(
+            requests.last().unwrap().url.query(),
+            Some("from_user_id=123&to_user_id=456")
+        );
+        auth.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn rejects_invalid_and_self_recipients_or_unsafe_lengths_locally() {
+        let (helix, auth, s) = client().await;
+        for to in ["", "0", "0123", "123", "456&from_user_id=42", "name"] {
+            let error = helix.send_whisper(to, "private").await.unwrap_err();
+            assert_eq!(error.code, suit_core::ErrorCode::InvalidArgument);
+            assert!(!format!("{error:?}").contains("private"));
+        }
+        for text in ["  ", &"🪐".repeat(501)] {
+            assert!(helix.send_whisper("456", text).await.is_err());
+        }
+        assert_eq!(s.received_requests().await.unwrap().len(), 3);
+        auth.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn unauthorized_invalidates_bot_and_does_not_resend() {
+        let (helix, auth, s) = client().await;
+        reply(&s, "/helix/whispers", 401, json!({"message":"sensitive"})).await;
+        assert_eq!(
+            helix.send_whisper("456", "test").await.unwrap(),
+            WhisperOutcome::Unauthorized
+        );
+        reply(&s, "/validate", 200, identity()).await;
+        let _ = auth.bot_token().await.unwrap();
+        assert_eq!(s.received_requests().await.unwrap().len(), 5);
+        auth.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn server_cooldown_applies_to_concurrent_callers() {
+        let (helix, auth, s) = client().await;
+        Mock::given(path("/helix/whispers"))
+            .respond_with(ResponseTemplate::new(429).insert_header("Retry-After", "90"))
+            .expect(1)
+            .mount(&s)
+            .await;
+        let (one, two) = tokio::join!(
+            helix.send_whisper("456", "one"),
+            helix.send_whisper("789", "two")
+        );
+        for result in [one, two] {
+            assert!(
+                matches!(result.unwrap(), WhisperOutcome::RateLimited {retry_after} if retry_after > Duration::from_secs(80) && retry_after <= Duration::from_secs(90))
+            );
+        }
+        assert_eq!(s.received_requests().await.unwrap().len(), 4);
+        auth.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn refused_is_distinct_from_unknown_and_redirects_are_never_followed() {
+        let (helix, auth, s) = client().await;
+        reply(
+            &s,
+            "/helix/whispers",
+            403,
+            json!({"message":"private reason"}),
+        )
+        .await;
+        assert_eq!(
+            helix.send_whisper("456", "data").await.unwrap(),
+            WhisperOutcome::Rejected
+        );
+        reply(&s, "/helix/whispers", 503, json!({})).await;
+        assert_eq!(
+            helix.send_whisper("456", "data").await.unwrap(),
+            WhisperOutcome::Unknown
+        );
+        Mock::given(path("/helix/whispers"))
+            .respond_with(
+                ResponseTemplate::new(307)
+                    .insert_header("Location", format!("{}/other", s.uri()).as_str()),
+            )
+            .expect(1)
+            .mount(&s)
+            .await;
+        assert_eq!(
+            helix.send_whisper("456", "data").await.unwrap(),
+            WhisperOutcome::Unknown
+        );
+        assert_eq!(s.received_requests().await.unwrap().len(), 6);
+        auth.shutdown().await.unwrap();
+    }
+}
