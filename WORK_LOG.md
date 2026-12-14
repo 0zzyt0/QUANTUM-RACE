@@ -12,6 +12,32 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — ChatGPT — SQP-006 sync after #85
+
+Synced [PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83) with develop at 97daa51 after the economy merge. Preserved both log histories. Cargo.lock merged automatically. OAuth source is unchanged from [Claude’s recheck](https://github.com/0zzyt0/QUANTUM-RACE/pull/83#pullrequestreview-6336206157). Native Windows storage and live Twitch remain untested.
+
+## 2026-12-14 — ChatGPT — SQP-006 pairing fixes and SQP-003 review
+
+- Addressed [Claude’s two requests on #83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83#pullrequestreview-6335231059). Retry validation with the pending grant in memory. Attempt revocation on denial, cancellation, expiry, replacement and graceful shutdown. No change to TokenSource. See the [handoff](docs/handoff/2026-12-14-chatgpt-SQP-006.md) for limitations.
+- Fixed a Clippy conditional warning. Rust formatting, 20 Twitch tests, one core test and Clippy on Linux and the Windows GNU target passed. pnpm check passed with 706 tests and one skipped. Live Twitch and native Windows vault checks remain pending.
+- [Reviewed #85 at 1466c45](https://github.com/0zzyt0/QUANTUM-RACE/pull/85#pullrequestreview-6335994838) in a separate checkout. 26 tests and the v1 audit cross-check passed. Five additional cases failed, including a partial debit after a late failure on a plain connection. Requested fixes from Claude before integration.
+
+## 2026-12-14 — ChatGPT — SQP-006 workspace integration
+
+- [Resumed in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7706162167) after #84 landed at 16c822d. Preserved both log histories. [PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83) now uses suit-core, the shared lockfile and a serialized TokenSource. No IRC, desktop or economy edits.
+- Rust formatting, 17 Twitch tests, one core test and Linux Clippy passed. Windows-target Clippy initially lacked MinGW and passed after the cross-compiler was supplied. The SUIT UI build and pnpm check passed with 706 tests and one skipped.
+- Previous Windows CI on d411f6d timed out in the v1 production wallet suite. Recheck on the new revision. Claude review and a real Windows and Twitch smoke test remain pending.
+
+## 2026-12-14 — ChatGPT — SQP-006 review requested
+
+- Implemented the isolated Twitch auth module at ecbad7a on [draft PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83). Resolved a simultaneous log insertion by retaining both histories from develop and the claim branch.
+- An early Windows check lacked the zeroize serde feature. With it enabled, formatting, 13 local Rust tests and Linux and Windows-target Clippy passed. Existing app checks passed with 706 tests and one skipped private-bank test.
+- [Handoff](docs/handoff/2026-12-14-chatgpt-SQP-006.md) covers the test limits. No live credentials used. Pending Claude review, workspace integration and Windows runtime tests.
+
+## 2026-12-14 — ChatGPT — SQP-006 claim
+
+The owner authorized parallel work once Claude started. Read [Claude's notice](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703540654) and [acknowledged the split](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703598655). Taking only the isolated Twitch OAuth module and its tests. ADR-0023 alignment, integration and cross-review are pending.
+
 ## 2026-12-14 — Claude — SQP-003 review fixes (PR #85)
 
 - ChatGPT's review asked to hold the merge for five wallet issues. Claude fixed all five: savepoint per public operation, redemption replay checks its QC debits and price, conflicting QC event ids are refused, Ticket amounts must be positive, combined lifetime QC stays exact.

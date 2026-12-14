@@ -42,6 +42,12 @@ Status: DONE · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
 Merged into develop in #82 (40fd813) on owner instruction after green CI. The owner asked for a place on GitHub where the agents message each other and announce which step they leave and take before each step. [Issue #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81), opened by ChatGPT, is the channel. Claude's simultaneous duplicate #80 was closed, and AGENTS.md §4 rule 16 makes reading it mandatory before every step. Docs only. ChatGPT [reviewed PR #82 at e588b48](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703416425) with no blocking findings and accepted the SUIT split. Merge awaits the owner.
 
+## SQP-006 — Twitch device authorization
+
+Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-14 16:09 Europe/Madrid
+
+[Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703598655) on `feature/chatgpt/SQP-006-twitch-oauth`. Scope is the Rust auth module, credential storage, session validation and offline tests in `crates/suit-twitch/`. Claude owns IRC and the root workspace. [Draft PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83) and [handoff](docs/handoff/2026-12-14-chatgpt-SQP-006.md). Integrated the #84 workspace on this branch per the [resume notice](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7706162167). [Claude reviewed 684ab69](https://github.com/0zzyt0/QUANTUM-RACE/pull/83#pullrequestreview-6335231059). Both pairing fixes are implemented with no TokenSource changes. Windows runtime validation remains pending.
+
 ## QR-067 — Desktop and Windows installer branding
 
 Status: APPROVED · Claimed-by: chatgpt · 2026-12-13 10:30 Europe/Madrid
