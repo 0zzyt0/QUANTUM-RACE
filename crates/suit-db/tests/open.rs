@@ -24,9 +24,13 @@ async fn raw(path: &Path) -> SqliteConnection {
         .unwrap()
 }
 
+/// The v1 part of the schema: objects created by SUIT migrations (0026+) carry
+/// the `suit_` prefix and are left out.
 async fn schema_dump(conn: &mut SqliteConnection) -> String {
     let rows: Vec<(String, String, String, String)> = sqlx::query_as(
-        "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY type, name",
+        "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE sql IS NOT NULL \
+         AND name NOT LIKE 'suit\\_%' ESCAPE '\\' AND tbl_name NOT LIKE 'suit\\_%' ESCAPE '\\' \
+         ORDER BY type, name",
     )
     .fetch_all(&mut *conn)
     .await
@@ -252,7 +256,9 @@ async fn upgrading_a_v1_file_backs_it_up_first() {
     let db = open_database(opts(&path, DataEnvironment::Production))
         .await
         .unwrap();
-    assert_eq!(db.applied_migrations, vec!["0025_production_wallet"]);
+    let expected: Vec<&str> = MIGRATIONS.iter().map(|m| m.id).skip(25).collect();
+    assert_eq!(db.applied_migrations, expected);
+    assert_eq!(expected[0], "0025_production_wallet");
     let backup = db.backup_path.clone().expect("pre-migration backup");
     assert_eq!(
         backup,

@@ -35,6 +35,12 @@ impl AppState {
         match open_database(OpenOptions::new(self.db_path(), self.environment)).await {
             Ok(db) => {
                 tracing::info!(applied = ?db.applied_migrations, "database ready");
+                // A new file gets the SUIT reward rules (1 Ticket = 1000 QC, unified QC).
+                if let Err(e) = seed_rules(&db).await {
+                    tracing::error!(error = %e, "reward rules could not be seeded");
+                    *self.open_error.write().await = Some(e);
+                    return;
+                }
                 let _ = self.db.set(db);
             }
             Err(e) => {
@@ -51,6 +57,16 @@ impl AppState {
     pub async fn open_error(&self) -> Option<Error> {
         self.open_error.read().await.clone()
     }
+}
+
+async fn seed_rules(db: &Database) -> Result<(), Error> {
+    let mut conn = db
+        .pool
+        .acquire()
+        .await
+        .map_err(|e| Error::internal(format!("database error: {e}")))?;
+    suit_economy::ensure_rules(&mut conn, suit_core::now_millis()).await?;
+    Ok(())
 }
 
 /// `SUIT_DATA_DIR` overrides the location (development and tests).
