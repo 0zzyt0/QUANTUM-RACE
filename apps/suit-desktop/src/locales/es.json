@@ -1,6 +1,13 @@
 {
-  "app": { "title": "SUIT // QUANTUM PLAY!", "demo": "DEMO", "production": "PRODUCCIÓN" },
+  "app": {
+    "title": "SUIT // QUANTUM PLAY!",
+    "demo": "DEMO",
+    "production": "PRODUCCIÓN",
+    "clock": "Hora local de Madrid"
+  },
   "boot": {
+    "systemTag": "INTERFAZ DE A BORDO · POST",
+    "loading": "Cargando sistemas",
     "core": "Inicializando núcleo cuántico",
     "data": "Verificando integridad de datos",
     "link": "Estableciendo enlaces de comunicación",
@@ -20,6 +27,8 @@
   },
   "home": {
     "links": "Enlaces",
+    "standby": "En espera",
+    "liveSync": "Telemetría activa",
     "twitch": "Twitch",
     "obs": "OBS",
     "notConnected": "Sin conexión",
@@ -31,12 +40,16 @@
     "wallets": "Carteras",
     "giveaway": "Sorteo activo",
     "noGiveaway": "Ningún sorteo activo",
+    "giveawayStandby": "Cuando abras un sorteo mensual o público aparecerán aquí el premio, el estado y las participaciones.",
     "viewers": "Control de espectadores",
+    "viewersTitle": "Módulo de flota y economía",
     "viewersPending": "Tabla y gráficas de ganancias, canjes y participación: llegan con la economía (SQP-003)."
   },
   "game": {
     "pending": "Módulo en construcción",
-    "owner": "Responsable",
+    "owner": "Backend",
+    "visualsOwner": "Visual",
+    "interface": "Comandos / rutas",
     "coin": "Moneda UEE / Vanduul. Apuesta con !cara o !cruz.",
     "quiz": "Preguntas de Star Citizen con escudos por nivel de suscripción.",
     "race": "Carrera 2.5D pixel art con 3 !turbo por piloto.",
@@ -46,11 +59,13 @@
   "obs": { "pending": "Conexión con OBS, overlays, alertas y generador de banners." },
   "settings": {
     "dock": "Posición de las pestañas",
+    "dockHint": "Elige dónde anclar la barra de navegación por iconos.",
     "bottom": "Abajo",
     "left": "Izquierda",
     "right": "Derecha",
     "language": "Idioma",
-    "data": "Datos",
+    "languageHint": "Español por defecto; inglés disponible en toda la interfaz.",
+    "data": "Diagnóstico del sistema y datos",
     "environment": "Entorno",
     "version": "Versión",
     "migrations": "Migraciones aplicadas en este arranque"

@@ -1,5 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  StatusBadge,
+  ViewTransition,
+  formatMadridClock,
+  type SuitLocale,
+} from '@quantum-race/suit-ui';
 import './i18n';
 import { BootScreen } from './components/BootScreen';
 import { Dock } from './components/Dock';
@@ -7,16 +13,19 @@ import { Home } from './pages/Home';
 import { Placeholder } from './pages/Placeholder';
 import { SettingsPage } from './pages/SettingsPage';
 import { appIpc, type AppStatus } from './ipc';
-import { loadDockPosition, saveDockPosition, type DockPosition, type Route } from './nav';
+import { NAV, loadDockPosition, saveDockPosition, type DockPosition, type Route } from './nav';
 
 const MIN_BOOT_MS = 1600;
 
 export function App() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [booted, setBooted] = useState(false);
   const [route, setRoute] = useState<Route>('home');
   const [dock, setDock] = useState<DockPosition>(loadDockPosition);
+  const [now, setNow] = useState(() => new Date());
+
+  const locale: SuitLocale = i18n.language === 'en' ? 'en' : 'es';
 
   const poll = useCallback(() => {
     const started = Date.now();
@@ -44,6 +53,19 @@ export function App() {
 
   useEffect(poll, [poll]);
 
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const ActiveIcon = useMemo(() => {
+    for (const group of NAV) {
+      const hit = group.find((item) => item.route === route);
+      if (hit) return hit.icon;
+    }
+    return null;
+  }, [route]);
+
   const changeDock = (p: DockPosition) => {
     setDock(p);
     saveDockPosition(p);
@@ -53,25 +75,40 @@ export function App() {
 
   return (
     <div className={`suit-shell suit-shell-${dock}`}>
-      <div className="qr-backdrop" aria-hidden />
+      <div className="suit-backdrop" aria-hidden />
       <header className="suit-topbar">
-        <img src="/quantum-play.png" alt="" className="suit-topbar-emblem" />
-        <span className="qr-title suit-topbar-title">{t('app.title')}</span>
-        <span className="suit-topbar-section qr-title">{t(`nav.${route}`)}</span>
-        {status && (
-          <span className={`suit-env suit-env-${status.environment}`}>
-            {t(`app.${status.environment}`)}
+        <div className="suit-topbar-brand">
+          <img src="/quantum-play.png" alt="" className="suit-topbar-emblem" />
+          <span className="suit-title suit-topbar-title">{t('app.title')}</span>
+        </div>
+        <div className="suit-topbar-section">
+          {ActiveIcon && <ActiveIcon size={14} aria-hidden />}
+          <span className="suit-title">{t(`nav.${route}`)}</span>
+        </div>
+        <div className="suit-topbar-right">
+          <span className="suit-topbar-clock suit-num" aria-label={t('app.clock')}>
+            <span className="suit-topbar-tz" aria-hidden>
+              MAD
+            </span>
+            {formatMadridClock(now, locale)}
           </span>
-        )}
+          {status && (
+            <StatusBadge status={status.environment} showLed pulse>
+              {t(`app.${status.environment}`)}
+            </StatusBadge>
+          )}
+        </div>
       </header>
       <main className="suit-main">
-        {route === 'home' ? (
-          <Home />
-        ) : route === 'settings' ? (
-          <SettingsPage dock={dock} onDock={changeDock} status={status} />
-        ) : (
-          <Placeholder route={route} />
-        )}
+        <ViewTransition viewKey={route}>
+          {route === 'home' ? (
+            <Home />
+          ) : route === 'settings' ? (
+            <SettingsPage dock={dock} onDock={changeDock} status={status} />
+          ) : (
+            <Placeholder route={route} />
+          )}
+        </ViewTransition>
       </main>
       <Dock route={route} position={dock} onNavigate={setRoute} />
     </div>
