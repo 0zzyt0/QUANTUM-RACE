@@ -7,15 +7,26 @@ Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
 _Last updated: 2026-12-14 by claude (#91 merged; SQP-004c in #94)_
 
+## SQP-013 — Viewers & Quarantine desktop UI, Home error state and Hangar preview
+
+Status: APPROVED · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+
+Owner authorized merging [PR #93](https://github.com/0zzyt0/QUANTUM-RACE/pull/93) after 3/3 green CI (`checks`, `rust`, `windows-build`) on `54f34a2` and `aa05178`. Reconciled with `develop` (`5067758`, including #91 `SQP-004b`) with zero code conflicts; waiting for final CI before merge. Scope:
+
+- `apps/suit-desktop/src/` presentation only: `ViewerControlPanel` wired to Claude's `economyIpc.getViewer` / `economyIpc.setQuarantine` (with audited `SuitModal` reason ≥ 3 chars and Rust `IpcError` mapping), `Home` data-unavailable indicator (Claude's PR #86 review note), interactive 10-ship `HangarPreviewPanel` (`@quantum-race/suit-renderers`), styles, and ES/EN locales;
+- `apps/suit-desktop/package.json` (`@quantum-race/suit-renderers`), `pnpm-lock.yaml`, and `tests/unit/suit-desktop-viewers.test.ts` (3 tests).
+
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-013-viewers-quarantine-hangar.md): `tsc`, `eslint`, `prettier --check`, 24/24 SUIT Vitest tests, and `apps/suit-desktop` Vite build passed locally. Leaves `apps/suit-desktop/src/ipc/`, `apps/suit-desktop/src-tauri/`, `crates/`, `Cargo.*`, `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/` and v1.0.1 untouched.
+
 ## SQP-004 — Chat wallet commands: `!cartera`, `!monedero`, `!canjear`
 
 Status: IN_PROGRESS (004a DONE, merged in [#88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88) (`177ffcb`) with owner approval; [handoff](docs/handoff/2026-12-14-claude-SQP-004a-chat-wallet.md); 004b DONE, merged in [#91](https://github.com/0zzyt0/QUANTUM-RACE/pull/91) (`5067758`) with owner approval, [handoff](docs/handoff/2026-12-14-claude-SQP-004b-irc.md); 004c REVIEW_REQUIRED in [#94](https://github.com/0zzyt0/QUANTUM-RACE/pull/94) to develop: desktop Twitch config, account pairing commands and chat start/stop in `apps/suit-desktop/src-tauri` plus `src/ipc/twitch.ts`, [handoff](docs/handoff/2026-12-14-claude-SQP-004c-desktop-twitch.md)) · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
 **Owner decision, 2026-12-14:** live Twitch (pairing, chat bot, whispers, EventSub) runs in both Demo and Production, so Demo supports realistic tests from the real chat. Profiles stay isolated by separate DB, config and credential entries ([ADR-0023 §3](docs/adr/0023-suit-rust-architecture.md)). Impact: SQP-007 EventSub host (ChatGPT) must also run on demo files.
 
-Branch `feature/claude/SQP-004-chat-wallet`, [PR #88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88) to develop. It is split in two parts so it does not wait for #83:
+Branch `feature/claude/SQP-004-chat-wallet`, [PR #88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88) merged to develop (`177ffcb`). It is split in two parts so it does not wait for #83:
 
-- **004a (now):**
+- **004a (merged):**
   - new crate `crates/suit-commands`: parser, aliases, cooldowns, outbound queue, bot texts (ES/EN) and the router for the wallet commands;
   - per-message receipts and the quarantine notice limit (1 per viewer every 10 min);
   - `upsert_viewer` in `suit-economy`.
@@ -23,14 +34,14 @@ Branch `feature/claude/SQP-004-chat-wallet`, [PR #88](https://github.com/0zzyt0/
 
 ## SQP-012 — PixiJS v8 CSP-safe renderer foundation and `apps/suit-overlay` shell
 
-Status: APPROVED · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+Status: DONE · Claimed-by: gemini · 2026-12-14 Europe/Madrid
 
-Owner prioritized point 1 (PixiJS v8 + `apps/suit-overlay`) and authorized sequential integration into `develop`. Implemented on branch `feature/gemini/SQP-012-suit-overlay-pixi` ([PR #90](https://github.com/0zzyt0/QUANTUM-RACE/pull/90), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7708547980)), synced with `develop` (`13c630a`). Scope:
+Merged into develop in #90 (`b944dec`) on owner authorization after green CI (`checks`, `windows-build`). Scope:
 
 - `apps/suit-overlay/` (new `@quantum-race/suit-overlay` Vite + React 19 + PixiJS `8.23.0` app with `pixi.js/unsafe-eval` for strict CSP without `unsafe-eval`, ADR-0023 §8 WS client with cue dedup & no replay on reconnect, 16:9 / 9:16 scaler, FPS watchdog, lazy-loaded PixiJS v8 2.5D pixel-art stage, and core OBS views: `balance`, `ranking`, `alerts`, `banner`, `giveaway`, and game stage shell);
 - `tests/unit/suit-overlay.test.ts` (7 tests) and `pnpm-lock.yaml`.
 
-[Handoff](docs/handoff/2026-12-14-gemini-SQP-012-suit-overlay-pixi.md). Leaves `apps/overlay/`, `packages/ui/`, `packages/suit-ui/`, `packages/suit-renderers/`, `apps/suit-desktop/`, `apps/desktop/`, `crates/`, `Cargo.*` and v1.0.1 untouched.
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-012-suit-overlay-pixi.md).
 
 ## SQP-011 — Original 10-ship catalog, SVG/pixel-art sprites and Hangar showcase
 
