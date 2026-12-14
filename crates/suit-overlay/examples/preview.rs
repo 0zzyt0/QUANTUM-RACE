@@ -39,6 +39,17 @@ async fn main() {
         json!({"name": "Demo", "state": "open", "isPublic": true, "prizeLabel": "La Caja",
                "participantCount": 12, "totalWeight": 30, "winnerDisplayName": "hidden"}),
     );
+    hub.publish_snapshot(
+        View::Race,
+        json!({"phase": "running", "trackLength": 1000, "elapsedMs": 12000, "headline": "Preview",
+               "pilots": [
+                 {"id": "p1", "displayName": "PilotOne", "shipId": "cometa", "lane": 0,
+                  "progress": 0.42, "speed": 30, "turboActive": true, "turbosLeft": 2},
+                 {"id": "p2", "displayName": "PilotTwo", "shipId": "espectro", "lane": 1,
+                  "progress": 0.37, "speed": 25, "turboActive": false, "turbosLeft": 3}
+               ],
+               "podium": [{"rank": 1, "pilotId": "p1", "displayName": "Leak", "shipId": "cometa"}]}),
+    );
     let server = suit_overlay::start(
         ServerConfig {
             port,

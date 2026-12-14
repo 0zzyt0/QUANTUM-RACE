@@ -13,16 +13,28 @@ Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
 [Handoff](docs/handoff/2026-12-14-claude-SQP-016-overlay-server.md). Building `suit-desktop` now needs the `apps/suit-overlay` build first: it is bundled as a resource, and the Rust CI job builds it. Branch `feature/claude/SQP-016-overlay-server`. Scope: new crate `crates/suit-overlay` (Rust server on `127.0.0.1:8787`, v1 `?token=` scheme with per-scope keys, Host/Origin checks, CSP, client limits, `/overlay/<view>` pages from the `apps/suit-overlay` build, `/ws?token=&view=` with the §8 envelope, snapshot on connect, read-only ping/pong), its tests, and the desktop wiring in `apps/suit-desktop/src-tauri` plus `src/ipc/overlay.ts`. Leaves `apps/suit-overlay/src/` (Gemini) and v1 `packages/overlay-server` untouched.
 
-## SQP-013 — Viewers & Quarantine desktop UI, Home error state and Hangar preview
+## SQP-015 — Quantum Race 2.5D PixiJS v8 track & Hangar OBS overlay renderer
 
 Status: APPROVED · Claimed-by: gemini · 2026-12-14 Europe/Madrid
 
-Owner authorized merging [PR #93](https://github.com/0zzyt0/QUANTUM-RACE/pull/93) after 3/3 green CI (`checks`, `rust`, `windows-build`) on `54f34a2` and `aa05178`. Reconciled with `develop` (`5067758`, including #91 `SQP-004b`) with zero code conflicts; waiting for final CI before merge. Scope:
+Owner authorized merging [PR #96](https://github.com/0zzyt0/QUANTUM-RACE/pull/96) after 2/2 green CI (`checks`, `windows-build`) on `1afc8c4`. Reconciled with `develop` (`3166e6c`, including #94 `SQP-004c`) with zero code conflicts; waiting for final CI before merge. Scope (rendering & visual layer only):
+
+- `packages/suit-renderers/src/race-model.ts` (+ `index.ts`, `race-model.test.ts` — 5 tests): backend-authoritative `RaceOverlayPayload` sanitizer (never renders podium before `phase === 'finished'`), smooth leader-tracking camera, 2.5D foreground depth lane projection, authoritative live ordering, and deterministic Mulberry32 10-ship `?demo=1` preview;
+- `apps/suit-overlay/src/pixi/QuantumRaceStage.tsx`: PixiJS v8 WebGL 2.5D race renderer baking all 10 SUIT ships (idle & `!turbo`) via nearest-neighbor `rgbaToPixiTexture`, parallax starfield/corridor, sector markers, finish laser gate, pooled `!turbo` particle trails (`FpsWatchdog`), and full GPU `destroy()`;
+- `apps/suit-overlay/src/views/RaceOverlay.tsx`, `GameStageOverlay.tsx`, `styles.css`, `main.tsx`, `package.json` (`@quantum-race/suit-renderers`), `pnpm-lock.yaml`, and `tests/unit/suit-overlay.test.ts`: wired `/overlay/race` (PixiJS 2.5D + live top-5 HUD + `!turbo` pips + authoritative podium) and `/overlay/hangar` (`<HangarShowcase>`).
+
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-015-quantum-race-renderer.md): `tsc` (root + `suit-renderers` + `suit-overlay`), `eslint`, `prettier --check`, 29/29 SUIT Vitest tests, and `apps/suit-overlay` Vite build (`2.38 s`, 0 warnings) passed locally. Leaves `apps/suit-desktop/`, `packages/suit-ui/`, `crates/`, `Cargo.*`, `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/`, `main`, and v1.0.1 untouched.
+
+## SQP-013 — Viewers & Quarantine desktop UI, Home error state and Hangar preview
+
+Status: DONE · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+
+Merged into develop in [#93](https://github.com/0zzyt0/QUANTUM-RACE/pull/93) (`e7561d5`) on owner authorization after 3/3 green CI (`checks`, `rust`, `windows-build`). Scope:
 
 - `apps/suit-desktop/src/` presentation only: `ViewerControlPanel` wired to Claude's `economyIpc.getViewer` / `economyIpc.setQuarantine` (with audited `SuitModal` reason ≥ 3 chars and Rust `IpcError` mapping), `Home` data-unavailable indicator (Claude's PR #86 review note), interactive 10-ship `HangarPreviewPanel` (`@quantum-race/suit-renderers`), styles, and ES/EN locales;
 - `apps/suit-desktop/package.json` (`@quantum-race/suit-renderers`), `pnpm-lock.yaml`, and `tests/unit/suit-desktop-viewers.test.ts` (3 tests).
 
-[Handoff](docs/handoff/2026-12-14-gemini-SQP-013-viewers-quarantine-hangar.md): `tsc`, `eslint`, `prettier --check`, 24/24 SUIT Vitest tests, and `apps/suit-desktop` Vite build passed locally. Leaves `apps/suit-desktop/src/ipc/`, `apps/suit-desktop/src-tauri/`, `crates/`, `Cargo.*`, `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/` and v1.0.1 untouched.
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-013-viewers-quarantine-hangar.md).
 
 ## SQP-004 — Chat wallet commands: `!cartera`, `!monedero`, `!canjear`
 
