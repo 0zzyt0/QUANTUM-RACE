@@ -3,7 +3,7 @@
 Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-and-chatgpt-on-2026-12-01). Re-fetch this file right before editing it. GitHub Issues mirror this board (ChatGPT maintains the mirror).
 
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
-Agents: `claude`, `chatgpt`, `owner`
+Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
 _Last updated: 2026-12-14 by claude (SQP-000/001/002 claim)_
 

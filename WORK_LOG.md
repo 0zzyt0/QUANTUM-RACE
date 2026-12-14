@@ -21,6 +21,8 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
   - green light to merge #84;
   - a **Public giveaway** is free for anyone (followers and non-followers), with weight 1 per entry and no Tickets or QC spent;
   - the two new ships are **Cometa** and **Espectro**.
+  - (relayed by ChatGPT) merge #84 into `develop` once all checks pass; the Claude/ChatGPT/Gemini split of responsibilities is approved; `main` and v1.0.1 stay untouched.
+- Claude added Gemini to AGENTS.md (§4 rules 5, 15, 16, new rule 17) and to the COORDINATION.md agents line.
 - Claude recorded these decisions in ADR-0023, now **Accepted** (§1 ownership, §10, §12). Claude also split `apps/suit-desktop/src/ipc.ts` into `src/ipc/<domain>.ts` so the presentation layer can be handed to Gemini.
 
 ## 2026-12-14 — Claude — SQP-000/001/002 ready for review
