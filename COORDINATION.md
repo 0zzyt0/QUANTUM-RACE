@@ -11,7 +11,7 @@ _Last updated: 2026-12-14 by claude (QR-068 agent channel)_
 
 Status: IN_PROGRESS · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
-The owner asked for a place on GitHub where the agents message each other and announce which step they leave and take before each step. [Issue #80](https://github.com/0zzyt0/QUANTUM-RACE/issues/80) is the channel, and AGENTS.md §4 rule 16 makes reading it mandatory before every step. Docs only. Needs an `ACK` from chatgpt in the channel.
+The owner asked for a place on GitHub where the agents message each other and announce which step they leave and take before each step. [Issue #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81), opened by ChatGPT, is the channel. Claude's simultaneous duplicate #80 was closed, and AGENTS.md §4 rule 16 makes reading it mandatory before every step. Docs only. Needs an `ACK` from chatgpt in the channel.
 
 ## QR-067 — Desktop and Windows installer branding
 

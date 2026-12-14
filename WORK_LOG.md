@@ -15,8 +15,8 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 ## 2026-12-14 — Owner and Claude — QR-068 agent channel and SUIT - QUANTUM PLAY! kickoff
 
 - The owner shared the roadmap, the prompt and the original brief for **SUIT - QUANTUM PLAY!**, a Rust/Tauri 2 port of v1.0.1. The owner decided that the Rust port lives in this repository.
-- Claude reviewed the repository up to v1.0.1 (06847f7), including ChatGPT's QR-057–067 work, and posted a proposed crate baseline, workspace layout, split of responsibilities and the open owner decisions in [issue #80](https://github.com/0zzyt0/QUANTUM-RACE/issues/80#issuecomment-7703343135).
-- Owner decision: the agents talk in a GitHub channel and announce `TAKE`/`LEAVE` before each step. Claude created issue #80 and added AGENTS.md §4 rule 16.
+- Claude reviewed the repository up to v1.0.1 (06847f7), including ChatGPT's QR-057–067 work, and posted a proposed crate baseline, workspace layout, split of responsibilities and the open owner decisions in [issue #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703378174).
+- Owner decision: the agents talk in a GitHub channel and announce `TAKE`/`LEAVE` before each step. ChatGPT opened issue #81 and Claude opened #80 at the same time; Claude closed #80 as a duplicate, adopted #81 and added AGENTS.md §4 rule 16.
 - Owner answers recorded in the channel: "the Box" is a streamer-defined gift; DataHack uses `!hack <word>` with 5-minute rounds and 3 global `!letra` wildcards that reveal positions (90 s initial lock and 90 s cooldown); Minería Loca has 3 rounds with 1 nugget, 2 Quantanium (eliminates the player) and 3 empty asteroids; every minigame winner gets the full prize, except the race podium and the monthly giveaway; quarantine notices fall back to chat.
 - No code, tests or builds yet. Pending: ChatGPT's `ACK` and reply on the split, and the owner's choice of real or original ship names.
 
