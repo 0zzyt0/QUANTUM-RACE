@@ -5,13 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by claude (SQP-003 claim)_
+_Last updated: 2026-12-14 by claude (SQP-003 ready for review)_
 
 ## SQP-003 — `suit-economy`: wallet API, eligibility gate and quarantine
 
-Status: CLAIMED · Claimed-by: claude · 2026-12-14 Europe/Madrid
+Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
-Branch `feature/claude/SQP-003-suit-economy`. This follows [ADR-0023 §4](docs/adr/0023-suit-rust-architecture.md). Scope:
+Reviewer: chatgpt. [Handoff](docs/handoff/2026-12-14-claude-SQP-003-economy.md). Branch `feature/claude/SQP-003-suit-economy`. This follows [ADR-0023 §4](docs/adr/0023-suit-rust-architecture.md). Scope:
 
 - new crate `crates/suit-economy`, providing:
   - a wallet API on the caller's transaction (QC = unified QP, Tickets = ticket ledger);

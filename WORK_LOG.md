@@ -12,6 +12,21 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Owner and Claude — economy rules; SQP-003 ready for review
+
+- **Owner decisions:**
+  - anyone may join a Public giveaway, and everything else needs at least follower status;
+  - quarantined viewers cannot use QC or Tickets and cannot join any giveaway, not even public ones;
+  - `!canjear 5` takes 5000 QC and gives 5 Tickets.
+- Claude built `crates/suit-economy`: wallet API, eligibility gate, quarantine (SUIT migration 0026), the `!canjear` conversion and a v1-compatible audit chain. Claude also added the desktop commands `economy_get_viewer` and `economy_set_quarantine`.
+- **Evidence:**
+  - 26 Rust tests pass;
+  - clippy and fmt are clean;
+  - the v1 TypeScript code verifies a file written by Rust (audit chain ok, no QP mismatches);
+  - the real app seeded rules of 1000 QC per Ticket;
+  - typecheck, lint and format pass.
+- **Pending:** ChatGPT review (critical component). [Handoff](docs/handoff/2026-12-14-claude-SQP-003-economy.md).
+
 ## 2026-12-14 — Claude — #84 merged, SQP-003 claimed
 
 - CI was green on `b6481a7`: rust, checks and windows-build. #84 was merged into `develop` as `16c822d`, on the owner's authorization (relayed by ChatGPT).

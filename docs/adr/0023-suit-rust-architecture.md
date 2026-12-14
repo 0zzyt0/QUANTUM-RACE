@@ -17,6 +17,8 @@ Owner decisions this ADR relies on (2026-12-14):
 - Paid multipliers are wanted: subscriptions, hype train, bits and gift bonuses.
 - Ships keep the v1 names.
 - Quarantine notices fall back to chat when a whisper fails.
+- Anyone may join a **Public** giveaway; everything else needs at least follower status. A quarantined viewer cannot use QC or Tickets and cannot join any giveaway, public ones included.
+- `!canjear N` takes N × 1000 QC and gives N Tickets (`!canjear 5` → −5000 QC, +5 Tickets). The price is `tickets.giveawayQpPerTicket` in the reward rules (v1 default 1000).
 
 ## 1. Repository layout
 
@@ -127,26 +129,30 @@ A Settings action, **Import from QUANTUM PLAY v1**, does the following:
 Every operation runs on a caller-supplied transaction, so a game or giveaway can compose several operations atomically:
 
 ```rust
-pub struct Op { pub event_id: EventId, pub actor: Actor, pub source: &'static str, pub reason: Option<String>, pub at: Millis }
+// `user` is the internal `users.id`; `conn` is the caller's connection or transaction.
+pub struct Op<'a> { pub event_id: &'a str, pub actor: &'a str, pub source: &'a str, pub reason: Option<&'a str>, pub at: Millis }
 pub enum Applied { Applied, Duplicate }   // replay with same event_id is a no-op, a conflicting replay is an error
 
-credit_qc(tx, user, amount, op)                 -> Result<Applied>
-debit_qc(tx, user, amount, op)                  -> Result<Applied> // giveaway bucket first, then loyalty
-convert_qc_to_tickets(tx, user, tickets, op)    -> Result<Applied> // both debits + ticket credit, one event
-credit_tickets / debit_tickets(tx, user, n, op) -> Result<Applied>
-adjust_all(tx, Currency, delta, op)             -> Result<u64>     // streamer "everyone" action, one event per user;
-                                                                     // recipient set frozen on the first attempt
-balances(conn, user) -> Wallet { qc, tickets, earned_qc, spent_qc }
+credit_qc(conn, user, amount, op)                      -> Result<Applied>    // giveaway bucket
+debit_qc(conn, user, amount, op)                       -> Result<Applied>    // giveaway first, then loyalty;
+                                                                             // rows `<event_id>:g` / `:l`, as v1
+convert_qc_to_tickets(conn, user, n, event_id, actor, at) -> Result<Conversion> // v1 `redeemWalletTickets`
+credit_tickets / debit_tickets(conn, user, n, op)      -> Result<Applied>
+balances(conn, user) -> Wallet { qc, giveaway_qc, loyalty_qc, lifetime_qc, tickets }
+adjust_all(...)                                        // not built yet: comes with the operator tools
 ```
+
+- `op.source = "admin_adjustment"` marks an audited manual correction by the streamer: it needs a reason (3+ characters), skips the eligibility gate and the earning switches, and writes a `qp.manual_adjustment` audit entry per bucket row, as v1.
+- SUIT seeds the v1 default reward rules, with permanent unified QP, into a file that has none (`ensure_rules`).
 
 ### Eligibility gate
 
 One function decides every earning and participation check:
 
 ```rust
-pub enum Purpose { Earn, Minigame, Giveaway { public: bool }, WalletQuery }
+pub enum Purpose { Earn, Spend, Minigame, Giveaway { public: bool }, WalletQuery }
 pub enum Verdict { Allowed, AllowedAsGuest, NotFollower, Quarantined, Blacklisted }
-eligibility(conn, twitch_user_id, Purpose) -> Result<Verdict>
+eligibility(conn, user, Purpose) -> Result<Verdict>   // Verdict::require() maps refusals to error codes
 ```
 
 - **Checks run in this order:** blacklist, quarantine, follower status. The check runs **inside the same transaction** as the write it guards.
@@ -154,7 +160,7 @@ eligibility(conn, twitch_user_id, Purpose) -> Result<Verdict>
   - `WalletQuery` is allowed in quarantine (`!cartera`);
   - `Giveaway { public: true }` returns `AllowedAsGuest` to non-followers. Blacklisted and quarantined viewers stay excluded even from public giveaways.
 - **Blacklist:** silent, no reply. It blocks earning and participation. It extends v1 `earning_blacklist_v1`.
-- **Quarantine:** stored in a new append-only `viewer_quarantine_events` table (0026) with audit. It blocks earning (QC, tickets, sub and hype bonuses) and participation. Any command except `!cartera` gets a whisper, falling back to a chat reply, rate-limited to one per user every 10 minutes.
+- **Quarantine:** stored in the append-only `suit_viewer_quarantine_events` table (SUIT migration 0026) with audit. Objects created by SUIT migrations carry the `suit_` prefix. The newest row decides the state, and a trigger refuses rows that do not change it. It blocks earning (QC, tickets, sub and hype bonuses) and participation. Any command except `!cartera` gets a whisper, falling back to a chat reply, rate-limited to one per user every 10 minutes.
 
 ### Review amendments (ChatGPT, 2026-12-14)
 
