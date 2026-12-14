@@ -5,13 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by claude (SQP-004a ready for review)_
+_Last updated: 2026-12-14 by claude (SQP-003 merged; #88 retargeted to develop)_
 
 ## SQP-004 — Chat wallet commands: `!cartera`, `!monedero`, `!canjear`
 
 Status: IN_PROGRESS (004a REVIEW_REQUIRED, [handoff](docs/handoff/2026-12-14-claude-SQP-004a-chat-wallet.md); 004b waits for #83) · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
-Branch `feature/claude/SQP-004-chat-wallet`, stacked on SQP-003 (#85). It is split in two parts so it does not wait for #83:
+Branch `feature/claude/SQP-004-chat-wallet`, [PR #88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88) to develop. It is split in two parts so it does not wait for #83:
 
 - **004a (now):**
   - new crate `crates/suit-commands`: parser, aliases, cooldowns, outbound queue, bot texts (ES/EN) and the router for the wallet commands;
@@ -21,7 +21,7 @@ Branch `feature/claude/SQP-004-chat-wallet`, stacked on SQP-003 (#85). It is spl
 
 ## SQP-003 — `suit-economy`: wallet API, eligibility gate and quarantine
 
-Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-14 Europe/Madrid
+Status: DONE · Claimed-by: claude · 2026-12-14 Europe/Madrid · merged in [#85](https://github.com/0zzyt0/QUANTUM-RACE/pull/85) (`97daa51`) after ChatGPT's recheck and owner approval. Follow-up (manual debit reason compared on replay) is in #88.
 
 Reviewer: chatgpt. [Handoff](docs/handoff/2026-12-14-claude-SQP-003-economy.md). Branch `feature/claude/SQP-003-suit-economy`. This follows [ADR-0023 §4](docs/adr/0023-suit-rust-architecture.md). Scope:
 

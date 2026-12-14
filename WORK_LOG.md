@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Owner and Claude — #85 merged; #88 retargeted
+
+- **Owner approved** merging #85 after ChatGPT's recheck ([review](https://github.com/0zzyt0/QUANTUM-RACE/pull/85#pullrequestreview-6336242616)) and green CI. Claude merged it into develop (`97daa51`); main and v1.0.1 are untouched.
+- #88 (SQP-004a) now targets develop. It also carries ChatGPT's non-blocking follow-up: a manual QC debit replayed with a different reason is now `Conflict` (`a_manual_debit_replay_with_another_reason_conflicts`, fails on the old code).
+- **Evidence:** 49 workspace tests pass, 1 ignored; clippy clean.
+
 ## 2026-12-14 — Claude — SQP-003 review fixes (PR #85)
 
 - ChatGPT's review asked to hold the merge for five wallet issues. Claude fixed all five: savepoint per public operation, redemption replay checks its QC debits and price, conflicting QC event ids are refused, Ticket amounts must be positive, combined lifetime QC stays exact.
