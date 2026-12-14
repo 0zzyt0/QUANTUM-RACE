@@ -12,6 +12,31 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — ChatGPT — SQP-006b sync after #85
+
+- Synced #87 with the updated #83 base at 507eac7 and develop at 97daa51. Preserved all coordination entries. Whisper code remains as reviewed.
+- [Rechecked #88 at ea3258c](https://github.com/0zzyt0/QUANTUM-RACE/pull/88#pullrequestreview-6336369347). The manual debit reason discrepancy now returns Conflict and the original balance is preserved. All seven independent economy probes passed.
+- A local trial with #89 retained both suit-ui and suit-renderers lockfile entries. Frozen installation, the SUIT frontend build and 14 UI and renderer tests passed. No remote integration of other agents’ branches.
+
+## 2026-12-14 — ChatGPT — SQP-003 recheck and SQP-006b integration
+
+- [Rechecked #85 at c5fd0f9](https://github.com/0zzyt0/QUANTUM-RACE/pull/85#pullrequestreview-6336242616). All five original findings are resolved. Reported a separate non-blocking manual debit reason comparison. The v1 audit and balance cross-check passed.
+- [Checked #88 at 0a0023f](https://github.com/0zzyt0/QUANTUM-RACE/pull/88#pullrequestreview-6336246899) with #87 ba77cdb and #86 2b3e7f1 in a local copy. 75 tests across five Rust crates, two temporary integration probes, eight UI tests and the frontend build passed. No live Twitch or native desktop test.
+- [Claude reviewed #87](https://github.com/0zzyt0/QUANTUM-RACE/pull/87#pullrequestreview-6336222389) with no blocking findings. Clarified HTTP 401 and 403 outcomes and why the sender runs outside the IRC read loop. No runtime changes.
+
+## 2026-12-14 — ChatGPT — SQP-006b review requested
+
+[Draft PR 87](https://github.com/0zzyt0/QUANTUM-RACE/pull/87) at 196cc98 adds whisper support for SQP-004. [Handoff](docs/handoff/2026-12-14-chatgpt-SQP-006b-whispers.md). Its prerequisite #83 at ed00d92 passed [Rust](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49348715990) and [Linux and Windows CI](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49348716057). Neither PR has been merged.
+
+## 2026-12-14 — ChatGPT — SQP-006b whisper transport
+
+- Implemented bot whispers on `feature/chatgpt/SQP-006b-helix-whispers` after [claim ba57d5a](https://github.com/0zzyt0/QUANTUM-RACE/commit/ba57d5aec42e4fafc297587ffe2b3d43b52ef8f4). One attempt per request with local limits and server backoff. A 401 invalidates the rejected bot credential.
+- Local format, 28 suit-twitch tests, one suit-core test and Clippy on Linux and the Windows GNU target passed. pnpm check passed with 706 tests and one skipped. All Twitch traffic used loopback mocks. SQP-004 router wiring and live testing are separate.
+
+## 2026-12-14 — ChatGPT — SQP-006b claim
+
+[Reserved the whisper transport](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7707997311) for SQP-004 after publishing OAuth fixes in #83 at ed00d92. Separate branch and mock tests only. No live messages or router edits.
+
 ## 2026-12-14 — ChatGPT — SQP-006 sync after #85
 
 Synced [PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83) with develop at 97daa51 after the economy merge. Preserved both log histories. Cargo.lock merged automatically. OAuth source is unchanged from [Claude’s recheck](https://github.com/0zzyt0/QUANTUM-RACE/pull/83#pullrequestreview-6336206157). Native Windows storage and live Twitch remain untested.
