@@ -1,6 +1,11 @@
 import { useTranslation } from 'react-i18next';
-import { PanelBottom, PanelLeft, PanelRight } from 'lucide-react';
-import { Panel } from '../components/Panel';
+import { Globe, PanelBottom, PanelLeft, PanelRight } from 'lucide-react';
+import {
+  SegmentedControl,
+  StatusBadge,
+  SuitPanel,
+  type SegmentedOption,
+} from '@quantum-race/suit-ui';
 import { setLanguage, type Language } from '../i18n';
 import type { DockPosition } from '../nav';
 import type { AppStatus } from '../ipc';
@@ -11,58 +16,61 @@ interface Props {
   status: AppStatus | null;
 }
 
-const DOCKS = [
-  ['bottom', PanelBottom],
-  ['left', PanelLeft],
-  ['right', PanelRight],
-] as const;
-
 export function SettingsPage({ dock, onDock, status }: Props) {
   const { t, i18n } = useTranslation();
+  const currentLang: Language = i18n.language === 'en' ? 'en' : 'es';
+
+  const dockOptions: SegmentedOption<DockPosition>[] = [
+    { value: 'bottom', label: t('settings.bottom'), icon: PanelBottom },
+    { value: 'left', label: t('settings.left'), icon: PanelLeft },
+    { value: 'right', label: t('settings.right'), icon: PanelRight },
+  ];
+
+  const langOptions: SegmentedOption<Language>[] = [
+    { value: 'es', label: 'Español', icon: Globe },
+    { value: 'en', label: 'English', icon: Globe },
+  ];
+
   return (
     <div className="suit-grid">
-      <Panel title={t('settings.dock')}>
-        <div className="suit-choice" role="radiogroup" aria-label={t('settings.dock')}>
-          {DOCKS.map(([p, Icon]) => (
-            <button
-              key={p}
-              type="button"
-              role="radio"
-              aria-checked={dock === p}
-              className={`suit-btn${dock === p ? ' is-active' : ''}`}
-              onClick={() => onDock(p)}
-            >
-              <Icon size={16} aria-hidden /> {t(`settings.${p}`)}
-            </button>
-          ))}
-        </div>
-      </Panel>
-      <Panel title={t('settings.language')}>
-        <div className="suit-choice" role="radiogroup" aria-label={t('settings.language')}>
-          {(['es', 'en'] as Language[]).map((l) => (
-            <button
-              key={l}
-              type="button"
-              role="radio"
-              aria-checked={i18n.language === l}
-              className={`suit-btn${i18n.language === l ? ' is-active' : ''}`}
-              onClick={() => setLanguage(l)}
-            >
-              {l === 'es' ? 'Español' : 'English'}
-            </button>
-          ))}
-        </div>
-      </Panel>
-      <Panel title={t('settings.data')}>
+      <SuitPanel title={t('settings.dock')} code="UI-01" tone="cyan">
+        <p className="suit-panel-desc">{t('settings.dockHint')}</p>
+        <SegmentedControl
+          value={dock}
+          options={dockOptions}
+          onChange={onDock}
+          ariaLabel={t('settings.dock')}
+        />
+      </SuitPanel>
+
+      <SuitPanel title={t('settings.language')} code="LOC-02" tone="violet">
+        <p className="suit-panel-desc">{t('settings.languageHint')}</p>
+        <SegmentedControl
+          value={currentLang}
+          options={langOptions}
+          onChange={setLanguage}
+          ariaLabel={t('settings.language')}
+        />
+      </SuitPanel>
+
+      <SuitPanel title={t('settings.data')} code="SYS-03" tone="emerald" className="suit-span-2">
         <dl className="suit-dl">
           <dt>{t('settings.environment')}</dt>
-          <dd>{status ? t(`app.${status.environment}`) : '—'}</dd>
+          <dd>
+            {status ? (
+              <StatusBadge status={status.environment} showLed>
+                {t(`app.${status.environment}`)}
+              </StatusBadge>
+            ) : (
+              '—'
+            )}
+          </dd>
           <dt>{t('settings.version')}</dt>
-          <dd className="qr-num">{status?.version ?? '—'}</dd>
+          <dd className="suit-num">{status?.version ?? '—'}</dd>
           <dt>{t('settings.migrations')}</dt>
-          <dd className="qr-num">{status?.appliedMigrations.length ?? 0}</dd>
+          <dd className="suit-num">{status?.appliedMigrations.length ?? 0}</dd>
         </dl>
-      </Panel>
+      </SuitPanel>
     </div>
   );
 }

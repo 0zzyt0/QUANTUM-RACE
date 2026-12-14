@@ -13,7 +13,7 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@quantum-race/ui": "workspace:*",
+    "@quantum-race/suit-ui": "workspace:*",
     "@tauri-apps/api": "^2.13.0",
     "i18next": "^27.2.10",
     "lucide-react": "^1.85.0",

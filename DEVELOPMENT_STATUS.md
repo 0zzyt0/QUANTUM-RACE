@@ -4,11 +4,20 @@ _Last updated: 2026-12-14 by claude (SQP-000/001/002)_
 
 ## SUIT - QUANTUM PLAY! (Rust/Tauri 2) — started 2026-12-14
 
-[ADR-0023](docs/adr/0023-suit-rust-architecture.md) (Proposed) defines the architecture and the split between Claude and ChatGPT.
+[ADR-0023](docs/adr/0023-suit-rust-architecture.md) (Accepted) defines the architecture and the split between Claude, ChatGPT and Gemini.
 
-- **Under review:** SQP-001/002, on Claude's branch: the workspace, the v1-compatible SQLite layer (schema parity with v1 verified) and the Tauri shell. See the [handoff](docs/handoff/2026-12-14-claude-SQP-001-002.md).
+- **In develop:** SQP-001/002 (#84): the workspace, the v1-compatible SQLite layer (schema parity with v1 verified) and the Tauri shell. See the [handoff](docs/handoff/2026-12-14-claude-SQP-001-002.md).
+- **Under review:** SQP-003 `suit-economy`: wallet API, eligibility gate, quarantine and `!canjear` (1 Ticket = 1000 QC). Files it writes pass the v1 audit and balance checks. See the [handoff](docs/handoff/2026-12-14-claude-SQP-003-economy.md).
 - **Under way:** SQP-006 (Twitch OAuth), by ChatGPT in #83.
 - **Not released:** nothing in SUIT is released yet. v1.0.1 below remains the shipped product.
+
+## SQP-006b — Twitch whispers in review
+
+[PR 87](https://github.com/0zzyt0/QUANTUM-RACE/pull/87) adds the bot whisper transport for SQP-004. It depends on #83. The [handoff](docs/handoff/2026-12-14-chatgpt-SQP-006b-whispers.md) covers rate limits and caller behavior. Router wiring and live verification remain pending.
+
+## SQP-006 — Twitch OAuth in review
+
+[Draft PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83) integrates Rust device authorization, identity binding, a serialized TokenSource and a Windows credential adapter into the #84 workspace. [Test evidence and limitations](docs/handoff/2026-12-14-chatgpt-SQP-006.md). Claude reviewed the initial integration. A temporary validation outage now retries without consuming a second device code. Rejected grants get a best-effort revocation. Desktop wiring and live validation remain pending.
 
 ## 1.0.1 — Desktop and Windows package artwork
 

@@ -6,3 +6,5 @@ coverage
 pnpm-lock.yaml
 packages/database/drizzle
 packages/database/src/migrations.generated.ts
+# Written byte for byte by tools/suit-schema-fixture/default-rules.mts
+crates/suit-economy/src/default_rules.json

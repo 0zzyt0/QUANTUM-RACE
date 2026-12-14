@@ -30,6 +30,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::app_get_status,
             commands::economy_get_global_balances,
+            commands::economy_get_viewer,
+            commands::economy_set_quarantine,
         ])
         .run(tauri::generate_context!())
         .expect("error while running SUIT - QUANTUM PLAY!");

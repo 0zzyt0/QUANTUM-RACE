@@ -1,6 +1,13 @@
 {
-  "app": { "title": "SUIT // QUANTUM PLAY!", "demo": "DEMO", "production": "PRODUCTION" },
+  "app": {
+    "title": "SUIT // QUANTUM PLAY!",
+    "demo": "DEMO",
+    "production": "PRODUCTION",
+    "clock": "Madrid local time"
+  },
   "boot": {
+    "systemTag": "ON-BOARD INTERFACE · POST",
+    "loading": "Loading systems",
     "core": "Initializing quantum core",
     "data": "Verifying data integrity",
     "link": "Establishing comms links",
@@ -20,6 +27,8 @@
   },
   "home": {
     "links": "Links",
+    "standby": "Standby",
+    "liveSync": "Live telemetry",
     "twitch": "Twitch",
     "obs": "OBS",
     "notConnected": "Offline",
@@ -31,12 +40,16 @@
     "wallets": "Wallets",
     "giveaway": "Active giveaway",
     "noGiveaway": "No active giveaway",
+    "giveawayStandby": "When you open a monthly or public giveaway, its prize, status and entries will appear here.",
     "viewers": "Viewer control",
+    "viewersTitle": "Fleet and economy module",
     "viewersPending": "Viewer table and charts of earnings, redemptions and participation: coming with the economy (SQP-003)."
   },
   "game": {
     "pending": "Module under construction",
-    "owner": "Owner",
+    "owner": "Backend",
+    "visualsOwner": "Visuals",
+    "interface": "Commands / routes",
     "coin": "UEE / Vanduul coin. Bet with !cara or !cruz.",
     "quiz": "Star Citizen trivia with shields by subscription tier.",
     "race": "2.5D pixel-art race with 3 !turbo per pilot.",
@@ -46,11 +59,13 @@
   "obs": { "pending": "OBS connection, overlays, alerts and banner generator." },
   "settings": {
     "dock": "Tab position",
+    "dockHint": "Choose where to anchor the icon-only navigation dock.",
     "bottom": "Bottom",
     "left": "Left",
     "right": "Right",
     "language": "Language",
-    "data": "Data",
+    "languageHint": "Spanish by default; English available across the interface.",
+    "data": "System and data diagnostics",
     "environment": "Environment",
     "version": "Version",
     "migrations": "Migrations applied at this start"

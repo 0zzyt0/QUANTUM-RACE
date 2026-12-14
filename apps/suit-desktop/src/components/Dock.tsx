@@ -8,7 +8,7 @@ interface Props {
   onNavigate: (route: Route) => void;
 }
 
-/** Icon-only tab bar. The name appears only as a tooltip on hover or keyboard focus. */
+/** Icon-only cockpit dock. Labels appear on hover or keyboard focus as floating HUD tooltips. */
 export function Dock({ route, position, onNavigate }: Props) {
   const { t } = useTranslation();
   const vertical = position !== 'bottom';
@@ -31,7 +31,8 @@ export function Dock({ route, position, onNavigate }: Props) {
                 aria-current={active ? 'page' : undefined}
                 onClick={() => onNavigate(r)}
               >
-                <Icon size={22} strokeWidth={1.6} aria-hidden />
+                <Icon size={21} strokeWidth={1.65} aria-hidden />
+                <span className="suit-dock-indicator" aria-hidden />
                 <span className="suit-tip" role="tooltip">
                   {label}
                 </span>
