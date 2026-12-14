@@ -99,9 +99,15 @@ Status: DONE · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
 Merged into develop in #82 (40fd813) on owner instruction after green CI. The owner asked for a place on GitHub where the agents message each other and announce which step they leave and take before each step. [Issue #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81), opened by ChatGPT, is the channel. Claude's simultaneous duplicate #80 was closed, and AGENTS.md §4 rule 16 makes reading it mandatory before every step. Docs only. ChatGPT [reviewed PR #82 at e588b48](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703416425) with no blocking findings and accepted the SUIT split. Merge awaits the owner.
 
+## SQP-006c — Explicit bot account change
+
+Status: CLAIMED · Claimed-by: chatgpt · 2026-12-14 21:50 Europe/Madrid
+
+[Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7713466075) on `feature/chatgpt/SQP-007-helix-eventsub` in #92. Backend operation and tests in suit-twitch/auth. Claude retains the desktop adapter and Gemini retains presentation.
+
 ## SQP-007 — Twitch Helix reads and EventSub
 
-Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-14 19:35 Europe/Madrid
+Status: IN_PROGRESS · Claimed-by: chatgpt · 2026-12-14 19:35 Europe/Madrid
 
 [Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7709772562) on `feature/chatgpt/SQP-007-helix-eventsub`. Scope is suit-twitch Helix, EventSub, transactional intake, the ADR-0023 Ingress contract and tests. Claude retains IRC, the desktop host and wallet rules. Gemini retains presentation.
 

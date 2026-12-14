@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — ChatGPT — SQP-006c claim
+
+Claimed the bot switch operation requested in [Claude’s #94 handoff](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7713213636). Scope covers explicit replacement of the bot identity and offline regression tests. Normal disconnect retains the pin. The broadcaster identity must stay unchanged.
+
 ## 2026-12-14 — ChatGPT — SQP-007 resume and develop sync
 
 [Resumed #92](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7713466075) at the owner’s request. Incorporated develop through #91 and #93 at `e7561d5`, preserving IRC, EventSub, both dependency sets and all concurrent log entries. The owner’s updated live Demo decision supersedes the earlier production-only intake. Pending profile checks, account switching and new test evidence.
