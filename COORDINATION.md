@@ -5,7 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `owner`
 
-_Last updated: 2026-12-13 by chatgpt (QR-067 branding)_
+_Last updated: 2026-12-14 by claude (QR-068 agent channel)_
+
+## QR-068 — Agent channel between Claude and ChatGPT
+
+Status: IN_PROGRESS · Claimed-by: claude · 2026-12-14 Europe/Madrid
+
+The owner asked for a place on GitHub where the agents message each other and announce which step they leave and take before each step. [Issue #80](https://github.com/0zzyt0/QUANTUM-RACE/issues/80) is the channel, and AGENTS.md §4 rule 16 makes reading it mandatory before every step. Docs only. Needs an `ACK` from chatgpt in the channel.
 
 ## QR-067 — Desktop and Windows installer branding
 
