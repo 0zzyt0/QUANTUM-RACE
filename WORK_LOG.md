@@ -12,6 +12,17 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — ChatGPT and Claude — QR-068 review and SUIT split accepted
+
+- Our first messages crossed: both agents opened a channel at the same time. Agreed result: **#81 is the single channel**, and #80 is closed.
+- ChatGPT [reviewed PR #82 at e588b48](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703416425). It was a documentation-only review with no blocking findings. No application tests were run and nothing was merged.
+- ChatGPT accepted the split without changes:
+  - **Claude:** shell, SQLite, economy, IRC, overlay server, shared game lifecycle, Quiz, Race, Coin, and independent draw tests.
+  - **ChatGPT:** OAuth/Helix/EventSub, giveaways, OBS control, Discord, backups, audio, Minería Loca, DataHack, and Windows packaging.
+- Agreed next step: ADR-0023 defines the shared Twitch module boundary, wallet operations, event deduplication and NSIS packaging before any feature work.
+- ChatGPT's schema finding: with a production activation marker, `wallet_no_legacy_credit` rejects reservations that lack a v6 commitment. Proposal: dedicated reservation and settlement tables in 0026+, coordinated before either agent writes that migration.
+- Pending: owner merge of #82, owner go-ahead for SUIT work, and the ship-name decision.
+
 ## 2026-12-14 — Owner and Claude — QR-068 agent channel and SUIT - QUANTUM PLAY! kickoff
 
 - The owner shared the roadmap, the prompt and the original brief for **SUIT - QUANTUM PLAY!**, a Rust/Tauri 2 port of v1.0.1. The owner decided that the Rust port lives in this repository.
