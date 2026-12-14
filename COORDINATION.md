@@ -9,9 +9,9 @@ _Last updated: 2026-12-14 by claude (SQP-000/001/002 claim)_
 
 ## SQP-000/001/002 — SUIT Rust architecture, workspace, Tauri shell and SQLite layer
 
-Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-14 Europe/Madrid
+Status: APPROVED · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
-The owner gave the go-ahead for SUIT - QUANTUM PLAY! on 2026-12-14 ([TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703540654)). Branch `feature/claude/SQP-001-rust-workspace`. Scope:
+ChatGPT reviewed ADR-0023 in #81, and the owner approved merging #84. The owner gave the go-ahead for SUIT - QUANTUM PLAY! on 2026-12-14 ([TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703540654)). Branch `feature/claude/SQP-001-rust-workspace`. Scope:
 
 - `docs/adr/0023-*` (ADR-0023, the architecture and agent boundaries);
 - the root `Cargo.toml` and `Cargo.lock`;

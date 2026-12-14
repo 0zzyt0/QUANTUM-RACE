@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MonitorPlay, RadioTower, Ticket, Coins, Users } from 'lucide-react';
 import { Panel } from '../components/Panel';
-import { ipc, type GlobalBalances } from '../ipc';
+import { economyIpc, type GlobalBalances } from '../ipc';
 
 const fmt = new Intl.NumberFormat('es-ES');
 
@@ -57,8 +57,8 @@ export function Home() {
   useEffect(() => {
     let alive = true;
     const load = () =>
-      ipc
-        .economyGetGlobalBalances()
+      economyIpc
+        .getGlobalBalances()
         .then((b) => alive && setTotals(b))
         .catch(() => undefined);
     void load();

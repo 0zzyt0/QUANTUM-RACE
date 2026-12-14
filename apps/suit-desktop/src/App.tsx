@@ -6,7 +6,7 @@ import { Dock } from './components/Dock';
 import { Home } from './pages/Home';
 import { Placeholder } from './pages/Placeholder';
 import { SettingsPage } from './pages/SettingsPage';
-import { ipc, type AppStatus } from './ipc';
+import { appIpc, type AppStatus } from './ipc';
 import { loadDockPosition, saveDockPosition, type DockPosition, type Route } from './nav';
 
 const MIN_BOOT_MS = 1600;
@@ -22,8 +22,8 @@ export function App() {
     const started = Date.now();
     let alive = true;
     const tick = () => {
-      ipc
-        .appGetStatus()
+      appIpc
+        .getStatus()
         .then((s) => {
           if (!alive) return;
           setStatus(s);

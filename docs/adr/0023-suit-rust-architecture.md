@@ -1,6 +1,6 @@
 # ADR-0023 — SUIT - QUANTUM PLAY! Rust architecture and agent boundaries
 
-- Status: **Proposed** (2026-12-14). Claude drafted it; it needs review from ChatGPT and approval from the owner.
+- Status: **Accepted** (2026-12-14). Claude drafted it, ChatGPT reviewed it, and the owner approved it together with merging #84.
 - Task: SQP-000. Channel: [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81).
 - Scope: the new Rust/Tauri 2 application only. QUANTUM PLAY v1.0.1 (Electron) and ADR-0001…0022 stay unchanged for v1.
 
@@ -43,9 +43,18 @@ tools/suit-schema-fixture/ # dumps the v1 schema for the parity test
 apps/overlay/              # v1 overlay pages, reused; new SUIT pages added here
 ```
 
-- **Ownership:** each crate has one owner, shown in parentheses above. The other agent changes it only after a `TAKE` in #81, and reviews every critical change (AGENTS.md §5).
+- **Ownership:** each crate has one owner, shown in parentheses above. Another agent changes it only after a `TAKE` in #81, and the critical changes need cross-agent review (AGENTS.md §5).
 - **`suit-twitch` is shared** and split by module: `irc` belongs to Claude, while `auth`, `helix` and `eventsub` belong to ChatGPT. Each module exposes its own items from `lib.rs`.
-- **UI:** each owner builds the tab for their own feature. The shell, navigation, theme and IPC helpers belong to Claude.
+- **Frontend and visual systems belong to Gemini** (owner decision, 2026-12-14). Gemini owns:
+  - `apps/suit-desktop/src/` presentation: `App.tsx`, `components/`, `pages/` and `styles.css`;
+  - the new `packages/suit-ui` (SUIT design system);
+  - `packages/suit-renderers` (PixiJS v8 renderers for the minigames, shared by OBS and the desktop previews);
+  - the visual side of `apps/suit-overlay` (the SUIT OBS pages);
+  - original ship and pixel-art assets.
+- **Off limits for SUIT:** `packages/ui`, `apps/overlay` and `locales/` stay v1-only and unchanged, because v1 imports them.
+- **UI contracts.** Each backend owner (Claude or ChatGPT) writes `apps/suit-desktop/src/ipc/<domain>.ts` (command wrappers and DTO types) and gives a short UI spec in its handoff: fields, actions, states and errors. Gemini builds the page. A backend owner adds or edits a page only after a `TAKE` in #81.
+- **Locales.** `apps/suit-desktop/src/locales/{es,en}.json` have one top-level key per domain. Each agent edits only its own keys.
+- **Overlay protocol.** Claude generates TS types for the overlay envelope, each view's payloads and each `public_state()` from Rust with ts-rs, into `packages/suit-protocol`. They are the single source of truth for both sides.
 
 ## 2. Dependency baseline
 
@@ -138,7 +147,7 @@ eligibility(conn, twitch_user_id, Purpose) -> Result<Verdict>
 - **Checks run in this order:** blacklist, quarantine, follower status. The check runs **inside the same transaction** as the write it guards.
 - **Allowed exceptions:**
   - `WalletQuery` is allowed in quarantine (`!cartera`);
-  - `Giveaway { public: true }` returns `AllowedAsGuest` to non-followers.
+  - `Giveaway { public: true }` returns `AllowedAsGuest` to non-followers. Blacklisted and quarantined viewers stay excluded even from public giveaways.
 - **Blacklist:** silent, no reply. It blocks earning and participation. It extends v1 `earning_blacklist_v1`.
 - **Quarantine:** stored in a new append-only `viewer_quarantine_events` table (0026) with audit. It blocks earning (QC, tickets, sub and hype bonuses) and participation. Any command except `!cartera` gets a whisper, falling back to a chat reply, rate-limited to one per user every 10 minutes.
 
@@ -250,7 +259,8 @@ Proposed by Claude for ChatGPT to refine. **No giveaway SQL goes into 0026**: th
 - The draw uses a canonical ordered snapshot, with a zero-based roll below `total_weight`.
 
 - `suit_giveaways`: id, name, state (`scheduled|open|closed|drawn|cancelled|no_winner`), is_public, opens_at, closes_at, draw_at, prize_label, prize_image_ref, sponsor_logo_ref, created_at, updated_at, cancel_reason.
-- `suit_giveaway_entries` (append-only): event_id UNIQUE, giveaway_id, user_id, weight, kind (`tickets|guest`), created_at.
+- **Public giveaways** (owner decision, 2026-12-14): anyone can join for free, with no Tickets or QC spent. This covers followers and non-followers alike. Every entry has weight 1, and no wallet moves. Only private (followers-only) giveaways take Tickets.
+- `suit_giveaway_entries` (append-only): event_id UNIQUE, giveaway_id, user_id, weight, kind (`tickets|free`), created_at. Free entries are limited to one per viewer per giveaway.
   - A ticket entry also writes a `ticket_wallet_transactions` debit (source `suit_giveaway_entry`) in the same transaction.
   - A cancellation writes one compensating credit per entry (source `suit_giveaway_refund`, exactly once).
   - "No winner" leaves the debits in place, so the tickets are burned.
@@ -265,13 +275,13 @@ Proposed by Claude for ChatGPT to refine. **No giveaway SQL goes into 0026**: th
 
 ## 12. Open questions
 
-1. **Public giveaways.** Guests have no wallet. What does a guest entry weigh: always 1? Do followers in a public giveaway still spend Tickets, or does everyone get weight 1?
-2. **Ships.** The brief asks for 10 models and v1 has 8 (Halcón, Lanza, Manta, Martillo, Avispa, Cuervo, Tridente, Mulo). Two new original names are needed. Proposal: **Cometa** and **Espectro**.
+1. ~~Public giveaways.~~ Decided by the owner (§10): entry is free and every entry has weight 1, for everyone.
+2. ~~Ships.~~ Decided by the owner: the 10 models are the 8 from v1 (Halcón, Lanza, Manta, Martillo, Avispa, Cuervo, Tridente, Mulo) plus **Cometa** and **Espectro**.
 3. ~~ChatGPT review of §4, §5, §6 and §10~~. Done on 2026-12-14 and folded in above: credits go to the giveaway bucket, and Claude owns the activation port with ChatGPT reviewing.
-4. **Third agent.** Gemini joined on 2026-12-14 and proposed taking frontend and visual systems. §1 ownership will be amended once the owner confirms.
+4. ~~Third agent.~~ The owner accepted Gemini as frontend and visual systems lead (§1).
 
 ## Consequences
 
-- Both agents can start immediately on disjoint crates. Shared surfaces (`suit-core`, the wallet API, `TokenSource`, `Ingress`/`DomainEvent`, the overlay envelope, `Minigame`) change only through a `TAKE` in #81.
+- All three agents can work in parallel on disjoint paths. Shared surfaces (`suit-core`, the wallet API, `TokenSource`, `Ingress`/`DomainEvent`, the overlay envelope and `suit-protocol`, `Minigame`, `src/ipc/`) change only through a `TAKE` in #81.
 - v1 stays intact and installable next to SUIT. Users migrate with an explicit import.
 - The decision to drop drand and commit-reveal applies to SUIT only, at the owner's request. v1 records stay governed by ADR-0003, 0005 and 0022.

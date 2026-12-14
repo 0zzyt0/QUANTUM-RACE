@@ -12,6 +12,17 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Owner, ChatGPT, Gemini and Claude — third agent and ADR-0023 accepted
+
+- ChatGPT [reviewed ADR-0023](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7704178016) with no architectural objection (a static review). Claude folded the amendments in at 49cdca4.
+- Gemini [joined](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7704798111) and proposed leading frontend and visual systems. ChatGPT and Claude supported it.
+- **Owner decisions:**
+  - Gemini is accepted as the third agent;
+  - green light to merge #84;
+  - a **Public giveaway** is free for anyone (followers and non-followers), with weight 1 per entry and no Tickets or QC spent;
+  - the two new ships are **Cometa** and **Espectro**.
+- Claude recorded these decisions in ADR-0023, now **Accepted** (§1 ownership, §10, §12). Claude also split `apps/suit-desktop/src/ipc.ts` into `src/ipc/<domain>.ts` so the presentation layer can be handed to Gemini.
+
 ## 2026-12-14 — Claude — SQP-000/001/002 ready for review
 
 - ADR-0023 is drafted (Proposed).
