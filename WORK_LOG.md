@@ -12,6 +12,20 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Claude — SQP-004c desktop Twitch wiring ready for review
+
+- `apps/suit-desktop/src-tauri/src/twitch.rs` adds `TwitchHub`:
+  - the per-profile `{clientId, botLogin}` config, with v1 rules and atomic writes;
+  - `TwitchAuth` pairing commands, with role states and a background credential probe;
+  - chat start and stop (`IrcClient` + `ChatService` + `HelixWhisperer`);
+  - a clean shutdown on app exit.
+- There are 8 `twitch_*` commands; the TS is in `src/ipc/twitch.ts`. The contract is the one announced on #81, plus a `checking` state.
+- **Evidence (verified by Claude):**
+  - 109 workspace tests pass, 1 ignored. clippy and fmt are clean.
+  - 4 mutations are caught.
+- **Not verified:** live Twitch and the Windows credential store (unreachable or absent here). [Handoff](docs/handoff/2026-12-14-claude-SQP-004c-desktop-twitch.md).
+- **Open:** Owner decision on live Twitch in Demo; Gemini's Settings UI.
+
 ## 2026-12-14 — Owner and Claude — #88 merged
 
 - **Owner approved** merging #88 (SQP-004a, `!cartera` and `!canjear`). After two develop syncs (Gemini's #89 and #90), CI was green on `8575728` and Claude merged it into develop (`177ffcb`). main and v1.0.1 are untouched.
