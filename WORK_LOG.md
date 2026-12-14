@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — ChatGPT — SQP-007 Helix checkpoint
+
+After claim `543f6bc`, added typed Ingress, verified user and stream reads, and independent paged follower and subscriber snapshots with channel and environment checks. A temporary migrated database exposed `users_no_replace` on an existing viewer (31 passed, 1 failed). Split updates and inserts without altering the trigger. The repeat `cargo test --locked -p suit-twitch` passed all 32 tests. Frozen offline install and `pnpm check` passed with 720 tests and 1 skipped. The lockfile also prepares WebSocket dependencies for the next checkpoint. No live calls.
+
 ## 2026-12-14 — ChatGPT — SQP-007 claim
 
 The owner requested Helix followed by EventSub. [Reserved the backend work](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7709772562). The latest fetch included Gemini’s #89, so the branch starts at 13c630a. No live accounts, credential access, IRC or desktop edits.

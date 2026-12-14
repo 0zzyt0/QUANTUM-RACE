@@ -3,3 +3,9 @@
 
 pub mod auth;
 pub mod helix;
+
+mod membership;
+pub use membership::{Tier, User};
+
+#[cfg(test)]
+mod fixtures;

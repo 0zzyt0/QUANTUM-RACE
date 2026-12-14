@@ -8,7 +8,12 @@ publish = false
 
 [dependencies]
 suit-core.workspace = true
-reqwest = { version = "0.13", default-features = false, features = ["rustls", "form"] }
+sqlx.workspace = true
+uuid.workspace = true
+time = { version = "0.3", features = ["parsing"] }
+futures-util = { version = "0.3", features = ["sink"] }
+tokio-tungstenite = { version = "0.29", features = ["rustls-tls-native-roots"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "form", "query"] }
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
@@ -18,6 +23,8 @@ zeroize = { version = "1", features = ["derive", "serde"] }
 keyring = "4.2"
 
 [dev-dependencies]
+suit-db.workspace = true
+tempfile.workspace = true
 wiremock = "0.6"
 
 [lints]

@@ -651,3 +651,15 @@ mod whispers {
         auth.shutdown().await.unwrap();
     }
 }
+
+impl TwitchAuth {
+    pub(crate) async fn broadcaster_fixture() -> (Self, MockServer) {
+        let (mut auth, s) = fixture().await;
+        auth.accounts[0].pin = Some("456".into());
+        auth.accounts[0].tokens = Some(serde_json::from_value(tokens()).unwrap());
+        reply(&s, "/validate", 200, json!({"client_id":CLIENT,"login":"pilot","user_id":"456","scopes":Role::Broadcaster.scopes(),"expires_in":900})).await;
+        let service = Self::start(auth);
+        service.broadcaster_token().await.unwrap();
+        (service, s)
+    }
+}
