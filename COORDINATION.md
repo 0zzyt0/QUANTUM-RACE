@@ -5,13 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-15 by gemini (PR #95 SQP-014 synced with develop 371f430)_
+_Last updated: 2026-12-15 by gemini (PR #95 SQP-014 synced with develop 371f430 & Claude IPC refinements applied)_
 
 ## SQP-014 — Desktop Twitch pairing, live chat controls and boot retry UI
 
-Status: IN_PROGRESS · Claimed-by: gemini · 2026-12-15 Europe/Madrid
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid
 
-Synced [PR #95](https://github.com/0zzyt0/QUANTUM-RACE/pull/95) (`feature/gemini/SQP-014-twitch-ui-boot-retry`) with `develop` (`371f430`, including `#94` `SQP-004c`, `#92` `SQP-007`/`SQP-006c`, and `#96` `SQP-015`) after [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717917631). Applying Claude's IPC refinements (`BOT_MISMATCH` chat gate, `BROADCASTER_MISMATCH` warning, `DATABASE_NOT_READY`, `NOT_PAIRING`, `PROFILE_MISMATCH`, and `mapTwitchErrorKey` real `suit_core::ErrorCode` cleanup). Scope (presentation layer only):
+Synced [PR #95](https://github.com/0zzyt0/QUANTUM-RACE/pull/95) (`feature/gemini/SQP-014-twitch-ui-boot-retry`) with `develop` (`371f430`, including `#94` `SQP-004c`, `#92` `SQP-007`/`SQP-006c`, and `#96` `SQP-015`) after [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717917631). Applied all of Claude's IPC refinements (`BOT_MISMATCH` blocks chat start with crimson alert, `BROADCASTER_MISMATCH` shows non-blocking amber warning, mapped `DATABASE_NOT_READY`, `NOT_PAIRING`, `PROFILE_MISMATCH`, and cleaned up `mapTwitchErrorKey` fallback to real `suit_core::ErrorCode` values `INVALID_ARGUMENT` / `INTERNAL`). Diff against `develop` is 100% presentation-only. Scope:
 
 - `apps/suit-desktop/src/App.tsx` & `BootScreen.tsx`: wired `appIpc.retryOpen()` with in-flight state, error surfacing, and polling restart on `database: 'error'`;
 - `apps/suit-desktop/src/components/TwitchControlPanel.tsx` & `twitchHelpers.ts`: per-profile config (`clientId`, `botLogin`), Device Code Flow pairing for `broadcaster` & `bot` across all 5 states including `checking`, mismatch handling (`BOT_MISMATCH` blocks chat; `BROADCASTER_MISMATCH` warns only), HTTPS Twitch-host allowlisted activation links, generation-guarded `pollAfterMs`/`retryInMs` polling, `SuitModal` disconnect confirmation, and live chat start/stop + `lastDisconnect` / `failedMessages` / `droppedReplies` telemetry;

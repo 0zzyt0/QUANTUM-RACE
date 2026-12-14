@@ -188,6 +188,7 @@
     "startChat": "Iniciar chat",
     "stopChat": "Detener chat",
     "chatNeedsBot": "Vincula primero la cuenta bot para poder iniciar el chat en vivo.",
+    "chatBlockedBotMismatch": "El chat está bloqueado porque el bot vinculado no coincide con el login configurado. Restaura el login o desconecta y vuelve a vincular.",
     "lastDisconnectLabel": "Última desconexión",
     "disconnectReason": {
       "noToken": "Sin token válido del bot",
@@ -214,6 +215,10 @@
       "unavailableHint": "Almacén de credenciales o red de Twitch no disponibles.",
       "botReady": "Bot listo",
       "botReadyHint": "@{{bot}} vinculado; inicia el chat desde Ajustes.",
+      "botMismatch": "Bot no coincide",
+      "botMismatchHint": "Bot vinculado @{{actual}}, configurado @{{expected}}. El chat está bloqueado.",
+      "broadcasterMismatch": "Aviso en canal emisor",
+      "broadcasterMismatchHint": "El login del emisor cambió, pero el bot sigue operando en #{{channel}}.",
       "needsPairing": "Vincula el canal #{{channel}} y el bot en Ajustes."
     },
     "errors": {
@@ -223,14 +228,18 @@
       "invalidConfig": "La configuración de Twitch no cumple el formato requerido.",
       "notConfigured": "Guarda primero un Client ID y un login de bot válidos.",
       "botNotConnected": "Conecta primero la cuenta bot antes de iniciar el chat.",
+      "botMismatch": "El bot vinculado (@{{actual}}) no coincide con el login configurado (@{{expected}}). El inicio del chat queda bloqueado hasta alinearlos.",
+      "broadcasterMismatch": "Aviso: la cuenta emisora vinculada (@{{actual}}) difiere del canal esperado (@{{expected}}). El bot seguirá uniéndose a #{{channel}}.",
+      "databaseNotReady": "La base de datos todavía no está abierta. Espera a que finalice la apertura antes de iniciar el chat.",
+      "notPairing": "No había ninguna vinculación activa para esta cuenta.",
+      "profileMismatch": "El perfil de credenciales de Twitch no coincide con la base de datos activa.",
       "expired": "El código de activación ha caducado. Inicia una nueva vinculación.",
-      "denied": "La autorización fue cancelada o denegada en Twitch.",
+      "denied": "La autorización fue cancelada, denegada o realizada con otra cuenta en Twitch.",
       "busy": "Ya hay una operación de vinculación en curso para esta cuenta.",
       "storage": "El almacén seguro de credenciales del sistema no está disponible.",
       "network": "No se pudo conectar con los servidores de Twitch. Revisa tu conexión.",
       "unauthorized": "La sesión de Twitch fue revocada o ya no es válida. Vuelve a vincularla.",
       "revokeFailed": "Cuenta desconectada localmente, pero Twitch no confirmó la revocación remota.",
-      "wrongAccount": "La cuenta autorizada en Twitch no coincide con el login esperado.",
       "unavailable": "El servicio de Twitch o la base de datos no están disponibles ahora.",
       "generic": "No se ha podido completar la operación de Twitch en el backend Rust."
     }

@@ -3,6 +3,8 @@ import type { TwitchStatus } from '../../apps/suit-desktop/src/ipc';
 import {
   chatBadgeKind,
   formatCountdown,
+  isBotMismatch,
+  isBroadcasterMismatch,
   isSafeTwitchActivationUrl,
   mapTwitchErrorKey,
   roleBadgeKind,
@@ -70,10 +72,10 @@ describe('SQP-014 Twitch config, pairing and status helpers', () => {
     expect(isSafeTwitchActivationUrl('not-a-url')).toBe(false);
   });
 
-  it('maps structured Rust twitch_* IpcError details to localized keys', () => {
+  it('maps structured Rust twitch_* IpcError details and real suit_core ErrorCodes', () => {
     expect(
       mapTwitchErrorKey({
-        code: 'AUTH',
+        code: 'CONFLICT',
         message: 'expired',
         details: { twitchAuth: 'EXPIRED' },
       }),
@@ -81,7 +83,7 @@ describe('SQP-014 Twitch config, pairing and status helpers', () => {
 
     expect(
       mapTwitchErrorKey({
-        code: 'AUTH',
+        code: 'INTERNAL',
         message: 'vault missing',
         details: { twitchAuth: 'STORAGE' },
       }),
@@ -89,29 +91,62 @@ describe('SQP-014 Twitch config, pairing and status helpers', () => {
 
     expect(
       mapTwitchErrorKey({
-        code: 'AUTH',
-        message: 'wrong login',
-        details: { twitchAuth: 'WRONG_ACCOUNT' },
+        code: 'CONFLICT',
+        message: 'db still opening',
+        details: { twitch: 'DATABASE_NOT_READY' },
       }),
-    ).toBe('twitch.errors.wrongAccount');
+    ).toBe('twitch.errors.databaseNotReady');
 
     expect(
       mapTwitchErrorKey({
-        code: 'PRECONDITION',
-        message: 'connect bot first',
-        details: { twitch: 'BOT_NOT_CONNECTED' },
+        code: 'CONFLICT',
+        message: 'bot mismatch',
+        details: { twitch: 'BOT_MISMATCH', expected: 'new_bot', actual: 'old_bot' },
       }),
-    ).toBe('twitch.errors.botNotConnected');
+    ).toBe('twitch.errors.botMismatch');
 
     expect(
       mapTwitchErrorKey({
-        code: 'VALIDATION',
+        code: 'CONFLICT',
+        message: 'broadcaster renamed',
+        details: { twitch: 'BROADCASTER_MISMATCH', expected: '0zzyt0', actual: 'renamed' },
+      }),
+    ).toBe('twitch.errors.broadcasterMismatch');
+
+    expect(
+      mapTwitchErrorKey({
+        code: 'CONFLICT',
+        message: 'not pairing',
+        details: { twitch: 'NOT_PAIRING' },
+      }),
+    ).toBe('twitch.errors.notPairing');
+
+    expect(
+      mapTwitchErrorKey({
+        code: 'CONFLICT',
+        message: 'profile mismatch',
+        details: { twitch: 'PROFILE_MISMATCH' },
+      }),
+    ).toBe('twitch.errors.profileMismatch');
+
+    expect(
+      mapTwitchErrorKey({
+        code: 'INVALID_ARGUMENT',
         message: 'invalid',
         details: { field: 'botLogin' },
       }),
     ).toBe('twitch.errors.invalidBotLogin');
 
-    expect(mapTwitchErrorKey({ code: 'UNKNOWN', message: 'boom' })).toBe('twitch.errors.generic');
+    expect(mapTwitchErrorKey({ code: 'INVALID_ARGUMENT', message: 'bad' })).toBe(
+      'twitch.errors.invalidConfig',
+    );
+    expect(mapTwitchErrorKey({ code: 'INTERNAL', message: 'boom' })).toBe(
+      'twitch.errors.unavailable',
+    );
+    // Bare CONFLICT without twitchAuth: 'BUSY' must NOT masquerade as busy.
+    expect(mapTwitchErrorKey({ code: 'CONFLICT', message: 'other conflict' })).toBe(
+      'twitch.errors.generic',
+    );
   });
 
   it('formats countdowns and maps role/chat states to SUIT status badges', () => {
@@ -176,5 +211,43 @@ describe('SQP-014 Twitch config, pairing and status helpers', () => {
     expect(
       summarizeTwitchLink(makeStatus({ broadcaster: { state: 'unavailable' } }), null).led,
     ).toBe('error');
+
+    const botMismatchStatus = makeStatus({
+      bot: {
+        state: 'connected',
+        login: 'old_bot',
+        error: {
+          code: 'CONFLICT',
+          message: 'mismatch',
+          details: { twitch: 'BOT_MISMATCH', expected: 'quantum_bot', actual: 'old_bot' },
+        },
+      },
+    });
+    expect(isBotMismatch(botMismatchStatus.bot)).toBe(true);
+    expect(summarizeTwitchLink(botMismatchStatus, null)).toMatchObject({
+      led: 'error',
+      badge: 'error',
+      stateKey: 'twitch.summary.botMismatch',
+      hintParams: { actual: 'old_bot', expected: 'quantum_bot' },
+    });
+
+    const broadcasterWarnStatus = makeStatus({
+      broadcaster: {
+        state: 'connected',
+        login: 'renamed_host',
+        error: {
+          code: 'CONFLICT',
+          message: 'renamed',
+          details: { twitch: 'BROADCASTER_MISMATCH', expected: '0zzyt0', actual: 'renamed_host' },
+        },
+      },
+      bot: { state: 'connected', login: 'quantum_bot' },
+    });
+    expect(isBroadcasterMismatch(broadcasterWarnStatus.broadcaster)).toBe(true);
+    expect(summarizeTwitchLink(broadcasterWarnStatus, null)).toMatchObject({
+      led: 'standby',
+      badge: 'standby',
+      stateKey: 'twitch.summary.broadcasterMismatch',
+    });
   });
 });

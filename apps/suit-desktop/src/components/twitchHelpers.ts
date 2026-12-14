@@ -59,11 +59,40 @@ export function isSafeTwitchActivationUrl(rawUrl: string): boolean {
   }
 }
 
+function readDetails(err: IpcError | undefined): Record<string, unknown> | null {
+  return err?.details && typeof err.details === 'object'
+    ? (err.details as Record<string, unknown>)
+    : null;
+}
+
+export function getTwitchDetail(err: IpcError | undefined): string | null {
+  const details = readDetails(err);
+  return typeof details?.twitch === 'string' ? details.twitch : null;
+}
+
+export function getMismatchLogins(err: IpcError | undefined): {
+  expected: string | null;
+  actual: string | null;
+} {
+  const details = readDetails(err);
+  return {
+    expected: typeof details?.expected === 'string' ? details.expected : null,
+    actual: typeof details?.actual === 'string' ? details.actual : null,
+  };
+}
+
+/** `BOT_MISMATCH` on a connected bot blocks live chat until config matches the paired bot. */
+export function isBotMismatch(role: TwitchRoleStatus | undefined): boolean {
+  return role?.state === 'connected' && getTwitchDetail(role.error) === 'BOT_MISMATCH';
+}
+
+/** `BROADCASTER_MISMATCH` is warning-only: live chat still joins fixed `#0zzyt0`. */
+export function isBroadcasterMismatch(role: TwitchRoleStatus | undefined): boolean {
+  return role?.state === 'connected' && getTwitchDetail(role.error) === 'BROADCASTER_MISMATCH';
+}
+
 export function mapTwitchErrorKey(err: IpcError): string {
-  const details =
-    err.details && typeof err.details === 'object'
-      ? (err.details as Record<string, unknown>)
-      : null;
+  const details = readDetails(err);
   const twitchAuth = typeof details?.twitchAuth === 'string' ? details.twitchAuth : null;
   const twitch = typeof details?.twitch === 'string' ? details.twitch : null;
   const field = typeof details?.field === 'string' ? details.field : null;
@@ -83,8 +112,6 @@ export function mapTwitchErrorKey(err: IpcError): string {
       return 'twitch.errors.unauthorized';
     case 'REVOKE_FAILED':
       return 'twitch.errors.revokeFailed';
-    case 'WRONG_ACCOUNT':
-      return 'twitch.errors.wrongAccount';
     default:
       break;
   }
@@ -94,6 +121,16 @@ export function mapTwitchErrorKey(err: IpcError): string {
       return 'twitch.errors.notConfigured';
     case 'BOT_NOT_CONNECTED':
       return 'twitch.errors.botNotConnected';
+    case 'BOT_MISMATCH':
+      return 'twitch.errors.botMismatch';
+    case 'BROADCASTER_MISMATCH':
+      return 'twitch.errors.broadcasterMismatch';
+    case 'DATABASE_NOT_READY':
+      return 'twitch.errors.databaseNotReady';
+    case 'NOT_PAIRING':
+      return 'twitch.errors.notPairing';
+    case 'PROFILE_MISMATCH':
+      return 'twitch.errors.profileMismatch';
     default:
       break;
   }
@@ -102,12 +139,9 @@ export function mapTwitchErrorKey(err: IpcError): string {
   if (field === 'botLogin') return 'twitch.errors.invalidBotLogin';
 
   switch (err.code) {
-    case 'VALIDATION':
+    case 'INVALID_ARGUMENT':
       return 'twitch.errors.invalidConfig';
-    case 'CONFLICT':
-      return 'twitch.errors.busy';
-    case 'UNAVAILABLE':
-    case 'DATABASE_NOT_READY':
+    case 'INTERNAL':
       return 'twitch.errors.unavailable';
     default:
       return 'twitch.errors.generic';
@@ -238,7 +272,29 @@ export function summarizeTwitchLink(
       hintKey: 'twitch.summary.unavailableHint',
     };
   }
+  if (isBotMismatch(status.bot)) {
+    const mismatch = getMismatchLogins(status.bot.error);
+    return {
+      led: 'error',
+      badge: 'error',
+      stateKey: 'twitch.summary.botMismatch',
+      hintKey: 'twitch.summary.botMismatchHint',
+      hintParams: {
+        actual: mismatch.actual ?? status.bot.login ?? '—',
+        expected: mismatch.expected ?? status.botLogin,
+      },
+    };
+  }
   if (status.bot.state === 'connected') {
+    if (isBroadcasterMismatch(status.broadcaster)) {
+      return {
+        led: 'standby',
+        badge: 'standby',
+        stateKey: 'twitch.summary.broadcasterMismatch',
+        hintKey: 'twitch.summary.broadcasterMismatchHint',
+        hintParams: { channel: status.channel },
+      };
+    }
     return {
       led: 'online',
       badge: 'online',

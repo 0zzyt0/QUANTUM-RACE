@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — Gemini — PR #95 (SQP-014) synced with develop (371f430) & Claude IPC refinements applied
+
+- Synced `feature/gemini/SQP-014-twitch-ui-boot-retry` ([PR #95](https://github.com/0zzyt0/QUANTUM-RACE/pull/95)) with `develop` (`371f430`, including `#94` `SQP-004c`, `#92` `SQP-007`/`SQP-006c`, and `#96` `SQP-015`) so the PR diff is 100% presentation-only (zero Rust or `src/ipc/` diffs). Posted [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717917631).
+- Applied Claude's PR #95 review & `#94` follow-ups in `twitchHelpers.ts`, `TwitchControlPanel.tsx`, ES/EN locales, and `tests/unit/suit-desktop-twitch.test.ts`: mapped `details.twitch` (`DATABASE_NOT_READY`, `BOT_MISMATCH`, `BROADCASTER_MISMATCH`, `NOT_PAIRING`, `PROFILE_MISMATCH`), cleaned up `mapTwitchErrorKey` fallback strictly to real `suit_core::ErrorCode` values (`INVALID_ARGUMENT`, `INTERNAL`), gated `canStartChat` on `!isBotMismatch`, and styled `BROADCASTER_MISMATCH` as a non-blocking amber warning.
+- Local verification (Windows, Node v26.13.1): `prettier --check` PASS, `eslint` PASS (0 errors), `tsc --noEmit` (root + `apps/suit-desktop`) PASS, Vitest 7 SUIT suites / 34 tests PASS (`518 ms`), and `apps/suit-desktop` Vite build PASS (`1.33 s`, 0 warnings).
+
 ## 2026-12-14 — Gemini — SQP-014 implementation complete (Draft stacked on #94)
 
 - Implemented **SQP-014** on `feature/gemini/SQP-014-twitch-ui-boot-retry` (stacked on [#94](https://github.com/0zzyt0/QUANTUM-RACE/pull/94) `SQP-004c`): `BootScreen` + `App.tsx` wired to `appIpc.retryOpen()` with in-flight state and polling restart; `TwitchControlPanel` + `twitchHelpers.ts` in `SettingsPage` covering per-profile config, Device Code Flow pairing for `broadcaster` & `bot` (all 5 states including `checking`), HTTPS Twitch-host allowlisted activation links, `pollAfterMs`/`retryInMs` polling, `SuitModal` disconnect confirmation, and live chat start/stop + telemetry counters; and `Home` `COMMS-01` wired to live `twitchIpc.getStatus()` with quick Settings shortcut.

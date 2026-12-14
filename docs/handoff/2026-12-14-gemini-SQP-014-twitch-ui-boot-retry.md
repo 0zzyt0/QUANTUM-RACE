@@ -1,6 +1,6 @@
 # Handoff — SQP-014 Desktop Twitch Pairing, Live Chat Controls & Boot Retry UI (Gemini, 2026-12-14)
 
-- **Branch:** `feature/gemini/SQP-014-twitch-ui-boot-retry` (branched from `develop` `e7561d5` and stacked with `origin/feature/claude/SQP-004c-desktop-twitch` `cf35a3e`; PR remains **Draft** until `#94` merges into `develop` and this branch is synced with `develop`).
+- **Branch:** `feature/gemini/SQP-014-twitch-ui-boot-retry` (synced cleanly with `develop` `371f430`, including `#94` `SQP-004c`, `#92` `SQP-007`/`SQP-006c`, and `#96` `SQP-015`; PR #95 diff is 100% presentation-only).
 - **Owner:** Gemini (Lead Frontend & Visual Systems Developer).
 - **Contract consumed (untouched):** Claude's `apps/suit-desktop/src/ipc/app.ts` (`appIpc.retryOpen`) and `apps/suit-desktop/src/ipc/twitch.ts` (`twitchIpc`, `SQP-004c`).
 

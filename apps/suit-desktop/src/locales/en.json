@@ -188,6 +188,7 @@
     "startChat": "Start chat",
     "stopChat": "Stop chat",
     "chatNeedsBot": "Pair the bot account first before starting live chat.",
+    "chatBlockedBotMismatch": "Live chat is blocked because the paired bot does not match the configured login. Restore the login or disconnect and pair again.",
     "lastDisconnectLabel": "Last disconnect",
     "disconnectReason": {
       "noToken": "No valid bot token",
@@ -214,6 +215,10 @@
       "unavailableHint": "Credential vault or Twitch network unavailable.",
       "botReady": "Bot ready",
       "botReadyHint": "@{{bot}} paired; start live chat from Settings.",
+      "botMismatch": "Bot mismatch",
+      "botMismatchHint": "Paired bot @{{actual}}, configured @{{expected}}. Chat is blocked.",
+      "broadcasterMismatch": "Broadcaster warning",
+      "broadcasterMismatchHint": "Broadcaster login changed, but the bot still joins #{{channel}}.",
       "needsPairing": "Pair channel #{{channel}} and bot in Settings."
     },
     "errors": {
@@ -223,14 +228,18 @@
       "invalidConfig": "Twitch configuration does not match the required format.",
       "notConfigured": "Save a valid Client ID and bot login first.",
       "botNotConnected": "Pair the bot account before starting live chat.",
+      "botMismatch": "Paired bot (@{{actual}}) does not match the configured login (@{{expected}}). Chat start is blocked until they match.",
+      "broadcasterMismatch": "Warning: paired broadcaster (@{{actual}}) differs from expected channel (@{{expected}}). The bot still joins #{{channel}}.",
+      "databaseNotReady": "The database is not open yet. Wait for it to finish opening before starting chat.",
+      "notPairing": "No active pairing session was found for this account.",
+      "profileMismatch": "The Twitch credential profile does not match the active database.",
       "expired": "The activation code expired. Start a new pairing attempt.",
-      "denied": "Authorization was cancelled or denied on Twitch.",
+      "denied": "Authorization was cancelled, denied, or completed with the wrong Twitch account.",
       "busy": "A pairing operation is already in progress for this account.",
       "storage": "The OS credential store is unavailable.",
       "network": "Could not reach Twitch servers. Check your network connection.",
       "unauthorized": "Twitch session was revoked or is no longer valid. Please pair again.",
       "revokeFailed": "Disconnected locally, but Twitch did not confirm remote revocation.",
-      "wrongAccount": "The authorized Twitch account does not match the expected login.",
       "unavailable": "Twitch service or database is currently unavailable.",
       "generic": "Could not complete the Twitch operation on the Rust backend."
     }

@@ -30,6 +30,9 @@ import {
 import {
   chatBadgeKind,
   formatCountdown,
+  getMismatchLogins,
+  isBotMismatch,
+  isBroadcasterMismatch,
   isSafeTwitchActivationUrl,
   mapTwitchErrorKey,
   normalizeBotLogin,
@@ -388,9 +391,11 @@ export function TwitchControlPanel({ appStatus }: Props) {
     !status.configError &&
     normalizedClientId === (status.clientId ?? '') &&
     normalizedBotLogin === (status.botLogin ?? '');
+  const botMismatch = isBotMismatch(status?.bot);
   const canStartChat =
     status !== null &&
     status.bot.state === 'connected' &&
+    !botMismatch &&
     status.chat.state === 'stopped' &&
     appStatus?.database === 'ready';
 
@@ -504,9 +509,18 @@ export function TwitchControlPanel({ appStatus }: Props) {
           const activation = activations[role];
           const busy = roleBusy[role];
           const actionErr = roleActionError[role];
-          const backendErr = roleStatus.error ? t(mapTwitchErrorKey(roleStatus.error)) : null;
-          const RoleIcon = role === 'broadcaster' ? Radio : Bot;
           const expectedLogin = role === 'broadcaster' ? channel : (status?.botLogin ?? '—');
+          const mismatch = getMismatchLogins(roleStatus.error);
+          const backendErr = roleStatus.error
+            ? t(mapTwitchErrorKey(roleStatus.error), {
+                expected: mismatch.expected ?? expectedLogin,
+                actual: mismatch.actual ?? roleStatus.login ?? '—',
+                channel,
+              })
+            : null;
+          const isWarnOnly =
+            !actionErr && role === 'broadcaster' && isBroadcasterMismatch(roleStatus);
+          const RoleIcon = role === 'broadcaster' ? Radio : Bot;
           const safeUrl =
             activation && isSafeTwitchActivationUrl(activation.url) ? activation.url : null;
           const remainingMs = activation ? activation.expiresAtMs - nowMs : 0;
@@ -543,7 +557,10 @@ export function TwitchControlPanel({ appStatus }: Props) {
               <p className="suit-hint">{t(`twitch.roleDesc.${role}`)}</p>
 
               {(actionErr || backendErr) && (
-                <div className="suit-inline-alert is-error" role="alert">
+                <div
+                  className={`suit-inline-alert ${isWarnOnly ? 'is-warn' : 'is-error'}`}
+                  role={isWarnOnly ? 'status' : 'alert'}
+                >
                   <AlertTriangle size={14} aria-hidden />
                   <span>{actionErr ?? backendErr}</span>
                 </div>
@@ -705,6 +722,9 @@ export function TwitchControlPanel({ appStatus }: Props) {
           </div>
         </div>
 
+        {status && botMismatch && status.chat.state === 'stopped' && (
+          <p className="suit-hint">{t('twitch.chatBlockedBotMismatch')}</p>
+        )}
         {status && status.bot.state !== 'connected' && status.chat.state === 'stopped' && (
           <p className="suit-hint">{t('twitch.chatNeedsBot')}</p>
         )}
