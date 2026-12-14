@@ -4,6 +4,7 @@
 //! here, never SQL, the file system or the shell.
 
 mod commands;
+mod overlay;
 mod state;
 mod twitch;
 
@@ -21,12 +22,18 @@ pub fn run() {
         .setup(|app| {
             let data_dir = state::data_dir(app.handle())?;
             let environment = state::environment_from_env();
-            app.manage(state::AppState::new(data_dir, environment));
+            let overlay_dir = overlay::static_dir(app.path().resource_dir().ok());
+            app.manage(state::AppState::new(data_dir, environment, overlay_dir));
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 let state = handle.state::<state::AppState>();
+                state.overlay.start().await;
                 state.open().await;
                 state.twitch.open().await;
+            });
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                commands::publish_balances(handle).await;
             });
             Ok(())
         })
@@ -44,6 +51,9 @@ pub fn run() {
             commands::twitch_disconnect,
             commands::twitch_chat_start,
             commands::twitch_chat_stop,
+            commands::overlay_get_status,
+            commands::overlay_restart,
+            commands::overlay_rotate_keys,
         ])
         .build(tauri::generate_context!())
         .expect("error while building SUIT - QUANTUM PLAY!")
@@ -52,7 +62,10 @@ pub fn run() {
                 // Leave the channel and let the auth service finish queued
                 // credential writes before the process ends.
                 let state = app.state::<state::AppState>();
-                tauri::async_runtime::block_on(state.twitch.shutdown());
+                tauri::async_runtime::block_on(async {
+                    state.twitch.shutdown().await;
+                    state.overlay.shutdown().await;
+                });
             }
         });
 }
