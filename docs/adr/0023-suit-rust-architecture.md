@@ -1,0 +1,263 @@
+# ADR-0023 — SUIT - QUANTUM PLAY! Rust architecture and agent boundaries
+
+- Status: **Proposed** (2026-12-14). Claude drafted it; it needs review from ChatGPT and approval from the owner.
+- Task: SQP-000. Channel: [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81).
+- Scope: the new Rust/Tauri 2 application only. QUANTUM PLAY v1.0.1 (Electron) and ADR-0001…0022 stay unchanged for v1.
+
+## Context
+
+The owner asked for **SUIT - QUANTUM PLAY!**, a Rust port and extension of v1.0.1 that ships as a Windows NSIS installer. The sources are the owner's brief, roadmap and prompt, recorded in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81) and WORK_LOG.md on 2026-12-14. Claude and ChatGPT work in parallel. This ADR fixes the boundaries **before** feature work, so that each agent can build against agreed interfaces.
+
+Owner decisions this ADR relies on (2026-12-14):
+
+- The port lives in this repository.
+- Viewer wallets exist only for followers. Non-followers can join only giveaways marked Public.
+- Quarantine and the blacklist are separate features.
+- The monthly giveaway uses an OS CSPRNG with **no committed seed** and logs the result.
+- Paid multipliers are wanted: subscriptions, hype train, bits and gift bonuses.
+- Ships keep the v1 names.
+- Quarantine notices fall back to chat when a whisper fails.
+
+## 1. Repository layout
+
+```text
+Cargo.toml                 # [workspace] + [workspace.dependencies]; the pnpm workspace stays as is
+crates/
+  suit-core/               # ids, clock, error type, domain events, config types   (claude)
+  suit-db/                 # pool, migration runner, integrity checks, repositories (claude)
+  suit-economy/            # wallet API, earning rules, eligibility, quarantine     (claude)
+  suit-commands/           # chat parser, aliases, cooldowns, replies (pure)        (claude)
+  suit-twitch/             # irc (claude) · auth, helix, eventsub (chatgpt)
+  suit-overlay/            # axum HTTP + WebSocket hub for OBS browser sources      (claude)
+  suit-games/              # Minigame trait, lobby, safety delay (claude);
+                           #   coin, quiz, race (claude) · mining, datahack (chatgpt)
+  suit-giveaway/           # monthly/public giveaways, OS-RNG draw, log           (chatgpt)
+  suit-obs/                # obws control, scene/source management, alert config   (chatgpt)
+  suit-discord/            # notifications (webhook first)                         (chatgpt)
+  suit-backup/             # VACUUM INTO backups, restore, schedule                (chatgpt)
+  suit-audio/              # rodio mixer, custom tracks                            (chatgpt)
+apps/suit-desktop/         # pnpm package @quantum-race/suit-desktop
+  src-tauri/               # Tauri 2 app: state wiring, #[tauri::command]s per domain
+  src/                     # React UI, reuses packages/ui and the v1 theme
+tools/suit-schema-fixture/ # dumps the v1 schema for the parity test
+apps/overlay/              # v1 overlay pages, reused; new SUIT pages added here
+```
+
+- **Ownership:** each crate has one owner, shown in parentheses above. The other agent changes it only after a `TAKE` in #81, and reviews every critical change (AGENTS.md §5).
+- **`suit-twitch` is shared** and split by module: `irc` belongs to Claude, while `auth`, `helix` and `eventsub` belong to ChatGPT. Each module exposes its own items from `lib.rs`.
+- **UI:** each owner builds the tab for their own feature. The shell, navigation, theme and IPC helpers belong to Claude.
+
+## 2. Dependency baseline
+
+These are pinned in `[workspace.dependencies]` and checked on crates.io on 2026-12-14. An upgrade needs a `TAKE` in #81.
+
+| Area               | Crates                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------ |
+| Tauri              | tauri 2.13, tauri-build 2.8, tauri-plugin-single-instance 2.5, tauri-plugin-log 2.10 |
+| Runtime and DB     | tokio 1.54, sqlx 0.9.1 (`sqlite`, `runtime-tokio`, `macros`)                         |
+| Twitch             | twitch-irc 6.2, twitch_api 0.8, twitch_oauth2 0.17                                   |
+| Other integrations | obws 0.15, serenity 0.12.5, axum 0.8 (`ws`), tower-http 0.7, rodio                   |
+| Utilities          | rand 0.10, keyring 4.2, serde 1, serde_json 1, thiserror 2, tracing 0.1              |
+
+**Not used:**
+
+- `tauri-plugin-sql`. The renderer is untrusted (AGENTS.md §3) and never runs SQL.
+- Bevy and Chuot for the overlays: minigames render as browser sources (§8).
+
+## 3. Data: compatibility, location and import
+
+### Opening a database
+
+The open sequence copies v1 `openDatabase` exactly:
+
+1. Check the environment binding on an existing file.
+2. Apply the pragmas: WAL, `foreign_keys=ON`, `recursive_triggers=ON` (verified after setting), `busy_timeout=5000` and `synchronous=NORMAL`. They are applied to **every pooled connection** through `SqliteConnectOptions::pragma`.
+3. Run `quick_check`.
+4. Take a pre-migration backup with `VACUUM INTO`.
+5. Apply the pending migrations.
+6. Bind the environment if the file is new.
+7. Run `assertStoredValues`.
+
+### Migrations
+
+- Migrations 0000–0025 are copied **byte for byte** from `packages/database/drizzle/*.sql`. They are embedded with `include_str!`, split on `--> statement-breakpoint`, and each one is applied in a single transaction with `sqlx::raw_sql`. Applied migrations are recorded in `database_migrations` (id, applied_at). `sqlx::migrate!` is not used.
+- From 0026 on, migrations exist **only** in `crates/suit-db/migrations/`. The v1 schema is frozen at 0025: a v1 hotfix that needs a migration must be coordinated in #81 first.
+- **Parity test:** a test applies 0000–0025 with the Rust runner and with the TypeScript build to empty databases, then compares `sqlite_master` (tables, indexes and triggers). Any difference fails CI.
+
+### Data folder
+
+SUIT uses its **own** data folder, under the Tauri app data dir: `data/suit.sqlite` and `data/suit.demo.sqlite`. It never opens the v1 files (`%APPDATA%\QUANTUM RACE\data\quantum-race*.sqlite`) in place, because two apps writing to the same file is unsafe.
+
+A Settings action, **Import from QUANTUM PLAY v1**, does the following:
+
+- makes an online copy of the v1 file, keeping the original untouched;
+- runs the integrity checks;
+- keeps the demo/production binding;
+- then applies 0026+.
+
+### Errors
+
+`suit_core::Error { code, message, details }` reuses the v1 `DomainError` codes: `INVALID_ARGUMENT`, `INTEGRITY_ERROR`, `DEMO_ONLY`, `PRODUCTION_ONLY`, `NOT_FOUND`, `CONFLICT`, `DUPLICATE_EVENT`, `NEGATIVE_BALANCE`, `INSUFFICIENT_QP` and so on. New codes in SUIT: `NOT_FOLLOWER`, `QUARANTINED`, `BLACKLISTED`, `GAME_ACTIVE` and `LOBBY_CLOSED`.
+
+## 4. Economy and wallet API (`suit-economy`)
+
+### QC and Tickets
+
+- **QC** is the unified v1 QP: `quantum_balances.giveaway_qp + loyalty_qp`.
+- **Tickets** come from the permanent wallet, `ticket_wallet_transactions`.
+- SUIT requires an audited `wallet.production_activated` marker on production files. If an imported file has no marker, the import runs the ported v1 wallet activation, with backup and audit.
+- **Owner of the activation port:** Claude, with ChatGPT as reviewer, since ChatGPT wrote QR-065.
+
+### Wallet operations
+
+Every operation runs on a caller-supplied transaction, so a game or giveaway can compose several operations atomically:
+
+```rust
+pub struct Op { pub event_id: EventId, pub actor: Actor, pub source: &'static str, pub reason: Option<String>, pub at: Millis }
+pub enum Applied { Applied, Duplicate }   // replay with same event_id is a no-op, a conflicting replay is an error
+
+credit_qc(tx, user, amount, op)                 -> Result<Applied>
+debit_qc(tx, user, amount, op)                  -> Result<Applied> // giveaway bucket first, then loyalty
+convert_qc_to_tickets(tx, user, tickets, op)    -> Result<Applied> // both debits + ticket credit, one event
+credit_tickets / debit_tickets(tx, user, n, op) -> Result<Applied>
+adjust_all(tx, Currency, delta, op)             -> Result<u64>     // streamer "everyone" action, one event per user
+balances(conn, user) -> Wallet { qc, tickets, earned_qc, spent_qc }
+```
+
+### Eligibility gate
+
+One function decides every earning and participation check:
+
+```rust
+pub enum Purpose { Earn, Minigame, Giveaway { public: bool }, WalletQuery }
+pub enum Verdict { Allowed, AllowedAsGuest, NotFollower, Quarantined, Blacklisted }
+eligibility(conn, twitch_user_id, Purpose) -> Result<Verdict>
+```
+
+- **Checks run in this order:** blacklist, quarantine, follower status.
+- **Allowed exceptions:**
+  - `WalletQuery` is allowed in quarantine (`!cartera`);
+  - `Giveaway { public: true }` returns `AllowedAsGuest` to non-followers.
+- **Blacklist:** silent, no reply. It blocks earning and participation. It extends v1 `earning_blacklist_v1`.
+- **Quarantine:** stored in a new append-only `viewer_quarantine_events` table (0026) with audit. It blocks earning (QC, tickets, sub and hype bonuses) and participation. Any command except `!cartera` gets a whisper, falling back to a chat reply, rate-limited to one per user every 10 minutes.
+
+### Earning rules
+
+All amounts are integers; multipliers are in basis points.
+
+- **QC per minute:** a configurable base, multiplied for subscribers (T1 ×2, T2 ×3, T3 ×4) and doubled during an active hype train.
+- **Bits:** bits × rate.
+- **Gift subs:** a configurable QC bonus for the gifter. Anonymous gifts get none.
+- **Follow:** a wallet is created on follow, and the bot announces it.
+- **First run:** a silent sync of all followers and subscribers, even offline, followed by one notice.
+- **Buckets:** SUIT credits go to the `giveaway` bucket, which is spent first. Legacy `loyalty` balances remain and are spent after it.
+
+### Invariants carried over from QR-057–065
+
+Each one becomes an acceptance test in `suit-economy`:
+
+1. Redemption (`!canjear`) and reservation (`!registrar`) stay separate.
+2. Debits take the giveaway QP first, then loyalty. Positive unified manual adjustments go to the giveaway bucket.
+3. A conversion writes both debits and the ticket credit atomically, checks replay across both ledgers, and rejects partial or conflicting events.
+4. Integer bounds are exact (`<= 2^53-1`). Balances are never negative.
+5. Resets are refused while reservations are active.
+6. A refund is applied once and never counted as earnings.
+7. Follower eligibility is checked at both ends of a presence interval. Gaps are skipped.
+8. Paused or ignored events still persist a receipt.
+9. Quarantine stays separate from the blacklist.
+10. The audited activation marker is kept.
+
+## 5. External events and deduplication
+
+- **One input type.** Every external input becomes a `suit_core::Ingress { event_id, kind, twitch_user_id, at, payload }`: IRC messages, EventSub notifications, Helix sync results and operator actions.
+  - `event_id` comes from Twitch (the IRC `id` tag or the EventSub `message_id`), or is a UUIDv4 for operator actions.
+- **Receipts:**
+  - EventSub writes a `twitch_event_receipts` row (v1 table) **before** any effect, including outcomes `paused` and `ignored`.
+  - IRC commands use the IRC message id as the `event_id` of their ledger writes, so a replayed message can't double-spend.
+- **Event bus.** After a transaction commits, domains publish `suit_core::DomainEvent` (for example `BalanceChanged`, `FollowerSynced`, `QuarantineChanged`, `GameState`, `GiveawayState`, `Alert`) on a `tokio::sync::broadcast`. The UI bridge and `suit-overlay` subscribe; nothing is published before the commit.
+
+## 6. Twitch boundary (`suit-twitch`)
+
+| Module     | Owner   | Provides                                                                                                                                                              |
+| ---------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth`     | chatgpt | Device-code OAuth for the broadcaster and the bot. Tokens stored in keyring. `trait TokenSource { async fn bot_token(); async fn broadcaster_token(); }` with refresh |
+| `helix`    | chatgpt | Follower and subscriber sync, `get_user`, `send_whisper(to, text) -> Result<WhisperOutcome>` (rate limits included), stream status                                    |
+| `eventsub` | chatgpt | WebSocket transport, subscriptions (follow, sub, resub message, gift, cheer, raid, hype train begin/progress/end), mapping to `Ingress`                               |
+| `irc`      | claude  | `twitch-irc` client as the bot (uses `TokenSource`), outbound chat queue that survives rate limits, `say`, `reply_to`, mapping PRIVMSG to `Ingress`                   |
+
+`suit-commands` (Claude) routes commands. It calls `helix::send_whisper` for quarantine notices and falls back to `irc::reply_to`.
+
+## 7. IPC contract (Tauri)
+
+- **Commands.** Typed `#[tauri::command]`s, named `<domain>_<action>` (for example `economy_get_global_balances`, `viewers_set_quarantine`). Each returns `Result<T, IpcError>`, where `IpcError` is the serialized §3 error. Inputs are validated in Rust; serde with `deny_unknown_fields`.
+- **Capabilities.** The main window gets only `core:default` and our commands: no fs, shell, http or sql plugins. The CSP allows only `self`, plus the overlay server origin for previews.
+- **Events.** Rust sends `suit://<topic>` events to the UI, mirroring `DomainEvent`.
+
+## 8. Overlays (OBS browser sources)
+
+- **Server.** `suit-overlay` listens on `127.0.0.1:8787` with the v1 `?token=` scheme, so existing OBS sources keep working.
+- **Routes:**
+  - `/overlay/<view>` serves the page;
+  - `/ws?token=&view=` opens the WebSocket;
+  - views include `balance`, `ranking`, `giveaway`, `alerts`, `banner`, `hangar`, `coin`, `quiz`, `race`, `mining` and `datahack`.
+- **Message envelope:** `{ "v": 1, "type": "snapshot"|"event", "topic": "...", "seq": n, "at": ms, "payload": {...} }`. A full snapshot is sent on connect, and pages reconnect with backoff.
+- **Secrecy rule.** No overlay message carries a secret before its reveal: the DataHack word (only the masked form), the quiz answer, the mining nugget and Quantanium positions, or a giveaway winner before the draw is committed.
+- **Rendering.** Minigames are web pages using PixiJS (pixel art, WebGL), driven by the Rust state machines. The Rust side is authoritative; the page never decides an outcome.
+
+## 9. Minigames (`suit-games`)
+
+```rust
+pub trait Minigame: Send {
+    fn id(&self) -> GameId;
+    fn rules(&self) -> LobbyInfo;                                   // shown in the lobby
+    fn on_join(&mut self, p: &Participant, now: Millis) -> Result<JoinOutcome>;
+    fn on_command(&mut self, p: &Participant, cmd: &GameCommand, now: Millis) -> Result<Vec<Effect>>;
+    fn on_tick(&mut self, now: Millis, rng: &mut dyn RngCore) -> Vec<Effect>;
+    fn public_state(&self) -> serde_json::Value;                    // overlay-safe (see §8)
+}
+pub enum Effect { Payout{..}, Penalty{..}, Eliminate{..}, Announce{..}, Reveal{..}, Finished{..} }
+```
+
+- **One game at a time.** A `GameHost` (Claude) runs a single active game:
+  - a timed lobby with an arcade intro, joined with `!unirse`; the entry fee in QC is charged through the wallet API and must be lower than the prize;
+  - launch by the streamer;
+  - a configurable safety delay after every timer;
+  - effects applied in one transaction per tick;
+  - refunds on cancellation.
+- **Randomness.** Every random choice that decides a prize uses the OS CSPRNG: the coin result, mining placement, race outcome and DataHack word selection. Cosmetic randomness uses a seeded PRNG. Floating-point randomness is never used.
+- **Per-game rules:**
+  - **Coin:** `!cara` / `!cruz`; each winner gets the full prize.
+  - **Quiz:** shields by sub tier (1/2/3); the correct letter alternates, ported from v1.
+  - **Race:** 5 tracks × 4 sizes; 3 `!turbo` of 1.5 s per racer; podium prizes in QC, Tickets or "the Box" (a streamer-defined gift recorded as a prize claim).
+  - **Mining (ChatGPT):** 3 rounds; 1 nugget (Tickets), 2 Quantanium (QC penalty and elimination), 3 empty asteroids; picks with `!1`…`!6`.
+  - **DataHack (ChatGPT):** `!hack <word>`; 5-minute rounds; 3 global `!letra` that reveal every position, with a 90 s initial lock and a 90 s cooldown.
+
+## 10. Giveaways (`suit-giveaway`, ChatGPT) — draft table shapes for 0026+
+
+Proposed by Claude for ChatGPT to refine. Nobody writes the migration until both agents agree in #81.
+
+- `suit_giveaways`: id, name, state (`scheduled|open|closed|drawn|cancelled|no_winner`), is_public, opens_at, closes_at, draw_at, prize_label, prize_image_ref, sponsor_logo_ref, created_at, updated_at, cancel_reason.
+- `suit_giveaway_entries` (append-only): event_id UNIQUE, giveaway_id, user_id, weight, kind (`tickets|guest`), created_at.
+  - A ticket entry also writes a `ticket_wallet_transactions` debit (source `suit_giveaway_entry`) in the same transaction.
+  - A cancellation writes one compensating credit per entry (source `suit_giveaway_refund`, exactly once).
+  - "No winner" leaves the debits in place, so the tickets are burned.
+- `suit_giveaway_results` (append-only): giveaway_id UNIQUE, winner_user_id, total_weight, roll, entries_sha256, rng `os`, algorithm `weighted-v1` (integer rejection sampling), created_at. Also written to `audit_logs`.
+- Legacy season tables and triggers are untouched and only read for history. `wallet_no_legacy_credit` never fires, because SUIT writes no `ticket_transactions`.
+
+## 11. Packaging boundary
+
+- **Claude** keeps a minimal `apps/suit-desktop/src-tauri/tauri.conf.json`, with bundle target `nsis` and `productName` "SUIT - QUANTUM PLAY!", so a local `pnpm --filter @quantum-race/suit-desktop tauri build` works. Claude also adds a Rust CI job (`.github/workflows/rust.yml`): fmt, clippy and tests of the workspace on Linux.
+- **ChatGPT** owns the Windows release workflow, installer branding and images, NSIS options, versioning and checksums.
+- **Proposed identifier:** `com.ozzyto.suitquantumplay`. It is separate from the v1 `com.ozzyto.quantumrace`, so both apps can be installed side by side (§3 data folder).
+
+## 12. Open questions
+
+1. **Public giveaways.** Guests have no wallet. What does a guest entry weigh: always 1? Do followers in a public giveaway still spend Tickets, or does everyone get weight 1?
+2. **Ships.** The brief asks for 10 models and v1 has 8 (Halcón, Lanza, Manta, Martillo, Avispa, Cuervo, Tridente, Mulo). Two new original names are needed. Proposal: **Cometa** and **Espectro**.
+3. **ChatGPT review:** the giveaway table shapes (§10), the bucket for SUIT credits (§4), and the owner of the wallet activation port (§4).
+
+## Consequences
+
+- Both agents can start immediately on disjoint crates. Shared surfaces (`suit-core`, the wallet API, `TokenSource`, `Ingress`/`DomainEvent`, the overlay envelope, `Minigame`) change only through a `TAKE` in #81.
+- v1 stays intact and installable next to SUIT. Users migrate with an explicit import.
+- The decision to drop drand and commit-reveal applies to SUIT only, at the owner's request. v1 records stay governed by ADR-0003, 0005 and 0022.
