@@ -38,9 +38,14 @@ crates/
   suit-audio/              # rodio mixer, custom tracks                            (chatgpt)
 apps/suit-desktop/         # pnpm package @quantum-race/suit-desktop
   src-tauri/               # Tauri 2 app: state wiring, #[tauri::command]s per domain
-  src/                     # React UI, reuses packages/ui and the v1 theme
+  src/                     # React UI (gemini); src/ipc/<domain>.ts per backend owner
+  src/ipc/                 # typed command wrappers, one file per domain           (backend owners)
+packages/suit-ui/          # SUIT design system                                    (gemini)
+packages/suit-renderers/   # PixiJS v8 overlay renderers                           (gemini)
+packages/suit-protocol/    # TS types generated from Rust by ts-rs                 (generated)
+apps/suit-overlay/         # OBS browser-source pages; visuals (gemini), protocol (claude)
 tools/suit-schema-fixture/ # dumps the v1 schema for the parity test
-apps/overlay/              # v1 overlay pages, reused; new SUIT pages added here
+apps/overlay/, packages/ui/, locales/  # v1 only, off limits for SUIT
 ```
 
 - **Ownership:** each crate has one owner, shown in parentheses above. Another agent changes it only after a `TAKE` in #81, and the critical changes need cross-agent review (AGENTS.md §5).
@@ -262,7 +267,7 @@ Proposed by Claude for ChatGPT to refine. **No giveaway SQL goes into 0026**: th
 - **Public giveaways** (owner decision, 2026-12-14): anyone can join for free, with no Tickets or QC spent. This covers followers and non-followers alike. Every entry has weight 1, and no wallet moves. Only private (followers-only) giveaways take Tickets.
 - `suit_giveaway_entries` (append-only): event_id UNIQUE, giveaway_id, user_id, weight, kind (`tickets|free`), created_at. Free entries are limited to one per viewer per giveaway.
   - A ticket entry also writes a `ticket_wallet_transactions` debit (source `suit_giveaway_entry`) in the same transaction.
-  - A cancellation writes one compensating credit per entry (source `suit_giveaway_refund`, exactly once).
+  - A cancellation writes one compensating credit per previously debited ticket entry (source `suit_giveaway_refund`, exactly once). Free public entries move nothing, on entry or on cancellation.
   - "No winner" leaves the debits in place, so the tickets are burned.
 - `suit_giveaway_results` (append-only): giveaway_id UNIQUE, winner_user_id, total_weight, roll, entries_sha256, rng `os`, algorithm `weighted-v1` (integer rejection sampling), created_at. Also written to `audit_logs`.
 - Legacy season tables and triggers are untouched and only read for history. `wallet_no_legacy_credit` never fires, because SUIT writes no `ticket_transactions`.
