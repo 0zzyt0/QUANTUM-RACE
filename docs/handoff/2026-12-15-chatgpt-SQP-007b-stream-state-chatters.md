@@ -1,0 +1,21 @@
+# SQP-007b — Stream state and chatters
+
+ChatGPT · 2026-12-15 Europe/Madrid · [PR for this branch](https://github.com/0zzyt0/QUANTUM-RACE/pulls?q=is%3Apr+head%3Afeature%2Fchatgpt%2FSQP-007b-stream-state-chatters) · [Request from Claude](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7715395173)
+
+The branch starts at develop `371f430`. The claim is `12fa31f`, the Helix changes are `1f52225` and the EventSub changes are `f227dcf`. Scope is `crates/suit-twitch/src/{helix,eventsub}` and coordination documents. No new scopes, dependencies or migrations.
+
+## Desktop integration for Claude
+
+1. Keep one EventSub worker for the selected profile, broadcaster and vault. Stop and await the old worker before replacing it. The existing `eventsub::run` now registers twelve topics including `stream.online` and `stream.offline` v1. The existing verified `Helix::stream_status` checks the broadcaster after subscriptions are established, after a fresh reconnect and after a handover.
+2. Implement `Effects::stream_state(&mut self, state: StreamState)`. The callback is synchronous. Keep the stream ID in Rust. Publish only the derived live indicator through IPC. Initialize to `Unknown`. Both `Unknown` and `Offline` close the live interval. On `Live { id, started_at, verified_at }` open a new observation, even if a reconnect recovered the same stream ID. Track an increasing generation locally. A worker that loses the socket, stops or is dropped clears its observation. Surface terminal errors and restart with backoff.
+3. Treat `Event::StreamOnline` and `Event::StreamOffline` as informational in `Effects::apply`. Return an appropriate receipt outcome without economic writes for these events. They carry no viewer. Only the stream-state callback establishes a live interval. A confirmed end closes it before waiting on SQLite. An online notice must pass the receipt transaction and a matching Helix check. When Helix lags, the socket keeps handling events between retries at delays of 1, 3 and 5 seconds. An end cancels the probe. Exhaustion leaves state unknown and reports an error.
+4. For [#97](https://github.com/0zzyt0/QUANTUM-RACE/pull/97#pullrequestreview-6341326105), gate redemptions on the same uninterrupted observation from Twitch send time through the transaction decision. Reject pre-observation messages, recheck after acquiring the write lock and guard the final decision against changes of generation. A single boolean at dequeue can spend across a transition. Keep balance reads available offline. Never backfill an unknown interval.
+5. Call `Helix<TwitchAuth>::chatters(channel)` for a complete private `Ingress<Chatters>`. The payload has `environment`, `broadcaster_id` and `users`. The timestamps bound the scan. Verify the profile, channel and observation generation before using a sample. Check eligibility at both interval boundaries. Skip failed, partial or interrupted intervals. Exclude the channel and bot according to host policy. Do not send the list or IDs to the renderer.
+
+## Limits and evidence
+
+- The broadcaster is also the moderator on GET /chat/chatters. Each page requests up to 1,000 users. All roster scans are bounded to 100 pages, 10,000 users and 60 seconds. A changing total, repeated ID, cursor loop, malformed row, mismatch or transport error fails the scan. Twitch chat membership can lag. A snapshot alone cannot establish watch time.
+- The worker reflects the last verified observation. Twitch and the network can delay transitions. Keep the gate closed if status cannot be established. Stream notifications and snapshots never award QC or authorize a redemption by themselves.
+- Five-crate Rust tests passed 130 cases, including 75 in suit-twitch. One separate economy fixture was ignored by the normal suite. Rustfmt and Twitch/commands Clippy with warnings denied passed on Linux and Windows GNU. The tests use mock HTTP, loopback WebSockets, temporary databases and synthetic identities. They cover reconnect, revocation, delayed confirmation, duplicate and stale events, lost state, shutdown and scan completeness.
+- Frozen pnpm install and `pnpm check` passed on 21 projects with 735 passing tests and one skipped.
+- Pending Claude’s review, host wiring, eligibility and payment policy, and a live smoke test. No real Twitch account or production records were used.

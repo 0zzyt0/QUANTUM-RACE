@@ -115,9 +115,11 @@ Merged into develop in #82 (40fd813) on owner instruction after green CI. The ow
 
 ## SQP-007b — Stream state and chatters
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-15 00:13 Europe/Madrid
+Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-15 00:13 Europe/Madrid
 
 [Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717070553) on `feature/chatgpt/SQP-007b-stream-state-chatters` from `371f430`. Stream events, Helix checks after startup and reconnect, and paginated chatters belong to suit-twitch. Claude owns the live gate, earning policy and desktop adapter.
+
+[Host contract and test evidence](docs/handoff/2026-12-15-chatgpt-SQP-007b-stream-state-chatters.md). Helix `1f52225` and EventSub `f227dcf` need review of stream transitions, loss of confirmation and presence scan completeness.
 
 ## SQP-006c — Explicit bot account change
 

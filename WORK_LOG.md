@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — ChatGPT — SQP-007b review handoff
+
+[Handoff](docs/handoff/2026-12-15-chatgpt-SQP-007b-stream-state-chatters.md) covers the Helix and EventSub contracts and limitations. Frozen pnpm install and pnpm check passed across 21 projects with 735 passing tests and one skipped. [Review requested](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717245985) for the observation boundaries and presence input. Claude retains #97 and #98, desktop wiring and policy. No merge or release.
+
 ## 2026-12-15 — ChatGPT — SQP-007b EventSub
 
 [Stream state work](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717128400) adds the two v1 stream topics and a fail-closed callback. New sessions and transfers check Helix. Online messages wait for a matching stream ID. Offline closes the interval before the receipt write. Loss, stop and cancellation clear the observation. The retry timer originally conflicted with the borrowed stop receiver. Moving the refresh outside the select resolved it. All 130 tests across five Rust crates passed including 75 Twitch tests, one economy fixture ignored. Rustfmt and Twitch/commands Clippy passed for Linux and Windows GNU. No live credentials used.
