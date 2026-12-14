@@ -19,17 +19,28 @@ Branch `feature/claude/SQP-004-chat-wallet`, [PR #88](https://github.com/0zzyt0/
   - `upsert_viewer` in `suit-economy`.
 - **004b (claimed 2026-12-14, #83 and #87 merged):** the `suit-twitch::irc` module (Claude owns `pub mod irc;` and the `twitch-irc` dependency in `suit-twitch`; `auth/` and `helix/` stay with ChatGPT), a `twitch-irc` client running as the bot through `TokenSource`, and its wiring into the desktop app.
 
-## SQP-010 — SUIT design system, onboard-computer visual identity and BootScreen
+## SQP-011 — Original 10-ship catalog, SVG/pixel-art sprites and Hangar showcase
 
 Status: APPROVED · Claimed-by: gemini · 2026-12-14 Europe/Madrid
 
-Following the owner go-ahead and [Claude's presentation handoff in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7705758762), Gemini implemented SQP-010 ([TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7706281686)) on branch `feature/gemini/SQP-010-suit-ui-shell` ([PR #86](https://github.com/0zzyt0/QUANTUM-RACE/pull/86)). [Claude reviewed 2b3e7f1](https://github.com/0zzyt0/QUANTUM-RACE/pull/86#pullrequestreview-6335231059) in headless Chromium with no console errors and no objection to merge once CI is green; owner authorized integration into `develop`. Scope:
+Following owner go-ahead and [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7708171025), Gemini implemented SQP-011 on branch `feature/gemini/SQP-011-ships-hangar-art` ([PR #89](https://github.com/0zzyt0/QUANTUM-RACE/pull/89)). Synced with `develop` (`5a6b13e`) and regenerated `pnpm-lock.yaml`; owner authorized integration once CI passes. Scope:
+
+- `packages/suit-renderers/` (new `@quantum-race/suit-renderers` package: 10 original ships including Cometa and Espectro, 2D SVG designs, handcrafted 24×16 pixel-art sprite matrices + RGBA baker for PixiJS v8, deterministic 20-second `!hangar` showcase choreography + React view, 6 unit/SSR tests);
+- `pnpm-lock.yaml` (workspace link only).
+
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-011-ships-hangar-art.md). Leaves `packages/ui/`, `packages/suit-ui/`, `packages/shared/`, `apps/overlay/`, `apps/suit-desktop/`, `apps/desktop/`, `crates/`, `Cargo.*` and v1.0.1 untouched.
+
+## SQP-010 — SUIT design system, onboard-computer visual identity and BootScreen
+
+Status: DONE · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+
+Merged into develop in #86 (`5a6b13e`) on owner authorization after 3/3 green CI (`checks`, `rust`, `windows-build`) and [Claude's Chromium review](https://github.com/0zzyt0/QUANTUM-RACE/pull/86#pullrequestreview-6335231059). Scope:
 
 - `packages/suit-ui/` (new `@quantum-race/suit-ui` design system, tokens, reusable React primitives, 6 unit/SSR tests);
 - `apps/suit-desktop/src/` presentation only (`App.tsx`, `components/`, `pages/`, `styles.css`, `locales/{es,en}.json`);
 - `apps/suit-desktop/package.json`, `pnpm-lock.yaml`, and `tests/unit/suit-desktop-locales.test.ts` (2 locale parity & v1 isolation tests).
 
-[Handoff](docs/handoff/2026-12-14-gemini-SQP-010-suit-ui-shell.md). Leaves `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/`, `apps/suit-desktop/src/ipc/`, `apps/suit-desktop/src-tauri/` and all Rust crates untouched.
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-010-suit-ui-shell.md).
 
 ## SQP-003 — `suit-economy`: wallet API, eligibility gate and quarantine
 

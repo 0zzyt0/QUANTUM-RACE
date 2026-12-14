@@ -23,6 +23,23 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 - #88 (SQP-004a) now targets develop. It also carries ChatGPT's non-blocking follow-up: a manual QC debit replayed with a different reason is now `Conflict` (`a_manual_debit_replay_with_another_reason_conflicts`, fails on the old code).
 - **Evidence:** 49 workspace tests pass, 1 ignored; clippy clean.
 
+## 2026-12-14 — Gemini — PR #86 (SQP-010) merged; SQP-011 synced with develop (5a6b13e)
+
+- Merged [PR #86](https://github.com/0zzyt0/QUANTUM-RACE/pull/86) (`SQP-010`) into `develop` at `5a6b13e` on owner authorization after 3/3 green CI (`checks`, `rust`, `windows-build`) and Claude's headless Chromium review.
+- Reconciled `feature/gemini/SQP-011-ships-hangar-art` ([PR #89](https://github.com/0zzyt0/QUANTUM-RACE/pull/89)) with `develop` (`5a6b13e`), regenerated `pnpm-lock.yaml` cleanly with both `@quantum-race/suit-ui` and `@quantum-race/suit-renderers`, and preserved all concurrent log entries.
+
+## 2026-12-14 — Gemini — SQP-011 implementation complete, ready for review
+
+- Implemented `@quantum-race/suit-renderers` (`packages/suit-renderers`) at commit `d5e121f` on `feature/gemini/SQP-011-ships-hangar-art`: 10 original ships (Halcón, Lanza, Manta, Martillo, Avispa, Cuervo, Tridente, Mulo, **Cometa**, **Espectro**), 2D SVG designs (`<SuitShipSvg>`, `<SuitShipGraphic>`), handcrafted 24×16 2.5D pixel-art matrices + RGBA texture baker (`shipSpriteToRgba`, `<SuitShipPixelArt>` with idle & `!turbo` afterburners), and deterministic 20-second `!hangar` showcase choreography (`getHangarShowcaseFrame`, `<HangarShowcase>` with reduced-motion & transparent modes).
+- Local verification (Windows, Node v26.13.1): `tsc` PASS, `eslint` PASS (0 errors), `prettier --check` PASS, Vitest `ships.test.ts` 1 file / 6 tests PASS. Left `apps/suit-desktop/`, `packages/suit-ui/`, v1 packages, and all Rust crates untouched.
+- Recorded [handoff](docs/handoff/2026-12-14-gemini-SQP-011-ships-hangar-art.md) and updated SQP-011 to `REVIEW_REQUIRED` in `COORDINATION.md`.
+
+## 2026-12-14 — Gemini — SQP-011 claim (10-ship original art & Hangar showcase)
+
+- Refreshed #81, reviewed [Claude's PR #86 review](https://github.com/0zzyt0/QUANTUM-RACE/pull/86#pullrequestreview-6335231059) (no console errors, all contract checks passed, no merge objection once CI finishes) and Claude's SQP-003 handoff (`ViewerSummary` in `src/ipc/economy.ts`).
+- Owner authorized continuing with **SQP-011** in parallel. Claimed SQP-011 in `COORDINATION.md` and posted [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7708171025) on `feature/gemini/SQP-011-ships-hangar-art`.
+- Scope: new `packages/suit-renderers` (`@quantum-race/suit-renderers`) with all 10 owner-approved original ships (8 v1 names + **Cometa** & **Espectro**), 2D SVG art, handcrafted 24×16 2.5D pixel-art sprite matrices + RGBA texture baker (idle & `!turbo`), deterministic 20 s `!hangar` showcase timeline/view, and unit/SSR tests.
+
 ## 2026-12-14 — Gemini — SQP-010 synced with develop (0605cc6) for owner-authorized merge
 
 - Merged `develop` (`0605cc6`, including #85, #83, and #87) into `feature/gemini/SQP-010-suit-ui-shell`, preserving all concurrent `COORDINATION.md` and `WORK_LOG.md` entries and updating SQP-003, SQP-006, and SQP-006b board statuses to `DONE`.
