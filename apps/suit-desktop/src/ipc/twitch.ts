@@ -15,10 +15,12 @@ export type TwitchRole = 'broadcaster' | 'bot';
  * - `pending`: pairing started; keep polling.
  * - `unavailable`: the credential store or Twitch cannot be reached; `error` says why.
  * - `disconnected` may carry an `error` (e.g. expired code, revoked access).
- * - `connected` carries an `error` with `details.twitch` `BOT_MISMATCH` or
- *   `BROADCASTER_MISMATCH` (plus `expected` / `actual` logins) when the paired
- *   account is not the configured one (e.g. `botLogin` was changed or the
- *   account was renamed). The chat refuses to start until it is reconciled.
+ * - `connected` can carry an `error` (with `expected` / `actual` logins) when
+ *   the paired account is not the configured one:
+ *   - `BOT_MISMATCH` (e.g. `botLogin` was changed) **blocks** chat start until
+ *     the config names the paired bot again;
+ *   - `BROADCASTER_MISMATCH` (e.g. the channel account was renamed) is a
+ *     **warning** only: the bot still joins the fixed `#0zzyt0` channel.
  */
 export interface TwitchRoleStatus {
   state: 'checking' | 'disconnected' | 'pending' | 'connected' | 'unavailable';
