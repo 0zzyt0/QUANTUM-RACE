@@ -1,0 +1,59 @@
+{
+  "app": { "title": "SUIT // QUANTUM PLAY!", "demo": "DEMO", "production": "PRODUCCIÓN" },
+  "boot": {
+    "core": "Inicializando núcleo cuántico",
+    "data": "Verificando integridad de datos",
+    "link": "Estableciendo enlaces de comunicación",
+    "ready": "Sistemas en línea",
+    "failed": "Fallo de arranque",
+    "dataError": "La base de datos no se ha podido abrir"
+  },
+  "nav": {
+    "home": "Inicio",
+    "coin": "Cara o Cruz",
+    "quiz": "SC Quiz!",
+    "race": "Quantum Race",
+    "mining": "Minería Loca",
+    "datahack": "DataHack",
+    "obs": "Overlay OBS",
+    "settings": "Ajustes"
+  },
+  "home": {
+    "links": "Enlaces",
+    "twitch": "Twitch",
+    "obs": "OBS",
+    "notConnected": "Sin conexión",
+    "pendingTwitch": "Disponible con SQP-006",
+    "pendingObs": "Disponible con el control de OBS",
+    "economy": "Economía global",
+    "qc": "Quantum Credits",
+    "tickets": "Tickets",
+    "wallets": "Carteras",
+    "giveaway": "Sorteo activo",
+    "noGiveaway": "Ningún sorteo activo",
+    "viewers": "Control de espectadores",
+    "viewersPending": "Tabla y gráficas de ganancias, canjes y participación: llegan con la economía (SQP-003)."
+  },
+  "game": {
+    "pending": "Módulo en construcción",
+    "owner": "Responsable",
+    "coin": "Moneda UEE / Vanduul. Apuesta con !cara o !cruz.",
+    "quiz": "Preguntas de Star Citizen con escudos por nivel de suscripción.",
+    "race": "Carrera 2.5D pixel art con 3 !turbo por piloto.",
+    "mining": "6 asteroides, 3 rondas: pepita de oro, Quantanium inestable o vacío.",
+    "datahack": "Adivina la palabra oculta con !hack. 3 comodines !letra globales."
+  },
+  "obs": { "pending": "Conexión con OBS, overlays, alertas y generador de banners." },
+  "settings": {
+    "dock": "Posición de las pestañas",
+    "bottom": "Abajo",
+    "left": "Izquierda",
+    "right": "Derecha",
+    "language": "Idioma",
+    "data": "Datos",
+    "environment": "Entorno",
+    "version": "Versión",
+    "migrations": "Migraciones aplicadas en este arranque"
+  },
+  "error": { "retry": "Reintentar" }
+}
