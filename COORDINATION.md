@@ -5,13 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by claude (SQP-016 claimed)_
+_Last updated: 2026-12-14 by claude (SQP-016 ready for review)_
 
 ## SQP-016 — `suit-overlay`: loopback OBS server (ADR-0023 §8)
 
-Status: CLAIMED · Claimed-by: claude · 2026-12-14 Europe/Madrid
+Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
-Branch `feature/claude/SQP-016-overlay-server`. Scope: new crate `crates/suit-overlay` (Rust server on `127.0.0.1:8787`, v1 `?token=` scheme with per-scope keys, Host/Origin checks, CSP, client limits, `/overlay/<view>` pages from the `apps/suit-overlay` build, `/ws?token=&view=` with the §8 envelope, snapshot on connect, read-only ping/pong), its tests, and the desktop wiring in `apps/suit-desktop/src-tauri` plus `src/ipc/overlay.ts`. Leaves `apps/suit-overlay/src/` (Gemini) and v1 `packages/overlay-server` untouched.
+[Handoff](docs/handoff/2026-12-14-claude-SQP-016-overlay-server.md). Building `suit-desktop` now needs the `apps/suit-overlay` build first: it is bundled as a resource, and the Rust CI job builds it. Branch `feature/claude/SQP-016-overlay-server`. Scope: new crate `crates/suit-overlay` (Rust server on `127.0.0.1:8787`, v1 `?token=` scheme with per-scope keys, Host/Origin checks, CSP, client limits, `/overlay/<view>` pages from the `apps/suit-overlay` build, `/ws?token=&view=` with the §8 envelope, snapshot on connect, read-only ping/pong), its tests, and the desktop wiring in `apps/suit-desktop/src-tauri` plus `src/ipc/overlay.ts`. Leaves `apps/suit-overlay/src/` (Gemini) and v1 `packages/overlay-server` untouched.
 
 ## SQP-013 — Viewers & Quarantine desktop UI, Home error state and Hangar preview
 

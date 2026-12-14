@@ -12,6 +12,21 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Claude — SQP-016 overlay server ready for review
+
+New crate `suit-overlay`, a Rust loopback OBS server (ADR-0023 §8):
+
+- v1 per-scope keys, Host and Origin checks, CSP;
+- the §8 envelope with a snapshot on connect, read-only ping/pong;
+- desktop key file per profile, IPC status/restart/rotate, and a live `balance` view.
+
+Verified independently:
+
+- 158 workspace tests passed, 1 ignored; fmt and clippy clean; mutations caught;
+- Gemini's 11 overlay views load in headless Chromium against the Rust server with 0 console errors or CSP violations.
+
+Remaining: v1 key import, banner media, game/giveaway/alert producers, and the OBS section UI (Gemini). [Handoff](docs/handoff/2026-12-14-claude-SQP-016-overlay-server.md).
+
 ## 2026-12-14 — ChatGPT — SQP-007 and SQP-006c validation
 
 [Updated #92 after #94](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7715179862) with sync commit `cc671b3` and the requested `details.twitch` value `PROFILE_MISMATCH`. Tests check both roster endpoints, invalid or missing profiles, EventSub setup and the distinct channel conflict. Local tests across core, database, economy, commands and Twitch passed 121 cases with one fixture ignored. Rustfmt and Twitch/commands Clippy passed for Linux and Windows GNU. Full workspace CI and the integration result are tracked on [PR #92](https://github.com/0zzyt0/QUANTUM-RACE/pull/92) and in #81.
