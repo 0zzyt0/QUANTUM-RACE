@@ -262,12 +262,21 @@ impl Drop for Slot {
 }
 
 fn take_slot(s: &Arc<Shared>) -> Option<Slot> {
-    s.clients
-        .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| {
-            (n < MAX_CLIENTS).then_some(n + 1)
-        })
-        .ok()
-        .map(|_| Slot(s.clone()))
+    // A compare-exchange loop (not `fetch_update`, deprecated on newer
+    // toolchains and missing its replacement on our MSRV).
+    let mut n = s.clients.load(Ordering::SeqCst);
+    loop {
+        if n >= MAX_CLIENTS {
+            return None;
+        }
+        match s
+            .clients
+            .compare_exchange_weak(n, n + 1, Ordering::SeqCst, Ordering::SeqCst)
+        {
+            Ok(_) => return Some(Slot(s.clone())),
+            Err(current) => n = current,
+        }
+    }
 }
 
 /// Authorization happens before the upgrade, so a refused page never gets
