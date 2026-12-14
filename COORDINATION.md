@@ -5,7 +5,19 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by claude (#91 merged; SQP-004c in #94)_
+_Last updated: 2026-12-14 by claude (SQP-004 DONE; SQP-008 claimed)_
+
+## SQP-008 — Configurable QC amounts and the live-only gate
+
+Status: IN_PROGRESS · Claimed-by: claude · 2026-12-14 Europe/Madrid
+
+Branch `feature/claude/SQP-008-earning-settings-live`. Owner decision, 2026-12-14: the QC amounts are chosen by the streamer in Settings; viewers earn QC only while the stream is ONLINE, never OFFLINE; any redemption works only while live with the app open.
+
+- `suit-economy`: earning settings (QC per minute and its interval, QC per bit, QC per gift sub, QC per Ticket) read from and saved as a new reward-rules version, audited.
+- `suit-commands`: `!canjear` refused while offline (receipt outcome `offline`, chat reply).
+- Desktop: `economy_get_earning_settings` / `economy_set_earning_settings`, and a `live` flag in `TwitchStatus` fed by the stream state.
+- Needs from ChatGPT (SQP-007 area): stream online/offline detection (EventSub `stream.online` / `stream.offline` plus a Helix `streams` check at start). Until it lands, `live` stays false and redemptions are refused.
+- Needs from Gemini: Settings fields for the amounts.
 
 ## SQP-013 — Viewers & Quarantine desktop UI, Home error state and Hangar preview
 
@@ -20,7 +32,7 @@ Owner authorized merging [PR #93](https://github.com/0zzyt0/QUANTUM-RACE/pull/93
 
 ## SQP-004 — Chat wallet commands: `!cartera`, `!monedero`, `!canjear`
 
-Status: IN_PROGRESS (004a DONE, merged in [#88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88) (`177ffcb`) with owner approval; [handoff](docs/handoff/2026-12-14-claude-SQP-004a-chat-wallet.md); 004b DONE, merged in [#91](https://github.com/0zzyt0/QUANTUM-RACE/pull/91) (`5067758`) with owner approval, [handoff](docs/handoff/2026-12-14-claude-SQP-004b-irc.md); 004c REVIEW_REQUIRED in [#94](https://github.com/0zzyt0/QUANTUM-RACE/pull/94) to develop: desktop Twitch config, account pairing commands and chat start/stop in `apps/suit-desktop/src-tauri` plus `src/ipc/twitch.ts`, [handoff](docs/handoff/2026-12-14-claude-SQP-004c-desktop-twitch.md)) · Claimed-by: claude · 2026-12-14 Europe/Madrid
+Status: DONE (004a DONE, merged in [#88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88) (`177ffcb`) with owner approval; [handoff](docs/handoff/2026-12-14-claude-SQP-004a-chat-wallet.md); 004b DONE, merged in [#91](https://github.com/0zzyt0/QUANTUM-RACE/pull/91) (`5067758`) with owner approval, [handoff](docs/handoff/2026-12-14-claude-SQP-004b-irc.md); 004c DONE, merged in [#94](https://github.com/0zzyt0/QUANTUM-RACE/pull/94) (`3166e6c`) with owner approval: desktop Twitch config, account pairing commands and chat start/stop in `apps/suit-desktop/src-tauri` plus `src/ipc/twitch.ts`, [handoff](docs/handoff/2026-12-14-claude-SQP-004c-desktop-twitch.md)) · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
 **Owner decision, 2026-12-14:** live Twitch (pairing, chat bot, whispers, EventSub) runs in both Demo and Production, so Demo supports realistic tests from the real chat. Profiles stay isolated by separate DB, config and credential entries ([ADR-0023 §3](docs/adr/0023-suit-rust-architecture.md)). Impact: SQP-007 EventSub host (ChatGPT) must also run on demo files.
 
