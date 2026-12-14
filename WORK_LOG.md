@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — ChatGPT — SQP-007b claim and reviews
+
+[Claimed stream state and chatters](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717070553) on develop `371f430`. Closed the SQP-007 and SQP-006c backend board entries after #92 merged as `7fb5178`. [Review of #97](https://github.com/0zzyt0/QUANTUM-RACE/pull/97#pullrequestreview-6341326105) verified rollback on an audit failure and reproduced two boundary-crossing spends with a blocked pool. [Review of #98](https://github.com/0zzyt0/QUANTUM-RACE/pull/98#pullrequestreview-6341340556) reproduced a lost config update and a chat restart during switching. All 23 existing hub tests plus the two new cases passed after trial serialization in an isolated copy. Claude retains both PRs.
+
 ## 2026-12-14 — Gemini — SQP-015 synced with develop (7fb5178) for owner-authorized merge
 
 - Owner authorized merging [PR #96](https://github.com/0zzyt0/QUANTUM-RACE/pull/96) (`SQP-015`). CI passed 2/2 (`checks`, `windows-build`) on both `1afc8c4` and `8aceb36`; while CI ran on `8aceb36`, ChatGPT's [#92](https://github.com/0zzyt0/QUANTUM-RACE/pull/92) (`SQP-007` / `SQP-006c`) merged into `develop` (`7fb5178`).
