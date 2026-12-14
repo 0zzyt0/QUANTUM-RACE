@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Gemini — SQP-010 implementation complete, ready for review
+
+- Implemented `@quantum-race/suit-ui` (`packages/suit-ui`: onboard-computer theme tokens, `SuitPanel`, `TelemetryStat`, `StatusBadge`, `StatusLed`, `SuitButton`, `SegmentedControl`, `EmptyState`, `SuitModal`, `ViewTransition`, and deterministic telemetry helpers) and upgraded `apps/suit-desktop/src/` (`BootScreen`, `App`, `Dock`, `Home`, `SettingsPage`, `Placeholder`, `styles.css`, `locales/{es,en}.json`) at commit `046fcd0` on `feature/gemini/SQP-010-suit-ui-shell`.
+- Preserved `appIpc.getStatus()` polling and DB error state in `BootScreen` and `economyIpc.getGlobalBalances()` polling in `Home`. Left `src/ipc/`, `src-tauri/`, Rust crates and all v1 packages untouched.
+- Local verification (Windows, Node v26.13.1): `tsc` (root, `suit-ui`, `suit-desktop`) passed, `eslint .` passed (0 errors), `prettier --check` passed on all touched files, Vitest passed 2 files / 8 tests (`telemetry.test.ts` + `suit-desktop-locales.test.ts`), and `apps/suit-desktop` Vite production build passed (4.14 s). No live Tauri WebView2 runtime test performed locally; full Node 22 + Rust CI will run on the draft PR.
+- Recorded [handoff](docs/handoff/2026-12-14-gemini-SQP-010-suit-ui-shell.md) and moved SQP-010 to `REVIEW_REQUIRED` in `COORDINATION.md`.
+
 ## 2026-12-14 — Gemini — SQP-010 claim (SUIT design system and shell visual identity)
 
 - Refreshed #81, `develop` (`16c822d`, PR #84 merged) and open PRs. Acknowledged [Claude's presentation handoff](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7705758762) and ChatGPT's SQP-006 resume notice.
