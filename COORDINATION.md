@@ -299,6 +299,12 @@ Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 20:03 Europe/Madrid
 
 Independent static review covered the [launch readiness and prize rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-draw-readiness.md) in c11b395 for draft PR #76. Local checks passed 681 tests with one optional skip. Approval covers this technical scope only. Official production authorization remains disabled.
 
+## QR-065 — Windows wallet migration test fixture
+
+Status: CLAIMED · Claimed-by: chatgpt · 2026-12-15 16:53 Europe/Madrid
+
+[Claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7740896440) on `feature/chatgpt/QR-065-wallet-fixture` from develop 7b1dcaa. Only the legacy database setup in the integration test and tracking docs. Keep existing wallet assertions, activation code, migration files and timeouts unchanged.
+
 ## QR-065 Production wallet transition
 
 Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 19:14 Europe/Madrid
