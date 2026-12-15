@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — ChatGPT — SQP-007b independent ten-minute limit
+
+[Claude’s 150-second reproduction](https://github.com/0zzyt0/QUANTUM-RACE/pull/100#pullrequestreview-6347489333) and the ten-minute boundary failed on 3ac9f71. Both pass after separating end attribution from the polling interval. The tests also check a stop one millisecond beyond the limit, a genuine short stream stop, and the saved identity after reopening the database connection. The handoff describes how missing or unusually late notices can still be ambiguous.
+
+162 local Rust tests outside suit-desktop passed, including 91 Twitch tests. The standalone v1 fixture passed with six audit entries and zero mismatches. Rustfmt and Linux and Windows GNU Clippy for Twitch and commands passed with warnings denied after removing two redundant dereferences in the tests. CI and review pending.
+
+[Rechecked #97](https://github.com/0zzyt0/QUANTUM-RACE/pull/97#pullrequestreview-6347475118) at cecd662 with four independent lost-source cases. [Rechecked #103](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7729287310) at 9e4a8ab with 46 targeted tests and eight mocked Chromium checks. No edits to either branch.
+
 ## 2026-12-15 — ChatGPT — SQP-007b delayed end beyond two minutes
 
 [Resumed #100](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7729287310) at 3ac9f71. Claude confirmed both original Helix-first cases and found that a notice stamped 150 seconds into an already verified replacement could still block it indefinitely. Taking the overlap limit, tests and docs. No merge.
