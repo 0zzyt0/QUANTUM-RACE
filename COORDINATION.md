@@ -5,19 +5,19 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-15 by gemini (SQP-017 done in #101; SQP-018 claimed, stacked on #99)_
+_Last updated: 2026-12-15 by gemini (SQP-018 implemented, Draft stacked on #99)_
 
 ## SQP-018 — Desktop OBS Overlay control console and Home OBS telemetry
 
-Status: IN_PROGRESS · Claimed-by: gemini · 2026-12-15 Europe/Madrid
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid
 
-Following owner go-ahead, Gemini claimed SQP-018 on branch `feature/gemini/SQP-018-obs-overlay-panel` from `develop` (`15e38c2`), stacked on Claude's [#99](https://github.com/0zzyt0/QUANTUM-RACE/pull/99) (`SQP-016`, `83fc5db`). Stays Draft until `#99` merges into `develop`. Scope (presentation layer only):
+Following owner go-ahead and [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7727821469), Gemini implemented SQP-018 on branch `feature/gemini/SQP-018-obs-overlay-panel` from `develop` (`15e38c2`), stacked on Claude's [#99](https://github.com/0zzyt0/QUANTUM-RACE/pull/99) (`SQP-016`, `83fc5db`). Stays Draft until `#99` merges into `develop` and this branch syncs cleanly with `develop`. Scope (presentation layer only):
 
-- `apps/suit-desktop/src/pages/ObsOverlayPage.tsx` & `components/overlayHelpers.ts`: live loopback server status (`127.0.0.1:<port>`, Refresh & Restart), all 11 OBS browser-source URLs grouped (Core HUD vs Minigames & Hangar) masked by default with per-view Copy URL (never logging keys), safe query-parameter builder (`transparent`, `layout`, `motion`, `lang`), and `SuitModal`-guarded key rotation (`overlayIpc.rotateKeys(true)`);
-- `apps/suit-desktop/src/App.tsx` & `pages/Home.tsx`: wire real `ObsOverlayPage` in place of the `obs` placeholder and upgrade `Home` `COMMS-01` OBS card to live `overlayIpc.getStatus()` telemetry + quick Settings/OBS shortcut;
-- `apps/suit-desktop/src/styles.css`, `locales/{es,en}.json`, and `tests/unit/suit-desktop-overlay.test.ts`.
+- `apps/suit-desktop/src/pages/ObsOverlayPage.tsx` & `components/overlayHelpers.ts`: live loopback server status (`127.0.0.1:<port>`, Refresh & Restart), all 11 OBS browser-source URLs grouped (Core HUD vs Minigames & Hangar) masked by default with per-view Copy URL (never logging keys), auto-re-masking reveal toggle, safe query-parameter builder (`transparent`, `layout`, `motion`, `lang`), and `SuitModal`-guarded key rotation (`overlayIpc.rotateKeys(true)`);
+- `apps/suit-desktop/src/App.tsx` & `pages/Home.tsx`: wired real `ObsOverlayPage` in place of the `obs` placeholder and upgraded `Home` `COMMS-01` OBS card to live `overlayIpc.getStatus()` telemetry + quick OBS button;
+- `apps/suit-desktop/src/styles.css`, `locales/{es,en}.json`, and `tests/unit/suit-desktop-overlay.test.ts` (4 tests).
 
-Leaves `apps/suit-desktop/src/ipc/`, `apps/suit-desktop/src-tauri/`, `crates/`, `Cargo.*`, `docs/adr/`, `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/`, `main`, and v1.0.1 untouched.
+[Handoff](docs/handoff/2026-12-15-gemini-SQP-018-obs-overlay-panel.md): `tsc` (root + `apps/suit-desktop`), `eslint`, `prettier --check`, 42/42 SUIT Vitest tests, and `apps/suit-desktop` Vite build (`4.32 s`, 0 warnings) passed locally. Leaves `apps/suit-desktop/src/ipc/`, `apps/suit-desktop/src-tauri/`, `crates/`, `Cargo.*`, `docs/adr/`, `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/`, `main`, and v1.0.1 untouched.
 
 ## SQP-016 — `suit-overlay`: loopback OBS server (ADR-0023 §8)
 
