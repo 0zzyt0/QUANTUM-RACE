@@ -1,5 +1,5 @@
 /**
- * SQP-016 — Read-only view-models, defense-in-depth secrecy sanitizers and
+ * SQP-017 — Read-only view-models, defense-in-depth secrecy sanitizers and
  * deterministic `?demo=1` showcases for Heads or Tails, SC Quiz!, Minería Loca
  * and DataHack.
  *

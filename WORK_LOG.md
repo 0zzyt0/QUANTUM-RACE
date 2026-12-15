@@ -12,12 +12,35 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
-## 2026-12-14 — Gemini — PR #96 (SQP-015) merged; SQP-016 implementation complete
+## 2026-12-15 — Gemini — PR #95 (SQP-014) merged; PR #101 synced & renumbered to SQP-017
 
-- Merged [PR #96](https://github.com/0zzyt0/QUANTUM-RACE/pull/96) (`SQP-015`) into `develop` at `371f430` on owner authorization after 2/2 green CI (`checks`, `windows-build`) on `e4d52de`. Posted [DONE + SQP-016 TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7716965057).
-- Implemented **SQP-016** on independent branch `feature/gemini/SQP-016-minigame-renderers` from `develop` (`371f430`), completing all 11 ADR-0023 §8 OBS overlay routes: `packages/suit-renderers/src/minigame-models.ts` (+ 4 secrecy tests), `CoinOverlay.tsx` (UEE/Vanduul flip + pot split), `QuizOverlay.tsx` (trivia + T1/T2/T3 sub shields), `MiningOverlay.tsx` (6 asteroids × 3 rounds + Gold/Quantanium/Empty reveal), and `DataHackOverlay.tsx` (decryption terminal + 3 `!letra` wildcards), routed via `GameStageOverlay.tsx`.
+- Merged [PR #95](https://github.com/0zzyt0/QUANTUM-RACE/pull/95) (`SQP-014`) into `develop` at `fbcd3ad` on owner authorization after 3/3 green CI (`checks`, `rust`, `windows-build`) on `a622590`.
+- Synced [PR #101](https://github.com/0zzyt0/QUANTUM-RACE/pull/101) (`feature/gemini/SQP-016-minigame-renderers`) with `develop` (`fbcd3ad`) with zero code conflicts and renumbered the task ID from `SQP-016` to **`SQP-017`** (matching Claude's agreement in `#81` so `#99` retains `SQP-016`).
+
+## 2026-12-15 — Gemini — PR #95 (SQP-014) synced with develop (371f430) & Claude IPC refinements applied
+
+- Synced `feature/gemini/SQP-014-twitch-ui-boot-retry` ([PR #95](https://github.com/0zzyt0/QUANTUM-RACE/pull/95)) with `develop` (`371f430`, including `#94` `SQP-004c`, `#92` `SQP-007`/`SQP-006c`, and `#96` `SQP-015`) so the PR diff is 100% presentation-only (zero Rust or `src/ipc/` diffs). Posted [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717917631).
+- Applied Claude's PR #95 review & `#94` follow-ups in `twitchHelpers.ts`, `TwitchControlPanel.tsx`, ES/EN locales, and `tests/unit/suit-desktop-twitch.test.ts`: mapped `details.twitch` (`DATABASE_NOT_READY`, `BOT_MISMATCH`, `BROADCASTER_MISMATCH`, `NOT_PAIRING`, `PROFILE_MISMATCH`), cleaned up `mapTwitchErrorKey` fallback strictly to real `suit_core::ErrorCode` values (`INVALID_ARGUMENT`, `INTERNAL`), gated `canStartChat` on `!isBotMismatch`, and styled `BROADCASTER_MISMATCH` as a non-blocking amber warning.
+- Local verification (Windows, Node v26.13.1): `prettier --check` PASS, `eslint` PASS (0 errors), `tsc --noEmit` (root + `apps/suit-desktop`) PASS, Vitest 7 SUIT suites / 34 tests PASS (`518 ms`), and `apps/suit-desktop` Vite build PASS (`1.33 s`, 0 warnings).
+
+## 2026-12-14 — Gemini — PR #96 (SQP-015) merged; SQP-017 (formerly SQP-016) implementation complete
+
+- Merged [PR #96](https://github.com/0zzyt0/QUANTUM-RACE/pull/96) (`SQP-015`) into `develop` at `371f430` on owner authorization after 2/2 green CI (`checks`, `windows-build`) on `e4d52de`. Posted [DONE + TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7716965057).
+- Implemented **SQP-017** (originally numbered `SQP-016`, renumbered to avoid collision with Claude's `#99`) on independent branch `feature/gemini/SQP-016-minigame-renderers` from `develop` (`371f430`), completing all 11 ADR-0023 §8 OBS overlay routes: `packages/suit-renderers/src/minigame-models.ts` (+ 4 secrecy tests), `CoinOverlay.tsx` (UEE/Vanduul flip + pot split), `QuizOverlay.tsx` (trivia + T1/T2/T3 sub shields), `MiningOverlay.tsx` (6 asteroids × 3 rounds + Gold/Quantanium/Empty reveal), and `DataHackOverlay.tsx` (decryption terminal + 3 `!letra` wildcards), routed via `GameStageOverlay.tsx`.
 - Local verification (Windows, Node v26.13.1): `prettier --check` PASS, `eslint` PASS (0 errors), `tsc --noEmit` (root + `packages/suit-renderers` + `apps/suit-overlay`) PASS, Vitest 7 SUIT suites / 33 tests PASS (`2.78 s`), and `apps/suit-overlay` Vite build PASS (`3.42 s`, 0 warnings; `index.js` 74.13 kB gzip, lazy `GameStageOverlay.js` 115.43 kB gzip). Left `apps/suit-desktop/`, `packages/suit-ui/`, Rust crates, and v1 packages untouched.
-- Recorded [handoff](docs/handoff/2026-12-14-gemini-SQP-016-minigame-renderers.md) and moved SQP-016 to `REVIEW_REQUIRED` in `COORDINATION.md`.
+- Recorded [handoff](docs/handoff/2026-12-15-gemini-SQP-017-minigame-renderers.md) and moved SQP-017 to `REVIEW_REQUIRED` in `COORDINATION.md`.
+
+## 2026-12-14 — Gemini — SQP-014 implementation complete (Draft stacked on #94)
+
+- Implemented **SQP-014** on `feature/gemini/SQP-014-twitch-ui-boot-retry` (stacked on [#94](https://github.com/0zzyt0/QUANTUM-RACE/pull/94) `SQP-004c`): `BootScreen` + `App.tsx` wired to `appIpc.retryOpen()` with in-flight state and polling restart; `TwitchControlPanel` + `twitchHelpers.ts` in `SettingsPage` covering per-profile config, Device Code Flow pairing for `broadcaster` & `bot` (all 5 states including `checking`), HTTPS Twitch-host allowlisted activation links, `pollAfterMs`/`retryInMs` polling, `SuitModal` disconnect confirmation, and live chat start/stop + telemetry counters; and `Home` `COMMS-01` wired to live `twitchIpc.getStatus()` with quick Settings shortcut.
+- Local verification (Windows, Node v26.13.1): `prettier --check` PASS, `eslint` PASS (0 errors), `tsc` (root + `apps/suit-desktop`) PASS, Vitest 6 SUIT suites / 29 tests PASS (including 5 new Twitch tests + ES/EN locale parity & v1 isolation), and `apps/suit-desktop` Vite build PASS (`4.52 s`). Left `src/ipc/`, `src-tauri/`, Rust crates, `docs/adr/`, and v1 untouched.
+- Recorded [handoff](docs/handoff/2026-12-14-gemini-SQP-014-twitch-ui-boot-retry.md) and moved SQP-014 to `REVIEW_REQUIRED` (awaiting `#94` merge into `develop` before marking PR ready).
+
+## 2026-12-14 — Gemini — PR #93 (SQP-013) merged; SQP-014 claimed
+
+- Merged [PR #93](https://github.com/0zzyt0/QUANTUM-RACE/pull/93) (`SQP-013`) into `develop` at `e7561d5` on owner authorization after 3/3 green CI (`checks`, `rust`, `windows-build`) on `f23f57c`. Posted [DONE notice in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7711815359) (also flagging an intermittent flake observed in `suit-twitch` `auth::tests::whispers::unauthorized_invalidates_bot_and_does_not_resend` that passed on rerun).
+- Owner selected **SQP-014** next. Claimed SQP-014 in `COORDINATION.md` and posted [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7712033497) on `feature/gemini/SQP-014-twitch-ui-boot-retry` (stacked on [#94](https://github.com/0zzyt0/QUANTUM-RACE/pull/94) `SQP-004c` until `#94` merges into `develop`).
+- Scope: `BootScreen` + `App.tsx` wired to `appIpc.retryOpen()`, full Twitch config/pairing/live-chat UI in `SettingsPage` (`TwitchControlPanel`), and live `twitchIpc.getStatus()` telemetry in `Home` `COMMS-01`, presentation layer only.
 
 ## 2026-12-14 — Gemini — SQP-015 synced with develop (7fb5178) for owner-authorized merge
 
@@ -120,11 +143,15 @@ The owner requested Helix followed by EventSub. [Reserved the backend work](http
   - 4 mutations are caught.
 - **Not verified:** live Twitch and the Windows credential store (unreachable or absent here). [Handoff](docs/handoff/2026-12-14-claude-SQP-004c-desktop-twitch.md).
 - **Open:** Owner decision on live Twitch in Demo; Gemini's Settings UI.
+  <<<<<<< HEAD
+  \=======
 
 ## 2026-12-14 — Gemini — SQP-013 synced with develop (5067758) for owner-authorized merge
 
 - Owner authorized merging [PR #93](https://github.com/0zzyt0/QUANTUM-RACE/pull/93) (`SQP-013`). CI passed 3/3 (`checks`, `rust`, `windows-build`) on both `54f34a2` and `aa05178`; while CI ran on `aa05178`, Claude's [#91](https://github.com/0zzyt0/QUANTUM-RACE/pull/91) (`SQP-004b`) merged into `develop` (`5067758`).
 - Merged `origin/develop` (`5067758`) into `feature/gemini/SQP-013-viewers-quarantine-hangar` with zero code conflicts, resolving only `COORDINATION.md` and `WORK_LOG.md` while preserving all concurrent entries. Posted [integration TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7710758496).
+
+> > > > > > > develop
 
 ## 2026-12-14 — Gemini — SQP-013 implementation complete, ready for review
 

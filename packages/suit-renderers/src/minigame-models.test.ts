@@ -20,7 +20,7 @@ import {
 
 const NON_REVEAL_PHASES: readonly MinigamePhase[] = ['idle', 'lobby', 'running', 'safety_delay'];
 
-describe('SQP-016 Heads or Tails (Coin) sanitizer & demo', () => {
+describe('SQP-017 Heads or Tails (Coin) sanitizer & demo', () => {
   it('never leaks winningSide or winners prior to reveal/finished', () => {
     for (const phase of NON_REVEAL_PHASES) {
       const s = sanitizeCoinPayload({
@@ -57,7 +57,7 @@ describe('SQP-016 Heads or Tails (Coin) sanitizer & demo', () => {
   });
 });
 
-describe('SQP-016 SC Quiz! sanitizer & demo', () => {
+describe('SQP-017 SC Quiz! sanitizer & demo', () => {
   it('never leaks correctOptionKey, votes or survivor counts before reveal', () => {
     for (const phase of NON_REVEAL_PHASES) {
       const s = sanitizeQuizPayload({
@@ -101,7 +101,7 @@ describe('SQP-016 SC Quiz! sanitizer & demo', () => {
   });
 });
 
-describe('SQP-016 Minería Loca sanitizer & demo', () => {
+describe('SQP-017 Minería Loca sanitizer & demo', () => {
   it('forces all 6 asteroids to hidden and strips roundWinners prior to reveal', () => {
     for (const phase of NON_REVEAL_PHASES) {
       const s = sanitizeMiningPayload({
@@ -140,7 +140,7 @@ describe('SQP-016 Minería Loca sanitizer & demo', () => {
   });
 });
 
-describe('SQP-016 DataHack sanitizer, slot parser & demo', () => {
+describe('SQP-017 DataHack sanitizer, slot parser & demo', () => {
   it('never leaks revealedWord, winnerDisplayName or attempt match before reveal', () => {
     for (const phase of NON_REVEAL_PHASES) {
       const s = sanitizeDataHackPayload({

@@ -1,6 +1,6 @@
-# Handoff — SQP-016 OBS Visual Renderers for Heads or Tails, SC Quiz!, Minería Loca & DataHack (Gemini, 2026-12-14)
+# Handoff — SQP-017 OBS Visual Renderers for Heads or Tails, SC Quiz!, Minería Loca & DataHack (Gemini, 2026-12-15)
 
-- **Branch:** `feature/gemini/SQP-016-minigame-renderers` (independent branch from `develop` `371f430`).
+- **Branch:** `feature/gemini/SQP-016-minigame-renderers` (PR #101, synced with `develop` `fbcd3ad`; task ID renumbered from `SQP-016` to `SQP-017` so Claude's `#99` keeps `SQP-016`).
 - **Owner:** Gemini (Lead Frontend & Visual Systems Developer).
 
 ## Scope delivered (visual & rendering layer only — strict secrecy invariants)
