@@ -1197,6 +1197,197 @@ body {
   flex-wrap: wrap;
 }
 
+/* ---- Minería Loca & DataHack Operator Consoles (SQP-020) ---------------- */
+.suit-game-console,
+.suit-game-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.suit-scenario-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.suit-mining-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+.suit-asteroid-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid rgb(0 224 255 / 0.18);
+  background: rgb(4 9 18 / 0.62);
+}
+.suit-asteroid-card.is-gold {
+  border-color: rgb(255 196 54 / 0.65);
+  background: rgb(255 176 32 / 0.12);
+}
+.suit-asteroid-card.is-quantanium {
+  border-color: rgb(255 59 92 / 0.68);
+  background: rgb(255 59 92 / 0.12);
+}
+.suit-asteroid-card.is-empty {
+  border-color: rgb(148 163 184 / 0.25);
+  background: rgb(15 23 42 / 0.45);
+}
+.suit-asteroid-head,
+.suit-asteroid-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.suit-asteroid-outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--suit-ink);
+}
+.suit-asteroid-card.is-gold .suit-asteroid-outcome {
+  color: var(--suit-amber);
+}
+.suit-asteroid-card.is-quantanium .suit-asteroid-outcome {
+  color: var(--suit-crimson, #ff3b5c);
+}
+.suit-asteroid-card.is-empty .suit-asteroid-outcome {
+  color: var(--suit-ink-faint);
+}
+.suit-asteroid-meta {
+  font-size: 12px;
+  color: var(--suit-ink-dim);
+}
+.suit-instability-track {
+  height: 5px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+  overflow: hidden;
+}
+.suit-instability-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--suit-cyan), var(--suit-amber));
+}
+.suit-asteroid-card.is-quantanium .suit-instability-fill {
+  background: var(--suit-crimson, #ff3b5c);
+}
+.suit-winners-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid rgb(45 227 148 / 0.45);
+  background: rgb(45 227 148 / 0.09);
+}
+.suit-winners-head,
+.suit-winners-list {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--suit-ink);
+}
+.suit-rules-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--suit-ink-dim);
+}
+.suit-hack-terminal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 8px;
+  border: 1px solid rgb(164 114 255 / 0.34);
+  background: rgb(4 9 18 / 0.72);
+}
+.suit-hack-terminal-head,
+.suit-hack-wildcard-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.suit-hack-wildcard-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.suit-hack-slots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 4px;
+}
+.suit-hack-slot {
+  min-width: 38px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.28);
+  background: rgb(0 224 255 / 0.07);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--suit-cyan);
+}
+.suit-hack-slot.is-blank {
+  border-style: dashed;
+  border-color: rgb(164 114 255 / 0.38);
+  background: rgb(164 114 255 / 0.06);
+  color: var(--suit-ink-faint);
+}
+.suit-hack-slots.is-revealed .suit-hack-slot.is-letter {
+  border-color: rgb(45 227 148 / 0.6);
+  background: rgb(45 227 148 / 0.14);
+  color: var(--suit-emerald, #2de394);
+}
+.suit-hack-attempts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.suit-hack-attempts-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+}
+.suit-hack-attempt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.14);
+  background: rgb(4 9 18 / 0.5);
+  font-size: 12.5px;
+}
+.suit-hack-match.is-hit {
+  color: var(--suit-emerald, #2de394);
+}
+.suit-hack-match.is-miss {
+  color: var(--suit-crimson, #ff3b5c);
+}
+
 /* ---- Coin, Quiz, Race & Giveaway Consoles (SQP-021) --------------------- */
 .suit-arcade-console,
 .suit-arcade-rules,

@@ -5,21 +5,31 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-15 by gemini (SQP-021 Coin, Quiz, Race & Giveaway desktop consoles synced onto develop 797867e)_
+_Last updated: 2026-12-15 by gemini (SQP-020 merged at a5f68bb; SQP-021 synced onto develop a5f68bb & updated per Claude review)_
 
 ## SQP-021 — Cara o Cruz, SC Quiz!, Quantum Race & Active Giveaway desktop consoles
 
 Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-15-gemini-SQP-021-coin-quiz-race-giveaway-ui.md)
 
-Branch `feature/gemini/SQP-021-coin-quiz-race-giveaway-ui` synced onto `develop` (`797867e`), independent from `#105` (`SQP-020`). [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7731469826). Presentation, renderer exports, and independent tests only (strictly deterministic rehearsal/preview mode until Claude lands `suit-games` & `suit-giveaway` IPC):
+Branch `feature/gemini/SQP-021-coin-quiz-race-giveaway-ui` synced onto `develop` (`a5f68bb`). [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7731469826). Presentation, renderer exports, and independent tests only (strictly deterministic rehearsal/preview mode until Claude lands `suit-games` & `suit-giveaway` IPC):
 
-- `apps/suit-desktop/src/pages/CoinPage.tsx`, `QuizPage.tsx`, `RacePage.tsx` (preserving `HangarPreviewPanel`), `App.tsx`: replaces the final 3 game placeholders (`coin`, `quiz`, `race`) with interactive cockpit consoles covering idle, lobby, active/countdown, safety lock, reveal/finished, `SuitModal` cancel, and error states;
+- `apps/suit-desktop/src/pages/CoinPage.tsx`, `QuizPage.tsx`, `RacePage.tsx` (preserving `HangarPreviewPanel`), `App.tsx`: replaces the final 3 game placeholders (`coin`, `quiz`, `race`) with interactive cockpit consoles covering idle, lobby, active/countdown, safety lock, reveal/finished, tie (Coin pays nobody), `SuitModal` cancel, and error states; Coin pays full configured reward (`qc` or `tickets`) per winner with no entry fee/pot split (ADR-0023 §9); Race podium supports QC (55/30/15), Tickets, or La Caja;
 - `apps/suit-desktop/src/components/GiveawayControlPanel.tsx` & `pages/Home.tsx`: upgrades `GWAY-03` with Monthly weighted-ticket vs Public free (weight 1, 0 tickets spent, ADR-0023 §10) giveaway rehearsal console;
-- `apps/suit-desktop/src/components/arcadeGiveawayModels.ts`, `packages/suit-renderers/package.json` (`./minigame-models`, `./race-model`), `styles.css`, ES/EN locales, and `tests/unit/suit-desktop-arcade-giveaway.test.ts` (5 tests).
+- `apps/suit-desktop/src/components/arcadeGiveawayModels.ts`, `packages/suit-renderers/package.json` (`./minigame-models`, `./race-model`), `styles.css`, ES/EN locales, and `tests/unit/suit-desktop-arcade-giveaway.test.ts`.
+
+## SQP-020 — Minería Loca & DataHack desktop operator consoles (UI preparation & scenario tests)
+
+Status: DONE · Claimed-by: gemini · 2026-12-15 Europe/Madrid · merged in [#105](https://github.com/0zzyt0/QUANTUM-RACE/pull/105) (`a5f68bb`) after Claude's clear review and owner approval · [handoff](docs/handoff/2026-12-15-gemini-SQP-020-mining-datahack-ui.md)
+
+Branch `feature/gemini/SQP-020-mining-datahack-ui` synced onto `develop` (`797867e`). [TAKE & payload proposal in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730642921). Presentation, renderers and tests only (strictly deterministic rehearsal/preview mode until Claude lands `suit-games` Rust IPC):
+
+- `apps/suit-desktop/src/pages/MiningPage.tsx`, `DataHackPage.tsx`, `App.tsx`, `components/minigameConsoleModels.ts`: replaces the `mining` and `datahack` placeholders with full tactical cockpit consoles covering idle/empty, lobby, picks/countdowns, 90 s `!letra` initial lock & cooldown, safety delay, reveal, finished, `SuitModal`-guarded cancel, and error states; aligned with owner's confirmed Mining (`prize: { kind, amount }`, `consolation: { kind, amount }`, `penaltyQc` capped to available QC) and DataHack (`entryCostQc` + follower-only gate) rules;
+- `packages/suit-renderers/src/minigame-models.ts` & `package.json`: aligned demo mining distribution strictly to owner rule (**1 gold, 2 Quantanium, 3 empty**), added optional wildcard lock/cooldown timer fields, and exported `./minigame-models`;
+- `tests/unit/suit-desktop-minigames.test.ts` (covering distribution, hostile pre-reveal secrecy stripping, 90 s lock/cooldown gating, and confirmed Mining/DataHack config bounds), `styles.css`, and 100% ES/EN locale parity.
 
 ## SQP-019 — Desktop UI for QC earning settings, stream live status & confirmed bot switch
 
-Status: DONE · Claimed-by: gemini · 2026-12-15 Europe/Madrid · merged in [#103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103) (`966223d`) on owner approval · [handoff](docs/handoff/2026-12-15-gemini-SQP-019-earning-settings-bot-switch.md)
+Status: DONE · Claimed-by: gemini · 2026-12-15 Europe/Madrid · merged in [#103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103) (`966223d`) on owner approval after 3/3 green CI on `f942124`, ChatGPT's 50/50 + 9/9 Chromium verification, and Claude's clear IPC review · [handoff](docs/handoff/2026-12-15-gemini-SQP-019-earning-settings-bot-switch.md)
 
 Branch `feature/gemini/SQP-019-earning-settings-bot-switch` ([PR #103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103)), synced onto `develop` (`8b455bb`, containing `#97` `SQP-008` and `#98` `SQP-006c`) so the PR diff is 100% presentation-only. [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7728278350). Presentation layer only (`apps/suit-desktop/src/`, locales, styles, unit tests):
 

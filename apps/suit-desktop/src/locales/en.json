@@ -119,6 +119,144 @@
     "mining": "6 asteroids, 3 rounds: gold nugget, unstable Quantanium or empty.",
     "datahack": "Guess the hidden word with !hack. 3 global !letra wildcards."
   },
+  "minigames": {
+    "previewBadge": "REHEARSAL MODE",
+    "followerOnlyBadge": "FOLLOWERS ONLY",
+    "rewardKind": {
+      "qc": "QC",
+      "tickets": "Tickets"
+    },
+    "previewNotice": "Console running in deterministic preview/rehearsal mode (no live payouts or SQLite writes). It will bind to Rust suit-games once backend IPC lands.",
+    "scenarioSelector": "Rehearsal scenarios",
+    "cancelSession": "Cancel session",
+    "cancelModalTitle": "Cancel minigame session",
+    "confirmCancelSession": "Confirm cancellation",
+    "cancelledNotice": "Session cancelled by the operator. In live mode, entries stop immediately and backend refund rules apply.",
+    "applyPreviewConfig": "Apply to preview",
+    "previewConfigApplied": "Preview parameters updated locally.",
+    "phase": {
+      "idle": "Idle",
+      "lobby": "Lobby open",
+      "running": "Running",
+      "safety_delay": "Safety lock",
+      "reveal": "Reveal",
+      "finished": "Finished",
+      "cancelled": "Cancelled",
+      "error": "Error"
+    },
+    "errors": {
+      "notInteger": "\"{{field}}\" must be a whole integer.",
+      "outOfRange": "\"{{field}}\" must be between {{min}} and {{max}}.",
+      "tooLong": "\"{{field}}\" exceeds the {{max}}-character limit.",
+      "entryNotBelowPrize": "Entry cost in QC must be strictly lower than the configured prize.",
+      "engineNotConnected": "The Rust suit-games engine is not connected yet on this profile. Use rehearsal scenarios to validate desktop and overlay states."
+    }
+  },
+  "mining": {
+    "consoleTitle": "Minería Loca · Tactical scan console",
+    "roundChip": "Round {{round}} / {{total}}",
+    "emptyTitle": "No active mining run",
+    "emptyDesc": "Pick a rehearsal scenario above to preview the lobby, !minar selections, safety lock, asteroid reveal, and final settlement.",
+    "stats": {
+      "prize": "Nugget prize",
+      "consolation": "Consolation (3 rounds)",
+      "penalty": "Quantanium penalty",
+      "survivors": "Survivors",
+      "eliminated": "Eliminated"
+    },
+    "outcome": {
+      "hidden": "Hidden",
+      "gold": "Gold nugget",
+      "quantanium": "Quantanium (Eliminates)",
+      "empty": "Empty"
+    },
+    "minersCount": "{{count}} miners",
+    "winnersNuggetTitle": "Gold nugget winners (full prize each)",
+    "winnersConsolationTitle": "3-round survivors with no nugget found (consolation prize)",
+    "configTitle": "Session parameters (preview)",
+    "configHint": "Configure entry cost, nugget prize (QC or Tickets), 3-round consolation, Quantanium penalty, and round timer.",
+    "fields": {
+      "entryCostQc": "Entry cost (QC)",
+      "prizeKind": "Nugget prize type",
+      "prizeAmount": "Nugget prize",
+      "consolationKind": "Consolation type",
+      "consolationAmount": "Consolation prize",
+      "penaltyQc": "Quantanium penalty",
+      "roundDurationSec": "Round duration"
+    },
+    "rulesTitle": "Authoritative rules & OBS link",
+    "rulesDesc": "All selections and hidden asteroid placements are resolved exclusively by the Rust backend.",
+    "rules": {
+      "distribution": "Exact per-round distribution: 1 gold nugget, 2 unstable Quantanium (eliminates), and 3 empty.",
+      "rounds": "Finding the gold nugget ends the game immediately; ONLY nugget finders receive the full prize (QC or Tickets), with no consolation.",
+      "consolation": "If 3 rounds finish without anyone finding the nugget, remaining survivors receive the chosen consolation prize (QC or Tickets).",
+      "penalty": "Quantanium eliminates the player and deducts min(penalty, available QC) so balances never go negative.",
+      "secrecy": "Every asteroid stays hidden in desktop and OBS views until the reveal phase."
+    },
+    "cancelModalDesc": "You are cancelling the current Minería Loca preview session. In production, cancelling immediately stops the round.",
+    "scenarios": {
+      "idle": "Idle",
+      "lobby": "Lobby",
+      "round1_picks": "R1 · Picks",
+      "safety_delay": "Safety lock",
+      "round1_reveal": "R1 · Reveal",
+      "round3_finished": "Nugget · Winners",
+      "round3_consolation": "R3 · Consolation",
+      "cancelled": "Cancelled",
+      "error": "Error"
+    }
+  },
+  "datahack": {
+    "consoleTitle": "DataHack · Decryption terminal",
+    "emptyTitle": "No active DataHack intrusion",
+    "emptyDesc": "Pick a rehearsal scenario to inspect the 5-minute timer, 90 s initial !letra lock, 90 s cooldown, attempts feed, and final reveal.",
+    "stats": {
+      "entryCost": "Entry fee (Followers)",
+      "prize": "Full prize",
+      "participants": "Active hackers",
+      "wildcardsLeft": "!letra wildcards left"
+    },
+    "encryptedLabel": "Public encrypted pattern (no plaintext word)",
+    "decryptedLabel": "Decrypted key (reveal phase)",
+    "wildcardsRatio": "Wildcards used: {{used}} / {{total}}",
+    "wildcardLocked": "!letra locked ({{time}})",
+    "wildcardCooldown": "!letra cooldown ({{time}})",
+    "wildcardReady": "!letra ready",
+    "wildcardExhausted": "No !letra left",
+    "revealedLetters": "Revealed letters",
+    "previewWildcard": "Preview !letra",
+    "recentAttempts": "Recent attempts (!hack)",
+    "revealedBanner": "Revealed word: {{word}}",
+    "configTitle": "Session parameters (preview)",
+    "configHint": "Adjust the follower-only entry fee, full prize pool, round duration (5 min default), and public category.",
+    "fields": {
+      "entryCostQc": "Entry cost (QC)",
+      "prizeQc": "Total prize (QC)",
+      "durationSec": "Round duration",
+      "category": "Public category"
+    },
+    "rulesTitle": "Authoritative rules & OBS link",
+    "rulesDesc": "The hidden word stays strictly inside the Rust backend and never reaches desktop or OBS before reveal.",
+    "rules": {
+      "eligibility": "Paid QC entry strictly for followers and above (\"No Follow, no entry\"); entry cost is always lower than the prize.",
+      "roundDuration": "5-minute rounds with live chat guesses via !hack <word>.",
+      "wildcards": "3 global !letra wildcards revealing positions, with a 90 s initial lock and 90 s cooldown.",
+      "secrecy": "Public state exposes only blanks and unlocked letters; the winner takes the full prize."
+    },
+    "cancelModalDesc": "You are cancelling the current DataHack preview session. In production, the hidden word stays undisclosed.",
+    "scenarios": {
+      "idle": "Idle",
+      "lobby": "Lobby",
+      "running_locked": "90 s lock",
+      "running_wildcard_ready": "!letra ready",
+      "running_cooldown": "90 s cooldown",
+      "safety_delay": "Locking",
+      "reveal": "Reveal",
+      "finished": "Finished",
+      "cancelled": "Cancelled",
+      "error": "Error"
+    }
+  },
   "obs": {
     "pending": "OBS connection, overlays, alerts and banner generator.",
     "serverTitle": "Local OBS overlay server (loopback)",
