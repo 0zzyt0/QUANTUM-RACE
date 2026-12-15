@@ -657,6 +657,46 @@ body,
   border-color: rgb(255 59 92 / 0.72);
   box-shadow: 0 0 32px rgb(255 59 92 / 0.25);
 }
+.ov-coin-medallion.is-tie {
+  border-color: rgb(255 176 32 / 0.78);
+  box-shadow: 0 0 30px rgb(255 176 32 / 0.24);
+}
+.ov-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid rgb(0 224 255 / 0.35);
+  background: rgb(0 224 255 / 0.08);
+  color: var(--ov-ink);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+}
+.ov-meta-chip.is-danger {
+  border-color: rgb(255 59 92 / 0.55);
+  background: rgb(255 59 92 / 0.14);
+  color: var(--ov-crimson);
+}
+.ov-meta-chip.is-warn {
+  border-color: rgb(255 176 32 / 0.55);
+  background: rgb(255 176 32 / 0.14);
+  color: var(--ov-amber);
+}
+.ov-meta-chip.is-ready {
+  border-color: rgb(0 229 160 / 0.55);
+  background: rgb(0 229 160 / 0.14);
+  color: var(--ov-emerald);
+}
+.ov-winner-chip.is-consolation {
+  border-color: rgb(0 224 255 / 0.45);
+  background: rgb(0 224 255 / 0.12);
+}
+.ov-giveaway-sponsor {
+  height: 22px;
+  max-width: 96px;
+  object-fit: contain;
+  border-radius: 3px;
+}
 .ov-coin-svg {
   width: 112px;
   height: 112px;

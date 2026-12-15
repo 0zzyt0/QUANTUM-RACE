@@ -4,11 +4,13 @@ import {
   DATAHACK_DEMO_CYCLE_MS,
   MINING_DEMO_CYCLE_MS,
   QUIZ_DEMO_CYCLE_MS,
+  computeCoinCountSplit,
   computeCoinPotSplit,
   createCoinDemoSnapshot,
   createDataHackDemoSnapshot,
   createMiningDemoSnapshot,
   createQuizDemoSnapshot,
+  formatRewardValue,
   formatTimerSeconds,
   parseMaskedSlots,
   sanitizeCoinPayload,
@@ -54,6 +56,41 @@ describe('SQP-017 Heads or Tails (Coin) sanitizer & demo', () => {
     expect(createCoinDemoSnapshot(2500, 42)).toEqual(
       createCoinDemoSnapshot(2500 + COIN_DEMO_CYCLE_MS, 42),
     );
+  });
+
+  it('enforces ADR-0023 §9 tie pays nobody, strips pre-reveal outcome, and formats QC/Tickets rewards', () => {
+    const preRevealTie = sanitizeCoinPayload({
+      phase: 'safety_delay',
+      ueeCount: 5,
+      vanduulCount: 5,
+      rewardKind: 'tickets',
+      rewardAmount: 2,
+      outcome: 'tie',
+      winners: [
+        { displayName: 'ShouldNotAppear', payoutQc: 0, payoutAmount: 2, payoutKind: 'tickets' },
+      ],
+    });
+    expect(preRevealTie.outcome).toBeNull();
+    expect(preRevealTie.winningSide).toBeNull();
+    expect(preRevealTie.winners).toEqual([]);
+
+    const revealedTie = sanitizeCoinPayload({
+      phase: 'reveal',
+      ueeCount: 5,
+      vanduulCount: 5,
+      rewardKind: 'tickets',
+      rewardAmount: 2,
+      outcome: 'tie',
+      winners: [{ displayName: 'MustBeStrippedOnTie', payoutQc: 300 }],
+    });
+    expect(revealedTie.outcome).toBe('tie');
+    expect(revealedTie.winningSide).toBeNull();
+    expect(revealedTie.winners).toEqual([]);
+
+    expect(computeCoinCountSplit(9, 3)).toEqual({ ueePct: 75, vanduulPct: 25 });
+    expect(formatRewardValue(1, 'tickets', 'es')).toBe('1 Ticket');
+    expect(formatRewardValue(2, 'tickets', 'en')).toBe('2 Tickets');
+    expect(formatRewardValue(300, 'qc', 'en')).toBe('300 QC');
   });
 });
 
@@ -137,6 +174,25 @@ describe('SQP-017 Minería Loca sanitizer & demo', () => {
     expect(createMiningDemoSnapshot(4000, 12)).toEqual(
       createMiningDemoSnapshot(4000 + MINING_DEMO_CYCLE_MS, 12),
     );
+
+    const demoReveal = createMiningDemoSnapshot(14_000, 12);
+    expect(demoReveal.asteroids.filter((a) => a.content === 'gold')).toHaveLength(1);
+    expect(demoReveal.asteroids.filter((a) => a.content === 'quantanium')).toHaveLength(2);
+    expect(demoReveal.asteroids.filter((a) => a.content === 'empty')).toHaveLength(3);
+    expect(demoReveal.prizeKind).toBe('tickets');
+    expect(demoReveal.survivorCount).toBe(12);
+
+    const preRevealMining = sanitizeMiningPayload({
+      phase: 'running',
+      round: 1,
+      totalRounds: 3,
+      participantCount: 10,
+      survivorCount: 8,
+      eliminatedCount: 2,
+      asteroids: [],
+    });
+    expect(preRevealMining.survivorCount).toBeUndefined();
+    expect(preRevealMining.eliminatedCount).toBeUndefined();
   });
 });
 
@@ -185,5 +241,20 @@ describe('SQP-017 DataHack sanitizer, slot parser & demo', () => {
     expect(createDataHackDemoSnapshot(5000, 7)).toEqual(
       createDataHackDemoSnapshot(5000 + DATAHACK_DEMO_CYCLE_MS, 7),
     );
+
+    const hackGated = sanitizeDataHackPayload({
+      phase: 'running',
+      participantCount: 12,
+      entryCostQc: 50,
+      followerOnly: true,
+      maskedPattern: '_ U _ _',
+      wildcardsUsed: 0,
+      wildcardLockRemainingMs: 90_000,
+      wildcardCooldownRemainingMs: -500,
+    });
+    expect(hackGated.entryCostQc).toBe(50);
+    expect(hackGated.followerOnly).toBe(true);
+    expect(hackGated.wildcardLockRemainingMs).toBe(90_000);
+    expect(hackGated.wildcardCooldownRemainingMs).toBeNull();
   });
 });

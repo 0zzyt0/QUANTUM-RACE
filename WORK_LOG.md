@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — Gemini — SQP-025 OBS overlay ADR-0023 §9–§10 rules parity & 5 Quantum Race visual tracks
+
+- Claimed and implemented **SQP-025** ([TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7740609000)) on `feature/gemini/SQP-025-overlay-rules-tracks-parity` off `develop` (`7b1dcaa`), strictly disjoint from `#109`, `#110`, and `#111`:
+  - `packages/suit-renderers/src/minigame-models.ts` & `race-model.ts`: added shared `RewardKind` / `formatRewardValue`, Coin `outcome: 'uee' | 'vanduul' | 'tie'` (tie pays nobody, full reward per winner), Mining QC/Tickets/consolation/penalty/survivor fields, DataHack `entryCostQc`/`followerOnly`/90 s `!letra` timer sanitization, 5 Quantum Race visual track themes (`stanton`, `pyro`, `nyx`, `terra`, `crusader`) × 4 sizes (`small|medium|large|xl`), and QC (55/30/15) / Tickets / La Caja podium models (strictly stripped prior to reveal/finished).
+  - `apps/suit-overlay/src/views/` & `pixi/QuantumRaceStage.tsx`: extracted pure bilingual presentation builders (`viewHelpers.ts`) and upgraded `CoinOverlay`, `MiningOverlay` (`!1 … !6`), `DataHackOverlay`, `RaceOverlay`, `QuantumRaceStage` (5 PixiJS track palettes), `GiveawayOverlay` (Public free weight-1 non-refunded cancel + loopback-allowlisted `sponsorLogoUrl`), and `styles.css`.
+- Local gates PASS: `prettier --check`, `eslint` (0 errors/warnings), `tsc --noEmit` (root + `suit-renderers` + `suit-overlay` + `suit-desktop`), Vitest SUIT suites (`13/13` files · `78/78` tests), and `vite build` (`suit-overlay` → `suit-desktop`). Left `apps/suit-desktop/`, `crates/`, `Cargo.*`, `docs/adr/`, `main`, and v1.0.1 untouched.
+- Recorded [handoff](docs/handoff/2026-12-15-gemini-SQP-025-overlay-rules-tracks-parity.md) and moved SQP-025 to `REVIEW_REQUIRED`.
+
 ## 2026-12-15 — Gemini — PR #107 (SQP-021) Coin payout fix, Race podium options & sync onto develop (9a6db4c)
 
 - Addressed [Claude's review on PR #107](https://github.com/0zzyt0/QUANTUM-RACE/pull/107) and synced `feature/gemini/SQP-021-coin-quiz-race-giveaway-ui` onto `develop` (`9a6db4c`, after `#105` & `#108` merged):

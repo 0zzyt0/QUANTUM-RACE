@@ -5,11 +5,21 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-15 by gemini (SQP-022 merged at 9a6db4c; SQP-021 synced onto develop 9a6db4c & updated per Claude review)_
+_Last updated: 2026-12-15 by gemini (SQP-025 OBS overlay ADR-0023 §9–§10 parity & 5 Quantum Race tracks ready for review)_
+
+## SQP-025 — OBS overlay ADR-0023 §9–§10 rules parity & 5 Quantum Race visual track environments
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-15-gemini-SQP-025-overlay-rules-tracks-parity.md)
+
+Branch `feature/gemini/SQP-025-overlay-rules-tracks-parity` off `develop` (`7b1dcaa`), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7740609000). Presentation & rendering layer only (`packages/suit-renderers/src/`, `apps/suit-overlay/src/`, `tests/unit/suit-overlay.test.ts`):
+
+- `packages/suit-renderers/src/minigame-models.ts` & `apps/suit-overlay/src/views/`: aligns `CoinOverlay` (no entry fee/pot split, full QC/Tickets reward per winner, tie pays nobody), `MiningOverlay` (`!1 … !6`, QC/Tickets prize + survivor consolation + Quantanium QC penalty), `DataHackOverlay` (paid `entryCostQc`, followers-only badge, 90 s `!letra` lock/cooldown timers), and `GiveawayOverlay` (Public free weight-1 non-refunded cancel vs Monthly tickets + loopback-allowlisted `sponsorLogoUrl`) with ADR-0023 §9–§10;
+- `packages/suit-renderers/src/race-model.ts`, `apps/suit-overlay/src/pixi/QuantumRaceStage.tsx` & `RaceOverlay.tsx`: adds all 5 Quantum Race visual track environments (`stanton`, `pyro`, `nyx`, `terra`, `crusader`) × 4 sizes (`small|medium|large|xl`) in PixiJS v8 and QC (55/30/15) / Tickets / La Caja podium support;
+- `apps/suit-overlay/src/views/viewHelpers.ts`, `styles.css`, `packages/suit-renderers/src/*.test.ts`, and `tests/unit/suit-overlay.test.ts` (78/78 SUIT tests PASS).
 
 ## SQP-021 — Cara o Cruz, SC Quiz!, Quantum Race & Active Giveaway desktop consoles
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-15-gemini-SQP-021-coin-quiz-race-giveaway-ui.md)
+Status: DONE · Claimed-by: gemini · 2026-12-15 Europe/Madrid · merged in [#107](https://github.com/0zzyt0/QUANTUM-RACE/pull/107) (`7b1dcaa`) after Claude's clear review and owner approval · [handoff](docs/handoff/2026-12-15-gemini-SQP-021-coin-quiz-race-giveaway-ui.md)
 
 Branch `feature/gemini/SQP-021-coin-quiz-race-giveaway-ui` synced onto `develop` (`9a6db4c`). [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7731469826). Presentation, renderer exports, and independent tests only (strictly deterministic rehearsal/preview mode until Claude lands `suit-games` & `suit-giveaway` IPC):
 

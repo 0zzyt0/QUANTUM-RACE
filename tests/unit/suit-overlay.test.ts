@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import {
+  sanitizeCoinPayload,
+  sanitizeDataHackPayload,
+  sanitizeMiningPayload,
+} from '../../packages/suit-renderers/src/minigame-models';
+import { sanitizeRacePayload } from '../../packages/suit-renderers/src/race-model';
 import { FpsWatchdog } from '../../apps/suit-overlay/src/fps-watchdog';
 import { readOverlayParams } from '../../apps/suit-overlay/src/params';
 import {
@@ -10,6 +16,14 @@ import {
   parseOverlayEnvelope,
   sanitizeGiveawayPayload,
 } from '../../apps/suit-overlay/src/protocol';
+import {
+  buildCoinPresentation,
+  buildDataHackPresentation,
+  buildGiveawayPresentation,
+  buildMiningPresentation,
+  formatRacePodiumPrize,
+  formatRaceTrackBadge,
+} from '../../apps/suit-overlay/src/views/viewHelpers';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 
@@ -164,5 +178,210 @@ describe('SQP-012 PixiJS CSP safety & v1 isolation', () => {
     expect(pkg.dependencies?.['@quantum-race/suit-renderers']).toBe('workspace:*');
     expect(pkg.dependencies?.['@quantum-race/ui']).toBeUndefined();
     expect(pkg.dependencies?.['@quantum-race/race-renderer']).toBeUndefined();
+  });
+});
+
+describe('SQP-025 OBS overlays ADR-0023 §9–§10 parity & 5 Quantum Race tracks', () => {
+  it('formats Coin presentation for tie (pays nobody) and full reward per winner without pot split', () => {
+    const tie = buildCoinPresentation(
+      sanitizeCoinPayload({
+        phase: 'reveal',
+        ueeCount: 6,
+        vanduulCount: 6,
+        rewardKind: 'tickets',
+        rewardAmount: 2,
+        outcome: 'tie',
+        winners: [{ displayName: 'MustNotRender', payoutQc: 500 }],
+      }),
+      'es',
+    );
+    expect(tie.isTie).toBe(true);
+    expect(tie.medallionLabel).toBe('EMPATE · NADIE COBRA');
+    expect(tie.rewardBadge).toBe('2 Tickets / ganador');
+    expect(tie.split).toEqual({ ueePct: 50, vanduulPct: 50 });
+    expect(tie.winners).toEqual([]);
+
+    const win = buildCoinPresentation(
+      sanitizeCoinPayload({
+        phase: 'reveal',
+        ueeCount: 8,
+        vanduulCount: 4,
+        rewardKind: 'tickets',
+        rewardAmount: 2,
+        outcome: 'uee',
+        winners: [
+          { displayName: 'Cometa_Ace', payoutQc: 0, payoutAmount: 2, payoutKind: 'tickets' },
+        ],
+      }),
+      'en',
+    );
+    expect(win.isTie).toBe(false);
+    expect(win.medallionLabel).toBe('UEE · HEADS');
+    expect(win.split).toEqual({ ueePct: 67, vanduulPct: 33 });
+    expect(win.winners).toEqual([{ displayName: 'Cometa_Ace', payoutText: '2 Tickets' }]);
+  });
+
+  it('formats Mining presentation with !1…!6 commands, Quantanium penalty, and Tickets/consolation winners', () => {
+    const running = buildMiningPresentation(
+      sanitizeMiningPayload({
+        phase: 'running',
+        round: 1,
+        totalRounds: 3,
+        participantCount: 14,
+        prizeKind: 'tickets',
+        prizeLabel: '2 Tickets',
+        consolationLabel: '200 QC',
+        penaltyQc: 150,
+        asteroids: [{ slot: 1, minersCount: 4, instabilityPct: 50, content: 'gold' }],
+        roundWinners: [
+          { displayName: 'LeakyMiner', rewardQc: 0, rewardAmount: 2, rewardKind: 'tickets' },
+        ],
+      }),
+      'es',
+    );
+    expect(running.commandHint).toContain('!1 … !6');
+    expect(running.commandHint).not.toContain('!picar');
+    expect(running.penaltyBadge).toBe('-150 QC');
+    expect(running.consolationText).toBe('Consolación: 200 QC');
+    expect(running.winners).toEqual([]);
+
+    const reveal = buildMiningPresentation(
+      sanitizeMiningPayload({
+        phase: 'reveal',
+        round: 3,
+        totalRounds: 3,
+        participantCount: 14,
+        prizeKind: 'tickets',
+        asteroids: [],
+        roundWinners: [
+          { displayName: 'Ace', rewardQc: 0, rewardAmount: 2, rewardKind: 'tickets' },
+          {
+            displayName: 'Survivor',
+            rewardQc: 200,
+            rewardAmount: 200,
+            rewardKind: 'qc',
+            isConsolation: true,
+          },
+        ],
+      }),
+      'es',
+    );
+    expect(reveal.winners[0]).toMatchObject({
+      displayName: 'Ace',
+      rewardText: '2 Tickets',
+      isConsolation: false,
+    });
+    expect(reveal.winners[1]).toMatchObject({
+      displayName: 'Survivor',
+      rewardText: '200 QC',
+      isConsolation: true,
+      suffix: ' · CONSOLACIÓN',
+    });
+  });
+
+  it('formats DataHack presentation with entry cost, followers-only badge, and 90 s !letra timers', () => {
+    const locked = buildDataHackPresentation(
+      sanitizeDataHackPayload({
+        phase: 'running',
+        participantCount: 11,
+        entryCostQc: 50,
+        followerOnly: true,
+        maskedPattern: '_ U _ _ T U M',
+        wildcardsUsed: 0,
+        wildcardLockRemainingMs: 90_000,
+      }),
+      'es',
+    );
+    expect(locked.entryCostBadge).toBe('Entrada: 50 QC');
+    expect(locked.followerBadge).toBe('SOLO SEGUIDORES');
+    expect(locked.wildcardStatus).toEqual({ tone: 'warn', label: 'BLOQUEO 01:30' });
+
+    const ready = buildDataHackPresentation(
+      sanitizeDataHackPayload({
+        phase: 'running',
+        participantCount: 11,
+        entryCostQc: 50,
+        maskedPattern: '_ U _ _ T U M',
+        wildcardsUsed: 1,
+      }),
+      'en',
+    );
+    expect(ready.wildcardStatus).toEqual({ tone: 'ready', label: 'READY' });
+  });
+
+  it('formats Race track theme badges and QC / Tickets / La Caja podium prizes', () => {
+    const finished = sanitizeRacePayload({
+      phase: 'finished',
+      trackId: 'pyro',
+      trackSize: 'xl',
+      trackLength: 1600,
+      elapsedMs: 24_000,
+      prizeKind: 'caja',
+      pilots: [],
+      podium: [
+        { rank: 1, pilotId: 'p1', displayName: 'Valkiria_01', shipId: 'cometa', prizeKind: 'caja' },
+        {
+          rank: 2,
+          pilotId: 'p2',
+          displayName: 'Orion_K',
+          shipId: 'espectro',
+          prizeKind: 'tickets',
+          prizeAmount: 2,
+        },
+        {
+          rank: 3,
+          pilotId: 'p3',
+          displayName: 'Draco_Zero',
+          shipId: 'halcon',
+          prizeKind: 'qc',
+          prizeQc: 375,
+        },
+      ],
+    });
+    expect(formatRaceTrackBadge(finished, 'es')).toBe('PYR-02 · Nebulosa de Pyro · XL');
+    expect(formatRacePodiumPrize(finished.podium[0]!, finished.prizeKind, 'es')).toBe('LA CAJA');
+    expect(formatRacePodiumPrize(finished.podium[0]!, finished.prizeKind, 'en')).toBe('THE BOX');
+    expect(formatRacePodiumPrize(finished.podium[1]!, finished.prizeKind, 'es')).toBe('+2 Tickets');
+    expect(formatRacePodiumPrize(finished.podium[2]!, finished.prizeKind, 'es')).toBe('+375 QC');
+  });
+
+  it('formats Giveaway presentation for public free non-refunded cancel, allowlisted sponsor logo, and secrecy', () => {
+    const publicCancel = buildGiveawayPresentation(
+      {
+        name: 'Sorteo Comunitario',
+        state: 'cancelled',
+        isPublic: true,
+        prizeLabel: 'Nave Starter',
+        sponsorLogoUrl: '/media/0123456789abcdef0123456789abcdef.png',
+        participantCount: 30,
+        totalWeight: 30,
+        winnerDisplayName: 'MustNotLeak',
+      },
+      'es',
+    );
+    expect(publicCancel.eyebrow).toBe('SORTEO PÚBLICO · GRATIS (PESO 1)');
+    expect(publicCancel.stateLabel).toBe('CANCELADO');
+    expect(publicCancel.freeWeightBadge).toBe('Peso 1 · 0 Tickets');
+    expect(publicCancel.safeSponsorLogoUrl).toBe('/media/0123456789abcdef0123456789abcdef.png');
+    expect(publicCancel.safe.winnerDisplayName).toBeNull();
+
+    const unsafeMonthly = buildGiveawayPresentation(
+      {
+        name: 'Monthly Draw',
+        state: 'cancelled',
+        isPublic: false,
+        prizeLabel: 'Ship',
+        sponsorLogoUrl: 'https://evil.example/logo.png',
+        participantCount: 12,
+        totalWeight: 40,
+        winnerDisplayName: 'LeakyWinner',
+      },
+      'en',
+    );
+    expect(unsafeMonthly.eyebrow).toBe('MONTHLY GIVEAWAY · SUIT');
+    expect(unsafeMonthly.stateLabel).toBe('CANCELLED · REFUNDED');
+    expect(unsafeMonthly.freeWeightBadge).toBeNull();
+    expect(unsafeMonthly.safeSponsorLogoUrl).toBeNull();
+    expect(unsafeMonthly.safe.winnerDisplayName).toBeNull();
   });
 });
