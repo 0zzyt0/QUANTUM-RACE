@@ -40,40 +40,54 @@ fn storage_error(what: &str) -> Error {
     Error::internal(format!("overlay key file {what} failed"))
 }
 
-/// `Ok(None)` when there is no file yet or it is unusable (the keys are
-/// then regenerated, as v1 does: the OBS sources need the new URLs).
-fn load_file(path: &Path) -> Option<OverlayFile> {
-    let meta = std::fs::metadata(path).ok()?;
-    if !meta.is_file() || meta.len() > MAX_FILE_BYTES {
-        tracing::warn!("overlay key file unusable; new keys will be generated");
-        return None;
+/// `Ok(None)` when there is no file yet or its content is damaged (the keys
+/// are then regenerated, as v1 does: the OBS sources need the new URLs).
+/// A read failure is an error, not a reason to replace working keys.
+fn load_file(path: &Path) -> Result<Option<OverlayFile>> {
+    let meta = match std::fs::metadata(path) {
+        Ok(m) => m,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err(storage_error("read")),
+    };
+    if !meta.is_file() {
+        return Err(storage_error("read"));
     }
-    let bytes = std::fs::read(path).ok()?;
+    if meta.len() > MAX_FILE_BYTES {
+        tracing::warn!("overlay key file damaged; new keys will be generated");
+        return Ok(None);
+    }
+    let bytes = std::fs::read(path).map_err(|_| storage_error("read"))?;
     match serde_json::from_slice::<OverlayFile>(&bytes) {
-        Ok(f) if f.keys.validate().is_ok() && f.port != 0 => Some(f),
+        Ok(f) if f.keys.validate().is_ok() && f.port != 0 => Ok(Some(f)),
         _ => {
             tracing::warn!("overlay key file damaged; new keys will be generated");
-            None
+            Ok(None)
         }
     }
 }
 
-/// Temporary file then rename, owner-only on Unix. On Windows the data
-/// folder is already per user.
+/// A fresh temporary file of our own (`create_new`, owner-only on Unix),
+/// written, synced and closed, then renamed over the key file. Only the file
+/// this call created is ever removed. On Windows the data folder is already
+/// per user.
 fn save_file(path: &Path, file: &OverlayFile) -> Result<()> {
+    use std::io::Write;
     let dir = path.parent().ok_or_else(|| storage_error("write"))?;
     std::fs::create_dir_all(dir).map_err(|_| storage_error("write"))?;
-    let tmp = path.with_extension("json.tmp");
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| storage_error("write"))?;
+    let tmp = dir.join(format!(".{name}.{}.tmp", uuid::Uuid::new_v4().simple()));
     let bytes = serde_json::to_vec_pretty(file).map_err(|_| storage_error("write"))?;
     let mut options = std::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
+    options.write(true).create_new(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    let written = options.open(&tmp).and_then(|mut f| {
-        use std::io::Write;
-        f.write_all(&bytes)?;
-        f.sync_all()
-    });
+    // Nothing was created if this fails: there is nothing to clean up.
+    let mut handle = options.open(&tmp).map_err(|_| storage_error("write"))?;
+    let written = handle.write_all(&bytes).and_then(|()| handle.sync_all());
+    drop(handle);
     if written.is_err() {
         let _ = std::fs::remove_file(&tmp);
         return Err(storage_error("write"));
@@ -85,7 +99,7 @@ fn save_file(path: &Path, file: &OverlayFile) -> Result<()> {
 }
 
 fn load_or_create(path: &Path) -> Result<OverlayFile> {
-    if let Some(f) = load_file(path) {
+    if let Some(f) = load_file(path)? {
         return Ok(f);
     }
     let file = OverlayFile {
@@ -96,11 +110,24 @@ fn load_or_create(path: &Path) -> Result<OverlayFile> {
     Ok(file)
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct OverlayUrl {
     pub view: View,
     pub url: String,
+}
+
+/// The URL carries a key: `Debug` (and so any nested formatting of
+/// [`OverlayStatus`]) shows it without the query. Only the serialized IPC
+/// copy has the full URL.
+impl std::fmt::Debug for OverlayUrl {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let base = self.url.split('?').next().unwrap_or_default();
+        f.debug_struct("OverlayUrl")
+            .field("view", &self.view)
+            .field("url", &format_args!("{base}?token=***"))
+            .finish()
+    }
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -340,7 +367,72 @@ mod tests {
         std::fs::write(&path, "{\"port\":8787}").unwrap();
         let again = load_or_create(&path).unwrap();
         assert_ne!(again, first);
-        assert!(load_file(&path).is_some());
+        assert!(load_file(&path).unwrap().is_some());
+    }
+
+    #[test]
+    fn debug_output_never_shows_a_key() {
+        let marker = "SYNTHETICMARKERSYNTHETICMARKER0123456789";
+        let status = OverlayStatus {
+            running: true,
+            port: 8787,
+            error: None,
+            urls: vec![OverlayUrl {
+                view: View::Quiz,
+                url: format!("http://127.0.0.1:8787/overlay/quiz?token={marker}"),
+            }],
+        };
+        for text in [
+            format!("{status:?}"),
+            format!("{status:#?}"),
+            format!("{:?}", status.urls),
+        ] {
+            assert!(!text.contains(marker), "{text}");
+            assert!(text.contains("/overlay/quiz?token=***"), "{text}");
+        }
+        // The IPC copy keeps the full URL for the streamer.
+        assert!(serde_json::to_string(&status).unwrap().contains(marker));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn replacing_keys_is_always_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = file_path(dir.path(), DataEnvironment::Demo);
+        // A world-readable key file and a leftover temporary file from an
+        // older build must not leak their mode into the new file.
+        for p in [path.clone(), path.with_extension("json.tmp")] {
+            std::fs::write(&p, "{}").unwrap();
+            std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o644)).unwrap();
+        }
+        let file = load_or_create(&path).unwrap();
+        save_file(&path, &file).unwrap();
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+        // No temporary file of ours is left behind; the old leftover is not ours.
+        let left: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .filter(|n| n.ends_with(".tmp"))
+            .collect();
+        assert_eq!(left, ["overlay.demo.json.tmp"]);
+    }
+
+    #[test]
+    fn a_read_failure_keeps_the_keys_instead_of_replacing_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = file_path(dir.path(), DataEnvironment::Demo);
+        // Unreadable as a file (a folder in its place): an error, no new keys.
+        std::fs::create_dir(&path).unwrap();
+        let err = load_or_create(&path).unwrap_err();
+        assert_eq!(err.message, "overlay key file read failed");
+        assert!(path.is_dir());
+        assert_eq!(
+            std::fs::read_dir(dir.path()).unwrap().count(),
+            1,
+            "nothing written"
+        );
     }
 
     #[test]
@@ -391,7 +483,9 @@ mod tests {
             assert_ne!(a.url, b.url);
         }
         // Saved: a restart keeps the new keys.
-        let stored = load_file(&file_path(data.path(), DataEnvironment::Demo)).unwrap();
+        let stored = load_file(&file_path(data.path(), DataEnvironment::Demo))
+            .unwrap()
+            .unwrap();
         assert_ne!(stored.keys, seeded.keys);
         // The running server uses the new keys and refuses the old ones.
         assert_eq!(upgrade_status(after.port, race_key(&seeded)).await, 401);

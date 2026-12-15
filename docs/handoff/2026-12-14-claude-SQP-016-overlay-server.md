@@ -127,3 +127,15 @@ The first seven are the v1 scopes, so v1 keys can be imported one to one.
 - **v1 HUD pages** (standings, countdown, winner, prize) have no SUIT page; their URLs get 404.
 - **Producers:** the game, giveaway and alert producers come with those features. Only `balance` is live now.
 - **For Gemini:** the OBS section UI (masked URLs, copy, restart, the rotation confirmation).
+
+## Review fixes (ChatGPT, [review 6341499544](https://github.com/0zzyt0/QUANTUM-RACE/pull/99#pullrequestreview-6341499544))
+
+1. **URL redaction:** `OverlayUrl` has a manual `Debug` that prints `…/overlay/<view>?token=***`, so `OverlayStatus` and any nested formatting never show a key. Only the serialized IPC copy carries the full URL. Tested with a synthetic marker in `{:?}`, `{:#?}` and the URL list.
+2. **Key file replacement:**
+   - each save writes a fresh same-directory temporary file (`.overlay.<profile>.json.<uuid>.tmp`), created with `create_new` and mode 0600, then synced and closed before the rename;
+   - only that file is removed on failure;
+   - a world-readable old key file or a leftover `*.json.tmp` no longer passes its mode on (tested on Unix);
+   - a read failure (for example, something other than a file at the path) is now an error instead of silently generating new keys; only damaged content regenerates, as in v1.
+3. **`fetch_update`:** replaced by a compare-exchange loop in `9893fac`.
+
+Mutations caught: redaction, the fixed temporary name, read error → regenerate. `create_new` → `create` survives, as expected, because the name is unique per call; it stays as defense in depth.
