@@ -12,6 +12,7 @@ _Last updated: 2026-12-15 by claude (SQP-025 claimed)_
 Status: IN_PROGRESS · Claimed-by: claude · 2026-12-15 Europe/Madrid
 
 Branch `feature/claude/SQP-025-suit-games`.
+
 - Writes the owner's Mining, DataHack, Coin and Race rules into ADR-0023 §9.
 - Adds the `suit-games` crate with the first engine: Cara o Cruz, ported from v1 (`apps/desktop/src/main/coin.ts`).
   - Majority vote, one first vote per follower.

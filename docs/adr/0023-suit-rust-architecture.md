@@ -290,13 +290,36 @@ pub enum Effect { Payout{..}, Penalty{..}, Eliminate{..}, Announce{..}, Reveal{.
   - a configurable safety delay after every timer;
   - effects applied in one transaction per tick;
   - refunds on cancellation.
-- **Randomness.** Every random choice that decides a prize uses the OS CSPRNG: the coin result, mining placement, race outcome and DataHack word selection. Cosmetic randomness uses a seeded PRNG. Floating-point randomness is never used.
+- **Randomness.** Every random choice that decides a prize uses the OS CSPRNG: mining placement, race outcome and DataHack word selection. The coin is not random: the side with more votes wins (v1). Cosmetic randomness uses a seeded PRNG. Floating-point randomness is never used.
+- **Who may play.** Every minigame needs a follower (owner decision, 2026-12-14: "En el resto el rango mínimo es Seguidor"). Quarantined viewers cannot join, vote, pay an entry fee or receive a reward. Only public giveaways are open to non-followers (§10).
 - **Per-game rules:**
-  - **Coin:** `!cara` / `!cruz`; each winner gets the full prize.
+  - **Coin (Cara o Cruz)**, ported from v1 `apps/desktop/src/main/coin.ts`:
+    - The streamer opens a round with a reward in QC or Tickets (1–1,000) and a voting time of 10–180 s.
+    - There is no entry fee. Viewers vote `!cara` or `!cruz`. A viewer's first vote counts; changes and repeats are ignored. A message sent outside the voting window never counts.
+    - When voting closes, the side with more votes wins. Each voter on that side gets the **full reward** (owner decision, 2026-12-14). A tie or a round without votes pays nobody.
+    - Rewards carry the time voting closed and the rules in force then. QC goes to the giveaway bucket; Tickets go to the wallet.
+    - If that kind of earning is paused at settlement, the round is cancelled without paying.
+    - One round at a time. Settling is idempotent, and all its writes are one transaction.
   - **Quiz:** shields by sub tier (1/2/3); the correct letter alternates, ported from v1.
-  - **Race:** 5 tracks × 4 sizes; 3 `!turbo` of 1.5 s per racer; podium prizes in QC, Tickets or "the Box" (a streamer-defined gift recorded as a prize claim).
-  - **Mining (ChatGPT):** 3 rounds; 1 nugget (Tickets), 2 Quantanium (QC penalty and elimination), 3 empty asteroids; picks with `!1`…`!6`.
-  - **DataHack (ChatGPT):** `!hack <word>`; 5-minute rounds; 3 global `!letra` that reveal every position, with a 90 s initial lock and a 90 s cooldown.
+  - **Race:** 5 tracks × 4 sizes; 3 `!turbo` of 1.5 s per racer. The podium prize is chosen by the streamer:
+    - QC, split 55/30/15;
+    - Tickets, with the same split preserving the total;
+    - or "La Caja", a streamer-defined gift recorded as a prize claim for first place.
+      The Race podium is one of the two exceptions to "every winner gets the full prize"; the monthly giveaway is the other.
+  - **Mining (Minería Loca)** (owner decisions, 2026-12-15, [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7731898707)):
+    - **Board:** 6 asteroids per round (1 nugget, 2 Quantanium traps, 3 empty), placed with the OS CSPRNG. Picks with `!1`…`!6`. At most 3 rounds.
+    - **Config:** the streamer sets per game:
+      - the entry fee in QC;
+      - the prize `{kind: QC | Tickets, amount}`;
+      - the consolation `{kind: QC | Tickets, amount}`;
+      - `penaltyQc`.
+        When the prize is in QC, the entry fee must be lower than the prize.
+    - **Nugget:** only finding the nugget wins. If at least one player finds it in a round, the game ends there. Every finder gets the **full prize**, and nobody else gets anything, with no consolation.
+    - **Quantanium:** a Quantanium pick eliminates the player and charges `min(penaltyQc, available QC)`. The balance goes to 0 at most and never below. The player is eliminated either way.
+    - **Empty:** an empty asteroid keeps the player in the game for the next round.
+    - **No nugget:** if nobody finds it after 3 rounds, the game ends, and every surviving player gets the consolation.
+    - **Everyone eliminated:** if all players are eliminated, the game ends with no prize.
+  - **DataHack** (owner decision, 2026-12-15): `!hack <word>`; 5-minute rounds; 3 global `!letra` that reveal every position, with a 90 s initial lock and a 90 s cooldown. It is **not free**: there is an entry fee in QC, lower than the prize. Followers only ("Sin Follow no hay Vicio").
 
 ## 10. Giveaways (`suit-giveaway`, ChatGPT) — draft table shapes for 0026+
 
