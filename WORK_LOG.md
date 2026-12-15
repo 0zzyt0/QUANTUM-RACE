@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Claude — SQP-006c desktop bot switch ready for review
+
+- `twitch_switch_bot({ botLogin, confirm })` runs, under the Bot pairing lock: stop chat → disconnect the bot (pin kept) → save the login and reopen → `begin_bot_switch`. It then reuses Bot poll and cancel. TS: `twitchIpc.switchBot`.
+- **Evidence (verified by Claude):** 5 new tests, 5 mutations caught; 153 workspace tests pass, 1 ignored; clippy is clean.
+- Stacked on #97. [Handoff](docs/handoff/2026-12-14-claude-SQP-006c-desktop-bot-switch.md).
+
 ## 2026-12-14 — Owner and Claude — SQP-008 configurable QC and live-only gate
 
 - **Owner decision:**

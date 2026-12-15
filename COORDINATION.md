@@ -5,11 +5,17 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-15 by claude (SQP-016 merged; SQP-008 synced)_
+_Last updated: 2026-12-15 by claude (SQP-008 merged; SQP-006c retargeted to develop)_
+
+## SQP-006c (desktop) — Bot switch adapter
+
+Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-14 Europe/Madrid · [handoff](docs/handoff/2026-12-14-claude-SQP-006c-desktop-bot-switch.md)
+
+Branch `feature/claude/SQP-006c-desktop-bot-switch`, now based on `develop` (#97 merged). Desktop adapter for ChatGPT's `TwitchAuth::begin_bot_switch` (backend in #92, `7fb5178`): `twitch_switch_bot({ botLogin, confirm })` stops the chat, disconnects the bot, saves the new login, reopens auth and starts the switch, then reuses Bot poll/cancel. [IPC proposal](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7716664142). Scope: `apps/suit-desktop` only.
 
 ## SQP-008 — Configurable QC amounts and the live-only gate
 
-Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-14 Europe/Madrid · [handoff](docs/handoff/2026-12-14-claude-SQP-008-earning-settings-live.md)
+Status: DONE · Claimed-by: claude · merged into `develop` at `5b7fd14` ([PR #97](https://github.com/0zzyt0/QUANTUM-RACE/pull/97)) with owner approval, 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-14-claude-SQP-008-earning-settings-live.md)
 
 Branch `feature/claude/SQP-008-earning-settings-live`. Owner decision, 2026-12-14: the QC amounts are chosen by the streamer in Settings; viewers earn QC only while the stream is ONLINE, never OFFLINE; any redemption works only while live with the app open.
 
