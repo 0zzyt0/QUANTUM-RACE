@@ -364,5 +364,165 @@
       "generic": "No se ha podido completar la operación de Twitch en el backend Rust."
     }
   },
+  "arcade": {
+    "previewBadge": "MODO ENSAYO",
+    "previewNotice": "Consola en modo ensayo determinista (sin pagos reales, sorteos ni escritura en SQLite). Se conectará al backend Rust cuando su IPC esté listo.",
+    "scenarios": "Escenarios de ensayo",
+    "cancelSession": "Cancelar",
+    "cancelModalTitle": "Cancelar sesión activa",
+    "confirmCancelSession": "Confirmar cancelación",
+    "cancelledNotice": "Sesión cancelada. En modo real se bloquean nuevas entradas y se aplican las reglas de reembolso del backend.",
+    "applyPreviewConfig": "Aplicar al ensayo",
+    "previewConfigApplied": "Parámetros actualizados en la vista previa.",
+    "phase": {
+      "idle": "Inactivo",
+      "lobby": "Lobby abierto",
+      "countdown": "Cuenta atrás",
+      "running": "En curso",
+      "safety_delay": "Bloqueo de seguridad",
+      "reveal": "Revelación",
+      "finished": "Finalizado",
+      "cancelled": "Cancelado",
+      "error": "Error"
+    },
+    "errors": {
+      "notInteger": "«{{field}}» debe ser un número entero.",
+      "outOfRange": "«{{field}}» debe estar entre {{min}} y {{max}}.",
+      "engineNotConnected": "El motor Rust suit-games todavía no está conectado. Usa los escenarios de ensayo para comprobar la interfaz.",
+      "giveawayEngineNotConnected": "El motor Rust suit-giveaway todavía no está conectado. Usa los escenarios de ensayo para revisar sorteos mensuales y públicos."
+    }
+  },
+  "coin": {
+    "consoleTitle": "Cara o Cruz · Moneda UEE / Vanduul",
+    "emptyTitle": "Sin lanzamiento activo",
+    "emptyDesc": "Selecciona un escenario para revisar el reparto del bote entre UEE (!cara) y Vanduul (!cruz), bloqueo de seguridad y revelación.",
+    "stats": {
+      "pot": "Bote total",
+      "uee": "Apuestas UEE",
+      "vanduul": "Apuestas Vanduul"
+    },
+    "hiddenSideNotice": "Cara ganadora oculta en escritorio y OBS hasta que el backend Rust confirme la fase de revelación.",
+    "winningSide": "Resultado oficial: {{side}}",
+    "configTitle": "Parámetros (ensayo)",
+    "configHint": "Ajusta la apuesta por entrada y la duración de la ventana de votación.",
+    "fields": {
+      "entryFeeQc": "Apuesta por entrada (QC)",
+      "roundDurationSec": "Duración de votación"
+    },
+    "rulesTitle": "Comandos y enlace OBS",
+    "rulesDesc": "Los espectadores apuestan con !cara o !cruz. El ganador se decide exclusivamente en Rust.",
+    "cancelModalDesc": "Cancelarás la partida actual de Cara o Cruz en modo ensayo.",
+    "scenarios": {
+      "idle": "Inactivo",
+      "lobby": "Lobby",
+      "running": "Lanzando",
+      "safety_delay": "Bloqueo",
+      "reveal": "Revelar",
+      "cancelled": "Cancelada",
+      "error": "Error"
+    }
+  },
+  "quiz": {
+    "consoleTitle": "SC Quiz! · Consola de trivia y escudos",
+    "roundChip": "Pregunta {{round}} / {{total}}",
+    "emptyTitle": "Sin sesión de SC Quiz! activa",
+    "emptyDesc": "Selecciona un escenario para comprobar pregunta, opciones A–D, escudos de suscripción T1/T2/T3 y clasificación.",
+    "stats": {
+      "prize": "Premio íntegro",
+      "players": "Participantes",
+      "shields": "Escudos activos"
+    },
+    "votesCount": "{{count}} votos",
+    "hiddenAnswerNotice": "Respuesta correcta y recuento de votos ocultos hasta la fase de revelación.",
+    "leaderboardTitle": "Clasificación tras la ronda",
+    "configTitle": "Parámetros (ensayo)",
+    "configHint": "Ajusta el premio, número de rondas y segundos por pregunta para la vista previa.",
+    "fields": {
+      "prizeQc": "Premio total (QC)",
+      "totalRounds": "Rondas totales",
+      "questionDurationSec": "Tiempo por pregunta"
+    },
+    "rulesTitle": "Comandos y enlace OBS",
+    "rulesDesc": "Los suscriptores reciben escudos por nivel (T1/T2/T3). La respuesta correcta vive solo en el backend Rust.",
+    "cancelModalDesc": "Cancelarás la sesión actual de SC Quiz! en modo ensayo.",
+    "scenarios": {
+      "idle": "Inactivo",
+      "lobby": "Lobby",
+      "running": "Pregunta activa",
+      "safety_delay": "Bloqueo",
+      "reveal": "Revelar",
+      "finished": "Finalizado",
+      "cancelled": "Cancelada",
+      "error": "Error"
+    }
+  },
+  "race": {
+    "consoleTitle": "Quantum Race · Control de pista 2.5D",
+    "emptyTitle": "Sin carrera en pista",
+    "emptyDesc": "Selecciona un escenario para inspeccionar parrilla, cuenta atrás, cargas de !turbo y podio final junto al Hangar de 10 naves.",
+    "stats": {
+      "prize": "Premio total",
+      "pilots": "Pilotos en pista",
+      "turbosMax": "!turbo por piloto"
+    },
+    "turbosLeft": "{{count}} !turbo",
+    "hiddenPodiumNotice": "El podio oficial solo aparece cuando el backend confirma el estado Finalizado.",
+    "podiumTitle": "Podio oficial Quantum Race",
+    "configTitle": "Parámetros (ensayo)",
+    "configHint": "Ajusta la inscripción y el bote de premios para previsualizar el reparto del podio.",
+    "fields": {
+      "entryFeeQc": "Inscripción (QC)",
+      "prizeQc": "Bote de premios (QC)"
+    },
+    "rulesTitle": "Comandos y enlace OBS",
+    "rulesDesc": "Hasta 10 modelos originales (incluyendo Cometa y Espectro) y 3 cargas de !turbo por piloto.",
+    "cancelModalDesc": "Cancelarás la carrera actual en modo ensayo.",
+    "scenarios": {
+      "idle": "Inactivo",
+      "lobby": "Parrilla",
+      "countdown": "Cuenta atrás",
+      "running": "En carrera",
+      "safety_delay": "Foto-finish",
+      "finished": "Podio",
+      "cancelled": "Cancelada",
+      "error": "Error"
+    }
+  },
+  "giveaway": {
+    "status": {
+      "idle": "Sin sorteo",
+      "open": "Abierto",
+      "locked": "Cerrado / Bloqueado",
+      "revealed": "Ganador revelado",
+      "cancelled": "Cancelado",
+      "error": "Error"
+    },
+    "kind": {
+      "monthly": "Mensual · Tickets",
+      "public": "Público · Gratis (peso 1)"
+    },
+    "policyMonthly": "Sorteo Mensual: solo seguidores; participación ponderada por Tickets permanentes con débito atómico y reembolso único si se cancela.",
+    "policyPublic": "Sorteo Público: gratuito para cualquiera (seguidores y no seguidores), peso 1 por persona y 0 Tickets/QC gastados. Los usuarios en cuarentena quedan bloqueados.",
+    "stats": {
+      "participants": "Participantes",
+      "totalWeight": "Peso total",
+      "ticketsSpent": "Tickets gastados"
+    },
+    "hiddenWinnerNotice": "El ganador nunca se muestra hasta que el sorteo comprometido en Rust pasa a fase de revelación.",
+    "winnerBanner": "Ganador oficial: {{winner}} (peso ×{{weight}})",
+    "cancelledRefundNotice": "Sorteo cancelado. En modo real los sorteos mensuales aplican reembolso único de los Tickets debitados.",
+    "cancelModalTitle": "Cancelar sorteo activo",
+    "cancelMonthlyDesc": "Se cerrarán las participaciones del sorteo mensual y, en producción, se reembolsarán una sola vez los Tickets debitados.",
+    "cancelPublicDesc": "Se cerrarán las participaciones del sorteo público gratuito (no se han gastado Tickets ni QC).",
+    "scenarios": {
+      "idle": "Inactivo",
+      "open_monthly": "Mensual abierto",
+      "open_public": "Público gratis",
+      "locked": "Bloqueado",
+      "revealed": "Ganador",
+      "cancelled": "Cancelado",
+      "error": "Error"
+    }
+  },
   "error": { "retry": "Reintentar" }
 }

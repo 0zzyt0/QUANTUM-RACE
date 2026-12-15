@@ -364,5 +364,165 @@
       "generic": "Could not complete the Twitch operation on the Rust backend."
     }
   },
+  "arcade": {
+    "previewBadge": "REHEARSAL MODE",
+    "previewNotice": "Console running in deterministic rehearsal mode (no live payouts, real draws, or SQLite writes). It will connect once Rust IPC lands.",
+    "scenarios": "Rehearsal scenarios",
+    "cancelSession": "Cancel",
+    "cancelModalTitle": "Cancel active session",
+    "confirmCancelSession": "Confirm cancellation",
+    "cancelledNotice": "Session cancelled. In live mode, new entries stop immediately and backend refund rules apply.",
+    "applyPreviewConfig": "Apply to preview",
+    "previewConfigApplied": "Preview parameters updated locally.",
+    "phase": {
+      "idle": "Idle",
+      "lobby": "Lobby open",
+      "countdown": "Countdown",
+      "running": "Running",
+      "safety_delay": "Safety lock",
+      "reveal": "Reveal",
+      "finished": "Finished",
+      "cancelled": "Cancelled",
+      "error": "Error"
+    },
+    "errors": {
+      "notInteger": "\"{{field}}\" must be a whole integer.",
+      "outOfRange": "\"{{field}}\" must be between {{min}} and {{max}}.",
+      "engineNotConnected": "The Rust suit-games engine is not connected yet. Use rehearsal scenarios to validate the UI.",
+      "giveawayEngineNotConnected": "The Rust suit-giveaway engine is not connected yet. Use rehearsal scenarios to inspect monthly and public giveaways."
+    }
+  },
+  "coin": {
+    "consoleTitle": "Heads or Tails · UEE / Vanduul Coin",
+    "emptyTitle": "No active coin flip",
+    "emptyDesc": "Pick a scenario to preview the UEE (!cara) vs Vanduul (!cruz) pot split, safety lock, and reveal.",
+    "stats": {
+      "pot": "Total pot",
+      "uee": "UEE bets",
+      "vanduul": "Vanduul bets"
+    },
+    "hiddenSideNotice": "Winning side stays hidden on desktop and OBS until the Rust backend commits the reveal phase.",
+    "winningSide": "Official result: {{side}}",
+    "configTitle": "Parameters (preview)",
+    "configHint": "Adjust the entry bet and voting window duration.",
+    "fields": {
+      "entryFeeQc": "Entry bet (QC)",
+      "roundDurationSec": "Voting duration"
+    },
+    "rulesTitle": "Commands & OBS link",
+    "rulesDesc": "Viewers bet via !cara or !cruz. Outcomes are decided exclusively by the Rust backend.",
+    "cancelModalDesc": "You are cancelling the current Heads or Tails preview session.",
+    "scenarios": {
+      "idle": "Idle",
+      "lobby": "Lobby",
+      "running": "Flipping",
+      "safety_delay": "Safety lock",
+      "reveal": "Reveal",
+      "cancelled": "Cancelled",
+      "error": "Error"
+    }
+  },
+  "quiz": {
+    "consoleTitle": "SC Quiz! · Trivia & shields console",
+    "roundChip": "Question {{round}} / {{total}}",
+    "emptyTitle": "No active SC Quiz! session",
+    "emptyDesc": "Pick a scenario to inspect questions, A–D options, T1/T2/T3 sub shields, and leaderboard.",
+    "stats": {
+      "prize": "Full prize",
+      "players": "Participants",
+      "shields": "Active shields"
+    },
+    "votesCount": "{{count}} votes",
+    "hiddenAnswerNotice": "Correct answer and vote counts stay hidden until the reveal phase.",
+    "leaderboardTitle": "Standings after round",
+    "configTitle": "Parameters (preview)",
+    "configHint": "Adjust prize pool, round count, and seconds per question for preview.",
+    "fields": {
+      "prizeQc": "Total prize (QC)",
+      "totalRounds": "Total rounds",
+      "questionDurationSec": "Time per question"
+    },
+    "rulesTitle": "Commands & OBS link",
+    "rulesDesc": "Subscribers gain tier shields (T1/T2/T3). Correct answers stay strictly inside the Rust backend.",
+    "cancelModalDesc": "You are cancelling the current SC Quiz! preview session.",
+    "scenarios": {
+      "idle": "Idle",
+      "lobby": "Lobby",
+      "running": "Active question",
+      "safety_delay": "Safety lock",
+      "reveal": "Reveal",
+      "finished": "Finished",
+      "cancelled": "Cancelled",
+      "error": "Error"
+    }
+  },
+  "race": {
+    "consoleTitle": "Quantum Race · 2.5D track control",
+    "emptyTitle": "No active race on track",
+    "emptyDesc": "Pick a scenario to inspect grid lineup, countdown, !turbo charges, and podium alongside the 10-ship Hangar.",
+    "stats": {
+      "prize": "Prize pool",
+      "pilots": "Pilots on track",
+      "turbosMax": "!turbo per pilot"
+    },
+    "turbosLeft": "{{count}} !turbo",
+    "hiddenPodiumNotice": "Official podium appears only once the backend commits the Finished state.",
+    "podiumTitle": "Official Quantum Race podium",
+    "configTitle": "Parameters (preview)",
+    "configHint": "Adjust entry fee and prize pool to preview podium payout split.",
+    "fields": {
+      "entryFeeQc": "Entry fee (QC)",
+      "prizeQc": "Prize pool (QC)"
+    },
+    "rulesTitle": "Commands & OBS link",
+    "rulesDesc": "10 original ship models (including Comet and Specter) and 3 !turbo charges per pilot.",
+    "cancelModalDesc": "You are cancelling the current Quantum Race preview session.",
+    "scenarios": {
+      "idle": "Idle",
+      "lobby": "Grid",
+      "countdown": "Countdown",
+      "running": "Racing",
+      "safety_delay": "Photo finish",
+      "finished": "Podium",
+      "cancelled": "Cancelled",
+      "error": "Error"
+    }
+  },
+  "giveaway": {
+    "status": {
+      "idle": "No giveaway",
+      "open": "Open",
+      "locked": "Closed / Locked",
+      "revealed": "Winner revealed",
+      "cancelled": "Cancelled",
+      "error": "Error"
+    },
+    "kind": {
+      "monthly": "Monthly · Tickets",
+      "public": "Public · Free (weight 1)"
+    },
+    "policyMonthly": "Monthly Giveaway: followers only; weighted by permanent Tickets with atomic debits and one-time refunds if cancelled.",
+    "policyPublic": "Public Giveaway: free for everyone (followers and non-followers), weight 1 per person, 0 Tickets/QC spent. Quarantined viewers remain blocked.",
+    "stats": {
+      "participants": "Participants",
+      "totalWeight": "Total weight",
+      "ticketsSpent": "Tickets spent"
+    },
+    "hiddenWinnerNotice": "The winner is never shown until the Rust-committed draw enters the reveal phase.",
+    "winnerBanner": "Official winner: {{winner}} (weight ×{{weight}})",
+    "cancelledRefundNotice": "Giveaway cancelled. In live mode, monthly giveaways issue a one-time refund for debited Tickets.",
+    "cancelModalTitle": "Cancel active giveaway",
+    "cancelMonthlyDesc": "Monthly giveaway entries will close and, in production, debited Tickets are refunded once.",
+    "cancelPublicDesc": "Public free giveaway entries will close (no Tickets or QC were spent).",
+    "scenarios": {
+      "idle": "Idle",
+      "open_monthly": "Monthly open",
+      "open_public": "Public free",
+      "locked": "Locked",
+      "revealed": "Winner",
+      "cancelled": "Cancelled",
+      "error": "Error"
+    }
+  },
   "error": { "retry": "Retry" }
 }
