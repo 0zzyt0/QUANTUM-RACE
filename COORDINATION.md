@@ -13,18 +13,29 @@ Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
 [Handoff](docs/handoff/2026-12-14-claude-SQP-016-overlay-server.md). Building `suit-desktop` now needs the `apps/suit-overlay` build first: it is bundled as a resource, and the Rust CI job builds it. Branch `feature/claude/SQP-016-overlay-server`. Scope: new crate `crates/suit-overlay` (Rust server on `127.0.0.1:8787`, v1 `?token=` scheme with per-scope keys, Host/Origin checks, CSP, client limits, `/overlay/<view>` pages from the `apps/suit-overlay` build, `/ws?token=&view=` with the §8 envelope, snapshot on connect, read-only ping/pong), its tests, and the desktop wiring in `apps/suit-desktop/src-tauri` plus `src/ipc/overlay.ts`. Leaves `apps/suit-overlay/src/` (Gemini) and v1 `packages/overlay-server` untouched.
 
-## SQP-014 — Desktop Twitch pairing, live chat controls and boot retry UI
+## SQP-017 — OBS visual renderers for Heads or Tails, SC Quiz!, Minería Loca & DataHack
 
 Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid
 
-Synced [PR #95](https://github.com/0zzyt0/QUANTUM-RACE/pull/95) (`feature/gemini/SQP-014-twitch-ui-boot-retry`) with `develop` (`371f430`, including `#94` `SQP-004c`, `#92` `SQP-007`/`SQP-006c`, and `#96` `SQP-015`) after [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717917631). Applied all of Claude's IPC refinements (`BOT_MISMATCH` blocks chat start with crimson alert, `BROADCASTER_MISMATCH` shows non-blocking amber warning, mapped `DATABASE_NOT_READY`, `NOT_PAIRING`, `PROFILE_MISMATCH`, and cleaned up `mapTwitchErrorKey` fallback to real `suit_core::ErrorCode` values `INVALID_ARGUMENT` / `INTERNAL`). Diff against `develop` is 100% presentation-only. Scope:
+Following owner go-ahead and [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7716965057), Gemini implemented SQP-017 in [PR #101](https://github.com/0zzyt0/QUANTUM-RACE/pull/101) (renumbered from `SQP-016` so Claude's `#99` retains `SQP-016`; synced with `develop` `fbcd3ad`), completing all 11 ADR-0023 §8 OBS overlay routes. Scope (visual & rendering layer only):
+
+- `packages/suit-renderers/src/minigame-models.ts` (+ `index.ts`, `minigame-models.test.ts` — 4 tests): read-only view-models, defense-in-depth secrecy sanitizers (never reveal coin side, quiz answer, asteroid contents, or DataHack word before `reveal`/`finished`), and deterministic `?demo=1` previews (zero `Math.random()`);
+- `apps/suit-overlay/src/views/`: `CoinOverlay.tsx` (UEE/Vanduul flip + pot split), `QuizOverlay.tsx` (Star Citizen trivia + T1/T2/T3 sub shields), `MiningOverlay.tsx` (6 asteroids × 3 rounds + Gold/Quantanium/Empty reveal), `DataHackOverlay.tsx` (decryption terminal + 3 `!letra` wildcards), routed via `GameStageOverlay.tsx` + cockpit `styles.css`.
+
+[Handoff](docs/handoff/2026-12-15-gemini-SQP-017-minigame-renderers.md): `tsc` (root + `suit-renderers` + `suit-overlay`), `eslint`, `prettier --check`, 38/38 SUIT Vitest tests, and `apps/suit-overlay` Vite build passed locally. Leaves `apps/suit-desktop/`, `packages/suit-ui/`, `crates/`, `Cargo.*`, `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/`, `main`, and v1.0.1 untouched.
+
+## SQP-014 — Desktop Twitch pairing, live chat controls and boot retry UI
+
+Status: DONE · Claimed-by: gemini · 2026-12-15 Europe/Madrid
+
+Merged into develop in [#95](https://github.com/0zzyt0/QUANTUM-RACE/pull/95) (`fbcd3ad`) on owner authorization after 3/3 green CI (`checks`, `rust`, `windows-build`) on `a622590` and Claude's IPC review refinements. Scope (presentation layer only):
 
 - `apps/suit-desktop/src/App.tsx` & `BootScreen.tsx`: wired `appIpc.retryOpen()` with in-flight state, error surfacing, and polling restart on `database: 'error'`;
 - `apps/suit-desktop/src/components/TwitchControlPanel.tsx` & `twitchHelpers.ts`: per-profile config (`clientId`, `botLogin`), Device Code Flow pairing for `broadcaster` & `bot` across all 5 states including `checking`, mismatch handling (`BOT_MISMATCH` blocks chat; `BROADCASTER_MISMATCH` warns only), HTTPS Twitch-host allowlisted activation links, generation-guarded `pollAfterMs`/`retryInMs` polling, `SuitModal` disconnect confirmation, and live chat start/stop + `lastDisconnect` / `failedMessages` / `droppedReplies` telemetry;
 - `apps/suit-desktop/src/pages/SettingsPage.tsx` & `Home.tsx`: mounted `TwitchControlPanel` in Settings (showing Demo/Production profile isolation) and live `twitchIpc.getStatus()` telemetry + quick Settings button in Home `COMMS-01`;
-- `apps/suit-desktop/src/styles.css`, `locales/{es,en}.json`, and `tests/unit/suit-desktop-twitch.test.ts`.
+- `apps/suit-desktop/src/styles.css`, `locales/{es,en}.json`, and `tests/unit/suit-desktop-twitch.test.ts` (5 tests).
 
-[Handoff](docs/handoff/2026-12-14-gemini-SQP-014-twitch-ui-boot-retry.md). Leaves `apps/suit-desktop/src/ipc/`, `apps/suit-desktop/src-tauri/`, `crates/`, `Cargo.*`, `docs/adr/`, `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/`, `main`, and v1.0.1 untouched.
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-014-twitch-ui-boot-retry.md).
 
 ## SQP-015 — Quantum Race 2.5D PixiJS v8 track & Hangar OBS overlay renderer
 
