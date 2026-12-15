@@ -104,16 +104,7 @@ async fn reconnect_drains_old_socket_then_recognizes_redelivery() {
     };
     let ids = Registry::from([("sub-1".into(), "channel.subscribe")]);
     let (h, _api) = helix_for(environment).await;
-    let mut worker = Worker {
-        helix: &h,
-        stream: StreamState::Unknown,
-        ended_through: None,
-        probe: None,
-        channel: "456",
-        pool: &pool,
-        effects: &mut policy,
-        stop,
-    };
+    let mut worker = Worker::new(&h, "456", &pool, &mut policy, stop);
     let other = async {
         rx.await.unwrap();
         let mut ws = welcome(&listener, "new").await;
@@ -192,16 +183,7 @@ async fn online_requires_confirmation_and_old_notices_cannot_reopen_after_offlin
         ("sub-10".into(), "stream.online"),
         ("sub-11".into(), "stream.offline"),
     ]);
-    let mut worker = Worker {
-        channel: "456",
-        helix: &h,
-        stream: StreamState::Unknown,
-        ended_through: None,
-        probe: None,
-        pool: &pool,
-        effects: &mut policy,
-        stop,
-    };
+    let mut worker = Worker::new(&h, "456", &pool, &mut policy, stop);
     streams(&api, json!({"data":[]})).await;
     worker.refresh().await.unwrap();
     assert_eq!(worker.stream, StreamState::Offline);
@@ -240,16 +222,7 @@ async fn a_failed_stream_check_clears_live_state_without_claiming_offline() {
     let (_d, pool) = database(Production).await;
     let (_tx, stop) = watch::channel(false);
     let mut policy = Policy::default();
-    let mut worker = Worker {
-        channel: "456",
-        helix: &h,
-        stream: StreamState::Unknown,
-        ended_through: None,
-        probe: None,
-        pool: &pool,
-        effects: &mut policy,
-        stop,
-    };
+    let mut worker = Worker::new(&h, "456", &pool, &mut policy, stop);
     streams(&api, live()).await;
     worker.refresh().await.unwrap();
     Mock::given(path("/streams"))
@@ -257,7 +230,8 @@ async fn a_failed_stream_check_clears_live_state_without_claiming_offline() {
         .expect(1)
         .mount(&api)
         .await;
-    assert!(worker.refresh().await.is_err());
+    worker.refresh().await.unwrap();
+    assert!(worker.next_check.is_some());
     assert_eq!(worker.stream, StreamState::Unknown);
     assert!(matches!(
         worker.effects.states.as_slice(),
@@ -332,16 +306,7 @@ async fn lagging_helix_retries_only_the_matching_stream_and_offline_cancels_the_
         ("sub-10".into(), "stream.online"),
         ("sub-11".into(), "stream.offline"),
     ]);
-    let mut w = Worker {
-        channel: "456",
-        helix: &h,
-        stream: StreamState::Unknown,
-        ended_through: None,
-        probe: None,
-        pool: &pool,
-        effects: &mut policy,
-        stop,
-    };
+    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop);
     streams(&api, json!({"data":[]})).await;
     w.dispatch(notice(10, "s"), "s", &ids).await.unwrap();
     assert_eq!(w.stream, StreamState::Unknown);
@@ -404,4 +369,166 @@ async fn delayed_online_is_rechecked_on_the_socket_and_shutdown_clears_the_inter
     .unwrap();
     result.unwrap();
     assert_eq!(policy.commits.len(), 1);
+}
+
+#[tokio::test]
+async fn committed_end_survives_stale_helix_and_worker_restart() {
+    let (h, api) = helix_for(Demo).await;
+    let (_dir, pool) = database(Demo).await;
+    let (tx, stop) = watch::channel(false);
+    let mut policy = Policy::default();
+    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop.clone());
+    streams(&api, live()).await;
+    w.refresh().await.unwrap();
+    let ids = Registry::from([("sub-11".into(), "stream.offline")]);
+    w.dispatch(notice(11, "s"), "s", &ids).await.unwrap();
+    assert_eq!(w.stream, StreamState::Offline);
+    streams(&api, live()).await;
+    w.refresh().await.unwrap();
+    assert_eq!(w.stream, StreamState::Offline);
+    assert!(w.next_check.is_some());
+    drop(w);
+
+    // Reconstruct from the profile database, with a different Effects instance.
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/ws", listener.local_addr().unwrap());
+    mock_subscriptions(&api, "restart").await;
+    streams(&api, live()).await;
+    let (changes, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let mut restarted = Policy {
+        changes: Some(changes),
+        ..Policy::default()
+    };
+    let server = async {
+        let _ws = welcome(&listener, "restart").await;
+        assert_eq!(rx.recv().await, Some(StreamState::Unknown));
+        assert_eq!(rx.recv().await, Some(StreamState::Offline));
+        tx.send(true).unwrap();
+    };
+    let worker = supervise(&h, "456", &pool, &mut restarted, stop, &url);
+    let ((), result) = timeout(Duration::from_secs(8), async {
+        tokio::join!(server, worker)
+    })
+    .await
+    .unwrap();
+    result.unwrap();
+    assert!(
+        !restarted
+            .states
+            .iter()
+            .any(|s| matches!(s, StreamState::Live { .. }))
+    );
+}
+
+#[tokio::test]
+async fn periodic_reads_preserve_the_same_interval_and_close_on_change_or_failure() {
+    let (h, _api) = helix_for(Production).await;
+    let (_dir, pool) = database(Production).await;
+    let (_tx, stop) = watch::channel(false);
+    let mut policy = Policy::default();
+    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop);
+    let sample = |id: &str, started_at| {
+        Ok(Some(Stream {
+            id: id.into(),
+            started_at,
+            viewers: 5,
+        }))
+    };
+    let before = Instant::now();
+    w.observe(sample("789", 100)).unwrap();
+    assert!(w.next_check.unwrap() >= before + Duration::from_secs(120));
+    let first = w.stream.clone();
+    w.observe(sample("789", 100)).unwrap();
+    assert_eq!(w.stream, first);
+    assert_eq!(w.effects.states.len(), 1);
+    w.observe(sample("790", 200)).unwrap();
+    assert_eq!(w.stream, StreamState::Offline);
+    w.observe(sample("789", 100)).unwrap();
+    assert_eq!(w.stream, StreamState::Offline);
+    w.observe(sample("790", 200)).unwrap();
+    assert!(matches!(&w.stream, StreamState::Live {id,..} if id == "790"));
+    w.observe(Ok(None)).unwrap();
+    assert_eq!(w.stream, StreamState::Offline);
+    w.observe(sample("790", 200)).unwrap();
+    assert_eq!(w.stream, StreamState::Offline);
+
+    w.observe(sample("791", 300)).unwrap();
+    let before = Instant::now();
+    w.observe(Err(
+        Error::internal("limited").with_details(json!({"status":429,"retryAfterMs":90000}))
+    ))
+    .unwrap();
+    assert_eq!(w.stream, StreamState::Unknown);
+    assert!(w.next_check.unwrap() >= before + Duration::from_secs(90));
+    w.observe(sample("791", 300)).unwrap();
+    assert!(matches!(w.stream, StreamState::Live { .. }));
+    assert!(
+        w.observe(Err(
+            Error::internal("unauthorized").with_details(json!({"status":401}))
+        ))
+        .is_err()
+    );
+    assert_eq!(w.stream, StreamState::Unknown);
+    assert!(w.next_check.is_none());
+}
+
+#[tokio::test]
+async fn scheduled_check_detects_missed_end_without_a_reconnect() {
+    scheduled_check(false).await;
+}
+
+#[tokio::test]
+async fn offline_preempts_an_in_flight_periodic_read() {
+    scheduled_check(true).await;
+}
+
+async fn scheduled_check(send_end: bool) {
+    let (h, api) = helix_for(Demo).await;
+    let (_dir, pool) = database(Demo).await;
+    let (tx, stop) = watch::channel(false);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/ws", listener.local_addr().unwrap());
+    let (session, mut ws) = tokio::join!(open(&url), welcome(&listener, "s"));
+    let (changes, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let mut policy = Policy {
+        changes: Some(changes),
+        ..Policy::default()
+    };
+    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop);
+    streams(&api, live()).await;
+    w.refresh().await.unwrap();
+    let started = std::sync::Arc::new(tokio::sync::Notify::new());
+    if send_end {
+        let signal = started.clone();
+        Mock::given(path("/streams"))
+            .respond_with(move |_: &wiremock::Request| {
+                signal.notify_one();
+                ResponseTemplate::new(200)
+                    .set_body_json(live())
+                    .set_delay(Duration::from_secs(9))
+            })
+            .expect(1)
+            .mount(&api)
+            .await;
+    } else {
+        streams(&api, json!({"data":[]})).await;
+    }
+    w.next_check = Some(Instant::now());
+    let server = async {
+        assert!(matches!(rx.recv().await, Some(StreamState::Live { .. })));
+        if send_end {
+            started.notified().await;
+            ws.send(text(notice(11, "s"))).await.unwrap();
+        }
+        assert_eq!(rx.recv().await, Some(StreamState::Offline));
+        tx.send(true).unwrap();
+    };
+    let ids = Registry::from([("sub-11".into(), "stream.offline")]);
+    let worker = w.listen(session.unwrap(), ids);
+    let ((), result) = timeout(Duration::from_secs(5), async {
+        tokio::join!(server, worker)
+    })
+    .await
+    .unwrap();
+    result.unwrap();
 }

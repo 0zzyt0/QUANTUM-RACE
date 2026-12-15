@@ -2,7 +2,7 @@
 use super::{Effects, Event, StreamState, begin_event, process, protocol::*};
 use crate::{
     auth::{TokenSource, TwitchAuth},
-    helix::{Helix, valid_id},
+    helix::{Helix, Stream, valid_id},
     membership::{invalid, storage},
 };
 use futures_util::{SinkExt, StreamExt, future::try_join_all};
@@ -21,6 +21,8 @@ use tokio_tungstenite::{
 };
 
 const URL: &str = "wss://eventsub.wss.twitch.tv/ws";
+const LIVE_INTERVAL: Duration = Duration::from_secs(120);
+const RETRY_INTERVAL: Duration = Duration::from_secs(30);
 const LIMIT: usize = 64 * 1024;
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
@@ -120,7 +122,6 @@ async fn subscribe(h: &Helix<impl TokenSource>, channel: &str, id: &str) -> Resu
 struct OnlineProbe {
     id: String,
     started_at: suit_core::Millis,
-    next: Instant,
     retries: usize,
 }
 
@@ -130,6 +131,7 @@ struct Worker<'a, E: Effects> {
     stream: StreamState,
     ended_through: Option<suit_core::Millis>,
     probe: Option<OnlineProbe>,
+    next_check: Option<Instant>,
     pool: &'a SqlitePool,
     effects: &'a mut E,
     stop: watch::Receiver<bool>,
@@ -141,7 +143,27 @@ impl<E: Effects> Drop for Worker<'_, E> {
     }
 }
 
-impl<E: Effects> Worker<'_, E> {
+impl<'a, E: Effects> Worker<'a, E> {
+    fn new(
+        h: &'a Helix<TwitchAuth>,
+        channel: &'a str,
+        pool: &'a SqlitePool,
+        effects: &'a mut E,
+        stop: watch::Receiver<bool>,
+    ) -> Self {
+        Self {
+            helix: h,
+            stream: StreamState::Unknown,
+            ended_through: None,
+            probe: None,
+            next_check: None,
+            channel,
+            pool,
+            effects,
+            stop,
+        }
+    }
+
     fn publish(&mut self, next: StreamState) {
         if self.stream != next {
             self.stream = next.clone();
@@ -149,44 +171,91 @@ impl<E: Effects> Worker<'_, E> {
         }
     }
 
-    /// Subscribe first so transitions during the Helix request are buffered.
-    /// A delayed online notice is only a hint. Never reopen on its own.
+    /// On setup or handover, even a matching stream starts a new interval.
     async fn refresh(&mut self) -> Result<()> {
         self.publish(StreamState::Unknown);
-        let current = tokio::select! {
+        let result = tokio::select! {
             biased;
             _ = self.stop.wait_for(|b| *b) => return Ok(()),
-            result = self.helix.stream_status(self.channel) => result?,
+            result = self.helix.stream_status(self.channel) => result,
+        };
+        self.observe(result)
+    }
+
+    fn observe(&mut self, result: Result<Option<Stream>>) -> Result<()> {
+        self.next_check = None;
+        let current = match result {
+            Ok(current) => current,
+            Err(e) => {
+                self.publish(StreamState::Unknown);
+                let Some(d) = &e.details else { return Err(e) };
+                if d["helix"] != "NETWORK"
+                    && d["twitchAuth"] != "NETWORK"
+                    && !matches!(d["status"].as_u64(), Some(408 | 429 | 500..=599))
+                {
+                    return Err(e);
+                }
+                let delay = Duration::from_millis(d["retryAfterMs"].as_u64().unwrap_or(0));
+                self.next_check = Some(Instant::now() + delay.max(RETRY_INTERVAL));
+                return Ok(());
+            }
         };
         if let Some(probe) = &mut self.probe
-            && current.as_ref().is_none_or(|stream| stream.id != probe.id)
+            && current
+                .as_ref()
+                .is_none_or(|s| s.id != probe.id || s.started_at != probe.started_at)
         {
-            let Some(delay) = [1, 3, 5].get(probe.retries) else {
-                return Err(Error::internal(
-                    "Twitch stream state could not be confirmed",
-                ));
-            };
-            probe.next = Instant::now() + Duration::from_secs(*delay);
-            probe.retries += 1;
+            // Keep the socket and end watermark even during prolonged lag.
+            let delay = [1, 3, 5]
+                .get(probe.retries)
+                .copied()
+                .map(Duration::from_secs)
+                .unwrap_or(RETRY_INTERVAL);
+            probe.retries = probe.retries.saturating_add(1);
+            self.next_check = Some(Instant::now() + delay);
             return Ok(());
         }
         self.probe = None;
-        let state = match current {
-            None => StreamState::Offline,
-            Some(stream)
-                if self
-                    .ended_through
-                    .is_some_and(|end| stream.started_at <= end) =>
+        if let StreamState::Live { id, started_at, .. } = &self.stream {
+            if current
+                .as_ref()
+                .is_some_and(|s| s.id == *id && s.started_at == *started_at)
             {
-                return Err(invalid());
+                // A healthy periodic read must not change verified_at or the host generation.
+                self.next_check = Some(Instant::now() + LIVE_INTERVAL);
+                return Ok(());
             }
-            Some(stream) => StreamState::Live {
-                id: stream.id,
-                started_at: stream.started_at,
-                verified_at: now_millis(),
-            },
-        };
-        self.publish(state);
+            // An empty result or a changed identity closes the old interval now.
+            // A replacement needs an independent confirmation before opening.
+            self.ended_through = self.ended_through.max(Some(*started_at));
+            self.publish(StreamState::Offline);
+            if let Some(s) = current {
+                if Some(s.started_at) > self.ended_through {
+                    self.probe = Some(OnlineProbe {
+                        id: s.id,
+                        started_at: s.started_at,
+                        retries: 0,
+                    });
+                }
+                self.next_check = Some(Instant::now() + RETRY_INTERVAL);
+            }
+            return Ok(());
+        }
+        match current {
+            None => self.publish(StreamState::Offline),
+            Some(s) if Some(s.started_at) <= self.ended_through => {
+                self.publish(StreamState::Offline);
+                self.next_check = Some(Instant::now() + RETRY_INTERVAL);
+            }
+            Some(s) => {
+                self.publish(StreamState::Live {
+                    id: s.id,
+                    started_at: s.started_at,
+                    verified_at: now_millis(),
+                });
+                self.next_check = Some(Instant::now() + LIVE_INTERVAL);
+            }
+        }
         Ok(())
     }
 
@@ -209,6 +278,7 @@ impl<E: Effects> Worker<'_, E> {
                     .map_or(event.sent_at, |t| t.max(event.sent_at)),
             );
             self.probe = None;
+            self.next_check = None;
             self.publish(StreamState::Offline);
         }
         let promotion = match &event.payload {
@@ -237,7 +307,6 @@ impl<E: Effects> Worker<'_, E> {
             self.probe = Some(OnlineProbe {
                 id,
                 started_at,
-                next: Instant::now(),
                 retries: 0,
             });
             self.refresh().await?;
@@ -273,30 +342,47 @@ impl<E: Effects> Worker<'_, E> {
     }
 
     async fn listen(&mut self, mut session: Session, ids: Registry) -> Link<()> {
+        let mut stop = self.stop.clone();
+        let mut idle = Instant::now() + session.idle;
         loop {
-            let retry = self.probe.as_ref().map(|probe| probe.next);
-            let frame = tokio::select! {
-                _ = self.stop.wait_for(|b| *b) => return Ok(()),
-                item = timeout(session.idle, frame(&mut session.socket)) => Some(item.map_err(|_|Fault::Lost)??),
-                _ = tokio::time::sleep_until(retry.unwrap_or_else(Instant::now)), if retry.is_some() => None,
+            let deadline = self.next_check;
+            let (helix, channel) = (self.helix, self.channel);
+            let check = async {
+                tokio::time::sleep_until(deadline.unwrap_or_else(Instant::now)).await;
+                helix.stream_status(channel).await
             };
-            let Some(v) = frame else {
-                self.refresh().await?;
-                continue;
-            };
-            if v["metadata"]["message_type"] == "session_reconnect" {
-                let info = &v["payload"]["session"];
-                if info["status"] != "reconnecting" || info["id"] != session.id {
-                    return Err(invalid().into());
-                }
-                let url = reconnect_url(info["reconnect_url"].as_str().ok_or_else(invalid)?)?;
-                let Some(next) = self.transfer(&mut session, &ids, open(url)).await? else {
-                    return Ok(());
+            tokio::pin!(check);
+            // Keep reading frames while Helix is in flight. A transition
+            // invalidates the old read. HTTP traffic never resets socket idle.
+            loop {
+                let v = tokio::select! {
+                    _ = stop.wait_for(|b| *b) => return Ok(()),
+                    _ = tokio::time::sleep_until(idle) => return Err(Fault::Lost),
+                    item = frame(&mut session.socket) => item?,
+                    result = &mut check, if deadline.is_some() => {
+                        self.observe(result)?;
+                        break;
+                    }
                 };
-                session = next;
-                self.refresh().await?;
-            } else {
+                if v["metadata"]["message_type"] == "session_reconnect" {
+                    let info = &v["payload"]["session"];
+                    if info["status"] != "reconnecting" || info["id"] != session.id {
+                        return Err(invalid().into());
+                    }
+                    let url = reconnect_url(info["reconnect_url"].as_str().ok_or_else(invalid)?)?;
+                    let Some(next) = self.transfer(&mut session, &ids, open(url)).await? else {
+                        return Ok(());
+                    };
+                    session = next;
+                    idle = Instant::now() + session.idle;
+                    self.refresh().await?;
+                    break;
+                }
+                idle = Instant::now() + session.idle;
                 self.dispatch(v, &session.id, &ids).await?;
+                if self.next_check != deadline {
+                    break;
+                }
             }
         }
     }
@@ -327,27 +413,21 @@ async fn supervise(
     if !valid_id(channel) {
         return Err(Error::new(ErrorCode::InvalidArgument, "Invalid channel"));
     }
-    let mut worker = Worker {
-        helix: h,
-        stream: StreamState::Unknown,
-        ended_through: None,
-        probe: None,
-        channel,
-        pool,
-        effects,
-        stop,
-    };
+    let mut worker = Worker::new(h, channel, pool, effects, stop);
+    // A profile database is bound to one broadcaster. Read only after
+    // validating that binding, before opening the first subscription.
     let mut delay = 1;
     loop {
         let started = Instant::now();
         let setup = async {
             h.verified_channel(channel).await?;
-            // Check the database before creating any live subscriptions.
-            begin_event(pool, channel, h.environment())
-                .await?
-                .rollback()
-                .await
-                .map_err(storage)?;
+            let mut tx = begin_event(pool, channel, h.environment()).await?;
+            if worker.ended_through.is_none() {
+                worker.ended_through = sqlx::query_scalar(
+                    "SELECT MAX(sent_at) FROM twitch_event_receipts WHERE event_type='stream.offline'",
+                ).fetch_one(&mut *tx).await.map_err(storage)?;
+            }
+            tx.rollback().await.map_err(storage)?;
             let session = open(url).await?;
             let ids = subscribe(h, channel, &session.id).await?;
             Ok::<_, Fault>((session, ids))

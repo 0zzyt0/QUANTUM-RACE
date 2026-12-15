@@ -107,7 +107,8 @@ impl<T: TokenSource> Helix<T> {
                 StatusCode::ACCEPTED,
             ),
         };
-        let network = || Error::internal("Twitch request failed");
+        let network =
+            || Error::internal("Twitch request failed").with_details(json!({"helix":"NETWORK"}));
         let mut res = req
             .header("Client-Id", &self.client_id)
             .bearer_auth(token.bearer())
