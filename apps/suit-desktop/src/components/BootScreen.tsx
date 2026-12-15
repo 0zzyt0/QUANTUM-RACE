@@ -2,20 +2,22 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RotateCcw, ShieldAlert } from 'lucide-react';
 import { StatusBadge, SuitButton, computeBootProgress } from '@quantum-race/suit-ui';
-import type { AppStatus } from '../ipc';
+import type { AppStatus, IpcError } from '../ipc';
 
 const STEPS = ['core', 'data', 'link'] as const;
 
 interface Props {
   status: AppStatus | null;
   onRetry: () => void;
+  retrying?: boolean;
+  retryError?: IpcError | null;
 }
 
 /**
  * On-board computer POST & boot sequence.
  * Preserves app_get_status polling contract and fail-closed database error state.
  */
-export function BootScreen({ status, onRetry }: Props) {
+export function BootScreen({ status, onRetry, retrying = false, retryError = null }: Props) {
   const { t } = useTranslation();
   const [shown, setShown] = useState(1);
 
@@ -53,7 +55,7 @@ export function BootScreen({ status, onRetry }: Props) {
         <ul className="suit-boot-log suit-num">
           {STEPS.slice(0, visible).map((s, i) => {
             const fail = failed && s === 'data';
-            const done = !fail && (i < visible - 1 || ready);
+            const done = !fail && (s === 'core' ? i < visible - 1 || ready : ready);
             return (
               <li key={s} className={fail ? 'is-fail' : done ? 'is-done' : 'is-run'}>
                 <span className={fail ? 'crit' : done ? 'ok' : 'run'}>
@@ -78,9 +80,14 @@ export function BootScreen({ status, onRetry }: Props) {
             <p className="suit-num suit-boot-error-code">
               {status.databaseError?.code}: {status.databaseError?.message}
             </p>
-            <SuitButton variant="danger" onClick={onRetry}>
+            {retryError && (
+              <p className="suit-num suit-boot-error-code" role="alert">
+                {retryError.code}: {retryError.message}
+              </p>
+            )}
+            <SuitButton variant="danger" onClick={onRetry} disabled={retrying}>
               <RotateCcw size={15} aria-hidden />
-              {t('error.retry')}
+              {retrying ? t('boot.retrying') : t('error.retry')}
             </SuitButton>
           </div>
         ) : (
