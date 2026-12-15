@@ -9,6 +9,9 @@ import {
 import { setLanguage, type Language } from '../i18n';
 import type { DockPosition } from '../nav';
 import type { AppStatus } from '../ipc';
+import { AudioMixerPanel } from '../components/AudioMixerPanel';
+import { BackupRestorePanel } from '../components/BackupRestorePanel';
+import { DiscordControlPanel } from '../components/DiscordControlPanel';
 import { EarningSettingsPanel } from '../components/EarningSettingsPanel';
 import { TwitchControlPanel } from '../components/TwitchControlPanel';
 
@@ -43,7 +46,19 @@ export function SettingsPage({ dock, onDock, status }: Props) {
         <EarningSettingsPanel appStatus={status} />
       </SuitPanel>
 
-      <SuitPanel title={t('settings.dock')} code="UI-03" tone="cyan">
+      <SuitPanel title={t('settings.audio')} code="AUD-03" tone="amber" className="suit-span-2">
+        <AudioMixerPanel />
+      </SuitPanel>
+
+      <SuitPanel title={t('settings.discord')} code="DISC-04" tone="violet" className="suit-span-2">
+        <DiscordControlPanel />
+      </SuitPanel>
+
+      <SuitPanel title={t('settings.backup')} code="BKP-05" tone="emerald" className="suit-span-2">
+        <BackupRestorePanel appStatus={status} />
+      </SuitPanel>
+
+      <SuitPanel title={t('settings.dock')} code="UI-06" tone="cyan">
         <p className="suit-panel-desc">{t('settings.dockHint')}</p>
         <SegmentedControl
           value={dock}
@@ -53,7 +68,7 @@ export function SettingsPage({ dock, onDock, status }: Props) {
         />
       </SuitPanel>
 
-      <SuitPanel title={t('settings.language')} code="LOC-04" tone="violet">
+      <SuitPanel title={t('settings.language')} code="LOC-07" tone="violet">
         <p className="suit-panel-desc">{t('settings.languageHint')}</p>
         <SegmentedControl
           value={currentLang}
@@ -63,7 +78,7 @@ export function SettingsPage({ dock, onDock, status }: Props) {
         />
       </SuitPanel>
 
-      <SuitPanel title={t('settings.data')} code="SYS-05" tone="emerald" className="suit-span-2">
+      <SuitPanel title={t('settings.data')} code="SYS-08" tone="emerald" className="suit-span-2">
         <dl className="suit-dl">
           <dt>{t('settings.environment')}</dt>
           <dd>

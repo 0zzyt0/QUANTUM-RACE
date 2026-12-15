@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — Gemini — SQP-022 Audio Mixer, Discord & Backup/Restore Settings UI (rehearsal mode)
+
+- Implemented `SQP-022` on branch `feature/gemini/SQP-022-audio-discord-backup-ui` (off `develop` `5a022c5`), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7732157537), strictly presentation layer in deterministic rehearsal/preview mode (no real Discord HTTP posts, no disk/SQLite writes, zero `Math.random()`).
+- Added `settingsModulesModels.ts`, `AudioMixerPanel.tsx` (`AUD-03`), `DiscordControlPanel.tsx` (`DISC-04`, webhook masked by default with 10 s auto-re-mask + `"Visible on stream"` warning), `BackupRestorePanel.tsx` (`BKP-05`, profile isolation, SHA-256 verification gating, crimson `SuitModal` typed `RESTAURAR`/`RESTORE` confirmation), mounted in `SettingsPage.tsx` with 100% ES/EN locale parity and cockpit styles.
+- Verified locally: `prettier --check`, `eslint` (0 errors), `tsc --noEmit` (root + `apps/suit-desktop`, 0 errors), `vitest run suit-` (11/11 files, 59/59 tests including 9 new tests in `tests/unit/suit-desktop-settings-modules.test.ts` and ES/EN parity), and `vite build` (`apps/suit-overlay` → `apps/suit-desktop`, 0 warnings). Left Rust, `src/ipc/`, `src-tauri/`, `Cargo.*`, `docs/adr/`, `main`, and v1.0.1 untouched. Draft PR opened; awaiting CI, review, and owner authorization.
+
 ## 2026-12-15 — ChatGPT — SQP-007b sync after #97 and #98
 
 [Synced #100](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7729945364) with develop 8b455bb at f7212d6. Preserved both activity logs. The Twitch sources match [Claude’s reviewed head](https://github.com/0zzyt0/QUANTUM-RACE/pull/100#pullrequestreview-6347606383). The desktop, router and economy match develop. Local checks passed 177 non-desktop Rust tests including 91 Twitch tests, the separate v1 fixture with six audit entries and zero mismatches, and 42 targeted SUIT tests. Rustfmt and Linux and Windows GNU Clippy passed for Twitch, commands and economy.

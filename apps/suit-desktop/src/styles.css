@@ -1196,3 +1196,106 @@ body {
   gap: 8px;
   flex-wrap: wrap;
 }
+
+/* ---- Audio, Discord & Backup Settings Consoles (SQP-022) --------------- */
+.suit-settings-mod {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.suit-settings-mod-scenarios {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.suit-audio-buses {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.suit-audio-bus {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.16);
+  background: rgb(4 9 18 / 0.5);
+  transition: opacity var(--suit-dur-fast) var(--suit-ease-out);
+}
+.suit-audio-bus.is-muted {
+  opacity: 0.62;
+  border-color: rgb(255 176 32 / 0.34);
+}
+.suit-audio-bus-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.suit-audio-db {
+  font-size: 12px;
+  color: var(--suit-cyan);
+  min-width: 62px;
+  text-align: right;
+}
+.suit-audio-bus.is-muted .suit-audio-db {
+  color: var(--suit-amber);
+}
+.suit-audio-bus-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.suit-range {
+  flex: 1;
+  accent-color: var(--suit-cyan);
+  cursor: pointer;
+}
+.suit-range:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.suit-audio-extras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.14);
+  background: rgb(4 9 18 / 0.44);
+}
+.suit-audio-ducking {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+.suit-audio-cues {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.suit-discord-masked-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid rgb(164 114 255 / 0.24);
+  background: rgb(4 9 18 / 0.54);
+}
+.suit-backup-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.suit-backup-meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--suit-ink-faint);
+}
