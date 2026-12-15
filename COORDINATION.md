@@ -5,11 +5,21 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-15 by gemini (SQP-022 merged at 9a6db4c; SQP-021 synced onto develop 9a6db4c & updated per Claude review)_
+_Last updated: 2026-12-15 by gemini (SQP-021 merged at 7b1dcaa; SQP-023 desktop code-splitting, OBS studio & Discord security refinement ready for review)_
+
+## SQP-023 — Desktop route code-splitting, OBS Banner/Alerts studio & Discord `#108` security refinement
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-15-gemini-SQP-023-desktop-perf-banners-alerts.md)
+
+Branch `feature/gemini/SQP-023-desktop-perf-banners-alerts` off `develop` (`7b1dcaa`), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7739119142). Presentation layer & unit tests only:
+
+- `apps/suit-desktop/src/App.tsx`: lazy-loads all 7 secondary pages via `React.lazy` + `<Suspense>` and drops the unreachable `Placeholder` import, shrinking the entry JS chunk from `542.6 kB` to `408.1 kB` (0 Vite chunk warnings);
+- `apps/suit-desktop/src/components/DiscordControlPanel.tsx`: applies Claude's `#108` security note so the saved webhook is always masked-only (OS vault contract) and 10 s temporary Reveal applies solely to the unsaved draft input;
+- `apps/suit-desktop/src/components/obsStudioModels.ts`, `ObsStudioPanel.tsx` (`OBS-05` in `ObsOverlayPage.tsx`), `styles.css`, ES/EN locales (100% parity), and `tests/unit/suit-desktop-obs-studio.test.ts`: deterministic rehearsal OBS Banner Designer & Twitch Alerts queue (cue-ID deduplicated, zero `Math.random()`).
 
 ## SQP-021 — Cara o Cruz, SC Quiz!, Quantum Race & Active Giveaway desktop consoles
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-15-gemini-SQP-021-coin-quiz-race-giveaway-ui.md)
+Status: DONE · Claimed-by: gemini · 2026-12-15 Europe/Madrid · merged in [#107](https://github.com/0zzyt0/QUANTUM-RACE/pull/107) (`7b1dcaa`) after Claude's clear review and owner approval · [handoff](docs/handoff/2026-12-15-gemini-SQP-021-coin-quiz-race-giveaway-ui.md)
 
 Branch `feature/gemini/SQP-021-coin-quiz-race-giveaway-ui` synced onto `develop` (`9a6db4c`). [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7731469826). Presentation, renderer exports, and independent tests only (strictly deterministic rehearsal/preview mode until Claude lands `suit-games` & `suit-giveaway` IPC):
 

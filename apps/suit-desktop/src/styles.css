@@ -1648,3 +1648,117 @@ body {
   font-size: 11.5px;
   color: var(--suit-ink-faint);
 }
+
+/* ---- Route Lazy Fallback & OBS Banner / Alerts Studio (SQP-023) --------- */
+.suit-route-loading {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  font-family: var(--suit-font-display);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--suit-ink-faint);
+}
+.suit-obs-studio-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+.suit-obs-studio-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  border: 1px solid rgb(0 224 255 / 0.16);
+  background: rgb(4 9 18 / 0.52);
+}
+.suit-banner-preview {
+  --banner-accent: var(--suit-cyan);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in oklab, var(--banner-accent) 55%, transparent);
+  background: linear-gradient(
+    95deg,
+    color-mix(in oklab, var(--banner-accent) 16%, rgb(4 9 18 / 0.88)),
+    rgb(4 9 18 / 0.82)
+  );
+  box-shadow: 0 0 18px color-mix(in oklab, var(--banner-accent) 18%, transparent);
+  transition: opacity var(--suit-dur-fast) var(--suit-ease-out);
+}
+.suit-banner-preview.is-tone-amber {
+  --banner-accent: var(--suit-amber);
+}
+.suit-banner-preview.is-tone-violet {
+  --banner-accent: var(--suit-violet, #a472ff);
+}
+.suit-banner-preview.is-tone-emerald {
+  --banner-accent: var(--suit-emerald, #2de394);
+}
+.suit-banner-preview.is-hidden {
+  opacity: 0.4;
+  border-style: dashed;
+}
+.suit-banner-preview-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 190px;
+}
+.suit-banner-tag {
+  font-family: var(--suit-font-display);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--banner-accent);
+}
+.suit-banner-title {
+  margin: 0;
+  font-size: 15px;
+  color: var(--suit-ink);
+}
+.suit-banner-sub {
+  margin: 0;
+  font-size: 12px;
+  color: var(--suit-ink-dim);
+}
+.suit-alert-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.suit-alert-pill {
+  --alert-accent: var(--suit-cyan);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border-left: 3px solid var(--alert-accent);
+  border-top: 1px solid color-mix(in oklab, var(--alert-accent) 28%, transparent);
+  border-right: 1px solid color-mix(in oklab, var(--alert-accent) 28%, transparent);
+  border-bottom: 1px solid color-mix(in oklab, var(--alert-accent) 28%, transparent);
+  background: color-mix(in oklab, var(--alert-accent) 10%, rgb(4 9 18 / 0.72));
+}
+.suit-alert-pill.is-tone-amber {
+  --alert-accent: var(--suit-amber);
+}
+.suit-alert-pill.is-tone-violet {
+  --alert-accent: var(--suit-violet, #a472ff);
+}
+.suit-alert-pill.is-tone-emerald {
+  --alert-accent: var(--suit-emerald, #2de394);
+}
+.suit-alert-pill-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
