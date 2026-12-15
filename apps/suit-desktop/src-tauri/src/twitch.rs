@@ -20,6 +20,8 @@ use suit_twitch::auth::{Activation, Identity, Poll, Role, TokenSource, TwitchAut
 use suit_twitch::eventsub::{self, Effects, Event, Outcome, StreamState};
 use suit_twitch::helix::Helix;
 use suit_twitch::irc::{DisconnectReason, IrcClient};
+
+use crate::presence::{Chatter, ChatterSource, Sampler};
 use tokio::sync::{Mutex, watch};
 use tokio::task::JoinHandle;
 
@@ -314,6 +316,11 @@ impl LiveSink {
             StreamState::Unknown | StreamState::Offline => self.gate.close(),
         }
     }
+
+    /// Readers of the gate (the presence sampler).
+    pub fn subscribe(&self) -> watch::Receiver<suit_commands::LiveWindow> {
+        self.gate.subscribe()
+    }
 }
 
 /// Everything one watcher run needs. `stop` turns true (or closes) when the
@@ -323,6 +330,8 @@ pub struct WatchArgs<A> {
     pub client_id: String,
     pub pool: SqlitePool,
     pub sink: LiveSink,
+    /// The configured bot, which never earns presence QC.
+    pub bot_login: String,
     pub stop: watch::Receiver<bool>,
 }
 
@@ -370,16 +379,48 @@ pub async fn watch_stream(args: WatchArgs<TwitchAuth>) -> Result<()> {
             "The connected broadcaster is not the channel",
         ));
     }
-    let helix = Helix::new(&args.client_id, args.auth)?;
+    let helix = Arc::new(Helix::new(&args.client_id, args.auth)?);
+    let source: ChatterSource = {
+        let helix = helix.clone();
+        let channel = identity.user_id.clone();
+        Arc::new(move || {
+            let (helix, channel) = (helix.clone(), channel.clone());
+            Box::pin(async move {
+                let users = helix.chatters(&channel).await?.payload.users;
+                Ok(users
+                    .into_iter()
+                    .map(|u| Chatter {
+                        id: u.id,
+                        login: u.login,
+                        display_name: u.display_name,
+                    })
+                    .collect())
+            })
+        })
+    };
+    // SQP-009: presence QC is sampled while this watcher runs, from the
+    // same gate it publishes; it never fails the watcher.
+    let presence = Sampler::new(
+        source,
+        args.pool.clone(),
+        args.sink.subscribe(),
+        Arc::new(suit_core::now_millis),
+        &identity.user_id,
+        &args.bot_login,
+    )
+    .run(args.stop.clone());
     let mut effects = HostEffects { sink: args.sink };
-    eventsub::run(
+    let stream = eventsub::run(
         &helix,
         &identity.user_id,
         &args.pool,
         &mut effects,
         args.stop,
-    )
-    .await
+    );
+    tokio::select! {
+        r = stream => r,
+        () = presence => Ok(()),
+    }
 }
 
 struct StreamRuntime {
@@ -396,6 +437,7 @@ impl StreamRuntime {
         client_id: String,
         pool: SqlitePool,
         sink: LiveSink,
+        bot_login: String,
         retry: Duration,
     ) -> Self {
         let (stop, stop_rx) = watch::channel(false);
@@ -408,6 +450,7 @@ impl StreamRuntime {
                     client_id: client_id.clone(),
                     pool: pool.clone(),
                     sink: sink.clone(),
+                    bot_login: bot_login.clone(),
                     stop: stop_rx.clone(),
                 })
                 .await;
@@ -707,6 +750,7 @@ impl<A: AuthService> TwitchHub<A> {
             config.client_id.clone(),
             pool,
             self.sink(),
+            config.bot_login.clone(),
             self.watch_retry,
         ));
     }

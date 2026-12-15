@@ -5,6 +5,7 @@
 
 mod commands;
 mod overlay;
+mod presence;
 mod state;
 mod twitch;
 
