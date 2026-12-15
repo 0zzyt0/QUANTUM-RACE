@@ -5,11 +5,11 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-15 by claude (SQP-025 claimed)_
+_Last updated: 2026-12-15 by claude (SQP-025 review required)_
 
 ## SQP-025 — `suit-games`: minigame rules in ADR-0023 §9 and the Coin engine
 
-Status: IN_PROGRESS · Claimed-by: claude · 2026-12-15 Europe/Madrid
+Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-15-claude-SQP-025-suit-games-coin.md)
 
 Branch `feature/claude/SQP-025-suit-games`.
 
