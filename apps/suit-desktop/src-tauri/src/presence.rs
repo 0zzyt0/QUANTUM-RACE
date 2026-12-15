@@ -3,9 +3,17 @@
 //! adjacent samples to the viewers present in both
 //! ([`suit_economy::award_presence_interval`]). Port of v1 `PresenceTracker`.
 //!
+//! Each sample first reconciles the follower and subscriber roster with
+//! Twitch ([`RosterSync`]), then scans the chatters and reads the stored
+//! follower flags. Chatters carry no membership, so a sample without a
+//! successful roster sync is a gap.
+//!
 //! An interval pays only when:
 //!
-//! * both samples were taken within [`MAX_SAMPLE_SKEW_MS`] of their boundary;
+//! * both samples started and ended within [`MAX_SAMPLE_SKEW_MS`] of their
+//!   boundary, on a clock that did not go backwards;
+//! * the viewer was a follower in both samples (and still is inside the
+//!   paying transaction);
 //! * both belong to the same live observation (one [`LiveWindow`]
 //!   generation), and that generation is still open right before commit;
 //! * the interval length did not change between them.
@@ -44,6 +52,9 @@ pub struct Chatter {
 type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 /// One complete chatter scan (Helix `GET /chat/chatters`).
 pub type ChatterSource = Arc<dyn Fn() -> BoxFuture<Result<Vec<Chatter>>> + Send + Sync>;
+/// One complete follower and subscriber reconciliation (Helix
+/// `sync_followers` and `sync_subscribers`). A failure keeps the prior roster.
+pub type RosterSync = Arc<dyn Fn() -> BoxFuture<Result<()>> + Send + Sync>;
 pub type Clock = Arc<dyn Fn() -> Millis + Send + Sync>;
 
 struct Seen {
@@ -60,6 +71,7 @@ struct Sample {
 }
 
 pub struct Sampler {
+    roster: RosterSync,
     source: ChatterSource,
     pool: SqlitePool,
     live: watch::Receiver<LiveWindow>,
@@ -71,6 +83,7 @@ pub struct Sampler {
 
 impl Sampler {
     pub fn new(
+        roster: RosterSync,
         source: ChatterSource,
         pool: SqlitePool,
         live: watch::Receiver<LiveWindow>,
@@ -79,6 +92,7 @@ impl Sampler {
         bot_login: &str,
     ) -> Self {
         Self {
+            roster,
             source,
             pool,
             live,
@@ -150,17 +164,25 @@ impl Sampler {
         {
             return Ok(None);
         }
-        let chatters = (self.source)().await;
-        let followers = self.followers().await;
-        let ended = (self.clock)();
         let boundary = bucket * size;
-        // `ended` is never before `started`, so one bound covers both.
-        if self.generation() != Some(generation) || ended - boundary > MAX_SAMPLE_SKEW_MS {
-            // Another observation, or too late to stand for this boundary.
+        if started - boundary > MAX_SAMPLE_SKEW_MS {
+            // This boundary is already too old: a gap, without asking Twitch.
             self.last = None;
             return Ok(None);
         }
-        let (chatters, followers) = (chatters?, followers?);
+        (self.roster)().await?;
+        let chatters = (self.source)().await?;
+        let followers = self.followers().await?;
+        let ended = (self.clock)();
+        if self.generation() != Some(generation)
+            || ended < started
+            || ended - boundary > MAX_SAMPLE_SKEW_MS
+        {
+            // Another observation, a clock that went back, or too late to
+            // stand for this boundary.
+            self.last = None;
+            return Ok(None);
+        }
         let viewers = chatters
             .into_iter()
             .filter(|c| {
@@ -206,7 +228,7 @@ impl Sampler {
                     twitch_user_id: id,
                     login: &seen.login,
                     display_name: &seen.display_name,
-                    follower_at_start: before.follower,
+                    follower_in_both_samples: before.follower && seen.follower,
                 })
             })
             .collect();
@@ -244,6 +266,31 @@ impl Sampler {
     }
 }
 
+/// How often the roster is reconciled outside the presence samples, live or
+/// not (SQP-007 host contract: startup, fresh connections and periodically).
+pub const ROSTER_EVERY: Duration = Duration::from_secs(10 * 60);
+
+/// Reconciles the roster at start, whenever `kick` fires (a fresh EventSub
+/// connection) and every `every`, until `stop`. Never fails: a failed sync
+/// keeps the prior roster and is retried on the next occasion.
+pub async fn keep_roster(
+    roster: RosterSync,
+    kick: Arc<tokio::sync::Notify>,
+    every: Duration,
+    mut stop: watch::Receiver<bool>,
+) {
+    loop {
+        if let Err(e) = roster().await {
+            tracing::warn!(code = ?e.code, "roster sync failed; keeping the prior roster");
+        }
+        tokio::select! {
+            _ = stop.wait_for(|b| *b) => return,
+            _ = kick.notified() => {}
+            _ = tokio::time::sleep(every) => {}
+        }
+    }
+}
+
 fn storage(_: sqlx::Error) -> Error {
     Error::new(suit_core::ErrorCode::Internal, "presence storage failed")
 }
@@ -264,13 +311,19 @@ mod tests {
     const B: Millis = (T0 / FIVE + 1) * FIVE;
     const CHANNEL_ID: &str = "900";
 
-    type Hook = Box<dyn FnOnce() + Send>;
+    type Hook = Box<dyn FnOnce() -> BoxFuture<()> + Send>;
 
-    /// The fake chatter list and something to do while it is being fetched.
+    /// The fake Twitch: the chatter list, what the roster sync does, and
+    /// something to do while the chatters are being fetched.
     #[derive(Default)]
     struct Script {
         chatters: Vec<Chatter>,
         fail: bool,
+        roster_fail: bool,
+        /// `(twitch id, follower)` the next roster syncs write.
+        roster: Vec<(String, bool)>,
+        syncs: usize,
+        scans: usize,
         during: Option<Hook>,
     }
 
@@ -302,16 +355,42 @@ mod tests {
         let gate = Arc::new(LiveGate::new());
         let now = Arc::new(AtomicI64::new(T0));
         let script = Arc::new(StdMutex::new(Script::default()));
+        let roster: RosterSync = {
+            let (script, pool) = (script.clone(), pool.clone());
+            Arc::new(move || {
+                let (rows, fail) = {
+                    let mut s = script.lock().unwrap();
+                    s.syncs += 1;
+                    (s.roster.clone(), s.roster_fail)
+                };
+                let pool = pool.clone();
+                Box::pin(async move {
+                    if fail {
+                        return Err(Error::new(suit_core::ErrorCode::Internal, "roster down"));
+                    }
+                    for (id, follower) in rows {
+                        sqlx::query("UPDATE users SET is_follower = ? WHERE twitch_user_id = ?")
+                            .bind(follower)
+                            .bind(id)
+                            .execute(&pool)
+                            .await
+                            .unwrap();
+                    }
+                    Ok(())
+                })
+            })
+        };
         let source: ChatterSource = {
             let script = script.clone();
             Arc::new(move || {
                 let (list, fail, during) = {
                     let mut s = script.lock().unwrap();
+                    s.scans += 1;
                     (s.chatters.clone(), s.fail, s.during.take())
                 };
                 Box::pin(async move {
                     if let Some(f) = during {
-                        f();
+                        f().await;
                     }
                     if fail {
                         Err(Error::new(suit_core::ErrorCode::Internal, "helix down"))
@@ -326,6 +405,7 @@ mod tests {
             Arc::new(move || now.load(Ordering::SeqCst))
         };
         let sampler = Sampler::new(
+            roster,
             source,
             pool.clone(),
             gate.subscribe(),
@@ -383,7 +463,20 @@ mod tests {
         }
 
         fn during(&self, f: impl FnOnce() + Send + 'static) {
+            self.script.lock().unwrap().during = Some(Box::new(move || {
+                f();
+                Box::pin(async {})
+            }));
+        }
+
+        fn during_async(&self, f: impl FnOnce() -> BoxFuture<()> + Send + 'static) {
             self.script.lock().unwrap().during = Some(Box::new(f));
+        }
+
+        /// What Twitch reports as followers from the next roster sync on.
+        fn roster(&self, rows: &[(&str, bool)]) {
+            self.script.lock().unwrap().roster =
+                rows.iter().map(|(id, f)| ((*id).to_owned(), *f)).collect();
         }
 
         async fn tick_at(&mut self, at: Millis) -> Option<PresenceOutcome> {
@@ -549,5 +642,152 @@ mod tests {
         drop(std::mem::replace(&mut w.gate, Arc::new(LiveGate::new())));
         assert_eq!(w.tick_at(B + FIVE + 1_000).await, None);
         assert_eq!(w.qc(u).await, 0);
+    }
+
+    #[tokio::test]
+    async fn the_roster_is_reconciled_before_each_sample() {
+        let mut w = world().await;
+        // Stored as a follower, but Twitch says they unfollowed while the
+        // app was closed: the sync corrects it before anyone is paid.
+        let stale = w.viewer("1", true).await;
+        // Stored as not following, but Twitch lists them as a follower.
+        let missed = w.viewer("2", false).await;
+        w.roster(&[("1", false), ("2", true)]);
+        w.chat(&["1", "2"]);
+        w.gate.open(B - 1_000);
+        w.tick_at(B + 1_000).await;
+        let out = w.tick_at(B + FIVE + 1_000).await.unwrap();
+        assert_eq!((out.credited, out.ineligible), (1, 1));
+        assert_eq!(w.qc(stale).await, 0);
+        assert_eq!(w.qc(missed).await, 50);
+        assert_eq!(w.script.lock().unwrap().syncs, 2, "one sync per sample");
+    }
+
+    #[tokio::test]
+    async fn a_failed_roster_sync_is_a_gap() {
+        let mut w = world().await;
+        let u = w.viewer("1", true).await;
+        w.chat(&["1"]);
+        w.gate.open(B - 1_000);
+        w.tick_at(B + 1_000).await;
+        w.script.lock().unwrap().roster_fail = true;
+        w.now.store(B + FIVE + 1_000, Ordering::SeqCst);
+        assert!(w.sampler.tick().await.is_err());
+        assert_eq!(
+            w.script.lock().unwrap().scans,
+            1,
+            "no chatter scan without a roster"
+        );
+        w.script.lock().unwrap().roster_fail = false;
+        assert_eq!(
+            w.tick_at(B + FIVE + 20_000).await,
+            None,
+            "a retry is a first sample"
+        );
+        assert_eq!(w.tick_at(B + 2 * FIVE + 1_000).await.unwrap().qc, 50);
+        assert_eq!(w.qc(u).await, 50);
+    }
+
+    #[tokio::test]
+    async fn the_closing_sample_must_show_a_follower_too() {
+        let mut w = world().await;
+        let u = w.viewer("1", true).await;
+        w.chat(&["1"]);
+        w.gate.open(B - 1_000);
+        w.tick_at(B + 1_000).await;
+        // They unfollow before the closing sample, and a re-follow is being
+        // written (uncommitted) while it is taken; it commits before we pay.
+        w.roster(&[("1", false)]);
+        let pool = w.pool.clone();
+        w.during_async(move || {
+            Box::pin(async move {
+                let mut writer = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+                sqlx::query("UPDATE users SET is_follower = 1 WHERE twitch_user_id = '1'")
+                    .execute(&mut *writer)
+                    .await
+                    .unwrap();
+                tokio::spawn(async move {
+                    tokio::time::sleep(Duration::from_millis(300)).await;
+                    writer.commit().await.unwrap();
+                });
+            })
+        });
+        let out = w.tick_at(B + FIVE + 1_000).await.unwrap();
+        assert_eq!((out.credited, out.ineligible), (0, 1));
+        assert_eq!(w.qc(u).await, 0);
+    }
+
+    #[tokio::test]
+    async fn a_clock_that_goes_back_during_a_scan_is_a_gap() {
+        let mut w = world().await;
+        let u = w.viewer("1", true).await;
+        w.chat(&["1"]);
+        w.gate.open(B - 1_000);
+        w.tick_at(B + 1_000).await;
+        // The closing scan starts just after B+5 and "ends" before it: it
+        // cannot stand for the end of the interval.
+        let now = w.now.clone();
+        w.during(move || now.store(B + FIVE - 1_000, Ordering::SeqCst));
+        w.now.store(B + FIVE + 1_000, Ordering::SeqCst);
+        assert_eq!(w.sampler.tick().await.unwrap(), None);
+        assert_eq!(w.qc(u).await, 0);
+    }
+
+    #[tokio::test]
+    async fn a_boundary_that_is_already_too_old_is_not_scanned() {
+        let mut w = world().await;
+        w.viewer("1", true).await;
+        w.chat(&["1"]);
+        w.gate.open(B - 1_000);
+        for i in 0..16 {
+            assert_eq!(w.tick_at(B + 65_000 + i * 15_000).await, None);
+        }
+        let counts = {
+            let s = w.script.lock().unwrap();
+            (s.syncs, s.scans)
+        };
+        assert_eq!(counts, (0, 0));
+        // A valid sample is kept by later ticks at the same boundary.
+        w.tick_at(B + FIVE + 1_000).await;
+        w.tick_at(B + FIVE + 50_000).await;
+        w.tick_at(B + FIVE + 200_000).await;
+        assert_eq!(w.script.lock().unwrap().scans, 1);
+        assert_eq!(w.tick_at(B + 2 * FIVE + 1_000).await.unwrap().qc, 50);
+    }
+
+    #[tokio::test]
+    async fn the_roster_keeper_syncs_at_start_on_kick_and_periodically() {
+        let count = Arc::new(AtomicI64::new(0));
+        let roster: RosterSync = {
+            let count = count.clone();
+            Arc::new(move || {
+                count.fetch_add(1, Ordering::SeqCst);
+                Box::pin(async { Err(Error::new(suit_core::ErrorCode::Internal, "down")) })
+            })
+        };
+        let kick = Arc::new(tokio::sync::Notify::new());
+        let (stop, stop_rx) = watch::channel(false);
+        let task = tokio::spawn(keep_roster(
+            roster,
+            kick.clone(),
+            Duration::from_millis(200),
+            stop_rx,
+        ));
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(
+            count.load(Ordering::SeqCst),
+            1,
+            "at start, and failures do not stop it"
+        );
+        kick.notify_one();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(count.load(Ordering::SeqCst), 2, "after a fresh connection");
+        tokio::time::sleep(Duration::from_millis(250)).await;
+        assert_eq!(count.load(Ordering::SeqCst), 3, "periodically");
+        stop.send(true).unwrap();
+        tokio::time::timeout(Duration::from_secs(1), task)
+            .await
+            .unwrap()
+            .unwrap();
     }
 }

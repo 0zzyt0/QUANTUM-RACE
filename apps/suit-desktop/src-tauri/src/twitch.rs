@@ -21,7 +21,7 @@ use suit_twitch::eventsub::{self, Effects, Event, Outcome, StreamState};
 use suit_twitch::helix::Helix;
 use suit_twitch::irc::{DisconnectReason, IrcClient};
 
-use crate::presence::{Chatter, ChatterSource, Sampler};
+use crate::presence::{Chatter, ChatterSource, ROSTER_EVERY, RosterSync, Sampler, keep_roster};
 use tokio::sync::{Mutex, watch};
 use tokio::task::JoinHandle;
 
@@ -349,11 +349,18 @@ const WATCH_RETRY_MAX: Duration = Duration::from_secs(60);
 /// are applied by `suit_twitch` itself.
 struct HostEffects {
     sink: LiveSink,
+    /// Wakes the roster keeper after a fresh EventSub connection.
+    roster_now: Arc<tokio::sync::Notify>,
 }
 
 impl Effects for HostEffects {
     fn stream_state(&mut self, state: StreamState) {
         self.sink.publish(&state);
+    }
+
+    /// Membership changes may have been missed while disconnected.
+    fn connected(&mut self) {
+        self.roster_now.notify_one();
     }
 
     async fn apply(
@@ -398,9 +405,30 @@ pub async fn watch_stream(args: WatchArgs<TwitchAuth>) -> Result<()> {
             })
         })
     };
+    let roster: RosterSync = {
+        let (helix, channel, pool) = (helix.clone(), identity.user_id.clone(), args.pool.clone());
+        Arc::new(move || {
+            let (helix, channel, pool) = (helix.clone(), channel.clone(), pool.clone());
+            Box::pin(async move {
+                helix.sync_followers(&channel, &pool).await?;
+                helix.sync_subscribers(&channel, &pool).await?;
+                Ok(())
+            })
+        })
+    };
+    // SQP-007 host contract: reconcile the roster at start, after each fresh
+    // EventSub connection and periodically, live or not.
+    let roster_now = Arc::new(tokio::sync::Notify::new());
+    let keeper = keep_roster(
+        roster.clone(),
+        roster_now.clone(),
+        ROSTER_EVERY,
+        args.stop.clone(),
+    );
     // SQP-009: presence QC is sampled while this watcher runs, from the
     // same gate it publishes; it never fails the watcher.
     let presence = Sampler::new(
+        roster,
         source,
         args.pool.clone(),
         args.sink.subscribe(),
@@ -409,7 +437,10 @@ pub async fn watch_stream(args: WatchArgs<TwitchAuth>) -> Result<()> {
         &args.bot_login,
     )
     .run(args.stop.clone());
-    let mut effects = HostEffects { sink: args.sink };
+    let mut effects = HostEffects {
+        sink: args.sink,
+        roster_now,
+    };
     let stream = eventsub::run(
         &helix,
         &identity.user_id,
@@ -420,6 +451,7 @@ pub async fn watch_stream(args: WatchArgs<TwitchAuth>) -> Result<()> {
     tokio::select! {
         r = stream => r,
         () = presence => Ok(()),
+        () = keeper => Ok(()),
     }
 }
 
@@ -2299,7 +2331,16 @@ mod hub_tests {
             epoch: Arc::new(std::sync::Mutex::new(0)),
             mine: 0,
         };
-        let mut fx = HostEffects { sink };
+        let roster_now = Arc::new(tokio::sync::Notify::new());
+        let mut fx = HostEffects {
+            sink,
+            roster_now: roster_now.clone(),
+        };
+        // A fresh EventSub connection asks for a roster reconciliation.
+        fx.connected();
+        tokio::time::timeout(Duration::from_secs(1), roster_now.notified())
+            .await
+            .expect("connected wakes the roster keeper");
         let db = pool(tempfile::tempdir().unwrap().path()).await;
         let mut conn = db.acquire().await.unwrap();
         let ev = |payload| Ingress {

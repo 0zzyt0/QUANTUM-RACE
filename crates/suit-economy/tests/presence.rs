@@ -80,12 +80,12 @@ async fn set_qc_earning(c: &mut SqliteConnection, on: bool, at: i64) {
     .unwrap();
 }
 
-fn seen<'a>(id: &'a str, follower_at_start: bool) -> PresenceViewer<'a> {
+fn seen<'a>(id: &'a str, follower_in_both_samples: bool) -> PresenceViewer<'a> {
     PresenceViewer {
         twitch_user_id: id,
         login: "",
         display_name: "",
-        follower_at_start,
+        follower_in_both_samples,
     }
 }
 
@@ -339,13 +339,13 @@ async fn an_invalid_chatter_row_is_skipped_without_blocking_the_others() {
             twitch_user_id: "not-a-number",
             login: "bad",
             display_name: "bad",
-            follower_at_start: true,
+            follower_in_both_samples: true,
         },
         PresenceViewer {
             twitch_user_id: "12",
             login: "pilot12",
             display_name: "Pilot12",
-            follower_at_start: true,
+            follower_in_both_samples: true,
         },
     ];
     let out = award_presence_interval(

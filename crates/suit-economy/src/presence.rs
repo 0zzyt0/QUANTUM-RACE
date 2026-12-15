@@ -36,10 +36,11 @@ pub struct PresenceViewer<'a> {
     pub twitch_user_id: &'a str,
     pub login: &'a str,
     pub display_name: &'a str,
-    /// The stored follower flag when the opening sample was taken. Together
-    /// with the check at the end, followers are checked at both ends
+    /// The stored follower flag was set in **both** boundary samples, each
+    /// read right after a roster sync. Together with the eligibility check
+    /// inside this transaction, followers are checked at both ends
     /// (ADR-0023 invariant 7).
-    pub follower_at_start: bool,
+    pub follower_in_both_samples: bool,
 }
 
 /// One clock-aligned interval `[started_at, ended_at)`.
@@ -142,7 +143,8 @@ async fn award_in(
             out.duplicates += 1;
             continue;
         }
-        if !v.follower_at_start || eligibility(conn, user, Purpose::Earn).await? != Verdict::Allowed
+        if !v.follower_in_both_samples
+            || eligibility(conn, user, Purpose::Earn).await? != Verdict::Allowed
         {
             out.ineligible += 1;
             continue;
