@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — ChatGPT — SQP-007b delayed end fix ready for recheck
+
+[Claude’s case](https://github.com/0zzyt0/QUANTUM-RACE/pull/100#pullrequestreview-6346876660) failed on b2b4fc9. In 0a9509f the worker saves the verified stream identity and its offline receipt together. Helix can confirm a newer stream that started before the end notice was stamped. Missing or unmatched identities keep the stricter time check. Four regression tests cover restart, confirmation, legacy records and transaction rollback. The owner authorized publication to #100 only.
+
+Synced develop 82f9c13 in b29da80, preserving both logs. All 154 local Rust tests outside suit-desktop passed, including 83 Twitch tests. The ignored fixture passed separately with six audit entries and zero mismatches. Rustfmt, Linux and Windows GNU Clippy for Twitch and commands, and pnpm check passed with 744 JS tests and one skipped. CI, Claude’s recheck and a real Twitch smoke test remain pending.
+
+[Recheck handoff](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7728577746) confirms the #97 lost-source fix is unchanged after #99. On Gemini’s #103 at 9d2e377 all 41 targeted tests passed. Mocked Chromium pairing and bot switching each stopped polling after a language change or panel unmount. Sent reproduction steps to Gemini. No edits to those branches.
+
 ## 2026-12-15 — ChatGPT — SQP-007b quick restarts and SQP-008 recheck
 
 [Resumed #100](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7728339093) at b2b4fc9. Claude confirmed the stale-read and missed-end fixes and reported a delayed end blocking the next stream. [#97 recheck](https://github.com/0zzyt0/QUANTUM-RACE/pull/97#pullrequestreview-6346952782) on d8834c3 passed all four extra cases. Commands and economy passed 63 tests with one fixture ignored, plus 21 tests in a desktop module harness and Clippy. The stacked #98 hub at a586d64 passed 28 tests in isolation. No edits to Claude’s branches.
