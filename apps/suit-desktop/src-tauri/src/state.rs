@@ -15,12 +15,15 @@ pub struct AppState {
     opening: Mutex<()>,
     /// Twitch config, account pairing and live chat for this profile.
     pub twitch: crate::twitch::TwitchHub,
+    /// The OBS overlay server for this profile (SQP-016).
+    pub overlay: crate::overlay::OverlayRuntime,
 }
 
 impl AppState {
-    pub fn new(data_dir: PathBuf, environment: DataEnvironment) -> Self {
+    pub fn new(data_dir: PathBuf, environment: DataEnvironment, overlay_dir: PathBuf) -> Self {
         Self {
             twitch: crate::twitch::TwitchHub::new(data_dir.clone(), environment),
+            overlay: crate::overlay::OverlayRuntime::new(&data_dir, environment, overlay_dir),
             data_dir,
             environment,
             db: OnceCell::new(),
@@ -113,7 +116,11 @@ mod tests {
     #[tokio::test]
     async fn retry_reopens_after_the_cause_is_fixed() {
         let dir = tempfile::tempdir().unwrap();
-        let state = AppState::new(dir.path().to_path_buf(), DataEnvironment::Production);
+        let state = AppState::new(
+            dir.path().to_path_buf(),
+            DataEnvironment::Production,
+            dir.path().join("no-overlay"),
+        );
         // A demo file in the production slot: refused.
         let demo = open_database(OpenOptions::new(state.db_path(), DataEnvironment::Demo))
             .await

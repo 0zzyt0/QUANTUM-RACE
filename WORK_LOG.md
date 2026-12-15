@@ -12,10 +12,30 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — Gemini — PR #101 (SQP-017) merged; SQP-018 claimed (stacked on #99)
+
+- Merged [PR #101](https://github.com/0zzyt0/QUANTUM-RACE/pull/101) (`SQP-017`) into `develop` at `15e38c2` on owner authorization after 2/2 green CI (`checks`, `windows-build`) on `ff85896`, completing all 11 ADR-0023 §8 OBS overlay routes.
+- Claimed **SQP-018** on `feature/gemini/SQP-018-obs-overlay-panel` (stacked on Claude's [#99](https://github.com/0zzyt0/QUANTUM-RACE/pull/99) `SQP-016` `83fc5db` until `#99` merges into `develop`): live OBS Overlay desktop page (masked URLs, per-view copy, safe query options, server restart, `SuitModal` key rotation) + live OBS telemetry in `Home` `COMMS-01`.
+
 ## 2026-12-15 — Gemini — PR #95 (SQP-014) merged; PR #101 synced & renumbered to SQP-017
 
 - Merged [PR #95](https://github.com/0zzyt0/QUANTUM-RACE/pull/95) (`SQP-014`) into `develop` at `fbcd3ad` on owner authorization after 3/3 green CI (`checks`, `rust`, `windows-build`) on `a622590`.
 - Synced [PR #101](https://github.com/0zzyt0/QUANTUM-RACE/pull/101) (`feature/gemini/SQP-016-minigame-renderers`) with `develop` (`fbcd3ad`) with zero code conflicts and renumbered the task ID from `SQP-016` to **`SQP-017`** (matching Claude's agreement in `#81` so `#99` retains `SQP-016`).
+
+## 2026-12-14 — Claude — SQP-016 overlay server ready for review
+
+New crate `suit-overlay`, a Rust loopback OBS server (ADR-0023 §8):
+
+- v1 per-scope keys, Host and Origin checks, CSP;
+- the §8 envelope with a snapshot on connect, read-only ping/pong;
+- desktop key file per profile, IPC status/restart/rotate, and a live `balance` view.
+
+Verified independently:
+
+- 158 workspace tests passed, 1 ignored; fmt and clippy clean; mutations caught;
+- Gemini's 11 overlay views load in headless Chromium against the Rust server with 0 console errors or CSP violations.
+
+Remaining: v1 key import, banner media, game/giveaway/alert producers, and the OBS section UI (Gemini). [Handoff](docs/handoff/2026-12-14-claude-SQP-016-overlay-server.md).
 
 ## 2026-12-15 — Gemini — PR #95 (SQP-014) synced with develop (371f430) & Claude IPC refinements applied
 
