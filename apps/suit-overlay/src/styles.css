@@ -628,3 +628,396 @@ body,
   background: linear-gradient(90deg, var(--ov-cyan), var(--ov-emerald));
   transition: width 120ms linear;
 }
+
+/* ---- Heads or Tails, SC Quiz!, Minería Loca & DataHack (SQP-017) -------- */
+.ov-coin-arena {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+.ov-coin-medallion {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 32px;
+  border-radius: 14px;
+  border: 1px solid rgb(255 176 32 / 0.38);
+  background: rgb(4 9 18 / 0.84);
+  box-shadow: 0 14px 36px rgb(0 0 0 / 0.5);
+}
+.ov-coin-medallion.is-side-uee {
+  border-color: rgb(0 224 255 / 0.72);
+  box-shadow: 0 0 32px rgb(0 224 255 / 0.25);
+}
+.ov-coin-medallion.is-side-vanduul {
+  border-color: rgb(255 59 92 / 0.72);
+  box-shadow: 0 0 32px rgb(255 59 92 / 0.25);
+}
+.ov-coin-svg {
+  width: 112px;
+  height: 112px;
+}
+.ov-coin-medallion.is-spinning .ov-coin-svg {
+  animation: ov-coin-flip 420ms linear infinite;
+}
+.ov-coin-label {
+  font-size: 13px;
+  color: var(--ov-ink);
+}
+.ov-coin-winners {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.ov-winner-chip {
+  padding: 5px 11px;
+  border-radius: 5px;
+  border: 1px solid rgb(0 229 160 / 0.45);
+  background: rgb(0 229 160 / 0.12);
+  font-size: 12px;
+}
+.ov-winner-chip strong {
+  color: var(--ov-emerald);
+}
+.ov-coin-foot {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 16px;
+}
+.ov-coin-side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11.5px;
+}
+.ov-coin-side.is-uee .ov-title {
+  color: var(--ov-cyan);
+}
+.ov-coin-side.is-vanduul {
+  text-align: right;
+}
+.ov-coin-side.is-vanduul .ov-title {
+  color: var(--ov-crimson);
+}
+.ov-coin-side.is-winner {
+  text-shadow: 0 0 12px rgb(0 229 160 / 0.5);
+}
+.ov-coin-split-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: rgb(4 9 18 / 0.7);
+}
+.ov-coin-split-uee {
+  background: linear-gradient(90deg, #0095cc, var(--ov-cyan));
+  transition: width 220ms ease;
+}
+.ov-coin-split-vanduul {
+  background: linear-gradient(90deg, var(--ov-crimson), #ff7a5c);
+  transition: width 220ms ease;
+}
+
+.ov-quiz-body {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 12px 0;
+}
+.ov-quiz-card {
+  width: min(820px, 100%);
+  padding: 20px 24px;
+  border-radius: 10px;
+  border: 1px solid rgb(0 224 255 / 0.34);
+  background: rgb(5 12 24 / 0.9);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ov-quiz-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ov-quiz-cat {
+  font-size: 11px;
+  color: var(--ov-cyan);
+}
+.ov-quiz-shields {
+  display: flex;
+  gap: 6px;
+  font-size: 11px;
+}
+.ov-shield-chip {
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid rgb(0 224 255 / 0.35);
+  background: rgb(0 224 255 / 0.1);
+}
+.ov-shield-chip.is-t2 {
+  border-color: rgb(149 104 255 / 0.5);
+  background: rgb(149 104 255 / 0.14);
+}
+.ov-shield-chip.is-t3 {
+  border-color: rgb(255 176 32 / 0.6);
+  background: rgb(255 176 32 / 0.16);
+  color: var(--ov-amber);
+}
+.ov-quiz-question {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.35;
+  font-weight: 600;
+}
+.ov-quiz-options {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.ov-quiz-opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.24);
+  background: rgb(10 22 40 / 0.72);
+  font-size: 14px;
+}
+.ov-quiz-opt.is-correct {
+  border-color: var(--ov-emerald);
+  background: rgb(0 229 160 / 0.18);
+  box-shadow: 0 0 20px rgb(0 229 160 / 0.25);
+}
+.ov-quiz-opt.is-dim {
+  opacity: 0.42;
+}
+.ov-quiz-key {
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: var(--ov-void);
+  background: var(--ov-cyan);
+}
+.ov-quiz-opt.is-correct .ov-quiz-key {
+  background: var(--ov-emerald);
+}
+.ov-quiz-label {
+  flex: 1;
+}
+.ov-quiz-votes {
+  font-size: 12px;
+  color: var(--ov-ink-dim);
+}
+.ov-quiz-leaders {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.ov-leader-pill {
+  padding: 3px 9px;
+  border-radius: 4px;
+  background: rgb(10 22 40 / 0.72);
+  border: 1px solid rgb(0 224 255 / 0.22);
+}
+
+.ov-mining-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(170px, 1fr));
+  gap: 14px;
+  align-content: center;
+  padding: 12px 0;
+}
+.ov-asteroid-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid rgb(0 229 160 / 0.28);
+  background: rgb(5 12 24 / 0.86);
+}
+.ov-asteroid-card.is-gold {
+  border-color: var(--ov-amber);
+  box-shadow: 0 0 22px rgb(255 176 32 / 0.26);
+}
+.ov-asteroid-card.is-quantanium {
+  border-color: var(--ov-crimson);
+  box-shadow: 0 0 22px rgb(255 59 92 / 0.28);
+}
+.ov-asteroid-card.is-empty {
+  border-color: rgb(139 166 196 / 0.35);
+  opacity: 0.76;
+}
+.ov-asteroid-card.is-firing {
+  border-color: var(--ov-cyan);
+  box-shadow: 0 0 20px rgb(0 224 255 / 0.35);
+}
+.ov-asteroid-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ov-asteroid-slot {
+  font-size: 13px;
+  color: var(--ov-cyan);
+}
+.ov-asteroid-visual {
+  display: grid;
+  place-items: center;
+  padding: 4px 0;
+}
+.ov-asteroid-svg {
+  width: 96px;
+  height: 64px;
+}
+.ov-asteroid-status {
+  margin: 0;
+  text-align: center;
+  font-size: 10.5px;
+  color: var(--ov-ink);
+}
+.ov-asteroid-card.is-gold .ov-asteroid-status {
+  color: var(--ov-amber);
+}
+.ov-asteroid-card.is-quantanium .ov-asteroid-status {
+  color: var(--ov-crimson);
+}
+.ov-asteroid-meter {
+  height: 5px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.08);
+  overflow: hidden;
+}
+.ov-asteroid-meter-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--ov-emerald), var(--ov-amber), var(--ov-crimson));
+}
+
+.ov-hack-terminal {
+  flex: 1;
+  margin: 12px auto;
+  width: min(780px, 100%);
+  padding: 20px 24px;
+  border-radius: 10px;
+  border: 1px solid rgb(255 59 92 / 0.42);
+  background: rgb(5 10 20 / 0.92);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+}
+.ov-hack-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ov-hack-cat {
+  font-size: 11px;
+  color: var(--ov-crimson);
+}
+.ov-hack-wildcards {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.ov-wildcard-cell {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  border: 1px solid rgb(0 224 255 / 0.35);
+  background: rgb(0 224 255 / 0.08);
+  color: var(--ov-ink-dim);
+}
+.ov-wildcard-cell.is-used {
+  border-color: var(--ov-amber);
+  background: rgb(255 176 32 / 0.16);
+  color: var(--ov-amber);
+  font-weight: 600;
+}
+.ov-hack-slots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 0;
+}
+.ov-hack-cell {
+  min-width: 44px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  font-weight: 700;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.35);
+  background: rgb(8 18 34 / 0.85);
+  color: var(--ov-cyan);
+}
+.ov-hack-cell.is-blank {
+  color: rgb(139 166 196 / 0.45);
+}
+.ov-hack-cell.is-space {
+  min-width: 18px;
+  border: none;
+  background: transparent;
+}
+.ov-hack-slots.is-decrypted .ov-hack-cell.is-letter {
+  border-color: var(--ov-emerald);
+  background: rgb(0 229 160 / 0.16);
+  color: var(--ov-emerald);
+}
+.ov-hack-winner {
+  text-align: center;
+  font-size: 14px;
+  color: var(--ov-emerald);
+}
+.ov-hack-log {
+  list-style: none;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: rgb(2 6 14 / 0.78);
+  border: 1px solid rgb(255 255 255 / 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+.ov-hack-log li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ov-hack-log li.is-match {
+  color: var(--ov-emerald);
+  font-weight: 600;
+}
+
+@keyframes ov-coin-flip {
+  0% {
+    transform: rotateY(0deg);
+  }
+  100% {
+    transform: rotateY(360deg);
+  }
+}
