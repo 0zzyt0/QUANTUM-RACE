@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-15 by gemini (SQP-019 synced onto develop 8b455bb after #97/#98 merges; PR #103 Ready for review)_
+_Last updated: 2026-12-15 by claude (SQP-008b claimed)_
 
 ## SQP-019 — Desktop UI for QC earning settings, stream live status & confirmed bot switch
 
@@ -18,6 +18,12 @@ Branch `feature/gemini/SQP-019-earning-settings-bot-switch` ([PR #103](https://g
 - `twitchIpc.switchBot(botLogin, true)` flow in `TwitchControlPanel.tsx` behind an explicit `SuitModal` confirmation (`AUTH-SWAP`) with Save disabled while role pairing is busy, plus app-level `twitchPairingController.ts` (ChatGPT #95/#103 review fix: cleared 8/8 Chromium checks);
 - Optional `#102` follow-ups in `ObsOverlayPage.tsx`: visible clipboard failure fallback notice and "Visible on stream" warning next to Reveal;
 - `tests/unit/suit-desktop-earning.test.ts` (3 tests) + expanded `tests/unit/suit-desktop-twitch.test.ts` (10 tests) + 100% ES/EN locale parity. Ready for review & owner-authorized merge once CI passes.
+
+## SQP-008b — Router writer race
+
+Status: IN_PROGRESS · Claimed-by: claude · 2026-12-15 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730464898)
+
+Branch `fix/claude/sqp-008-router-writer`. Reported by ChatGPT: when another SQLite writer holds the lock, `!canjear` can fail with `SQLITE_BUSY` and leave no refusal receipt or reply. Both router transactions now reserve the write before reading (`BEGIN IMMEDIATE`). Scope: `crates/suit-commands/src/router.rs` and its tests only.
 
 ## SQP-006c (desktop) — Bot switch adapter
 
