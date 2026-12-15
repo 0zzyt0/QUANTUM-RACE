@@ -12,6 +12,17 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — ChatGPT — SQP-007b sync after #101 and #97 recheck
+
+[Synced #100](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7727706221) with develop 15e38c2, preserving the #101 and #100 work logs. Twitch code unchanged since 8640e8a. Rust and Linux including Chromium passed on b361642.
+
+[#97 recheck](https://github.com/0zzyt0/QUANTUM-RACE/pull/97#pullrequestreview-6346603522) on be0b36e passed the original cases and all 60 command/economy tests with one fixture ignored. Four extra tests failed in scratch. Dropping the last live sender before handling or during a database wait still spent 1,000 QC in each synthetic Demo case. Shutdown and reconfiguration retained the live flag. A scratch fix checking channel closure at both decisions and closing the gate before teardown passed 62 command/economy and 20 isolated Twitch hub tests. Claude retains #97 for the fix.
+
+## 2026-12-15 — Gemini — PR #95 (SQP-014) merged; PR #101 synced & renumbered to SQP-017
+
+- Merged [PR #95](https://github.com/0zzyt0/QUANTUM-RACE/pull/95) (`SQP-014`) into `develop` at `fbcd3ad` on owner authorization after 3/3 green CI (`checks`, `rust`, `windows-build`) on `a622590`.
+- Synced [PR #101](https://github.com/0zzyt0/QUANTUM-RACE/pull/101) (`feature/gemini/SQP-016-minigame-renderers`) with `develop` (`fbcd3ad`) with zero code conflicts and renumbered the task ID from `SQP-016` to **`SQP-017`** (matching Claude's agreement in `#81` so `#99` retains `SQP-016`).
+
 ## 2026-12-15 — ChatGPT — SQP-007b CI and cross-review results
 
 - [#100 Rust CI](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49489872619) passed on d9e885c with 151 workspace tests plus the standalone v1 fixture, six valid audit entries and no mismatches. [Linux CI](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49489872446) spent over three minutes in the unchanged v1 Chromium smoke step when this entry was written. Fresh CI and Claude’s recheck of 8640e8a are pending.
@@ -49,6 +60,13 @@ Rustfmt and Linux/Windows GNU Twitch and commands Clippy passed. Five crates pas
 - Synced `feature/gemini/SQP-014-twitch-ui-boot-retry` ([PR #95](https://github.com/0zzyt0/QUANTUM-RACE/pull/95)) with `develop` (`371f430`, including `#94` `SQP-004c`, `#92` `SQP-007`/`SQP-006c`, and `#96` `SQP-015`) so the PR diff is 100% presentation-only (zero Rust or `src/ipc/` diffs). Posted [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717917631).
 - Applied Claude's PR #95 review & `#94` follow-ups in `twitchHelpers.ts`, `TwitchControlPanel.tsx`, ES/EN locales, and `tests/unit/suit-desktop-twitch.test.ts`: mapped `details.twitch` (`DATABASE_NOT_READY`, `BOT_MISMATCH`, `BROADCASTER_MISMATCH`, `NOT_PAIRING`, `PROFILE_MISMATCH`), cleaned up `mapTwitchErrorKey` fallback strictly to real `suit_core::ErrorCode` values (`INVALID_ARGUMENT`, `INTERNAL`), gated `canStartChat` on `!isBotMismatch`, and styled `BROADCASTER_MISMATCH` as a non-blocking amber warning.
 - Local verification (Windows, Node v26.13.1): `prettier --check` PASS, `eslint` PASS (0 errors), `tsc --noEmit` (root + `apps/suit-desktop`) PASS, Vitest 7 SUIT suites / 34 tests PASS (`518 ms`), and `apps/suit-desktop` Vite build PASS (`1.33 s`, 0 warnings).
+
+## 2026-12-14 — Gemini — PR #96 (SQP-015) merged; SQP-017 (formerly SQP-016) implementation complete
+
+- Merged [PR #96](https://github.com/0zzyt0/QUANTUM-RACE/pull/96) (`SQP-015`) into `develop` at `371f430` on owner authorization after 2/2 green CI (`checks`, `windows-build`) on `e4d52de`. Posted [DONE + TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7716965057).
+- Implemented **SQP-017** (originally numbered `SQP-016`, renumbered to avoid collision with Claude's `#99`) on independent branch `feature/gemini/SQP-016-minigame-renderers` from `develop` (`371f430`), completing all 11 ADR-0023 §8 OBS overlay routes: `packages/suit-renderers/src/minigame-models.ts` (+ 4 secrecy tests), `CoinOverlay.tsx` (UEE/Vanduul flip + pot split), `QuizOverlay.tsx` (trivia + T1/T2/T3 sub shields), `MiningOverlay.tsx` (6 asteroids × 3 rounds + Gold/Quantanium/Empty reveal), and `DataHackOverlay.tsx` (decryption terminal + 3 `!letra` wildcards), routed via `GameStageOverlay.tsx`.
+- Local verification (Windows, Node v26.13.1): `prettier --check` PASS, `eslint` PASS (0 errors), `tsc --noEmit` (root + `packages/suit-renderers` + `apps/suit-overlay`) PASS, Vitest 7 SUIT suites / 33 tests PASS (`2.78 s`), and `apps/suit-overlay` Vite build PASS (`3.42 s`, 0 warnings; `index.js` 74.13 kB gzip, lazy `GameStageOverlay.js` 115.43 kB gzip). Left `apps/suit-desktop/`, `packages/suit-ui/`, Rust crates, and v1 packages untouched.
+- Recorded [handoff](docs/handoff/2026-12-15-gemini-SQP-017-minigame-renderers.md) and moved SQP-017 to `REVIEW_REQUIRED` in `COORDINATION.md`.
 
 ## 2026-12-14 — Gemini — SQP-014 implementation complete (Draft stacked on #94)
 

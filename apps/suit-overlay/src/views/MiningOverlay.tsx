@@ -1,0 +1,222 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  createMiningDemoSnapshot,
+  formatTimerSeconds,
+  sanitizeMiningPayload,
+  type AsteroidContent,
+  type MinigamePhase,
+  type MiningOverlayPayload,
+  type SanitizedMiningPayload,
+} from '@quantum-race/suit-renderers';
+import { useSuitOverlay } from '../connection';
+import type { SuitOverlayParams } from '../params';
+import { PixelSceneView } from '../pixi/PixelSceneView';
+
+const PHASE_LABELS: Record<'es' | 'en', Record<MinigamePhase, string>> = {
+  es: {
+    idle: 'EN ESPERA',
+    lobby: 'LOBBY ABIERTO · !unirse',
+    running: 'ELIGE ASTEROIDE · !picar 1..6',
+    safety_delay: 'DISPARANDO LÁSERES DE EXTRACCIÓN…',
+    reveal: 'RESULTADO DE EXTRACCIÓN',
+    finished: 'EXPEDICIÓN FINALIZADA',
+  },
+  en: {
+    idle: 'STANDBY',
+    lobby: 'LOBBY OPEN · !unirse',
+    running: 'PICK ASTEROID · !picar 1..6',
+    safety_delay: 'FIRING EXTRACTION LASERS…',
+    reveal: 'EXTRACTION RESULT',
+    finished: 'EXPEDITION COMPLETE',
+  },
+};
+
+const CONTENT_LABELS: Record<'es' | 'en', Record<AsteroidContent, string>> = {
+  es: {
+    hidden: 'SIN ESCANEAR',
+    gold: 'PEPITA DE ORO',
+    quantanium: 'QUANTANIUM INESTABLE',
+    empty: 'ROCA VACÍA',
+  },
+  en: {
+    hidden: 'UNSCANNED',
+    gold: 'GOLD NUGGET',
+    quantanium: 'UNSTABLE QUANTANIUM',
+    empty: 'EMPTY ROCK',
+  },
+};
+
+const EMPTY_MINING: SanitizedMiningPayload = sanitizeMiningPayload({
+  phase: 'idle',
+  round: 1,
+  totalRounds: 3,
+  participantCount: 0,
+  asteroids: [],
+});
+
+export interface MiningOverlayProps {
+  params: SuitOverlayParams;
+  reducedMotion: boolean;
+  testSnapshot?: MiningOverlayPayload;
+}
+
+/**
+ * OBS overlay for Minería Loca (6 asteroids × 3 rounds).
+ * Never exposes asteroid contents (`gold` / `quantanium` / `empty`) before reveal.
+ */
+export function MiningOverlay({ params, reducedMotion, testSnapshot }: MiningOverlayProps) {
+  const [demoElapsedMs, setDemoElapsedMs] = useState(0);
+
+  useEffect(() => {
+    if (!params.demo || testSnapshot) return;
+    const started = Date.now();
+    const id = window.setInterval(() => setDemoElapsedMs(Date.now() - started), 150);
+    return () => window.clearInterval(id);
+  }, [params.demo, testSnapshot]);
+
+  const demoPayload = useMemo(
+    () => (params.demo ? createMiningDemoSnapshot(demoElapsedMs) : undefined),
+    [params.demo, demoElapsedMs],
+  );
+
+  const { snapshot } = useSuitOverlay<MiningOverlayPayload>('mining', params.token, {
+    demoFallback: demoPayload,
+    enabled: !params.demo && !testSnapshot,
+  });
+
+  const active = useMemo(() => {
+    if (testSnapshot) return sanitizeMiningPayload(testSnapshot);
+    if (params.demo && demoPayload) return demoPayload;
+    if (snapshot) return sanitizeMiningPayload(snapshot);
+    return EMPTY_MINING;
+  }, [testSnapshot, params.demo, demoPayload, snapshot]);
+
+  const lang = params.lang;
+  const firing = active.phase === 'safety_delay';
+
+  return (
+    <section className="ov-stage ov-mining" aria-label="Minería Loca">
+      <PixelSceneView
+        seed={active.cosmeticSeed ?? 20261214}
+        transparent={params.transparent}
+        quality={params.quality}
+        targetFps={params.fps}
+        scale={params.scale}
+        reducedMotion={reducedMotion}
+        accentHex={0x00e5a0}
+      />
+
+      <div className="ov-stage-hud">
+        <header className="ov-stage-bar">
+          <div className="ov-race-brand">
+            <span className="ov-title">MINERÍA LOCA</span>
+            <span className="ov-num ov-subtle">
+              R{active.round}/{active.totalRounds}
+            </span>
+            {params.demo && <span className="ov-chip-demo">DEMO</span>}
+          </div>
+          <span className="ov-stage-phase ov-num">{PHASE_LABELS[lang][active.phase]}</span>
+          <div className="ov-race-meta ov-num">
+            {active.remainingMs ? (
+              <span className="ov-stage-count">{formatTimerSeconds(active.remainingMs)}</span>
+            ) : null}
+            <span>
+              {active.participantCount} {lang === 'en' ? 'MINERS' : 'MINEROS'}
+            </span>
+            {active.prizeLabel && <strong className="ov-race-prize">{active.prizeLabel}</strong>}
+          </div>
+        </header>
+
+        <div className="ov-mining-grid">
+          {active.asteroids.map((ast) => {
+            const content = ast.content;
+            return (
+              <article
+                key={ast.slot}
+                className={`ov-asteroid-card is-${content}${firing && ast.minersCount > 0 ? ' is-firing' : ''}`}
+              >
+                <div className="ov-asteroid-head">
+                  <span className="ov-title ov-asteroid-slot">#{ast.slot}</span>
+                  <span className="ov-num ov-subtle">
+                    {ast.minersCount} {lang === 'en' ? 'miners' : 'mineros'}
+                  </span>
+                </div>
+
+                <div className="ov-asteroid-visual" aria-hidden>
+                  <svg viewBox="0 0 96 64" className="ov-asteroid-svg">
+                    <polygon
+                      points="18,46 10,28 26,10 58,8 84,22 86,44 64,58 32,56"
+                      fill={
+                        content === 'gold'
+                          ? '#3a2b0d'
+                          : content === 'quantanium'
+                            ? '#35101d'
+                            : '#152236'
+                      }
+                      stroke={
+                        content === 'gold'
+                          ? '#ffb020'
+                          : content === 'quantanium'
+                            ? '#ff3b5c'
+                            : content === 'empty'
+                              ? '#6b829e'
+                              : '#00e5a0'
+                      }
+                      strokeWidth="2.5"
+                    />
+                    {content === 'gold' && (
+                      <>
+                        <polygon points="36,24 48,18 54,30 42,36" fill="#ffb020" />
+                        <polygon points="56,34 68,28 70,40 58,44" fill="#ffd86b" />
+                      </>
+                    )}
+                    {content === 'quantanium' && (
+                      <>
+                        <polygon points="34,20 46,34 38,44 26,30" fill="#ff3b5c" />
+                        <polygon points="56,18 70,32 60,46 48,30" fill="#ff7aa2" />
+                      </>
+                    )}
+                    {content === 'hidden' && (
+                      <path
+                        d="M30 30 L44 22 M54 28 L68 38 M38 42 L52 44"
+                        stroke="#2d4c6e"
+                        strokeWidth="2"
+                      />
+                    )}
+                  </svg>
+                </div>
+
+                <p className="ov-title ov-asteroid-status">{CONTENT_LABELS[lang][content]}</p>
+
+                <div className="ov-asteroid-meter" aria-hidden>
+                  <span
+                    className="ov-asteroid-meter-fill"
+                    style={{ width: `${ast.instabilityPct}%` }}
+                  />
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        <footer className="ov-stage-foot">
+          {active.roundWinners.length > 0 ? (
+            <div className="ov-coin-winners">
+              {active.roundWinners.map((w) => (
+                <span key={w.displayName} className="ov-winner-chip ov-num">
+                  {w.displayName} <strong>+{w.rewardQc} QC</strong>
+                </span>
+              ))}
+            </div>
+          ) : (
+            <span className="ov-subtle">
+              {lang === 'en'
+                ? 'Type !picar 1..6 in Twitch chat to lock your extraction beam.'
+                : 'Escribe !picar 1..6 en el chat de Twitch para fijar tu láser de extracción.'}
+            </span>
+          )}
+        </footer>
+      </div>
+    </section>
+  );
+}
