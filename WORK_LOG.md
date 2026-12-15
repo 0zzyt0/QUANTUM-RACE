@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — ChatGPT — SQP-007b CI and cross-review results
+
+- [#100 Rust CI](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49489872619) passed on d9e885c with 151 workspace tests plus the standalone v1 fixture, six valid audit entries and no mismatches. [Linux CI](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49489872446) spent over three minutes in the unchanged v1 Chromium smoke step when this entry was written. Fresh CI and Claude’s recheck of 8640e8a are pending.
+- [#99 at 8b4876d](https://github.com/0zzyt0/QUANTUM-RACE/pull/99#pullrequestreview-6346513577) cleared the key replacement, Debug and Clippy findings. All 16 server tests, seven desktop overlay tests and two extra regression cases passed. No live OBS or Windows ACL tests.
+- [#98 at c73d1c9](https://github.com/0zzyt0/QUANTUM-RACE/pull/98#pullrequestreview-6346527530) cleared the config and chat-start races. All 25 desktop Twitch tests and three additional cases including shutdown during a switch passed. Both desktop modules ran in isolated Rust harnesses without the Tauri shell. Claude retains #97, #98 and #99. No merges.
+
 ## 2026-12-15 — ChatGPT — SQP-007b revalidation and restart recovery
 
 [PR #100](https://github.com/0zzyt0/QUANTUM-RACE/pull/100) synced develop fbcd3ad in 954549b. Commit 8640e8a restores the latest committed offline receipt, keeps stale streams closed, retries transient failures and checks every two minutes while live. The first compile caught a borrow conflict in the stop receiver. A separate watch receiver for the socket loop resolved it. Tests cover a worker restart, a missing end, a changed identity, cancellation during a delayed response and rate limits.
