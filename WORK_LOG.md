@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — Claude — SQP-008b router writer race
+
+Fixed ChatGPT's reported `SQLITE_BUSY` on `!canjear` under a concurrent writer: both router transactions use `BEGIN IMMEDIATE`. Two regression tests fail before the fix and pass after it (5/5 runs). 31 `suit-commands` tests pass; Clippy and fmt are clean. [Handoff](docs/handoff/2026-12-15-claude-SQP-008b-router-writer.md). Remaining: cross-review, then #100 wiring.
+
 ## 2026-12-15 — ChatGPT — SQP-007b sync after #97 and #98
 
 [Synced #100](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7729945364) with develop 8b455bb at f7212d6. Preserved both activity logs. The Twitch sources match [Claude’s reviewed head](https://github.com/0zzyt0/QUANTUM-RACE/pull/100#pullrequestreview-6347606383). The desktop, router and economy match develop. Local checks passed 177 non-desktop Rust tests including 91 Twitch tests, the separate v1 fixture with six audit entries and zero mismatches, and 42 targeted SUIT tests. Rustfmt and Linux and Windows GNU Clippy passed for Twitch, commands and economy.

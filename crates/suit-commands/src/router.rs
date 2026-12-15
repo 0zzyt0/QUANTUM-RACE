@@ -161,7 +161,10 @@ impl Router {
         // Set when a redemption was applied inside `window`.
         let mut spent_in: Option<u64> = None;
 
-        let mut tx = pool.begin().await.map_err(db_err)?;
+        // Reserve the write lock before the first read: a deferred
+        // transaction cannot upgrade while another writer holds the lock
+        // and would fail with BUSY instead of waiting (SQP-008b).
+        let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(db_err)?;
         let viewer = ViewerInput {
             twitch_user_id: &msg.twitch_user_id,
             login: &msg.login,
@@ -212,7 +215,7 @@ impl Router {
         let answer = match spent_in {
             Some(generation) if self.live_generation() != Some(generation) => {
                 tx.rollback().await.map_err(db_err)?;
-                let mut tx = pool.begin().await.map_err(db_err)?;
+                let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(db_err)?;
                 if receipt_exists(&mut tx, &msg.message_id).await? {
                     Answer::None
                 } else {
