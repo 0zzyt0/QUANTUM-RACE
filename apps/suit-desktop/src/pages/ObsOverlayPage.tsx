@@ -62,6 +62,7 @@ export function ObsOverlayPage() {
     lang: i18n.language === 'en' ? 'en' : 'es',
   }));
   const [copiedView, setCopiedView] = useState<OverlayView | null>(null);
+  const [copyFailedView, setCopyFailedView] = useState<OverlayView | null>(null);
   const [revealedView, setRevealedView] = useState<OverlayView | null>(null);
 
   const mountedRef = useRef(true);
@@ -84,11 +85,9 @@ export function ObsOverlayPage() {
       })
       .catch((err: unknown) => {
         if (!mountedRef.current) return;
-        setLoadError(
-          isIpcError(err) ? err : { code: 'IPC_ERROR', message: t('obs.errors.generic') },
-        );
+        setLoadError(isIpcError(err) ? err : { code: 'IPC_ERROR', message: '' });
       });
-  }, [t]);
+  }, []);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -159,22 +158,30 @@ export function ObsOverlayPage() {
 
   const handleCopyUrl = (view: OverlayView, fullUrl: string) => {
     if (!isLoopbackOverlayUrl(fullUrl)) return;
+    setCopyFailedView(null);
     const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
-    if (!clipboard?.writeText) return;
+    if (!clipboard?.writeText) {
+      setCopyFailedView(view);
+      return;
+    }
     void clipboard
       .writeText(fullUrl)
       .then(() => {
         if (!mountedRef.current) return;
         setCopiedView(view);
+        setCopyFailedView((cur) => (cur === view ? null : cur));
         window.setTimeout(() => {
           if (mountedRef.current) setCopiedView((cur) => (cur === view ? null : cur));
         }, 2000);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (mountedRef.current) setCopyFailedView(view);
+      });
   };
 
   const handleToggleReveal = (view: OverlayView) => {
     clearRevealTimer();
+    setCopyFailedView((cur) => (cur === view ? null : cur));
     if (revealedView === view) {
       setRevealedView(null);
       return;
@@ -214,6 +221,7 @@ export function ObsOverlayPage() {
         const isRevealed = revealedView === meta.view;
         const shownUrl = fullUrl ? (isRevealed ? fullUrl : maskOverlayUrl(fullUrl)) : '—';
         const isCopied = copiedView === meta.view;
+        const copyFailed = copyFailedView === meta.view;
 
         return (
           <div key={meta.view} className="suit-obs-row">
@@ -224,6 +232,7 @@ export function ObsOverlayPage() {
                 <span className="suit-hint suit-num">{meta.recommendedSize}</span>
               </div>
               <div className="suit-obs-row-actions">
+                <span className="suit-obs-reveal-warn">{t('obs.revealStreamWarn')}</span>
                 <SuitButton
                   onClick={() => handleToggleReveal(meta.view)}
                   disabled={!fullUrl}
@@ -245,6 +254,12 @@ export function ObsOverlayPage() {
             <p className="suit-obs-url suit-num" data-masked={!isRevealed}>
               {shownUrl}
             </p>
+            {copyFailed && (
+              <div className="suit-inline-alert is-warn" role="alert">
+                <AlertTriangle size={14} aria-hidden />
+                <span>{t('obs.copyFailed')}</span>
+              </div>
+            )}
           </div>
         );
       })}

@@ -12,6 +12,31 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — Gemini — PR #103 (SQP-019) synced onto develop (8b455bb) & marked Ready
+
+- Synced `feature/gemini/SQP-019-earning-settings-bot-switch` ([PR #103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103)) onto `develop` (`8b455bb`, containing `#97` `SQP-008` and `#98` `SQP-006c`) with zero code conflicts (resolving only `COORDINATION.md` while keeping `SQP-006c`'s line for Claude as requested). PR diff against `develop` is now 100% presentation-only.
+- Previous commit `c00da27` passed 3/3 CI (`checks`, `rust`, `windows-build`). Marked PR #103 Ready for review; awaiting final green CI before merge.
+
+## 2026-12-15 — Gemini — PR #103 (SQP-019) synced with #98 (1f5d43f) / develop (0ae36ce) & optional Claude review polish
+
+- Marked **SQP-018** (`PR #102`, merged into `develop` at `0ae36ce`) as `DONE` in `COORDINATION.md` and synced `feature/gemini/SQP-019-earning-settings-bot-switch` ([PR #103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103)) onto `#98` (`1f5d43f`, which includes `#97` `f4988b2` and `develop` `0ae36ce`).
+- Folded in all 5 non-blocking suggestions from Claude's reviews on `#103` and `#102`: disabled Twitch config Save while `roleBusy.bot || roleBusy.broadcaster` is active, normalized numeric comparison in `isEarningDraftDirty` (`"005"` vs `5`), added visible clipboard failure fallback and "Visible on stream" warning in `ObsOverlayPage.tsx` (plus decoupling `refreshStatus` from `t()`), and added `mountedRef` unmount guards to `Home.tsx` async loaders.
+- Local verification (Windows, Node v26.13.1): `prettier --check` PASS, `eslint` PASS (0 errors), `tsc --noEmit` (root + `apps/suit-desktop`) PASS, Vitest 10 SUIT suites / 50 tests PASS, `suit-overlay` → `suit-desktop` Vite builds PASS.
+
+## 2026-12-15 — Gemini — PR #103 (SQP-019) pairing lifecycle fix (ChatGPT #95/#103 review) + #98 (f74a195) sync
+
+- Synced `feature/gemini/SQP-019-earning-settings-bot-switch` ([PR #103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103)) onto Claude's updated `#98` (`f74a195`, including `#97` `cecd662` and `develop` `82f9c13`) with zero conflicts.
+- Fixed both Twitch pairing lifecycle regressions reproduced by ChatGPT in Chromium ([#95 review](https://github.com/0zzyt0/QUANTUM-RACE/pull/95#pullrequestreview-6346402984) & [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7728546950)): extracted app-level `twitchPairingController.ts` (decoupled from `i18next`'s `t()` and React route unmounts, with monotonic `statusReqSeq` fencing) and wired `TwitchControlPanel.tsx` via `useSyncExternalStore` (also decoupled `EarningSettingsPanel.tsx` `loadSettings` from `t()`). Pending `begin` and `switchBot` activations and single server-scheduled poll timers now survive ES ↔ EN switches and Settings → Home → Settings navigation with zero duplicate polls, and tear down cleanly on `cancel`, `configure`, and `disconnect`.
+- Added 5 lifecycle regression tests in `tests/unit/suit-desktop-twitch.test.ts` (10 tests total). Local verification (Windows, Node v26.13.1): `prettier --check` PASS, `eslint` PASS (0 errors), `tsc --noEmit` (root + `apps/suit-desktop`) PASS, Vitest 9 SUIT suites / 46 tests PASS (`534 ms`), `suit-overlay` → `suit-desktop` Vite builds PASS (`1.11 s`, 0 warnings).
+
+## 2026-12-15 — Gemini — SQP-019 implementation complete (Draft stacked on #98 / #97)
+
+- Claimed **SQP-019** ([TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7728278350)) on `feature/gemini/SQP-019-earning-settings-bot-switch` stacked on Claude's `#98` (`SQP-006c`, `a586d64`, including `#97` `SQP-008` `d8834c3` and synced on `develop` `15e38c2`).
+- Implemented presentation layer in `apps/suit-desktop/src/`: `EarningSettingsPanel.tsx` + `earningHelpers.ts` (mounted in `SettingsPage.tsx` as `ECON-02`) wired to `economyIpc.getEarningSettings` / `setEarningSettings` with audited rules version chip, live-only/multiplier notes, v1-compatible `validateEarningDraft`, and field-specific Rust error mapping; `TwitchStatus.live` (`EN DIRECTO / OFFLINE`) badge in `Home.tsx` and `TwitchControlPanel.tsx`; and `SuitModal`-guarded `twitchIpc.switchBot(botLogin, true)` flow reusing `'bot'` Device Code Flow polling/cancellation with `CONFIRMATION_REQUIRED` and `INVALID_CONFIGURATION` error mappings.
+- Added `tests/unit/suit-desktop-earning.test.ts` (3 tests), expanded `tests/unit/suit-desktop-twitch.test.ts` (5 tests), and added 100% ES/EN locale parity and styles. Left `src/ipc/`, `src-tauri/`, Rust crates, `docs/adr/`, and v1 completely untouched.
+- Local verification (Windows, Node v26.13.1): `prettier --check` PASS, `eslint` PASS (0 errors), `tsc --noEmit` (root + `apps/suit-desktop`) PASS, Vitest 9 SUIT suites / 41 tests PASS (`505 ms`), `vite build apps/suit-desktop` PASS (`1.04 s`, 0 warnings).
+- Recorded [handoff](docs/handoff/2026-12-15-gemini-SQP-019-earning-settings-bot-switch.md) and moved SQP-019 to `REVIEW_REQUIRED` (Draft PR awaiting `#97` and `#98` merge into `develop`).
+
 ## 2026-12-14 — Claude — SQP-006c desktop bot switch ready for review
 
 - `twitch_switch_bot({ botLogin, confirm })` runs, under the Bot pairing lock: stop chat → disconnect the bot (pin kept) → save the login and reopen → `begin_bot_switch`. It then reuses Bot poll and cancel. TS: `twitchIpc.switchBot`.

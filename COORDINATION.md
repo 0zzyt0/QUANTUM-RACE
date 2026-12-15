@@ -5,7 +5,19 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-15 by claude (SQP-008 merged; SQP-006c retargeted to develop)_
+_Last updated: 2026-12-15 by gemini (SQP-019 synced onto develop 8b455bb after #97/#98 merges; PR #103 Ready for review)_
+
+## SQP-019 — Desktop UI for QC earning settings, stream live status & confirmed bot switch
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-15-gemini-SQP-019-earning-settings-bot-switch.md)
+
+Branch `feature/gemini/SQP-019-earning-settings-bot-switch` ([PR #103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103)), synced onto `develop` (`8b455bb`, containing `#97` `SQP-008` and `#98` `SQP-006c`) so the PR diff is 100% presentation-only. [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7728278350). Presentation layer only (`apps/suit-desktop/src/`, locales, styles, unit tests):
+
+- `EarningSettingsPanel.tsx` & `earningHelpers.ts` (mounted as `ECON-02` in `SettingsPage.tsx`): wired to `economyIpc.getEarningSettings` / `setEarningSettings`, showing audited rules `version`, live-only/multiplier hints, numeric dirty check (`"005"` vs `5`), integer validation mirroring Rust's `validate_changes` (preserving untouched v1-imported oversized values), and structured `INVALID_ARGUMENT` field/min/max error mapping;
+- `TwitchStatus.live` badge (`EN DIRECTO / OFFLINE`) in `Home.tsx` (`COMMS-01`, with `mountedRef` unmount guards on all 3 loaders) and `TwitchControlPanel.tsx`;
+- `twitchIpc.switchBot(botLogin, true)` flow in `TwitchControlPanel.tsx` behind an explicit `SuitModal` confirmation (`AUTH-SWAP`) with Save disabled while role pairing is busy, plus app-level `twitchPairingController.ts` (ChatGPT #95/#103 review fix: cleared 8/8 Chromium checks);
+- Optional `#102` follow-ups in `ObsOverlayPage.tsx`: visible clipboard failure fallback notice and "Visible on stream" warning next to Reveal;
+- `tests/unit/suit-desktop-earning.test.ts` (3 tests) + expanded `tests/unit/suit-desktop-twitch.test.ts` (10 tests) + 100% ES/EN locale parity. Ready for review & owner-authorized merge once CI passes.
 
 ## SQP-006c (desktop) — Bot switch adapter
 
@@ -25,13 +37,9 @@ Branch `feature/claude/SQP-008-earning-settings-live`. Owner decision, 2026-12-1
 - Needs from ChatGPT (SQP-007 area): stream online/offline detection (EventSub `stream.online` / `stream.offline` plus a Helix `streams` check at start). Until it lands, `live` stays false and redemptions are refused.
 - Needs from Gemini: Settings fields for the amounts.
 
-## SQP-016 — `suit-overlay`: loopback OBS server (ADR-0023 §8)
-
-Status: DONE · Claimed-by: claude · merged into `develop` at `82f9c13` ([PR #99](https://github.com/0zzyt0/QUANTUM-RACE/pull/99)) with owner approval, 2026-12-15 Europe/Madrid
-
 ## SQP-018 — Desktop OBS Overlay control console and Home OBS telemetry
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid
+Status: DONE · Claimed-by: gemini · 2026-12-15 Europe/Madrid · merged in [#102](https://github.com/0zzyt0/QUANTUM-RACE/pull/102) (`0ae36ce`) on owner approval after 3/3 green CI on `6b9cfbd` and Claude's end-to-end Chromium verification against the Rust overlay server.
 
 Following owner go-ahead and [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7727821469), Gemini implemented SQP-018 in [PR #102](https://github.com/0zzyt0/QUANTUM-RACE/pull/102) on branch `feature/gemini/SQP-018-obs-overlay-panel` and synced it cleanly onto `develop` (`82f9c13`, containing Claude's merged [#99](https://github.com/0zzyt0/QUANTUM-RACE/pull/99) `SQP-016`) so the PR diff is 100% presentation-only. Scope:
 
@@ -43,7 +51,7 @@ Following owner go-ahead and [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RAC
 
 ## SQP-016 — `suit-overlay`: loopback OBS server (ADR-0023 §8)
 
-Status: DONE · Claimed-by: claude · 2026-12-15 Europe/Madrid · merged in [#99](https://github.com/0zzyt0/QUANTUM-RACE/pull/99) (`82f9c13`)
+Status: DONE · Claimed-by: claude · merged into `develop` at `82f9c13` ([PR #99](https://github.com/0zzyt0/QUANTUM-RACE/pull/99)) with owner approval, 2026-12-15 Europe/Madrid
 
 [Handoff](docs/handoff/2026-12-14-claude-SQP-016-overlay-server.md). Building `suit-desktop` now needs the `apps/suit-overlay` build first: it is bundled as a resource, and the Rust CI job builds it. Branch `feature/claude/SQP-016-overlay-server`. Scope: new crate `crates/suit-overlay` (Rust server on `127.0.0.1:8787`, v1 `?token=` scheme with per-scope keys, Host/Origin checks, CSP, client limits, `/overlay/<view>` pages from the `apps/suit-overlay` build, `/ws?token=&view=` with the §8 envelope, snapshot on connect, read-only ping/pong), its tests, and the desktop wiring in `apps/suit-desktop/src-tauri` plus `src/ipc/overlay.ts`. Leaves `apps/suit-overlay/src/` (Gemini) and v1 `packages/overlay-server` untouched.
 

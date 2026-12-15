@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
@@ -23,7 +23,7 @@ import {
 } from '@quantum-race/suit-ui';
 import { ViewerControlPanel } from '../components/ViewerControlPanel';
 import { summarizeObsLink } from '../components/overlayHelpers';
-import { summarizeTwitchLink } from '../components/twitchHelpers';
+import { streamLiveBadgeKind, summarizeTwitchLink } from '../components/twitchHelpers';
 import {
   economyIpc,
   isIpcError,
@@ -84,50 +84,52 @@ export function Home({ onOpenSettings, onOpenObs }: HomeProps) {
   const [obsStatus, setObsStatus] = useState<OverlayStatus | null>(null);
   const [obsError, setObsError] = useState<IpcError | null>(null);
   const locale: SuitLocale = i18n.language === 'en' ? 'en' : 'es';
+  const mountedRef = useRef(true);
 
   const loadBalances = useCallback(() => {
     return economyIpc
       .getGlobalBalances()
       .then((b) => {
+        if (!mountedRef.current) return;
         setTotals(b);
         setBalanceError(null);
       })
       .catch((err: unknown) => {
-        setBalanceError(
-          isIpcError(err) ? err : { code: 'IPC_ERROR', message: t('home.dataUnavailable') },
-        );
+        if (!mountedRef.current) return;
+        setBalanceError(isIpcError(err) ? err : { code: 'IPC_ERROR', message: '' });
       });
-  }, [t]);
+  }, []);
 
   const loadTwitch = useCallback(() => {
     return twitchIpc
       .getStatus()
       .then((s) => {
+        if (!mountedRef.current) return;
         setTwitchStatus(s);
         setTwitchError(null);
       })
       .catch((err: unknown) => {
-        setTwitchError(
-          isIpcError(err) ? err : { code: 'IPC_ERROR', message: t('home.dataUnavailable') },
-        );
+        if (!mountedRef.current) return;
+        setTwitchError(isIpcError(err) ? err : { code: 'IPC_ERROR', message: '' });
       });
-  }, [t]);
+  }, []);
 
   const loadObs = useCallback(() => {
     return overlayIpc
       .getStatus()
       .then((s) => {
+        if (!mountedRef.current) return;
         setObsStatus(s);
         setObsError(null);
       })
       .catch((err: unknown) => {
-        setObsError(
-          isIpcError(err) ? err : { code: 'IPC_ERROR', message: t('home.dataUnavailable') },
-        );
+        if (!mountedRef.current) return;
+        setObsError(isIpcError(err) ? err : { code: 'IPC_ERROR', message: '' });
       });
-  }, [t]);
+  }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     void loadBalances();
     void loadTwitch();
     void loadObs();
@@ -137,6 +139,7 @@ export function Home({ onOpenSettings, onOpenObs }: HomeProps) {
       void loadObs();
     }, 5000);
     return () => {
+      mountedRef.current = false;
       clearInterval(id);
     };
   }, [loadBalances, loadTwitch, loadObs]);
@@ -163,13 +166,24 @@ export function Home({ onOpenSettings, onOpenObs }: HomeProps) {
         code="COMMS-01"
         tone={commsBadgeStatus === 'error' ? 'crimson' : 'cyan'}
         actions={
-          <StatusBadge
-            status={commsBadgeStatus}
-            showLed
-            pulse={commsBadgeStatus === 'online' || commsBadgeStatus === 'standby'}
-          >
-            {commsBadgeText}
-          </StatusBadge>
+          <div className="suit-comms-badges">
+            {twitchStatus && (
+              <StatusBadge
+                status={streamLiveBadgeKind(twitchStatus.live)}
+                showLed
+                pulse={twitchStatus.live}
+              >
+                {t(twitchStatus.live ? 'twitch.streamLive' : 'twitch.streamOffline')}
+              </StatusBadge>
+            )}
+            <StatusBadge
+              status={commsBadgeStatus}
+              showLed
+              pulse={commsBadgeStatus === 'online' || commsBadgeStatus === 'standby'}
+            >
+              {commsBadgeText}
+            </StatusBadge>
+          </div>
         }
       >
         <div className="suit-links">

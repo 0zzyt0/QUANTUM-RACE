@@ -148,7 +148,9 @@
     "groupGames": "2.5D minigames & Fleet Hangar",
     "copyUrl": "Copy URL",
     "copied": "Copied",
+    "copyFailed": "Could not copy automatically. Click \"Reveal\" and copy the URL manually.",
     "revealUrl": "Reveal",
+    "revealStreamWarn": "Visible on stream",
     "hideUrl": "Hide",
     "views": {
       "balance": "Global balance (QC / Tickets)",
@@ -180,6 +182,7 @@
   },
   "settings": {
     "twitch": "Twitch connection and live chat",
+    "earning": "Quantum Credits earning and Ticket redemption",
     "dock": "Tab position",
     "dockHint": "Choose where to anchor the icon-only navigation dock.",
     "bottom": "Bottom",
@@ -192,9 +195,59 @@
     "version": "Version",
     "migrations": "Migrations applied at this start"
   },
+  "earning": {
+    "liveOnlyNote": "Viewers only earn QC and can use !canjear while the stream is live. Sub tier multipliers (×2/×3/×4) and Hype Train (×2) apply on top of QC per minute.",
+    "rulesVersion": "Rules v{{version}}",
+    "loading": "Loading…",
+    "refresh": "Refresh",
+    "fields": {
+      "qcPerMinute": {
+        "label": "QC per minute online",
+        "unit": "QC/min",
+        "hint": "Base rate before subscription multipliers (×2/×3/×4) and Hype Train (×2)."
+      },
+      "intervalMinutes": {
+        "label": "Presence interval",
+        "unit": "min",
+        "hint": "Minutes between automatic live presence credits."
+      },
+      "qcPerBit": {
+        "label": "QC per Bit",
+        "unit": "QC/bit",
+        "hint": "Quantum Credits awarded per Bit cheered in the channel."
+      },
+      "qcPerGiftSub": {
+        "label": "QC per gifted sub",
+        "unit": "QC/sub",
+        "hint": "Credited to the gifter per gifted sub (anonymous gifts earn 0 QC)."
+      },
+      "qcPerTicket": {
+        "label": "Price of 1 Ticket (!canjear)",
+        "unit": "QC/ticket",
+        "hint": "QC required to redeem one permanent Ticket."
+      }
+    },
+    "auditHint": "Every save records a new audited reward-rules version in SQLite so past credits stay verifiable.",
+    "reset": "Reset",
+    "save": "Save rules",
+    "saving": "Saving…",
+    "savedNotice": "Economy rules saved successfully (audited version v{{version}}).",
+    "errors": {
+      "notInteger": "\"{{field}}\" must be a whole integer.",
+      "outOfRange": "\"{{field}}\" must be between {{min}} and {{max}}.",
+      "databaseNotReady": "The database is not open yet. Wait for startup to finish.",
+      "invalidArgument": "One or more earning values are out of range or invalid.",
+      "unavailable": "Could not access the economy rules in SQLite.",
+      "generic": "Could not load or save earning rules on the Rust backend."
+    }
+  },
   "twitch": {
     "profileIsolation": "Active profile {{profile}} · Channel #{{channel}}. Live Twitch works in both Demo and Production with per-profile isolated config, credentials, and database.",
     "refresh": "Refresh",
+    "streamLive": "LIVE",
+    "streamOffline": "OFFLINE",
+    "liveEarningActive": "Stream is live: QC earning and !canjear redemptions are active.",
+    "liveEarningPaused": "Stream is offline: QC earning and !canjear remain paused until you go live.",
     "configTitle": "Twitch Application (Device Code Flow)",
     "configHint": "Credentials stay strictly inside the OS credential vault. No token ever reaches the renderer.",
     "configDamaged": "The saved config file could not be read. Save valid values to replace it atomically.",
@@ -226,6 +279,12 @@
     "startingPairing": "Requesting code…",
     "cancelPairing": "Cancel pairing",
     "disconnect": "Disconnect",
+    "switchBot": "Switch bot account",
+    "switchBotModalTitle": "Switch Twitch bot account",
+    "switchBotModalDesc": "This will stop live chat, disconnect the current bot, save the new login, and start Device Code Flow pairing on Twitch.",
+    "switchBotCancelHint": "If you cancel during activation, the previous bot stays offline with its safety pin intact until paired again.",
+    "switchBotLoginLabel": "New bot account login",
+    "confirmSwitchBot": "Confirm bot switch",
     "userCodeLabel": "Activation code",
     "expiresIn": "Expires in {{time}}",
     "copyCode": "Copy code",
@@ -247,7 +306,7 @@
     "startChat": "Start chat",
     "stopChat": "Stop chat",
     "chatNeedsBot": "Pair the bot account first before starting live chat.",
-    "chatBlockedBotMismatch": "Live chat is blocked because the paired bot does not match the configured login. Restore the login or disconnect and pair again.",
+    "chatBlockedBotMismatch": "Live chat is blocked because the paired bot does not match the configured login. Restore the login or use \"Switch bot account\" to pair the new account.",
     "lastDisconnectLabel": "Last disconnect",
     "disconnectReason": {
       "noToken": "No valid bot token",
@@ -292,6 +351,8 @@
       "databaseNotReady": "The database is not open yet. Wait for it to finish opening before starting chat.",
       "notPairing": "No active pairing session was found for this account.",
       "profileMismatch": "The Twitch credential profile does not match the active database.",
+      "confirmationRequired": "Explicit confirmation is required before switching the bot account.",
+      "noPreviousBot": "No previously paired bot exists for this profile. Use \"Pair account\" for the first pairing.",
       "expired": "The activation code expired. Start a new pairing attempt.",
       "denied": "Authorization was cancelled, denied, or completed with the wrong Twitch account.",
       "busy": "A pairing operation is already in progress for this account.",
