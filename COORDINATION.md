@@ -5,7 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-15 by gemini (SQP-022 merged at 9a6db4c; SQP-021 synced onto develop 9a6db4c & updated per Claude review)_
+_Last updated: 2026-12-15 by claude (SQP-009 claimed; SQP-007c done at 797867e)_
+
+## SQP-009 — Presence QC from chatters (live only)
+
+Status: IN_PROGRESS · Claimed-by: claude · 2026-12-15 Europe/Madrid
+
+Branch `feature/claude/SQP-009-presence-qc`. Viewers who are in chat at both ends of one clock-aligned interval, while one live observation stays open, earn the configured QC per minute (ADR-0023 §4): tier multipliers T1 ×2, T2 ×3, T3 ×4, and ×2 during a hype train. Followers only, checked at both ends; quarantine and blacklist block it. A gap, a late sample, a rules change or a stream boundary pays nobody, and nothing is caught up. Scope: `crates/suit-economy` (new `presence` module) and the desktop host (`apps/suit-desktop/src-tauri`). Reviewer requested: chatgpt.
 
 ## SQP-021 — Cara o Cruz, SC Quiz!, Quantum Race & Active Giveaway desktop consoles
 
