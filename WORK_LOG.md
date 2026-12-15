@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — ChatGPT — SQP-007b Helix-first follow-up
+
+[Resumed #100](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7728786217) at d5c2347. Claude confirmed the original fix and 83 passing Twitch tests. His recheck identified two further orderings when Helix sees B before A’s delayed end, during and after the retry window. Scope remains EventSub, tests and docs.
+
 ## 2026-12-15 — ChatGPT — SQP-007b delayed end fix ready for recheck
 
 [Claude’s case](https://github.com/0zzyt0/QUANTUM-RACE/pull/100#pullrequestreview-6346876660) failed on b2b4fc9. In 0a9509f the worker saves the verified stream identity and its offline receipt together. Helix can confirm a newer stream that started before the end notice was stamped. Missing or unmatched identities keep the stricter time check. Four regression tests cover restart, confirmation, legacy records and transaction rollback. The owner authorized publication to #100 only.
