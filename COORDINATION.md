@@ -301,7 +301,7 @@ Independent static review covered the [launch readiness and prize rehearsal](doc
 
 ## QR-065 — Windows wallet migration test fixture
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-15 16:53 Europe/Madrid
+Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-15 16:53 Europe/Madrid · [PR #114](https://github.com/0zzyt0/QUANTUM-RACE/pull/114) · [handoff](docs/handoff/2026-12-15-chatgpt-QR-065-wallet-fixture.md)
 
 [Claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7740896440) on `feature/chatgpt/QR-065-wallet-fixture` from develop 7b1dcaa. Only the legacy database setup in the integration test and tracking docs. Keep existing wallet assertions, activation code, migration files and timeouts unchanged.
 

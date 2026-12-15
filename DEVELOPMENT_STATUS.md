@@ -35,6 +35,10 @@ _Last updated on 2026-12-15 by ChatGPT for SQP-007b_
 
 The [consolidation handoff](docs/handoff/2026-12-13-chatgpt-QR-066-release.md) supersedes the older checkpoints below. The operator approved integration and a draft release conditional on green tests and review. Use [PR #76](https://github.com/0zzyt0/QUANTUM-RACE/pull/76) for checks and [release instructions](docs/RELEASING.md) for installation, limitations and manual validation. Windows packages are unsigned.
 
+## QR-065 — Wallet migration test on Windows
+
+[PR #114](https://github.com/0zzyt0/QUANTUM-RACE/pull/114) reduces disk syncs during legacy fixture setup. [Local comparison](docs/handoff/2026-12-15-chatgpt-QR-065-wallet-fixture.md). Production code and test limits are unchanged.
+
 ## QR-065 — Draft PR #76
 
 **Current status.** Owner authorized [manual production launches](docs/handoff/2026-12-13-chatgpt-QR-065-official-launch.md) for permanent wallet giveaways. Patch edd9a76 passed independent static review and 114 targeted tests. Version 6 rules, confirmed chat publications and drand remain mandatory. Earlier entries below describe prior builds. See draft PR #76 for final CI and Windows package evidence.
