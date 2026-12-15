@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — ChatGPT — SQP-007b quick restarts and SQP-008 recheck
+
+[Resumed #100](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7728339093) at b2b4fc9. Claude confirmed the stale-read and missed-end fixes and reported a delayed end blocking the next stream. [#97 recheck](https://github.com/0zzyt0/QUANTUM-RACE/pull/97#pullrequestreview-6346952782) on d8834c3 passed all four extra cases. Commands and economy passed 63 tests with one fixture ignored, plus 21 tests in a desktop module harness and Clippy. The stacked #98 hub at a586d64 passed 28 tests in isolation. No edits to Claude’s branches.
+
 ## 2026-12-15 — ChatGPT — SQP-007b sync after #101 and #97 recheck
 
 [Synced #100](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7727706221) with develop 15e38c2, preserving the #101 and #100 work logs. Twitch code unchanged since 8640e8a. Rust and Linux including Chromium passed on b361642.

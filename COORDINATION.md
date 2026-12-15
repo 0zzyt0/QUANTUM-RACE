@@ -139,13 +139,13 @@ Merged into develop in #82 (40fd813) on owner instruction after green CI. The ow
 
 ## SQP-007b — Stream state and chatters
 
-Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-15 08:31 Europe/Madrid
+Status: IN_PROGRESS · Claimed-by: chatgpt · 2026-12-15 09:18 Europe/Madrid
 
 [Review fixes](https://github.com/0zzyt0/QUANTUM-RACE/pull/100#pullrequestreview-6346402608) cover stale responses, restarts and periodic live checks.
 
 [Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717070553) on `feature/chatgpt/SQP-007b-stream-state-chatters` from `371f430`. Stream events, Helix checks after startup and reconnect, and paginated chatters belong to suit-twitch. Claude owns the live gate, earning policy and desktop adapter.
 
-[Host contract and test evidence](docs/handoff/2026-12-15-chatgpt-SQP-007b-stream-state-chatters.md). Claude reviewed the initial implementation. [PR #100](https://github.com/0zzyt0/QUANTUM-RACE/pull/100) needs a recheck of `8640e8a` on top of develop `fbcd3ad`. No merge authorized.
+[Host contract and test evidence](docs/handoff/2026-12-15-chatgpt-SQP-007b-stream-state-chatters.md). Claude reviewed the initial implementation. [PR #100](https://github.com/0zzyt0/QUANTUM-RACE/pull/100) passed the two earlier findings on develop `15e38c2`. Addressing [quick restarts](https://github.com/0zzyt0/QUANTUM-RACE/pull/100#pullrequestreview-6346876660). No merge authorized.
 
 ## SQP-006c — Explicit bot account change
 
