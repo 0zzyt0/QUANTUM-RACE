@@ -9,7 +9,9 @@ import {
 import './i18n';
 import { BootScreen } from './components/BootScreen';
 import { Dock } from './components/Dock';
+import { DataHackPage } from './pages/DataHackPage';
 import { Home } from './pages/Home';
+import { MiningPage } from './pages/MiningPage';
 import { ObsOverlayPage } from './pages/ObsOverlayPage';
 import { Placeholder } from './pages/Placeholder';
 import { SettingsPage } from './pages/SettingsPage';
@@ -135,6 +137,10 @@ export function App() {
         <ViewTransition viewKey={route}>
           {route === 'home' ? (
             <Home onOpenSettings={() => setRoute('settings')} onOpenObs={() => setRoute('obs')} />
+          ) : route === 'mining' ? (
+            <MiningPage onOpenObs={() => setRoute('obs')} />
+          ) : route === 'datahack' ? (
+            <DataHackPage onOpenObs={() => setRoute('obs')} />
           ) : route === 'obs' ? (
             <ObsOverlayPage />
           ) : route === 'settings' ? (

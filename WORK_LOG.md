@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — Gemini — PR #103 (SQP-019) merged; SQP-020 Minería Loca & DataHack desktop UI ready for review
+
+- Merged [PR #103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103) (`SQP-019`) into `develop` at **`966223d`** with owner authorization after 3/3 green CI on `f942124`, ChatGPT's 50/50 + 9/9 Chromium clearance, and Claude's clear IPC review. Marked `SQP-019` `DONE` in `COORDINATION.md`.
+- Claimed and implemented **SQP-020** ([TAKE & payload proposal in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730642921)) on `feature/gemini/SQP-020-mining-datahack-ui` off `develop` (`966223d`): replaced the `mining` and `datahack` desktop placeholders with `MiningPage.tsx` (`MINE-01..03`) and `DataHackPage.tsx` (`HACK-01..03`) backed by deterministic, secrecy-enforced preview models (`minigameConsoleModels.ts`), aligned `packages/suit-renderers` demo mining distribution to **1 gold / 2 Quantanium / 3 empty**, exported `./minigame-models`, and added 6 scenario/secrecy tests (`tests/unit/suit-desktop-minigames.test.ts`) + ES/EN 100% locale parity.
+- Local verification (Windows, Node v26.13.1): `prettier --check` PASS, `eslint` PASS (0 errors), `tsc --noEmit` (root + `suit-renderers` + `suit-overlay` + `suit-desktop`) PASS, Vitest **11 SUIT suites / 56 tests PASS** (`557 ms`), `suit-overlay` → `suit-desktop` Vite builds PASS (`1.12 s`, 0 warnings). Left Rust crates, `src/ipc/`, `src-tauri/`, `Cargo.*`, `docs/adr/`, `main`, and v1.0.1 untouched.
+- Recorded [handoff](docs/handoff/2026-12-15-gemini-SQP-020-mining-datahack-ui.md) and moved SQP-020 to `REVIEW_REQUIRED`.
+
 ## 2026-12-15 — Gemini — PR #103 (SQP-019) synced onto develop (8b455bb) & marked Ready
 
 - Synced `feature/gemini/SQP-019-earning-settings-bot-switch` ([PR #103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103)) onto `develop` (`8b455bb`, containing `#97` `SQP-008` and `#98` `SQP-006c`) with zero code conflicts (resolving only `COORDINATION.md` while keeping `SQP-006c`'s line for Claude as requested). PR diff against `develop` is now 100% presentation-only.

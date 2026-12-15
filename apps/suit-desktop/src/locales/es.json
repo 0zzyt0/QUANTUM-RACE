@@ -119,6 +119,125 @@
     "mining": "6 asteroides, 3 rondas: pepita de oro, Quantanium inestable o vacío.",
     "datahack": "Adivina la palabra oculta con !hack. 3 comodines !letra globales."
   },
+  "minigames": {
+    "previewBadge": "MODO ENSAYO",
+    "previewNotice": "Consola en modo vista previa y ensayo (sin pagos ni cambios en SQLite). Se conectará al motor Rust suit-games cuando el backend publique su IPC.",
+    "scenarioSelector": "Escenarios de ensayo",
+    "cancelSession": "Cancelar sesión",
+    "cancelModalTitle": "Cancelar sesión de minijuego",
+    "confirmCancelSession": "Confirmar cancelación",
+    "cancelledNotice": "Sesión cancelada por el operador. En modo real se detendrán las entradas y se aplicará la política de reembolso del backend.",
+    "applyPreviewConfig": "Aplicar al ensayo",
+    "previewConfigApplied": "Parámetros de ensayo actualizados en la vista previa.",
+    "phase": {
+      "idle": "Inactivo",
+      "lobby": "Lobby abierto",
+      "running": "En curso",
+      "safety_delay": "Bloqueo de seguridad",
+      "reveal": "Revelación",
+      "finished": "Finalizado",
+      "cancelled": "Cancelado",
+      "error": "Error"
+    },
+    "errors": {
+      "notInteger": "«{{field}}» debe ser un número entero.",
+      "outOfRange": "«{{field}}» debe estar entre {{min}} y {{max}}.",
+      "tooLong": "«{{field}}» supera el máximo de {{max}} caracteres.",
+      "engineNotConnected": "El motor Rust suit-games todavía no está conectado en este perfil. Usa los escenarios de ensayo para validar la interfaz y los overlays."
+    }
+  },
+  "mining": {
+    "consoleTitle": "Minería Loca · Consola táctica de escaneo",
+    "roundChip": "Ronda {{round}} / {{total}}",
+    "emptyTitle": "Sin expedición minera activa",
+    "emptyDesc": "Selecciona un escenario de ensayo arriba para revisar lobby, elecciones !minar, bloqueo de seguridad, revelación de asteroides y cierre de ronda.",
+    "stats": {
+      "prize": "Premio íntegro",
+      "survivors": "Supervivientes",
+      "eliminated": "Eliminados"
+    },
+    "outcome": {
+      "hidden": "Oculto",
+      "gold": "Pepita de oro",
+      "quantanium": "Quantanium (Elimina)",
+      "empty": "Vacío"
+    },
+    "minersCount": "{{count}} mineros",
+    "winnersTitle": "Supervivientes / ganador de la expedición",
+    "configTitle": "Parámetros de sesión (ensayo)",
+    "configHint": "Ajusta los valores de referencia para previsualizar el premio y la duración de ronda.",
+    "fields": {
+      "entryCostQc": "Entrada (QC)",
+      "prizeQc": "Premio total (QC)",
+      "roundDurationSec": "Duración por ronda"
+    },
+    "rulesTitle": "Reglas autoritativas y enlace OBS",
+    "rulesDesc": "Todas las elecciones y el reparto oculto de los 6 asteroides se resuelven exclusivamente en el backend Rust.",
+    "rules": {
+      "distribution": "Distribución exacta por ronda: 1 pepita de oro, 2 Quantanium inestable (eliminan) y 3 vacíos.",
+      "rounds": "3 rondas consecutivas; el ganador recibe el premio íntegro definido.",
+      "secrecy": "El contenido de cada asteroide permanece oculto en escritorio y OBS hasta la fase de revelación."
+    },
+    "cancelModalDesc": "Vas a cancelar la sesión actual de Minería Loca en la vista de ensayo. En producción, cancelar detiene inmediatamente la ronda.",
+    "scenarios": {
+      "idle": "Inactivo",
+      "lobby": "Lobby",
+      "round1_picks": "R1 · Elecciones",
+      "safety_delay": "Bloqueo",
+      "round1_reveal": "R1 · Revelar",
+      "round3_finished": "R3 · Ganador",
+      "cancelled": "Cancelada",
+      "error": "Error"
+    }
+  },
+  "datahack": {
+    "consoleTitle": "DataHack · Terminal de descifrado",
+    "emptyTitle": "Sin intrusión DataHack activa",
+    "emptyDesc": "Selecciona un escenario de ensayo para comprobar el contador de 5 minutos, el bloqueo inicial de 90 s de !letra, el enfriamiento y la revelación final.",
+    "stats": {
+      "prize": "Premio íntegro",
+      "participants": "Hackers activos",
+      "wildcardsLeft": "Comodines !letra libres"
+    },
+    "encryptedLabel": "Patrón cifrado público (sin palabra en claro)",
+    "decryptedLabel": "Clave descifrada (fase de revelación)",
+    "wildcardsRatio": "Comodines usados: {{used}} / {{total}}",
+    "wildcardLocked": "!letra bloqueado ({{time}})",
+    "wildcardCooldown": "Enfriamiento !letra ({{time}})",
+    "wildcardReady": "!letra disponible",
+    "wildcardExhausted": "Sin comodines !letra",
+    "revealedLetters": "Letras reveladas",
+    "previewWildcard": "Simular !letra",
+    "recentAttempts": "Intentos recientes (!hack)",
+    "revealedBanner": "Palabra revelada: {{word}}",
+    "configTitle": "Parámetros de sesión (ensayo)",
+    "configHint": "Configura el premio, la duración de ronda (5 min por defecto) y la categoría mostrada.",
+    "fields": {
+      "prizeQc": "Premio total (QC)",
+      "durationSec": "Duración de ronda",
+      "category": "Categoría pública"
+    },
+    "rulesTitle": "Reglas autoritativas y enlace OBS",
+    "rulesDesc": "La palabra oculta vive únicamente en el backend Rust y nunca se envía a escritorio ni OBS antes de la revelación.",
+    "rules": {
+      "roundDuration": "Rondas de 5 minutos con intentos directos desde el chat mediante !hack <palabra>.",
+      "wildcards": "3 comodines globales !letra que revelan posiciones, con 90 s de bloqueo inicial y 90 s de enfriamiento.",
+      "secrecy": "El patrón público solo expone guiones y letras desbloqueadas; el ganador recibe el premio íntegro."
+    },
+    "cancelModalDesc": "Vas a cancelar la sesión actual de DataHack en la vista de ensayo. En producción, la palabra permanecerá sin revelar.",
+    "scenarios": {
+      "idle": "Inactivo",
+      "lobby": "Lobby",
+      "running_locked": "Bloqueo 90 s",
+      "running_wildcard_ready": "!letra listo",
+      "running_cooldown": "Cooldown 90 s",
+      "safety_delay": "Cierre",
+      "reveal": "Revelación",
+      "finished": "Finalizado",
+      "cancelled": "Cancelada",
+      "error": "Error"
+    }
+  },
   "obs": {
     "pending": "Conexión con OBS, overlays, alertas y generador de banners.",
     "serverTitle": "Servidor local de overlays OBS (loopback)",
