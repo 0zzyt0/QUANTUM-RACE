@@ -527,6 +527,8 @@ impl<A: AuthService> TwitchHub<A> {
             save_config(&self.path(), &config)?;
         }
         if changed || inner.auth.is_none() {
+            // Another account or app: the old observation no longer applies.
+            self.live.close();
             Self::stop_all(&mut inner).await;
             inner.config = Some(config);
             inner.config_error = None;
@@ -758,6 +760,7 @@ impl<A: AuthService> TwitchHub<A> {
     /// service, so queued credential writes finish first.
     pub async fn shutdown(&self) {
         let mut inner = self.inner.lock().await;
+        self.live.close();
         Self::stop_all(&mut inner).await;
         inner.generation += 1;
     }
@@ -1393,6 +1396,34 @@ mod hub_tests {
         );
         t.hub.set_live(None);
         assert!(!t.hub.status().await.live);
+    }
+
+    /// ChatGPT's #97 recheck: a stale observation never outlives the
+    /// account or the app session it was made for.
+    #[tokio::test]
+    async fn shutdown_and_a_new_configuration_close_the_live_window() {
+        let t = setup();
+        t.hub.set_live(Some(1));
+        t.hub.shutdown().await;
+        assert!(!t.hub.status().await.live, "shutdown closes live");
+
+        let t = setup();
+        t.hub.configure(CLIENT, "botone").await.unwrap();
+        t.hub.set_live(Some(1));
+        t.hub.configure(CLIENT, "botone").await.unwrap();
+        assert!(t.hub.status().await.live, "an unchanged save keeps live");
+        t.hub
+            .configure("zyxwvutsrq9876543210", "botone")
+            .await
+            .unwrap();
+        assert!(!t.hub.status().await.live, "a new app closes live");
+        t.hub.set_live(Some(2));
+        t.hub
+            .configure("zyxwvutsrq9876543210", "bottwo")
+            .await
+            .unwrap();
+        assert!(!t.hub.status().await.live, "a new bot closes live");
+        t.hub.shutdown().await;
     }
 
     #[test]

@@ -63,3 +63,19 @@ Branch `feature/claude/SQP-008-earning-settings-live`. Owner decision (2026-12-1
 - Tested with a v1-style rules version holding 250 000 QC per minute.
 
 Workspace: 154 passed, 1 ignored; fmt and clippy clean.
+
+### Recheck fix (review 6346603522)
+
+- A lost live source is closed: `Router` reads the window through one helper
+  that returns `Closed` once every `LiveGate` is dropped (a `watch` receiver
+  keeps its last value otherwise). Both the coverage check and the final
+  generation check use it. Test: `a_lost_live_source_never_spends` (dropped
+  before handling, and while the command waits on SQLite).
+- Desktop `TwitchHub` closes the live window on `shutdown` and when a save
+  changes the app or bot (before the old workers stop). An unchanged save
+  keeps it. Test: `shutdown_and_a_new_configuration_close_the_live_window`.
+- Mutation checks: the helper, the final check and both desktop `close`
+  calls are caught. Reading the raw receiver in the coverage check alone is
+  equivalent: the final generation check refuses the same message.
+- Note for the #100 wiring: stop and await the old stream-state worker before
+  starting a new one, so it cannot republish into the next profile.

@@ -407,3 +407,38 @@ async fn a_router_without_a_live_source_refuses_redemptions() {
     assert!(resp.text.contains("durante el directo"));
     assert_eq!(e.wallet(id).await, (3_000, 0));
 }
+
+/// ChatGPT's #97 recheck: a lost live source (every LiveGate dropped) is
+/// closed, before handling and while the command waits on SQLite.
+#[tokio::test]
+async fn a_lost_live_source_never_spends() {
+    for during_wait in [false, true] {
+        let mut e = env(DataEnvironment::Demo).await;
+        let id = e.follower("701", 3_000).await;
+        let m = e.msg("701", "!canjear 1", T0);
+        let gate = std::mem::take(&mut e.gate);
+        if !during_wait {
+            drop(gate);
+            let text = e.router.handle(&e.pool, &m).await.unwrap().unwrap().text;
+            assert!(text.contains("durante el directo"), "{text}");
+        } else {
+            let held = hold_pool(&e.pool).await;
+            let pool = e.pool.clone();
+            let mut router = std::mem::take(&mut e.router);
+            let task = tokio::spawn(async move {
+                let r = router.handle(&pool, &m).await;
+                (router, r)
+            });
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            drop(gate);
+            drop(held);
+            let (router, r) = task.await.unwrap();
+            e.router = router;
+            let text = r.unwrap().unwrap().text;
+            assert!(text.contains("durante el directo"), "{text}");
+        }
+        assert_eq!(e.wallet(id).await, (3_000, 0), "during_wait={during_wait}");
+        assert_eq!(e.receipts().await.len(), 1);
+        assert_eq!(e.receipts().await[0].1, "ignored");
+    }
+}
