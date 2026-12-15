@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — Claude — SQP-007c desktop stream-state host
+
+Merged #100 with owner approval (`5a022c5`) after syncing it with develop. Wired its EventSub worker into `TwitchHub`: one watcher per running chat, with verified `stream_state` driving the `LiveGate` through an epoch-checked sink, and stop-and-await before any replacement. 39 desktop tests pass; Clippy and fmt are clean; 8 of 9 mutations are caught (one equivalent). [Handoff](docs/handoff/2026-12-15-claude-SQP-007c-live-host.md). Remaining: cross-review, #104, and the controlled live test with the owner.
+
 ## 2026-12-15 — Claude — SQP-008b router writer race
 
 Fixed ChatGPT's reported `SQLITE_BUSY` on `!canjear` under a concurrent writer: both router transactions use `BEGIN IMMEDIATE`. Two regression tests fail before the fix and pass after it (5/5 runs). 31 `suit-commands` tests pass; Clippy and fmt are clean. [Handoff](docs/handoff/2026-12-15-claude-SQP-008b-router-writer.md). Remaining: cross-review, then #100 wiring.
