@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
   Coins,
-  Gift,
   MonitorPlay,
   RadioTower,
   RotateCcw,
@@ -12,7 +11,6 @@ import {
   Users,
 } from 'lucide-react';
 import {
-  EmptyState,
   StatusBadge,
   StatusLed,
   SuitButton,
@@ -21,6 +19,7 @@ import {
   type SuitLocale,
   type SuitStatusKind,
 } from '@quantum-race/suit-ui';
+import { GiveawayControlPanel } from '../components/GiveawayControlPanel';
 import { ViewerControlPanel } from '../components/ViewerControlPanel';
 import { summarizeObsLink } from '../components/overlayHelpers';
 import { streamLiveBadgeKind, summarizeTwitchLink } from '../components/twitchHelpers';
@@ -280,12 +279,8 @@ export function Home({ onOpenSettings, onOpenObs }: HomeProps) {
         </div>
       </SuitPanel>
 
-      <SuitPanel title={t('home.giveaway')} code="GWAY-03" tone="amber">
-        <EmptyState
-          icon={Gift}
-          title={t('home.noGiveaway')}
-          description={t('home.giveawayStandby')}
-        />
+      <SuitPanel title={t('home.giveaway')} code="GWAY-03" tone="amber" className="suit-span-2">
+        <GiveawayControlPanel />
       </SuitPanel>
 
       <SuitPanel title={t('home.viewers')} code="FLEET-04" tone="violet" className="suit-span-2">

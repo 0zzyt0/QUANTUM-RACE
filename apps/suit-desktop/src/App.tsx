@@ -9,11 +9,14 @@ import {
 import './i18n';
 import { BootScreen } from './components/BootScreen';
 import { Dock } from './components/Dock';
+import { CoinPage } from './pages/CoinPage';
 import { DataHackPage } from './pages/DataHackPage';
 import { Home } from './pages/Home';
 import { MiningPage } from './pages/MiningPage';
 import { ObsOverlayPage } from './pages/ObsOverlayPage';
 import { Placeholder } from './pages/Placeholder';
+import { QuizPage } from './pages/QuizPage';
+import { RacePage } from './pages/RacePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { appIpc, isIpcError, type AppStatus, type IpcError } from './ipc';
 import { NAV, loadDockPosition, saveDockPosition, type DockPosition, type Route } from './nav';
@@ -137,6 +140,12 @@ export function App() {
         <ViewTransition viewKey={route}>
           {route === 'home' ? (
             <Home onOpenSettings={() => setRoute('settings')} onOpenObs={() => setRoute('obs')} />
+          ) : route === 'coin' ? (
+            <CoinPage onOpenObs={() => setRoute('obs')} />
+          ) : route === 'quiz' ? (
+            <QuizPage onOpenObs={() => setRoute('obs')} />
+          ) : route === 'race' ? (
+            <RacePage onOpenObs={() => setRoute('obs')} />
           ) : route === 'mining' ? (
             <MiningPage onOpenObs={() => setRoute('obs')} />
           ) : route === 'datahack' ? (

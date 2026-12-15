@@ -1388,6 +1388,164 @@ body {
   color: var(--suit-crimson, #ff3b5c);
 }
 
+/* ---- Coin, Quiz, Race & Giveaway Consoles (SQP-021) --------------------- */
+.suit-arcade-console,
+.suit-arcade-rules,
+.suit-giveaway-card,
+.suit-quiz-stage,
+.suit-race-standings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.suit-arcade-scenarios,
+.suit-arcade-chips,
+.suit-arcade-winners-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.suit-arcade-secret-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--suit-ink-faint);
+}
+.suit-arcade-winners {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid rgb(45 227 148 / 0.45);
+  background: rgb(45 227 148 / 0.09);
+  color: var(--suit-ink);
+}
+.suit-coin-split-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px solid rgb(0 224 255 / 0.16);
+  background: rgb(4 9 18 / 0.56);
+}
+.suit-coin-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+.suit-coin-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.18);
+  background: rgb(4 9 18 / 0.6);
+}
+.suit-coin-side.is-vanduul {
+  border-color: rgb(164 114 255 / 0.25);
+}
+.suit-coin-side.is-winner {
+  border-color: rgb(45 227 148 / 0.7);
+  background: rgb(45 227 148 / 0.12);
+}
+.suit-coin-pct {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--suit-cyan);
+}
+.suit-coin-side.is-vanduul .suit-coin-pct {
+  color: var(--suit-violet, #a472ff);
+}
+.suit-coin-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: rgb(164 114 255 / 0.45);
+  overflow: hidden;
+}
+.suit-coin-bar-uee {
+  height: 100%;
+  background: var(--suit-cyan);
+}
+.suit-quiz-q-head,
+.suit-race-row-head,
+.suit-giveaway-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.suit-quiz-question {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--suit-ink);
+}
+.suit-quiz-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.suit-quiz-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.16);
+  background: rgb(4 9 18 / 0.56);
+}
+.suit-quiz-option.is-correct {
+  border-color: rgb(45 227 148 / 0.7);
+  background: rgb(45 227 148 / 0.12);
+  color: var(--suit-emerald, #2de394);
+}
+.suit-quiz-option-label {
+  flex: 1;
+  color: var(--suit-ink);
+}
+.suit-race-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.14);
+  background: rgb(4 9 18 / 0.52);
+}
+.suit-race-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+  overflow: hidden;
+}
+.suit-race-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--suit-cyan);
+}
+.suit-race-fill.is-turbo {
+  background: linear-gradient(90deg, var(--suit-cyan), var(--suit-amber));
+}
+.suit-giveaway-prize {
+  margin: 0;
+  font-size: 15px;
+  color: var(--suit-ink);
+}
+.suit-giveaway-policy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
 /* ---- Audio, Discord & Backup Settings Consoles (SQP-022) --------------- */
 .suit-settings-mod {
   display: flex;
