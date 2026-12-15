@@ -445,37 +445,39 @@ async fn periodic_reads_preserve_the_same_interval_and_close_on_change_or_failur
         }))
     };
     let before = Instant::now();
-    w.observe(sample("789", 100)).unwrap();
+    w.observe(sample("789", 100)).await.unwrap();
     assert!(w.next_check.unwrap() >= before + Duration::from_secs(120));
     let first = w.stream.clone();
-    w.observe(sample("789", 100)).unwrap();
+    w.observe(sample("789", 100)).await.unwrap();
     assert_eq!(w.stream, first);
     assert_eq!(w.effects.states.len(), 1);
-    w.observe(sample("790", 200)).unwrap();
+    w.observe(sample("790", 200)).await.unwrap();
     assert_eq!(w.stream, StreamState::Offline);
-    w.observe(sample("789", 100)).unwrap();
+    w.observe(sample("789", 100)).await.unwrap();
     assert_eq!(w.stream, StreamState::Offline);
-    w.observe(sample("790", 200)).unwrap();
+    w.observe(sample("790", 200)).await.unwrap();
     assert!(matches!(&w.stream, StreamState::Live {id,..} if id == "790"));
-    w.observe(Ok(None)).unwrap();
+    w.observe(Ok(None)).await.unwrap();
     assert_eq!(w.stream, StreamState::Offline);
-    w.observe(sample("790", 200)).unwrap();
+    w.observe(sample("790", 200)).await.unwrap();
     assert_eq!(w.stream, StreamState::Offline);
 
-    w.observe(sample("791", 300)).unwrap();
+    w.observe(sample("791", 300)).await.unwrap();
     let before = Instant::now();
     w.observe(Err(
         Error::internal("limited").with_details(json!({"status":429,"retryAfterMs":90000}))
     ))
+    .await
     .unwrap();
     assert_eq!(w.stream, StreamState::Unknown);
     assert!(w.next_check.unwrap() >= before + Duration::from_secs(90));
-    w.observe(sample("791", 300)).unwrap();
+    w.observe(sample("791", 300)).await.unwrap();
     assert!(matches!(w.stream, StreamState::Live { .. }));
     assert!(
         w.observe(Err(
             Error::internal("unauthorized").with_details(json!({"status":401}))
         ))
+        .await
         .is_err()
     );
     assert_eq!(w.stream, StreamState::Unknown);
@@ -644,5 +646,112 @@ async fn receipt_failure_rolls_back_the_end_identity_and_closes_the_gate() {
     .await
     .unwrap();
     assert_eq!(count, 0);
+    let remaining: String = sqlx::query_scalar(
+        "SELECT json_extract(value_json,'$[0].id') FROM application_settings WHERE key='suit_twitch_stream_pending'"
+    ).fetch_one(&pool).await.unwrap();
+    assert_eq!(remaining, "789", "failed receipt cannot consume A");
     assert!(w.effects.commits.is_empty());
+}
+
+#[tokio::test]
+async fn helix_first_then_late_offline() {
+    helix_first(true).await;
+}
+
+#[tokio::test]
+async fn helix_first_late_offline_during_retry() {
+    helix_first(false).await;
+}
+
+async fn helix_first(confirmed: bool) {
+    let (h, _api) = helix_for(Demo).await;
+    let (_dir, pool) = database(Demo).await;
+    let (_tx, stop) = watch::channel(false);
+    let mut policy = Policy::default();
+    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop);
+    let (end, _, _, ids) = quick_restart();
+    let at = crate::membership::timestamp("2025-01-01T10:30:00Z").unwrap();
+    let sample = |id: &str, started_at| {
+        Ok(Some(Stream {
+            id: id.into(),
+            started_at,
+            viewers: 5,
+        }))
+    };
+    w.observe(sample("789", at - 1_800_000)).await.unwrap();
+    w.observe(sample("790", at)).await.unwrap();
+    assert_eq!(w.stream, StreamState::Offline);
+    if confirmed {
+        w.observe(sample("790", at)).await.unwrap();
+        assert!(matches!(&w.stream, StreamState::Live {id,..} if id == "790"));
+    }
+    w.dispatch(end.clone(), "s", &ids).await.unwrap();
+    assert_eq!(w.stream, StreamState::Offline);
+    w.observe(sample("789", at - 1_800_000)).await.unwrap();
+    assert_eq!(w.stream, StreamState::Offline);
+    w.observe(sample("790", at)).await.unwrap();
+    assert!(matches!(&w.stream, StreamState::Live {id,..} if id == "790"));
+    w.dispatch(end.clone(), "s", &ids).await.unwrap();
+    let mut end_b = end;
+    end_b["metadata"]["message_id"] = json!("end-b");
+    end_b["metadata"]["message_timestamp"] = json!("2025-01-01T11:00:00Z");
+    w.dispatch(end_b, "s", &ids).await.unwrap();
+    w.observe(sample("790", at)).await.unwrap();
+    assert_eq!(w.stream, StreamState::Offline);
+}
+
+#[tokio::test]
+async fn verified_streams_survive_restart_before_the_delayed_notice() {
+    let (h, api) = helix_for(Demo).await;
+    let (_dir, pool) = database(Demo).await;
+    let (_tx, stop) = watch::channel(false);
+    let mut policy = Policy::default();
+    let (end, _, b, ids) = quick_restart();
+    {
+        let mut w = Worker::new(&h, "456", &pool, &mut policy, stop.clone());
+        for data in [live(), live(), b.clone()] {
+            streams(&api, data).await;
+            w.refresh().await.unwrap();
+        }
+    }
+    let mut restarted = Worker::new(&h, "456", &pool, &mut policy, stop);
+    streams(&api, live()).await;
+    restarted.refresh().await.unwrap();
+    assert_eq!(restarted.stream, StreamState::Offline, "stale A after B");
+    streams(&api, b.clone()).await;
+    restarted.refresh().await.unwrap();
+    restarted.dispatch(end, "s", &ids).await.unwrap();
+    assert_eq!(restarted.stream, StreamState::Offline);
+    streams(&api, b).await;
+    restarted.refresh().await.unwrap();
+    assert!(matches!(&restarted.stream, StreamState::Live {id,..} if id == "790"));
+    let pending: String = sqlx::query_scalar(
+        "SELECT value_json FROM application_settings WHERE key='suit_twitch_stream_pending'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let items = serde_json::from_str::<Value>(&pending).unwrap();
+    assert_eq!(items.as_array().unwrap().len(), 1);
+    assert_eq!(items[0]["id"], "790");
+}
+
+#[tokio::test]
+async fn missing_end_cannot_absorb_a_much_later_stop() {
+    let (h, api) = helix_for(Demo).await;
+    let (_dir, pool) = database(Demo).await;
+    let (_tx, stop) = watch::channel(false);
+    let mut policy = Policy::default();
+    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop);
+    let (mut end, _, b, ids) = quick_restart();
+    for data in [live(), b.clone()] {
+        streams(&api, data).await;
+        w.refresh().await.unwrap();
+    }
+    end["metadata"]["message_id"] = json!("real-end-b");
+    end["metadata"]["message_timestamp"] = json!("2025-01-01T11:00:00Z");
+    w.dispatch(end, "s", &ids).await.unwrap();
+    streams(&api, b).await;
+    w.refresh().await.unwrap();
+    assert_eq!(w.stream, StreamState::Offline);
 }

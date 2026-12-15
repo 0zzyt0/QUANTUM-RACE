@@ -1,6 +1,6 @@
 //! An offline notification has no stream ID. Bind it to the observation it
-//! closed, without changing the append-only v1 receipt format.
-use super::{Event, StreamState};
+//! most likely closed, without changing the append-only v1 receipt format.
+use super::Event;
 use crate::{helix::valid_id, membership::storage};
 use serde::{Deserialize, Serialize};
 use sqlx::SqliteConnection;
@@ -20,18 +20,11 @@ pub(super) struct StreamEnd {
 }
 
 impl StreamEnd {
-    pub(super) fn new(event: &Ingress<Event>, state: &StreamState) -> Self {
-        let stream = match state {
-            StreamState::Live { id, started_at, .. } => Some(Identity {
-                id: id.clone(),
-                started_at: *started_at,
-            }),
-            _ => None,
-        };
+    pub(super) fn new(event: &Ingress<Event>) -> Self {
         Self {
             message_id: event.event_id.clone(),
             sent_at: event.sent_at,
-            stream,
+            stream: None,
         }
     }
 
@@ -49,7 +42,25 @@ impl StreamEnd {
         }
     }
 
-    pub(super) async fn save(&self, c: &mut SqliteConnection) -> Result<()> {
+    pub(super) async fn save(&mut self, c: &mut SqliteConnection) -> Result<()> {
+        // Only a new receipt consumes a verified identity. A delayed notice
+        // can arrive during the probe for B or after B is already live.
+        let mut pending = pending(c).await?;
+        // A missing end must not absorb a later, unrelated stop forever.
+        // Allow overlap for one live polling period after the successor starts.
+        while pending.get(1).is_some_and(|next| {
+            self.sent_at.saturating_sub(next.started_at)
+                > super::socket::LIVE_INTERVAL.as_millis() as Millis
+        }) {
+            pending.remove(0);
+        }
+        if pending
+            .first()
+            .is_some_and(|s| s.started_at <= self.sent_at)
+        {
+            self.stream = Some(pending.remove(0));
+            save_pending(c, &pending).await?;
+        }
         let value = serde_json::to_string(self)
             .map_err(|_| Error::internal("Cannot encode Twitch stream end"))?;
         sqlx::query("INSERT INTO application_settings(key,value_json,updated_at)
@@ -89,4 +100,65 @@ impl StreamEnd {
             stream,
         }))
     }
+}
+
+// Bound history even if Twitch never delivers the corresponding ends.
+const MAX_PENDING: usize = 8;
+
+async fn pending(c: &mut SqliteConnection) -> Result<Vec<Identity>> {
+    let value: Option<String> = sqlx::query_scalar(
+        "SELECT value_json FROM application_settings WHERE key='suit_twitch_stream_pending'",
+    )
+    .fetch_optional(c)
+    .await
+    .map_err(storage)?;
+    Ok(value
+        .and_then(|v| serde_json::from_str::<Vec<Identity>>(&v).ok())
+        .filter(|items| {
+            items.len() <= MAX_PENDING
+                && items.iter().enumerate().all(|(i, s)| {
+                    valid_id(&s.id)
+                        && s.started_at >= 0
+                        && items[..i]
+                            .iter()
+                            .all(|prev| prev.started_at < s.started_at && prev.id != s.id)
+                })
+        })
+        .unwrap_or_default())
+}
+
+async fn save_pending(c: &mut SqliteConnection, items: &[Identity]) -> Result<()> {
+    let json = serde_json::to_string(items)
+        .map_err(|_| Error::internal("Cannot encode verified Twitch streams"))?;
+    sqlx::query("INSERT INTO application_settings(key,value_json,updated_at)
+        VALUES('suit_twitch_stream_pending',?,?)
+        ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json,updated_at=excluded.updated_at")
+        .bind(json).bind(suit_core::now_millis()).execute(c).await.map_err(storage)?;
+    Ok(())
+}
+
+pub(super) async fn remember_verified(
+    c: &mut SqliteConnection,
+    id: &str,
+    started_at: Millis,
+) -> Result<bool> {
+    let mut items = pending(c).await?;
+    if let Some(last) = items.last() {
+        if last.id == id && last.started_at == started_at {
+            return Ok(true);
+        }
+        if started_at <= last.started_at || items.iter().any(|s| s.id == id) {
+            // A stale Helix answer after restart must not terminate the worker.
+            return Ok(false);
+        }
+    }
+    if items.len() == MAX_PENDING {
+        items.remove(0);
+    }
+    items.push(Identity {
+        id: id.into(),
+        started_at,
+    });
+    save_pending(c, &items).await?;
+    Ok(true)
 }

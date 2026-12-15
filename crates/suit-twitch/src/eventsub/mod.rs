@@ -187,7 +187,7 @@ async fn process(
     environment: suit_core::DataEnvironment,
     event: &Ingress<Event>,
     effects: &mut impl Effects,
-    end: Option<&stream_end::StreamEnd>,
+    end: Option<&mut stream_end::StreamEnd>,
 ) -> Result<bool> {
     let mut tx = begin_event(pool, channel, environment).await?;
     let previous: Option<(String, Option<String>, Millis)> = sqlx::query_as(

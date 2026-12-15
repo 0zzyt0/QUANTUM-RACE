@@ -1,6 +1,8 @@
 //! https://dev.twitch.tv/docs/eventsub/handling-websocket-events
 use super::{
-    Effects, Event, StreamState, begin_event, process, protocol::*, stream_end::StreamEnd,
+    Effects, Event, StreamState, begin_event, process,
+    protocol::*,
+    stream_end::{StreamEnd, remember_verified},
 };
 use crate::{
     auth::{TokenSource, TwitchAuth},
@@ -23,7 +25,7 @@ use tokio_tungstenite::{
 };
 
 const URL: &str = "wss://eventsub.wss.twitch.tv/ws";
-const LIVE_INTERVAL: Duration = Duration::from_secs(120);
+pub(super) const LIVE_INTERVAL: Duration = Duration::from_secs(120);
 const RETRY_INTERVAL: Duration = Duration::from_secs(30);
 const LIMIT: usize = 64 * 1024;
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
@@ -191,10 +193,10 @@ impl<'a, E: Effects> Worker<'a, E> {
             _ = self.stop.wait_for(|b| *b) => return Ok(()),
             result = self.helix.stream_status(self.channel) => result,
         };
-        self.observe(result)
+        self.observe(result).await
     }
 
-    fn observe(&mut self, result: Result<Option<Stream>>) -> Result<()> {
+    async fn observe(&mut self, result: Result<Option<Stream>>) -> Result<()> {
         self.next_check = None;
         let current = match result {
             Ok(current) => current,
@@ -260,6 +262,19 @@ impl<'a, E: Effects> Worker<'a, E> {
                 self.next_check = Some(Instant::now() + RETRY_INTERVAL);
             }
             Some(s) => {
+                // Store each verified identity before exposing it to the host.
+                // An unchanged periodic sample takes the early return above.
+                let mut tx = begin_event(self.pool, self.channel, self.helix.environment()).await?;
+                if !remember_verified(&mut tx, &s.id, s.started_at).await? {
+                    tx.rollback().await.map_err(storage)?;
+                    self.publish(StreamState::Offline);
+                    self.next_check = Some(Instant::now() + RETRY_INTERVAL);
+                    return Ok(());
+                }
+                tx.commit().await.map_err(storage)?;
+                if *self.stop.borrow() || self.stop.has_changed().is_err() {
+                    return Ok(());
+                }
                 self.publish(StreamState::Live {
                     id: s.id,
                     started_at: s.started_at,
@@ -278,18 +293,19 @@ impl<'a, E: Effects> Worker<'a, E> {
         let event = notification(&v, self.channel, session, ids, now_millis())?;
         // A stop takes effect even while SQLite is busy. An old end from
         // before the current stream started cannot close the newer stream.
-        let closing = matches!(event.payload, Event::StreamOffline)
+        let mut end = (matches!(event.payload, Event::StreamOffline)
             && self
                 .end
                 .as_ref()
-                .is_none_or(|end| end.superseded_by(&event))
+                .is_none_or(|end| end.superseded_by(&event)))
+        .then(|| StreamEnd::new(&event));
+        let closing = end.is_some()
             && self
                 .probe
                 .as_ref()
                 .is_none_or(|p| event.sent_at >= p.started_at)
             && !matches!(&self.stream, StreamState::Live { started_at, .. } if event.sent_at < *started_at);
         if closing {
-            self.end = Some(StreamEnd::new(&event, &self.stream));
             self.probe = None;
             // Reconcile once even if the replacement's online notice was missed.
             self.next_check = Some(Instant::now() + RETRY_INTERVAL);
@@ -315,9 +331,12 @@ impl<'a, E: Effects> Worker<'a, E> {
             self.helix.environment(),
             &event,
             self.effects,
-            if closing { self.end.as_ref() } else { None },
+            end.as_mut(),
         )
         .await?;
+        if fresh && end.is_some() {
+            self.end = end;
+        }
         if fresh && let Some((id, started_at)) = promotion {
             self.probe = Some(OnlineProbe {
                 id,
@@ -371,11 +390,11 @@ impl<'a, E: Effects> Worker<'a, E> {
             // invalidates the old read. HTTP traffic never resets socket idle.
             loop {
                 let v = tokio::select! {
-                    _ = stop.wait_for(|b| *b) => return Ok(()),
+                    _ = async { let _ = stop.wait_for(|b| *b).await; } => return Ok(()),
                     _ = tokio::time::sleep_until(idle) => return Err(Fault::Lost),
                     item = frame(&mut session.socket) => item?,
                     result = &mut check, if deadline.is_some() => {
-                        self.observe(result)?;
+                        self.observe(result).await?;
                         break;
                     }
                 };
