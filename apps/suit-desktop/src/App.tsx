@@ -10,6 +10,7 @@ import './i18n';
 import { BootScreen } from './components/BootScreen';
 import { Dock } from './components/Dock';
 import { Home } from './pages/Home';
+import { ObsOverlayPage } from './pages/ObsOverlayPage';
 import { Placeholder } from './pages/Placeholder';
 import { SettingsPage } from './pages/SettingsPage';
 import { appIpc, isIpcError, type AppStatus, type IpcError } from './ipc';
@@ -133,7 +134,9 @@ export function App() {
       <main className="suit-main">
         <ViewTransition viewKey={route}>
           {route === 'home' ? (
-            <Home onOpenSettings={() => setRoute('settings')} />
+            <Home onOpenSettings={() => setRoute('settings')} onOpenObs={() => setRoute('obs')} />
+          ) : route === 'obs' ? (
+            <ObsOverlayPage />
           ) : route === 'settings' ? (
             <SettingsPage dock={dock} onDock={changeDock} status={status} />
           ) : (

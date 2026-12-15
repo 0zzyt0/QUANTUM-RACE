@@ -123,7 +123,7 @@ export function TwitchControlPanel({ appStatus, controller = twitchPairingContro
 
   const handleSaveConfig = (e: FormEvent) => {
     e.preventDefault();
-    if (savingConfig) return;
+    if (savingConfig || roleBusy.bot || roleBusy.broadcaster) return;
     setConfigSavedNotice(false);
 
     const currentChannel = status?.channel ?? '0zzyt0';
@@ -380,7 +380,11 @@ export function TwitchControlPanel({ appStatus, controller = twitchPairingContro
 
         <div className="suit-twitch-config-foot">
           <span className="suit-hint">{t('twitch.configReopenHint')}</span>
-          <SuitButton type="submit" variant="primary" disabled={savingConfig || configUnchanged}>
+          <SuitButton
+            type="submit"
+            variant="primary"
+            disabled={savingConfig || configUnchanged || roleBusy.bot || roleBusy.broadcaster}
+          >
             <Save size={14} aria-hidden />
             {savingConfig ? t('twitch.savingConfig') : t('twitch.saveConfig')}
           </SuitButton>

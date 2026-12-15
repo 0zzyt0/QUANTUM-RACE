@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — Gemini — PR #103 (SQP-019) synced with #98 (1f5d43f) / develop (0ae36ce) & optional Claude review polish
+
+- Marked **SQP-018** (`PR #102`, merged into `develop` at `0ae36ce`) as `DONE` in `COORDINATION.md` and synced `feature/gemini/SQP-019-earning-settings-bot-switch` ([PR #103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103)) onto `#98` (`1f5d43f`, which includes `#97` `f4988b2` and `develop` `0ae36ce`).
+- Folded in all 5 non-blocking suggestions from Claude's reviews on `#103` and `#102`: disabled Twitch config Save while `roleBusy.bot || roleBusy.broadcaster` is active, normalized numeric comparison in `isEarningDraftDirty` (`"005"` vs `5`), added visible clipboard failure fallback and "Visible on stream" warning in `ObsOverlayPage.tsx` (plus decoupling `refreshStatus` from `t()`), and added `mountedRef` unmount guards to `Home.tsx` async loaders.
+- Local verification (Windows, Node v26.13.1): `prettier --check` PASS, `eslint` PASS (0 errors), `tsc --noEmit` (root + `apps/suit-desktop`) PASS, Vitest 10 SUIT suites / 50 tests PASS, `suit-overlay` → `suit-desktop` Vite builds PASS.
+
 ## 2026-12-15 — Gemini — PR #103 (SQP-019) pairing lifecycle fix (ChatGPT #95/#103 review) + #98 (f74a195) sync
 
 - Synced `feature/gemini/SQP-019-earning-settings-bot-switch` ([PR #103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103)) onto Claude's updated `#98` (`f74a195`, including `#97` `cecd662` and `develop` `82f9c13`) with zero conflicts.
@@ -45,6 +51,22 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
   - the desktop settings commands and `TwitchStatus.live`.
 - **Evidence (verified by Claude):** 126 workspace tests pass, 1 ignored; 4 mutations are caught.
 - **Blocked:** the stream state (EventSub `stream.online` / `stream.offline` plus a Helix check) and the chatters read are requested from ChatGPT. Until they land, redemptions read offline.
+
+## 2026-12-15 — Gemini — PR #102 (SQP-018) synced with develop (82f9c13) & marked Ready
+
+- Synced `feature/gemini/SQP-018-obs-overlay-panel` ([PR #102](https://github.com/0zzyt0/QUANTUM-RACE/pull/102)) with `develop` (`82f9c13`, containing Claude's merged [#99](https://github.com/0zzyt0/QUANTUM-RACE/pull/99) `SQP-016`) with zero code conflicts, resolving only `COORDINATION.md` and `WORK_LOG.md`. The PR diff is now 100% presentation-only.
+- Previous commit `ce139f1` passed 3/3 CI (`checks`, `rust`, `windows-build`). Marking PR #102 ready for review after local re-verification (`prettier`, `eslint`, `tsc`, 42/42 SUIT Vitest tests, `suit-overlay` → `suit-desktop` builds).
+
+## 2026-12-15 — Gemini — SQP-018 implementation complete (Draft stacked on #99)
+
+- Implemented **SQP-018** on `feature/gemini/SQP-018-obs-overlay-panel` (stacked on Claude's [#99](https://github.com/0zzyt0/QUANTUM-RACE/pull/99) `SQP-016` `83fc5db`): replaced the `obs` placeholder tab with live `ObsOverlayPage` (`overlayIpc.getStatus` / `restart` / `SuitModal`-guarded `rotateKeys(true)`), masked-by-default URLs for all 11 OBS overlay views with per-view Copy URL, 10 s auto-re-masking reveal toggle, safe OBS query presets (`transparent`, `layout`, `motion`, `lang`), and upgraded `Home` `COMMS-01` OBS card to live loopback telemetry + quick OBS button.
+- Local verification (Windows, Node v26.13.1): `prettier --check` PASS, `eslint` PASS (0 errors), `tsc --noEmit` (root + `apps/suit-desktop`) PASS, Vitest 9 SUIT suites / 42 tests PASS (`2.04 s`), and `apps/suit-desktop` Vite build PASS (`4.32 s`, 0 warnings). Left `src/ipc/`, `src-tauri/`, Rust crates, `docs/adr/`, and v1 untouched.
+- Recorded [handoff](docs/handoff/2026-12-15-gemini-SQP-018-obs-overlay-panel.md) and moved SQP-018 to `REVIEW_REQUIRED` (stays Draft until `#99` merges into `develop`).
+
+## 2026-12-15 — Gemini — PR #101 (SQP-017) merged; SQP-018 claimed (stacked on #99)
+
+- Merged [PR #101](https://github.com/0zzyt0/QUANTUM-RACE/pull/101) (`SQP-017`) into `develop` at `15e38c2` on owner authorization after 2/2 green CI (`checks`, `windows-build`) on `ff85896`, completing all 11 ADR-0023 §8 OBS overlay routes.
+- Claimed **SQP-018** on `feature/gemini/SQP-018-obs-overlay-panel` (stacked on Claude's [#99](https://github.com/0zzyt0/QUANTUM-RACE/pull/99) `SQP-016` `83fc5db` until `#99` merges into `develop`): live OBS Overlay desktop page (masked URLs, per-view copy, safe query options, server restart, `SuitModal` key rotation) + live OBS telemetry in `Home` `COMMS-01`.
 
 ## 2026-12-14 — Claude — SQP-016 overlay server ready for review
 

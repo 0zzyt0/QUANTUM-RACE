@@ -20,6 +20,9 @@ describe('SQP-019 QC earning settings helpers', () => {
   it('validates integer bounds matching Rust SQP-008 earning.rs', () => {
     const draft = settingsToDraft(BASE_SETTINGS);
     expect(isEarningDraftDirty(draft, BASE_SETTINGS)).toBe(false);
+    // Numerically equivalent integers (e.g. leading zeros) are not treated as dirty.
+    expect(isEarningDraftDirty({ ...draft, intervalMinutes: '005' }, BASE_SETTINGS)).toBe(false);
+    expect(isEarningDraftDirty({ ...draft, intervalMinutes: '5.5' }, BASE_SETTINGS)).toBe(true);
     expect(validateEarningDraft(draft, BASE_SETTINGS)).toEqual({
       ok: true,
       settings: BASE_SETTINGS,

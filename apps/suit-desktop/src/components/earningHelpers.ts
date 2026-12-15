@@ -49,7 +49,16 @@ export function settingsToDraft(settings: EarningSettings): EarningDraft {
 
 export function isEarningDraftDirty(draft: EarningDraft, saved: EarningSettings | null): boolean {
   if (!saved) return false;
-  return EARNING_FIELD_ORDER.some((field) => draft[field].trim() !== String(saved[field]));
+  return EARNING_FIELD_ORDER.some((field) => {
+    const raw = draft[field].trim();
+    if (INTEGER_PATTERN.test(raw)) {
+      const num = Number(raw);
+      if (Number.isSafeInteger(num)) {
+        return num !== saved[field];
+      }
+    }
+    return raw !== String(saved[field]);
+  });
 }
 
 export type EarningValidationResult =

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
@@ -22,13 +22,16 @@ import {
   type SuitStatusKind,
 } from '@quantum-race/suit-ui';
 import { ViewerControlPanel } from '../components/ViewerControlPanel';
+import { summarizeObsLink } from '../components/overlayHelpers';
 import { streamLiveBadgeKind, summarizeTwitchLink } from '../components/twitchHelpers';
 import {
   economyIpc,
   isIpcError,
+  overlayIpc,
   twitchIpc,
   type GlobalBalances,
   type IpcError,
+  type OverlayStatus,
   type TwitchStatus,
 } from '../ipc';
 
@@ -69,61 +72,90 @@ function LinkCard({
 
 interface HomeProps {
   onOpenSettings?: () => void;
+  onOpenObs?: () => void;
 }
 
-export function Home({ onOpenSettings }: HomeProps) {
+export function Home({ onOpenSettings, onOpenObs }: HomeProps) {
   const { t, i18n } = useTranslation();
   const [totals, setTotals] = useState<GlobalBalances | null>(null);
   const [balanceError, setBalanceError] = useState<IpcError | null>(null);
   const [twitchStatus, setTwitchStatus] = useState<TwitchStatus | null>(null);
   const [twitchError, setTwitchError] = useState<IpcError | null>(null);
+  const [obsStatus, setObsStatus] = useState<OverlayStatus | null>(null);
+  const [obsError, setObsError] = useState<IpcError | null>(null);
   const locale: SuitLocale = i18n.language === 'en' ? 'en' : 'es';
+  const mountedRef = useRef(true);
 
   const loadBalances = useCallback(() => {
     return economyIpc
       .getGlobalBalances()
       .then((b) => {
+        if (!mountedRef.current) return;
         setTotals(b);
         setBalanceError(null);
       })
       .catch((err: unknown) => {
-        setBalanceError(
-          isIpcError(err) ? err : { code: 'IPC_ERROR', message: t('home.dataUnavailable') },
-        );
+        if (!mountedRef.current) return;
+        setBalanceError(isIpcError(err) ? err : { code: 'IPC_ERROR', message: '' });
       });
-  }, [t]);
+  }, []);
 
   const loadTwitch = useCallback(() => {
     return twitchIpc
       .getStatus()
       .then((s) => {
+        if (!mountedRef.current) return;
         setTwitchStatus(s);
         setTwitchError(null);
       })
       .catch((err: unknown) => {
-        setTwitchError(
-          isIpcError(err) ? err : { code: 'IPC_ERROR', message: t('home.dataUnavailable') },
-        );
+        if (!mountedRef.current) return;
+        setTwitchError(isIpcError(err) ? err : { code: 'IPC_ERROR', message: '' });
       });
-  }, [t]);
+  }, []);
+
+  const loadObs = useCallback(() => {
+    return overlayIpc
+      .getStatus()
+      .then((s) => {
+        if (!mountedRef.current) return;
+        setObsStatus(s);
+        setObsError(null);
+      })
+      .catch((err: unknown) => {
+        if (!mountedRef.current) return;
+        setObsError(isIpcError(err) ? err : { code: 'IPC_ERROR', message: '' });
+      });
+  }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     void loadBalances();
     void loadTwitch();
+    void loadObs();
     const id = setInterval(() => {
       void loadBalances();
       void loadTwitch();
+      void loadObs();
     }, 5000);
     return () => {
+      mountedRef.current = false;
       clearInterval(id);
     };
-  }, [loadBalances, loadTwitch]);
+  }, [loadBalances, loadTwitch, loadObs]);
 
   const twitchLink = summarizeTwitchLink(twitchStatus, twitchError);
+  const obsLink = summarizeObsLink(obsStatus, obsError);
+  const commsBadgeStatus: SuitStatusKind =
+    twitchLink.badge === 'error' || obsLink.badge === 'error'
+      ? 'error'
+      : twitchLink.badge === 'online' || obsLink.badge === 'online'
+        ? 'online'
+        : 'standby';
   const commsBadgeText =
-    twitchLink.badge === 'online'
+    commsBadgeStatus === 'online'
       ? t('home.liveSync')
-      : twitchLink.badge === 'error'
+      : commsBadgeStatus === 'error'
         ? t('home.dataUnavailable')
         : t('home.standby');
 
@@ -132,7 +164,7 @@ export function Home({ onOpenSettings }: HomeProps) {
       <SuitPanel
         title={t('home.links')}
         code="COMMS-01"
-        tone={twitchLink.badge === 'error' ? 'crimson' : 'cyan'}
+        tone={commsBadgeStatus === 'error' ? 'crimson' : 'cyan'}
         actions={
           <div className="suit-comms-badges">
             {twitchStatus && (
@@ -145,9 +177,9 @@ export function Home({ onOpenSettings }: HomeProps) {
               </StatusBadge>
             )}
             <StatusBadge
-              status={twitchLink.badge}
+              status={commsBadgeStatus}
               showLed
-              pulse={twitchLink.led === 'online' || twitchLink.led === 'standby'}
+              pulse={commsBadgeStatus === 'online' || commsBadgeStatus === 'standby'}
             >
               {commsBadgeText}
             </StatusBadge>
@@ -177,10 +209,19 @@ export function Home({ onOpenSettings }: HomeProps) {
           />
           <LinkCard
             name={t('home.obs')}
-            stateLabel={t('home.notConnected')}
-            hint={t('home.pendingObs')}
-            led="offline"
+            stateLabel={t(obsLink.stateKey)}
+            hint={obsLink.hintParams ? t(obsLink.hintKey, obsLink.hintParams) : t(obsLink.hintKey)}
+            led={obsLink.led}
+            pulse={obsLink.led === 'online' || obsLink.led === 'standby'}
             icon={MonitorPlay}
+            action={
+              onOpenObs ? (
+                <SuitButton onClick={onOpenObs}>
+                  <MonitorPlay size={13} aria-hidden />
+                  {t('home.manageObs')}
+                </SuitButton>
+              ) : undefined
+            }
           />
         </div>
       </SuitPanel>
