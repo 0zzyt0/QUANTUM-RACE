@@ -655,21 +655,34 @@ async fn receipt_failure_rolls_back_the_end_identity_and_closes_the_gate() {
 
 #[tokio::test]
 async fn helix_first_then_late_offline() {
-    helix_first(true).await;
+    helix_first(true, "2025-01-01T10:30:05Z").await;
 }
 
 #[tokio::test]
 async fn helix_first_late_offline_during_retry() {
-    helix_first(false).await;
+    helix_first(false, "2025-01-01T10:30:05Z").await;
 }
 
-async fn helix_first(confirmed: bool) {
+#[tokio::test]
+async fn helix_first_end_delayed_by_150_seconds() {
+    for confirmed in [false, true] {
+        helix_first(confirmed, "2025-01-01T10:32:30Z").await;
+    }
+}
+
+#[tokio::test]
+async fn helix_first_end_at_ten_minutes_still_belongs_to_a() {
+    helix_first(true, "2025-01-01T10:40:00Z").await;
+}
+
+async fn helix_first(confirmed: bool, timestamp: &str) {
     let (h, _api) = helix_for(Demo).await;
     let (_dir, pool) = database(Demo).await;
     let (_tx, stop) = watch::channel(false);
     let mut policy = Policy::default();
     let mut w = Worker::new(&h, "456", &pool, &mut policy, stop);
-    let (end, _, _, ids) = quick_restart();
+    let (mut end, _, _, ids) = quick_restart();
+    end["metadata"]["message_timestamp"] = json!(timestamp);
     let at = crate::membership::timestamp("2025-01-01T10:30:00Z").unwrap();
     let sample = |id: &str, started_at| {
         Ok(Some(Stream {
@@ -687,6 +700,15 @@ async fn helix_first(confirmed: bool) {
     }
     w.dispatch(end.clone(), "s", &ids).await.unwrap();
     assert_eq!(w.stream, StreamState::Offline);
+    let saved = StreamEnd::load(&mut pool.acquire().await.unwrap())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(
+        saved.allows("790", at),
+        "B must remain eligible after restart"
+    );
+    assert!(!saved.allows("789", at - 1_800_000));
     w.observe(sample("789", at - 1_800_000)).await.unwrap();
     assert_eq!(w.stream, StreamState::Offline);
     w.observe(sample("790", at)).await.unwrap();
@@ -738,19 +760,46 @@ async fn verified_streams_survive_restart_before_the_delayed_notice() {
 
 #[tokio::test]
 async fn missing_end_cannot_absorb_a_much_later_stop() {
+    genuine_stop(true, "2025-01-01T11:00:00Z").await;
+}
+
+#[tokio::test]
+async fn missing_end_expires_just_after_ten_minutes() {
+    genuine_stop(true, "2025-01-01T10:40:00.001Z").await;
+}
+
+#[tokio::test]
+async fn an_unambiguous_short_stream_stop_blocks_stale_helix() {
+    genuine_stop(false, "2025-01-01T10:32:30Z").await;
+}
+
+async fn genuine_stop(missing_a: bool, timestamp: &str) {
     let (h, api) = helix_for(Demo).await;
     let (_dir, pool) = database(Demo).await;
     let (_tx, stop) = watch::channel(false);
     let mut policy = Policy::default();
     let mut w = Worker::new(&h, "456", &pool, &mut policy, stop);
     let (mut end, _, b, ids) = quick_restart();
-    for data in [live(), b.clone()] {
-        streams(&api, data).await;
+    if missing_a {
+        streams(&api, live()).await;
         w.refresh().await.unwrap();
     }
+    streams(&api, b.clone()).await;
+    w.refresh().await.unwrap();
+    assert!(matches!(&w.stream, StreamState::Live {id,..} if id == "790"));
     end["metadata"]["message_id"] = json!("real-end-b");
-    end["metadata"]["message_timestamp"] = json!("2025-01-01T11:00:00Z");
+    end["metadata"]["message_timestamp"] = json!(timestamp);
     w.dispatch(end, "s", &ids).await.unwrap();
+    assert_eq!(w.stream, StreamState::Offline);
+    let at = crate::membership::timestamp("2025-01-01T10:30:00Z").unwrap();
+    let saved = StreamEnd::load(&mut pool.acquire().await.unwrap())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(
+        !saved.allows("790", at),
+        "B must remain closed after restart"
+    );
     streams(&api, b).await;
     w.refresh().await.unwrap();
     assert_eq!(w.stream, StreamState::Offline);

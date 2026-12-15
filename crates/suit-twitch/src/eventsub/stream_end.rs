@@ -6,6 +6,12 @@ use serde::{Deserialize, Serialize};
 use sqlx::SqliteConnection;
 use suit_core::{Error, Ingress, Millis, Result};
 
+// Offline notices lack a stream ID and can lag beyond a live polling cycle.
+// Prefer the older stream for ten minutes to avoid blocking its replacement.
+// If the old notice was lost, a real short stop can then be misattributed.
+// The gate still closes immediately and reopening requires fresh Helix data.
+const END_OVERLAP_MS: Millis = 10 * 60 * 1_000;
+
 #[derive(Serialize, Deserialize)]
 struct Identity {
     id: String,
@@ -47,11 +53,10 @@ impl StreamEnd {
         // can arrive during the probe for B or after B is already live.
         let mut pending = pending(c).await?;
         // A missing end must not absorb a later, unrelated stop forever.
-        // Allow overlap for one live polling period after the successor starts.
-        while pending.get(1).is_some_and(|next| {
-            self.sent_at.saturating_sub(next.started_at)
-                > super::socket::LIVE_INTERVAL.as_millis() as Millis
-        }) {
+        while pending
+            .get(1)
+            .is_some_and(|next| self.sent_at.saturating_sub(next.started_at) > END_OVERLAP_MS)
+        {
             pending.remove(0);
         }
         if pending

@@ -25,7 +25,7 @@ use tokio_tungstenite::{
 };
 
 const URL: &str = "wss://eventsub.wss.twitch.tv/ws";
-pub(super) const LIVE_INTERVAL: Duration = Duration::from_secs(120);
+const LIVE_INTERVAL: Duration = Duration::from_secs(120);
 const RETRY_INTERVAL: Duration = Duration::from_secs(30);
 const LIMIT: usize = 64 * 1024;
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
