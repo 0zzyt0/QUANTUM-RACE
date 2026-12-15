@@ -148,7 +148,9 @@
     "groupGames": "Minijuegos 2.5D y Hangar de flota",
     "copyUrl": "Copiar URL",
     "copied": "Copiada",
+    "copyFailed": "No se pudo copiar al portapapeles. Pulsa «Mostrar» y copia la URL manualmente.",
     "revealUrl": "Mostrar",
+    "revealStreamWarn": "Visible en directo",
     "hideUrl": "Ocultar",
     "views": {
       "balance": "Saldo global (QC / Tickets)",
@@ -180,6 +182,7 @@
   },
   "settings": {
     "twitch": "Conexión con Twitch y chat en vivo",
+    "earning": "Ganancia de Quantum Credits y canje de Tickets",
     "dock": "Posición de las pestañas",
     "dockHint": "Elige dónde anclar la barra de navegación por iconos.",
     "bottom": "Abajo",
@@ -192,9 +195,59 @@
     "version": "Versión",
     "migrations": "Migraciones aplicadas en este arranque"
   },
+  "earning": {
+    "liveOnlyNote": "Los espectadores solo ganan QC y pueden usar !canjear mientras el directo está activo. Los multiplicadores de suscripción (×2/×3/×4) y Hype Train (×2) se aplican sobre QC por minuto.",
+    "rulesVersion": "Reglas v{{version}}",
+    "loading": "Cargando…",
+    "refresh": "Actualizar",
+    "fields": {
+      "qcPerMinute": {
+        "label": "QC por minuto online",
+        "unit": "QC/min",
+        "hint": "Base antes de multiplicadores de suscripción (×2/×3/×4) y Hype Train (×2)."
+      },
+      "intervalMinutes": {
+        "label": "Intervalo de presencia",
+        "unit": "min",
+        "hint": "Minutos entre cada abono automático de presencia en directo."
+      },
+      "qcPerBit": {
+        "label": "QC por Bit",
+        "unit": "QC/bit",
+        "hint": "Quantum Credits otorgados por cada Bit enviado en el canal."
+      },
+      "qcPerGiftSub": {
+        "label": "QC por suscripción regalada",
+        "unit": "QC/sub",
+        "hint": "Abonado a quien regala la suscripción (los regalos anónimos no otorgan QC)."
+      },
+      "qcPerTicket": {
+        "label": "Precio de 1 Ticket (!canjear)",
+        "unit": "QC/ticket",
+        "hint": "Cantidad de QC necesarios para canjear un Ticket permanente."
+      }
+    },
+    "auditHint": "Cada guardado crea una nueva versión auditada de las reglas en SQLite para preservar el historial contable.",
+    "reset": "Restablecer",
+    "save": "Guardar reglas",
+    "saving": "Guardando…",
+    "savedNotice": "Reglas de economía guardadas correctamente (versión auditada v{{version}}).",
+    "errors": {
+      "notInteger": "«{{field}}» debe ser un número entero sin decimales.",
+      "outOfRange": "«{{field}}» debe estar entre {{min}} y {{max}}.",
+      "databaseNotReady": "La base de datos todavía no está abierta. Espera a que termine el arranque.",
+      "invalidArgument": "Alguno de los valores de ganancia está fuera de rango o no es válido.",
+      "unavailable": "No se pudo acceder a las reglas de economía en SQLite.",
+      "generic": "No se pudieron cargar o guardar las reglas de ganancia en el backend Rust."
+    }
+  },
   "twitch": {
     "profileIsolation": "Perfil activo {{profile}} · Canal #{{channel}}. Twitch en vivo funciona en Demo y Producción con configuración, credenciales y base de datos aisladas por perfil.",
     "refresh": "Actualizar",
+    "streamLive": "EN DIRECTO",
+    "streamOffline": "OFFLINE",
+    "liveEarningActive": "Directo activo: la ganancia de QC y !canjear están habilitados.",
+    "liveEarningPaused": "Canal offline: la ganancia de QC y !canjear permanecen en pausa hasta iniciar directo.",
     "configTitle": "Aplicación de Twitch (Device Code Flow)",
     "configHint": "Las credenciales se guardan únicamente en el almacén seguro del sistema operativo. Ningún token llega a la interfaz.",
     "configDamaged": "No se pudo leer el archivo de configuración guardado. Guarda valores válidos para reemplazarlo de forma atómica.",
@@ -226,6 +279,12 @@
     "startingPairing": "Solicitando código…",
     "cancelPairing": "Cancelar vinculación",
     "disconnect": "Desconectar",
+    "switchBot": "Cambiar cuenta bot",
+    "switchBotModalTitle": "Cambiar cuenta bot de Twitch",
+    "switchBotModalDesc": "Esta acción detendrá el chat activo, desconectará el bot actual, guardará el nuevo login e iniciará una nueva vinculación por código en Twitch.",
+    "switchBotCancelHint": "Si cancelas durante la activación, el bot anterior quedará desconectado pero conservará su vínculo de seguridad hasta volver a autorizarlo.",
+    "switchBotLoginLabel": "Login de la nueva cuenta bot",
+    "confirmSwitchBot": "Confirmar cambio de bot",
     "userCodeLabel": "Código de activación",
     "expiresIn": "Caduca en {{time}}",
     "copyCode": "Copiar código",
@@ -247,7 +306,7 @@
     "startChat": "Iniciar chat",
     "stopChat": "Detener chat",
     "chatNeedsBot": "Vincula primero la cuenta bot para poder iniciar el chat en vivo.",
-    "chatBlockedBotMismatch": "El chat está bloqueado porque el bot vinculado no coincide con el login configurado. Restaura el login o desconecta y vuelve a vincular.",
+    "chatBlockedBotMismatch": "El chat está bloqueado porque el bot vinculado no coincide con el login configurado. Restaura el login o usa «Cambiar cuenta bot» para vincular la nueva cuenta.",
     "lastDisconnectLabel": "Última desconexión",
     "disconnectReason": {
       "noToken": "Sin token válido del bot",
@@ -292,6 +351,8 @@
       "databaseNotReady": "La base de datos todavía no está abierta. Espera a que finalice la apertura antes de iniciar el chat.",
       "notPairing": "No había ninguna vinculación activa para esta cuenta.",
       "profileMismatch": "El perfil de credenciales de Twitch no coincide con la base de datos activa.",
+      "confirmationRequired": "Debes confirmar explícitamente el cambio de cuenta bot antes de continuar.",
+      "noPreviousBot": "No existe ningún bot vinculado previamente en este perfil. Usa «Vincular cuenta» para la primera vinculación.",
       "expired": "El código de activación ha caducado. Inicia una nueva vinculación.",
       "denied": "La autorización fue cancelada, denegada o realizada con otra cuenta en Twitch.",
       "busy": "Ya hay una operación de vinculación en curso para esta cuenta.",

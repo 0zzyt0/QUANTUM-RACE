@@ -15,6 +15,21 @@ export function normalizeBotLogin(raw: string): string {
   return raw.trim().replace(/^@+/, '').toLowerCase();
 }
 
+export type BotLoginValidation =
+  { ok: true; botLogin: string } | { ok: false; reason: 'invalidBotLogin' | 'botMatchesChannel' };
+
+/** Validates a Twitch bot login against Rust's SQP-004c / SQP-006c rules. */
+export function validateBotLogin(rawBotLogin: string, channel = '0zzyt0'): BotLoginValidation {
+  const botLogin = normalizeBotLogin(rawBotLogin);
+  if (!BOT_LOGIN_PATTERN.test(botLogin)) {
+    return { ok: false, reason: 'invalidBotLogin' };
+  }
+  if (botLogin === channel.toLowerCase()) {
+    return { ok: false, reason: 'botMatchesChannel' };
+  }
+  return { ok: true, botLogin };
+}
+
 export type TwitchConfigValidation =
   | { ok: true; clientId: string; botLogin: string }
   | {
@@ -37,16 +52,12 @@ export function validateTwitchConfig(
     return { ok: false, field: 'clientId', reason: 'invalidClientId' };
   }
 
-  const botLogin = normalizeBotLogin(rawBotLogin);
-  if (!BOT_LOGIN_PATTERN.test(botLogin)) {
-    return { ok: false, field: 'botLogin', reason: 'invalidBotLogin' };
+  const botCheck = validateBotLogin(rawBotLogin, channel);
+  if (!botCheck.ok) {
+    return { ok: false, field: 'botLogin', reason: botCheck.reason };
   }
 
-  if (botLogin === channel.toLowerCase()) {
-    return { ok: false, field: 'botLogin', reason: 'botMatchesChannel' };
-  }
-
-  return { ok: true, clientId, botLogin };
+  return { ok: true, clientId, botLogin: botCheck.botLogin };
 }
 
 /** Defense-in-depth check ensuring external activation links only open Twitch over HTTPS. */
@@ -112,6 +123,8 @@ export function mapTwitchErrorKey(err: IpcError): string {
       return 'twitch.errors.unauthorized';
     case 'REVOKE_FAILED':
       return 'twitch.errors.revokeFailed';
+    case 'INVALID_CONFIGURATION':
+      return 'twitch.errors.noPreviousBot';
     default:
       break;
   }
@@ -131,6 +144,8 @@ export function mapTwitchErrorKey(err: IpcError): string {
       return 'twitch.errors.notPairing';
     case 'PROFILE_MISMATCH':
       return 'twitch.errors.profileMismatch';
+    case 'CONFIRMATION_REQUIRED':
+      return 'twitch.errors.confirmationRequired';
     default:
       break;
   }
@@ -173,6 +188,11 @@ export function chatBadgeKind(state: TwitchChatState['state']): TwitchLedStatus 
     default:
       return 'offline';
   }
+}
+
+/** Maps authoritative `TwitchStatus.live` stream status to a SUIT LED badge kind. */
+export function streamLiveBadgeKind(live: boolean): TwitchLedStatus {
+  return live ? 'online' : 'offline';
 }
 
 export function formatCountdown(remainingMs: number): string {
