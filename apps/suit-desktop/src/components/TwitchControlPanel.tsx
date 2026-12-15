@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
@@ -23,10 +23,8 @@ import {
   isIpcError,
   twitchIpc,
   type AppStatus,
-  type IpcError,
   type TwitchRole,
   type TwitchRoleStatus,
-  type TwitchStatus,
 } from '../ipc';
 import {
   chatBadgeKind,
@@ -43,108 +41,57 @@ import {
   validateBotLogin,
   validateTwitchConfig,
 } from './twitchHelpers';
-
-interface ActivePairing {
-  userCode: string;
-  url: string;
-  expiresAtMs: number;
-}
+import { twitchPairingController, type TwitchPairingController } from './twitchPairingController';
 
 interface Props {
   appStatus: AppStatus | null;
+  controller?: TwitchPairingController;
 }
 
 const ROLES: readonly TwitchRole[] = ['broadcaster', 'bot'];
 
 /**
  * Authoritative Twitch configuration, Device Code Flow pairing and live chat
- * control console wired to Claude's `twitchIpc` (`SQP-004c`).
+ * control console wired to Claude's `twitchIpc` (`SQP-004c` / `SQP-006c`).
  *
- * No tokens, refresh tokens or device codes ever reach this component; only
- * short user codes, Twitch activation URLs and backend-verified role states.
+ * Pairing timers and short activation data live in the app-level
+ * `twitchPairingController`, independent of translation changes and route
+ * unmounts. No tokens, refresh tokens or device codes ever reach this view.
  */
-export function TwitchControlPanel({ appStatus }: Props) {
+export function TwitchControlPanel({ appStatus, controller = twitchPairingController }: Props) {
   const { t } = useTranslation();
-  const [status, setStatus] = useState<TwitchStatus | null>(null);
-  const [loadError, setLoadError] = useState<IpcError | null>(null);
+  const snap = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
+  const { status, loadError, activations, roleBusy, roleErrorKey } = snap;
 
-  const [clientIdInput, setClientIdInput] = useState('');
-  const [botLoginInput, setBotLoginInput] = useState('');
+  const [clientIdInput, setClientIdInput] = useState(() => status?.clientId ?? '');
+  const [botLoginInput, setBotLoginInput] = useState(() => status?.botLogin ?? '');
   const [dirty, setDirty] = useState(false);
   const [savingConfig, setSavingConfig] = useState(false);
   const [configSavedNotice, setConfigSavedNotice] = useState(false);
-  const [configFormError, setConfigFormError] = useState<string | null>(null);
+  const [configFormErrorKey, setConfigFormErrorKey] = useState<string | null>(null);
 
-  const [activations, setActivations] = useState<Record<TwitchRole, ActivePairing | null>>({
-    broadcaster: null,
-    bot: null,
-  });
-  const [roleBusy, setRoleBusy] = useState<Record<TwitchRole, boolean>>({
-    broadcaster: false,
-    bot: false,
-  });
-  const [roleActionError, setRoleActionError] = useState<Record<TwitchRole, string | null>>({
-    broadcaster: null,
-    bot: null,
-  });
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const [disconnectRole, setDisconnectRole] = useState<TwitchRole | null>(null);
   const [switchModalOpen, setSwitchModalOpen] = useState(false);
   const [switchBotLoginInput, setSwitchBotLoginInput] = useState('');
-  const [switchBotError, setSwitchBotError] = useState<string | null>(null);
+  const [switchBotErrorKey, setSwitchBotErrorKey] = useState<string | null>(null);
   const [chatBusy, setChatBusy] = useState(false);
-  const [chatActionError, setChatActionError] = useState<string | null>(null);
+  const [chatActionErrorKey, setChatActionErrorKey] = useState<string | null>(null);
 
   const mountedRef = useRef(true);
-  const pollTimersRef = useRef<Record<TwitchRole, number | null>>({
-    broadcaster: null,
-    bot: null,
-  });
-  const pollGenRef = useRef<Record<TwitchRole, number>>({
-    broadcaster: 0,
-    bot: 0,
-  });
 
-  const stopPollingRole = useCallback((role: TwitchRole) => {
-    pollGenRef.current[role] += 1;
-    const timer = pollTimersRef.current[role];
-    if (timer !== null) {
-      window.clearTimeout(timer);
-      pollTimersRef.current[role] = null;
-    }
-  }, []);
-
-  const refreshStatus = useCallback(() => {
-    return twitchIpc
-      .getStatus()
-      .then((next) => {
-        if (!mountedRef.current) return;
-        setStatus(next);
-        setLoadError(null);
-        setActivations((prev) => ({
-          broadcaster: next.broadcaster.state === 'pending' ? prev.broadcaster : null,
-          bot: next.bot.state === 'pending' ? prev.bot : null,
-        }));
-      })
-      .catch((err: unknown) => {
-        if (!mountedRef.current) return;
-        setLoadError(
-          isIpcError(err) ? err : { code: 'IPC_ERROR', message: t('twitch.errors.generic') },
-        );
-      });
-  }, [t]);
-
+  // Initial mount fetch only. Cleanup never stops app-level pairing polls so
+  // switching languages (ES <-> EN) or tabs (Settings -> Home -> Settings)
+  // preserves pending activations and server-timed poll schedules.
   useEffect(() => {
     mountedRef.current = true;
-    void refreshStatus();
+    void controller.refreshStatus();
     return () => {
       mountedRef.current = false;
-      stopPollingRole('broadcaster');
-      stopPollingRole('bot');
     };
-  }, [refreshStatus, stopPollingRole]);
+  }, [controller]);
 
   // Sync form inputs from authoritative config when the operator is not editing.
   useEffect(() => {
@@ -161,9 +108,9 @@ export function TwitchControlPanel({ appStatus }: Props) {
       status.chat.state === 'connecting');
 
   useEffect(() => {
-    const id = window.setInterval(() => void refreshStatus(), fastPoll ? 2500 : 8000);
+    const id = window.setInterval(() => void controller.refreshStatus(), fastPoll ? 2500 : 8000);
     return () => window.clearInterval(id);
-  }, [refreshStatus, fastPoll]);
+  }, [controller, fastPoll]);
 
   // Countdown tick only while at least one Device Code activation is visible.
   const hasActivation = activations.broadcaster !== null || activations.bot !== null;
@@ -174,48 +121,13 @@ export function TwitchControlPanel({ appStatus }: Props) {
     return () => window.clearInterval(id);
   }, [hasActivation]);
 
-  const scheduleRolePoll = useCallback(
-    (role: TwitchRole, delayMs: number, generation: number) => {
-      const waitMs = Math.max(1000, delayMs);
-      pollTimersRef.current[role] = window.setTimeout(() => {
-        pollTimersRef.current[role] = null;
-        if (!mountedRef.current || pollGenRef.current[role] !== generation) return;
-
-        twitchIpc
-          .poll(role)
-          .then((res) => {
-            if (!mountedRef.current || pollGenRef.current[role] !== generation) return;
-            if (res.state === 'connected') {
-              stopPollingRole(role);
-              setActivations((prev) => ({ ...prev, [role]: null }));
-              setRoleActionError((prev) => ({ ...prev, [role]: null }));
-              void refreshStatus();
-            } else {
-              scheduleRolePoll(role, res.retryInMs, generation);
-            }
-          })
-          .catch((err: unknown) => {
-            if (!mountedRef.current || pollGenRef.current[role] !== generation) return;
-            stopPollingRole(role);
-            setActivations((prev) => ({ ...prev, [role]: null }));
-            setRoleActionError((prev) => ({
-              ...prev,
-              [role]: isIpcError(err) ? t(mapTwitchErrorKey(err)) : t('twitch.errors.generic'),
-            }));
-            void refreshStatus();
-          });
-      }, waitMs);
-    },
-    [refreshStatus, stopPollingRole, t],
-  );
-
   const handleSaveConfig = (e: FormEvent) => {
     e.preventDefault();
     if (savingConfig) return;
     setConfigSavedNotice(false);
 
-    const channel = status?.channel ?? '0zzyt0';
-    const check = validateTwitchConfig(clientIdInput, botLoginInput, channel);
+    const currentChannel = status?.channel ?? '0zzyt0';
+    const check = validateTwitchConfig(clientIdInput, botLoginInput, currentChannel);
     if (!check.ok) {
       const key =
         check.reason === 'invalidClientId'
@@ -223,32 +135,25 @@ export function TwitchControlPanel({ appStatus }: Props) {
           : check.reason === 'botMatchesChannel'
             ? 'twitch.errors.botMatchesChannel'
             : 'twitch.errors.invalidBotLogin';
-      setConfigFormError(t(key, { channel }));
+      setConfigFormErrorKey(key);
       return;
     }
 
     setSavingConfig(true);
-    setConfigFormError(null);
-    twitchIpc
+    setConfigFormErrorKey(null);
+    void controller
       .configure(check.clientId, check.botLogin)
-      .then((next) => {
+      .then((outcome) => {
         if (!mountedRef.current) return;
-        stopPollingRole('broadcaster');
-        stopPollingRole('bot');
-        setActivations({ broadcaster: null, bot: null });
-        setRoleActionError({ broadcaster: null, bot: null });
-        setChatActionError(null);
-        setStatus(next);
-        setClientIdInput(next.clientId ?? check.clientId);
-        setBotLoginInput(next.botLogin ?? check.botLogin);
-        setDirty(false);
-        setConfigSavedNotice(true);
-      })
-      .catch((err: unknown) => {
-        if (!mountedRef.current) return;
-        setConfigFormError(
-          isIpcError(err) ? t(mapTwitchErrorKey(err), { channel }) : t('twitch.errors.generic'),
-        );
+        if (outcome.ok) {
+          setChatActionErrorKey(null);
+          setClientIdInput(outcome.data.clientId ?? check.clientId);
+          setBotLoginInput(outcome.data.botLogin ?? check.botLogin);
+          setDirty(false);
+          setConfigSavedNotice(true);
+        } else {
+          setConfigFormErrorKey(outcome.errorKey);
+        }
       })
       .finally(() => {
         if (mountedRef.current) setSavingConfig(false);
@@ -256,110 +161,31 @@ export function TwitchControlPanel({ appStatus }: Props) {
   };
 
   const handleBeginPairing = (role: TwitchRole) => {
-    if (roleBusy[role]) return;
-    stopPollingRole(role);
-    const generation = pollGenRef.current[role];
-    setRoleBusy((prev) => ({ ...prev, [role]: true }));
-    setRoleActionError((prev) => ({ ...prev, [role]: null }));
-
-    twitchIpc
-      .begin(role)
-      .then((act) => {
-        if (!mountedRef.current || pollGenRef.current[role] !== generation) return;
-        setActivations((prev) => ({
-          ...prev,
-          [role]: {
-            userCode: act.userCode,
-            url: act.url,
-            expiresAtMs: Date.now() + act.expiresInMs,
-          },
-        }));
-        setStatus((prev) =>
-          prev
-            ? {
-                ...prev,
-                [role]: { ...prev[role], state: 'pending', error: undefined },
-              }
-            : prev,
-        );
-        scheduleRolePoll(role, act.pollAfterMs, generation);
-      })
-      .catch((err: unknown) => {
-        if (!mountedRef.current) return;
-        setRoleActionError((prev) => ({
-          ...prev,
-          [role]: isIpcError(err) ? t(mapTwitchErrorKey(err)) : t('twitch.errors.generic'),
-        }));
-        void refreshStatus();
-      })
-      .finally(() => {
-        if (mountedRef.current) setRoleBusy((prev) => ({ ...prev, [role]: false }));
-      });
+    void controller.begin(role);
   };
 
   const handleCancelPairing = (role: TwitchRole) => {
-    if (roleBusy[role]) return;
-    stopPollingRole(role);
-    setRoleBusy((prev) => ({ ...prev, [role]: true }));
-    setRoleActionError((prev) => ({ ...prev, [role]: null }));
-
-    twitchIpc
-      .cancel(role)
-      .then((next) => {
-        if (!mountedRef.current) return;
-        setActivations((prev) => ({ ...prev, [role]: null }));
-        setStatus(next);
-      })
-      .catch((err: unknown) => {
-        if (!mountedRef.current) return;
-        setRoleActionError((prev) => ({
-          ...prev,
-          [role]: isIpcError(err) ? t(mapTwitchErrorKey(err)) : t('twitch.errors.generic'),
-        }));
-      })
-      .finally(() => {
-        if (mountedRef.current) setRoleBusy((prev) => ({ ...prev, [role]: false }));
-      });
+    void controller.cancel(role);
   };
 
   const handleConfirmDisconnect = () => {
     if (!disconnectRole || roleBusy[disconnectRole]) return;
     const role = disconnectRole;
-    stopPollingRole(role);
-    setRoleBusy((prev) => ({ ...prev, [role]: true }));
-    setRoleActionError((prev) => ({ ...prev, [role]: null }));
-
-    twitchIpc
-      .disconnect(role)
-      .then((next) => {
-        if (!mountedRef.current) return;
-        setActivations((prev) => ({ ...prev, [role]: null }));
-        setStatus(next);
-        setDisconnectRole(null);
-      })
-      .catch((err: unknown) => {
-        if (!mountedRef.current) return;
-        setRoleActionError((prev) => ({
-          ...prev,
-          [role]: isIpcError(err) ? t(mapTwitchErrorKey(err)) : t('twitch.errors.generic'),
-        }));
-        setDisconnectRole(null);
-      })
-      .finally(() => {
-        if (mountedRef.current) setRoleBusy((prev) => ({ ...prev, [role]: false }));
-      });
+    void controller.disconnect(role).finally(() => {
+      if (mountedRef.current) setDisconnectRole(null);
+    });
   };
 
   const handleOpenSwitchBotModal = () => {
     setSwitchBotLoginInput(status?.botLogin ?? '');
-    setSwitchBotError(null);
+    setSwitchBotErrorKey(null);
     setSwitchModalOpen(true);
   };
 
   const handleCloseSwitchBotModal = () => {
     if (roleBusy.bot) return;
     setSwitchModalOpen(false);
-    setSwitchBotError(null);
+    setSwitchBotErrorKey(null);
   };
 
   const handleConfirmSwitchBot = (e?: FormEvent) => {
@@ -373,77 +199,39 @@ export function TwitchControlPanel({ appStatus }: Props) {
         check.reason === 'botMatchesChannel'
           ? 'twitch.errors.botMatchesChannel'
           : 'twitch.errors.invalidBotLogin';
-      setSwitchBotError(t(key, { channel: currentChannel }));
+      setSwitchBotErrorKey(key);
       return;
     }
 
-    stopPollingRole('bot');
-    const generation = pollGenRef.current.bot;
-    setRoleBusy((prev) => ({ ...prev, bot: true }));
-    setSwitchBotError(null);
-    setRoleActionError((prev) => ({ ...prev, bot: null }));
-    setChatActionError(null);
-
-    twitchIpc
-      .switchBot(check.botLogin, true)
-      .then((act) => {
-        if (!mountedRef.current || pollGenRef.current.bot !== generation) return;
+    setSwitchBotErrorKey(null);
+    setChatActionErrorKey(null);
+    void controller.switchBot(check.botLogin).then((outcome) => {
+      if (!mountedRef.current) return;
+      if (outcome.ok) {
         setSwitchModalOpen(false);
-        setActivations((prev) => ({
-          ...prev,
-          bot: {
-            userCode: act.userCode,
-            url: act.url,
-            expiresAtMs: Date.now() + act.expiresInMs,
-          },
-        }));
-        setStatus((prev) =>
-          prev
-            ? {
-                ...prev,
-                botLogin: check.botLogin,
-                bot: { ...prev.bot, state: 'pending', error: undefined },
-                chat: { ...prev.chat, state: 'stopped', connectedAs: undefined },
-              }
-            : prev,
-        );
         if (!dirty) {
           setBotLoginInput(check.botLogin);
         }
-        scheduleRolePoll('bot', act.pollAfterMs, generation);
-        void refreshStatus();
-      })
-      .catch((err: unknown) => {
-        if (!mountedRef.current) return;
-        setSwitchBotError(
-          isIpcError(err)
-            ? t(mapTwitchErrorKey(err), { channel: currentChannel })
-            : t('twitch.errors.generic'),
-        );
-        void refreshStatus();
-      })
-      .finally(() => {
-        if (mountedRef.current) setRoleBusy((prev) => ({ ...prev, bot: false }));
-      });
+      } else {
+        setSwitchBotErrorKey(outcome.errorKey);
+      }
+    });
   };
 
   const handleChatToggle = (action: 'start' | 'stop') => {
     if (chatBusy) return;
     setChatBusy(true);
-    setChatActionError(null);
+    setChatActionErrorKey(null);
     const req = action === 'start' ? twitchIpc.startChat() : twitchIpc.stopChat();
 
     req
       .then((next) => {
-        if (!mountedRef.current) return;
-        setStatus(next);
+        controller.setStatus(next);
       })
       .catch((err: unknown) => {
         if (!mountedRef.current) return;
-        setChatActionError(
-          isIpcError(err) ? t(mapTwitchErrorKey(err)) : t('twitch.errors.generic'),
-        );
-        void refreshStatus();
+        setChatActionErrorKey(isIpcError(err) ? mapTwitchErrorKey(err) : 'twitch.errors.generic');
+        void controller.refreshStatus();
       })
       .finally(() => {
         if (mountedRef.current) setChatBusy(false);
@@ -500,7 +288,7 @@ export function TwitchControlPanel({ appStatus }: Props) {
               {t(status.live ? 'twitch.streamLive' : 'twitch.streamOffline')}
             </StatusBadge>
           )}
-          <SuitButton onClick={() => void refreshStatus()}>
+          <SuitButton onClick={() => void controller.refreshStatus()}>
             <RefreshCw size={14} aria-hidden />
             {t('twitch.refresh')}
           </SuitButton>
@@ -549,7 +337,7 @@ export function TwitchControlPanel({ appStatus }: Props) {
                 setClientIdInput(e.target.value);
                 setDirty(true);
                 setConfigSavedNotice(false);
-                setConfigFormError(null);
+                setConfigFormErrorKey(null);
               }}
               placeholder={t('twitch.clientIdPlaceholder')}
               autoComplete="off"
@@ -567,7 +355,7 @@ export function TwitchControlPanel({ appStatus }: Props) {
                 setBotLoginInput(e.target.value);
                 setDirty(true);
                 setConfigSavedNotice(false);
-                setConfigFormError(null);
+                setConfigFormErrorKey(null);
               }}
               placeholder={t('twitch.botLoginPlaceholder')}
               autoComplete="off"
@@ -576,10 +364,10 @@ export function TwitchControlPanel({ appStatus }: Props) {
           </label>
         </div>
 
-        {configFormError && (
+        {configFormErrorKey && (
           <div className="suit-inline-alert is-error" role="alert">
             <AlertTriangle size={15} aria-hidden />
-            <span>{configFormError}</span>
+            <span>{t(configFormErrorKey, { channel })}</span>
           </div>
         )}
 
@@ -604,7 +392,7 @@ export function TwitchControlPanel({ appStatus }: Props) {
           const roleStatus: TwitchRoleStatus = status?.[role] ?? { state: 'checking' };
           const activation = activations[role];
           const busy = roleBusy[role];
-          const actionErr = roleActionError[role];
+          const actionErr = roleErrorKey[role] ? t(roleErrorKey[role], { channel }) : null;
           const expectedLogin = role === 'broadcaster' ? channel : (status?.botLogin ?? '—');
           const mismatch = getMismatchLogins(roleStatus.error);
           const backendErr = roleStatus.error
@@ -784,10 +572,10 @@ export function TwitchControlPanel({ appStatus }: Props) {
           </StatusBadge>
         </div>
 
-        {chatActionError && (
+        {chatActionErrorKey && (
           <div className="suit-inline-alert is-error" role="alert">
             <AlertTriangle size={14} aria-hidden />
-            <span>{chatActionError}</span>
+            <span>{t(chatActionErrorKey, { channel })}</span>
           </div>
         )}
 
@@ -879,7 +667,7 @@ export function TwitchControlPanel({ appStatus }: Props) {
               value={switchBotLoginInput}
               onChange={(e) => {
                 setSwitchBotLoginInput(e.target.value);
-                setSwitchBotError(null);
+                setSwitchBotErrorKey(null);
               }}
               placeholder={t('twitch.botLoginPlaceholder')}
               autoComplete="off"
@@ -887,10 +675,10 @@ export function TwitchControlPanel({ appStatus }: Props) {
               disabled={roleBusy.bot}
             />
           </label>
-          {switchBotError && (
+          {switchBotErrorKey && (
             <div className="suit-inline-alert is-error" role="alert">
               <AlertTriangle size={14} aria-hidden />
-              <span>{switchBotError}</span>
+              <span>{t(switchBotErrorKey, { channel })}</span>
             </div>
           )}
         </form>

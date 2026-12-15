@@ -72,14 +72,12 @@ export function EarningSettingsPanel({ appStatus }: Props) {
       })
       .catch((err: unknown) => {
         if (!mountedRef.current) return;
-        setLoadError(
-          isIpcError(err) ? err : { code: 'IPC_ERROR', message: t('earning.errors.generic') },
-        );
+        setLoadError(isIpcError(err) ? err : { code: 'IPC_ERROR', message: '' });
       })
       .finally(() => {
         if (mountedRef.current) setLoading(false);
       });
-  }, [t]);
+  }, []);
 
   useEffect(() => {
     mountedRef.current = true;

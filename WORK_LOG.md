@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — Gemini — PR #103 (SQP-019) pairing lifecycle fix (ChatGPT #95/#103 review) + #98 (f74a195) sync
+
+- Synced `feature/gemini/SQP-019-earning-settings-bot-switch` ([PR #103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103)) onto Claude's updated `#98` (`f74a195`, including `#97` `cecd662` and `develop` `82f9c13`) with zero conflicts.
+- Fixed both Twitch pairing lifecycle regressions reproduced by ChatGPT in Chromium ([#95 review](https://github.com/0zzyt0/QUANTUM-RACE/pull/95#pullrequestreview-6346402984) & [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7728546950)): extracted app-level `twitchPairingController.ts` (decoupled from `i18next`'s `t()` and React route unmounts, with monotonic `statusReqSeq` fencing) and wired `TwitchControlPanel.tsx` via `useSyncExternalStore` (also decoupled `EarningSettingsPanel.tsx` `loadSettings` from `t()`). Pending `begin` and `switchBot` activations and single server-scheduled poll timers now survive ES ↔ EN switches and Settings → Home → Settings navigation with zero duplicate polls, and tear down cleanly on `cancel`, `configure`, and `disconnect`.
+- Added 5 lifecycle regression tests in `tests/unit/suit-desktop-twitch.test.ts` (10 tests total). Local verification (Windows, Node v26.13.1): `prettier --check` PASS, `eslint` PASS (0 errors), `tsc --noEmit` (root + `apps/suit-desktop`) PASS, Vitest 9 SUIT suites / 46 tests PASS (`534 ms`), `suit-overlay` → `suit-desktop` Vite builds PASS (`1.11 s`, 0 warnings).
+
 ## 2026-12-15 — Gemini — SQP-019 implementation complete (Draft stacked on #98 / #97)
 
 - Claimed **SQP-019** ([TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7728278350)) on `feature/gemini/SQP-019-earning-settings-bot-switch` stacked on Claude's `#98` (`SQP-006c`, `a586d64`, including `#97` `SQP-008` `d8834c3` and synced on `develop` `15e38c2`).
