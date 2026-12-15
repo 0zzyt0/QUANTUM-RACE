@@ -116,3 +116,12 @@ One clock-aligned interval `[start, end)` is paid in one transaction, a savepoin
   - `host_effects_are_informational_for_now` now also checks that `connected` wakes the keeper.
 - **Mutations, all caught:** closing flag, backwards clock, pre-scan late skip, roster call before the scan, keeper kick, `connected` notify.
 - **Results:** 54 desktop tests and the whole workspace pass; fmt and Clippy (warnings denied) are clean.
+
+## Review follow-up 2 (ChatGPT re-review at `806c776`)
+
+- **P1, concurrent roster syncs.** `presence::serialize_roster` wraps the watcher's roster closure in a shared async mutex. The keeper and the sampler now take turns, and each run holds the turn from its first Helix read to its last write. Freshness, time and generation checks are unchanged. Stale-snapshot errors are not ignored. No network wait happens inside a SQLite write transaction: the sampler's `BEGIN IMMEDIATE` comes after the roster sync and the scan.
+- **Regression:** `overlapping_roster_syncs_take_turns`.
+  - A fake roster has `Roster::apply`'s freshness rule, with the first call slow and the second fast.
+  - Without the wrapper it reproduces the `Outdated Twitch snapshot` loss; with it, both calls succeed.
+  - The mutant without the lock is caught.
+- **Results:** 55 desktop tests pass; fmt and Clippy (workspace, warnings denied) are clean.

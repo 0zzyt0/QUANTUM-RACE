@@ -21,7 +21,9 @@ use suit_twitch::eventsub::{self, Effects, Event, Outcome, StreamState};
 use suit_twitch::helix::Helix;
 use suit_twitch::irc::{DisconnectReason, IrcClient};
 
-use crate::presence::{Chatter, ChatterSource, ROSTER_EVERY, RosterSync, Sampler, keep_roster};
+use crate::presence::{
+    Chatter, ChatterSource, ROSTER_EVERY, RosterSync, Sampler, keep_roster, serialize_roster,
+};
 use tokio::sync::{Mutex, watch};
 use tokio::task::JoinHandle;
 
@@ -405,7 +407,8 @@ pub async fn watch_stream(args: WatchArgs<TwitchAuth>) -> Result<()> {
             })
         })
     };
-    let roster: RosterSync = {
+    // The keeper and the sampler share it: one reconciliation at a time.
+    let roster: RosterSync = serialize_roster({
         let (helix, channel, pool) = (helix.clone(), identity.user_id.clone(), args.pool.clone());
         Arc::new(move || {
             let (helix, channel, pool) = (helix.clone(), channel.clone(), pool.clone());
@@ -415,7 +418,7 @@ pub async fn watch_stream(args: WatchArgs<TwitchAuth>) -> Result<()> {
                 Ok(())
             })
         })
-    };
+    });
     // SQP-007 host contract: reconcile the roster at start, after each fresh
     // EventSub connection and periodically, live or not.
     let roster_now = Arc::new(tokio::sync::Notify::new());

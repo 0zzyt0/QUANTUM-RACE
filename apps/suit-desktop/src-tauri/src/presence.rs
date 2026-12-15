@@ -291,6 +291,22 @@ pub async fn keep_roster(
     }
 }
 
+/// Makes every caller of `roster` take turns: one reconciliation runs at a
+/// time, from its first Helix read to its last write. The keeper and the
+/// sampler share one roster per watcher; overlapping runs let a newer
+/// snapshot commit first, and the older one is then rejected as outdated
+/// (`Roster::apply`), which would turn a payable sample into a gap.
+pub fn serialize_roster(roster: RosterSync) -> RosterSync {
+    let turn = Arc::new(tokio::sync::Mutex::new(()));
+    Arc::new(move || {
+        let (roster, turn) = (roster.clone(), turn.clone());
+        Box::pin(async move {
+            let _turn = turn.lock().await;
+            roster().await
+        })
+    })
+}
+
 fn storage(_: sqlx::Error) -> Error {
     Error::new(suit_core::ErrorCode::Internal, "presence storage failed")
 }
@@ -789,5 +805,52 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
+    }
+
+    /// A fake roster with `Roster::apply`'s freshness rule: a snapshot whose
+    /// reads started before an already committed one is rejected. The first
+    /// call is slow, the second fast, so overlapping calls commit out of order.
+    fn racy_roster() -> RosterSync {
+        let state = Arc::new(StdMutex::new((0u32, None::<u32>)));
+        Arc::new(move || {
+            let state = state.clone();
+            Box::pin(async move {
+                let me = {
+                    let mut s = state.lock().unwrap();
+                    s.0 += 1;
+                    s.0
+                };
+                let wait = if me == 1 { 50 } else { 0 };
+                tokio::time::sleep(Duration::from_millis(wait)).await;
+                let mut s = state.lock().unwrap();
+                if s.1.is_some_and(|done| done > me) {
+                    return Err(Error::new(
+                        suit_core::ErrorCode::Conflict,
+                        "Outdated Twitch snapshot",
+                    ));
+                }
+                s.1 = Some(me);
+                Ok(())
+            })
+        })
+    }
+
+    async fn overlapping(roster: RosterSync) -> (Result<()>, Result<()>) {
+        let second = roster.clone();
+        tokio::join!(roster(), async move {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+            second().await
+        })
+    }
+
+    #[tokio::test]
+    async fn overlapping_roster_syncs_take_turns() {
+        let (slow, fast) = overlapping(racy_roster()).await;
+        assert!(
+            fast.is_ok() && slow.is_err(),
+            "the fake reproduces the race"
+        );
+        let (slow, fast) = overlapping(serialize_roster(racy_roster())).await;
+        assert!(slow.is_ok() && fast.is_ok(), "{slow:?} {fast:?}");
     }
 }
