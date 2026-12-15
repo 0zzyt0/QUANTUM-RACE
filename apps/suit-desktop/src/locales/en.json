@@ -321,6 +321,9 @@
   "settings": {
     "twitch": "Twitch connection and live chat",
     "earning": "Quantum Credits earning and Ticket redemption",
+    "audio": "Audio mixer and OBS routing",
+    "discord": "Discord announcements and masked webhook",
+    "backup": "Backups and restore",
     "dock": "Tab position",
     "dockHint": "Choose where to anchor the icon-only navigation dock.",
     "bottom": "Bottom",
@@ -675,6 +678,98 @@
       "revealed": "Winner",
       "cancelled": "Cancelled",
       "error": "Error"
+    }
+  },
+  "settingsModules": {
+    "previewBadge": "Preview mode",
+    "previewNotice": "Visual rehearsal console: test mix levels, routing and scenarios without altering the audio engine or real data until Rust IPC commands land.",
+    "scenarios": "Rehearsal scenarios",
+    "audio": {
+      "scenarios": {
+        "ready": "Mix ready",
+        "ducking": "NOVA ducking",
+        "muted": "Master muted",
+        "error": "Engine error"
+      },
+      "buses": {
+        "master": "Master",
+        "music": "Music",
+        "sfx": "Effects (SFX)",
+        "voice": "Voice / NOVA"
+      },
+      "muteToggle": "Mute or unmute {{bus}} bus",
+      "routingLabel": "OBS audio routing",
+      "routing": {
+        "desktop": "Desktop",
+        "obs_browser": "OBS Browser Source",
+        "split": "Split (Monitor + OBS)"
+      },
+      "novaDucking": "Automatically duck music while NOVA speaks",
+      "cuePreviewLabel": "Test cues (visual rehearsal)",
+      "cues": {
+        "race_start": "Race start",
+        "coin_flip": "Coin flip",
+        "quiz_correct": "Quiz correct",
+        "sub_alert": "Sub alert",
+        "banner_chime": "Banner chime"
+      },
+      "errors": {
+        "engineNotConnected": "The native suit-audio engine is not connected yet. Use rehearsal controls to inspect mix states."
+      }
+    },
+    "discord": {
+      "securityHint": "The Discord webhook stays masked by default so secrets never leak on stream, and automatically re-masks after 10 s.",
+      "scenarios": {
+        "empty": "No webhook",
+        "configured": "Configured",
+        "sending": "Sending…",
+        "sent": "Sent",
+        "error": "Delivery error"
+      },
+      "sentNotice": "Rehearsal delivery simulated successfully (receipt {{receipt}}). No real message was posted to Discord.",
+      "savedWebhookLabel": "Configured webhook (masked)",
+      "replaceWebhookLabel": "Replace webhook URL (Discord HTTPS)",
+      "webhookPlaceholder": "https://discord.com/api/webhooks/…",
+      "savedPreviewNotice": "Webhook saved in local rehearsal state only (token masked).",
+      "flags": {
+        "giveaways": "Announce new giveaways",
+        "winners": "Publish winners",
+        "liveStart": "Announce stream live start"
+      },
+      "noRealPostHint": "Safe rehearsal mode: never sends real HTTP requests or logs the token.",
+      "previewTestPost": "Test post (rehearsal)",
+      "saveWebhook": "Save webhook",
+      "errors": {
+        "invalidWebhook": "Enter a valid HTTPS Discord webhook URL (discord.com or discordapp.com).",
+        "engineNotConnected": "The Rust suit-discord service is not connected yet. No real message was sent."
+      }
+    },
+    "backup": {
+      "profileSafetyHint": "Strict isolation for {{profile}} profile: snapshots from another profile or without SHA-256 verification are automatically blocked.",
+      "scenarios": {
+        "empty": "No snapshots",
+        "ready": "Snapshots ready",
+        "creating": "Creating snapshot…",
+        "verifying": "Verifying SHA-256…",
+        "error": "Storage error"
+      },
+      "restorePreviewConfirmed": "Rehearsal restore confirmed for {{id}}. No files or SQLite data were modified.",
+      "emptyTitle": "No snapshots in this profile yet",
+      "emptyDesc": "Create a verified snapshot before upgrading or changing critical settings.",
+      "checksumOk": "SHA-256 verified",
+      "checksumBad": "SHA-256 unverified",
+      "restoreAction": "Restore",
+      "createPreview": "Create snapshot (rehearsal)",
+      "restoreModalTitle": "Confirm snapshot restore",
+      "confirmRestore": "Confirm restore",
+      "restoreModalDesc": "You are rehearsing a restore of {{id}} inside the {{profile}} profile. In production this atomically replaces the database after checksum verification.",
+      "confirmPhraseLabel": "Type RESTORE (or RESTAURAR) to enable confirmation",
+      "confirmPhrasePlaceholder": "RESTORE",
+      "errors": {
+        "profileMismatch": "Blocked: this snapshot belongs to another profile and cannot be restored into the active environment.",
+        "unverifiedChecksum": "Blocked: this snapshot's SHA-256 checksum is not verified.",
+        "engineNotConnected": "The Rust suit-backup service is not connected yet. No disk operation was performed."
+      }
     }
   },
   "error": { "retry": "Retry" }

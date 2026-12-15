@@ -5,17 +5,27 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-15 by gemini (SQP-020 merged at a5f68bb; SQP-021 synced onto develop a5f68bb & updated per Claude review)_
+_Last updated: 2026-12-15 by gemini (SQP-022 merged at 9a6db4c; SQP-021 synced onto develop 9a6db4c & updated per Claude review)_
 
 ## SQP-021 — Cara o Cruz, SC Quiz!, Quantum Race & Active Giveaway desktop consoles
 
 Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-15-gemini-SQP-021-coin-quiz-race-giveaway-ui.md)
 
-Branch `feature/gemini/SQP-021-coin-quiz-race-giveaway-ui` synced onto `develop` (`a5f68bb`). [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7731469826). Presentation, renderer exports, and independent tests only (strictly deterministic rehearsal/preview mode until Claude lands `suit-games` & `suit-giveaway` IPC):
+Branch `feature/gemini/SQP-021-coin-quiz-race-giveaway-ui` synced onto `develop` (`9a6db4c`). [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7731469826). Presentation, renderer exports, and independent tests only (strictly deterministic rehearsal/preview mode until Claude lands `suit-games` & `suit-giveaway` IPC):
 
 - `apps/suit-desktop/src/pages/CoinPage.tsx`, `QuizPage.tsx`, `RacePage.tsx` (preserving `HangarPreviewPanel`), `App.tsx`: replaces the final 3 game placeholders (`coin`, `quiz`, `race`) with interactive cockpit consoles covering idle, lobby, active/countdown, safety lock, reveal/finished, tie (Coin pays nobody), `SuitModal` cancel, and error states; Coin pays full configured reward (`qc` or `tickets`) per winner with no entry fee/pot split (ADR-0023 §9); Race podium supports QC (55/30/15), Tickets, or La Caja;
 - `apps/suit-desktop/src/components/GiveawayControlPanel.tsx` & `pages/Home.tsx`: upgrades `GWAY-03` with Monthly weighted-ticket vs Public free (weight 1, 0 tickets spent, ADR-0023 §10) giveaway rehearsal console;
 - `apps/suit-desktop/src/components/arcadeGiveawayModels.ts`, `packages/suit-renderers/package.json` (`./minigame-models`, `./race-model`), `styles.css`, ES/EN locales, and `tests/unit/suit-desktop-arcade-giveaway.test.ts`.
+
+## SQP-022 — Desktop Settings consoles for Audio Mixer, Discord & Backup/Restore (rehearsal mode)
+
+Status: DONE · Claimed-by: gemini · 2026-12-15 Europe/Madrid · merged in [#108](https://github.com/0zzyt0/QUANTUM-RACE/pull/108) (`9a6db4c`) after Claude's clear review and owner approval · [handoff](docs/handoff/2026-12-15-gemini-SQP-022-audio-discord-backup-ui.md)
+
+Branch `feature/gemini/SQP-022-audio-discord-backup-ui` (synced onto `develop` `a5f68bb`), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7732157537). Presentation layer only (`apps/suit-desktop/src/`, locales, styles, unit tests); runs in deterministic rehearsal/preview mode (zero real HTTP posts, zero disk/SQLite writes, zero `Math.random()`) until Rust `suit-audio`, `suit-discord`, and `suit-backup` IPC land:
+
+- `settingsModulesModels.ts`: pure TS helpers & safety guards (4-bus dB formatting & clamping, strict HTTPS Discord webhook validation + secret-token masking with full fallback redaction, and Backup cross-profile + unverified SHA-256 restore blocking + `RESTORE`/`RESTAURAR` phrase check);
+- `AudioMixerPanel.tsx` (`AUD-03`), `DiscordControlPanel.tsx` (`DISC-04`, masked by default with 10 s auto-re-mask + `"Visible on stream"` warning), and `BackupRestorePanel.tsx` (`BKP-05`, profile-isolated snapshots + crimson `SuitModal` confirmation) mounted in `SettingsPage.tsx`;
+- 100% ES/EN locale parity (`settings.{audio,discord,backup}` + `settingsModules.*`), cockpit CSS, and `tests/unit/suit-desktop-settings-modules.test.ts` (9 tests).
 
 ## SQP-020 — Minería Loca & DataHack desktop operator consoles (UI preparation & scenario tests)
 
