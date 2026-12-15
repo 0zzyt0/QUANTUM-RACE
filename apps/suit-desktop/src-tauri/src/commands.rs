@@ -110,6 +110,43 @@ pub async fn economy_set_quarantine(
     Ok(updated)
 }
 
+/// The QC amounts the streamer edits in Settings, and the rules version
+/// they come from (SQP-008).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EarningSettingsDto {
+    version: i64,
+    settings: suit_economy::EarningSettings,
+}
+
+#[tauri::command]
+pub async fn economy_get_earning_settings(
+    state: State<'_, AppState>,
+) -> Result<EarningSettingsDto, Error> {
+    let mut conn = open_db(&state)?.pool.acquire().await.map_err(db_error)?;
+    let (version, settings) =
+        suit_economy::earning_settings(&mut conn, suit_core::now_millis()).await?;
+    Ok(EarningSettingsDto { version, settings })
+}
+
+/// Saves the amounts as a new audited rules version. Errors:
+/// `INVALID_ARGUMENT` with `details.field` (and `min` / `max`).
+#[tauri::command]
+pub async fn economy_set_earning_settings(
+    state: State<'_, AppState>,
+    settings: suit_economy::EarningSettings,
+) -> Result<EarningSettingsDto, Error> {
+    let mut tx = open_db(&state)?.pool.begin().await.map_err(db_error)?;
+    let at = suit_core::now_millis();
+    let version = suit_economy::save_earning_settings(&mut tx, &settings, "owner", at).await?;
+    let (_, saved) = suit_economy::earning_settings(&mut tx, at).await?;
+    tx.commit().await.map_err(db_error)?;
+    Ok(EarningSettingsDto {
+        version,
+        settings: saved,
+    })
+}
+
 // ---- Twitch (SQP-004c). No token or device code ever crosses IPC. ----
 
 use crate::twitch::{ActivationDto, PollDto, RoleName, TwitchStatus};
@@ -159,6 +196,18 @@ pub async fn twitch_disconnect(
     role: RoleName,
 ) -> Result<TwitchStatus, Error> {
     state.twitch.disconnect(role).await
+}
+
+/// Replaces the bot with another Twitch account (SQP-006c). `confirm` must
+/// be true, set only after the UI asked the streamer. Then poll / cancel the
+/// Bot role as an ordinary pairing.
+#[tauri::command]
+pub async fn twitch_switch_bot(
+    state: State<'_, AppState>,
+    bot_login: String,
+    confirm: bool,
+) -> Result<ActivationDto, Error> {
+    state.twitch.switch_bot(&bot_login, confirm).await
 }
 
 #[tauri::command]

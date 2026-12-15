@@ -49,6 +49,11 @@ export interface TwitchStatus {
   broadcaster: TwitchRoleStatus;
   bot: TwitchRoleStatus;
   chat: TwitchChatState;
+  /**
+   * Whether the stream is online. QC is earned and `!canjear` works only while
+   * live. Reads `false` until the stream state is known.
+   */
+  live: boolean;
 }
 
 export interface TwitchActivation {
@@ -79,6 +84,17 @@ export const twitchIpc = {
   begin: (role: TwitchRole) => invoke<TwitchActivation>('twitch_begin', { role }),
   poll: (role: TwitchRole) => invoke<TwitchPoll>('twitch_poll', { role }),
   cancel: (role: TwitchRole) => invoke<TwitchStatus>('twitch_cancel', { role }),
+  /**
+   * Replaces the bot with a different Twitch account (SQP-006c). Ask the
+   * streamer to confirm first and pass `confirm: true`; otherwise the call
+   * fails with `details.twitch: 'CONFIRMATION_REQUIRED'`. It stops the chat,
+   * disconnects the current bot (keeping its pin), saves `botLogin` and starts
+   * pairing: show the code and poll / cancel `'bot'` as usual. If cancelled, the
+   * old bot stays offline until paired again. With no previously paired bot it
+   * fails with `twitchAuth: 'INVALID_CONFIGURATION'`: use `begin('bot')`.
+   */
+  switchBot: (botLogin: string, confirm: boolean) =>
+    invoke<TwitchActivation>('twitch_switch_bot', { botLogin, confirm }),
   /** Disconnecting the bot also stops the chat. */
   disconnect: (role: TwitchRole) => invoke<TwitchStatus>('twitch_disconnect', { role }),
   /** Needs an open database and a connected bot. */

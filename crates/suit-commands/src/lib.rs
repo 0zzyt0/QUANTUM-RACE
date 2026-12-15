@@ -7,6 +7,7 @@
 
 pub mod chat;
 pub mod limits;
+pub mod live;
 pub mod parse;
 pub mod router;
 pub mod text;
@@ -16,6 +17,7 @@ pub use chat::{
     WhisperTransport, Whisperer,
 };
 pub use limits::{Cooldowns, Delivery, OutboundQueue, Outgoing, Priority, QUARANTINE_NOTICE_EVERY};
+pub use live::{LiveGate, LiveWindow};
 pub use parse::{Aliases, Arg, Command, Parsed};
 pub use router::{ChatMessage, MAX_CHAT_DELAY, MAX_REDEEM, Response, Router};
 pub use text::{Lang, Text};

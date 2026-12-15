@@ -11,11 +11,13 @@
 
 pub mod audit;
 mod db;
+pub mod earning;
 pub mod eligibility;
 pub mod settings;
 pub mod viewers;
 pub mod wallet;
 
+pub use earning::{EarningSettings, earning_settings, save_earning_settings};
 pub use eligibility::{
     Purpose, Verdict, ViewerSummary, eligibility, find_viewer, is_blacklisted, is_quarantined,
     normalize_login, set_quarantine,

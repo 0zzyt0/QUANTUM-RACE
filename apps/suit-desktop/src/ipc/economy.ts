@@ -36,6 +36,32 @@ export interface ViewerSummary {
   wallet: Wallet;
 }
 
+/**
+ * The QC amounts the streamer sets in Settings (SQP-008). Integers.
+ * Viewers only earn QC while the stream is online; redemptions too.
+ *
+ * | Field | Range |
+ * |---|---|
+ * | `qcPerMinute` (before sub ×2/×3/×4 and hype train ×2) | 0–100 000 |
+ * | `intervalMinutes` (minutes between presence credits) | 1–60 |
+ * | `qcPerBit` | 0–1 000 |
+ * | `qcPerGiftSub` (for the gifter; anonymous gifts earn nothing) | 0–1 000 000 |
+ * | `qcPerTicket` (price of one Ticket in `!canjear`) | 1–10 000 000 |
+ */
+export interface EarningSettings {
+  qcPerMinute: number;
+  intervalMinutes: number;
+  qcPerBit: number;
+  qcPerGiftSub: number;
+  qcPerTicket: number;
+}
+
+/** `version` is the reward-rules version the values come from. */
+export interface EarningSettingsState {
+  version: number;
+  settings: EarningSettings;
+}
+
 export const economyIpc = {
   getGlobalBalances: () => invoke<GlobalBalances>('economy_get_global_balances'),
   /** `null` when no viewer with that login is known. */
@@ -46,4 +72,11 @@ export const economyIpc = {
    */
   setQuarantine: (login: string, quarantined: boolean, reason: string) =>
     invoke<ViewerSummary>('economy_set_quarantine', { login, quarantined, reason }),
+  getEarningSettings: () => invoke<EarningSettingsState>('economy_get_earning_settings'),
+  /**
+   * Saves a new audited rules version; the same values change nothing.
+   * Errors: `INVALID_ARGUMENT` with `details.field` / `min` / `max`.
+   */
+  setEarningSettings: (settings: EarningSettings) =>
+    invoke<EarningSettingsState>('economy_set_earning_settings', { settings }),
 };
