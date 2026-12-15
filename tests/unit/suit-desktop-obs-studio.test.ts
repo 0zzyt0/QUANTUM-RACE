@@ -1,28 +1,33 @@
 import { describe, expect, it } from 'vitest';
+import enLocale from '../../apps/suit-desktop/src/locales/en.json';
+import esLocale from '../../apps/suit-desktop/src/locales/es.json';
 import {
   ALERT_PREVIEW_KINDS,
   BANNER_BOUNDS,
-  DEFAULT_BANNER_CONFIG,
   clearVisibleAlertPreviewQueue,
   createAlertPreviewItem,
   createAlertPreviewQueue,
+  createDefaultBannerConfig,
   dismissAlertPreviewState,
   enqueueAlertPreviewState,
-  getDefaultBannerConfig,
   validateBannerDraft,
 } from '../../apps/suit-desktop/src/components/obsStudioModels';
 
 describe('SQP-024 OBS Banner Designer & Twitch Alerts Preview Studio models', () => {
-  it('provides localized Spanish and English banner defaults and validates/sanitizes input', () => {
-    const esDefault = getDefaultBannerConfig('es');
-    const enDefault = getDefaultBannerConfig('en');
+  it('builds localized banner defaults from ES/EN locale catalogs and validates/sanitizes input', () => {
+    const esDefault = createDefaultBannerConfig(esLocale.obsStudio.banner.defaults);
+    const enDefault = createDefaultBannerConfig(enLocale.obsStudio.banner.defaults);
     expect(esDefault.tag).toBe('SORTEO MENSUAL');
     expect(enDefault.tag).toBe('MONTHLY GIVEAWAY');
     expect(enDefault.title).not.toBe(esDefault.title);
 
-    expect(validateBannerDraft(DEFAULT_BANNER_CONFIG)).toEqual({
+    expect(validateBannerDraft(esDefault)).toEqual({
       ok: true,
-      config: DEFAULT_BANNER_CONFIG,
+      config: esDefault,
+    });
+    expect(validateBannerDraft(enDefault)).toEqual({
+      ok: true,
+      config: enDefault,
     });
 
     const sanitized = validateBannerDraft({
@@ -45,7 +50,7 @@ describe('SQP-024 OBS Banner Designer & Twitch Alerts Preview Studio models', ()
       },
     });
 
-    expect(validateBannerDraft({ ...DEFAULT_BANNER_CONFIG, title: '   ' })).toMatchObject({
+    expect(validateBannerDraft({ ...esDefault, title: '   ' })).toMatchObject({
       ok: false,
       field: 'title',
       reason: 'required',
@@ -53,14 +58,14 @@ describe('SQP-024 OBS Banner Designer & Twitch Alerts Preview Studio models', ()
 
     expect(
       validateBannerDraft({
-        ...DEFAULT_BANNER_CONFIG,
+        ...esDefault,
         tag: 'X'.repeat(BANNER_BOUNDS.tagMaxLen + 1),
       }),
     ).toMatchObject({ ok: false, field: 'tag', reason: 'tooLong' });
 
     expect(
       validateBannerDraft({
-        ...DEFAULT_BANNER_CONFIG,
+        ...esDefault,
         subtitle: 'S'.repeat(BANNER_BOUNDS.subtitleMaxLen + 1),
       }),
     ).toMatchObject({ ok: false, field: 'subtitle', reason: 'tooLong' });
@@ -109,5 +114,25 @@ describe('SQP-024 OBS Banner Designer & Twitch Alerts Preview Studio models', ()
     const afterBounded = enqueueAlertPreviewState(cleared, a5, 3, 4);
     expect(afterBounded.seenIds).toHaveLength(4);
     expect(afterBounded.seenIds).toEqual([a2.id, a3.id, a4.id, a5.id]);
+  });
+
+  it('still rejects replays of a visible alert even after seenIds history rollover', () => {
+    const alertA = createAlertPreviewItem('follow', 1);
+    let state = createAlertPreviewQueue([alertA], 2, 3);
+
+    // Enqueue and immediately dismiss 3 other alerts so alertA rolls out of seenIds (cap 3)
+    // while remaining visible in items.
+    for (let seq = 2; seq <= 4; seq += 1) {
+      const other = createAlertPreviewItem('bits', seq);
+      state = enqueueAlertPreviewState(state, other, 2, 3);
+      state = dismissAlertPreviewState(state, other.id);
+    }
+
+    expect(state.items.map((i) => i.id)).toEqual([alertA.id]);
+    expect(state.seenIds).not.toContain(alertA.id);
+
+    // Replaying alertA while still visible must NOT produce a second visible copy.
+    const replayed = enqueueAlertPreviewState(state, alertA, 2, 3);
+    expect(replayed.items.map((i) => i.id)).toEqual([alertA.id]);
   });
 });

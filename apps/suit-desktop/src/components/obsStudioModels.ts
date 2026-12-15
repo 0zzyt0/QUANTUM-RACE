@@ -1,5 +1,4 @@
 export type BannerTone = 'cyan' | 'amber' | 'violet' | 'emerald';
-export type StudioLocale = 'es' | 'en';
 
 export const BANNER_BOUNDS = {
   tagMaxLen: 28,
@@ -35,28 +34,27 @@ export type BannerValidation =
       max?: number;
     };
 
-export function getDefaultBannerConfig(locale: StudioLocale = 'es'): BannerConfig {
-  if (locale === 'en') {
-    return {
-      tag: 'MONTHLY GIVEAWAY',
-      title: 'RSI Zeus Mk II CL · Enter with your Tickets',
-      subtitle: 'Earn QC while the stream is live and redeem permanent Tickets with !canjear.',
-      cta: '!cartera · !canjear',
-      tone: 'cyan',
-      visible: true,
-    };
-  }
+export interface BannerDefaultCopy {
+  tag: string;
+  title: string;
+  subtitle: string;
+  cta: string;
+}
+
+/**
+ * Builds the default rehearsal banner configuration from locale catalog copy
+ * (per AGENTS.md §2, user-facing strings live in `locales/{es,en}.json`).
+ */
+export function createDefaultBannerConfig(copy: BannerDefaultCopy): BannerConfig {
   return {
-    tag: 'SORTEO MENSUAL',
-    title: 'RSI Zeus Mk II CL · Participa con tus Tickets',
-    subtitle: 'Gana QC estando en directo y canjea Tickets permanentes con !canjear.',
-    cta: '!cartera · !canjear',
+    tag: copy.tag,
+    title: copy.title,
+    subtitle: copy.subtitle,
+    cta: copy.cta,
     tone: 'cyan',
     visible: true,
   };
 }
-
-export const DEFAULT_BANNER_CONFIG: BannerConfig = getDefaultBannerConfig('es');
 
 function sanitizeSingleLine(raw: string): string {
   // Collapse whitespace & strip ASCII control chars (0x00-0x1F, 0x7F) safely.
@@ -173,8 +171,9 @@ export function createAlertPreviewQueue(
 }
 
 /**
- * Enqueues a rehearsal alert while deduplicating against a bounded `seenIds`
- * history (so replaying a dismissed or capacity-evicted ID is still ignored).
+ * Enqueues a rehearsal alert while deduplicating against both currently visible
+ * `items` (even after `seenIds` history rollover) and the bounded `seenIds`
+ * FIFO history (so dismissed or capacity-evicted IDs do not replay).
  */
 export function enqueueAlertPreviewState(
   state: AlertPreviewQueueState,
@@ -182,7 +181,7 @@ export function enqueueAlertPreviewState(
   maxVisible = DEFAULT_MAX_VISIBLE_ALERTS,
   maxSeen = DEFAULT_MAX_SEEN_ALERT_IDS,
 ): AlertPreviewQueueState {
-  if (state.seenIds.includes(next.id)) {
+  if (state.seenIds.includes(next.id) || state.items.some((item) => item.id === next.id)) {
     return state;
   }
   const visibleCap = Math.max(1, Math.floor(maxVisible));

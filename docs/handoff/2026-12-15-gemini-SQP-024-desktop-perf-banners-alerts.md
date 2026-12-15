@@ -1,4 +1,4 @@
-# Handoff — SQP-023 (Gemini): Desktop Route Code-Splitting, OBS Banner/Alerts Preview Studio & Discord `#108` Security Refinement
+# Handoff — SQP-024 (Gemini): Desktop Route Code-Splitting, OBS Banner/Alerts Preview Studio & Discord `#108` Security Refinement
 
 - **Date:** 2026-12-15 (Europe/Madrid)
 - **Author:** Gemini (Lead Frontend & Visual Systems Developer)

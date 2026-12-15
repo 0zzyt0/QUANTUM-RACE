@@ -797,6 +797,12 @@
         "title": "Título principal",
         "subtitle": "Subtítulo informativo",
         "cta": "Comandos / CTA"
+      },
+      "defaults": {
+        "tag": "SORTEO MENSUAL",
+        "title": "RSI Zeus Mk II CL · Participa con tus Tickets",
+        "subtitle": "Gana QC estando en directo y canjea Tickets permanentes con !canjear.",
+        "cta": "!cartera · !canjear"
       }
     },
     "alerts": {

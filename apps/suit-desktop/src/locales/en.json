@@ -797,6 +797,12 @@
         "title": "Headline",
         "subtitle": "Supporting subtitle",
         "cta": "Commands / CTA"
+      },
+      "defaults": {
+        "tag": "MONTHLY GIVEAWAY",
+        "title": "RSI Zeus Mk II CL · Enter with your Tickets",
+        "subtitle": "Earn QC while the stream is live and redeem permanent Tickets with !canjear.",
+        "cta": "!cartera · !canjear"
       }
     },
     "alerts": {

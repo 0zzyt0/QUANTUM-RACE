@@ -13,16 +13,15 @@ import {
   clearVisibleAlertPreviewQueue,
   createAlertPreviewItem,
   createAlertPreviewQueue,
+  createDefaultBannerConfig,
   dismissAlertPreviewState,
   enqueueAlertPreviewState,
-  getDefaultBannerConfig,
   validateBannerDraft,
   type AlertPreviewKind,
   type AlertPreviewQueueState,
   type BannerConfig,
   type BannerDraft,
   type BannerTone,
-  type StudioLocale,
 } from './obsStudioModels';
 
 /**
@@ -33,20 +32,23 @@ import {
  * to SQLite until backend banner/alert IPC lands.
  */
 export function ObsStudioPanel() {
-  const { t, i18n } = useTranslation();
-  const locale: StudioLocale = i18n.language === 'en' ? 'en' : 'es';
+  const { t } = useTranslation();
+
+  // Read localized banner defaults from locale catalogs so switching es/en
+  // updates untouched defaults automatically without overwriting operator edits.
+  const localizedDefaults = createDefaultBannerConfig({
+    tag: t('obsStudio.banner.defaults.tag'),
+    title: t('obsStudio.banner.defaults.title'),
+    subtitle: t('obsStudio.banner.defaults.subtitle'),
+    cta: t('obsStudio.banner.defaults.cta'),
+  });
 
   const [bannerEdited, setBannerEdited] = useState(false);
-  const [customBanner, setCustomBanner] = useState<BannerConfig>(() =>
-    getDefaultBannerConfig(locale),
-  );
-  const [customDraft, setCustomDraft] = useState<BannerDraft>(() => getDefaultBannerConfig(locale));
+  const [customBanner, setCustomBanner] = useState<BannerConfig>(localizedDefaults);
+  const [customDraft, setCustomDraft] = useState<BannerDraft>(localizedDefaults);
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [bannerSaved, setBannerSaved] = useState(false);
 
-  // Follow locale defaults automatically until the operator edits any banner field,
-  // guaranteeing language switches never clobber operator edits.
-  const localizedDefaults = getDefaultBannerConfig(locale);
   const banner = bannerEdited ? customBanner : localizedDefaults;
   const draft = bannerEdited ? customDraft : localizedDefaults;
 
