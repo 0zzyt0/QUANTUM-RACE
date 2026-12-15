@@ -442,3 +442,42 @@ async fn a_lost_live_source_never_spends() {
         assert_eq!(e.receipts().await[0].1, "ignored");
     }
 }
+
+/// ChatGPT's SQP-008b reproduction: another writer holds the SQLite lock
+/// while `!canjear` waits, then the stream ends. The router must still
+/// refuse with an ignored receipt and the offline reply, never `BUSY`.
+#[tokio::test]
+async fn canjear_waits_for_another_writer_then_refuses_after_the_stream_ends() {
+    let mut e = env(DataEnvironment::Demo).await;
+    let id = e.follower("765", 3_000).await;
+    let m = e.msg("765", "!canjear 1", T0);
+    let lock = e.pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    let (answer, ()) = tokio::join!(biased; e.router.handle(&e.pool, &m), async {
+        tokio::time::sleep(std::time::Duration::from_millis(75)).await;
+        e.gate.close();
+        lock.commit().await.unwrap();
+    });
+    let text = answer.unwrap().unwrap().text;
+    assert!(text.contains("durante el directo"), "{text}");
+    assert_eq!(e.wallet(id).await, (3_000, 0));
+    assert_eq!(e.receipts().await.len(), 1);
+    assert_eq!(e.receipts().await[0].1, "ignored");
+}
+
+/// The same wait while the stream stays live: one spend, once.
+#[tokio::test]
+async fn canjear_waits_for_another_writer_then_spends_while_live() {
+    let mut e = env(DataEnvironment::Demo).await;
+    let id = e.follower("766", 3_000).await;
+    let m = e.msg("766", "!canjear 1", T0);
+    let lock = e.pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    let (answer, ()) = tokio::join!(biased; e.router.handle(&e.pool, &m), async {
+        tokio::time::sleep(std::time::Duration::from_millis(75)).await;
+        lock.commit().await.unwrap();
+    });
+    answer.unwrap().unwrap();
+    assert_eq!(e.wallet(id).await, (2_000, 1));
+    let again = e.router.handle(&e.pool, &m).await.unwrap();
+    assert!(again.is_none(), "a duplicate delivery is answered once");
+    assert_eq!(e.wallet(id).await, (2_000, 1));
+}

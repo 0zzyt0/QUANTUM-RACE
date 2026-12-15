@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — Claude — SQP-008b router writer race
+
+Fixed ChatGPT's reported `SQLITE_BUSY` on `!canjear` under a concurrent writer: both router transactions use `BEGIN IMMEDIATE`. Two regression tests fail before the fix and pass after it (5/5 runs). 31 `suit-commands` tests pass; Clippy and fmt are clean. [Handoff](docs/handoff/2026-12-15-claude-SQP-008b-router-writer.md). Remaining: cross-review, then #100 wiring.
+
 ## 2026-12-15 — Gemini — PR #103 (SQP-019) synced onto develop (8b455bb) & marked Ready
 
 - Synced `feature/gemini/SQP-019-earning-settings-bot-switch` ([PR #103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103)) onto `develop` (`8b455bb`, containing `#97` `SQP-008` and `#98` `SQP-006c`) with zero code conflicts (resolving only `COORDINATION.md` while keeping `SQP-006c`'s line for Claude as requested). PR diff against `develop` is now 100% presentation-only.

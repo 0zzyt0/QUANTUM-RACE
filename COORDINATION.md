@@ -21,7 +21,7 @@ Branch `feature/gemini/SQP-019-earning-settings-bot-switch` ([PR #103](https://g
 
 ## SQP-008b — Router writer race
 
-Status: IN_PROGRESS · Claimed-by: claude · 2026-12-15 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730464898)
+Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-15-claude-SQP-008b-router-writer.md) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730464898)
 
 Branch `fix/claude/sqp-008-router-writer`. Reported by ChatGPT: when another SQLite writer holds the lock, `!canjear` can fail with `SQLITE_BUSY` and leave no refusal receipt or reply. Both router transactions now reserve the write before reading (`BEGIN IMMEDIATE`). Scope: `crates/suit-commands/src/router.rs` and its tests only.
 
