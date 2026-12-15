@@ -1,5 +1,6 @@
 //! Desktop Twitch wiring (SQP-004c): the per-profile config, the account
-//! pairing flow and the live chat service.
+//! pairing flow, the live chat service and, while the chat runs, the
+//! stream-state watcher that drives the live gate (SQP-007c).
 //!
 //! Credentials stay inside `suit_twitch::auth::TwitchAuth` (OS credential
 //! store). Nothing here serializes a token or a device code: the UI only gets
@@ -14,8 +15,9 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 use suit_commands::{ChatService, ChatStatus, HelixWhisperer, Router};
-use suit_core::{DataEnvironment, Error, ErrorCode, Result};
+use suit_core::{DataEnvironment, Error, ErrorCode, Ingress, Result};
 use suit_twitch::auth::{Activation, Identity, Poll, Role, TokenSource, TwitchAuth};
+use suit_twitch::eventsub::{self, Effects, Event, Outcome, StreamState};
 use suit_twitch::helix::Helix;
 use suit_twitch::irc::{DisconnectReason, IrcClient};
 use tokio::sync::{Mutex, watch};
@@ -285,6 +287,161 @@ impl ChatRuntime {
     }
 }
 
+/// The live gate as seen by stream watchers. Each watcher gets the epoch
+/// current when it started; stopping a watcher bumps the epoch under the same
+/// lock that guards every publish, so a stopped (or late) watcher can never
+/// reopen the gate, even for the next profile or account.
+#[derive(Clone)]
+pub struct LiveSink {
+    gate: Arc<suit_commands::LiveGate>,
+    epoch: Arc<std::sync::Mutex<u64>>,
+    mine: u64,
+}
+
+impl LiveSink {
+    /// `Live` opens a new observation from `verified_at`; anything else
+    /// closes the gate. The worker only reports changes, and a reconnect
+    /// that recovers the same stream is a new observation (SQP-007b).
+    pub fn publish(&self, state: &StreamState) {
+        let epoch = self.epoch.lock().unwrap_or_else(|e| e.into_inner());
+        if *epoch != self.mine {
+            return;
+        }
+        match state {
+            StreamState::Live { verified_at, .. } => {
+                self.gate.open(*verified_at);
+            }
+            StreamState::Unknown | StreamState::Offline => self.gate.close(),
+        }
+    }
+}
+
+/// Everything one watcher run needs. `stop` turns true (or closes) when the
+/// hub stops the watcher; the run must then return promptly.
+pub struct WatchArgs<A> {
+    pub auth: A,
+    pub client_id: String,
+    pub pool: SqlitePool,
+    pub sink: LiveSink,
+    pub stop: watch::Receiver<bool>,
+}
+
+/// One stream-state watcher run until stopped or failed. The real one is
+/// [`watch_stream`]; tests inject fakes.
+pub type Watcher<A> = Arc<dyn Fn(WatchArgs<A>) -> BoxFuture<Result<()>> + Send + Sync>;
+
+/// First and longest pause before a failed watcher runs again.
+const WATCH_RETRY: Duration = Duration::from_secs(5);
+const WATCH_RETRY_MAX: Duration = Duration::from_secs(60);
+
+/// EventSub host policy for now: stream notices are informational (only the
+/// verified stream state opens the gate) and economic events are recorded
+/// as paused until QC earning from them is implemented. Membership updates
+/// are applied by `suit_twitch` itself.
+struct HostEffects {
+    sink: LiveSink,
+}
+
+impl Effects for HostEffects {
+    fn stream_state(&mut self, state: StreamState) {
+        self.sink.publish(&state);
+    }
+
+    async fn apply(
+        &mut self,
+        _conn: &mut sqlx::SqliteConnection,
+        event: &Ingress<Event>,
+    ) -> Result<Outcome> {
+        Ok(match event.payload {
+            Event::StreamOnline { .. } | Event::StreamOffline => Outcome::Ignored,
+            _ => Outcome::Paused,
+        })
+    }
+
+    fn committed(&mut self, _event: &Ingress<Event>, _outcome: Outcome) {}
+}
+
+/// The real watcher: the verified broadcaster's EventSub session (SQP-007b).
+pub async fn watch_stream(args: WatchArgs<TwitchAuth>) -> Result<()> {
+    let identity = args.auth.identity(Role::Broadcaster).await?;
+    if identity.login != CHANNEL {
+        return Err(Error::new(
+            ErrorCode::InvalidStateTransition,
+            "The connected broadcaster is not the channel",
+        ));
+    }
+    let helix = Helix::new(&args.client_id, args.auth)?;
+    let mut effects = HostEffects { sink: args.sink };
+    eventsub::run(
+        &helix,
+        &identity.user_id,
+        &args.pool,
+        &mut effects,
+        args.stop,
+    )
+    .await
+}
+
+struct StreamRuntime {
+    stop: watch::Sender<bool>,
+    task: JoinHandle<()>,
+}
+
+impl StreamRuntime {
+    /// Runs the watcher, again after failures with a growing pause, until
+    /// stopped. Each failure closes the gate before the pause.
+    fn spawn<A: AuthService>(
+        watcher: Watcher<A>,
+        auth: A,
+        client_id: String,
+        pool: SqlitePool,
+        sink: LiveSink,
+        retry: Duration,
+    ) -> Self {
+        let (stop, stop_rx) = watch::channel(false);
+        let task = tokio::spawn(async move {
+            let mut pause = retry;
+            loop {
+                let started = tokio::time::Instant::now();
+                let result = watcher(WatchArgs {
+                    auth: auth.clone(),
+                    client_id: client_id.clone(),
+                    pool: pool.clone(),
+                    sink: sink.clone(),
+                    stop: stop_rx.clone(),
+                })
+                .await;
+                sink.publish(&StreamState::Unknown);
+                let stopped = *stop_rx.borrow() || stop_rx.has_changed().is_err();
+                match result {
+                    Ok(()) => return,
+                    Err(_) if stopped => return,
+                    Err(e) => tracing::warn!(code = ?e.code, "Twitch stream watcher stopped"),
+                }
+                if started.elapsed() >= WATCH_RETRY_MAX {
+                    pause = retry;
+                }
+                let mut stop_rx = stop_rx.clone();
+                tokio::select! {
+                    _ = stop_rx.wait_for(|b| *b) => return,
+                    _ = tokio::time::sleep(pause) => {}
+                }
+                pause = (pause * 2).min(WATCH_RETRY_MAX.max(retry));
+            }
+        });
+        Self { stop, task }
+    }
+
+    async fn stop(self) {
+        let _ = self.stop.send(true);
+        let mut task = self.task;
+        if tokio::time::timeout(STOP_TIMEOUT, &mut task).await.is_err() {
+            task.abort();
+            let _ = task.await;
+        }
+    }
+}
+
 /// What the hub needs from the authorization service. [`TwitchAuth`] is the
 /// real one; tests use a fake. `identity` hands out the verified login
 /// only, never the token.
@@ -345,6 +502,10 @@ struct Inner<A> {
     attempts: u64,
     roles: [Option<RoleState>; 2],
     chat: Option<ChatRuntime>,
+    /// The stream-state watcher, running alongside the chat.
+    stream: Option<StreamRuntime>,
+    /// The profile database of the running chat, for restarting the watcher.
+    pool: Option<SqlitePool>,
     /// The last status of a chat that has stopped.
     last_chat: ChatStatus,
 }
@@ -359,6 +520,8 @@ impl<A> Default for Inner<A> {
             attempts: 0,
             roles: [None, None],
             chat: None,
+            stream: None,
+            pool: None,
             last_chat: ChatStatus::default(),
         }
     }
@@ -422,7 +585,13 @@ pub struct TwitchHub<A = TwitchAuth> {
     pairing: [Mutex<()>; 2],
     /// The stream's verified live observations, shared with the chat
     /// service (which re-checks them right before every spend).
-    live: suit_commands::LiveGate,
+    live: Arc<suit_commands::LiveGate>,
+    /// Bumped (with the gate closed) whenever a stream watcher stops.
+    live_epoch: Arc<std::sync::Mutex<u64>>,
+    /// Runs the stream-state watcher; `None` watches nothing (live stays
+    /// closed).
+    watcher: Option<Watcher<A>>,
+    watch_retry: Duration,
 }
 
 /// Checks the stored credentials of both roles once after the auth service
@@ -471,7 +640,7 @@ fn auth_unavailable(state: &RoleState) -> Error {
 
 impl TwitchHub<TwitchAuth> {
     pub fn new(dir: PathBuf, environment: DataEnvironment) -> Self {
-        Self::with_opener(
+        let hub = Self::with_opener(
             dir,
             environment,
             Arc::new(|config: TwitchConfig, environment| {
@@ -480,7 +649,8 @@ impl TwitchHub<TwitchAuth> {
                         .await
                 })
             }),
-        )
+        );
+        hub.with_watcher(Arc::new(|args| Box::pin(watch_stream(args))))
     }
 }
 
@@ -492,14 +662,66 @@ impl<A: AuthService> TwitchHub<A> {
             opener,
             inner: Arc::new(Mutex::new(Inner::default())),
             pairing: [Mutex::new(()), Mutex::new(())],
-            live: suit_commands::LiveGate::new(),
+            live: Arc::new(suit_commands::LiveGate::new()),
+            live_epoch: Arc::new(std::sync::Mutex::new(0)),
+            watcher: None,
+            watch_retry: WATCH_RETRY,
         }
     }
 
-    /// A new verified live observation from `since` (the EventSub worker's
-    /// `StreamState::Live { verified_at }`, SQP-007b), or `None` to close it
-    /// (offline, unknown, lost connection, shutdown). Until that worker is
-    /// wired the stream reads offline, the safe default.
+    /// Watch the stream state with `watcher` while the chat runs.
+    pub fn with_watcher(mut self, watcher: Watcher<A>) -> Self {
+        self.watcher = Some(watcher);
+        self
+    }
+
+    /// Closes the gate and invalidates every running watcher's sink.
+    fn close_live(&self) {
+        let mut epoch = self.live_epoch.lock().unwrap_or_else(|e| e.into_inner());
+        *epoch += 1;
+        self.live.close();
+    }
+
+    fn sink(&self) -> LiveSink {
+        let epoch = self.live_epoch.lock().unwrap_or_else(|e| e.into_inner());
+        LiveSink {
+            gate: self.live.clone(),
+            epoch: self.live_epoch.clone(),
+            mine: *epoch,
+        }
+    }
+
+    /// Starts the stream watcher if there is none, with the current auth
+    /// service. Without a watcher, auth or config the gate stays closed.
+    fn start_stream(&self, inner: &mut Inner<A>, pool: SqlitePool) {
+        if inner.stream.as_ref().is_some_and(|s| !s.task.is_finished()) {
+            return;
+        }
+        let (Some(watcher), Some(auth), Some(config)) = (&self.watcher, &inner.auth, &inner.config)
+        else {
+            return;
+        };
+        inner.stream = Some(StreamRuntime::spawn(
+            watcher.clone(),
+            auth.clone(),
+            config.client_id.clone(),
+            pool,
+            self.sink(),
+            self.watch_retry,
+        ));
+    }
+
+    /// Closes the gate first, then stops and awaits the watcher, so it can
+    /// neither keep the gate open nor reopen it.
+    async fn stop_stream(&self, inner: &mut Inner<A>) {
+        self.close_live();
+        if let Some(stream) = inner.stream.take() {
+            stream.stop().await;
+        }
+    }
+
+    /// Opens (`Some(since)`) or closes the gate directly. Tests only: in the
+    /// app the stream watcher publishes through its epoch-checked sink.
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn set_live(&self, since: Option<suit_core::Millis>) {
         match since {
@@ -548,7 +770,7 @@ impl<A: AuthService> TwitchHub<A> {
         }
         if changed || inner.auth.is_none() {
             // Another account or app: the old observation no longer applies.
-            self.live.close();
+            self.stop_stream(&mut inner).await;
             Self::stop_all(&mut inner).await;
             inner.config = Some(config);
             inner.config_error = None;
@@ -581,7 +803,10 @@ impl<A: AuthService> TwitchHub<A> {
         }
     }
 
+    /// Callers stop the stream watcher first ([`Self::stop_stream`]).
     async fn stop_all(inner: &mut Inner<A>) {
+        debug_assert!(inner.stream.is_none());
+        inner.pool = None;
         if let Some(chat) = inner.chat.take() {
             inner.last_chat = chat.status.borrow().clone();
             chat.stop().await;
@@ -729,6 +954,16 @@ impl<A: AuthService> TwitchHub<A> {
                 && matches!(inner.role(role), RoleState::Pending(a) if a == attempt)
             {
                 inner.roles[role.index()] = Some(next);
+                // A broadcaster paired while the chat runs: watch the stream
+                // now, replacing a watcher that may be waiting to retry.
+                if role == RoleName::Broadcaster
+                    && matches!(inner.role(role), RoleState::Connected(_))
+                    && inner.chat.as_ref().is_some_and(ChatRuntime::running)
+                    && let Some(pool) = inner.pool.clone()
+                {
+                    self.stop_stream(&mut inner).await;
+                    self.start_stream(&mut inner, pool);
+                }
             }
         }
         match result? {
@@ -757,8 +992,12 @@ impl<A: AuthService> TwitchHub<A> {
     /// Revokes and forgets a role's tokens. Disconnecting the bot stops the chat.
     pub async fn disconnect(&self, role: RoleName) -> Result<TwitchStatus> {
         let _pairing = self.pairing[role.index()].lock().await;
-        if role == RoleName::Bot {
-            self.chat_stop().await;
+        match role {
+            RoleName::Bot => {
+                self.chat_stop().await;
+            }
+            // The watcher reads with the broadcaster's authorization.
+            RoleName::Broadcaster => self.stop_stream(&mut *self.inner.lock().await).await,
         }
         let (auth, generation) = self.auth(role).await?;
         let result = auth.disconnect(role.role()).await;
@@ -790,6 +1029,7 @@ impl<A: AuthService> TwitchHub<A> {
         if inner.chat.as_ref().is_some_and(ChatRuntime::running) {
             return Ok(self.snapshot(&inner));
         }
+        self.stop_stream(&mut inner).await;
         if let Some(old) = inner.chat.take() {
             inner.last_chat = old.status.borrow().clone();
             old.stop().await;
@@ -811,7 +1051,7 @@ impl<A: AuthService> TwitchHub<A> {
         let helix = Helix::new(&config.client_id, auth.clone())?;
         let (irc, events) = IrcClient::spawn(auth, CHANNEL)?;
         let service = ChatService::new(
-            pool,
+            pool.clone(),
             Router::default(),
             irc.clone(),
             HelixWhisperer::new(helix),
@@ -826,12 +1066,16 @@ impl<A: AuthService> TwitchHub<A> {
             status,
             task,
         });
+        inner.pool = Some(pool.clone());
+        self.start_stream(&mut inner, pool);
         tracing::info!("Twitch chat started");
         Ok(self.snapshot(&inner))
     }
 
     pub async fn chat_stop(&self) -> TwitchStatus {
         let mut inner = self.inner.lock().await;
+        self.stop_stream(&mut inner).await;
+        inner.pool = None;
         if let Some(chat) = inner.chat.take() {
             inner.last_chat = chat.status.borrow().clone();
             chat.stop().await;
@@ -846,7 +1090,7 @@ impl<A: AuthService> TwitchHub<A> {
         // Same lock order as a bot switch, so exit never cuts one in half.
         let _pairing = self.pairing[RoleName::Bot.index()].lock().await;
         let mut inner = self.inner.lock().await;
-        self.live.close();
+        self.stop_stream(&mut inner).await;
         Self::stop_all(&mut inner).await;
         inner.generation += 1;
     }
@@ -1765,5 +2009,285 @@ mod hub_tests {
         assert_eq!((s.bot.state, s.chat.state), ("disconnected", "stopped"));
         t.hub.shutdown().await;
         assert_eq!(t.fake.with(|v| v.shutdowns), 1);
+    }
+
+    /// A controllable stream watcher: each run records its sink, then waits
+    /// for its stop (or fails at once after opening the gate, if `fail`).
+    #[derive(Clone, Default)]
+    struct Watch {
+        /// Each run's sink, and whether that run failed.
+        runs: Arc<StdMutex<Vec<(LiveSink, bool)>>>,
+        stopped: Arc<AtomicUsize>,
+        fail: Arc<StdMutex<bool>>,
+    }
+
+    impl Watch {
+        fn watcher(&self) -> Watcher<Fake> {
+            let w = self.clone();
+            Arc::new(move |args: WatchArgs<Fake>| {
+                let w = w.clone();
+                Box::pin(async move {
+                    let fail = *w.fail.lock().unwrap();
+                    w.runs.lock().unwrap().push((args.sink.clone(), fail));
+                    if fail {
+                        args.sink.publish(&live_at(5));
+                        return Err(Error::internal("lost"));
+                    }
+                    let mut stop = args.stop;
+                    let _ = stop.wait_for(|b| *b).await;
+                    w.stopped.fetch_add(1, Ordering::SeqCst);
+                    Ok(())
+                })
+            })
+        }
+
+        async fn run(&self, n: usize) -> LiveSink {
+            for _ in 0..400 {
+                if let Some((sink, _)) = self.runs.lock().unwrap().get(n - 1) {
+                    return sink.clone();
+                }
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            panic!("watcher run {n} did not start");
+        }
+
+        async fn healthy_run(&self) -> LiveSink {
+            for _ in 0..400 {
+                let found = self.runs.lock().unwrap().iter().find(|r| !r.1).cloned();
+                if let Some((sink, _)) = found {
+                    return sink;
+                }
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            panic!("no healthy watcher run");
+        }
+
+        fn runs(&self) -> usize {
+            self.runs.lock().unwrap().len()
+        }
+    }
+
+    fn live_at(verified_at: suit_core::Millis) -> StreamState {
+        StreamState::Live {
+            id: "1".into(),
+            started_at: 1,
+            verified_at,
+        }
+    }
+
+    /// A hub with both accounts connected and a fake stream watcher.
+    async fn watching() -> (Setup, Watch) {
+        let mut t = setup();
+        let w = Watch::default();
+        t.hub = t.hub.with_watcher(w.watcher());
+        t.hub.watch_retry = Duration::from_millis(20);
+        t.fake.with(|v| {
+            v.verified[0] = Some(id("10", CHANNEL));
+            v.verified[1] = Some(id("11", "quantumbot"));
+        });
+        t.hub.configure(CLIENT, "quantumbot").await.unwrap();
+        settled(&t.hub).await;
+        (t, w)
+    }
+
+    /// SQP-007c: while the chat runs, the verified stream state drives the
+    /// live gate; stopping the chat stops and awaits the watcher, and its
+    /// sink can never reopen the gate afterwards.
+    #[tokio::test]
+    async fn the_stream_watcher_drives_live_while_the_chat_runs() {
+        let (t, w) = watching().await;
+        assert_eq!(w.runs(), 0, "nothing is watched before the chat starts");
+        let pool = pool(t.dir.path()).await;
+        t.hub.chat_start(pool.clone()).await.unwrap();
+        let sink = w.run(1).await;
+        assert!(!t.hub.status().await.live, "unknown until verified");
+
+        sink.publish(&live_at(100));
+        assert!(t.hub.status().await.live);
+        let first = t.hub.live.current().generation();
+        sink.publish(&StreamState::Offline);
+        assert!(!t.hub.status().await.live);
+        sink.publish(&live_at(200));
+        assert!(t.hub.status().await.live);
+        assert_ne!(
+            t.hub.live.current().generation(),
+            first,
+            "a new observation"
+        );
+        sink.publish(&StreamState::Unknown);
+        assert!(!t.hub.status().await.live, "unknown closes too");
+        sink.publish(&live_at(300));
+
+        // A second start while running changes nothing.
+        t.hub.chat_start(pool.clone()).await.unwrap();
+        assert_eq!(w.runs(), 1);
+
+        t.hub.chat_stop().await;
+        assert!(!t.hub.status().await.live);
+        assert_eq!(w.stopped.load(Ordering::SeqCst), 1, "stopped and awaited");
+        sink.publish(&live_at(400));
+        assert!(
+            !t.hub.status().await.live,
+            "a stopped watcher cannot reopen"
+        );
+
+        // A restart gets a fresh watcher; the old sink stays dead.
+        t.hub.chat_start(pool).await.unwrap();
+        let fresh = w.run(2).await;
+        sink.publish(&live_at(500));
+        assert!(!t.hub.status().await.live);
+        fresh.publish(&live_at(600));
+        assert!(t.hub.status().await.live);
+        t.hub.shutdown().await;
+        assert!(!t.hub.status().await.live);
+        assert_eq!(w.stopped.load(Ordering::SeqCst), 2);
+        fresh.publish(&live_at(700));
+        assert!(!t.hub.status().await.live, "nothing reopens after shutdown");
+    }
+
+    /// A failed watcher closes the gate and runs again after a pause.
+    #[tokio::test]
+    async fn a_failed_watcher_closes_live_and_runs_again() {
+        let (t, w) = watching().await;
+        *w.fail.lock().unwrap() = true;
+        t.hub.chat_start(pool(t.dir.path()).await).await.unwrap();
+        w.run(2).await;
+        assert!(!t.hub.status().await.live, "each failure closes the gate");
+        *w.fail.lock().unwrap() = false;
+        let sink = w.healthy_run().await;
+        sink.publish(&live_at(100));
+        assert!(t.hub.status().await.live);
+        t.hub.chat_stop().await;
+        let runs = w.runs();
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!(w.runs(), runs, "no retries after a stop");
+        t.hub.shutdown().await;
+    }
+
+    /// A stop during the pause after a failure ends the watcher at once.
+    #[tokio::test]
+    async fn a_stop_during_the_retry_pause_ends_the_watcher() {
+        let (mut t, w) = watching().await;
+        t.hub.watch_retry = Duration::from_secs(30);
+        *w.fail.lock().unwrap() = true;
+        t.hub.chat_start(pool(t.dir.path()).await).await.unwrap();
+        w.run(1).await;
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        let started = std::time::Instant::now();
+        t.hub.chat_stop().await;
+        assert!(
+            started.elapsed() < Duration::from_secs(1),
+            "not after the pause"
+        );
+        assert_eq!(w.runs(), 1, "no run after the stop");
+        assert!(!t.hub.status().await.live);
+        t.hub.shutdown().await;
+    }
+
+    /// A broadcaster that pairs while the chat runs is watched at once, not
+    /// after the failed watcher's retry pause (Gemini's #106 note).
+    #[tokio::test]
+    async fn a_broadcaster_paired_during_the_retry_pause_is_watched_at_once() {
+        let (mut t, w) = watching().await;
+        t.hub.watch_retry = Duration::from_secs(30);
+        *w.fail.lock().unwrap() = true;
+        t.hub.chat_start(pool(t.dir.path()).await).await.unwrap();
+        w.run(1).await;
+        *w.fail.lock().unwrap() = false;
+        // The broadcaster was not paired yet: it pairs now.
+        t.fake.with(|v| {
+            v.verified[0] = None;
+            v.approves_as[0] = Some(id("10", CHANNEL));
+        });
+        t.hub.begin(RoleName::Broadcaster).await.unwrap();
+        t.hub.poll(RoleName::Broadcaster).await.unwrap();
+        let sink = tokio::time::timeout(Duration::from_secs(1), w.healthy_run())
+            .await
+            .expect("watched without waiting for the pause");
+        sink.publish(&live_at(100));
+        assert!(t.hub.status().await.live);
+        t.hub.shutdown().await;
+    }
+
+    /// Another app or bot, or a disconnected broadcaster: the old watcher
+    /// stops and its observation never carries over.
+    #[tokio::test]
+    async fn a_new_configuration_or_broadcaster_disconnect_stops_the_watcher() {
+        let (t, w) = watching().await;
+        let pool = pool(t.dir.path()).await;
+        t.hub.chat_start(pool.clone()).await.unwrap();
+        let old = w.run(1).await;
+        old.publish(&live_at(100));
+        t.hub
+            .configure("zyxwvutsrq9876543210", "quantumbot")
+            .await
+            .unwrap();
+        assert!(!t.hub.status().await.live);
+        assert_eq!(w.stopped.load(Ordering::SeqCst), 1);
+        old.publish(&live_at(200));
+        assert!(!t.hub.status().await.live);
+
+        settled(&t.hub).await;
+        t.hub.chat_start(pool).await.unwrap();
+        let next = w.run(2).await;
+        next.publish(&live_at(300));
+        assert!(t.hub.status().await.live);
+        t.hub.disconnect(RoleName::Broadcaster).await.unwrap();
+        assert!(!t.hub.status().await.live);
+        assert_eq!(w.stopped.load(Ordering::SeqCst), 2);
+        next.publish(&live_at(400));
+        assert!(!t.hub.status().await.live);
+        assert_ne!(
+            t.hub.status().await.chat.state,
+            "stopped",
+            "the chat keeps running"
+        );
+        t.hub.shutdown().await;
+    }
+
+    /// Stream notices never pay or open anything by themselves; other
+    /// events are recorded as paused until QC earning from them exists.
+    #[tokio::test]
+    async fn host_effects_are_informational_for_now() {
+        let gate = Arc::new(suit_commands::LiveGate::new());
+        let sink = LiveSink {
+            gate: gate.clone(),
+            epoch: Arc::new(std::sync::Mutex::new(0)),
+            mine: 0,
+        };
+        let mut fx = HostEffects { sink };
+        let db = pool(tempfile::tempdir().unwrap().path()).await;
+        let mut conn = db.acquire().await.unwrap();
+        let ev = |payload| Ingress {
+            event_id: "e".into(),
+            kind: "k".into(),
+            twitch_user_id: None,
+            sent_at: 1,
+            received_at: 1,
+            payload,
+        };
+        let online = ev(Event::StreamOnline {
+            id: "1".into(),
+            started_at: 1,
+        });
+        assert_eq!(
+            fx.apply(&mut conn, &online).await.unwrap(),
+            Outcome::Ignored
+        );
+        assert!(!gate.current().is_open(), "a notice is not a verification");
+        let offline = ev(Event::StreamOffline);
+        assert_eq!(
+            fx.apply(&mut conn, &offline).await.unwrap(),
+            Outcome::Ignored
+        );
+        let cheer = ev(Event::Cheer {
+            sender: None,
+            bits: 100,
+        });
+        assert_eq!(fx.apply(&mut conn, &cheer).await.unwrap(), Outcome::Paused);
+        fx.stream_state(live_at(10));
+        assert!(gate.current().is_open());
+        fx.stream_state(StreamState::Offline);
+        assert!(!gate.current().is_open());
     }
 }

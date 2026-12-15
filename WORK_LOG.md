@@ -14,9 +14,17 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 
 ## 2026-12-15 — Gemini — SQP-022 Audio Mixer, Discord & Backup/Restore Settings UI (rehearsal mode)
 
-- Implemented `SQP-022` on branch `feature/gemini/SQP-022-audio-discord-backup-ui` (off `develop` `5a022c5`), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7732157537), strictly presentation layer in deterministic rehearsal/preview mode (no real Discord HTTP posts, no disk/SQLite writes, zero `Math.random()`).
+- Implemented `SQP-022` on branch `feature/gemini/SQP-022-audio-discord-backup-ui` (synced onto `develop` `797867e`), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7732157537), strictly presentation layer in deterministic rehearsal/preview mode (no real Discord HTTP posts, no disk/SQLite writes, zero `Math.random()`).
 - Added `settingsModulesModels.ts`, `AudioMixerPanel.tsx` (`AUD-03`), `DiscordControlPanel.tsx` (`DISC-04`, webhook masked by default with 10 s auto-re-mask + `"Visible on stream"` warning), `BackupRestorePanel.tsx` (`BKP-05`, profile isolation, SHA-256 verification gating, crimson `SuitModal` typed `RESTAURAR`/`RESTORE` confirmation), mounted in `SettingsPage.tsx` with 100% ES/EN locale parity and cockpit styles.
-- Verified locally: `prettier --check`, `eslint` (0 errors), `tsc --noEmit` (root + `apps/suit-desktop`, 0 errors), `vitest run suit-` (11/11 files, 59/59 tests including 9 new tests in `tests/unit/suit-desktop-settings-modules.test.ts` and ES/EN parity), and `vite build` (`apps/suit-overlay` → `apps/suit-desktop`, 0 warnings). Left Rust, `src/ipc/`, `src-tauri/`, `Cargo.*`, `docs/adr/`, `main`, and v1.0.1 untouched. Draft PR opened; awaiting CI, review, and owner authorization.
+- Verified locally: `prettier --check`, `eslint` (0 errors), `tsc --noEmit` (root + `apps/suit-desktop`, 0 errors), `vitest run suit-` (11/11 files, 59/59 tests including 9 new tests in `tests/unit/suit-desktop-settings-modules.test.ts` and ES/EN parity), and `vite build` (`apps/suit-overlay` → `apps/suit-desktop`, 0 warnings). Left Rust, `src/ipc/`, `src-tauri/`, `Cargo.*`, `docs/adr/`, `main`, and v1.0.1 untouched. Draft PR #108 opened; awaiting CI, review, and owner authorization.
+
+## 2026-12-15 — Claude — SQP-007c desktop stream-state host
+
+Merged #100 with owner approval (`5a022c5`) after syncing it with develop. Wired its EventSub worker into `TwitchHub`: one watcher per running chat, with verified `stream_state` driving the `LiveGate` through an epoch-checked sink, and stop-and-await before any replacement. 39 desktop tests pass; Clippy and fmt are clean; 8 of 9 mutations are caught (one equivalent). [Handoff](docs/handoff/2026-12-15-claude-SQP-007c-live-host.md). Remaining: cross-review, #104, and the controlled live test with the owner.
+
+## 2026-12-15 — Claude — SQP-008b router writer race
+
+Fixed ChatGPT's reported `SQLITE_BUSY` on `!canjear` under a concurrent writer: both router transactions use `BEGIN IMMEDIATE`. Two regression tests fail before the fix and pass after it (5/5 runs). 31 `suit-commands` tests pass; Clippy and fmt are clean. [Handoff](docs/handoff/2026-12-15-claude-SQP-008b-router-writer.md). Remaining: cross-review, then #100 wiring.
 
 ## 2026-12-15 — ChatGPT — SQP-007b sync after #97 and #98
 
