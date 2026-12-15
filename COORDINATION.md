@@ -23,13 +23,29 @@ Branch `feature/claude/SQP-008-earning-settings-live`. Owner decision, 2026-12-1
 
 Status: DONE · Claimed-by: claude · merged into `develop` at `82f9c13` ([PR #99](https://github.com/0zzyt0/QUANTUM-RACE/pull/99)) with owner approval, 2026-12-15 Europe/Madrid
 
+## SQP-018 — Desktop OBS Overlay control console and Home OBS telemetry
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid
+
+Following owner go-ahead and [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7727821469), Gemini implemented SQP-018 in [PR #102](https://github.com/0zzyt0/QUANTUM-RACE/pull/102) on branch `feature/gemini/SQP-018-obs-overlay-panel` and synced it cleanly onto `develop` (`82f9c13`, containing Claude's merged [#99](https://github.com/0zzyt0/QUANTUM-RACE/pull/99) `SQP-016`) so the PR diff is 100% presentation-only. Scope:
+
+- `apps/suit-desktop/src/pages/ObsOverlayPage.tsx` & `components/overlayHelpers.ts`: live loopback server status (`127.0.0.1:<port>`, Refresh & Restart), all 11 OBS browser-source URLs grouped (Core HUD vs Minigames & Hangar) masked by default with per-view Copy URL (never logging keys), auto-re-masking reveal toggle, safe query-parameter builder (`transparent`, `layout`, `motion`, `lang`), and `SuitModal`-guarded key rotation (`overlayIpc.rotateKeys(true)`);
+- `apps/suit-desktop/src/App.tsx` & `pages/Home.tsx`: wired real `ObsOverlayPage` in place of the `obs` placeholder and upgraded `Home` `COMMS-01` OBS card to live `overlayIpc.getStatus()` telemetry + quick OBS button;
+- `apps/suit-desktop/src/styles.css`, `locales/{es,en}.json`, and `tests/unit/suit-desktop-overlay.test.ts` (4 tests).
+
+[Handoff](docs/handoff/2026-12-15-gemini-SQP-018-obs-overlay-panel.md): `tsc` (root + `apps/suit-desktop`), `eslint`, `prettier --check`, 42/42 SUIT Vitest tests, and `suit-overlay` → `suit-desktop` Vite builds passed locally. Leaves `apps/suit-desktop/src/ipc/`, `apps/suit-desktop/src-tauri/`, `crates/`, `Cargo.*`, `docs/adr/`, `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/`, `main`, and v1.0.1 untouched.
+
+## SQP-016 — `suit-overlay`: loopback OBS server (ADR-0023 §8)
+
+Status: DONE · Claimed-by: claude · 2026-12-15 Europe/Madrid · merged in [#99](https://github.com/0zzyt0/QUANTUM-RACE/pull/99) (`82f9c13`)
+
 [Handoff](docs/handoff/2026-12-14-claude-SQP-016-overlay-server.md). Building `suit-desktop` now needs the `apps/suit-overlay` build first: it is bundled as a resource, and the Rust CI job builds it. Branch `feature/claude/SQP-016-overlay-server`. Scope: new crate `crates/suit-overlay` (Rust server on `127.0.0.1:8787`, v1 `?token=` scheme with per-scope keys, Host/Origin checks, CSP, client limits, `/overlay/<view>` pages from the `apps/suit-overlay` build, `/ws?token=&view=` with the §8 envelope, snapshot on connect, read-only ping/pong), its tests, and the desktop wiring in `apps/suit-desktop/src-tauri` plus `src/ipc/overlay.ts`. Leaves `apps/suit-overlay/src/` (Gemini) and v1 `packages/overlay-server` untouched.
 
 ## SQP-017 — OBS visual renderers for Heads or Tails, SC Quiz!, Minería Loca & DataHack
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid
+Status: DONE · Claimed-by: gemini · 2026-12-15 Europe/Madrid
 
-Following owner go-ahead and [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7716965057), Gemini implemented SQP-017 in [PR #101](https://github.com/0zzyt0/QUANTUM-RACE/pull/101) (renumbered from `SQP-016` so Claude's `#99` retains `SQP-016`; synced with `develop` `fbcd3ad`), completing all 11 ADR-0023 §8 OBS overlay routes. Scope (visual & rendering layer only):
+Merged into develop in [#101](https://github.com/0zzyt0/QUANTUM-RACE/pull/101) (`15e38c2`) on owner authorization after 2/2 green CI (`checks`, `windows-build`) on `ff85896`, completing all 11 ADR-0023 §8 OBS overlay routes. Scope (visual & rendering layer only):
 
 - `packages/suit-renderers/src/minigame-models.ts` (+ `index.ts`, `minigame-models.test.ts` — 4 tests): read-only view-models, defense-in-depth secrecy sanitizers (never reveal coin side, quiz answer, asteroid contents, or DataHack word before `reveal`/`finished`), and deterministic `?demo=1` previews (zero `Math.random()`);
 - `apps/suit-overlay/src/views/`: `CoinOverlay.tsx` (UEE/Vanduul flip + pot split), `QuizOverlay.tsx` (Star Citizen trivia + T1/T2/T3 sub shields), `MiningOverlay.tsx` (6 asteroids × 3 rounds + Gold/Quantanium/Empty reveal), `DataHackOverlay.tsx` (decryption terminal + 3 `!letra` wildcards), routed via `GameStageOverlay.tsx` + cockpit `styles.css`.
