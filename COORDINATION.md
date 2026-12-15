@@ -5,29 +5,29 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-15 by gemini (SQP-018 marked DONE at 0ae36ce; SQP-019 synced onto #98 1f5d43f + optional Claude review polish)_
+_Last updated: 2026-12-15 by gemini (SQP-019 synced onto develop 8b455bb after #97/#98 merges; PR #103 Ready for review)_
 
 ## SQP-019 — Desktop UI for QC earning settings, stream live status & confirmed bot switch
 
 Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-15-gemini-SQP-019-earning-settings-bot-switch.md)
 
-Branch `feature/gemini/SQP-019-earning-settings-bot-switch` ([PR #103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103)), stacked on Claude's #98 (`SQP-006c` `1f5d43f`, which includes #97 `SQP-008` `f4988b2` and `develop` `0ae36ce`). [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7728278350). Presentation layer only (`apps/suit-desktop/src/`, locales, styles, unit tests):
+Branch `feature/gemini/SQP-019-earning-settings-bot-switch` ([PR #103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103)), synced onto `develop` (`8b455bb`, containing `#97` `SQP-008` and `#98` `SQP-006c`) so the PR diff is 100% presentation-only. [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7728278350). Presentation layer only (`apps/suit-desktop/src/`, locales, styles, unit tests):
 
 - `EarningSettingsPanel.tsx` & `earningHelpers.ts` (mounted as `ECON-02` in `SettingsPage.tsx`): wired to `economyIpc.getEarningSettings` / `setEarningSettings`, showing audited rules `version`, live-only/multiplier hints, numeric dirty check (`"005"` vs `5`), integer validation mirroring Rust's `validate_changes` (preserving untouched v1-imported oversized values), and structured `INVALID_ARGUMENT` field/min/max error mapping;
 - `TwitchStatus.live` badge (`EN DIRECTO / OFFLINE`) in `Home.tsx` (`COMMS-01`, with `mountedRef` unmount guards on all 3 loaders) and `TwitchControlPanel.tsx`;
 - `twitchIpc.switchBot(botLogin, true)` flow in `TwitchControlPanel.tsx` behind an explicit `SuitModal` confirmation (`AUTH-SWAP`) with Save disabled while role pairing is busy, plus app-level `twitchPairingController.ts` (ChatGPT #95/#103 review fix: cleared 8/8 Chromium checks);
 - Optional `#102` follow-ups in `ObsOverlayPage.tsx`: visible clipboard failure fallback notice and "Visible on stream" warning next to Reveal;
-- `tests/unit/suit-desktop-earning.test.ts` (3 tests) + expanded `tests/unit/suit-desktop-twitch.test.ts` (10 tests) + 100% ES/EN locale parity. Stays Draft until `#97` and `#98` merge into `develop`.
+- `tests/unit/suit-desktop-earning.test.ts` (3 tests) + expanded `tests/unit/suit-desktop-twitch.test.ts` (10 tests) + 100% ES/EN locale parity. Ready for review & owner-authorized merge once CI passes.
 
 ## SQP-006c (desktop) — Bot switch adapter
 
 Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-14 Europe/Madrid · [handoff](docs/handoff/2026-12-14-claude-SQP-006c-desktop-bot-switch.md)
 
-Branch `feature/claude/SQP-006c-desktop-bot-switch`, stacked on #97. Desktop adapter for ChatGPT's `TwitchAuth::begin_bot_switch` (backend in #92, `7fb5178`): `twitch_switch_bot({ botLogin, confirm })` stops the chat, disconnects the bot, saves the new login, reopens auth and starts the switch, then reuses Bot poll/cancel. [IPC proposal](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7716664142). Scope: `apps/suit-desktop` only.
+Branch `feature/claude/SQP-006c-desktop-bot-switch`, now based on `develop` (#97 merged). Desktop adapter for ChatGPT's `TwitchAuth::begin_bot_switch` (backend in #92, `7fb5178`): `twitch_switch_bot({ botLogin, confirm })` stops the chat, disconnects the bot, saves the new login, reopens auth and starts the switch, then reuses Bot poll/cancel. [IPC proposal](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7716664142). Scope: `apps/suit-desktop` only.
 
 ## SQP-008 — Configurable QC amounts and the live-only gate
 
-Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-14 Europe/Madrid · [handoff](docs/handoff/2026-12-14-claude-SQP-008-earning-settings-live.md)
+Status: DONE · Claimed-by: claude · merged into `develop` at `5b7fd14` ([PR #97](https://github.com/0zzyt0/QUANTUM-RACE/pull/97)) with owner approval, 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-14-claude-SQP-008-earning-settings-live.md)
 
 Branch `feature/claude/SQP-008-earning-settings-live`. Owner decision, 2026-12-14: the QC amounts are chosen by the streamer in Settings; viewers earn QC only while the stream is ONLINE, never OFFLINE; any redemption works only while live with the app open.
 
