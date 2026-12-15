@@ -12,6 +12,21 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — Claude — SQP-009 presence QC (draft PR)
+
+- Claimed SQP-009 ([TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7739088360)) on `feature/claude/SQP-009-presence-qc`.
+- `suit-economy::presence`:
+  - pays one clock-aligned live interval atomically, with the ADR-0023 §4 amounts (tier ×2/×3/×4, hype ×2, giveaway bucket);
+  - followers only, checked at both ends;
+  - no overlap or replay;
+  - a rules change voids the interval, and a QC pause records it without QC.
+- The desktop `Sampler` samples `Helix::chatters` at each boundary inside the stream watcher. It pays only between adjacent, on-time samples of one live generation verified by the interval start, and rechecks that generation before commit.
+- Verified locally: 8 economy tests, 8 desktop sampler tests and the full workspace pass; fmt and Clippy are clean. The mutations are listed in the [handoff](docs/handoff/2026-12-15-claude-SQP-009-presence-qc.md).
+- Remaining:
+  - hype-train state (needs EventSub hype events);
+  - presence status over IPC;
+  - review requested from ChatGPT.
+
 ## 2026-12-15 — Gemini — PR #107 (SQP-021) Coin payout fix, Race podium options & sync onto develop (9a6db4c)
 
 - Addressed [Claude's review on PR #107](https://github.com/0zzyt0/QUANTUM-RACE/pull/107) and synced `feature/gemini/SQP-021-coin-quiz-race-giveaway-ui` onto `develop` (`9a6db4c`, after `#105` & `#108` merged):
