@@ -504,6 +504,10 @@
   },
   "arcade": {
     "previewBadge": "REHEARSAL MODE",
+    "rewardKind": {
+      "qc": "QC",
+      "tickets": "Tickets"
+    },
     "previewNotice": "Console running in deterministic rehearsal mode (no live payouts, real draws, or SQLite writes). It will connect once Rust IPC lands.",
     "scenarios": "Rehearsal scenarios",
     "cancelSession": "Cancel",
@@ -526,6 +530,8 @@
     "errors": {
       "notInteger": "\"{{field}}\" must be a whole integer.",
       "outOfRange": "\"{{field}}\" must be between {{min}} and {{max}}.",
+      "required": "\"{{field}}\" is required.",
+      "tooLong": "\"{{field}}\" exceeds the {{max}}-character limit.",
       "engineNotConnected": "The Rust suit-games engine is not connected yet. Use rehearsal scenarios to validate the UI.",
       "giveawayEngineNotConnected": "The Rust suit-giveaway engine is not connected yet. Use rehearsal scenarios to inspect monthly and public giveaways."
     }
@@ -533,22 +539,25 @@
   "coin": {
     "consoleTitle": "Heads or Tails · UEE / Vanduul Coin",
     "emptyTitle": "No active coin flip",
-    "emptyDesc": "Pick a scenario to preview the UEE (!cara) vs Vanduul (!cruz) pot split, safety lock, and reveal.",
+    "emptyDesc": "Pick a scenario to preview UEE (!cara) vs Vanduul (!cruz) votes, safety lock, reveal, and tie handling.",
     "stats": {
-      "pot": "Total pot",
-      "uee": "UEE bets",
-      "vanduul": "Vanduul bets"
+      "rewardPerWinner": "Reward per winner",
+      "ueeVotes": "UEE votes (!cara)",
+      "vanduulVotes": "Vanduul votes (!cruz)"
     },
+    "votesCount": "{{count}} votes",
     "hiddenSideNotice": "Winning side stays hidden on desktop and OBS until the Rust backend commits the reveal phase.",
-    "winningSide": "Official result: {{side}}",
+    "tieNotice": "Round ended in a tie: nobody is paid (ADR-0023 §9).",
+    "winningSide": "Official result: {{side}} · Full reward to every winner",
     "configTitle": "Parameters (preview)",
-    "configHint": "Adjust the entry bet and voting window duration.",
+    "configHint": "No entry fee or pot split: configure the full reward per winner (QC or Tickets) and voting duration.",
     "fields": {
-      "entryFeeQc": "Entry bet (QC)",
+      "rewardKind": "Reward type",
+      "rewardAmount": "Full reward per winner",
       "roundDurationSec": "Voting duration"
     },
     "rulesTitle": "Commands & OBS link",
-    "rulesDesc": "Viewers bet via !cara or !cruz. Outcomes are decided exclusively by the Rust backend.",
+    "rulesDesc": "Every voter on the winning side (!cara or !cruz) receives the full configured reward (QC or Tickets). A tie or empty round pays nobody.",
     "cancelModalDesc": "You are cancelling the current Heads or Tails preview session.",
     "scenarios": {
       "idle": "Idle",
@@ -556,6 +565,7 @@
       "running": "Flipping",
       "safety_delay": "Safety lock",
       "reveal": "Reveal",
+      "tie": "Tie (0 payouts)",
       "cancelled": "Cancelled",
       "error": "Error"
     }
@@ -606,14 +616,19 @@
     "turbosLeft": "{{count}} !turbo",
     "hiddenPodiumNotice": "Official podium appears only once the backend commits the Finished state.",
     "podiumTitle": "Official Quantum Race podium",
+    "prizeKind": {
+      "caja": "La Caja"
+    },
     "configTitle": "Parameters (preview)",
-    "configHint": "Adjust entry fee and prize pool to preview podium payout split.",
+    "configHint": "Adjust entry fee and podium prize (QC 55/30/15, Tickets, or streamer-defined La Caja).",
     "fields": {
       "entryFeeQc": "Entry fee (QC)",
-      "prizeQc": "Prize pool (QC)"
+      "prizeKind": "Prize type",
+      "prizeAmount": "Total prize",
+      "cajaLabel": "La Caja gift label"
     },
     "rulesTitle": "Commands & OBS link",
-    "rulesDesc": "10 original ship models (including Comet and Specter) and 3 !turbo charges per pilot.",
+    "rulesDesc": "10 original ship models (including Comet and Specter), 3 !turbo charges per pilot, and podium prizes in QC (55/30/15), Tickets, or La Caja.",
     "cancelModalDesc": "You are cancelling the current Quantum Race preview session.",
     "scenarios": {
       "idle": "Idle",

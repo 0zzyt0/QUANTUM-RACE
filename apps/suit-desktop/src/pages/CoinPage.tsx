@@ -7,28 +7,35 @@ import {
   Info,
   Lock,
   MonitorPlay,
+  Scale,
   ShieldCheck,
+  Ticket,
   Timer,
   Trophy,
   Users,
 } from 'lucide-react';
 import {
   EmptyState,
+  SegmentedControl,
   StatusBadge,
   SuitButton,
   SuitModal,
   SuitPanel,
   TelemetryStat,
+  type SegmentedOption,
   type SuitLocale,
 } from '@quantum-race/suit-ui';
 import { formatTimerSeconds, isRevealPhase } from '@quantum-race/suit-renderers/minigame-models';
 import {
   COIN_CONFIG_BOUNDS,
+  DEFAULT_COIN_CONFIG,
   arcadeBadgeKind,
   createCoinPreviewScenario,
+  formatCoinReward,
   validateCoinConfig,
   type CoinConfig,
   type CoinConfigDraft,
+  type CoinRewardKind,
   type CoinScenarioId,
 } from '../components/arcadeGiveawayModels';
 
@@ -42,30 +49,38 @@ const SCENARIOS: readonly CoinScenarioId[] = [
   'running',
   'safety_delay',
   'reveal',
+  'tie',
   'cancelled',
   'error',
 ];
 
-const DEFAULT_CONFIG: CoinConfig = { entryFeeQc: 150, roundDurationSec: 30 };
-
-/** Cara o Cruz (UEE vs Vanduul) desktop operator console (SQP-021, preview mode). */
+/**
+ * Cara o Cruz (UEE vs Vanduul) desktop operator console (SQP-021, preview mode).
+ * Follows ADR-0023 §9: no entry fee and no pot split; every winner on the
+ * winning side gets the full configured reward (QC or Tickets), and a tie pays nobody.
+ */
 export function CoinPage({ onOpenObs }: CoinPageProps) {
   const { t, i18n } = useTranslation();
   const locale: SuitLocale = i18n.language === 'en' ? 'en' : 'es';
-  const numFmt = useMemo(
-    () => new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'es-ES'),
-    [locale],
-  );
 
   const [scenario, setScenario] = useState<CoinScenarioId>('lobby');
-  const [config, setConfig] = useState<CoinConfig>(DEFAULT_CONFIG);
+  const [config, setConfig] = useState<CoinConfig>(DEFAULT_COIN_CONFIG);
   const [draft, setDraft] = useState<CoinConfigDraft>({
-    entryFeeQc: String(DEFAULT_CONFIG.entryFeeQc),
-    roundDurationSec: String(DEFAULT_CONFIG.roundDurationSec),
+    rewardKind: DEFAULT_COIN_CONFIG.reward.kind,
+    rewardAmount: String(DEFAULT_COIN_CONFIG.reward.amount),
+    roundDurationSec: String(DEFAULT_COIN_CONFIG.roundDurationSec),
   });
   const [configError, setConfigError] = useState<string | null>(null);
   const [configSaved, setConfigSaved] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+
+  const rewardKindOptions: SegmentedOption<CoinRewardKind>[] = [
+    { value: 'qc', label: t('arcade.rewardKind.qc'), icon: Coins },
+    { value: 'tickets', label: t('arcade.rewardKind.tickets'), icon: Ticket },
+  ];
+
+  const rewardBounds =
+    draft.rewardKind === 'tickets' ? COIN_CONFIG_BOUNDS.rewardTickets : COIN_CONFIG_BOUNDS.rewardQc;
 
   const state = useMemo(() => createCoinPreviewScenario(scenario, config), [scenario, config]);
   const revealed = isRevealPhase(state.overlay.phase);
@@ -152,22 +167,22 @@ export function CoinPage({ onOpenObs }: CoinPageProps) {
 
           <div className="suit-stats">
             <TelemetryStat
-              label={t('coin.stats.pot')}
-              value={state.overlay.potQc}
+              label={t('coin.stats.rewardPerWinner')}
+              value={state.reward.amount}
               locale={locale}
-              unit="QC"
-              icon={Coins}
+              unit={t(`arcade.rewardKind.${state.reward.kind}`)}
+              icon={state.reward.kind === 'tickets' ? Ticket : Coins}
               tone="amber"
             />
             <TelemetryStat
-              label={t('coin.stats.uee')}
+              label={t('coin.stats.ueeVotes')}
               value={state.overlay.ueeCount}
               locale={locale}
               icon={Users}
               tone="cyan"
             />
             <TelemetryStat
-              label={t('coin.stats.vanduul')}
+              label={t('coin.stats.vanduulVotes')}
               value={state.overlay.vanduulCount}
               locale={locale}
               icon={Users}
@@ -185,33 +200,41 @@ export function CoinPage({ onOpenObs }: CoinPageProps) {
             <div className="suit-coin-split-card">
               <div className="suit-coin-sides">
                 <div
-                  className={`suit-coin-side is-uee${revealed && state.overlay.winningSide === 'uee' ? ' is-winner' : ''}`}
+                  className={`suit-coin-side is-uee${revealed && !state.isTie && state.overlay.winningSide === 'uee' ? ' is-winner' : ''}`}
                 >
                   <span className="suit-title">UEE (!cara)</span>
-                  <span className="suit-num suit-coin-pct">{state.split.ueePct}%</span>
+                  <span className="suit-num suit-coin-pct">{state.voteSplit.ueePct}%</span>
                   <span className="suit-hint suit-num">
-                    {numFmt.format(state.overlay.ueePoolQc)} QC · {state.overlay.ueeCount}
+                    {t('coin.votesCount', { count: state.overlay.ueeCount })}
                   </span>
                 </div>
                 <div
-                  className={`suit-coin-side is-vanduul${revealed && state.overlay.winningSide === 'vanduul' ? ' is-winner' : ''}`}
+                  className={`suit-coin-side is-vanduul${revealed && !state.isTie && state.overlay.winningSide === 'vanduul' ? ' is-winner' : ''}`}
                 >
                   <span className="suit-title">VANDUUL (!cruz)</span>
-                  <span className="suit-num suit-coin-pct">{state.split.vanduulPct}%</span>
+                  <span className="suit-num suit-coin-pct">{state.voteSplit.vanduulPct}%</span>
                   <span className="suit-hint suit-num">
-                    {numFmt.format(state.overlay.vanduulPoolQc)} QC · {state.overlay.vanduulCount}
+                    {t('coin.votesCount', { count: state.overlay.vanduulCount })}
                   </span>
                 </div>
               </div>
 
               <div className="suit-coin-bar" aria-hidden>
-                <div className="suit-coin-bar-uee" style={{ width: `${state.split.ueePct}%` }} />
+                <div
+                  className="suit-coin-bar-uee"
+                  style={{ width: `${state.voteSplit.ueePct}%` }}
+                />
               </div>
 
               {!revealed ? (
                 <div className="suit-arcade-secret-row">
                   <Lock size={14} aria-hidden />
                   <span>{t('coin.hiddenSideNotice')}</span>
+                </div>
+              ) : state.isTie ? (
+                <div className="suit-inline-alert is-warn" role="status">
+                  <Scale size={15} aria-hidden />
+                  <span>{t('coin.tieNotice')}</span>
                 </div>
               ) : (
                 state.overlay.winningSide && (
@@ -226,9 +249,9 @@ export function CoinPage({ onOpenObs }: CoinPageProps) {
                       </span>
                     </div>
                     <div className="suit-arcade-chips">
-                      {state.overlay.winners.map((w) => (
+                      {state.winnerPayouts.map((w) => (
                         <span key={w.displayName} className="suit-cmd-chip suit-num">
-                          {w.displayName} · +{numFmt.format(w.payoutQc)} QC
+                          {w.displayName} · +{formatCoinReward(w.payout, locale)}
                         </span>
                       ))}
                     </div>
@@ -244,23 +267,42 @@ export function CoinPage({ onOpenObs }: CoinPageProps) {
         <form className="suit-earning-form" onSubmit={handleApply} noValidate>
           <p className="suit-hint">{t('coin.configHint')}</p>
           <div className="suit-earning-grid">
+            <div className="suit-field">
+              <span className="suit-field-label">{t('coin.fields.rewardKind')}</span>
+              <SegmentedControl
+                value={draft.rewardKind}
+                options={rewardKindOptions}
+                onChange={(rewardKind) => {
+                  setDraft((p) => ({
+                    ...p,
+                    rewardKind,
+                    rewardAmount: rewardKind === 'tickets' ? '1' : '250',
+                  }));
+                  setConfigError(null);
+                  setConfigSaved(false);
+                }}
+                ariaLabel={t('coin.fields.rewardKind')}
+              />
+            </div>
+
             <label className="suit-field">
               <span className="suit-field-label">
-                {t('coin.fields.entryFeeQc')} ({COIN_CONFIG_BOUNDS.entryFeeQc.min}–
-                {COIN_CONFIG_BOUNDS.entryFeeQc.max})
+                {t('coin.fields.rewardAmount')} ({rewardBounds.min}–{rewardBounds.max}{' '}
+                {t(`arcade.rewardKind.${draft.rewardKind}`)})
               </span>
               <input
                 type="text"
                 inputMode="numeric"
                 className="suit-input suit-num suit-input-plain"
-                value={draft.entryFeeQc}
+                value={draft.rewardAmount}
                 onChange={(e) => {
-                  setDraft((p) => ({ ...p, entryFeeQc: e.target.value }));
+                  setDraft((p) => ({ ...p, rewardAmount: e.target.value }));
                   setConfigError(null);
                   setConfigSaved(false);
                 }}
               />
             </label>
+
             <label className="suit-field">
               <span className="suit-field-label">
                 {t('coin.fields.roundDurationSec')} ({COIN_CONFIG_BOUNDS.roundDurationSec.min}–

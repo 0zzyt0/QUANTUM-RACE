@@ -23,6 +23,14 @@ export type RaceConsoleStatus = RacePhase | 'cancelled' | 'error';
 export type GiveawayKind = 'monthly' | 'public';
 export type GiveawayStatus = 'idle' | 'open' | 'locked' | 'revealed' | 'cancelled' | 'error';
 
+export type CoinRewardKind = 'qc' | 'tickets';
+export interface CoinRewardSpec {
+  kind: CoinRewardKind;
+  amount: number;
+}
+
+export type RacePrizeKind = 'qc' | 'tickets' | 'caja';
+
 const INTEGER_RE = /^-?\d+$/;
 
 function parseIntField(raw: string): number | null {
@@ -30,6 +38,15 @@ function parseIntField(raw: string): number | null {
   if (!INTEGER_RE.test(trimmed)) return null;
   const num = Number(trimmed);
   return Number.isSafeInteger(num) ? num : null;
+}
+
+export function formatCoinReward(reward: CoinRewardSpec, locale: 'es' | 'en' = 'es'): string {
+  const amount = Math.max(0, Math.floor(reward.amount));
+  const formatted = new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'es-ES').format(amount);
+  if (reward.kind === 'tickets') {
+    return `${formatted} ${amount === 1 ? 'Ticket' : 'Tickets'}`;
+  }
+  return `${formatted} QC`;
 }
 
 export function arcadeBadgeKind(status: ArcadeStatus | RaceConsoleStatus): ConsoleLedKind {
@@ -68,24 +85,33 @@ export function giveawayBadgeKind(status: GiveawayStatus): ConsoleLedKind {
 }
 
 /* ========================================================================== */
-/* 1. CARA O CRUZ (Heads or Tails · UEE vs Vanduul)                           */
+/* 1. CARA O CRUZ (Heads or Tails · UEE vs Vanduul — ADR-0023 §9)             */
+/*    Owner rule: no entry fee, no pot split. Every winner receives the full  */
+/*    configured reward (QC or Tickets); a tie or empty round pays nobody.    */
 /* ========================================================================== */
 
 export type CoinScenarioId =
-  'idle' | 'lobby' | 'running' | 'safety_delay' | 'reveal' | 'cancelled' | 'error';
+  'idle' | 'lobby' | 'running' | 'safety_delay' | 'reveal' | 'tie' | 'cancelled' | 'error';
 
 export const COIN_CONFIG_BOUNDS = {
-  entryFeeQc: { min: 0, max: 100_000 },
+  rewardQc: { min: 1, max: 10_000_000 },
+  rewardTickets: { min: 1, max: 1_000 },
   roundDurationSec: { min: 15, max: 120 },
 } as const;
 
 export interface CoinConfig {
-  entryFeeQc: number;
+  reward: CoinRewardSpec;
   roundDurationSec: number;
 }
 
+export const DEFAULT_COIN_CONFIG: CoinConfig = {
+  reward: { kind: 'qc', amount: 250 },
+  roundDurationSec: 30,
+};
+
 export interface CoinConfigDraft {
-  entryFeeQc: string;
+  rewardKind: CoinRewardKind;
+  rewardAmount: string;
   roundDurationSec: string;
 }
 
@@ -93,32 +119,69 @@ export type CoinConfigValidation =
   | { ok: true; config: CoinConfig }
   | {
       ok: false;
-      field: keyof CoinConfig;
+      field: 'rewardAmount' | 'roundDurationSec';
       reason: 'notInteger' | 'outOfRange';
       min: number;
       max: number;
     };
 
 export function validateCoinConfig(draft: CoinConfigDraft): CoinConfigValidation {
-  for (const field of ['entryFeeQc', 'roundDurationSec'] as const) {
-    const { min, max } = COIN_CONFIG_BOUNDS[field];
-    const num = parseIntField(draft[field]);
-    if (num === null) return { ok: false, field, reason: 'notInteger', min, max };
-    if (num < min || num > max) return { ok: false, field, reason: 'outOfRange', min, max };
+  const rewardBounds =
+    draft.rewardKind === 'tickets' ? COIN_CONFIG_BOUNDS.rewardTickets : COIN_CONFIG_BOUNDS.rewardQc;
+
+  const rewardNum = parseIntField(draft.rewardAmount);
+  if (rewardNum === null) {
+    return { ok: false, field: 'rewardAmount', reason: 'notInteger', ...rewardBounds };
   }
+  if (rewardNum < rewardBounds.min || rewardNum > rewardBounds.max) {
+    return { ok: false, field: 'rewardAmount', reason: 'outOfRange', ...rewardBounds };
+  }
+
+  const durNum = parseIntField(draft.roundDurationSec);
+  if (durNum === null) {
+    return {
+      ok: false,
+      field: 'roundDurationSec',
+      reason: 'notInteger',
+      ...COIN_CONFIG_BOUNDS.roundDurationSec,
+    };
+  }
+  if (
+    durNum < COIN_CONFIG_BOUNDS.roundDurationSec.min ||
+    durNum > COIN_CONFIG_BOUNDS.roundDurationSec.max
+  ) {
+    return {
+      ok: false,
+      field: 'roundDurationSec',
+      reason: 'outOfRange',
+      ...COIN_CONFIG_BOUNDS.roundDurationSec,
+    };
+  }
+
   return {
     ok: true,
     config: {
-      entryFeeQc: Number(draft.entryFeeQc.trim()),
-      roundDurationSec: Number(draft.roundDurationSec.trim()),
+      reward: { kind: draft.rewardKind, amount: rewardNum },
+      roundDurationSec: durNum,
     },
   };
+}
+
+export interface CoinWinnerPayout {
+  displayName: string;
+  payout: CoinRewardSpec;
 }
 
 export interface CoinConsoleState {
   status: ArcadeStatus;
   previewMode: true;
-  split: { ueePct: number; vanduulPct: number };
+  reward: CoinRewardSpec;
+  /** Cosmetic vote distribution bar (votes, never QC pools). */
+  voteSplit: { ueePct: number; vanduulPct: number };
+  /** True only when revealed as a tie; ties pay nobody. */
+  isTie: boolean;
+  /** Exposed only on revealed non-tie rounds; every winner gets the full `reward`. */
+  winnerPayouts: readonly CoinWinnerPayout[];
   errorKey: string | null;
   overlay: SanitizedCoinPayload;
 }
@@ -126,119 +189,168 @@ export interface CoinConsoleState {
 export function buildCoinConsoleState(
   status: ArcadeStatus,
   rawOverlay: CoinOverlayPayload,
-  errorKey: string | null = null,
+  meta: {
+    reward: CoinRewardSpec;
+    isTie?: boolean;
+    errorKey?: string | null;
+  } = { reward: DEFAULT_COIN_CONFIG.reward },
 ): CoinConsoleState {
   const effectivePhase: MinigamePhase =
     status === 'cancelled' || status === 'error' ? 'idle' : status;
-  const overlay = sanitizeCoinPayload({ ...rawOverlay, phase: effectivePhase });
+  const revealed = effectivePhase === 'reveal' || effectivePhase === 'finished';
+  const isTie = revealed && Boolean(meta.isTie);
+  const safeReward: CoinRewardSpec = {
+    kind: meta.reward.kind,
+    amount: Math.max(1, Math.floor(meta.reward.amount)),
+  };
+
+  // Ties pay nobody and have no winning side.
+  const sanitized = sanitizeCoinPayload({
+    ...rawOverlay,
+    phase: effectivePhase,
+    entryFeeQc: 0,
+    potQc: 0,
+    ueePoolQc: 0,
+    vanduulPoolQc: 0,
+    winningSide: isTie ? null : rawOverlay.winningSide,
+    winners: isTie ? [] : rawOverlay.winners,
+  });
+
+  const winnerPayouts: CoinWinnerPayout[] =
+    revealed && !isTie && sanitized.winningSide
+      ? sanitized.winners.map((w) => ({
+          displayName: w.displayName,
+          payout: safeReward,
+        }))
+      : [];
+
   return {
     status,
     previewMode: true,
-    split: computeCoinPotSplit(overlay.ueePoolQc, overlay.vanduulPoolQc),
-    errorKey,
-    overlay,
+    reward: safeReward,
+    voteSplit: computeCoinPotSplit(sanitized.ueeCount, sanitized.vanduulCount),
+    isTie,
+    winnerPayouts,
+    errorKey: meta.errorKey ?? null,
+    overlay: sanitized,
   };
 }
 
 export function createCoinPreviewScenario(
   scenario: CoinScenarioId,
-  config: CoinConfig = { entryFeeQc: 150, roundDurationSec: 30 },
+  config: CoinConfig = DEFAULT_COIN_CONFIG,
 ): CoinConsoleState {
   const ueeCount = 9;
   const vanduulCount = 7;
-  const ueePoolQc = ueeCount * config.entryFeeQc;
-  const vanduulPoolQc = vanduulCount * config.entryFeeQc;
-  const potQc = ueePoolQc + vanduulPoolQc;
+  const payoutQc = config.reward.kind === 'qc' ? config.reward.amount : 0;
+
+  const zeroPools = { entryFeeQc: 0, potQc: 0, ueePoolQc: 0, vanduulPoolQc: 0 };
 
   switch (scenario) {
     case 'idle':
-      return buildCoinConsoleState('idle', {
-        phase: 'idle',
-        entryFeeQc: config.entryFeeQc,
-        potQc: 0,
-        ueeCount: 0,
-        vanduulCount: 0,
-        ueePoolQc: 0,
-        vanduulPoolQc: 0,
-        remainingMs: 0,
-      });
+      return buildCoinConsoleState(
+        'idle',
+        {
+          phase: 'idle',
+          ...zeroPools,
+          ueeCount: 0,
+          vanduulCount: 0,
+          remainingMs: 0,
+        },
+        { reward: config.reward },
+      );
     case 'lobby':
-      return buildCoinConsoleState('lobby', {
-        phase: 'lobby',
-        entryFeeQc: config.entryFeeQc,
-        potQc,
-        ueeCount,
-        vanduulCount,
-        ueePoolQc,
-        vanduulPoolQc,
-        remainingMs: config.roundDurationSec * 1000,
-      });
+      return buildCoinConsoleState(
+        'lobby',
+        {
+          phase: 'lobby',
+          ...zeroPools,
+          ueeCount,
+          vanduulCount,
+          remainingMs: config.roundDurationSec * 1000,
+        },
+        { reward: config.reward },
+      );
     case 'running':
-      return buildCoinConsoleState('running', {
-        phase: 'running',
-        entryFeeQc: config.entryFeeQc,
-        potQc,
-        ueeCount,
-        vanduulCount,
-        ueePoolQc,
-        vanduulPoolQc,
-        remainingMs: 6000,
-      });
+      return buildCoinConsoleState(
+        'running',
+        {
+          phase: 'running',
+          ...zeroPools,
+          ueeCount,
+          vanduulCount,
+          remainingMs: 6000,
+        },
+        { reward: config.reward },
+      );
     case 'safety_delay':
-      return buildCoinConsoleState('safety_delay', {
-        phase: 'safety_delay',
-        entryFeeQc: config.entryFeeQc,
-        potQc,
-        ueeCount,
-        vanduulCount,
-        ueePoolQc,
-        vanduulPoolQc,
-        remainingMs: 2500,
-      });
-    case 'reveal': {
-      const share = ueeCount > 0 ? Math.floor(potQc / ueeCount) : 0;
-      return buildCoinConsoleState('reveal', {
-        phase: 'reveal',
-        entryFeeQc: config.entryFeeQc,
-        potQc,
-        ueeCount,
-        vanduulCount,
-        ueePoolQc,
-        vanduulPoolQc,
-        remainingMs: 0,
-        winningSide: 'uee',
-        winners: [
-          { displayName: 'Valkiria_01', payoutQc: share },
-          { displayName: 'Orion_K', payoutQc: share },
-          { displayName: 'Cometa_Ace', payoutQc: share },
-        ],
-      });
-    }
+      return buildCoinConsoleState(
+        'safety_delay',
+        {
+          phase: 'safety_delay',
+          ...zeroPools,
+          ueeCount,
+          vanduulCount,
+          remainingMs: 2500,
+        },
+        { reward: config.reward },
+      );
+    case 'reveal':
+      return buildCoinConsoleState(
+        'reveal',
+        {
+          phase: 'reveal',
+          ...zeroPools,
+          ueeCount,
+          vanduulCount,
+          remainingMs: 0,
+          winningSide: 'uee',
+          // Every winner receives the full configured reward, never a pot share.
+          winners: [
+            { displayName: 'Valkiria_01', payoutQc },
+            { displayName: 'Orion_K', payoutQc },
+            { displayName: 'Cometa_Ace', payoutQc },
+          ],
+        },
+        { reward: config.reward, isTie: false },
+      );
+    case 'tie':
+      return buildCoinConsoleState(
+        'reveal',
+        {
+          phase: 'reveal',
+          ...zeroPools,
+          ueeCount: 8,
+          vanduulCount: 8,
+          remainingMs: 0,
+          winningSide: null,
+          winners: [],
+        },
+        { reward: config.reward, isTie: true },
+      );
     case 'cancelled':
-      return buildCoinConsoleState('cancelled', {
-        phase: 'idle',
-        entryFeeQc: config.entryFeeQc,
-        potQc: 0,
-        ueeCount: 0,
-        vanduulCount: 0,
-        ueePoolQc: 0,
-        vanduulPoolQc: 0,
-        remainingMs: 0,
-      });
+      return buildCoinConsoleState(
+        'cancelled',
+        {
+          phase: 'idle',
+          ...zeroPools,
+          ueeCount: 0,
+          vanduulCount: 0,
+          remainingMs: 0,
+        },
+        { reward: config.reward },
+      );
     case 'error':
       return buildCoinConsoleState(
         'error',
         {
           phase: 'idle',
-          entryFeeQc: config.entryFeeQc,
-          potQc: 0,
+          ...zeroPools,
           ueeCount: 0,
           vanduulCount: 0,
-          ueePoolQc: 0,
-          vanduulPoolQc: 0,
           remainingMs: 0,
         },
-        'arcade.errors.engineNotConnected',
+        { reward: config.reward, errorKey: 'arcade.errors.engineNotConnected' },
       );
   }
 }
@@ -413,7 +525,7 @@ export function createQuizPreviewScenario(
 }
 
 /* ========================================================================== */
-/* 3. QUANTUM RACE (2.5D Pixel-Art Fleet · 3 !turbo per pilot)                */
+/* 3. QUANTUM RACE (2.5D Pixel-Art Fleet · 3 !turbo · QC / Tickets / La Caja) */
 /* ========================================================================== */
 
 export type RaceScenarioId =
@@ -421,49 +533,136 @@ export type RaceScenarioId =
 
 export const RACE_CONFIG_BOUNDS = {
   entryFeeQc: { min: 0, max: 100_000 },
-  prizeQc: { min: 0, max: 10_000_000 },
+  prizeQc: { min: 1, max: 10_000_000 },
+  prizeTickets: { min: 1, max: 1_000 },
+  cajaLabelMaxLen: 60,
 } as const;
 
 export interface RaceConfig {
   entryFeeQc: number;
-  prizeQc: number;
+  prizeKind: RacePrizeKind;
+  prizeAmount: number;
+  cajaLabel: string;
 }
+
+export const DEFAULT_RACE_CONFIG: RaceConfig = {
+  entryFeeQc: 100,
+  prizeKind: 'qc',
+  prizeAmount: 3000,
+  cajaLabel: 'La Caja · Regalo del Streamer',
+};
 
 export interface RaceConfigDraft {
   entryFeeQc: string;
-  prizeQc: string;
+  prizeKind: RacePrizeKind;
+  prizeAmount: string;
+  cajaLabel: string;
 }
 
 export type RaceConfigValidation =
   | { ok: true; config: RaceConfig }
   | {
       ok: false;
-      field: keyof RaceConfig;
-      reason: 'notInteger' | 'outOfRange';
-      min: number;
-      max: number;
+      field: 'entryFeeQc' | 'prizeAmount' | 'cajaLabel';
+      reason: 'notInteger' | 'outOfRange' | 'required' | 'tooLong';
+      min?: number;
+      max?: number;
     };
 
 export function validateRaceConfig(draft: RaceConfigDraft): RaceConfigValidation {
-  for (const field of ['entryFeeQc', 'prizeQc'] as const) {
-    const { min, max } = RACE_CONFIG_BOUNDS[field];
-    const num = parseIntField(draft[field]);
-    if (num === null) return { ok: false, field, reason: 'notInteger', min, max };
-    if (num < min || num > max) return { ok: false, field, reason: 'outOfRange', min, max };
+  const entryNum = parseIntField(draft.entryFeeQc);
+  if (entryNum === null) {
+    return {
+      ok: false,
+      field: 'entryFeeQc',
+      reason: 'notInteger',
+      ...RACE_CONFIG_BOUNDS.entryFeeQc,
+    };
   }
+  if (
+    entryNum < RACE_CONFIG_BOUNDS.entryFeeQc.min ||
+    entryNum > RACE_CONFIG_BOUNDS.entryFeeQc.max
+  ) {
+    return {
+      ok: false,
+      field: 'entryFeeQc',
+      reason: 'outOfRange',
+      ...RACE_CONFIG_BOUNDS.entryFeeQc,
+    };
+  }
+
+  if (draft.prizeKind === 'caja') {
+    const label = draft.cajaLabel.trim();
+    if (!label) {
+      return { ok: false, field: 'cajaLabel', reason: 'required' };
+    }
+    if (label.length > RACE_CONFIG_BOUNDS.cajaLabelMaxLen) {
+      return {
+        ok: false,
+        field: 'cajaLabel',
+        reason: 'tooLong',
+        max: RACE_CONFIG_BOUNDS.cajaLabelMaxLen,
+      };
+    }
+    return {
+      ok: true,
+      config: {
+        entryFeeQc: entryNum,
+        prizeKind: 'caja',
+        prizeAmount: 0,
+        cajaLabel: label,
+      },
+    };
+  }
+
+  const prizeBounds =
+    draft.prizeKind === 'tickets' ? RACE_CONFIG_BOUNDS.prizeTickets : RACE_CONFIG_BOUNDS.prizeQc;
+  const prizeNum = parseIntField(draft.prizeAmount);
+  if (prizeNum === null) {
+    return { ok: false, field: 'prizeAmount', reason: 'notInteger', ...prizeBounds };
+  }
+  if (prizeNum < prizeBounds.min || prizeNum > prizeBounds.max) {
+    return { ok: false, field: 'prizeAmount', reason: 'outOfRange', ...prizeBounds };
+  }
+
   return {
     ok: true,
     config: {
-      entryFeeQc: Number(draft.entryFeeQc.trim()),
-      prizeQc: Number(draft.prizeQc.trim()),
+      entryFeeQc: entryNum,
+      prizeKind: draft.prizeKind,
+      prizeAmount: prizeNum,
+      cajaLabel: draft.cajaLabel.trim() || DEFAULT_RACE_CONFIG.cajaLabel,
     },
   };
+}
+
+/** Computes the 55% / 30% / 15% integer split preserving total sum cleanly for QC & Tickets. */
+export function computeRacePodiumSplit(total: number): readonly [number, number, number] {
+  const safe = Math.max(0, Math.floor(total));
+  if (safe === 0) return [0, 0, 0];
+  if (safe === 1) return [1, 0, 0];
+  if (safe === 2) return [1, 1, 0];
+  const first = Math.round(safe * 0.55);
+  const second = Math.round(safe * 0.3);
+  const third = Math.max(0, safe - first - second);
+  return [first, second, third];
+}
+
+export interface RacePodiumRewardRow {
+  rank: 1 | 2 | 3;
+  pilotId: string;
+  displayName: string;
+  rewardLabel: string;
 }
 
 export interface RaceConsoleState {
   status: RaceConsoleStatus;
   previewMode: true;
-  prizeQc: number;
+  prizeKind: RacePrizeKind;
+  prizeAmount: number;
+  cajaLabel: string;
+  /** Exposed only when `overlay.phase === 'finished'`. */
+  podiumRewards: readonly RacePodiumRewardRow[];
   errorKey: string | null;
   overlay: SanitizedRacePayload;
   standings: readonly SanitizedRacePilot[];
@@ -472,15 +671,51 @@ export interface RaceConsoleState {
 export function buildRaceConsoleState(
   status: RaceConsoleStatus,
   rawOverlay: RaceOverlayPayload,
-  prizeQc: number,
+  prizeMeta: {
+    prizeKind: RacePrizeKind;
+    prizeAmount: number;
+    cajaLabel?: string;
+    locale?: 'es' | 'en';
+  },
   errorKey: string | null = null,
 ): RaceConsoleState {
   const effectivePhase: RacePhase = status === 'cancelled' || status === 'error' ? 'idle' : status;
   const overlay = sanitizeRacePayload({ ...rawOverlay, phase: effectivePhase });
+  const safeAmount = Math.max(0, Math.floor(prizeMeta.prizeAmount));
+  const cajaLabel = (prizeMeta.cajaLabel ?? DEFAULT_RACE_CONFIG.cajaLabel).trim();
+  const locale = prizeMeta.locale ?? 'es';
+  const split = computeRacePodiumSplit(safeAmount);
+  const numFmt = new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'es-ES');
+
+  const podiumRewards: RacePodiumRewardRow[] =
+    overlay.phase === 'finished'
+      ? overlay.podium.map((entry) => {
+          const share = split[entry.rank - 1] ?? 0;
+          let rewardLabel: string;
+          if (prizeMeta.prizeKind === 'caja') {
+            rewardLabel = entry.rank === 1 ? cajaLabel : '';
+          } else if (prizeMeta.prizeKind === 'tickets') {
+            rewardLabel =
+              share > 0 ? `+${numFmt.format(share)} ${share === 1 ? 'Ticket' : 'Tickets'}` : '';
+          } else {
+            rewardLabel = share > 0 ? `+${numFmt.format(share)} QC` : '';
+          }
+          return {
+            rank: entry.rank,
+            pilotId: entry.pilotId,
+            displayName: entry.displayName,
+            rewardLabel,
+          };
+        })
+      : [];
+
   return {
     status,
     previewMode: true,
-    prizeQc: Math.max(0, Math.floor(prizeQc)),
+    prizeKind: prizeMeta.prizeKind,
+    prizeAmount: safeAmount,
+    cajaLabel,
+    podiumRewards,
     errorKey,
     overlay,
     standings: rankRacePilots(overlay.pilots),
@@ -489,9 +724,17 @@ export function buildRaceConsoleState(
 
 export function createRacePreviewScenario(
   scenario: RaceScenarioId,
-  config: RaceConfig = { entryFeeQc: 100, prizeQc: 3000 },
+  config: RaceConfig = DEFAULT_RACE_CONFIG,
+  locale: 'es' | 'en' = 'es',
 ): RaceConsoleState {
-  const prizeLabel = `${config.prizeQc.toLocaleString('es-ES')} QC`;
+  const numFmt = new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'es-ES');
+  const prizeLabel =
+    config.prizeKind === 'caja'
+      ? config.cajaLabel
+      : config.prizeKind === 'tickets'
+        ? `${numFmt.format(config.prizeAmount)} ${config.prizeAmount === 1 ? 'Ticket' : 'Tickets'}`
+        : `${numFmt.format(config.prizeAmount)} QC`;
+
   const lobbyPilots = [
     {
       id: 'p1',
@@ -582,29 +825,38 @@ export function createRacePreviewScenario(
     { ...runningPilots[2]!, progress: 1, turboActive: false, finishedRank: 3 },
     { ...runningPilots[3]!, progress: 0.94, turboActive: false, finishedRank: 4 },
   ];
+  const qcSplit =
+    config.prizeKind === 'qc' ? computeRacePodiumSplit(config.prizeAmount) : ([0, 0, 0] as const);
   const podium = [
     {
       rank: 1 as const,
       pilotId: 'p1',
       displayName: 'Cometa_Ace',
       shipId: 'comet',
-      prizeQc: Math.round(config.prizeQc * 0.55),
+      prizeQc: qcSplit[0],
     },
     {
       rank: 2 as const,
       pilotId: 'p2',
       displayName: 'Espectro_7',
       shipId: 'specter',
-      prizeQc: Math.round(config.prizeQc * 0.3),
+      prizeQc: qcSplit[1],
     },
     {
       rank: 3 as const,
       pilotId: 'p3',
       displayName: 'Valkiria_01',
       shipId: 'falcon',
-      prizeQc: Math.round(config.prizeQc * 0.15),
+      prizeQc: qcSplit[2],
     },
   ];
+
+  const meta = {
+    prizeKind: config.prizeKind,
+    prizeAmount: config.prizeAmount,
+    cajaLabel: config.cajaLabel,
+    locale,
+  };
 
   switch (scenario) {
     case 'idle':
@@ -618,7 +870,7 @@ export function createRacePreviewScenario(
           prizeLabel,
           pilots: [],
         },
-        config.prizeQc,
+        meta,
       );
     case 'lobby':
       return buildRaceConsoleState(
@@ -631,7 +883,7 @@ export function createRacePreviewScenario(
           prizeLabel,
           pilots: lobbyPilots,
         },
-        config.prizeQc,
+        meta,
       );
     case 'countdown':
       return buildRaceConsoleState(
@@ -645,7 +897,7 @@ export function createRacePreviewScenario(
           prizeLabel,
           pilots: lobbyPilots,
         },
-        config.prizeQc,
+        meta,
       );
     case 'running':
       return buildRaceConsoleState(
@@ -658,7 +910,7 @@ export function createRacePreviewScenario(
           prizeLabel,
           pilots: runningPilots,
         },
-        config.prizeQc,
+        meta,
       );
     case 'safety_delay':
       return buildRaceConsoleState(
@@ -672,7 +924,7 @@ export function createRacePreviewScenario(
           pilots: finishedPilots,
           podium,
         },
-        config.prizeQc,
+        meta,
       );
     case 'finished':
       return buildRaceConsoleState(
@@ -686,7 +938,7 @@ export function createRacePreviewScenario(
           pilots: finishedPilots,
           podium,
         },
-        config.prizeQc,
+        meta,
       );
     case 'cancelled':
       return buildRaceConsoleState(
@@ -699,7 +951,7 @@ export function createRacePreviewScenario(
           prizeLabel,
           pilots: [],
         },
-        config.prizeQc,
+        meta,
       );
     case 'error':
       return buildRaceConsoleState(
@@ -712,7 +964,7 @@ export function createRacePreviewScenario(
           prizeLabel,
           pilots: [],
         },
-        config.prizeQc,
+        meta,
         'arcade.errors.engineNotConnected',
       );
   }
@@ -798,10 +1050,10 @@ export function createGiveawayPreviewScenario(scenario: GiveawayScenarioId): Giv
     { displayName: 'Espectro_7', weight: 4, isFollower: true },
   ];
   const publicEntries: readonly GiveawayEntrySummary[] = [
-    { displayName: 'Valkiria_01', weight: 1, isFollower: true },
-    { displayName: 'Visitante_42', weight: 1, isFollower: false },
-    { displayName: 'Orion_K', weight: 1, isFollower: true },
-    { displayName: 'Piloto_Nuevo', weight: 1, isFollower: false },
+    { displayName: 'Guest_Pilot', weight: 1, isFollower: false },
+    { displayName: 'Vega_Prime', weight: 1, isFollower: true },
+    { displayName: 'Kestrel_9', weight: 1, isFollower: true },
+    { displayName: 'Newcomer_42', weight: 1, isFollower: false },
   ];
 
   switch (scenario) {
@@ -819,8 +1071,8 @@ export function createGiveawayPreviewScenario(scenario: GiveawayScenarioId): Giv
       return buildGiveawayConsoleState({
         status: 'open',
         kind: 'monthly',
-        prizeTitle: 'Anvil Carrack LTI · Sorteo Mensual',
-        participantCount: 19,
+        prizeTitle: 'RSI Zeus Mk II CL · Sorteo Mensual',
+        participantCount: 18,
         totalWeight: 64,
         ticketsSpent: 64,
         entries: monthlyEntries,
@@ -829,9 +1081,9 @@ export function createGiveawayPreviewScenario(scenario: GiveawayScenarioId): Giv
       return buildGiveawayConsoleState({
         status: 'open',
         kind: 'public',
-        prizeTitle: 'Starter Pack Mustang Alpha · Sorteo Público',
-        participantCount: 34,
-        totalWeight: 34,
+        prizeTitle: 'La Caja · Sorteo Público Libre',
+        participantCount: 31,
+        totalWeight: 31,
         ticketsSpent: 0,
         entries: publicEntries,
       });
@@ -839,8 +1091,8 @@ export function createGiveawayPreviewScenario(scenario: GiveawayScenarioId): Giv
       return buildGiveawayConsoleState({
         status: 'locked',
         kind: 'monthly',
-        prizeTitle: 'Anvil Carrack LTI · Sorteo Mensual',
-        participantCount: 19,
+        prizeTitle: 'RSI Zeus Mk II CL · Sorteo Mensual',
+        participantCount: 18,
         totalWeight: 64,
         ticketsSpent: 64,
         entries: monthlyEntries,
@@ -849,8 +1101,8 @@ export function createGiveawayPreviewScenario(scenario: GiveawayScenarioId): Giv
       return buildGiveawayConsoleState({
         status: 'revealed',
         kind: 'monthly',
-        prizeTitle: 'Anvil Carrack LTI · Sorteo Mensual',
-        participantCount: 19,
+        prizeTitle: 'RSI Zeus Mk II CL · Sorteo Mensual',
+        participantCount: 18,
         totalWeight: 64,
         ticketsSpent: 64,
         entries: monthlyEntries,
@@ -861,7 +1113,7 @@ export function createGiveawayPreviewScenario(scenario: GiveawayScenarioId): Giv
       return buildGiveawayConsoleState({
         status: 'cancelled',
         kind: 'monthly',
-        prizeTitle: 'Anvil Carrack LTI · Sorteo Mensual',
+        prizeTitle: 'RSI Zeus Mk II CL · Sorteo Mensual',
         participantCount: 0,
         totalWeight: 0,
         ticketsSpent: 0,

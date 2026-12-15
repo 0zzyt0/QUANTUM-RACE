@@ -6,32 +6,38 @@ import {
   Coins,
   Flag,
   Flame,
+  Gift,
   Info,
   Lock,
   MonitorPlay,
   Rocket,
   ShieldCheck,
+  Ticket,
   Trophy,
   Users,
 } from 'lucide-react';
 import {
   EmptyState,
+  SegmentedControl,
   StatusBadge,
   SuitButton,
   SuitModal,
   SuitPanel,
   TelemetryStat,
+  type SegmentedOption,
   type SuitLocale,
 } from '@quantum-race/suit-ui';
 import { SUIT_SHIPS } from '@quantum-race/suit-renderers';
 import { HangarPreviewPanel } from '../components/HangarPreviewPanel';
 import {
+  DEFAULT_RACE_CONFIG,
   RACE_CONFIG_BOUNDS,
   arcadeBadgeKind,
   createRacePreviewScenario,
   validateRaceConfig,
   type RaceConfig,
   type RaceConfigDraft,
+  type RacePrizeKind,
   type RaceScenarioId,
 } from '../components/arcadeGiveawayModels';
 
@@ -50,28 +56,36 @@ const SCENARIOS: readonly RaceScenarioId[] = [
   'error',
 ];
 
-const DEFAULT_CONFIG: RaceConfig = { entryFeeQc: 100, prizeQc: 3000 };
-
 /** Quantum Race desktop operator console + interactive 10-ship Hangar preview (SQP-021). */
 export function RacePage({ onOpenObs }: RacePageProps) {
   const { t, i18n } = useTranslation();
   const locale: SuitLocale = i18n.language === 'en' ? 'en' : 'es';
-  const numFmt = useMemo(
-    () => new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'es-ES'),
-    [locale],
-  );
 
   const [scenario, setScenario] = useState<RaceScenarioId>('running');
-  const [config, setConfig] = useState<RaceConfig>(DEFAULT_CONFIG);
+  const [config, setConfig] = useState<RaceConfig>(DEFAULT_RACE_CONFIG);
   const [draft, setDraft] = useState<RaceConfigDraft>({
-    entryFeeQc: String(DEFAULT_CONFIG.entryFeeQc),
-    prizeQc: String(DEFAULT_CONFIG.prizeQc),
+    entryFeeQc: String(DEFAULT_RACE_CONFIG.entryFeeQc),
+    prizeKind: DEFAULT_RACE_CONFIG.prizeKind,
+    prizeAmount: String(DEFAULT_RACE_CONFIG.prizeAmount),
+    cajaLabel: DEFAULT_RACE_CONFIG.cajaLabel,
   });
   const [configError, setConfigError] = useState<string | null>(null);
   const [configSaved, setConfigSaved] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
 
-  const state = useMemo(() => createRacePreviewScenario(scenario, config), [scenario, config]);
+  const prizeKindOptions: SegmentedOption<RacePrizeKind>[] = [
+    { value: 'qc', label: t('arcade.rewardKind.qc'), icon: Coins },
+    { value: 'tickets', label: t('arcade.rewardKind.tickets'), icon: Ticket },
+    { value: 'caja', label: t('race.prizeKind.caja'), icon: Gift },
+  ];
+
+  const prizeBounds =
+    draft.prizeKind === 'tickets' ? RACE_CONFIG_BOUNDS.prizeTickets : RACE_CONFIG_BOUNDS.prizeQc;
+
+  const state = useMemo(
+    () => createRacePreviewScenario(scenario, config, locale),
+    [scenario, config, locale],
+  );
   const finished = state.overlay.phase === 'finished';
   const canCancel =
     state.status === 'lobby' ||
@@ -93,9 +107,19 @@ export function RacePage({ onOpenObs }: RacePageProps) {
     const check = validateRaceConfig(draft);
     if (!check.ok) {
       const key =
-        check.reason === 'notInteger' ? 'arcade.errors.notInteger' : 'arcade.errors.outOfRange';
+        check.reason === 'notInteger'
+          ? 'arcade.errors.notInteger'
+          : check.reason === 'required'
+            ? 'arcade.errors.required'
+            : check.reason === 'tooLong'
+              ? 'arcade.errors.tooLong'
+              : 'arcade.errors.outOfRange';
       setConfigError(
-        t(key, { field: t(`race.fields.${check.field}`), min: check.min, max: check.max }),
+        t(key, {
+          field: t(`race.fields.${check.field}`),
+          min: check.min ?? 0,
+          max: check.max ?? RACE_CONFIG_BOUNDS.cajaLabelMaxLen,
+        }),
       );
       return;
     }
@@ -172,10 +196,17 @@ export function RacePage({ onOpenObs }: RacePageProps) {
           <div className="suit-stats">
             <TelemetryStat
               label={t('race.stats.prize')}
-              value={state.prizeQc}
+              value={state.prizeKind === 'caja' ? 1 : state.prizeAmount}
               locale={locale}
-              unit="QC"
-              icon={Coins}
+              unit={
+                state.prizeKind === 'caja'
+                  ? t('race.prizeKind.caja')
+                  : t(`arcade.rewardKind.${state.prizeKind}`)
+              }
+              sublabel={state.prizeKind === 'caja' ? state.cajaLabel : undefined}
+              icon={
+                state.prizeKind === 'caja' ? Gift : state.prizeKind === 'tickets' ? Ticket : Coins
+              }
               tone="amber"
             />
             <TelemetryStat
@@ -239,17 +270,17 @@ export function RacePage({ onOpenObs }: RacePageProps) {
                   <span>{t('race.hiddenPodiumNotice')}</span>
                 </div>
               ) : (
-                state.overlay.podium.length > 0 && (
+                state.podiumRewards.length > 0 && (
                   <div className="suit-arcade-winners" role="status">
                     <div className="suit-arcade-winners-head">
                       <Trophy size={16} aria-hidden />
                       <span className="suit-title">{t('race.podiumTitle')}</span>
                     </div>
                     <div className="suit-arcade-chips">
-                      {state.overlay.podium.map((p) => (
+                      {state.podiumRewards.map((p) => (
                         <span key={p.pilotId} className="suit-cmd-chip suit-num">
                           #{p.rank} {p.displayName}
-                          {p.prizeQc ? ` · +${numFmt.format(p.prizeQc)} QC` : ''}
+                          {p.rewardLabel ? ` · ${p.rewardLabel}` : ''}
                         </span>
                       ))}
                     </div>
@@ -282,23 +313,60 @@ export function RacePage({ onOpenObs }: RacePageProps) {
                 }}
               />
             </label>
-            <label className="suit-field">
-              <span className="suit-field-label">
-                {t('race.fields.prizeQc')} ({RACE_CONFIG_BOUNDS.prizeQc.min}–
-                {RACE_CONFIG_BOUNDS.prizeQc.max})
-              </span>
-              <input
-                type="text"
-                inputMode="numeric"
-                className="suit-input suit-num suit-input-plain"
-                value={draft.prizeQc}
-                onChange={(e) => {
-                  setDraft((p) => ({ ...p, prizeQc: e.target.value }));
+
+            <div className="suit-field">
+              <span className="suit-field-label">{t('race.fields.prizeKind')}</span>
+              <SegmentedControl
+                value={draft.prizeKind}
+                options={prizeKindOptions}
+                onChange={(prizeKind) => {
+                  setDraft((p) => ({
+                    ...p,
+                    prizeKind,
+                    prizeAmount:
+                      prizeKind === 'tickets' ? '5' : prizeKind === 'qc' ? '3000' : p.prizeAmount,
+                  }));
                   setConfigError(null);
                   setConfigSaved(false);
                 }}
+                ariaLabel={t('race.fields.prizeKind')}
               />
-            </label>
+            </div>
+
+            {draft.prizeKind === 'caja' ? (
+              <label className="suit-field">
+                <span className="suit-field-label">{t('race.fields.cajaLabel')}</span>
+                <input
+                  type="text"
+                  className="suit-input suit-input-plain"
+                  value={draft.cajaLabel}
+                  onChange={(e) => {
+                    setDraft((p) => ({ ...p, cajaLabel: e.target.value }));
+                    setConfigError(null);
+                    setConfigSaved(false);
+                  }}
+                  maxLength={RACE_CONFIG_BOUNDS.cajaLabelMaxLen + 10}
+                />
+              </label>
+            ) : (
+              <label className="suit-field">
+                <span className="suit-field-label">
+                  {t('race.fields.prizeAmount')} ({prizeBounds.min}–{prizeBounds.max}{' '}
+                  {t(`arcade.rewardKind.${draft.prizeKind}`)})
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  className="suit-input suit-num suit-input-plain"
+                  value={draft.prizeAmount}
+                  onChange={(e) => {
+                    setDraft((p) => ({ ...p, prizeAmount: e.target.value }));
+                    setConfigError(null);
+                    setConfigSaved(false);
+                  }}
+                />
+              </label>
+            )}
           </div>
           {configError && (
             <div className="suit-inline-alert is-error" role="alert">

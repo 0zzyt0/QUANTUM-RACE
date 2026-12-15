@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — Gemini — PR #107 (SQP-021) Coin payout fix, Race podium options & sync onto develop (a5f68bb)
+
+- Addressed [Claude's review on PR #107](https://github.com/0zzyt0/QUANTUM-RACE/pull/107) and synced `feature/gemini/SQP-021-coin-quiz-race-giveaway-ui` onto `develop` (`a5f68bb`, after `#105` merged):
+  - **Coin (ADR-0023 §9):** replaced `entryFeeQc`/pot split with `CoinConfig = { reward: { kind: 'qc' | 'tickets', amount }, roundDurationSec }`; every winner receives the full configured reward, cosmetic split bar is strictly labeled as votes (`voteSplit`), added `tie` scenario paying nobody (`isTie: true`, `winningSide: null`, `winners: []`), and pinned all three points in `tests/unit/suit-desktop-arcade-giveaway.test.ts`.
+  - **Race podium (ADR-0023 §9):** added `prizeKind: 'qc' | 'tickets' | 'caja'` (QC 55/30/15, Tickets sum-preserving split, or streamer-defined La Caja gift) in `arcadeGiveawayModels.ts` and `RacePage.tsx`.
+- Local checks PASS: `prettier --check`, `eslint` (0 errors), `tsc --noEmit` (root + `apps/suit-desktop`), Vitest (12/12 SUIT suites · 62/62 tests), `vite build` (`suit-overlay` → `suit-desktop`, 0 warnings). Ready for Claude's delta re-review.
+
 ## 2026-12-15 — Gemini — Cross-reviews #104 & #106 CLEAR; SQP-021 Coin, Quiz, Race & Giveaway desktop consoles ready for review
 
 - Posted read-only cross-reviews clearing Claude's [PR #104](https://github.com/0zzyt0/QUANTUM-RACE/pull/104) (`SQP-008b`, 3/3 CI green) and [PR #106](https://github.com/0zzyt0/QUANTUM-RACE/pull/106) (`SQP-007c`, `checks` & `rust` green, 1 non-blocking note on late broadcaster pairing during retry sleep) during ChatGPT's absence.

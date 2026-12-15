@@ -504,6 +504,10 @@
   },
   "arcade": {
     "previewBadge": "MODO ENSAYO",
+    "rewardKind": {
+      "qc": "QC",
+      "tickets": "Tickets"
+    },
     "previewNotice": "Consola en modo ensayo determinista (sin pagos reales, sorteos ni escritura en SQLite). Se conectará al backend Rust cuando su IPC esté listo.",
     "scenarios": "Escenarios de ensayo",
     "cancelSession": "Cancelar",
@@ -526,6 +530,8 @@
     "errors": {
       "notInteger": "«{{field}}» debe ser un número entero.",
       "outOfRange": "«{{field}}» debe estar entre {{min}} y {{max}}.",
+      "required": "«{{field}}» es obligatorio.",
+      "tooLong": "«{{field}}» supera el máximo de {{max}} caracteres.",
       "engineNotConnected": "El motor Rust suit-games todavía no está conectado. Usa los escenarios de ensayo para comprobar la interfaz.",
       "giveawayEngineNotConnected": "El motor Rust suit-giveaway todavía no está conectado. Usa los escenarios de ensayo para revisar sorteos mensuales y públicos."
     }
@@ -533,22 +539,25 @@
   "coin": {
     "consoleTitle": "Cara o Cruz · Moneda UEE / Vanduul",
     "emptyTitle": "Sin lanzamiento activo",
-    "emptyDesc": "Selecciona un escenario para revisar el reparto del bote entre UEE (!cara) y Vanduul (!cruz), bloqueo de seguridad y revelación.",
+    "emptyDesc": "Selecciona un escenario para revisar los votos de UEE (!cara) frente a Vanduul (!cruz), bloqueo de seguridad, revelación y empate.",
     "stats": {
-      "pot": "Bote total",
-      "uee": "Apuestas UEE",
-      "vanduul": "Apuestas Vanduul"
+      "rewardPerWinner": "Premio por ganador",
+      "ueeVotes": "Votos UEE (!cara)",
+      "vanduulVotes": "Votos Vanduul (!cruz)"
     },
+    "votesCount": "{{count}} votos",
     "hiddenSideNotice": "Cara ganadora oculta en escritorio y OBS hasta que el backend Rust confirme la fase de revelación.",
-    "winningSide": "Resultado oficial: {{side}}",
+    "tieNotice": "Empate en la ronda: nadie recibe premio (ADR-0023 §9).",
+    "winningSide": "Resultado oficial: {{side}} · Premio íntegro a cada ganador",
     "configTitle": "Parámetros (ensayo)",
-    "configHint": "Ajusta la apuesta por entrada y la duración de la ventana de votación.",
+    "configHint": "Sin cuota de entrada ni bote: elige el premio íntegro por ganador (QC o Tickets) y la duración de votación.",
     "fields": {
-      "entryFeeQc": "Apuesta por entrada (QC)",
+      "rewardKind": "Tipo de premio",
+      "rewardAmount": "Premio íntegro por ganador",
       "roundDurationSec": "Duración de votación"
     },
     "rulesTitle": "Comandos y enlace OBS",
-    "rulesDesc": "Los espectadores apuestan con !cara o !cruz. El ganador se decide exclusivamente en Rust.",
+    "rulesDesc": "Cada votante del lado ganador (!cara o !cruz) recibe el premio íntegro configurado (QC o Tickets). Un empate o una ronda vacía no paga a nadie.",
     "cancelModalDesc": "Cancelarás la partida actual de Cara o Cruz en modo ensayo.",
     "scenarios": {
       "idle": "Inactivo",
@@ -556,6 +565,7 @@
       "running": "Lanzando",
       "safety_delay": "Bloqueo",
       "reveal": "Revelar",
+      "tie": "Empate (0 pagos)",
       "cancelled": "Cancelada",
       "error": "Error"
     }
@@ -606,14 +616,19 @@
     "turbosLeft": "{{count}} !turbo",
     "hiddenPodiumNotice": "El podio oficial solo aparece cuando el backend confirma el estado Finalizado.",
     "podiumTitle": "Podio oficial Quantum Race",
+    "prizeKind": {
+      "caja": "La Caja"
+    },
     "configTitle": "Parámetros (ensayo)",
-    "configHint": "Ajusta la inscripción y el bote de premios para previsualizar el reparto del podio.",
+    "configHint": "Ajusta la inscripción y el premio del podio (QC 55/30/15, Tickets o La Caja del streamer).",
     "fields": {
       "entryFeeQc": "Inscripción (QC)",
-      "prizeQc": "Bote de premios (QC)"
+      "prizeKind": "Tipo de premio",
+      "prizeAmount": "Premio total",
+      "cajaLabel": "Regalo de La Caja"
     },
     "rulesTitle": "Comandos y enlace OBS",
-    "rulesDesc": "Hasta 10 modelos originales (incluyendo Cometa y Espectro) y 3 cargas de !turbo por piloto.",
+    "rulesDesc": "Hasta 10 modelos originales (incluyendo Cometa y Espectro), 3 !turbo por piloto y podio en QC (55/30/15), Tickets o La Caja.",
     "cancelModalDesc": "Cancelarás la carrera actual en modo ensayo.",
     "scenarios": {
       "idle": "Inactivo",
