@@ -120,8 +120,18 @@ impl Router {
         self.live = live;
     }
 
+    /// The live window now. A receiver keeps the last value after every
+    /// sender is gone, so a lost source reads as closed.
+    fn live_now(&self) -> LiveWindow {
+        if self.live.has_changed().is_err() {
+            LiveWindow::Closed
+        } else {
+            *self.live.borrow()
+        }
+    }
+
     fn live_generation(&self) -> Option<u64> {
-        self.live.borrow().generation()
+        self.live_now().generation()
     }
 
     /// Handles one chat message. `Ok(None)`: not a command, a duplicate, or
@@ -147,7 +157,7 @@ impl Router {
 
         // The observation that covers the Twitch send time; re-checked under
         // the write lock right before commit.
-        let window = self.live.borrow().covering(msg.sent_at);
+        let window = self.live_now().covering(msg.sent_at);
         // Set when a redemption was applied inside `window`.
         let mut spent_in: Option<u64> = None;
 
