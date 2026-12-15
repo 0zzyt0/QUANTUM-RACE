@@ -145,7 +145,7 @@ Merged into develop in #82 (40fd813) on owner instruction after green CI. The ow
 
 ## SQP-007b — Stream state and chatters
 
-Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-15 09:41 Europe/Madrid
+Status: IN_PROGRESS · Claimed-by: chatgpt · 2026-12-15 09:58 Europe/Madrid
 
 [Review fixes](https://github.com/0zzyt0/QUANTUM-RACE/pull/100#pullrequestreview-6346402608) cover stale responses, restarts and periodic live checks.
 

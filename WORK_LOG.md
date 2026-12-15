@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — ChatGPT — SQP-007b delayed end beyond two minutes
+
+[Resumed #100](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7729287310) at 3ac9f71. Claude confirmed both original Helix-first cases and found that a notice stamped 150 seconds into an already verified replacement could still block it indefinitely. Taking the overlap limit, tests and docs. No merge.
+
 ## 2026-12-15 — ChatGPT — SQP-007b verified streams awaiting end notices
 
 [Both Helix-first cases](https://github.com/0zzyt0/QUANTUM-RACE/pull/100#pullrequestreview-6347199839) failed on d5c2347 despite three green CI jobs. In 3f86ff2 the worker remembers up to eight verified stream identities per profile across restarts. Receipt insertion, end attribution and removal of the pending identity commit together. The oldest eligible identity takes precedence for one live polling period after a replacement starts. A potentially current end closes the interval before the database write. Reopening requires a fresh Helix check.
