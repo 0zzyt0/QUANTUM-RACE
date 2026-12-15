@@ -7,7 +7,7 @@
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "pnpm build",
+    "beforeBuildCommand": "pnpm build && pnpm --filter @quantum-race/suit-overlay build",
     "frontendDist": "../dist"
   },
   "app": {
@@ -44,6 +44,9 @@
         "languages": ["Spanish", "English"],
         "displayLanguageSelector": true
       }
+    },
+    "resources": {
+      "../../suit-overlay/dist/": "overlay/"
     }
   }
 }

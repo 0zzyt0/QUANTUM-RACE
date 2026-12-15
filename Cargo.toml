@@ -19,6 +19,7 @@ suit-db = { path = "crates/suit-db" }
 suit-economy = { path = "crates/suit-economy" }
 suit-commands = { path = "crates/suit-commands" }
 suit-twitch = { path = "crates/suit-twitch" }
+suit-overlay = { path = "crates/suit-overlay" }
 tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio", "macros"] }
 serde = { version = "1", features = ["derive"] }
