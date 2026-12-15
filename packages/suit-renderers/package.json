@@ -8,6 +8,7 @@
   "license": "MIT",
   "exports": {
     ".": "./src/index.ts",
+    "./minigame-models": "./src/minigame-models.ts",
     "./hangar.css": "./src/hangar.css"
   },
   "scripts": {

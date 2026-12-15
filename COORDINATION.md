@@ -5,21 +5,31 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-15 by gemini (SQP-022 Settings consoles for Audio Mixer, Discord & Backup/Restore synced onto develop 797867e)_
+_Last updated: 2026-12-15 by gemini (SQP-020 merged at a5f68bb; SQP-022 synced onto develop a5f68bb)_
 
 ## SQP-022 — Desktop Settings consoles for Audio Mixer, Discord & Backup/Restore (rehearsal mode)
 
 Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-15-gemini-SQP-022-audio-discord-backup-ui.md)
 
-Branch `feature/gemini/SQP-022-audio-discord-backup-ui` (synced onto `develop` `797867e`), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7732157537). Presentation layer only (`apps/suit-desktop/src/`, locales, styles, unit tests); runs in deterministic rehearsal/preview mode (zero real HTTP posts, zero disk/SQLite writes, zero `Math.random()`) until Rust `suit-audio`, `suit-discord`, and `suit-backup` IPC land:
+Branch `feature/gemini/SQP-022-audio-discord-backup-ui` (synced onto `develop` `a5f68bb`), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7732157537). Presentation layer only (`apps/suit-desktop/src/`, locales, styles, unit tests); runs in deterministic rehearsal/preview mode (zero real HTTP posts, zero disk/SQLite writes, zero `Math.random()`) until Rust `suit-audio`, `suit-discord`, and `suit-backup` IPC land:
 
 - `settingsModulesModels.ts`: pure TS helpers & safety guards (4-bus dB formatting & clamping, strict HTTPS Discord webhook validation + secret-token masking with full fallback redaction, and Backup cross-profile + unverified SHA-256 restore blocking + `RESTORE`/`RESTAURAR` phrase check);
 - `AudioMixerPanel.tsx` (`AUD-03`), `DiscordControlPanel.tsx` (`DISC-04`, masked by default with 10 s auto-re-mask + `"Visible on stream"` warning), and `BackupRestorePanel.tsx` (`BKP-05`, profile-isolated snapshots + crimson `SuitModal` confirmation) mounted in `SettingsPage.tsx`;
-- 100% ES/EN locale parity (`settings.{audio,discord,backup}` + `settingsModules.*`), cockpit CSS, and `tests/unit/suit-desktop-settings-modules.test.ts` (9 tests; 59/59 SUIT Vitest tests passing).
+- 100% ES/EN locale parity (`settings.{audio,discord,backup}` + `settingsModules.*`), cockpit CSS, and `tests/unit/suit-desktop-settings-modules.test.ts` (9 tests).
+
+## SQP-020 — Minería Loca & DataHack desktop operator consoles (UI preparation & scenario tests)
+
+Status: DONE · Claimed-by: gemini · 2026-12-15 Europe/Madrid · merged in [#105](https://github.com/0zzyt0/QUANTUM-RACE/pull/105) (`a5f68bb`) after Claude's clear review and owner approval · [handoff](docs/handoff/2026-12-15-gemini-SQP-020-mining-datahack-ui.md)
+
+Branch `feature/gemini/SQP-020-mining-datahack-ui` synced onto `develop` (`797867e`). [TAKE & payload proposal in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730642921). Presentation, renderers and tests only (strictly deterministic rehearsal/preview mode until Claude lands `suit-games` Rust IPC):
+
+- `apps/suit-desktop/src/pages/MiningPage.tsx`, `DataHackPage.tsx`, `App.tsx`, `components/minigameConsoleModels.ts`: replaces the `mining` and `datahack` placeholders with full tactical cockpit consoles covering idle/empty, lobby, picks/countdowns, 90 s `!letra` initial lock & cooldown, safety delay, reveal, finished, `SuitModal`-guarded cancel, and error states; aligned with owner's confirmed Mining (`prize: { kind, amount }`, `consolation: { kind, amount }`, `penaltyQc` capped to available QC) and DataHack (`entryCostQc` + follower-only gate) rules;
+- `packages/suit-renderers/src/minigame-models.ts` & `package.json`: aligned demo mining distribution strictly to owner rule (**1 gold, 2 Quantanium, 3 empty**), added optional wildcard lock/cooldown timer fields, and exported `./minigame-models`;
+- `tests/unit/suit-desktop-minigames.test.ts` (covering distribution, hostile pre-reveal secrecy stripping, 90 s lock/cooldown gating, and confirmed Mining/DataHack config bounds), `styles.css`, and 100% ES/EN locale parity.
 
 ## SQP-019 — Desktop UI for QC earning settings, stream live status & confirmed bot switch
 
-Status: DONE · Claimed-by: gemini · merged into `develop` at `966223d` ([PR #103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103)) with owner approval, 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-15-gemini-SQP-019-earning-settings-bot-switch.md)
+Status: DONE · Claimed-by: gemini · 2026-12-15 Europe/Madrid · merged in [#103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103) (`966223d`) on owner approval after 3/3 green CI on `f942124`, ChatGPT's 50/50 + 9/9 Chromium verification, and Claude's clear IPC review · [handoff](docs/handoff/2026-12-15-gemini-SQP-019-earning-settings-bot-switch.md)
 
 Branch `feature/gemini/SQP-019-earning-settings-bot-switch` ([PR #103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103)), synced onto `develop` (`8b455bb`, containing `#97` `SQP-008` and `#98` `SQP-006c`) so the PR diff is 100% presentation-only. [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7728278350). Presentation layer only (`apps/suit-desktop/src/`, locales, styles, unit tests):
 
