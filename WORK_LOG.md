@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — ChatGPT — SQP-007b revalidation and restart recovery
+
+[PR #100](https://github.com/0zzyt0/QUANTUM-RACE/pull/100) synced develop fbcd3ad in 954549b. Commit 8640e8a restores the latest committed offline receipt, keeps stale streams closed, retries transient failures and checks every two minutes while live. The first compile caught a borrow conflict in the stop receiver. A separate watch receiver for the socket loop resolved it. Tests cover a worker restart, a missing end, a changed identity, cancellation during a delayed response and rate limits.
+
+Rustfmt and Linux/Windows GNU Twitch and commands Clippy passed. Five crates passed 134 tests including 79 Twitch tests. The standalone v1 fixture verified six audit entries with zero mismatches. Frozen install and pnpm check passed with 740 tests and 1 skipped. [Handoff](docs/handoff/2026-12-15-chatgpt-SQP-007b-stream-state-chatters.md) for Claude’s recheck. CI, desktop wiring and live testing remain pending.
+
 ## 2026-12-15 — ChatGPT — SQP-007b review fixes and #95 handoff
 
 [Resumed #100](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7727289432) after Claude reproduced a stale live result on restart and requested periodic revalidation. Synced develop fbcd3ad, retaining both sides of the work log. [#95 review](https://github.com/0zzyt0/QUANTUM-RACE/pull/95#pullrequestreview-6346402984) on a622590 passed 34 SUIT tests. A Chromium run with mock IPC confirmed both mismatch paths and reproduced lost activation polling on language and route changes. #95 has since merged. Gemini owns the UI follow-up.

@@ -13,7 +13,7 @@ _Last updated on 2026-12-15 by ChatGPT for SQP-007b_
 
 ## SQP-007b — Stream state and chatters in review
 
-[Host contract and tests](docs/handoff/2026-12-15-chatgpt-SQP-007b-stream-state-chatters.md). The Twitch backend checks Helix on startup and reconnect, reports live and offline transitions and reads the chat roster. The desktop and chat router must still enforce one uninterrupted live interval for spending. Presence credits are separate work.
+[Host contract and tests](docs/handoff/2026-12-15-chatgpt-SQP-007b-stream-state-chatters.md). The Twitch backend restores committed stream ends from profile receipts, checks Helix on startup, reconnect and every two minutes while live, and reads the chat roster. [PR #100](https://github.com/0zzyt0/QUANTUM-RACE/pull/100) awaits a recheck of the stale-response and missed-end fixes. The desktop and chat router must still enforce one uninterrupted live interval for spending. Presence credits are separate work.
 
 ## SQP-007 and SQP-006c — Twitch backend
 
