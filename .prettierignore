@@ -3,6 +3,7 @@ dist
 out
 release
 coverage
+target
 pnpm-lock.yaml
 packages/database/drizzle
 packages/database/src/migrations.generated.ts

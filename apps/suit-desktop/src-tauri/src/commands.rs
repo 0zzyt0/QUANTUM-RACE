@@ -215,3 +215,53 @@ pub async fn twitch_chat_start(state: State<'_, AppState>) -> Result<TwitchStatu
 pub async fn twitch_chat_stop(state: State<'_, AppState>) -> Result<TwitchStatus, Error> {
     Ok(state.twitch.chat_stop().await)
 }
+
+/// The OBS overlay server: running or why not, and the OBS URLs. Each URL
+/// carries its scope's key, so the page shows it like a password.
+#[tauri::command]
+pub async fn overlay_get_status(
+    state: State<'_, AppState>,
+) -> Result<crate::overlay::OverlayStatus, Error> {
+    Ok(state.overlay.status().await)
+}
+
+/// Starts the overlay server again (e.g. after freeing the port).
+#[tauri::command]
+pub async fn overlay_restart(
+    state: State<'_, AppState>,
+) -> Result<crate::overlay::OverlayStatus, Error> {
+    Ok(state.overlay.start().await)
+}
+
+/// New keys for every OBS source. `confirm` must be true: every source in
+/// OBS has to be updated with its new URL afterwards.
+#[tauri::command]
+pub async fn overlay_rotate_keys(
+    state: State<'_, AppState>,
+    confirm: bool,
+) -> Result<crate::overlay::OverlayStatus, Error> {
+    state.overlay.rotate_keys(confirm).await
+}
+
+/// Keeps the `balance` overlay current: the global totals, re-read every
+/// few seconds and published only when they change.
+pub async fn publish_balances(app: tauri::AppHandle) {
+    use tauri::Manager;
+    let mut last = None;
+    loop {
+        tokio::time::sleep(crate::overlay::BALANCE_REFRESH).await;
+        let state = app.state::<AppState>();
+        let Some(db) = state.database() else { continue };
+        let Ok(balances) = queries::global_balances(&db.pool).await else {
+            continue;
+        };
+        let key = (balances.qc, balances.tickets, balances.wallets);
+        if last != Some(key) {
+            last = Some(key);
+            state.overlay.hub.publish_snapshot(
+                suit_overlay::View::Balance,
+                crate::overlay::balance_payload(&balances, state.environment),
+            );
+        }
+    }
+}
