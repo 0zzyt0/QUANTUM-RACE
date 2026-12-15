@@ -321,6 +321,9 @@
   "settings": {
     "twitch": "Conexión con Twitch y chat en vivo",
     "earning": "Ganancia de Quantum Credits y canje de Tickets",
+    "audio": "Mezclador de audio y enrutado OBS",
+    "discord": "Anuncios de Discord y webhook protegido",
+    "backup": "Copias de seguridad y restauración",
     "dock": "Posición de las pestañas",
     "dockHint": "Elige dónde anclar la barra de navegación por iconos.",
     "bottom": "Abajo",
@@ -500,6 +503,98 @@
       "revokeFailed": "Cuenta desconectada localmente, pero Twitch no confirmó la revocación remota.",
       "unavailable": "El servicio de Twitch o la base de datos no están disponibles ahora.",
       "generic": "No se ha podido completar la operación de Twitch en el backend Rust."
+    }
+  },
+  "settingsModules": {
+    "previewBadge": "Modo ensayo",
+    "previewNotice": "Consola visual en modo ensayo: ajusta niveles, rutas y escenarios sin modificar el motor de audio ni datos reales hasta conectar los comandos IPC de Rust.",
+    "scenarios": "Escenarios de ensayo",
+    "audio": {
+      "scenarios": {
+        "ready": "Mezcla lista",
+        "ducking": "Ducking NOVA",
+        "muted": "Master silenciado",
+        "error": "Error de motor"
+      },
+      "buses": {
+        "master": "Master",
+        "music": "Música",
+        "sfx": "Efectos (SFX)",
+        "voice": "Voz / NOVA"
+      },
+      "muteToggle": "Silenciar o activar bus {{bus}}",
+      "routingLabel": "Salida de audio hacia OBS",
+      "routing": {
+        "desktop": "Escritorio",
+        "obs_browser": "Fuente OBS",
+        "split": "Dividida (Monitor + OBS)"
+      },
+      "novaDucking": "Atenuar música automáticamente cuando habla NOVA",
+      "cuePreviewLabel": "Disparadores de prueba (ensayo visual)",
+      "cues": {
+        "race_start": "Salida de carrera",
+        "coin_flip": "Lanzar moneda",
+        "quiz_correct": "Acierto Quiz",
+        "sub_alert": "Alerta Sub",
+        "banner_chime": "Campana banner"
+      },
+      "errors": {
+        "engineNotConnected": "El motor nativo suit-audio aún no está conectado. Usa los controles de ensayo para verificar la mezcla."
+      }
+    },
+    "discord": {
+      "securityHint": "El webhook de Discord se muestra enmascarado por defecto para no exponer secretos en directo y se vuelve a ocultar automáticamente a los 10 s.",
+      "scenarios": {
+        "empty": "Sin webhook",
+        "configured": "Configurado",
+        "sending": "Enviando…",
+        "sent": "Enviado",
+        "error": "Error de envío"
+      },
+      "sentNotice": "Envío de ensayo simulado correctamente (recibo {{receipt}}). No se ha publicado ningún mensaje real en Discord.",
+      "savedWebhookLabel": "Webhook configurado (enmascarado)",
+      "replaceWebhookLabel": "Reemplazar URL del webhook (HTTPS de Discord)",
+      "webhookPlaceholder": "https://discord.com/api/webhooks/…",
+      "savedPreviewNotice": "Webhook guardado solo en el estado de ensayo local (token oculto).",
+      "flags": {
+        "giveaways": "Anunciar nuevos sorteos",
+        "winners": "Publicar ganadores",
+        "liveStart": "Avisar inicio de directo"
+      },
+      "noRealPostHint": "Modo ensayo seguro: no envía peticiones HTTP reales ni registra el token en consola.",
+      "previewTestPost": "Probar envío (ensayo)",
+      "saveWebhook": "Guardar webhook",
+      "errors": {
+        "invalidWebhook": "Introduce una URL HTTPS válida de webhook de Discord (discord.com o discordapp.com).",
+        "engineNotConnected": "El servicio Rust suit-discord aún no está conectado. Ningún mensaje real fue enviado."
+      }
+    },
+    "backup": {
+      "profileSafetyHint": "Aislamiento estricto para el perfil {{profile}}: las copias de otro perfil o sin verificación SHA-256 quedan bloqueadas automáticamente.",
+      "scenarios": {
+        "empty": "Sin copias",
+        "ready": "Copias listas",
+        "creating": "Creando copia…",
+        "verifying": "Verificando SHA-256…",
+        "error": "Error de almacén"
+      },
+      "restorePreviewConfirmed": "Restauración de ensayo confirmada para {{id}}. No se ha modificado ningún archivo ni la base de datos SQLite.",
+      "emptyTitle": "Todavía no hay copias en este perfil",
+      "emptyDesc": "Crea una copia verificada antes de actualizar o cambiar configuraciones críticas.",
+      "checksumOk": "SHA-256 verificado",
+      "checksumBad": "SHA-256 no verificado",
+      "restoreAction": "Restaurar",
+      "createPreview": "Crear copia (ensayo)",
+      "restoreModalTitle": "Confirmar restauración de copia",
+      "confirmRestore": "Confirmar restauración",
+      "restoreModalDesc": "Vas a simular la restauración de {{id}} dentro del perfil {{profile}}. En producción esta operación reemplaza la base de datos de forma atómica tras verificar la firma.",
+      "confirmPhraseLabel": "Escribe RESTAURAR (o RESTORE) para habilitar la confirmación",
+      "confirmPhrasePlaceholder": "RESTAURAR",
+      "errors": {
+        "profileMismatch": "Bloqueado: esta copia pertenece a otro perfil y no puede restaurarse sobre el entorno activo.",
+        "unverifiedChecksum": "Bloqueado: la suma de verificación SHA-256 de esta copia no está verificada.",
+        "engineNotConnected": "El servicio Rust suit-backup aún no está conectado. No se ha ejecutado ninguna operación en disco."
+      }
     }
   },
   "error": { "retry": "Reintentar" }

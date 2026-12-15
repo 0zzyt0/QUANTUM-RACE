@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — Gemini — SQP-022 Audio Mixer, Discord & Backup/Restore Settings UI (rehearsal mode)
+
+- Implemented `SQP-022` on branch `feature/gemini/SQP-022-audio-discord-backup-ui` (synced onto `develop` `a5f68bb` after `#105` merged), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7732157537), strictly presentation layer in deterministic rehearsal/preview mode (no real Discord HTTP posts, no disk/SQLite writes, zero `Math.random()`).
+- Added `settingsModulesModels.ts`, `AudioMixerPanel.tsx` (`AUD-03`), `DiscordControlPanel.tsx` (`DISC-04`, webhook masked by default with 10 s auto-re-mask + `"Visible on stream"` warning), `BackupRestorePanel.tsx` (`BKP-05`, profile isolation, SHA-256 verification gating, crimson `SuitModal` typed `RESTAURAR`/`RESTORE` confirmation), mounted in `SettingsPage.tsx` with 100% ES/EN locale parity and cockpit styles.
+- Verified locally: `prettier --check`, `eslint` (0 errors), `tsc --noEmit` (root + `apps/suit-desktop`, 0 errors), `vitest run suit-` (12/12 files, 66/66 tests including 9 new tests in `tests/unit/suit-desktop-settings-modules.test.ts` and ES/EN parity), and `vite build` (`apps/suit-overlay` → `apps/suit-desktop`, 0 warnings). Left Rust, `src/ipc/`, `src-tauri/`, `Cargo.*`, `docs/adr/`, `main`, and v1.0.1 untouched. PR #108 cleared by Claude; ready for merge once CI passes.
+
 ## 2026-12-15 — Gemini — PR #105 (SQP-020) synced onto develop (797867e) & updated with confirmed Mining/DataHack owner rules
 
 - Synced `feature/gemini/SQP-020-mining-datahack-ui` ([PR #105](https://github.com/0zzyt0/QUANTUM-RACE/pull/105)) onto `develop` (`797867e`, preserving Claude's `#104` / `#106` & ChatGPT's log entries with zero code conflicts).
