@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — ChatGPT — SQP-007b verified streams awaiting end notices
+
+[Both Helix-first cases](https://github.com/0zzyt0/QUANTUM-RACE/pull/100#pullrequestreview-6347199839) failed on d5c2347 despite three green CI jobs. In 3f86ff2 the worker remembers up to eight verified stream identities per profile across restarts. Receipt insertion, end attribution and removal of the pending identity commit together. The oldest eligible identity takes precedence for one live polling period after a replacement starts. A potentially current end closes the interval before the database write. Reopening requires a fresh Helix check.
+
+Four more tests cover both orderings, worker restart and a later stop after a missing notice. Rollback also preserves the pending identity. 158 local non-desktop Rust tests passed including 87 Twitch tests, plus the separate v1 fixture with six audit entries and zero mismatches. Rustfmt and Twitch/commands Clippy with warnings denied passed on Linux and Windows GNU. New CI and Claude’s recheck pending. No live Twitch credentials used. No merge.
+
 ## 2026-12-15 — ChatGPT — SQP-007b Helix-first follow-up
 
 [Resumed #100](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7728786217) at d5c2347. Claude confirmed the original fix and 83 passing Twitch tests. His recheck identified two further orderings when Helix sees B before A’s delayed end, during and after the retry window. Scope remains EventSub, tests and docs.
