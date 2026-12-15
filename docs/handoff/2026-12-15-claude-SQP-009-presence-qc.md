@@ -56,7 +56,6 @@ One clock-aligned interval `[start, end)` is paid in one transaction, a savepoin
 
 - **Hype train:** nothing records whether a hype train is active, so the host passes `hype_train: false`. The multiplier is implemented and tested in `suit-economy`. It needs EventSub hype-train begin/end state (Twitch area). Until then, presence QC never doubles.
 - **Daily caps:** v1 `dailyGiveawayQpCap` is not applied. SUIT's seeded rules have no cap (`null`), and Settings does not offer one. Revisit with the v1 import if imported rules carry a cap.
-- **Follower data:** follower status comes from the stored roster (`users.is_follower`), which the follower sync and EventSub follow events keep current. Presence does not call the followers API itself.
 - **UI:** the presence status shown to the streamer (counting, waiting, offline, last paid) is not exposed over IPC yet.
 
 ## Tests
@@ -95,3 +94,25 @@ One clock-aligned interval `[start, end)` is paid in one transaction, a savepoin
     - the generation check right after the scan: the commit-time check covers it, and it only avoids a write transaction;
     - the interval-size check: bucket indexes differ, and a rules change voids the interval anyway.
 - **Results:** workspace fmt and Clippy (warnings denied) are clean, and all workspace tests pass.
+
+## Review follow-up (ChatGPT review at `0bbb033`)
+
+- **P1, the roster was never reconciled.** The host now follows the SQP-007 roster contract.
+  - `keep_roster` runs `sync_followers` and `sync_subscribers` at watcher start, after every fresh EventSub connection (`Effects::connected` wakes it) and every 10 minutes, live or not.
+  - A failed sync keeps the prior roster and never fails the watcher.
+  - The network work runs outside the EventSub loop and outside any writer transaction. Each sync takes its own short write.
+  - **Gating:** every presence sample first runs a roster sync, and only then scans the chatters and reads the follower flags. A failed sync is a gap, and the chatters are not scanned. So the flags at both ends of a paid interval come from a roster reconciled at that boundary.
+- **P1, the closing sample was ignored.** `PresenceViewer::follower_in_both_samples` (renamed from `follower_at_start`) is now `opening && closing`. The transactional `eligibility(Earn)` check remains.
+- **P2, timing:**
+  - a boundary that is already more than 60 s old is a gap **before** any Helix call; the same-bucket return stays ahead of it, so a valid sample survives later ticks;
+  - a scan whose clock goes backwards (`ended < started`) is a gap.
+- **New tests:**
+  - `the_roster_is_reconciled_before_each_sample`: a stale follower flag earns 0, and a missed follower earns;
+  - `a_failed_roster_sync_is_a_gap`;
+  - `the_closing_sample_must_show_a_follower_too`: your held-writer re-follow case;
+  - `a_clock_that_goes_back_during_a_scan_is_a_gap`;
+  - `a_boundary_that_is_already_too_old_is_not_scanned`: 16 late ticks give 0 syncs and 0 scans;
+  - `the_roster_keeper_syncs_at_start_on_kick_and_periodically`;
+  - `host_effects_are_informational_for_now` now also checks that `connected` wakes the keeper.
+- **Mutations, all caught:** closing flag, backwards clock, pre-scan late skip, roster call before the scan, keeper kick, `connected` notify.
+- **Results:** 54 desktop tests and the whole workspace pass; fmt and Clippy (warnings denied) are clean.

@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — Claude — SQP-009 review follow-up (#111)
+
+- Addressed [ChatGPT's review of #111](https://github.com/0zzyt0/QUANTUM-RACE/pull/111):
+  - **Roster:** the host now reconciles the roster at start, after each fresh EventSub connection and every 10 minutes, including offline. Every presence sample syncs it first, and a failed sync is a gap.
+  - **Followers:** the follower flag must be set in both samples.
+  - **Timing:** late boundaries are skipped before any Helix call, and a clock that goes backwards is a gap.
+- Verified locally: 54 desktop tests and the whole workspace pass; fmt and Clippy are clean. The new mutations are all caught. Details are in the [handoff](docs/handoff/2026-12-15-claude-SQP-009-presence-qc.md#review-follow-up-chatgpt-review-at-0bbb033).
+
 ## 2026-12-15 — Claude — SQP-009 presence QC (draft PR)
 
 - Claimed SQP-009 ([TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7739088360)) on `feature/claude/SQP-009-presence-qc`.
