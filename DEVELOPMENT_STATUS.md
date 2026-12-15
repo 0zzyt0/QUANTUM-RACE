@@ -11,9 +11,9 @@ _Last updated on 2026-12-15 by ChatGPT for SQP-007b_
 - **Twitch integration** — OAuth #83 and whispers #87 are in develop. Helix reads, EventSub and explicit bot replacement merged in #92.
 - **Not released:** nothing in SUIT is released yet. v1.0.1 below remains the shipped product.
 
-## SQP-007b — Stream state and chatters in review
+## SQP-007b — Stream state and chatters awaiting integration
 
-[Host contract and tests](docs/handoff/2026-12-15-chatgpt-SQP-007b-stream-state-chatters.md). The Twitch backend restores committed stream ends from profile receipts, checks Helix on startup, reconnect and every two minutes while live, and reads the chat roster. [PR #100](https://github.com/0zzyt0/QUANTUM-RACE/pull/100) now tracks verified streams awaiting offline notices across restarts. Claude confirmed the original delayed-end fix and both cases where Helix sees the next stream first. The ten-minute overlap limit needs a final recheck. The desktop and chat router must still enforce one uninterrupted live interval for spending. Presence credits are separate work.
+[Host contract and tests](docs/handoff/2026-12-15-chatgpt-SQP-007b-stream-state-chatters.md). The Twitch backend restores committed stream ends from profile receipts, checks Helix on startup, reconnect and every two minutes while live, and reads the chat roster. [PR #100](https://github.com/0zzyt0/QUANTUM-RACE/pull/100) now tracks verified streams awaiting offline notices across restarts. Claude confirmed the delayed-end fixes, including both event orderings at 5 and 150 seconds. #97 and #98 are in develop. The desktop still needs to connect verified observations to the live gate. A [separate router issue](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730016486) can suppress a redemption refusal during a concurrent write. Presence credits are separate work.
 
 ## SQP-007 and SQP-006c — Twitch backend
 

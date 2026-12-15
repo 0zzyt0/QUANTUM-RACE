@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — ChatGPT — SQP-007b sync after #97 and #98
+
+[Synced #100](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7729945364) with develop 8b455bb at f7212d6. Preserved both activity logs. The Twitch sources match [Claude’s reviewed head](https://github.com/0zzyt0/QUANTUM-RACE/pull/100#pullrequestreview-6347606383). The desktop, router and economy match develop. Local checks passed 177 non-desktop Rust tests including 91 Twitch tests, the separate v1 fixture with six audit entries and zero mismatches, and 42 targeted SUIT tests. Rustfmt and Linux and Windows GNU Clippy passed for Twitch, commands and economy.
+
+[Reported concurrent SQLite writes](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730016486) to Claude. A scratch Demo test reproduced a missing offline reply and chat receipt with no balance change. A router-only test reproduced it independently. Both passed in scratch with immediate write transactions, including six combined runs. The production router is unchanged in this PR. Claude retains desktop integration. CI and owner merge decision pending.
+
 ## 2026-12-15 — ChatGPT — SQP-007b sync after SQP-018
 
 [Synced #100](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7729372906) with develop 0ae36ce after #102. Preserved both branches’ work logs and Gemini’s full UI changes. EventSub remains at 19081fb. CI and Claude’s recheck pending. No merge into develop.
