@@ -186,7 +186,7 @@ async fn rolls_back_then_deduplicates_concurrent_delivery() {
         ..Policy::default()
     };
     assert!(
-        process(&pool, "456", Production, &event, &mut a)
+        process(&pool, "456", Production, &event, &mut a, None)
             .await
             .is_err()
     );
@@ -204,8 +204,8 @@ async fn rolls_back_then_deduplicates_concurrent_delivery() {
     a.fail = false;
     let mut b = Policy::default();
     let (x, y) = tokio::join!(
-        process(&pool, "456", Production, &event, &mut a),
-        process(&pool, "456", Production, &event, &mut b)
+        process(&pool, "456", Production, &event, &mut a, None),
+        process(&pool, "456", Production, &event, &mut b, None)
     );
     x.unwrap();
     y.unwrap();
@@ -222,14 +222,14 @@ async fn rolls_back_then_deduplicates_concurrent_delivery() {
     let mut older = read(&notice(2, "s")).unwrap();
     older.sent_at = event.sent_at - 1;
     assert_eq!(
-        process(&pool, "456", Production, &older, &mut a)
+        process(&pool, "456", Production, &older, &mut a, None)
             .await
             .unwrap_err()
             .code,
         ErrorCode::Conflict
     );
     older.event_id = "end".into();
-    process(&pool, "456", Production, &older, &mut a)
+    process(&pool, "456", Production, &older, &mut a, None)
         .await
         .unwrap();
     assert_eq!(
@@ -253,24 +253,28 @@ async fn receipts_are_independent_and_reject_crossed_profiles() {
             ..Policy::default()
         };
         assert_eq!(
-            process(&demo, "456", Production, &e, &mut p)
+            process(&demo, "456", Production, &e, &mut p, None)
                 .await
                 .unwrap_err()
                 .code,
             ErrorCode::Conflict
         );
-        process(&pool, "456", Production, &e, &mut p).await.unwrap();
-        process(&pool, "456", Production, &e, &mut p).await.unwrap();
+        process(&pool, "456", Production, &e, &mut p, None)
+            .await
+            .unwrap();
+        process(&pool, "456", Production, &e, &mut p, None)
+            .await
+            .unwrap();
         assert_eq!(p.commits, [outcome]);
         assert_eq!(
-            process(&pool, "456", Demo, &e, &mut p)
+            process(&pool, "456", Demo, &e, &mut p, None)
                 .await
                 .unwrap_err()
                 .code,
             ErrorCode::Conflict
         );
-        process(&demo, "456", Demo, &e, &mut p).await.unwrap();
-        process(&demo, "456", Demo, &e, &mut p).await.unwrap();
+        process(&demo, "456", Demo, &e, &mut p, None).await.unwrap();
+        process(&demo, "456", Demo, &e, &mut p, None).await.unwrap();
         assert_eq!(p.commits, [outcome, outcome]);
         assert_eq!(
             sqlx::query_scalar::<_, String>(
@@ -298,7 +302,7 @@ async fn receipt_failure_rolls_back_policy_and_membership() {
     let mut policy = Policy::default();
     let e = read(&notice(0, "s")).unwrap();
     assert!(
-        process(&pool, "456", Production, &e, &mut policy)
+        process(&pool, "456", Production, &e, &mut policy, None)
             .await
             .is_err()
     );
@@ -322,7 +326,7 @@ async fn overlapping_snapshot_does_not_clear_newer_live_memberships() {
     for (topic, roster) in [(0, Roster::Followers), (1, Roster::Subscribers)] {
         let mut e = read(&notice(topic, "s")).unwrap();
         e.event_id = format!("event-{topic}");
-        process(&pool, "456", Production, &e, &mut policy)
+        process(&pool, "456", Production, &e, &mut policy, None)
             .await
             .unwrap();
         let mut tx = begin(&pool, "456", Production).await.unwrap();
@@ -374,7 +378,7 @@ async fn busy_writer_retries_the_same_event_and_reports_exhaustion_without_effec
     };
     let (result, ()) = tokio::time::timeout(Duration::from_secs(5), async {
         tokio::join!(
-            process(&reader, "456", Production, &event, &mut policy),
+            process(&reader, "456", Production, &event, &mut policy, None),
             release
         )
     })
@@ -385,7 +389,7 @@ async fn busy_writer_retries_the_same_event_and_reports_exhaustion_without_effec
 
     let writer = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
     event.event_id = "second".into();
-    let err = process(&reader, "456", Production, &event, &mut policy)
+    let err = process(&reader, "456", Production, &event, &mut policy, None)
         .await
         .unwrap_err();
     assert_eq!(err.details, Some(json!({"storage":"busy"})));

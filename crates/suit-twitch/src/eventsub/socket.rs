@@ -1,5 +1,7 @@
 //! https://dev.twitch.tv/docs/eventsub/handling-websocket-events
-use super::{Effects, Event, StreamState, begin_event, process, protocol::*};
+use super::{
+    Effects, Event, StreamState, begin_event, process, protocol::*, stream_end::StreamEnd,
+};
 use crate::{
     auth::{TokenSource, TwitchAuth},
     helix::{Helix, Stream, valid_id},
@@ -129,7 +131,8 @@ struct Worker<'a, E: Effects> {
     channel: &'a str,
     helix: &'a Helix<TwitchAuth>,
     stream: StreamState,
-    ended_through: Option<suit_core::Millis>,
+    end: Option<StreamEnd>,
+    last_closed_start: Option<suit_core::Millis>,
     probe: Option<OnlineProbe>,
     next_check: Option<Instant>,
     pool: &'a SqlitePool,
@@ -154,7 +157,8 @@ impl<'a, E: Effects> Worker<'a, E> {
         Self {
             helix: h,
             stream: StreamState::Unknown,
-            ended_through: None,
+            end: None,
+            last_closed_start: None,
             probe: None,
             next_check: None,
             channel,
@@ -162,6 +166,14 @@ impl<'a, E: Effects> Worker<'a, E> {
             effects,
             stop,
         }
+    }
+
+    fn can_open(&self, id: &str, started_at: suit_core::Millis) -> bool {
+        self.last_closed_start.is_none_or(|t| started_at > t)
+            && self
+                .end
+                .as_ref()
+                .is_none_or(|end| end.allows(id, started_at))
     }
 
     fn publish(&mut self, next: StreamState) {
@@ -227,10 +239,10 @@ impl<'a, E: Effects> Worker<'a, E> {
             }
             // An empty result or a changed identity closes the old interval now.
             // A replacement needs an independent confirmation before opening.
-            self.ended_through = self.ended_through.max(Some(*started_at));
+            self.last_closed_start = Some(*started_at);
             self.publish(StreamState::Offline);
             if let Some(s) = current {
-                if Some(s.started_at) > self.ended_through {
+                if self.can_open(&s.id, s.started_at) {
                     self.probe = Some(OnlineProbe {
                         id: s.id,
                         started_at: s.started_at,
@@ -243,7 +255,7 @@ impl<'a, E: Effects> Worker<'a, E> {
         }
         match current {
             None => self.publish(StreamState::Offline),
-            Some(s) if Some(s.started_at) <= self.ended_through => {
+            Some(s) if !self.can_open(&s.id, s.started_at) => {
                 self.publish(StreamState::Offline);
                 self.next_check = Some(Instant::now() + RETRY_INTERVAL);
             }
@@ -266,24 +278,26 @@ impl<'a, E: Effects> Worker<'a, E> {
         let event = notification(&v, self.channel, session, ids, now_millis())?;
         // A stop takes effect even while SQLite is busy. An old end from
         // before the current stream started cannot close the newer stream.
-        if matches!(event.payload, Event::StreamOffline)
+        let closing = matches!(event.payload, Event::StreamOffline)
+            && self
+                .end
+                .as_ref()
+                .is_none_or(|end| end.superseded_by(&event))
             && self
                 .probe
                 .as_ref()
                 .is_none_or(|p| event.sent_at >= p.started_at)
-            && !matches!(&self.stream, StreamState::Live { started_at, .. } if event.sent_at < *started_at)
-        {
-            self.ended_through = Some(
-                self.ended_through
-                    .map_or(event.sent_at, |t| t.max(event.sent_at)),
-            );
+            && !matches!(&self.stream, StreamState::Live { started_at, .. } if event.sent_at < *started_at);
+        if closing {
+            self.end = Some(StreamEnd::new(&event, &self.stream));
             self.probe = None;
-            self.next_check = None;
+            // Reconcile once even if the replacement's online notice was missed.
+            self.next_check = Some(Instant::now() + RETRY_INTERVAL);
             self.publish(StreamState::Offline);
         }
         let promotion = match &event.payload {
             Event::StreamOnline { id, started_at }
-                if self.ended_through.is_none_or(|end| *started_at > end)
+                if self.can_open(id, *started_at)
                     && self
                         .probe
                         .as_ref()
@@ -301,6 +315,7 @@ impl<'a, E: Effects> Worker<'a, E> {
             self.helix.environment(),
             &event,
             self.effects,
+            if closing { self.end.as_ref() } else { None },
         )
         .await?;
         if fresh && let Some((id, started_at)) = promotion {
@@ -422,10 +437,8 @@ async fn supervise(
         let setup = async {
             h.verified_channel(channel).await?;
             let mut tx = begin_event(pool, channel, h.environment()).await?;
-            if worker.ended_through.is_none() {
-                worker.ended_through = sqlx::query_scalar(
-                    "SELECT MAX(sent_at) FROM twitch_event_receipts WHERE event_type='stream.offline'",
-                ).fetch_one(&mut *tx).await.map_err(storage)?;
+            if worker.end.is_none() {
+                worker.end = StreamEnd::load(&mut tx).await?;
             }
             tx.rollback().await.map_err(storage)?;
             let session = open(url).await?;

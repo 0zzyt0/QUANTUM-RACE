@@ -2,6 +2,7 @@
 //! Stop the worker before disconnecting OAuth or changing profiles.
 mod protocol;
 mod socket;
+mod stream_end;
 #[cfg(test)]
 mod tests;
 
@@ -186,6 +187,7 @@ async fn process(
     environment: suit_core::DataEnvironment,
     event: &Ingress<Event>,
     effects: &mut impl Effects,
+    end: Option<&stream_end::StreamEnd>,
 ) -> Result<bool> {
     let mut tx = begin_event(pool, channel, environment).await?;
     let previous: Option<(String, Option<String>, Millis)> = sqlx::query_as(
@@ -206,6 +208,9 @@ async fn process(
         return Ok(false);
     }
     event.payload.membership(&mut tx, event.sent_at).await?;
+    if let Some(end) = end {
+        end.save(&mut tx).await?;
+    }
     let outcome = effects.apply(&mut tx, event).await?;
     let label = match outcome {
         Outcome::Applied => "applied",

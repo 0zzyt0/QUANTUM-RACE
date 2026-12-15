@@ -373,6 +373,15 @@ async fn delayed_online_is_rechecked_on_the_socket_and_shutdown_clears_the_inter
 
 #[tokio::test]
 async fn committed_end_survives_stale_helix_and_worker_restart() {
+    restart_after_end(false).await;
+}
+
+#[tokio::test]
+async fn committed_end_allows_a_quick_restart_even_without_the_online_notice() {
+    restart_after_end(true).await;
+}
+
+async fn restart_after_end(replacement: bool) {
     let (h, api) = helix_for(Demo).await;
     let (_dir, pool) = database(Demo).await;
     let (tx, stop) = watch::channel(false);
@@ -380,9 +389,10 @@ async fn committed_end_survives_stale_helix_and_worker_restart() {
     let mut w = Worker::new(&h, "456", &pool, &mut policy, stop.clone());
     streams(&api, live()).await;
     w.refresh().await.unwrap();
-    let ids = Registry::from([("sub-11".into(), "stream.offline")]);
-    w.dispatch(notice(11, "s"), "s", &ids).await.unwrap();
+    let (end, _, b, ids) = quick_restart();
+    w.dispatch(end, "s", &ids).await.unwrap();
     assert_eq!(w.stream, StreamState::Offline);
+    assert!(w.next_check.is_some());
     streams(&api, live()).await;
     w.refresh().await.unwrap();
     assert_eq!(w.stream, StreamState::Offline);
@@ -393,7 +403,7 @@ async fn committed_end_survives_stale_helix_and_worker_restart() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("ws://{}/ws", listener.local_addr().unwrap());
     mock_subscriptions(&api, "restart").await;
-    streams(&api, live()).await;
+    streams(&api, if replacement { b } else { live() }).await;
     let (changes, mut rx) = tokio::sync::mpsc::unbounded_channel();
     let mut restarted = Policy {
         changes: Some(changes),
@@ -402,7 +412,12 @@ async fn committed_end_survives_stale_helix_and_worker_restart() {
     let server = async {
         let _ws = welcome(&listener, "restart").await;
         assert_eq!(rx.recv().await, Some(StreamState::Unknown));
-        assert_eq!(rx.recv().await, Some(StreamState::Offline));
+        let state = rx.recv().await.unwrap();
+        if replacement {
+            assert!(matches!(state, StreamState::Live {id,..} if id == "790"));
+        } else {
+            assert_eq!(state, StreamState::Offline);
+        }
         tx.send(true).unwrap();
     };
     let worker = supervise(&h, "456", &pool, &mut restarted, stop, &url);
@@ -412,12 +427,7 @@ async fn committed_end_survives_stale_helix_and_worker_restart() {
     .await
     .unwrap();
     result.unwrap();
-    assert!(
-        !restarted
-            .states
-            .iter()
-            .any(|s| matches!(s, StreamState::Live { .. }))
-    );
+    assert_eq!(restarted.states.last(), Some(&StreamState::Unknown));
 }
 
 #[tokio::test]
@@ -531,4 +541,108 @@ async fn scheduled_check(send_end: bool) {
     .await
     .unwrap();
     result.unwrap();
+}
+
+fn quick_restart() -> (Value, Value, Value, Registry) {
+    let ids = Registry::from([
+        ("sub-10".into(), "stream.online"),
+        ("sub-11".into(), "stream.offline"),
+    ]);
+    let mut end = notice(11, "s");
+    end["metadata"]["message_id"] = json!("end-a");
+    end["metadata"]["message_timestamp"] = json!("2025-01-01T10:30:05Z");
+    let mut online = notice(10, "s");
+    online["metadata"]["message_id"] = json!("start-b");
+    online["metadata"]["message_timestamp"] = json!("2025-01-01T10:30:10Z");
+    let mut b = live();
+    for stream in [&mut online["payload"]["event"], &mut b["data"][0]] {
+        stream["id"] = json!("790");
+        stream["started_at"] = json!("2025-01-01T10:30:00Z");
+    }
+    (end, online, b, ids)
+}
+
+#[tokio::test]
+async fn late_end_allows_a_different_newer_stream_only_after_confirmation() {
+    let (h, api) = helix_for(Demo).await;
+    let (_dir, pool) = database(Demo).await;
+    let (_tx, stop) = watch::channel(false);
+    let mut policy = Policy::default();
+    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop);
+    let (end, online, b, ids) = quick_restart();
+    streams(&api, live()).await;
+    w.refresh().await.unwrap();
+    w.dispatch(end.clone(), "s", &ids).await.unwrap();
+    assert_eq!(w.stream, StreamState::Offline);
+    // Helix still lists A when B's notice arrives.
+    streams(&api, live()).await;
+    w.dispatch(online, "s", &ids).await.unwrap();
+    assert!(!matches!(w.stream, StreamState::Live { .. }));
+    streams(&api, b).await;
+    w.refresh().await.unwrap();
+    assert!(matches!(&w.stream, StreamState::Live { id, .. } if id == "790"));
+    let current = w.stream.clone();
+    w.dispatch(end, "s", &ids).await.unwrap();
+    assert_eq!(w.stream, current, "redelivery must not end B");
+}
+
+#[tokio::test]
+async fn only_a_matching_receipt_can_relax_the_notice_timestamp() {
+    let (h, api) = helix_for(Production).await;
+    let (_dir, pool) = database(Production).await;
+    let (_tx, stop) = watch::channel(false);
+    let mut policy = Policy::default();
+    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop);
+    let (end, _, _, ids) = quick_restart();
+    streams(&api, live()).await;
+    w.refresh().await.unwrap();
+    w.dispatch(end, "s", &ids).await.unwrap();
+    let mut conn = pool.acquire().await.unwrap();
+    let restored = StreamEnd::load(&mut conn).await.unwrap().unwrap();
+    let at = crate::membership::timestamp("2025-01-01T10:30:00Z").unwrap();
+    assert!(restored.allows("790", at));
+    assert!(!restored.allows("789", at), "same ID, different start");
+    assert!(!restored.allows("790", at - 1_800_000), "same start");
+    assert!(!restored.allows("790", at - 1_800_001), "earlier stream");
+    for sql in [
+        "UPDATE application_settings SET value_json=json_set(value_json,'$.message_id','unrelated') WHERE key='suit_twitch_stream_end'",
+        "UPDATE application_settings SET value_json='{}' WHERE key='suit_twitch_stream_end'",
+        "DELETE FROM application_settings WHERE key='suit_twitch_stream_end'",
+    ] {
+        sqlx::query(sql).execute(&mut *conn).await.unwrap();
+        let fallback = StreamEnd::load(&mut conn).await.unwrap().unwrap();
+        assert!(!fallback.allows("790", at));
+        assert!(!fallback.allows("790", at + 5_000));
+        assert!(fallback.allows("790", at + 5_001));
+    }
+}
+
+#[tokio::test]
+async fn receipt_failure_rolls_back_the_end_identity_and_closes_the_gate() {
+    let (h, api) = helix_for(Demo).await;
+    let (_dir, pool) = database(Demo).await;
+    let (_tx, stop) = watch::channel(false);
+    let mut policy = Policy::default();
+    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop);
+    let (end, _, _, ids) = quick_restart();
+    streams(&api, live()).await;
+    w.refresh().await.unwrap();
+    sqlx::query(
+        "CREATE TRIGGER test_failure BEFORE INSERT ON twitch_event_receipts
+                 BEGIN SELECT RAISE(ABORT,'simulated receipt failure'); END",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert!(w.dispatch(end, "s", &ids).await.is_err());
+    assert_eq!(w.stream, StreamState::Offline);
+    let count: i64 = sqlx::query_scalar(
+        "SELECT (SELECT COUNT(*) FROM twitch_event_receipts)
+         + (SELECT COUNT(*) FROM application_settings WHERE key='suit_twitch_stream_end')",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(count, 0);
+    assert!(w.effects.commits.is_empty());
 }
