@@ -11,6 +11,7 @@ import {
   Play,
   Radio,
   RefreshCw,
+  Repeat2,
   Save,
   ShieldCheck,
   Square,
@@ -38,6 +39,8 @@ import {
   normalizeBotLogin,
   normalizeClientId,
   roleBadgeKind,
+  streamLiveBadgeKind,
+  validateBotLogin,
   validateTwitchConfig,
 } from './twitchHelpers';
 
@@ -88,6 +91,9 @@ export function TwitchControlPanel({ appStatus }: Props) {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const [disconnectRole, setDisconnectRole] = useState<TwitchRole | null>(null);
+  const [switchModalOpen, setSwitchModalOpen] = useState(false);
+  const [switchBotLoginInput, setSwitchBotLoginInput] = useState('');
+  const [switchBotError, setSwitchBotError] = useState<string | null>(null);
   const [chatBusy, setChatBusy] = useState(false);
   const [chatActionError, setChatActionError] = useState<string | null>(null);
 
@@ -344,6 +350,83 @@ export function TwitchControlPanel({ appStatus }: Props) {
       });
   };
 
+  const handleOpenSwitchBotModal = () => {
+    setSwitchBotLoginInput(status?.botLogin ?? '');
+    setSwitchBotError(null);
+    setSwitchModalOpen(true);
+  };
+
+  const handleCloseSwitchBotModal = () => {
+    if (roleBusy.bot) return;
+    setSwitchModalOpen(false);
+    setSwitchBotError(null);
+  };
+
+  const handleConfirmSwitchBot = (e?: FormEvent) => {
+    e?.preventDefault();
+    if (roleBusy.bot) return;
+
+    const currentChannel = status?.channel ?? '0zzyt0';
+    const check = validateBotLogin(switchBotLoginInput, currentChannel);
+    if (!check.ok) {
+      const key =
+        check.reason === 'botMatchesChannel'
+          ? 'twitch.errors.botMatchesChannel'
+          : 'twitch.errors.invalidBotLogin';
+      setSwitchBotError(t(key, { channel: currentChannel }));
+      return;
+    }
+
+    stopPollingRole('bot');
+    const generation = pollGenRef.current.bot;
+    setRoleBusy((prev) => ({ ...prev, bot: true }));
+    setSwitchBotError(null);
+    setRoleActionError((prev) => ({ ...prev, bot: null }));
+    setChatActionError(null);
+
+    twitchIpc
+      .switchBot(check.botLogin, true)
+      .then((act) => {
+        if (!mountedRef.current || pollGenRef.current.bot !== generation) return;
+        setSwitchModalOpen(false);
+        setActivations((prev) => ({
+          ...prev,
+          bot: {
+            userCode: act.userCode,
+            url: act.url,
+            expiresAtMs: Date.now() + act.expiresInMs,
+          },
+        }));
+        setStatus((prev) =>
+          prev
+            ? {
+                ...prev,
+                botLogin: check.botLogin,
+                bot: { ...prev.bot, state: 'pending', error: undefined },
+                chat: { ...prev.chat, state: 'stopped', connectedAs: undefined },
+              }
+            : prev,
+        );
+        if (!dirty) {
+          setBotLoginInput(check.botLogin);
+        }
+        scheduleRolePoll('bot', act.pollAfterMs, generation);
+        void refreshStatus();
+      })
+      .catch((err: unknown) => {
+        if (!mountedRef.current) return;
+        setSwitchBotError(
+          isIpcError(err)
+            ? t(mapTwitchErrorKey(err), { channel: currentChannel })
+            : t('twitch.errors.generic'),
+        );
+        void refreshStatus();
+      })
+      .finally(() => {
+        if (mountedRef.current) setRoleBusy((prev) => ({ ...prev, bot: false }));
+      });
+  };
+
   const handleChatToggle = (action: 'start' | 'stop') => {
     if (chatBusy) return;
     setChatBusy(true);
@@ -411,11 +494,24 @@ export function TwitchControlPanel({ appStatus }: Props) {
             })}
           </span>
         </div>
-        <SuitButton onClick={() => void refreshStatus()}>
-          <RefreshCw size={14} aria-hidden />
-          {t('twitch.refresh')}
-        </SuitButton>
+        <div className="suit-twitch-banner-actions">
+          {status && (
+            <StatusBadge status={streamLiveBadgeKind(status.live)} showLed pulse={status.live}>
+              {t(status.live ? 'twitch.streamLive' : 'twitch.streamOffline')}
+            </StatusBadge>
+          )}
+          <SuitButton onClick={() => void refreshStatus()}>
+            <RefreshCw size={14} aria-hidden />
+            {t('twitch.refresh')}
+          </SuitButton>
+        </div>
       </div>
+
+      {status && (
+        <p className="suit-hint suit-twitch-live-note">
+          {t(status.live ? 'twitch.liveEarningActive' : 'twitch.liveEarningPaused')}
+        </p>
+      )}
 
       {loadError && (
         <div className="suit-inline-alert is-error" role="alert">
@@ -614,23 +710,43 @@ export function TwitchControlPanel({ appStatus }: Props) {
                     {t('twitch.cancelPairing')}
                   </SuitButton>
                 ) : roleStatus.state === 'connected' ? (
-                  <SuitButton
-                    variant="danger"
-                    onClick={() => setDisconnectRole(role)}
-                    disabled={busy}
-                  >
-                    <Unlink size={14} aria-hidden />
-                    {t('twitch.disconnect')}
-                  </SuitButton>
+                  <>
+                    <SuitButton
+                      variant="danger"
+                      onClick={() => setDisconnectRole(role)}
+                      disabled={busy}
+                    >
+                      <Unlink size={14} aria-hidden />
+                      {t('twitch.disconnect')}
+                    </SuitButton>
+                    {role === 'bot' && configured && (
+                      <SuitButton
+                        variant={botMismatch ? 'primary' : 'default'}
+                        onClick={handleOpenSwitchBotModal}
+                        disabled={busy}
+                      >
+                        <Repeat2 size={14} aria-hidden />
+                        {t('twitch.switchBot')}
+                      </SuitButton>
+                    )}
+                  </>
                 ) : (
-                  <SuitButton
-                    variant="primary"
-                    onClick={() => handleBeginPairing(role)}
-                    disabled={!configured || busy || roleStatus.state === 'checking'}
-                  >
-                    <Link2 size={14} aria-hidden />
-                    {busy ? t('twitch.startingPairing') : t('twitch.connect')}
-                  </SuitButton>
+                  <>
+                    <SuitButton
+                      variant="primary"
+                      onClick={() => handleBeginPairing(role)}
+                      disabled={!configured || busy || roleStatus.state === 'checking'}
+                    >
+                      <Link2 size={14} aria-hidden />
+                      {busy ? t('twitch.startingPairing') : t('twitch.connect')}
+                    </SuitButton>
+                    {role === 'bot' && configured && roleStatus.state !== 'checking' && (
+                      <SuitButton onClick={handleOpenSwitchBotModal} disabled={busy}>
+                        <Repeat2 size={14} aria-hidden />
+                        {t('twitch.switchBot')}
+                      </SuitButton>
+                    )}
+                  </>
                 )}
 
                 {!configured && <span className="suit-hint">{t('twitch.saveConfigFirst')}</span>}
@@ -729,6 +845,56 @@ export function TwitchControlPanel({ appStatus }: Props) {
           <p className="suit-hint">{t('twitch.chatNeedsBot')}</p>
         )}
       </div>
+
+      <SuitModal
+        open={switchModalOpen}
+        title={t('twitch.switchBotModalTitle')}
+        code="AUTH-SWAP"
+        tone="amber"
+        onClose={handleCloseSwitchBotModal}
+        footer={
+          <>
+            <SuitButton onClick={handleCloseSwitchBotModal} disabled={roleBusy.bot}>
+              {t('viewers.cancel')}
+            </SuitButton>
+            <SuitButton
+              variant="primary"
+              onClick={() => handleConfirmSwitchBot()}
+              disabled={roleBusy.bot}
+            >
+              <Repeat2 size={14} aria-hidden />
+              {roleBusy.bot ? t('twitch.startingPairing') : t('twitch.confirmSwitchBot')}
+            </SuitButton>
+          </>
+        }
+      >
+        <form className="suit-modal-form" onSubmit={handleConfirmSwitchBot} noValidate>
+          <p className="suit-modal-lead">{t('twitch.switchBotModalDesc')}</p>
+          <p className="suit-hint">{t('twitch.switchBotCancelHint')}</p>
+          <label className="suit-field">
+            <span className="suit-field-label">{t('twitch.switchBotLoginLabel')}</span>
+            <input
+              type="text"
+              className="suit-input suit-num suit-input-plain"
+              value={switchBotLoginInput}
+              onChange={(e) => {
+                setSwitchBotLoginInput(e.target.value);
+                setSwitchBotError(null);
+              }}
+              placeholder={t('twitch.botLoginPlaceholder')}
+              autoComplete="off"
+              spellCheck={false}
+              disabled={roleBusy.bot}
+            />
+          </label>
+          {switchBotError && (
+            <div className="suit-inline-alert is-error" role="alert">
+              <AlertTriangle size={14} aria-hidden />
+              <span>{switchBotError}</span>
+            </div>
+          )}
+        </form>
+      </SuitModal>
 
       <SuitModal
         open={disconnectRole !== null}

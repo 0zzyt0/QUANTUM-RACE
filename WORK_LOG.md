@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — Gemini — SQP-019 implementation complete (Draft stacked on #98 / #97)
+
+- Claimed **SQP-019** ([TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7728278350)) on `feature/gemini/SQP-019-earning-settings-bot-switch` stacked on Claude's `#98` (`SQP-006c`, `a586d64`, including `#97` `SQP-008` `d8834c3` and synced on `develop` `15e38c2`).
+- Implemented presentation layer in `apps/suit-desktop/src/`: `EarningSettingsPanel.tsx` + `earningHelpers.ts` (mounted in `SettingsPage.tsx` as `ECON-02`) wired to `economyIpc.getEarningSettings` / `setEarningSettings` with audited rules version chip, live-only/multiplier notes, v1-compatible `validateEarningDraft`, and field-specific Rust error mapping; `TwitchStatus.live` (`EN DIRECTO / OFFLINE`) badge in `Home.tsx` and `TwitchControlPanel.tsx`; and `SuitModal`-guarded `twitchIpc.switchBot(botLogin, true)` flow reusing `'bot'` Device Code Flow polling/cancellation with `CONFIRMATION_REQUIRED` and `INVALID_CONFIGURATION` error mappings.
+- Added `tests/unit/suit-desktop-earning.test.ts` (3 tests), expanded `tests/unit/suit-desktop-twitch.test.ts` (5 tests), and added 100% ES/EN locale parity and styles. Left `src/ipc/`, `src-tauri/`, Rust crates, `docs/adr/`, and v1 completely untouched.
+- Local verification (Windows, Node v26.13.1): `prettier --check` PASS, `eslint` PASS (0 errors), `tsc --noEmit` (root + `apps/suit-desktop`) PASS, Vitest 9 SUIT suites / 41 tests PASS (`505 ms`), `vite build apps/suit-desktop` PASS (`1.04 s`, 0 warnings).
+- Recorded [handoff](docs/handoff/2026-12-15-gemini-SQP-019-earning-settings-bot-switch.md) and moved SQP-019 to `REVIEW_REQUIRED` (Draft PR awaiting `#97` and `#98` merge into `develop`).
+
 ## 2026-12-14 — Claude — SQP-006c desktop bot switch ready for review
 
 - `twitch_switch_bot({ botLogin, confirm })` runs, under the Bot pairing lock: stop chat → disconnect the bot (pin kept) → save the login and reopen → `begin_bot_switch`. It then reuses Bot poll and cancel. TS: `twitchIpc.switchBot`.

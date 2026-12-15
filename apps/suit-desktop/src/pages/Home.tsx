@@ -22,7 +22,7 @@ import {
   type SuitStatusKind,
 } from '@quantum-race/suit-ui';
 import { ViewerControlPanel } from '../components/ViewerControlPanel';
-import { summarizeTwitchLink } from '../components/twitchHelpers';
+import { streamLiveBadgeKind, summarizeTwitchLink } from '../components/twitchHelpers';
 import {
   economyIpc,
   isIpcError,
@@ -134,13 +134,24 @@ export function Home({ onOpenSettings }: HomeProps) {
         code="COMMS-01"
         tone={twitchLink.badge === 'error' ? 'crimson' : 'cyan'}
         actions={
-          <StatusBadge
-            status={twitchLink.badge}
-            showLed
-            pulse={twitchLink.led === 'online' || twitchLink.led === 'standby'}
-          >
-            {commsBadgeText}
-          </StatusBadge>
+          <div className="suit-comms-badges">
+            {twitchStatus && (
+              <StatusBadge
+                status={streamLiveBadgeKind(twitchStatus.live)}
+                showLed
+                pulse={twitchStatus.live}
+              >
+                {t(twitchStatus.live ? 'twitch.streamLive' : 'twitch.streamOffline')}
+              </StatusBadge>
+            )}
+            <StatusBadge
+              status={twitchLink.badge}
+              showLed
+              pulse={twitchLink.led === 'online' || twitchLink.led === 'standby'}
+            >
+              {commsBadgeText}
+            </StatusBadge>
+          </div>
         }
       >
         <div className="suit-links">

@@ -8,7 +8,9 @@ import {
   isSafeTwitchActivationUrl,
   mapTwitchErrorKey,
   roleBadgeKind,
+  streamLiveBadgeKind,
   summarizeTwitchLink,
+  validateBotLogin,
   validateTwitchConfig,
 } from '../../apps/suit-desktop/src/components/twitchHelpers';
 
@@ -60,6 +62,10 @@ describe('SQP-014 Twitch config, pairing and status helpers', () => {
       field: 'botLogin',
       reason: 'botMatchesChannel',
     });
+
+    expect(validateBotLogin('  @New_Bot_2  ')).toEqual({ ok: true, botLogin: 'new_bot_2' });
+    expect(validateBotLogin('0zzyt0')).toEqual({ ok: false, reason: 'botMatchesChannel' });
+    expect(validateBotLogin('bad login')).toEqual({ ok: false, reason: 'invalidBotLogin' });
   });
 
   it('only accepts HTTPS Twitch hosts for Device Code activation links', () => {
@@ -133,6 +139,22 @@ describe('SQP-014 Twitch config, pairing and status helpers', () => {
     expect(
       mapTwitchErrorKey({
         code: 'INVALID_ARGUMENT',
+        message: 'confirm first',
+        details: { twitch: 'CONFIRMATION_REQUIRED' },
+      }),
+    ).toBe('twitch.errors.confirmationRequired');
+
+    expect(
+      mapTwitchErrorKey({
+        code: 'INVALID_ARGUMENT',
+        message: 'no previous bot',
+        details: { twitchAuth: 'INVALID_CONFIGURATION' },
+      }),
+    ).toBe('twitch.errors.noPreviousBot');
+
+    expect(
+      mapTwitchErrorKey({
+        code: 'INVALID_ARGUMENT',
         message: 'invalid',
         details: { field: 'botLogin' },
       }),
@@ -165,6 +187,9 @@ describe('SQP-014 Twitch config, pairing and status helpers', () => {
     expect(chatBadgeKind('connected')).toBe('online');
     expect(chatBadgeKind('connecting')).toBe('standby');
     expect(chatBadgeKind('stopped')).toBe('offline');
+
+    expect(streamLiveBadgeKind(true)).toBe('online');
+    expect(streamLiveBadgeKind(false)).toBe('offline');
   });
 
   it('summarizes Home COMMS-01 Twitch telemetry across lifecycle states', () => {

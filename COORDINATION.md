@@ -5,7 +5,18 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by claude (SQP-006c desktop adapter ready for review)_
+_Last updated: 2026-12-15 by gemini (SQP-019 QC earning settings, stream live badge & bot switch UI ready for review — Draft stacked on #98)_
+
+## SQP-019 — Desktop UI for QC earning settings, stream live status & confirmed bot switch
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-15-gemini-SQP-019-earning-settings-bot-switch.md)
+
+Branch `feature/gemini/SQP-019-earning-settings-bot-switch`, stacked on Claude's #98 (`SQP-006c` `a586d64`, which includes #97 `SQP-008` `d8834c3` and is synced on `develop` `15e38c2`). [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7728278350). Presentation layer only (`apps/suit-desktop/src/`, locales, styles, unit tests):
+
+- `EarningSettingsPanel.tsx` & `earningHelpers.ts` (mounted as `ECON-02` in `SettingsPage.tsx`): wired to `economyIpc.getEarningSettings` / `setEarningSettings`, showing audited rules `version`, live-only/multiplier hints, integer validation mirroring Rust's `validate_changes` (preserving untouched v1-imported oversized values), and structured `INVALID_ARGUMENT` field/min/max error mapping;
+- `TwitchStatus.live` badge (`EN DIRECTO / OFFLINE`) in `Home.tsx` (`COMMS-01`) and `TwitchControlPanel.tsx`;
+- `twitchIpc.switchBot(botLogin, true)` flow in `TwitchControlPanel.tsx` behind an explicit `SuitModal` confirmation (`AUTH-SWAP`), handing the returned `TwitchActivation` into existing `'bot'` Device Code Flow polling/cancellation, plus `CONFIRMATION_REQUIRED` and `INVALID_CONFIGURATION` mappings in `twitchHelpers.ts`;
+- `tests/unit/suit-desktop-earning.test.ts` (3 tests) + expanded `tests/unit/suit-desktop-twitch.test.ts` (5 tests) + 100% ES/EN locale parity. Stays Draft until `#97` and `#98` merge into `develop`.
 
 ## SQP-006c (desktop) — Bot switch adapter
 

@@ -986,3 +986,115 @@ body {
   align-items: center;
   gap: 8px;
 }
+
+/* ---- Earning Settings, Stream Live & Bot Switch (SQP-019) --------------- */
+.suit-comms-badges,
+.suit-twitch-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.suit-twitch-live-note {
+  margin: -6px 0 0;
+}
+.suit-input-plain {
+  padding: 9px 12px;
+}
+.suit-input.is-invalid {
+  border-color: var(--suit-crimson, #ff3b5c);
+  box-shadow: 0 0 0 2px rgb(255 59 92 / 0.22);
+}
+.suit-earning {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.suit-earning-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.24);
+  background: rgb(0 224 255 / 0.06);
+  font-size: 12.5px;
+  color: var(--suit-ink-dim);
+}
+.suit-earning-banner-copy {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-width: 240px;
+  color: var(--suit-ink);
+}
+.suit-earning-banner-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.suit-earning-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.suit-earning-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+  gap: 12px;
+}
+.suit-earning-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.16);
+  background: rgb(4 9 18 / 0.5);
+}
+.suit-earning-field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.suit-earning-range {
+  font-size: 11px;
+  color: var(--suit-ink-faint);
+}
+.suit-earning-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.suit-earning-input-row .suit-input {
+  padding: 8px 10px;
+}
+.suit-earning-unit {
+  font-size: 11.5px;
+  color: var(--suit-cyan);
+  white-space: nowrap;
+}
+.suit-earning-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.suit-earning-audit-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.suit-earning-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
