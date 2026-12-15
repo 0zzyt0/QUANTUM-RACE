@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated on 2026-12-14 by ChatGPT for SQP-007 and SQP-006c_
+_Last updated on 2026-12-15 by ChatGPT for SQP-007b_
 
 ## SUIT - QUANTUM PLAY! (Rust/Tauri 2) — started 2026-12-14
 
@@ -8,8 +8,12 @@ _Last updated on 2026-12-14 by ChatGPT for SQP-007 and SQP-006c_
 
 - **In develop:** SQP-001/002 (#84): the workspace, the v1-compatible SQLite layer (schema parity with v1 verified) and the Tauri shell. See the [handoff](docs/handoff/2026-12-14-claude-SQP-001-002.md).
 - **Merged (#85):** SQP-003 `suit-economy`: wallet API, eligibility gate, quarantine and `!canjear` (1 Ticket = 1000 QC). Files it writes pass the v1 audit and balance checks. See the [handoff](docs/handoff/2026-12-14-claude-SQP-003-economy.md).
-- **Twitch integration** — OAuth #83 and whispers #87 are in develop. Helix reads, EventSub and explicit bot replacement passed review in #92.
+- **Twitch integration** — OAuth #83 and whispers #87 are in develop. Helix reads, EventSub and explicit bot replacement merged in #92.
 - **Not released:** nothing in SUIT is released yet. v1.0.1 below remains the shipped product.
+
+## SQP-007b — Stream state and chatters awaiting integration
+
+[Host contract and tests](docs/handoff/2026-12-15-chatgpt-SQP-007b-stream-state-chatters.md). The Twitch backend restores committed stream ends from profile receipts, checks Helix on startup, reconnect and every two minutes while live, and reads the chat roster. [PR #100](https://github.com/0zzyt0/QUANTUM-RACE/pull/100) now tracks verified streams awaiting offline notices across restarts. Claude confirmed the delayed-end fixes, including both event orderings at 5 and 150 seconds. #97 and #98 are in develop. The desktop still needs to connect verified observations to the live gate. A [separate router issue](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730016486) can suppress a redemption refusal during a concurrent write. Presence credits are separate work.
 
 ## SQP-007 and SQP-006c — Twitch backend
 

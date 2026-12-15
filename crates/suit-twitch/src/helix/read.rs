@@ -24,6 +24,21 @@ pub struct SyncSummary {
     pub total: usize,
 }
 
+/// Private presence input. The host must check the profile, channel and
+/// uninterrupted live interval before applying any earning policy.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Chatters {
+    pub environment: suit_core::DataEnvironment,
+    pub broadcaster_id: String,
+    pub users: Vec<User>,
+}
+
+#[derive(Clone, Copy)]
+enum Listing {
+    Roster(Roster),
+    Chatters,
+}
+
 #[derive(Deserialize)]
 struct Page {
     data: Vec<Value>,
@@ -92,7 +107,8 @@ impl<T: TokenSource> Helix<T> {
                 StatusCode::ACCEPTED,
             ),
         };
-        let network = || Error::internal("Twitch request failed");
+        let network =
+            || Error::internal("Twitch request failed").with_details(json!({"helix":"NETWORK"}));
         let mut res = req
             .header("Client-Id", &self.client_id)
             .bearer_auth(token.bearer())
@@ -158,6 +174,10 @@ impl<T: TokenSource> Helix<T> {
                 if v["user_id"] != channel || v["type"] != "live" {
                     return Err(invalid());
                 }
+                let started_at = timestamp(v["started_at"].as_str().ok_or_else(invalid)?)?;
+                if started_at > now_millis() {
+                    return Err(invalid());
+                }
                 Ok(Stream {
                     id: v["id"]
                         .as_str()
@@ -166,7 +186,7 @@ impl<T: TokenSource> Helix<T> {
                         .into(),
                     viewers: serde_json::from_value(v["viewer_count"].clone())
                         .map_err(|_| invalid())?,
-                    started_at: timestamp(v["started_at"].as_str().ok_or_else(invalid)?)?,
+                    started_at,
                 })
             })
             .transpose()
@@ -177,6 +197,25 @@ impl<T: TokenSource> Helix<T> {
 impl Helix<crate::auth::TwitchAuth> {
     pub(crate) fn environment(&self) -> suit_core::DataEnvironment {
         self.tokens.environment()
+    }
+
+    /// One complete GET /chat/chatters scan with the broadcaster as moderator.
+    /// No partial scan, viewer count estimate or cached data is returned on error.
+    pub async fn chatters(&self, channel: &str) -> Result<Ingress<Chatters>> {
+        let start = now_millis();
+        let rows = self.snapshot(channel, Listing::Chatters).await?;
+        Ok(Ingress {
+            event_id: uuid::Uuid::new_v4().to_string(),
+            kind: "helix.chatters".into(),
+            twitch_user_id: None,
+            sent_at: start,
+            received_at: now_millis(),
+            payload: Chatters {
+                environment: self.environment(),
+                broadcaster_id: channel.into(),
+                users: rows.into_iter().map(|m| m.user).collect(),
+            },
+        })
     }
 
     pub async fn sync_followers(
@@ -209,13 +248,7 @@ impl Helix<crate::auth::TwitchAuth> {
             .await
             .map_err(storage)?;
         let start = now_millis();
-        let path = match roster {
-            Roster::Followers => "channels/followers",
-            Roster::Subscribers => "subscriptions",
-        };
-        let rows = timeout(Duration::from_secs(60), self.pages(channel, path, roster))
-            .await
-            .map_err(|_| Error::internal("Twitch snapshot timed out"))??;
+        let rows = self.snapshot(channel, Listing::Roster(roster)).await?;
         let mut tx = begin(pool, channel, self.environment()).await?;
         roster.apply(&mut tx, &rows, start, true).await?;
         tx.commit().await.map_err(storage)?;
@@ -236,19 +269,28 @@ impl Helix<crate::auth::TwitchAuth> {
         })
     }
 
-    async fn pages(
-        &self,
-        channel: &str,
-        path: &'static str,
-        roster: Roster,
-    ) -> Result<Vec<Member>> {
+    async fn snapshot(&self, channel: &str, listing: Listing) -> Result<Vec<Member>> {
+        timeout(Duration::from_secs(60), self.pages(channel, listing))
+            .await
+            .map_err(|_| Error::internal("Twitch snapshot timed out"))?
+    }
+
+    async fn pages(&self, channel: &str, listing: Listing) -> Result<Vec<Member>> {
+        let (path, first, limit) = match listing {
+            Listing::Roster(Roster::Followers) => ("channels/followers", "100", 100),
+            Listing::Roster(Roster::Subscribers) => ("subscriptions", "100", 100),
+            Listing::Chatters => ("chat/chatters", "1000", 1000),
+        };
         let mut after: Option<String> = None;
         let mut expected = None;
         let mut rows = Vec::new();
         let mut ids = HashSet::new();
         let mut cursors = HashSet::new();
         for _ in 0..100 {
-            let mut query = vec![("broadcaster_id", channel), ("first", "100")];
+            let mut query = vec![("broadcaster_id", channel), ("first", first)];
+            if matches!(listing, Listing::Chatters) {
+                query.push(("moderator_id", channel));
+            }
             if let Some(ref cursor) = after {
                 query.push(("after", cursor))
             }
@@ -257,18 +299,20 @@ impl Helix<crate::auth::TwitchAuth> {
                     .map_err(|_| invalid())?;
             if *expected.get_or_insert(page.total) != page.total
                 || page.total > 10_000
-                || page.data.len() > 100
+                || page.data.len() > limit
+                || rows.len() + page.data.len() > page.total
                 || (page.data.is_empty() && page.pagination.cursor.is_some())
             {
                 return Err(invalid());
             }
             for v in page.data {
-                let (tier, gift) = match roster {
-                    Roster::Followers => {
+                let (tier, gift) = match listing {
+                    Listing::Chatters => (None, false),
+                    Listing::Roster(Roster::Followers) => {
                         timestamp(v["followed_at"].as_str().ok_or_else(invalid)?)?;
                         (None, false)
                     }
-                    Roster::Subscribers => {
+                    Listing::Roster(Roster::Subscribers) => {
                         if v["broadcaster_id"] != channel {
                             return Err(invalid());
                         }

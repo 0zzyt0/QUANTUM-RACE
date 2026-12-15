@@ -2,6 +2,7 @@
 //! Stop the worker before disconnecting OAuth or changing profiles.
 mod protocol;
 mod socket;
+mod stream_end;
 #[cfg(test)]
 mod tests;
 
@@ -20,11 +21,29 @@ pub enum Phase {
     End,
 }
 
+/// Backend-only state of one uninterrupted observation. Unknown and Offline
+/// both close the live gate. Never backfill the gap before verified_at.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StreamState {
+    Unknown,
+    Offline,
+    Live {
+        id: String,
+        started_at: Millis,
+        verified_at: Millis,
+    },
+}
+
 /// The purchaser of a gift bundle and the recipient of a subscription are
 /// different events. Never award the purchaser from Subscribe. Anonymous
 /// gifts and cheers carry no identity. Chat and resub text are discarded.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
+    StreamOnline {
+        id: String,
+        started_at: Millis,
+    },
+    StreamOffline,
     Follow {
         user: User,
         followed_at: Millis,
@@ -76,7 +95,7 @@ impl Event {
             | Self::Raid { from: user, .. } => Some(user),
             Self::Gift { giver, .. } => giver.as_ref(),
             Self::Cheer { sender, .. } => sender.as_ref(),
-            Self::HypeTrain { .. } => None,
+            Self::HypeTrain { .. } | Self::StreamOnline { .. } | Self::StreamOffline => None,
         }
     }
 
@@ -118,6 +137,10 @@ pub enum Outcome {
 /// Membership has been reconciled even when earnings are paused. Return an
 /// error to roll everything back. No external I/O or publishing inside apply.
 pub trait Effects: Send {
+    /// Update the host's live interval synchronously. Do not authorize spending
+    /// directly from raw events. Gaps, shutdown and cancellation clear the state.
+    fn stream_state(&mut self, _state: StreamState) {}
+
     /// Fresh subscriptions are active. Schedule a background Helix refresh
     /// here to reconcile membership changes missed during a disconnect.
     fn connected(&mut self) {}
@@ -157,13 +180,15 @@ async fn begin_event(
     begin(pool, channel, environment).await
 }
 
+/// True only for a newly committed receipt.
 async fn process(
     pool: &SqlitePool,
     channel: &str,
     environment: suit_core::DataEnvironment,
     event: &Ingress<Event>,
     effects: &mut impl Effects,
-) -> Result<()> {
+    end: Option<&mut stream_end::StreamEnd>,
+) -> Result<bool> {
     let mut tx = begin_event(pool, channel, environment).await?;
     let previous: Option<(String, Option<String>, Millis)> = sqlx::query_as(
         "SELECT event_type,twitch_user_id,sent_at FROM twitch_event_receipts WHERE message_id=?",
@@ -180,9 +205,12 @@ async fn process(
             ));
         }
         tx.rollback().await.map_err(storage)?;
-        return Ok(());
+        return Ok(false);
     }
     event.payload.membership(&mut tx, event.sent_at).await?;
+    if let Some(end) = end {
+        end.save(&mut tx).await?;
+    }
     let outcome = effects.apply(&mut tx, event).await?;
     let label = match outcome {
         Outcome::Applied => "applied",
@@ -195,5 +223,5 @@ async fn process(
         .bind(event.sent_at).bind(event.received_at).execute(&mut *tx).await.map_err(storage)?;
     tx.commit().await.map_err(storage)?;
     effects.committed(event, outcome);
-    Ok(())
+    Ok(true)
 }
