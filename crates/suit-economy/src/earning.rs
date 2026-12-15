@@ -104,7 +104,18 @@ impl EarningSettings {
 
     /// `INVALID_ARGUMENT` with `details.field` naming the first bad value.
     pub fn validate(&self) -> Result<()> {
-        for (field, value) in FIELDS.iter().zip(self.values()) {
+        self.validate_changes(None)
+    }
+
+    /// Editor limits apply to every field, or only to the fields that differ
+    /// from `current`: a value imported from v1 above a limit (v1 sets no
+    /// upper bound) is kept as it is while other fields are edited.
+    fn validate_changes(&self, current: Option<&EarningSettings>) -> Result<()> {
+        let before = current.map(EarningSettings::values);
+        for (i, (field, value)) in FIELDS.iter().zip(self.values()).enumerate() {
+            if before.is_some_and(|b| b[i] == value) {
+                continue;
+            }
             if !(field.min..=field.max).contains(&value) {
                 return Err(Error::new(
                     ErrorCode::InvalidArgument,
@@ -146,9 +157,11 @@ pub fn parse_settings(config: &Value) -> Result<EarningSettings> {
     for (slot, field) in values.iter_mut().zip(&FIELDS) {
         *slot = match get_path(config, field.path) {
             None if field.name == "qcPerBit" => DEFAULT_QC_PER_BIT,
+            // Any value v1 accepts reads fine (no upper bound there); the
+            // editor limits apply when a value is changed.
             Some(v) => v
                 .as_i64()
-                .filter(|n| (field.min..=field.max).contains(n))
+                .filter(|n| (field.min..=suit_core::MAX_EXACT).contains(n))
                 .ok_or_else(|| Error::integrity(format!("invalid reward rules: {}", field.name)))?,
             None => {
                 return Err(Error::integrity(format!(
@@ -192,7 +205,16 @@ pub async fn save_earning_settings(
     actor: &str,
     at: Millis,
 ) -> Result<i64> {
-    next.validate()?;
+    // Never storable (below the minimum or past exact integers): refused
+    // up front. The editor limits are checked against the current version
+    // inside the savepoint, for the changed fields only.
+    if FIELDS
+        .iter()
+        .zip(next.values())
+        .any(|(f, v)| !(f.min..=suit_core::MAX_EXACT).contains(&v))
+    {
+        next.validate()?;
+    }
     let mut tx = savepoint(conn).await?;
     let result = save_in(&mut tx, next, actor, at).await;
     finish(tx, result).await
@@ -210,6 +232,7 @@ async fn save_in(
     if current == *next {
         return Ok(version);
     }
+    next.validate_changes(Some(&current))?;
     // v1 review T3: versions take effect in time order, never at the same
     // millisecond as a decision already saved.
     if created_by != "system" && at <= created_at {

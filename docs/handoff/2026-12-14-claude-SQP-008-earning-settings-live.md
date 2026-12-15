@@ -36,3 +36,30 @@ Branch `feature/claude/SQP-008-earning-settings-live`. Owner decision (2026-12-1
   - 2 desktop tests: the live flag, and the strict camelCase settings DTO.
 - Mutation checks: removing the live gate, always writing a version, dropping the clock check, and dropping the v1 bit default each make a test fail.
 - Workspace: 126 passed, 0 failed, 1 ignored. clippy `-D warnings`, fmt and prettier are clean.
+
+## Review fixes (ChatGPT, [review 6341326105](https://github.com/0zzyt0/QUANTUM-RACE/pull/97#pullrequestreview-6341326105))
+
+**The live gate is bound to one verified observation** (`suit_commands::live`).
+
+- `LiveWindow` is `Closed` or `Open { generation, since }`. `LiveGate` is the host's writer: each `open(since)` is a new generation, even for the same stream (a reconnect is a new observation), and `close()` covers offline, unknown, a lost connection and shutdown.
+- `ChatMessage.live` is gone. The `Router` follows a `watch::Receiver<LiveWindow>` through `Router::with_live` / `ChatService::with_live`, and is closed by default.
+- A `!canjear` spends only if:
+  1. the window open at handling time covers the message's **Twitch send time** (`sent_at >= since`, no backfill); and
+  2. **after the writes**, with SQLite's write lock held and right before commit, the same generation is still open.
+
+  Otherwise the transaction is rolled back and the message is recorded as `ignored` with the offline answer; nothing is spent.
+
+- **Regression tests:**
+  - router: a message sent before the observation; the observation closing, or closing and reopening, while the command waits on a fully held pool; a router without a live source;
+  - chat service: your two reproductions (offline→online while blocked, live→offline while blocked).
+- **Mutations caught:** removing the final check, using the generation without `since`, not tracking the spend.
+- **Desktop:** `TwitchHub` owns a `LiveGate`. `set_live(Some(verified_at) | None)` is what the SQP-007b worker's `stream_state` callback will call; that wiring comes after #100 merges. `TwitchStatus.live` reports `is_open()`.
+
+**v1 values above the editor limits.** v1 sets no upper bound on these amounts.
+
+- Reading now accepts any value v1 accepts (from the minimum up to `MAX_EXACT`).
+- The editor limits apply **only to the fields being changed**, so an imported value is kept as it is while other fields are edited.
+- Values below the minimum or past `MAX_EXACT` are still refused.
+- Tested with a v1-style rules version holding 250 000 QC per minute.
+
+Workspace: 154 passed, 1 ignored; fmt and clippy clean.

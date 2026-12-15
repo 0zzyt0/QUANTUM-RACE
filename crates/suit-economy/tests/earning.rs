@@ -243,3 +243,64 @@ fn v1_rules_without_the_suit_key_read_the_default_bit_rate() {
     assert!(v.get("suit").is_none());
     assert_eq!(suit_economy::earning::parse_settings(&v).unwrap(), DEFAULTS);
 }
+
+/// ChatGPT's #97 review: v1 sets no upper bound on these amounts. A file
+/// imported from v1 with a value above an editor limit still reads, and the
+/// streamer can edit the other fields without being forced to change it.
+#[tokio::test]
+async fn v1_values_above_the_editor_limits_still_read_and_stay_editable() {
+    let (_dir, pool) = pool().await;
+    let mut c = pool.acquire().await.unwrap();
+    let (version, _) = earning_settings(&mut c, T0).await.unwrap();
+    let json: String = sqlx::query_scalar("SELECT config_json FROM reward_rules WHERE version = ?")
+        .bind(version)
+        .fetch_one(&mut *c)
+        .await
+        .unwrap();
+    let mut config: serde_json::Value = serde_json::from_str(&json).unwrap();
+    config["presence"]["giveawayQpPerMinute"] = serde_json::json!(250_000);
+    config["version"] = serde_json::json!(version + 1);
+    sqlx::query(
+        "INSERT INTO reward_rules (version, config_json, created_at, created_by) VALUES (?, ?, ?, 'v1-import')",
+    )
+    .bind(version + 1)
+    .bind(config.to_string())
+    .bind(T0 + 1)
+    .execute(&mut *c)
+    .await
+    .unwrap();
+
+    let (_, current) = earning_settings(&mut c, T0 + 2).await.unwrap();
+    assert_eq!(current.qc_per_minute, 250_000);
+    // Another field changes; the imported value is kept as it is.
+    let next = EarningSettings {
+        qc_per_ticket: 2_000,
+        ..current
+    };
+    let saved = save_earning_settings(&mut c, &next, "owner", T0 + 3)
+        .await
+        .unwrap();
+    assert_eq!(
+        earning_settings(&mut c, T0 + 4).await.unwrap(),
+        (saved, next)
+    );
+    // Changing it is held to the editor limit.
+    let too_much = EarningSettings {
+        qc_per_minute: 250_001,
+        ..next
+    };
+    let e = save_earning_settings(&mut c, &too_much, "owner", T0 + 5)
+        .await
+        .unwrap_err();
+    assert_eq!(e.details.unwrap()["field"], "qcPerMinute");
+    // A value no v1 file can hold is still refused.
+    let negative = EarningSettings {
+        qc_per_minute: -1,
+        ..next
+    };
+    assert!(
+        save_earning_settings(&mut c, &negative, "owner", T0 + 6)
+            .await
+            .is_err()
+    );
+}

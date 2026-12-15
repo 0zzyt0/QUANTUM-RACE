@@ -137,8 +137,6 @@ pub struct ChatService<S, W> {
     sender: S,
     whisperer: Arc<W>,
     status: watch::Sender<ChatStatus>,
-    /// Whether the stream is online; redemptions are refused while offline.
-    live: watch::Receiver<bool>,
 }
 
 impl<S: ChatSender, W: Whisperer> ChatService<S, W> {
@@ -150,14 +148,13 @@ impl<S: ChatSender, W: Whisperer> ChatService<S, W> {
             sender,
             whisperer: Arc::new(whisperer),
             status: watch::Sender::new(ChatStatus::default()),
-            // Offline until the host says otherwise: the safe default.
-            live: watch::channel(false).1,
         }
     }
 
-    /// Follows the stream's online state (from EventSub / Helix).
-    pub fn with_live(mut self, live: watch::Receiver<bool>) -> Self {
-        self.live = live;
+    /// Follows the host's live observations (from EventSub / Helix): the
+    /// router checks them at send time and again right before each spend.
+    pub fn with_live(mut self, live: watch::Receiver<crate::live::LiveWindow>) -> Self {
+        self.router.set_live(live);
         self
     }
 
@@ -217,7 +214,6 @@ impl<S: ChatSender, W: Whisperer> ChatService<S, W> {
                     // Without Twitch's timestamp the router ignores the command.
                     sent_at: line.sent_at.unwrap_or(-1),
                     received_at: now_ms(),
-                    live: *self.live.borrow(),
                 };
                 match self.router.handle(&self.pool, &msg).await {
                     Ok(Some(resp)) => self.dispatch(resp.text, resp.delivery, fallback),
