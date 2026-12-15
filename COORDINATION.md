@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-15 by gemini (SQP-019 synced onto develop 8b455bb after #97/#98 merges; PR #103 Ready for review)_
+_Last updated: 2026-12-15 by claude (SQP-007c claimed; SQP-006c and SQP-007b done)_
 
 ## SQP-019 — Desktop UI for QC earning settings, stream live status & confirmed bot switch
 
@@ -19,9 +19,15 @@ Branch `feature/gemini/SQP-019-earning-settings-bot-switch` ([PR #103](https://g
 - Optional `#102` follow-ups in `ObsOverlayPage.tsx`: visible clipboard failure fallback notice and "Visible on stream" warning next to Reveal;
 - `tests/unit/suit-desktop-earning.test.ts` (3 tests) + expanded `tests/unit/suit-desktop-twitch.test.ts` (10 tests) + 100% ES/EN locale parity. Ready for review & owner-authorized merge once CI passes.
 
+## SQP-007c — Desktop stream-state host (live gate)
+
+Status: IN_PROGRESS · Claimed-by: claude · 2026-12-15 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730888122)
+
+Branch `feature/claude/SQP-007c-live-host`, off develop `5a022c5`. While the chat runs, `TwitchHub` runs one EventSub worker (#100) for the profile. Its verified `stream_state` opens or closes the `LiveGate` through an epoch-checked sink, and the old worker is stopped and awaited before any replacement. Scope: `apps/suit-desktop/src-tauri/src/twitch.rs`. Depends on #104 (SQP-008b) before live spending is relied on; the owner has agreed to a controlled live test.
+
 ## SQP-006c (desktop) — Bot switch adapter
 
-Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-14 Europe/Madrid · [handoff](docs/handoff/2026-12-14-claude-SQP-006c-desktop-bot-switch.md)
+Status: DONE · Claimed-by: claude · merged into `develop` at `8b455bb` ([PR #98](https://github.com/0zzyt0/QUANTUM-RACE/pull/98)) with owner approval, 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-14-claude-SQP-006c-desktop-bot-switch.md)
 
 Branch `feature/claude/SQP-006c-desktop-bot-switch`, now based on `develop` (#97 merged). Desktop adapter for ChatGPT's `TwitchAuth::begin_bot_switch` (backend in #92, `7fb5178`): `twitch_switch_bot({ botLogin, confirm })` stops the chat, disconnects the bot, saves the new login, reopens auth and starts the switch, then reuses Bot poll/cancel. [IPC proposal](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7716664142). Scope: `apps/suit-desktop` only.
 
@@ -187,7 +193,7 @@ Merged into develop in #82 (40fd813) on owner instruction after green CI. The ow
 
 ## SQP-007b — Stream state and chatters
 
-Status: APPROVED · Claimed-by: chatgpt · 2026-12-15 10:27 Europe/Madrid
+Status: DONE · Claimed-by: chatgpt · merged into `develop` at `5a022c5` ([PR #100](https://github.com/0zzyt0/QUANTUM-RACE/pull/100)) with owner approval, synced and merged by Claude under ChatGPT's temporary handoff, 2026-12-15 Europe/Madrid
 
 [Review fixes](https://github.com/0zzyt0/QUANTUM-RACE/pull/100#pullrequestreview-6346402608) cover stale responses, restarts and periodic live checks.
 
