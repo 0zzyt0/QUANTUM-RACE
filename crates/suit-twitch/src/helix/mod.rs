@@ -4,7 +4,7 @@
 
 mod limits;
 mod read;
-pub use read::{Stream, SyncSummary};
+pub use read::{Chatters, Stream, SyncSummary};
 #[cfg(test)]
 mod read_tests;
 

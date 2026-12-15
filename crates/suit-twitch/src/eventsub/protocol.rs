@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 use suit_core::{Error, ErrorCode, Ingress, Millis, Result};
 
-pub(super) const TOPICS: [(&str, &str); 10] = [
+pub(super) const TOPICS: [(&str, &str); 12] = [
     ("channel.follow", "2"),
     ("channel.subscribe", "1"),
     ("channel.subscription.end", "1"),
@@ -18,6 +18,8 @@ pub(super) const TOPICS: [(&str, &str); 10] = [
     ("channel.hype_train.begin", "2"),
     ("channel.hype_train.progress", "2"),
     ("channel.hype_train.end", "2"),
+    ("stream.online", "1"),
+    ("stream.offline", "1"),
 ];
 
 fn condition(kind: &str, channel: &str) -> Value {
@@ -97,11 +99,17 @@ pub(super) fn notification(
     }
     check_subscription(s, &subscription(kind, version, channel, session))?;
     let payload = decode(kind, channel, &v["payload"]["event"])?;
+    let sent_at = timestamp(m["message_timestamp"].as_str().ok_or_else(invalid)?)?;
+    if let Event::StreamOnline { started_at, .. } = &payload
+        && *started_at > sent_at.min(now)
+    {
+        return Err(invalid());
+    }
     Ok(Ingress {
         event_id: opaque(&m["message_id"])?.into(),
         kind: kind.into(),
         twitch_user_id: payload.user().map(|u| u.id.clone()),
-        sent_at: timestamp(m["message_timestamp"].as_str().ok_or_else(invalid)?)?,
+        sent_at,
         received_at: now,
         payload,
     })
@@ -142,6 +150,13 @@ fn decode(kind: &str, channel: &str, e: &Value) -> Result<Event> {
     };
     let tier = || serde_json::from_value(e["tier"].clone()).map_err(|_| invalid());
     Ok(match kind {
+        "stream.online" if e["type"] == "live" && crate::helix::valid_id(text("id")?) => {
+            Event::StreamOnline {
+                id: text("id")?.into(),
+                started_at: date("started_at")?,
+            }
+        }
+        "stream.offline" => Event::StreamOffline,
         "channel.follow" => Event::Follow {
             user: user()?,
             followed_at: date("followed_at")?,
