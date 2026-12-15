@@ -12,28 +12,34 @@ import {
   Pickaxe,
   ShieldCheck,
   Sparkles,
+  Ticket,
   Timer,
   Trophy,
   Users,
 } from 'lucide-react';
 import {
   EmptyState,
+  SegmentedControl,
   StatusBadge,
   SuitButton,
   SuitModal,
   SuitPanel,
   TelemetryStat,
+  type SegmentedOption,
   type SuitLocale,
 } from '@quantum-race/suit-ui';
 import { formatTimerSeconds, isRevealPhase } from '@quantum-race/suit-renderers';
 import {
+  DEFAULT_MINING_CONFIG,
   MINING_CONFIG_BOUNDS,
   createMiningPreviewScenario,
+  formatRewardSpec,
   lifecycleBadgeKind,
   validateMiningConfig,
   type MiningConfig,
   type MiningConfigDraft,
   type MiningScenarioId,
+  type RewardKind,
 } from '../components/minigameConsoleModels';
 
 interface MiningPageProps {
@@ -47,15 +53,10 @@ const SCENARIO_ORDER: readonly MiningScenarioId[] = [
   'safety_delay',
   'round1_reveal',
   'round3_finished',
+  'round3_consolation',
   'cancelled',
   'error',
 ];
-
-const DEFAULT_CONFIG: MiningConfig = {
-  entryCostQc: 100,
-  prizeQc: 2500,
-  roundDurationSec: 45,
-};
 
 /**
  * Minería Loca desktop operator console (SQP-020).
@@ -69,26 +70,48 @@ export function MiningPage({ onOpenObs }: MiningPageProps) {
   const locale: SuitLocale = i18n.language === 'en' ? 'en' : 'es';
 
   const [scenario, setScenario] = useState<MiningScenarioId>('round1_picks');
-  const [config, setConfig] = useState<MiningConfig>(DEFAULT_CONFIG);
+  const [config, setConfig] = useState<MiningConfig>(DEFAULT_MINING_CONFIG);
   const [draft, setDraft] = useState<MiningConfigDraft>({
-    entryCostQc: String(DEFAULT_CONFIG.entryCostQc),
-    prizeQc: String(DEFAULT_CONFIG.prizeQc),
-    roundDurationSec: String(DEFAULT_CONFIG.roundDurationSec),
+    entryCostQc: String(DEFAULT_MINING_CONFIG.entryCostQc),
+    prizeKind: DEFAULT_MINING_CONFIG.prize.kind,
+    prizeAmount: String(DEFAULT_MINING_CONFIG.prize.amount),
+    consolationKind: DEFAULT_MINING_CONFIG.consolation.kind,
+    consolationAmount: String(DEFAULT_MINING_CONFIG.consolation.amount),
+    penaltyQc: String(DEFAULT_MINING_CONFIG.penaltyQc),
+    roundDurationSec: String(DEFAULT_MINING_CONFIG.roundDurationSec),
   });
   const [configError, setConfigError] = useState<string | null>(null);
   const [configSavedNotice, setConfigSavedNotice] = useState(false);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
+
+  const rewardKindOptions: SegmentedOption<RewardKind>[] = [
+    { value: 'qc', label: t('minigames.rewardKind.qc'), icon: Coins },
+    { value: 'tickets', label: t('minigames.rewardKind.tickets'), icon: Ticket },
+  ];
 
   const state = useMemo(() => createMiningPreviewScenario(scenario, config), [scenario, config]);
   const revealed = isRevealPhase(state.overlay.phase);
   const canCancel =
     state.status === 'lobby' || state.status === 'running' || state.status === 'safety_delay';
 
+  const prizeBounds =
+    draft.prizeKind === 'tickets'
+      ? MINING_CONFIG_BOUNDS.prizeTickets
+      : MINING_CONFIG_BOUNDS.prizeQc;
+  const consolationBounds =
+    draft.consolationKind === 'tickets'
+      ? MINING_CONFIG_BOUNDS.consolationTickets
+      : MINING_CONFIG_BOUNDS.consolationQc;
+
   const handleApplyConfig = (e: FormEvent) => {
     e.preventDefault();
     setConfigSavedNotice(false);
     const check = validateMiningConfig(draft);
     if (!check.ok) {
+      if (check.reason === 'entryNotBelowPrize') {
+        setConfigError(t('minigames.errors.entryNotBelowPrize'));
+        return;
+      }
       const key =
         check.reason === 'notInteger'
           ? 'minigames.errors.notInteger'
@@ -96,8 +119,8 @@ export function MiningPage({ onOpenObs }: MiningPageProps) {
       setConfigError(
         t(key, {
           field: t(`mining.fields.${check.field}`),
-          min: check.min,
-          max: check.max,
+          min: check.min ?? 0,
+          max: check.max ?? 0,
         }),
       );
       return;
@@ -111,6 +134,9 @@ export function MiningPage({ onOpenObs }: MiningPageProps) {
     setCancelModalOpen(false);
     setScenario('cancelled');
   };
+
+  const settlementReward =
+    state.settlementKind === 'consolation_survivors' ? state.consolation : state.prize;
 
   return (
     <div className="suit-grid">
@@ -186,11 +212,27 @@ export function MiningPage({ onOpenObs }: MiningPageProps) {
           <div className="suit-stats">
             <TelemetryStat
               label={t('mining.stats.prize')}
-              value={state.prizeQc}
+              value={state.prize.amount}
+              locale={locale}
+              unit={t(`minigames.rewardKind.${state.prize.kind}`)}
+              icon={state.prize.kind === 'tickets' ? Ticket : Coins}
+              tone="amber"
+            />
+            <TelemetryStat
+              label={t('mining.stats.consolation')}
+              value={state.consolation.amount}
+              locale={locale}
+              unit={t(`minigames.rewardKind.${state.consolation.kind}`)}
+              icon={state.consolation.kind === 'tickets' ? Ticket : Coins}
+              tone="emerald"
+            />
+            <TelemetryStat
+              label={t('mining.stats.penalty')}
+              value={state.penaltyQc}
               locale={locale}
               unit="QC"
-              icon={Coins}
-              tone="amber"
+              icon={Flame}
+              tone="violet"
             />
             <TelemetryStat
               label={t('mining.stats.survivors')}
@@ -280,15 +322,16 @@ export function MiningPage({ onOpenObs }: MiningPageProps) {
             <div className="suit-winners-box" role="status">
               <div className="suit-winners-head">
                 <Trophy size={16} aria-hidden />
-                <span className="suit-title">{t('mining.winnersTitle')}</span>
+                <span className="suit-title">
+                  {state.settlementKind === 'consolation_survivors'
+                    ? t('mining.winnersConsolationTitle')
+                    : t('mining.winnersNuggetTitle')}
+                </span>
               </div>
               <div className="suit-winners-list">
                 {state.overlay.roundWinners.map((w) => (
                   <span key={w.displayName} className="suit-cmd-chip suit-num">
-                    {w.displayName}
-                    {w.rewardQc > 0
-                      ? ` · +${new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'es-ES').format(w.rewardQc)} QC`
-                      : ''}
+                    {w.displayName} · +{formatRewardSpec(settlementReward, locale)}
                   </span>
                 ))}
               </div>
@@ -319,18 +362,90 @@ export function MiningPage({ onOpenObs }: MiningPageProps) {
               />
             </label>
 
+            <div className="suit-field">
+              <span className="suit-field-label">{t('mining.fields.prizeKind')}</span>
+              <SegmentedControl
+                value={draft.prizeKind}
+                options={rewardKindOptions}
+                onChange={(prizeKind) => {
+                  setDraft((p) => ({
+                    ...p,
+                    prizeKind,
+                    prizeAmount: prizeKind === 'tickets' ? '2' : '2500',
+                  }));
+                  setConfigError(null);
+                  setConfigSavedNotice(false);
+                }}
+                ariaLabel={t('mining.fields.prizeKind')}
+              />
+            </div>
+
             <label className="suit-field">
               <span className="suit-field-label">
-                {t('mining.fields.prizeQc')} ({MINING_CONFIG_BOUNDS.prizeQc.min}–
-                {MINING_CONFIG_BOUNDS.prizeQc.max})
+                {t('mining.fields.prizeAmount')} ({prizeBounds.min}–{prizeBounds.max}{' '}
+                {t(`minigames.rewardKind.${draft.prizeKind}`)})
               </span>
               <input
                 type="text"
                 inputMode="numeric"
                 className="suit-input suit-num suit-input-plain"
-                value={draft.prizeQc}
+                value={draft.prizeAmount}
                 onChange={(e) => {
-                  setDraft((p) => ({ ...p, prizeQc: e.target.value }));
+                  setDraft((p) => ({ ...p, prizeAmount: e.target.value }));
+                  setConfigError(null);
+                  setConfigSavedNotice(false);
+                }}
+              />
+            </label>
+
+            <div className="suit-field">
+              <span className="suit-field-label">{t('mining.fields.consolationKind')}</span>
+              <SegmentedControl
+                value={draft.consolationKind}
+                options={rewardKindOptions}
+                onChange={(consolationKind) => {
+                  setDraft((p) => ({
+                    ...p,
+                    consolationKind,
+                    consolationAmount: consolationKind === 'tickets' ? '1' : '250',
+                  }));
+                  setConfigError(null);
+                  setConfigSavedNotice(false);
+                }}
+                ariaLabel={t('mining.fields.consolationKind')}
+              />
+            </div>
+
+            <label className="suit-field">
+              <span className="suit-field-label">
+                {t('mining.fields.consolationAmount')} ({consolationBounds.min}–
+                {consolationBounds.max} {t(`minigames.rewardKind.${draft.consolationKind}`)})
+              </span>
+              <input
+                type="text"
+                inputMode="numeric"
+                className="suit-input suit-num suit-input-plain"
+                value={draft.consolationAmount}
+                onChange={(e) => {
+                  setDraft((p) => ({ ...p, consolationAmount: e.target.value }));
+                  setConfigError(null);
+                  setConfigSavedNotice(false);
+                }}
+              />
+            </label>
+
+            <label className="suit-field">
+              <span className="suit-field-label">
+                {t('mining.fields.penaltyQc')} ({MINING_CONFIG_BOUNDS.penaltyQc.min}–
+                {MINING_CONFIG_BOUNDS.penaltyQc.max} QC)
+              </span>
+              <input
+                type="text"
+                inputMode="numeric"
+                className="suit-input suit-num suit-input-plain"
+                value={draft.penaltyQc}
+                onChange={(e) => {
+                  setDraft((p) => ({ ...p, penaltyQc: e.target.value }));
                   setConfigError(null);
                   setConfigSavedNotice(false);
                 }}
@@ -384,6 +499,8 @@ export function MiningPage({ onOpenObs }: MiningPageProps) {
           <ul className="suit-rules-list">
             <li>{t('mining.rules.distribution')}</li>
             <li>{t('mining.rules.rounds')}</li>
+            <li>{t('mining.rules.consolation')}</li>
+            <li>{t('mining.rules.penalty')}</li>
             <li>{t('mining.rules.secrecy')}</li>
           </ul>
           <div className="suit-placeholder-cmds">

@@ -16,6 +16,13 @@ export type MinigameStatusKind = 'online' | 'offline' | 'standby' | 'error';
 
 export type ConsoleLifecycleStatus = MinigamePhase | 'cancelled' | 'error';
 
+export type RewardKind = 'qc' | 'tickets';
+
+export interface RewardSpec {
+  kind: RewardKind;
+  amount: number;
+}
+
 export const MINING_SLOTS: readonly AsteroidSlot[] = [1, 2, 3, 4, 5, 6];
 export const MINING_TOTAL_ROUNDS = 3;
 export const MINING_DISTRIBUTION = {
@@ -26,7 +33,11 @@ export const MINING_DISTRIBUTION = {
 
 export const MINING_CONFIG_BOUNDS = {
   entryCostQc: { min: 0, max: 100_000 },
-  prizeQc: { min: 0, max: 10_000_000 },
+  prizeQc: { min: 1, max: 10_000_000 },
+  prizeTickets: { min: 1, max: 1_000 },
+  consolationQc: { min: 0, max: 10_000_000 },
+  consolationTickets: { min: 0, max: 1_000 },
+  penaltyQc: { min: 0, max: 100_000 },
   roundDurationSec: { min: 15, max: 180 },
 } as const;
 
@@ -36,51 +47,65 @@ export const DATAHACK_INITIAL_LOCK_MS = 90_000;
 export const DATAHACK_COOLDOWN_MS = 90_000;
 
 export const DATAHACK_CONFIG_BOUNDS = {
-  prizeQc: { min: 0, max: 10_000_000 },
+  entryCostQc: { min: 1, max: 100_000 },
+  prizeQc: { min: 1, max: 10_000_000 },
   durationSec: { min: 60, max: 600 },
   categoryMaxLen: 40,
 } as const;
 
 export interface MiningConfigDraft {
   entryCostQc: string;
-  prizeQc: string;
+  prizeKind: RewardKind;
+  prizeAmount: string;
+  consolationKind: RewardKind;
+  consolationAmount: string;
+  penaltyQc: string;
   roundDurationSec: string;
 }
 
 export interface MiningConfig {
   entryCostQc: number;
-  prizeQc: number;
+  prize: RewardSpec;
+  consolation: RewardSpec;
+  penaltyQc: number;
   roundDurationSec: number;
 }
+
+export type MiningConfigField =
+  'entryCostQc' | 'prizeAmount' | 'consolationAmount' | 'penaltyQc' | 'roundDurationSec';
 
 export type MiningConfigValidation =
   | { ok: true; config: MiningConfig }
   | {
       ok: false;
-      field: keyof MiningConfig;
-      reason: 'notInteger' | 'outOfRange';
-      min: number;
-      max: number;
+      field: MiningConfigField;
+      reason: 'notInteger' | 'outOfRange' | 'entryNotBelowPrize';
+      min?: number;
+      max?: number;
     };
 
 export interface DataHackConfigDraft {
+  entryCostQc: string;
   prizeQc: string;
   durationSec: string;
   category: string;
 }
 
 export interface DataHackConfig {
+  entryCostQc: number;
   prizeQc: number;
   durationSec: number;
   category: string;
+  /** Owner rule: DataHack is strictly follower-only ("Sin Follow no hay Vicio"). */
+  followerOnly: true;
 }
 
 export type DataHackConfigValidation =
   | { ok: true; config: DataHackConfig }
   | {
       ok: false;
-      field: 'prizeQc' | 'durationSec' | 'category';
-      reason: 'notInteger' | 'outOfRange' | 'tooLong';
+      field: 'entryCostQc' | 'prizeQc' | 'durationSec' | 'category';
+      reason: 'notInteger' | 'outOfRange' | 'tooLong' | 'entryNotBelowPrize';
       min?: number;
       max?: number;
     };
@@ -94,26 +119,110 @@ function parseIntField(raw: string): number | null {
   return Number.isSafeInteger(num) ? num : null;
 }
 
-export function validateMiningConfig(draft: MiningConfigDraft): MiningConfigValidation {
-  const fields: readonly (keyof MiningConfig)[] = ['entryCostQc', 'prizeQc', 'roundDurationSec'];
-  const parsed: Partial<MiningConfig> = {};
+export function formatRewardSpec(reward: RewardSpec, locale: 'es' | 'en' = 'es'): string {
+  const formatted = new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'es-ES').format(
+    Math.max(0, Math.floor(reward.amount)),
+  );
+  if (reward.kind === 'tickets') {
+    const unit = reward.amount === 1 ? 'Ticket' : 'Tickets';
+    return `${formatted} ${unit}`;
+  }
+  return `${formatted} QC`;
+}
 
-  for (const field of fields) {
-    const { min, max } = MINING_CONFIG_BOUNDS[field];
-    const num = parseIntField(draft[field]);
+/**
+ * Owner rule (confirmed 2026-12-15): a Quantanium pick eliminates the player and
+ * deducts `min(penaltyQc, availableQc)` so balances never go negative.
+ */
+export function computeQuantaniumPenalty(availableQc: number, penaltyQc: number): number {
+  const safeAvailable = Number.isFinite(availableQc) ? Math.max(0, Math.floor(availableQc)) : 0;
+  const safePenalty = Number.isFinite(penaltyQc) ? Math.max(0, Math.floor(penaltyQc)) : 0;
+  return Math.min(safeAvailable, safePenalty);
+}
+
+export function validateMiningConfig(draft: MiningConfigDraft): MiningConfigValidation {
+  const prizeBounds =
+    draft.prizeKind === 'tickets'
+      ? MINING_CONFIG_BOUNDS.prizeTickets
+      : MINING_CONFIG_BOUNDS.prizeQc;
+  const consolationBounds =
+    draft.consolationKind === 'tickets'
+      ? MINING_CONFIG_BOUNDS.consolationTickets
+      : MINING_CONFIG_BOUNDS.consolationQc;
+
+  const numericChecks: readonly {
+    field: MiningConfigField;
+    raw: string;
+    min: number;
+    max: number;
+  }[] = [
+    { field: 'entryCostQc', raw: draft.entryCostQc, ...MINING_CONFIG_BOUNDS.entryCostQc },
+    { field: 'prizeAmount', raw: draft.prizeAmount, ...prizeBounds },
+    { field: 'consolationAmount', raw: draft.consolationAmount, ...consolationBounds },
+    { field: 'penaltyQc', raw: draft.penaltyQc, ...MINING_CONFIG_BOUNDS.penaltyQc },
+    {
+      field: 'roundDurationSec',
+      raw: draft.roundDurationSec,
+      ...MINING_CONFIG_BOUNDS.roundDurationSec,
+    },
+  ];
+
+  const values: Partial<Record<MiningConfigField, number>> = {};
+  for (const item of numericChecks) {
+    const num = parseIntField(item.raw);
     if (num === null) {
-      return { ok: false, field, reason: 'notInteger', min, max };
+      return { ok: false, field: item.field, reason: 'notInteger', min: item.min, max: item.max };
     }
-    if (num < min || num > max) {
-      return { ok: false, field, reason: 'outOfRange', min, max };
+    if (num < item.min || num > item.max) {
+      return { ok: false, field: item.field, reason: 'outOfRange', min: item.min, max: item.max };
     }
-    parsed[field] = num;
+    values[item.field] = num;
   }
 
-  return { ok: true, config: parsed as MiningConfig };
+  const entryCostQc = values.entryCostQc ?? 0;
+  const prizeAmount = values.prizeAmount ?? 1;
+  const consolationAmount = values.consolationAmount ?? 0;
+  const penaltyQc = values.penaltyQc ?? 0;
+  const roundDurationSec = values.roundDurationSec ?? 45;
+
+  if (draft.prizeKind === 'qc' && entryCostQc >= prizeAmount) {
+    return { ok: false, field: 'entryCostQc', reason: 'entryNotBelowPrize' };
+  }
+
+  return {
+    ok: true,
+    config: {
+      entryCostQc,
+      prize: { kind: draft.prizeKind, amount: prizeAmount },
+      consolation: { kind: draft.consolationKind, amount: consolationAmount },
+      penaltyQc,
+      roundDurationSec,
+    },
+  };
 }
 
 export function validateDataHackConfig(draft: DataHackConfigDraft): DataHackConfigValidation {
+  const entryNum = parseIntField(draft.entryCostQc);
+  if (entryNum === null) {
+    return {
+      ok: false,
+      field: 'entryCostQc',
+      reason: 'notInteger',
+      ...DATAHACK_CONFIG_BOUNDS.entryCostQc,
+    };
+  }
+  if (
+    entryNum < DATAHACK_CONFIG_BOUNDS.entryCostQc.min ||
+    entryNum > DATAHACK_CONFIG_BOUNDS.entryCostQc.max
+  ) {
+    return {
+      ok: false,
+      field: 'entryCostQc',
+      reason: 'outOfRange',
+      ...DATAHACK_CONFIG_BOUNDS.entryCostQc,
+    };
+  }
+
   const prizeNum = parseIntField(draft.prizeQc);
   if (prizeNum === null) {
     return {
@@ -133,6 +242,10 @@ export function validateDataHackConfig(draft: DataHackConfigDraft): DataHackConf
       reason: 'outOfRange',
       ...DATAHACK_CONFIG_BOUNDS.prizeQc,
     };
+  }
+
+  if (entryNum >= prizeNum) {
+    return { ok: false, field: 'entryCostQc', reason: 'entryNotBelowPrize' };
   }
 
   const durNum = parseIntField(draft.durationSec);
@@ -169,9 +282,11 @@ export function validateDataHackConfig(draft: DataHackConfigDraft): DataHackConf
   return {
     ok: true,
     config: {
+      entryCostQc: entryNum,
       prizeQc: prizeNum,
       durationSec: durNum,
       category,
+      followerOnly: true,
     },
   };
 }
@@ -223,21 +338,35 @@ export type MiningScenarioId =
   | 'safety_delay'
   | 'round1_reveal'
   | 'round3_finished'
+  | 'round3_consolation'
   | 'cancelled'
   | 'error';
+
+export type MiningSettlementKind = 'none' | 'nugget_winners' | 'consolation_survivors';
 
 export interface MiningConsoleState {
   status: ConsoleLifecycleStatus;
   previewMode: true;
   sessionId: string | null;
   entryCostQc: number;
-  prizeQc: number;
+  prize: RewardSpec;
+  consolation: RewardSpec;
+  penaltyQc: number;
+  settlementKind: MiningSettlementKind;
   survivorCount: number;
   eliminatedCount: number;
   errorKey: string | null;
   cancelReason: string | null;
   overlay: SanitizedMiningPayload;
 }
+
+export const DEFAULT_MINING_CONFIG: MiningConfig = {
+  entryCostQc: 100,
+  prize: { kind: 'qc', amount: 2500 },
+  consolation: { kind: 'tickets', amount: 1 },
+  penaltyQc: 150,
+  roundDurationSec: 45,
+};
 
 /**
  * Defense-in-depth wrapper ensuring public console state NEVER exposes
@@ -249,7 +378,10 @@ export function buildMiningConsoleState(
   meta: {
     sessionId: string | null;
     entryCostQc: number;
-    prizeQc: number;
+    prize: RewardSpec;
+    consolation: RewardSpec;
+    penaltyQc: number;
+    settlementKind?: MiningSettlementKind;
     survivorCount: number;
     eliminatedCount: number;
     errorKey?: string | null;
@@ -268,7 +400,16 @@ export function buildMiningConsoleState(
     previewMode: true,
     sessionId: meta.sessionId,
     entryCostQc: Math.max(0, Math.floor(meta.entryCostQc)),
-    prizeQc: Math.max(0, Math.floor(meta.prizeQc)),
+    prize: { kind: meta.prize.kind, amount: Math.max(0, Math.floor(meta.prize.amount)) },
+    consolation: {
+      kind: meta.consolation.kind,
+      amount: Math.max(0, Math.floor(meta.consolation.amount)),
+    },
+    penaltyQc: Math.max(0, Math.floor(meta.penaltyQc)),
+    settlementKind:
+      effectivePhase === 'reveal' || effectivePhase === 'finished'
+        ? (meta.settlementKind ?? 'none')
+        : 'none',
     survivorCount: Math.max(0, Math.floor(meta.survivorCount)),
     eliminatedCount: Math.max(0, Math.floor(meta.eliminatedCount)),
     errorKey: meta.errorKey ?? null,
@@ -311,9 +452,10 @@ function revealedRoundAsteroids(
 
 export function createMiningPreviewScenario(
   scenario: MiningScenarioId,
-  config: MiningConfig = { entryCostQc: 100, prizeQc: 2500, roundDurationSec: 45 },
+  config: MiningConfig = DEFAULT_MINING_CONFIG,
 ): MiningConsoleState {
-  const prizeLabel = `${config.prizeQc.toLocaleString('es-ES')} QC`;
+  const prizeLabel = formatRewardSpec(config.prize, 'es');
+  const potQc = config.prize.kind === 'qc' ? config.prize.amount : 0;
 
   switch (scenario) {
     case 'idle':
@@ -325,7 +467,7 @@ export function createMiningPreviewScenario(
           totalRounds: MINING_TOTAL_ROUNDS,
           participantCount: 0,
           remainingMs: 0,
-          potQc: config.prizeQc,
+          potQc,
           prizeLabel,
           asteroids: hiddenAsteroids([0, 0, 0, 0, 0, 0]),
           roundWinners: [],
@@ -333,7 +475,9 @@ export function createMiningPreviewScenario(
         {
           sessionId: null,
           entryCostQc: config.entryCostQc,
-          prizeQc: config.prizeQc,
+          prize: config.prize,
+          consolation: config.consolation,
+          penaltyQc: config.penaltyQc,
           survivorCount: 0,
           eliminatedCount: 0,
         },
@@ -348,7 +492,7 @@ export function createMiningPreviewScenario(
           totalRounds: MINING_TOTAL_ROUNDS,
           participantCount: 14,
           remainingMs: 30_000,
-          potQc: config.prizeQc,
+          potQc,
           prizeLabel,
           asteroids: hiddenAsteroids([0, 0, 0, 0, 0, 0]),
           roundWinners: [],
@@ -356,7 +500,9 @@ export function createMiningPreviewScenario(
         {
           sessionId: 'preview-mining-01',
           entryCostQc: config.entryCostQc,
-          prizeQc: config.prizeQc,
+          prize: config.prize,
+          consolation: config.consolation,
+          penaltyQc: config.penaltyQc,
           survivorCount: 14,
           eliminatedCount: 0,
         },
@@ -371,7 +517,7 @@ export function createMiningPreviewScenario(
           totalRounds: MINING_TOTAL_ROUNDS,
           participantCount: 18,
           remainingMs: config.roundDurationSec * 1000 - 12_000,
-          potQc: config.prizeQc,
+          potQc,
           prizeLabel,
           asteroids: hiddenAsteroids([4, 3, 2, 5, 3, 1]),
           roundWinners: [],
@@ -379,7 +525,9 @@ export function createMiningPreviewScenario(
         {
           sessionId: 'preview-mining-01',
           entryCostQc: config.entryCostQc,
-          prizeQc: config.prizeQc,
+          prize: config.prize,
+          consolation: config.consolation,
+          penaltyQc: config.penaltyQc,
           survivorCount: 18,
           eliminatedCount: 0,
         },
@@ -394,7 +542,7 @@ export function createMiningPreviewScenario(
           totalRounds: MINING_TOTAL_ROUNDS,
           participantCount: 18,
           remainingMs: 3000,
-          potQc: config.prizeQc,
+          potQc,
           prizeLabel,
           asteroids: hiddenAsteroids([4, 3, 2, 5, 3, 1]),
           roundWinners: [],
@@ -402,7 +550,9 @@ export function createMiningPreviewScenario(
         {
           sessionId: 'preview-mining-01',
           entryCostQc: config.entryCostQc,
-          prizeQc: config.prizeQc,
+          prize: config.prize,
+          consolation: config.consolation,
+          penaltyQc: config.penaltyQc,
           survivorCount: 18,
           eliminatedCount: 0,
         },
@@ -417,18 +567,19 @@ export function createMiningPreviewScenario(
           totalRounds: MINING_TOTAL_ROUNDS,
           participantCount: 18,
           remainingMs: 0,
-          potQc: config.prizeQc,
+          potQc,
           prizeLabel,
-          asteroids: revealedRoundAsteroids([4, 3, 2, 5, 3, 1], 4, [2, 5]),
-          roundWinners: [
-            { displayName: 'Valkiria_01', rewardQc: 0 },
-            { displayName: 'Cometa_Ace', rewardQc: 0 },
-          ],
+          // Nobody chose gold slot 6 on round 1 -> empty miners advance to round 2; Quantanium miners eliminated.
+          asteroids: revealedRoundAsteroids([4, 3, 4, 4, 3, 0], 6, [2, 5]),
+          roundWinners: [],
         },
         {
           sessionId: 'preview-mining-01',
           entryCostQc: config.entryCostQc,
-          prizeQc: config.prizeQc,
+          prize: config.prize,
+          consolation: config.consolation,
+          penaltyQc: config.penaltyQc,
+          settlementKind: 'none',
           survivorCount: 12,
           eliminatedCount: 6,
         },
@@ -439,21 +590,70 @@ export function createMiningPreviewScenario(
         'finished',
         {
           phase: 'finished',
-          round: 3,
+          round: 2,
           totalRounds: MINING_TOTAL_ROUNDS,
           participantCount: 18,
           remainingMs: 0,
-          potQc: config.prizeQc,
+          potQc,
           prizeLabel,
-          asteroids: revealedRoundAsteroids([1, 0, 2, 1, 1, 0], 1, [3, 5]),
-          roundWinners: [{ displayName: 'Valkiria_01', rewardQc: config.prizeQc }],
+          // Nugget found -> game ends immediately; ONLY nugget finders receive the full prize (no consolation).
+          asteroids: revealedRoundAsteroids([2, 1, 2, 2, 1, 0], 1, [3, 5]),
+          roundWinners: [
+            {
+              displayName: 'Valkiria_01',
+              rewardQc: config.prize.kind === 'qc' ? config.prize.amount : 0,
+            },
+            {
+              displayName: 'Cometa_Ace',
+              rewardQc: config.prize.kind === 'qc' ? config.prize.amount : 0,
+            },
+          ],
         },
         {
           sessionId: 'preview-mining-01',
           entryCostQc: config.entryCostQc,
-          prizeQc: config.prizeQc,
-          survivorCount: 1,
-          eliminatedCount: 17,
+          prize: config.prize,
+          consolation: config.consolation,
+          penaltyQc: config.penaltyQc,
+          settlementKind: 'nugget_winners',
+          survivorCount: 2,
+          eliminatedCount: 16,
+        },
+      );
+
+    case 'round3_consolation':
+      return buildMiningConsoleState(
+        'finished',
+        {
+          phase: 'finished',
+          round: 3,
+          totalRounds: MINING_TOTAL_ROUNDS,
+          participantCount: 18,
+          remainingMs: 0,
+          potQc: config.consolation.kind === 'qc' ? config.consolation.amount : 0,
+          prizeLabel: formatRewardSpec(config.consolation, 'es'),
+          // After round 3 with 0 miners on gold slot 6 -> remaining survivors receive the consolation reward.
+          asteroids: revealedRoundAsteroids([2, 1, 1, 1, 1, 0], 6, [3, 5]),
+          roundWinners: [
+            {
+              displayName: 'Valkiria_01',
+              rewardQc: config.consolation.kind === 'qc' ? config.consolation.amount : 0,
+            },
+            {
+              displayName: 'Orion_K',
+              rewardQc: config.consolation.kind === 'qc' ? config.consolation.amount : 0,
+            },
+          ],
+        },
+        {
+          sessionId: 'preview-mining-01',
+          entryCostQc: config.entryCostQc,
+          prize: config.prize,
+          consolation: config.consolation,
+          penaltyQc: config.penaltyQc,
+          settlementKind: 'consolation_survivors',
+          survivorCount: 4,
+          eliminatedCount: 14,
         },
       );
 
@@ -466,7 +666,7 @@ export function createMiningPreviewScenario(
           totalRounds: MINING_TOTAL_ROUNDS,
           participantCount: 0,
           remainingMs: 0,
-          potQc: config.prizeQc,
+          potQc,
           prizeLabel,
           asteroids: hiddenAsteroids([0, 0, 0, 0, 0, 0]),
           roundWinners: [],
@@ -474,7 +674,9 @@ export function createMiningPreviewScenario(
         {
           sessionId: null,
           entryCostQc: config.entryCostQc,
-          prizeQc: config.prizeQc,
+          prize: config.prize,
+          consolation: config.consolation,
+          penaltyQc: config.penaltyQc,
           survivorCount: 0,
           eliminatedCount: 0,
           cancelReason: 'operatorCancelledPreview',
@@ -490,7 +692,7 @@ export function createMiningPreviewScenario(
           totalRounds: MINING_TOTAL_ROUNDS,
           participantCount: 0,
           remainingMs: 0,
-          potQc: config.prizeQc,
+          potQc,
           prizeLabel,
           asteroids: hiddenAsteroids([0, 0, 0, 0, 0, 0]),
           roundWinners: [],
@@ -498,7 +700,9 @@ export function createMiningPreviewScenario(
         {
           sessionId: null,
           entryCostQc: config.entryCostQc,
-          prizeQc: config.prizeQc,
+          prize: config.prize,
+          consolation: config.consolation,
+          penaltyQc: config.penaltyQc,
           survivorCount: 0,
           eliminatedCount: 0,
           errorKey: 'minigames.errors.engineNotConnected',
@@ -527,6 +731,8 @@ export interface DataHackConsoleState {
   status: ConsoleLifecycleStatus;
   previewMode: true;
   sessionId: string | null;
+  entryCostQc: number;
+  followerOnly: true;
   prizeQc: number;
   durationSec: number;
   wildcardLockRemainingMs: number;
@@ -535,6 +741,14 @@ export interface DataHackConsoleState {
   cancelReason: string | null;
   overlay: SanitizedDataHackPayload;
 }
+
+export const DEFAULT_DATAHACK_CONFIG: DataHackConfig = {
+  entryCostQc: 50,
+  prizeQc: 1500,
+  durationSec: DATAHACK_DEFAULT_DURATION_SEC,
+  category: 'PROPULSIÓN / DRIVE',
+  followerOnly: true,
+};
 
 export function canTriggerDataHackWildcard(state: DataHackConsoleState): boolean {
   return (
@@ -554,6 +768,7 @@ export function buildDataHackConsoleState(
   rawOverlay: DataHackOverlayPayload,
   meta: {
     sessionId: string | null;
+    entryCostQc: number;
     prizeQc: number;
     durationSec: number;
     wildcardLockRemainingMs?: number;
@@ -577,7 +792,9 @@ export function buildDataHackConsoleState(
     status,
     previewMode: true,
     sessionId: meta.sessionId,
-    prizeQc: Math.max(0, Math.floor(meta.prizeQc)),
+    entryCostQc: Math.max(1, Math.floor(meta.entryCostQc)),
+    followerOnly: true,
+    prizeQc: Math.max(1, Math.floor(meta.prizeQc)),
     durationSec: Math.max(60, Math.floor(meta.durationSec)),
     wildcardLockRemainingMs: lockMs,
     wildcardCooldownRemainingMs: cooldownMs,
@@ -601,11 +818,7 @@ const PREVIEW_ATTEMPTS_REVEALED: readonly DataHackAttempt[] = [
 
 export function createDataHackPreviewScenario(
   scenario: DataHackScenarioId,
-  config: DataHackConfig = {
-    prizeQc: 1500,
-    durationSec: DATAHACK_DEFAULT_DURATION_SEC,
-    category: 'PROPULSIÓN / DRIVE',
-  },
+  config: DataHackConfig = DEFAULT_DATAHACK_CONFIG,
 ): DataHackConsoleState {
   const prizeLabel = `${config.prizeQc.toLocaleString('es-ES')} QC`;
   const category = config.category || 'PROPULSIÓN / DRIVE';
@@ -632,6 +845,7 @@ export function createDataHackPreviewScenario(
         },
         {
           sessionId: null,
+          entryCostQc: config.entryCostQc,
           prizeQc: config.prizeQc,
           durationSec: config.durationSec,
         },
@@ -658,6 +872,7 @@ export function createDataHackPreviewScenario(
         },
         {
           sessionId: 'preview-hack-01',
+          entryCostQc: config.entryCostQc,
           prizeQc: config.prizeQc,
           durationSec: config.durationSec,
           wildcardLockRemainingMs: DATAHACK_INITIAL_LOCK_MS,
@@ -685,6 +900,7 @@ export function createDataHackPreviewScenario(
         },
         {
           sessionId: 'preview-hack-01',
+          entryCostQc: config.entryCostQc,
           prizeQc: config.prizeQc,
           durationSec: config.durationSec,
           wildcardLockRemainingMs: 55_000,
@@ -712,6 +928,7 @@ export function createDataHackPreviewScenario(
         },
         {
           sessionId: 'preview-hack-01',
+          entryCostQc: config.entryCostQc,
           prizeQc: config.prizeQc,
           durationSec: config.durationSec,
           wildcardLockRemainingMs: 0,
@@ -740,6 +957,7 @@ export function createDataHackPreviewScenario(
         },
         {
           sessionId: 'preview-hack-01',
+          entryCostQc: config.entryCostQc,
           prizeQc: config.prizeQc,
           durationSec: config.durationSec,
           wildcardLockRemainingMs: 0,
@@ -768,6 +986,7 @@ export function createDataHackPreviewScenario(
         },
         {
           sessionId: 'preview-hack-01',
+          entryCostQc: config.entryCostQc,
           prizeQc: config.prizeQc,
           durationSec: config.durationSec,
         },
@@ -794,6 +1013,7 @@ export function createDataHackPreviewScenario(
         },
         {
           sessionId: 'preview-hack-01',
+          entryCostQc: config.entryCostQc,
           prizeQc: config.prizeQc,
           durationSec: config.durationSec,
         },
@@ -820,6 +1040,7 @@ export function createDataHackPreviewScenario(
         },
         {
           sessionId: 'preview-hack-01',
+          entryCostQc: config.entryCostQc,
           prizeQc: config.prizeQc,
           durationSec: config.durationSec,
         },
@@ -846,6 +1067,7 @@ export function createDataHackPreviewScenario(
         },
         {
           sessionId: null,
+          entryCostQc: config.entryCostQc,
           prizeQc: config.prizeQc,
           durationSec: config.durationSec,
           cancelReason: 'operatorCancelledPreview',
@@ -873,6 +1095,7 @@ export function createDataHackPreviewScenario(
         },
         {
           sessionId: null,
+          entryCostQc: config.entryCostQc,
           prizeQc: config.prizeQc,
           durationSec: config.durationSec,
           errorKey: 'minigames.errors.engineNotConnected',

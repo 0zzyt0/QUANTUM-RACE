@@ -28,7 +28,7 @@ import {
 import { formatTimerSeconds, isRevealPhase, parseMaskedSlots } from '@quantum-race/suit-renderers';
 import {
   DATAHACK_CONFIG_BOUNDS,
-  DATAHACK_DEFAULT_DURATION_SEC,
+  DEFAULT_DATAHACK_CONFIG,
   canTriggerDataHackWildcard,
   createDataHackPreviewScenario,
   lifecycleBadgeKind,
@@ -55,12 +55,6 @@ const SCENARIO_ORDER: readonly DataHackScenarioId[] = [
   'error',
 ];
 
-const DEFAULT_CONFIG: DataHackConfig = {
-  prizeQc: 1500,
-  durationSec: DATAHACK_DEFAULT_DURATION_SEC,
-  category: 'PROPULSIÓN / DRIVE',
-};
-
 /**
  * DataHack desktop operator console (SQP-020).
  *
@@ -73,11 +67,12 @@ export function DataHackPage({ onOpenObs }: DataHackPageProps) {
   const locale: SuitLocale = i18n.language === 'en' ? 'en' : 'es';
 
   const [scenario, setScenario] = useState<DataHackScenarioId>('running_wildcard_ready');
-  const [config, setConfig] = useState<DataHackConfig>(DEFAULT_CONFIG);
+  const [config, setConfig] = useState<DataHackConfig>(DEFAULT_DATAHACK_CONFIG);
   const [draft, setDraft] = useState<DataHackConfigDraft>({
-    prizeQc: String(DEFAULT_CONFIG.prizeQc),
-    durationSec: String(DEFAULT_CONFIG.durationSec),
-    category: DEFAULT_CONFIG.category,
+    entryCostQc: String(DEFAULT_DATAHACK_CONFIG.entryCostQc),
+    prizeQc: String(DEFAULT_DATAHACK_CONFIG.prizeQc),
+    durationSec: String(DEFAULT_DATAHACK_CONFIG.durationSec),
+    category: DEFAULT_DATAHACK_CONFIG.category,
   });
   const [configError, setConfigError] = useState<string | null>(null);
   const [configSavedNotice, setConfigSavedNotice] = useState(false);
@@ -98,6 +93,10 @@ export function DataHackPage({ onOpenObs }: DataHackPageProps) {
     setConfigSavedNotice(false);
     const check = validateDataHackConfig(draft);
     if (!check.ok) {
+      if (check.reason === 'entryNotBelowPrize') {
+        setConfigError(t('minigames.errors.entryNotBelowPrize'));
+        return;
+      }
       const key =
         check.reason === 'notInteger'
           ? 'minigames.errors.notInteger'
@@ -132,6 +131,7 @@ export function DataHackPage({ onOpenObs }: DataHackPageProps) {
         className="suit-span-2"
         actions={
           <div className="suit-comms-badges">
+            <StatusBadge status="standby">{t('minigames.followerOnlyBadge')}</StatusBadge>
             <StatusBadge status="info">{t('minigames.previewBadge')}</StatusBadge>
             <StatusBadge
               status={lifecycleBadgeKind(state.status)}
@@ -192,6 +192,14 @@ export function DataHackPage({ onOpenObs }: DataHackPageProps) {
           )}
 
           <div className="suit-stats">
+            <TelemetryStat
+              label={t('datahack.stats.entryCost')}
+              value={state.entryCostQc}
+              locale={locale}
+              unit="QC"
+              icon={Coins}
+              tone="cyan"
+            />
             <TelemetryStat
               label={t('datahack.stats.prize')}
               value={state.prizeQc}
@@ -341,8 +349,26 @@ export function DataHackPage({ onOpenObs }: DataHackPageProps) {
           <div className="suit-earning-grid">
             <label className="suit-field">
               <span className="suit-field-label">
+                {t('datahack.fields.entryCostQc')} ({DATAHACK_CONFIG_BOUNDS.entryCostQc.min}–
+                {DATAHACK_CONFIG_BOUNDS.entryCostQc.max} QC)
+              </span>
+              <input
+                type="text"
+                inputMode="numeric"
+                className="suit-input suit-num suit-input-plain"
+                value={draft.entryCostQc}
+                onChange={(e) => {
+                  setDraft((p) => ({ ...p, entryCostQc: e.target.value }));
+                  setConfigError(null);
+                  setConfigSavedNotice(false);
+                }}
+              />
+            </label>
+
+            <label className="suit-field">
+              <span className="suit-field-label">
                 {t('datahack.fields.prizeQc')} ({DATAHACK_CONFIG_BOUNDS.prizeQc.min}–
-                {DATAHACK_CONFIG_BOUNDS.prizeQc.max})
+                {DATAHACK_CONFIG_BOUNDS.prizeQc.max} QC)
               </span>
               <input
                 type="text"
@@ -417,6 +443,7 @@ export function DataHackPage({ onOpenObs }: DataHackPageProps) {
         <div className="suit-game-rules">
           <p className="suit-panel-desc">{t('datahack.rulesDesc')}</p>
           <ul className="suit-rules-list">
+            <li>{t('datahack.rules.eligibility')}</li>
             <li>{t('datahack.rules.roundDuration')}</li>
             <li>{t('datahack.rules.wildcards')}</li>
             <li>{t('datahack.rules.secrecy')}</li>

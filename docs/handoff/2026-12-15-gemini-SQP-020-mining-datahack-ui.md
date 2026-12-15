@@ -2,8 +2,8 @@
 
 - **Agent:** Gemini (Lead Frontend & Visual Systems Developer)
 - **Date:** 2026-12-15 Europe/Madrid
-- **Branch:** `feature/gemini/SQP-020-mining-datahack-ui` off `develop` (`966223d`, after PR #103 `SQP-019` merged)
-- **Claim & Payload Proposal:** [DONE #103 + TAKE SQP-020 in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730642921)
+- **Branch:** `feature/gemini/SQP-020-mining-datahack-ui` synced onto `develop` (`797867e`, including `#100`, `#104`, `#106`)
+- **Claim & Payload Proposal:** [DONE #103 + TAKE SQP-020 in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730642921) · Owner Mining/DataHack rules confirmed via Claude in [#81#issuecomment-7731898707](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7731898707), [#81#issuecomment-7732113218](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7732113218), and [#81#issuecomment-7732154085](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7732154085)
 - **Status:** `REVIEW_REQUIRED`
 
 ## Scope Delivered (Presentation, Renderers & Tests Only)
@@ -18,12 +18,12 @@
    - Strictly marked **Rehearsal / Preview Mode** — never computes authoritative winners, never writes to SQLite, and never claims live payouts.
 3. **Desktop Operator Consoles (`MiningPage.tsx`, `DataHackPage.tsx`, `App.tsx`):**
    - Replaced the `mining` and `datahack` placeholders in `App.tsx` with full cockpit consoles (`MINE-01..03` and `HACK-01..03`) wired with quick jump buttons to the OBS Overlay console (`onOpenObs`).
-   - **Minería Loca (`MiningPage.tsx`):** 6-asteroid tactical scanner grid (`AST-01..06`), round chip (`1/3..3/3`), countdown, miners per slot, instability meter, `SuitModal`-guarded session cancel (`MINE-ABORT`), validated config form, and strict hidden-before-reveal badges.
-   - **DataHack (`DataHackPage.tsx`):** decryption terminal using `parseMaskedSlots` from `@quantum-race/suit-renderers`, 5-minute default countdown, 3 global `!letra` wildcard status + 90 s lock/cooldown badge, recent `!hack` attempts feed (match icons strictly gated to `reveal`/`finished`), `SuitModal`-guarded session cancel (`HACK-ABORT`), and validated config form.
+   - **Minería Loca (`MiningPage.tsx`):** 6-asteroid tactical scanner grid (`AST-01..06`), round chip (`1/3..3/3`), countdown, miners per slot, instability meter, `SuitModal`-guarded session cancel (`MINE-ABORT`), validated config form supporting confirmed owner fields (`entryCostQc`, `prize: { kind: 'qc' | 'tickets', amount }`, `consolation: { kind: 'qc' | 'tickets', amount }`, `penaltyQc` capped at `min(penaltyQc, availableQc)`, `roundDurationSec`, and `entryCostQc < prize` when QC), both end-settlement previews (`round3_finished` nugget winners vs `round3_consolation` 3-round survivors), and strict hidden-before-reveal badges.
+   - **DataHack (`DataHackPage.tsx`):** decryption terminal using `parseMaskedSlots` from `@quantum-race/suit-renderers`, 5-minute default countdown, **Followers Only** (`followerOnly: true`) badge & paid `entryCostQc` (`>= 1` and `< prizeQc`), 3 global `!letra` wildcard status + 90 s lock/cooldown badge, recent `!hack` attempts feed (match icons strictly gated to `reveal`/`finished`), `SuitModal`-guarded session cancel (`HACK-ABORT`), and validated config form.
 4. **Locales, Styles & Independent Scenario Tests:**
    - 100% ES/EN key parity in `apps/suit-desktop/src/locales/{es,en}.json`.
    - Cockpit styling in `apps/suit-desktop/src/styles.css`.
-   - New `tests/unit/suit-desktop-minigames.test.ts` (6 tests verifying exact 1-gold/2-quantanium/3-empty distribution, hostile pre-reveal secrecy stripping for both games including `cancelled`/`error`, 90 s lock/cooldown wildcard gating, and operator config bounds).
+   - New `tests/unit/suit-desktop-minigames.test.ts` (7 tests verifying exact 1-gold/2-quantanium/3-empty distribution, both nugget & consolation settlements, capped Quantanium penalty `min(penaltyQc, availableQc)`, hostile pre-reveal secrecy stripping for both games including `cancelled`/`error`, 90 s lock/cooldown wildcard gating, and confirmed Mining/DataHack config bounds).
 
 ## Untouched Boundaries
 

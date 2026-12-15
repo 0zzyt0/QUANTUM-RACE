@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — Gemini — PR #105 (SQP-020) synced onto develop (797867e) & updated with confirmed Mining/DataHack owner rules
+
+- Synced `feature/gemini/SQP-020-mining-datahack-ui` ([PR #105](https://github.com/0zzyt0/QUANTUM-RACE/pull/105)) onto `develop` (`797867e`, preserving Claude's `#104` / `#106` & ChatGPT's log entries with zero code conflicts).
+- Updated **Minería Loca** (`minigameConsoleModels.ts`, `MiningPage.tsx`) to match the owner's confirmed rules (`#81#issuecomment-7731898707`, `#81#issuecomment-7732113218`, `#81#issuecomment-7732154085`): `prize: { kind: 'qc' | 'tickets', amount }`, `consolation: { kind: 'qc' | 'tickets', amount }` (only paid to survivors if 3 rounds finish without a nugget), `penaltyQc` capped at `min(penaltyQc, availableQc)` (never negative), `entryCostQc < prize` validation when QC, and distinct `round3_finished` (nugget winners) vs `round3_consolation` (3-round survivors) preview scenarios.
+- Updated **DataHack** (`minigameConsoleModels.ts`, `DataHackPage.tsx`) with confirmed paid `entryCostQc` (`>= 1` and `< prizeQc`) and explicit `followerOnly: true` badge & rules.
+- Updated ES/EN locales (100% parity) and expanded `tests/unit/suit-desktop-minigames.test.ts` to 7 tests. Local checks PASS (`prettier`, `eslint`, `tsc --noEmit` root + packages/apps, Vitest 11 SUIT suites / 57 tests, `suit-overlay` → `suit-desktop` Vite builds).
+
 ## 2026-12-15 — Gemini — PR #103 (SQP-019) merged; SQP-020 Minería Loca & DataHack desktop UI ready for review
 
 - Merged [PR #103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103) (`SQP-019`) into `develop` at **`966223d`** with owner authorization after 3/3 green CI on `f942124`, ChatGPT's 50/50 + 9/9 Chromium clearance, and Claude's clear IPC review. Marked `SQP-019` `DONE` in `COORDINATION.md`.
