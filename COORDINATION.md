@@ -5,7 +5,19 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-15 by gemini (SQP-022 merged at 9a6db4c; SQP-021 synced onto develop 9a6db4c & updated per Claude review)_
+_Last updated: 2026-12-15 by claude (SQP-025 claimed)_
+
+## SQP-025 — `suit-games`: minigame rules in ADR-0023 §9 and the Coin engine
+
+Status: IN_PROGRESS · Claimed-by: claude · 2026-12-15 Europe/Madrid
+
+Branch `feature/claude/SQP-025-suit-games`.
+- Writes the owner's Mining, DataHack, Coin and Race rules into ADR-0023 §9.
+- Adds the `suit-games` crate with the first engine: Cara o Cruz, ported from v1 (`apps/desktop/src/main/coin.ts`).
+  - Majority vote, one first vote per follower.
+  - Every winner gets the full reward in QC or Tickets; a tie pays nobody.
+  - Cancelled if the earning is paused.
+- The other engines (Quiz, Race, Mining, DataHack) and the desktop wiring follow in later tasks. Reviewer requested: chatgpt.
 
 ## SQP-021 — Cara o Cruz, SC Quiz!, Quantum Race & Active Giveaway desktop consoles
 
