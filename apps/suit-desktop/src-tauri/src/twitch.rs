@@ -414,8 +414,9 @@ pub struct TwitchHub<A = TwitchAuth> {
     inner: Arc<Mutex<Inner<A>>>,
     /// One pairing operation (begin, poll, cancel, disconnect) per role at a time.
     pairing: [Mutex<()>; 2],
-    /// The stream's online state, shared with the chat service.
-    live: watch::Sender<bool>,
+    /// The stream's verified live observations, shared with the chat
+    /// service (which re-checks them right before every spend).
+    live: suit_commands::LiveGate,
 }
 
 /// Checks the stored credentials of both roles once after the auth service
@@ -480,16 +481,22 @@ impl<A: AuthService> TwitchHub<A> {
             opener,
             inner: Arc::new(Mutex::new(Inner::default())),
             pairing: [Mutex::new(()), Mutex::new(())],
-            live: watch::Sender::new(false),
+            live: suit_commands::LiveGate::new(),
         }
     }
 
-    /// Records whether the stream is online. Fed by the stream-state worker
-    /// (EventSub `stream.online` / `stream.offline` plus a Helix check, SQP-007)
-    /// once it exists; until then the stream reads offline, the safe default.
+    /// A new verified live observation from `since` (the EventSub worker's
+    /// `StreamState::Live { verified_at }`, SQP-007b), or `None` to close it
+    /// (offline, unknown, lost connection, shutdown). Until that worker is
+    /// wired the stream reads offline, the safe default.
     #[cfg_attr(not(test), allow(dead_code))]
-    pub fn set_live(&self, live: bool) {
-        self.live.send_replace(live);
+    pub fn set_live(&self, since: Option<suit_core::Millis>) {
+        match since {
+            Some(since) => {
+                self.live.open(since);
+            }
+            None => self.live.close(),
+        }
     }
 
     fn path(&self) -> PathBuf {
@@ -575,7 +582,7 @@ impl<A: AuthService> TwitchHub<A> {
             broadcaster: inner.role_status(RoleName::Broadcaster),
             bot: inner.role_status(RoleName::Bot),
             chat,
-            live: *self.live.borrow(),
+            live: self.live.current().is_open(),
         }
     }
 
@@ -1378,13 +1385,13 @@ mod hub_tests {
     async fn the_stream_reads_offline_until_told_otherwise() {
         let t = setup();
         assert!(!t.hub.status().await.live);
-        t.hub.set_live(true);
+        t.hub.set_live(Some(1));
         assert!(t.hub.status().await.live);
         assert_eq!(
             serde_json::to_value(t.hub.status().await).unwrap()["live"],
             json!(true)
         );
-        t.hub.set_live(false);
+        t.hub.set_live(None);
         assert!(!t.hub.status().await.live);
     }
 

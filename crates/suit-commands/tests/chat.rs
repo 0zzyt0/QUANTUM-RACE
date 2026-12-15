@@ -4,7 +4,9 @@
 use sqlx::SqlitePool;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use suit_commands::{ChatSender, ChatService, ChatStatus, Router, WhisperResult, Whisperer};
+use suit_commands::{
+    ChatSender, ChatService, ChatStatus, LiveGate, Router, WhisperResult, Whisperer,
+};
 use suit_core::{DataEnvironment, Error, ErrorCode, Result};
 use suit_db::{OpenOptions, open_database};
 use suit_economy::{Op, balances, credit_qc, set_quarantine};
@@ -53,8 +55,8 @@ struct Live {
     events: mpsc::Sender<IrcEvent>,
     status: watch::Receiver<ChatStatus>,
     _stop: watch::Sender<bool>,
-    /// The stream's online state; tests start live.
-    on_air: watch::Sender<bool>,
+    /// The stream's live observations; tests start inside one.
+    on_air: LiveGate,
     seq: u32,
 }
 
@@ -84,8 +86,9 @@ async fn live() -> Live {
         chat.clone(),
         whispers.clone(),
     );
-    let (on_air, live_rx) = watch::channel(true);
-    let service = service.with_live(live_rx);
+    let on_air = LiveGate::new();
+    on_air.open(now() - 60_000);
+    let service = service.with_live(on_air.subscribe());
     let status = service.status();
     let (events, rx) = mpsc::channel(64);
     let (stop, stop_rx) = watch::channel(false);
@@ -204,7 +207,7 @@ async fn canjear_is_refused_while_offline_and_works_once_live() {
     let mut l = live().await;
     let id = l.follower("1101", 3_000).await;
     l.connect().await;
-    l.on_air.send(false).unwrap();
+    l.on_air.close();
     let line = l.line("1101", "!canjear 1").await;
     let sent = l.wait_sent(1).await;
     assert_eq!(sent[0].1.as_deref(), Some(line.message_id.as_str()));
@@ -220,11 +223,46 @@ async fn canjear_is_refused_while_offline_and_works_once_live() {
             .unwrap();
     assert_eq!(outcome, "ignored");
 
-    l.on_air.send(true).unwrap();
+    l.on_air.open(now());
     l.line("1101", "!canjear 1").await;
     l.wait_sent(2).await;
     let w = balances(&mut c, id).await.unwrap();
     assert_eq!((w.qc, w.tickets), (2_000, 1));
+}
+
+/// ChatGPT's #97 reproductions through the live service, with every pooled
+/// connection held so the commands wait on SQLite:
+/// 1. queued while offline, the stream goes live, then the pool frees up;
+/// 2. sent while live, the stream ends, then the pool frees up.
+/// Neither spends.
+#[tokio::test]
+async fn canjear_never_spends_across_a_stream_boundary_while_blocked() {
+    for went_live in [true, false] {
+        let mut l = live().await;
+        let id = l.follower("1201", 3_000).await;
+        l.connect().await;
+        if went_live {
+            l.on_air.close();
+        }
+        let mut held = Vec::new();
+        for _ in 0..4 {
+            held.push(l.pool.acquire().await.unwrap());
+        }
+        l.line("1201", "!cartera").await;
+        l.line("1201", "!canjear 1").await;
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        if went_live {
+            l.on_air.open(now());
+        } else {
+            l.on_air.close();
+        }
+        drop(held);
+        let sent = l.wait_sent(2).await;
+        assert!(sent[1].0.contains("durante el directo"), "{sent:?}");
+        let mut c = l.pool.acquire().await.unwrap();
+        let w = balances(&mut c, id).await.unwrap();
+        assert_eq!((w.qc, w.tickets), (3_000, 0), "went_live={went_live}");
+    }
 }
 
 #[tokio::test]
