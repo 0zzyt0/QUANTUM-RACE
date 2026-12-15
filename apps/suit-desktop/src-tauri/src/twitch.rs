@@ -523,7 +523,16 @@ impl<A: AuthService> TwitchHub<A> {
     /// Saves new values, then stops the chat and reopens the auth service.
     /// A failed save changes nothing. The same values reopen a service that
     /// is not running (e.g. after the credential store was unavailable).
+    ///
+    /// Takes the Bot pairing lock first (the order everywhere is pairing,
+    /// then `inner`), so it never interleaves with a bot switch.
     pub async fn configure(&self, client_id: &str, bot_login: &str) -> Result<TwitchStatus> {
+        let _pairing = self.pairing[RoleName::Bot.index()].lock().await;
+        self.configure_locked(client_id, bot_login).await
+    }
+
+    /// [`Self::configure`] for a caller that already holds the Bot pairing lock.
+    async fn configure_locked(&self, client_id: &str, bot_login: &str) -> Result<TwitchStatus> {
         let config = TwitchConfig::new(client_id, bot_login)?;
         let mut inner = self.inner.lock().await;
         let changed = inner.config.as_ref() != Some(&config);
@@ -665,7 +674,8 @@ impl<A: AuthService> TwitchHub<A> {
             return Err(e);
         }
         // Saves first and reopens only if the login changed (or auth is down).
-        self.configure(&config.client_id, &config.bot_login).await?;
+        self.configure_locked(&config.client_id, &config.bot_login)
+            .await?;
         let (auth, generation) = self.auth(RoleName::Bot).await?;
         let activation = auth.begin_bot_switch(&config.bot_login).await?;
         {
@@ -762,8 +772,11 @@ impl<A: AuthService> TwitchHub<A> {
     }
 
     /// Joins the owner's channel as the configured bot and starts answering
-    /// commands. Refused while the connected bot is another account.
+    /// commands. Refused while the connected bot is another account. Waits
+    /// for a bot switch in progress (Bot pairing lock), so it never starts
+    /// on a bot that is being disconnected.
     pub async fn chat_start(&self, pool: SqlitePool) -> Result<TwitchStatus> {
+        let _pairing = self.pairing[RoleName::Bot.index()].lock().await;
         let mut inner = self.inner.lock().await;
         if inner.chat.as_ref().is_some_and(ChatRuntime::running) {
             return Ok(self.snapshot(&inner));
@@ -821,6 +834,8 @@ impl<A: AuthService> TwitchHub<A> {
     /// App exit or profile switch: leave the channel and close the auth
     /// service, so queued credential writes finish first.
     pub async fn shutdown(&self) {
+        // Same lock order as a bot switch, so exit never cuts one in half.
+        let _pairing = self.pairing[RoleName::Bot.index()].lock().await;
         let mut inner = self.inner.lock().await;
         Self::stop_all(&mut inner).await;
         inner.generation += 1;
@@ -1192,6 +1207,8 @@ mod hub_tests {
             Ok(())
         }
         async fn disconnect(&self, role: Role) -> Result<()> {
+            // Network latency: lets a concurrent call run in between.
+            tokio::task::yield_now().await;
             self.with(|v| {
                 v.disconnects += 1;
                 v.verified[ix(role)] = None;
@@ -1618,6 +1635,61 @@ mod hub_tests {
         t.hub.switch_bot("quantumbot", true).await.unwrap();
         let s = t.hub.status().await;
         assert_eq!(t.opens.load(Ordering::SeqCst), 1, "no reopen");
+        assert_eq!((s.chat.state, s.bot.state), ("stopped", "pending"));
+        t.hub.shutdown().await;
+    }
+
+    /// ChatGPT's #98 review: a configure racing a switch must not be
+    /// overwritten by the switch's older client ID.
+    #[tokio::test]
+    async fn a_switch_never_overwrites_a_newer_configuration() {
+        let t = setup();
+        t.fake.with(|v| v.verified[1] = Some(id("11", "oldbot")));
+        t.hub.configure(CLIENT, "oldbot").await.unwrap();
+        settled(&t.hub).await;
+        let other = "zyxwvutsrq9876543210";
+        let (switched, configured) = tokio::join!(
+            biased;
+            t.hub.switch_bot("nextbot", true),
+            t.hub.configure(other, "anotherbot"),
+        );
+        switched.unwrap();
+        configured.unwrap();
+        let s = t.hub.status().await;
+        assert_eq!(
+            (s.client_id.as_deref(), s.bot_login.as_deref()),
+            (Some(other), Some("anotherbot")),
+            "the later configure wins"
+        );
+        let saved = load_config(&config_path(t.dir.path(), DataEnvironment::Demo))
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            (saved.client_id.as_str(), saved.bot_login.as_str()),
+            (other, "anotherbot")
+        );
+        t.hub.shutdown().await;
+    }
+
+    /// ChatGPT's #98 review: a chat start racing a same-login switch must
+    /// not start on the bot being disconnected.
+    #[tokio::test]
+    async fn a_chat_start_waits_for_a_switch_in_progress() {
+        let t = setup();
+        t.fake
+            .with(|v| v.verified[1] = Some(id("11", "quantumbot")));
+        t.hub.configure(CLIENT, "quantumbot").await.unwrap();
+        settled(&t.hub).await;
+        let pool = pool(t.dir.path()).await;
+        let (switched, started) = tokio::join!(
+            biased;
+            t.hub.switch_bot("quantumbot", true),
+            t.hub.chat_start(pool),
+        );
+        switched.unwrap();
+        let e = started.unwrap_err();
+        assert_eq!(twitch_code(&e), Some("BOT_NOT_CONNECTED"));
+        let s = t.hub.status().await;
         assert_eq!((s.chat.state, s.bot.state), ("stopped", "pending"));
         t.hub.shutdown().await;
     }

@@ -34,3 +34,15 @@ This is the desktop adapter for ChatGPT's `TwitchAuth::begin_bot_switch` (#92, `
 ## Not verified
 
 Live Twitch and the Windows vault.
+
+## Review fixes (ChatGPT, [review 6341340556](https://github.com/0zzyt0/QUANTUM-RACE/pull/98#pullrequestreview-6341340556))
+
+- Public `configure`, `chat_start` and `shutdown` now take the Bot pairing lock first. The order everywhere is pairing lock, then `inner`.
+- `switch_bot` calls a private `configure_locked`, so it does not lock itself twice.
+- A switch can no longer overwrite a newer configuration with its old client ID.
+- A chat start can no longer begin on a bot that is being disconnected.
+- The fake's `disconnect` yields, to model network latency. There are 2 new tests:
+  - `a_switch_never_overwrites_a_newer_configuration`: `join!(biased; switch, configure)`; the later config is in memory and on disk;
+  - `a_chat_start_waits_for_a_switch_in_progress`: the start is refused with `BOT_NOT_CONNECTED`; chat stopped, bot pending.
+- Mutations caught: removing the lock in `configure`, removing it in `chat_start`.
+- The 25 `twitch.rs` tests pass.
