@@ -220,6 +220,9 @@ pub struct TwitchStatus {
     pub broadcaster: RoleStatus,
     pub bot: RoleStatus,
     pub chat: ChatState,
+    /// Whether the stream is online. Viewers earn QC and redeem only while
+    /// live (owner decision, 2026-12-14). False until the stream state is known.
+    pub live: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -411,6 +414,9 @@ pub struct TwitchHub<A = TwitchAuth> {
     inner: Arc<Mutex<Inner<A>>>,
     /// One pairing operation (begin, poll, cancel, disconnect) per role at a time.
     pairing: [Mutex<()>; 2],
+    /// The stream's verified live observations, shared with the chat
+    /// service (which re-checks them right before every spend).
+    live: suit_commands::LiveGate,
 }
 
 /// Checks the stored credentials of both roles once after the auth service
@@ -475,6 +481,21 @@ impl<A: AuthService> TwitchHub<A> {
             opener,
             inner: Arc::new(Mutex::new(Inner::default())),
             pairing: [Mutex::new(()), Mutex::new(())],
+            live: suit_commands::LiveGate::new(),
+        }
+    }
+
+    /// A new verified live observation from `since` (the EventSub worker's
+    /// `StreamState::Live { verified_at }`, SQP-007b), or `None` to close it
+    /// (offline, unknown, lost connection, shutdown). Until that worker is
+    /// wired the stream reads offline, the safe default.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn set_live(&self, since: Option<suit_core::Millis>) {
+        match since {
+            Some(since) => {
+                self.live.open(since);
+            }
+            None => self.live.close(),
         }
     }
 
@@ -506,6 +527,8 @@ impl<A: AuthService> TwitchHub<A> {
             save_config(&self.path(), &config)?;
         }
         if changed || inner.auth.is_none() {
+            // Another account or app: the old observation no longer applies.
+            self.live.close();
             Self::stop_all(&mut inner).await;
             inner.config = Some(config);
             inner.config_error = None;
@@ -561,6 +584,7 @@ impl<A: AuthService> TwitchHub<A> {
             broadcaster: inner.role_status(RoleName::Broadcaster),
             bot: inner.role_status(RoleName::Bot),
             chat,
+            live: self.live.current().is_open(),
         }
     }
 
@@ -707,7 +731,8 @@ impl<A: AuthService> TwitchHub<A> {
             Router::default(),
             irc.clone(),
             HelixWhisperer::new(helix),
-        );
+        )
+        .with_live(self.live.subscribe());
         let status = service.status();
         let (stop, stop_rx) = watch::channel(false);
         let task = tokio::spawn(service.run(events, stop_rx));
@@ -735,6 +760,7 @@ impl<A: AuthService> TwitchHub<A> {
     /// service, so queued credential writes finish first.
     pub async fn shutdown(&self) {
         let mut inner = self.inner.lock().await;
+        self.live.close();
         Self::stop_all(&mut inner).await;
         inner.generation += 1;
     }
@@ -1354,6 +1380,75 @@ mod hub_tests {
         assert_eq!(t.hub.status().await.broadcaster.state, "connected");
         assert_eq!(t.fake.with(|v| v.polls), 2, "late polls never reach Twitch");
         t.hub.shutdown().await;
+    }
+
+    /// Offline until the stream state says otherwise (owner decision: QC and
+    /// redemptions only while live).
+    #[tokio::test]
+    async fn the_stream_reads_offline_until_told_otherwise() {
+        let t = setup();
+        assert!(!t.hub.status().await.live);
+        t.hub.set_live(Some(1));
+        assert!(t.hub.status().await.live);
+        assert_eq!(
+            serde_json::to_value(t.hub.status().await).unwrap()["live"],
+            json!(true)
+        );
+        t.hub.set_live(None);
+        assert!(!t.hub.status().await.live);
+    }
+
+    /// ChatGPT's #97 recheck: a stale observation never outlives the
+    /// account or the app session it was made for.
+    #[tokio::test]
+    async fn shutdown_and_a_new_configuration_close_the_live_window() {
+        let t = setup();
+        t.hub.set_live(Some(1));
+        t.hub.shutdown().await;
+        assert!(!t.hub.status().await.live, "shutdown closes live");
+
+        let t = setup();
+        t.hub.configure(CLIENT, "botone").await.unwrap();
+        t.hub.set_live(Some(1));
+        t.hub.configure(CLIENT, "botone").await.unwrap();
+        assert!(t.hub.status().await.live, "an unchanged save keeps live");
+        t.hub
+            .configure("zyxwvutsrq9876543210", "botone")
+            .await
+            .unwrap();
+        assert!(!t.hub.status().await.live, "a new app closes live");
+        t.hub.set_live(Some(2));
+        t.hub
+            .configure("zyxwvutsrq9876543210", "bottwo")
+            .await
+            .unwrap();
+        assert!(!t.hub.status().await.live, "a new bot closes live");
+        t.hub.shutdown().await;
+    }
+
+    #[test]
+    fn earning_settings_cross_ipc_in_camel_case_and_strictly() {
+        let s: suit_economy::EarningSettings = serde_json::from_value(json!({
+            "qcPerMinute": 10, "intervalMinutes": 5, "qcPerBit": 1,
+            "qcPerGiftSub": 200, "qcPerTicket": 1000
+        }))
+        .unwrap();
+        assert_eq!(s.qc_per_ticket, 1000);
+        assert!(
+            serde_json::from_value::<suit_economy::EarningSettings>(json!({
+                "qcPerMinute": 10, "intervalMinutes": 5, "qcPerBit": 1,
+                "qcPerGiftSub": 200, "qcPerTicket": 1000, "extra": 1
+            }))
+            .is_err()
+        );
+        assert!(
+            serde_json::from_value::<suit_economy::EarningSettings>(json!({
+                "qcPerMinute": 10.5, "intervalMinutes": 5, "qcPerBit": 1,
+                "qcPerGiftSub": 200, "qcPerTicket": 1000
+            }))
+            .is_err(),
+            "fractions are refused"
+        );
     }
 
     #[tokio::test]

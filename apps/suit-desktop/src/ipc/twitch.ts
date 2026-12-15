@@ -49,6 +49,11 @@ export interface TwitchStatus {
   broadcaster: TwitchRoleStatus;
   bot: TwitchRoleStatus;
   chat: TwitchChatState;
+  /**
+   * Whether the stream is online. QC is earned and `!canjear` works only while
+   * live. Reads `false` until the stream state is known.
+   */
+  live: boolean;
 }
 
 export interface TwitchActivation {

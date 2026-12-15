@@ -151,6 +151,13 @@ impl<S: ChatSender, W: Whisperer> ChatService<S, W> {
         }
     }
 
+    /// Follows the host's live observations (from EventSub / Helix): the
+    /// router checks them at send time and again right before each spend.
+    pub fn with_live(mut self, live: watch::Receiver<crate::live::LiveWindow>) -> Self {
+        self.router.set_live(live);
+        self
+    }
+
     pub fn status(&self) -> watch::Receiver<ChatStatus> {
         self.status.subscribe()
     }

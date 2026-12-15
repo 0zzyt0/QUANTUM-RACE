@@ -43,6 +43,8 @@ pub fn run() {
             commands::economy_get_global_balances,
             commands::economy_get_viewer,
             commands::economy_set_quarantine,
+            commands::economy_get_earning_settings,
+            commands::economy_set_earning_settings,
             commands::twitch_get_status,
             commands::twitch_configure,
             commands::twitch_begin,

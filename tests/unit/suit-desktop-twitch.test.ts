@@ -24,6 +24,7 @@ function makeStatus(overrides: Partial<TwitchStatus> = {}): TwitchStatus {
       failedMessages: 0,
       droppedReplies: 0,
     },
+    live: false,
     ...overrides,
   };
 }

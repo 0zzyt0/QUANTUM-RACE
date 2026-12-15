@@ -19,6 +19,7 @@ use suit_economy::{
 };
 
 use crate::limits::{Cooldowns, Delivery, QUARANTINE_NOTICE_EVERY};
+use crate::live::LiveWindow;
 use crate::parse::{Aliases, Arg, Command, Parsed};
 use crate::text::{Lang, Text};
 
@@ -79,6 +80,8 @@ pub struct Router {
     cooldowns: Cooldowns,
     notices: HashMap<String, Millis>,
     pub lang: Lang,
+    /// The live gate for redemptions (see [`crate::live`]). Closed by default.
+    live: tokio::sync::watch::Receiver<LiveWindow>,
 }
 
 impl Default for Router {
@@ -102,7 +105,33 @@ impl Router {
             cooldowns: Cooldowns::new(WALLET_COOLDOWN),
             notices: HashMap::new(),
             lang,
+            // No host: closed for good, the safe default.
+            live: tokio::sync::watch::channel(LiveWindow::Closed).1,
         }
+    }
+
+    /// Follows the host's live observations (from EventSub / Helix).
+    pub fn with_live(mut self, live: tokio::sync::watch::Receiver<LiveWindow>) -> Self {
+        self.live = live;
+        self
+    }
+
+    pub(crate) fn set_live(&mut self, live: tokio::sync::watch::Receiver<LiveWindow>) {
+        self.live = live;
+    }
+
+    /// The live window now. A receiver keeps the last value after every
+    /// sender is gone, so a lost source reads as closed.
+    fn live_now(&self) -> LiveWindow {
+        if self.live.has_changed().is_err() {
+            LiveWindow::Closed
+        } else {
+            *self.live.borrow()
+        }
+    }
+
+    fn live_generation(&self) -> Option<u64> {
+        self.live_now().generation()
     }
 
     /// Handles one chat message. `Ok(None)`: not a command, a duplicate, or
@@ -125,6 +154,12 @@ impl Router {
             msg.sent_at > msg.received_at || msg.received_at - msg.sent_at > MAX_CHAT_DELAY;
         // Event time, never later than arrival.
         let at = msg.sent_at.min(msg.received_at);
+
+        // The observation that covers the Twitch send time; re-checked under
+        // the write lock right before commit.
+        let window = self.live_now().covering(msg.sent_at);
+        // Set when a redemption was applied inside `window`.
+        let mut spent_in: Option<u64> = None;
 
         let mut tx = pool.begin().await.map_err(db_err)?;
         let viewer = ViewerInput {
@@ -157,15 +192,40 @@ impl Router {
                 } else {
                     let (outcome, answer) = if delayed {
                         (Outcome::Ignored, Answer::None)
+                    } else if let Some(generation) = window {
+                        let result = redeem(&mut tx, user, &parsed, msg).await?;
+                        spent_in = Some(generation);
+                        result
                     } else {
-                        redeem(&mut tx, user, &parsed, msg).await?
+                        // The v1 receipt schema (frozen) allows applied, paused,
+                        // ignored and demo: an offline refusal is `ignored`.
+                        (Outcome::Ignored, Answer::Chat(Text::OfflineOnly))
                     };
                     write_receipt(&mut tx, msg, "chat.wallet.redeem", outcome).await?;
                     answer
                 }
             }
         };
-        tx.commit().await.map_err(db_err)?;
+        // The writes above hold SQLite's write lock: the decision is taken
+        // now. If the observation ended or changed meanwhile, nothing is
+        // spent and the message is recorded as an offline refusal.
+        let answer = match spent_in {
+            Some(generation) if self.live_generation() != Some(generation) => {
+                tx.rollback().await.map_err(db_err)?;
+                let mut tx = pool.begin().await.map_err(db_err)?;
+                if receipt_exists(&mut tx, &msg.message_id).await? {
+                    Answer::None
+                } else {
+                    write_receipt(&mut tx, msg, "chat.wallet.redeem", Outcome::Ignored).await?;
+                    tx.commit().await.map_err(db_err)?;
+                    Answer::Chat(Text::OfflineOnly)
+                }
+            }
+            _ => {
+                tx.commit().await.map_err(db_err)?;
+                answer
+            }
+        };
 
         Ok(match answer {
             Answer::None => None,

@@ -1,7 +1,7 @@
 //! SQP-004a acceptance tests: chat wallet commands against a real database.
 
 use sqlx::SqlitePool;
-use suit_commands::{ChatMessage, Delivery, Lang, Response, Router};
+use suit_commands::{ChatMessage, Delivery, Lang, LiveGate, Response, Router};
 use suit_core::DataEnvironment;
 use suit_db::{OpenOptions, open_database};
 use suit_economy::{Op, balances, credit_qc, set_quarantine};
@@ -12,6 +12,8 @@ struct Env {
     _dir: tempfile::TempDir,
     pool: SqlitePool,
     router: Router,
+    /// The stream's live observations; tests start inside one.
+    gate: LiveGate,
     seq: u32,
 }
 
@@ -20,10 +22,13 @@ async fn env(environment: DataEnvironment) -> Env {
     let mut o = OpenOptions::new(dir.path().join("suit.sqlite"), environment);
     o.now = Some(T0);
     let db = open_database(o).await.unwrap();
+    let gate = LiveGate::new();
+    gate.open(T0 - 60_000);
     Env {
         _dir: dir,
         pool: db.pool,
-        router: Router::default(),
+        router: Router::default().with_live(gate.subscribe()),
+        gate,
         seq: 0,
     }
 }
@@ -132,6 +137,33 @@ async fn canjear_5_in_chat() {
     // `!canjear` with no number buys one; `!reclamar` is an alias.
     e.say("101", "!reclamar", T0 + 2).await.unwrap();
     assert_eq!(e.wallet(id).await, (11_500, 6));
+}
+
+/// Owner decision, 2026-12-14: no redemption while the stream is offline.
+#[tokio::test]
+async fn canjear_offline_is_refused_and_recorded() {
+    let mut e = env(DataEnvironment::Demo).await;
+    let id = e.follower("301", 9_000).await;
+    e.gate.close();
+    let offline = e.msg("301", "!canjear 2", T0);
+    let resp = e.router.handle(&e.pool, &offline).await.unwrap().unwrap();
+    assert_eq!(
+        resp.text,
+        "@pilot301 los canjes solo están disponibles durante el directo."
+    );
+    assert_eq!(e.wallet(id).await, (9_000, 0));
+    assert_eq!(
+        e.receipts().await,
+        vec![(format!("chat:m{}", e.seq), "ignored".to_owned())]
+    );
+    // The same message delivered again once live is still not applied.
+    e.gate.open(T0 - 1);
+    assert_eq!(e.router.handle(&e.pool, &offline).await.unwrap(), None);
+    assert_eq!(e.wallet(id).await, (9_000, 0));
+    // !cartera is not a redemption and keeps working offline.
+    e.gate.close();
+    let cartera = e.msg("301", "!cartera", T0 + 1);
+    assert!(e.router.handle(&e.pool, &cartera).await.unwrap().is_some());
 }
 
 #[tokio::test]
@@ -297,4 +329,116 @@ async fn production_before_wallet_activation() {
         e.text("909", "!canjear 1", T0).await.unwrap(),
         "@pilot909 la cartera de Tickets todavía no está activada."
     );
+}
+
+/// ChatGPT's #97 review: a message sent before the current observation
+/// started (queued while offline, the stream went live meanwhile) never
+/// spends. No backfill.
+#[tokio::test]
+async fn canjear_sent_before_the_observation_started_is_refused() {
+    let mut e = env(DataEnvironment::Demo).await;
+    let id = e.follower("401", 3_000).await;
+    e.gate.close();
+    let queued = e.msg("401", "!canjear 1", T0);
+    e.gate.open(T0 + 1);
+    let resp = e.router.handle(&e.pool, &queued).await.unwrap().unwrap();
+    assert!(resp.text.contains("durante el directo"), "{}", resp.text);
+    assert_eq!(e.wallet(id).await, (3_000, 0));
+    assert_eq!(e.receipts().await[0].1, "ignored");
+    // A message sent inside the new observation works.
+    let later = e.msg("401", "!canjear 1", T0 + 2);
+    e.router.handle(&e.pool, &later).await.unwrap();
+    assert_eq!(e.wallet(id).await, (2_000, 1));
+}
+
+/// Holds every pooled connection, so the router waits on the database.
+async fn hold_pool(pool: &SqlitePool) -> Vec<sqlx::pool::PoolConnection<sqlx::Sqlite>> {
+    let mut held = Vec::new();
+    for _ in 0..4 {
+        held.push(pool.acquire().await.unwrap());
+    }
+    held
+}
+
+/// ChatGPT's #97 review: the observation ends (or a new one starts) while
+/// the command waits for SQLite. The final check under the write lock
+/// refuses it: nothing spent, an `ignored` receipt, the offline answer.
+#[tokio::test]
+async fn canjear_is_refused_if_the_observation_changes_before_the_decision() {
+    for reopen in [false, true] {
+        let mut e = env(DataEnvironment::Demo).await;
+        let id = e.follower("501", 3_000).await;
+        let m = e.msg("501", "!canjear 1", T0);
+        let held = hold_pool(&e.pool).await;
+        let pool = e.pool.clone();
+        let mut router = std::mem::take(&mut e.router);
+        let task = tokio::spawn(async move {
+            let r = router.handle(&pool, &m).await;
+            (router, r)
+        });
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        e.gate.close();
+        if reopen {
+            e.gate.open(T0 - 1);
+        }
+        drop(held);
+        let (router, r) = task.await.unwrap();
+        e.router = router;
+        let text = r.unwrap().unwrap().text;
+        assert!(
+            text.contains("durante el directo"),
+            "reopen={reopen}: {text}"
+        );
+        assert_eq!(e.wallet(id).await, (3_000, 0), "reopen={reopen}");
+        assert_eq!(e.receipts().await.len(), 1);
+        assert_eq!(e.receipts().await[0].1, "ignored");
+    }
+}
+
+/// Without a host the gate is closed: a router that was never given live
+/// observations refuses every redemption.
+#[tokio::test]
+async fn a_router_without_a_live_source_refuses_redemptions() {
+    let mut e = env(DataEnvironment::Demo).await;
+    let id = e.follower("601", 3_000).await;
+    e.router = Router::default();
+    let m = e.msg("601", "!canjear 1", T0);
+    let resp = e.router.handle(&e.pool, &m).await.unwrap().unwrap();
+    assert!(resp.text.contains("durante el directo"));
+    assert_eq!(e.wallet(id).await, (3_000, 0));
+}
+
+/// ChatGPT's #97 recheck: a lost live source (every LiveGate dropped) is
+/// closed, before handling and while the command waits on SQLite.
+#[tokio::test]
+async fn a_lost_live_source_never_spends() {
+    for during_wait in [false, true] {
+        let mut e = env(DataEnvironment::Demo).await;
+        let id = e.follower("701", 3_000).await;
+        let m = e.msg("701", "!canjear 1", T0);
+        let gate = std::mem::take(&mut e.gate);
+        if !during_wait {
+            drop(gate);
+            let text = e.router.handle(&e.pool, &m).await.unwrap().unwrap().text;
+            assert!(text.contains("durante el directo"), "{text}");
+        } else {
+            let held = hold_pool(&e.pool).await;
+            let pool = e.pool.clone();
+            let mut router = std::mem::take(&mut e.router);
+            let task = tokio::spawn(async move {
+                let r = router.handle(&pool, &m).await;
+                (router, r)
+            });
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            drop(gate);
+            drop(held);
+            let (router, r) = task.await.unwrap();
+            e.router = router;
+            let text = r.unwrap().unwrap().text;
+            assert!(text.contains("durante el directo"), "{text}");
+        }
+        assert_eq!(e.wallet(id).await, (3_000, 0), "during_wait={during_wait}");
+        assert_eq!(e.receipts().await.len(), 1);
+        assert_eq!(e.receipts().await[0].1, "ignored");
+    }
 }

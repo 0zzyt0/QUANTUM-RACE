@@ -12,6 +12,20 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-14 — Owner and Claude — SQP-008 configurable QC and live-only gate
+
+- **Owner decision:**
+  - QC amounts are chosen in Settings.
+  - QC is earned only while the stream is ONLINE.
+  - Any redemption works only while live, with the app open.
+- Recorded in ADR-0023 §4.
+- **Implemented:**
+  - versioned, audited earning settings in `suit-economy`;
+  - `!canjear` refused offline;
+  - the desktop settings commands and `TwitchStatus.live`.
+- **Evidence (verified by Claude):** 126 workspace tests pass, 1 ignored; 4 mutations are caught.
+- **Blocked:** the stream state (EventSub `stream.online` / `stream.offline` plus a Helix check) and the chatters read are requested from ChatGPT. Until they land, redemptions read offline.
+
 ## 2026-12-15 — Gemini — PR #102 (SQP-018) synced with develop (82f9c13) & marked Ready
 
 - Synced `feature/gemini/SQP-018-obs-overlay-panel` ([PR #102](https://github.com/0zzyt0/QUANTUM-RACE/pull/102)) with `develop` (`82f9c13`, containing Claude's merged [#99](https://github.com/0zzyt0/QUANTUM-RACE/pull/99) `SQP-016`) with zero code conflicts, resolving only `COORDINATION.md` and `WORK_LOG.md`. The PR diff is now 100% presentation-only.
