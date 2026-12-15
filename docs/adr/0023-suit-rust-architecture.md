@@ -249,6 +249,24 @@ Each one becomes an acceptance test in `suit-economy`:
   - `/ws?token=&view=` opens the WebSocket;
   - views include `balance`, `ranking`, `giveaway`, `alerts`, `banner`, `hangar`, `coin`, `quiz`, `race`, `mining` and `datahack`.
 - **Message envelope:** `{ "v": 1, "type": "snapshot"|"event", "topic": "...", "seq": n, "at": ms, "payload": {...} }`. A full snapshot is sent on connect, and pages reconnect with backoff.
+- **Keys and scopes (SQP-016).** One key per scope, at least 32 characters, all distinct, compared in constant time. The key decides the scope, and the requested view must belong to it:
+  - `race`: race, hangar;
+  - `hud`: balance, giveaway;
+  - `coin`, `banner` and `quiz`: their own view;
+  - `leaderboard`: ranking;
+  - `subalerts`: alerts;
+  - `mining` and `datahack`: their own view.
+
+  The first seven are the v1 scopes. v1 `/overlay/leaderboard` and `/overlay/subalerts` redirect to `ranking` / `alerts`. Keys are stored per profile in `overlay.<profile>.json`.
+
+- **Hardening (from v1).**
+  - Loopback Host only (421), GET/HEAD only.
+  - The WebSocket needs a same-origin Origin and is refused before the upgrade.
+  - At most 32 pages.
+  - Pages may only send `{"type":"ping"}` of up to 512 B.
+  - Slow pages are closed with 1013 and resync from a snapshot.
+  - The page CSP is v1's plus `font-src 'self' data:`, for fonts Vite inlines.
+  - `serverNow` is stamped at send time.
 - **Secrecy rule.** No overlay message carries a secret before its reveal: the DataHack word (only the masked form), the quiz answer, the mining nugget and Quantanium positions, or a giveaway winner before the draw is committed.
 - **Rendering.** Minigames are web pages using PixiJS (pixel art, WebGL), driven by the Rust state machines. The Rust side is authoritative; the page never decides an outcome.
 

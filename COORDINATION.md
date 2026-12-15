@@ -36,6 +36,12 @@ Branch `feature/claude/SQP-008-earning-settings-live`. Owner decision, 2026-12-1
 - Needs from ChatGPT (SQP-007 area): stream online/offline detection (EventSub `stream.online` / `stream.offline` plus a Helix `streams` check at start). Until it lands, `live` stays false and redemptions are refused.
 - Needs from Gemini: Settings fields for the amounts.
 
+## SQP-016 — `suit-overlay`: loopback OBS server (ADR-0023 §8)
+
+Status: DONE · Claimed-by: claude · merged into `develop` at `82f9c13` ([PR #99](https://github.com/0zzyt0/QUANTUM-RACE/pull/99)) with owner approval, 2026-12-15 Europe/Madrid
+
+[Handoff](docs/handoff/2026-12-14-claude-SQP-016-overlay-server.md). Building `suit-desktop` now needs the `apps/suit-overlay` build first: it is bundled as a resource, and the Rust CI job builds it. Branch `feature/claude/SQP-016-overlay-server`. Scope: new crate `crates/suit-overlay` (Rust server on `127.0.0.1:8787`, v1 `?token=` scheme with per-scope keys, Host/Origin checks, CSP, client limits, `/overlay/<view>` pages from the `apps/suit-overlay` build, `/ws?token=&view=` with the §8 envelope, snapshot on connect, read-only ping/pong), its tests, and the desktop wiring in `apps/suit-desktop/src-tauri` plus `src/ipc/overlay.ts`. Leaves `apps/suit-overlay/src/` (Gemini) and v1 `packages/overlay-server` untouched.
+
 ## SQP-017 — OBS visual renderers for Heads or Tails, SC Quiz!, Minería Loca & DataHack
 
 Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid
