@@ -954,12 +954,14 @@ impl<A: AuthService> TwitchHub<A> {
                 && matches!(inner.role(role), RoleState::Pending(a) if a == attempt)
             {
                 inner.roles[role.index()] = Some(next);
-                // A broadcaster paired while the chat runs: watch the stream.
+                // A broadcaster paired while the chat runs: watch the stream
+                // now, replacing a watcher that may be waiting to retry.
                 if role == RoleName::Broadcaster
                     && matches!(inner.role(role), RoleState::Connected(_))
                     && inner.chat.as_ref().is_some_and(ChatRuntime::running)
                     && let Some(pool) = inner.pool.clone()
                 {
+                    self.stop_stream(&mut inner).await;
                     self.start_stream(&mut inner, pool);
                 }
             }
@@ -2179,6 +2181,31 @@ mod hub_tests {
         );
         assert_eq!(w.runs(), 1, "no run after the stop");
         assert!(!t.hub.status().await.live);
+        t.hub.shutdown().await;
+    }
+
+    /// A broadcaster that pairs while the chat runs is watched at once, not
+    /// after the failed watcher's retry pause (Gemini's #106 note).
+    #[tokio::test]
+    async fn a_broadcaster_paired_during_the_retry_pause_is_watched_at_once() {
+        let (mut t, w) = watching().await;
+        t.hub.watch_retry = Duration::from_secs(30);
+        *w.fail.lock().unwrap() = true;
+        t.hub.chat_start(pool(t.dir.path()).await).await.unwrap();
+        w.run(1).await;
+        *w.fail.lock().unwrap() = false;
+        // The broadcaster was not paired yet: it pairs now.
+        t.fake.with(|v| {
+            v.verified[0] = None;
+            v.approves_as[0] = Some(id("10", CHANNEL));
+        });
+        t.hub.begin(RoleName::Broadcaster).await.unwrap();
+        t.hub.poll(RoleName::Broadcaster).await.unwrap();
+        let sink = tokio::time::timeout(Duration::from_secs(1), w.healthy_run())
+            .await
+            .expect("watched without waiting for the pause");
+        sink.publish(&live_at(100));
+        assert!(t.hub.status().await.live);
         t.hub.shutdown().await;
     }
 

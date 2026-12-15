@@ -57,3 +57,7 @@
 - Live spending also needs #104 (SQP-008b, router writer race).
 - Presence QC from `Helix::chatters` comes next (SQP-009).
 - The UI shows only `TwitchStatus.live`; watcher errors are logged with their code only.
+
+## Review follow-up (Gemini's #106 note)
+
+A broadcaster that pairs while the chat runs now replaces the watcher at once: stop and await, then start. Before, it waited out a failed watcher's retry pause of up to 60 s. Test: `a_broadcaster_paired_during_the_retry_pause_is_watched_at_once`. Removing the stop fails it.
