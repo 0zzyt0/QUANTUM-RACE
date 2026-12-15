@@ -3,14 +3,23 @@ import {
   ALERT_PREVIEW_KINDS,
   BANNER_BOUNDS,
   DEFAULT_BANNER_CONFIG,
+  clearVisibleAlertPreviewQueue,
   createAlertPreviewItem,
-  dismissAlertPreview,
-  enqueueAlertPreview,
+  createAlertPreviewQueue,
+  dismissAlertPreviewState,
+  enqueueAlertPreviewState,
+  getDefaultBannerConfig,
   validateBannerDraft,
 } from '../../apps/suit-desktop/src/components/obsStudioModels';
 
 describe('SQP-024 OBS Banner Designer & Twitch Alerts Preview Studio models', () => {
-  it('validates banner fields, strips control chars, and enforces length/required bounds', () => {
+  it('provides localized Spanish and English banner defaults and validates/sanitizes input', () => {
+    const esDefault = getDefaultBannerConfig('es');
+    const enDefault = getDefaultBannerConfig('en');
+    expect(esDefault.tag).toBe('SORTEO MENSUAL');
+    expect(enDefault.tag).toBe('MONTHLY GIVEAWAY');
+    expect(enDefault.title).not.toBe(esDefault.title);
+
     expect(validateBannerDraft(DEFAULT_BANNER_CONFIG)).toEqual({
       ok: true,
       config: DEFAULT_BANNER_CONFIG,
@@ -57,7 +66,7 @@ describe('SQP-024 OBS Banner Designer & Twitch Alerts Preview Studio models', ()
     ).toMatchObject({ ok: false, field: 'subtitle', reason: 'tooLong' });
   });
 
-  it('generates deterministic alerts, deduplicates by event ID, and caps/dismisses queue cleanly', () => {
+  it('deduplicates replayed alert IDs while visible, after dismissal, after clear, and after capacity eviction', () => {
     expect(ALERT_PREVIEW_KINDS).toEqual(['follow', 'sub', 'gift_sub', 'bits', 'raid']);
 
     const a1 = createAlertPreviewItem('follow', 1);
@@ -66,16 +75,39 @@ describe('SQP-024 OBS Banner Designer & Twitch Alerts Preview Studio models', ()
     const a3 = createAlertPreviewItem('raid', 3);
     const a4 = createAlertPreviewItem('gift_sub', 4);
 
-    let queue = enqueueAlertPreview([], a1, 3);
-    queue = enqueueAlertPreview(queue, a1Dup, 3);
-    expect(queue).toHaveLength(1);
+    // Visible queue cap = 3, bounded seenIds cap = 4
+    let state = createAlertPreviewQueue([], 3, 4);
+    state = enqueueAlertPreviewState(state, a1, 3, 4);
+    // Replay while visible -> ignored
+    state = enqueueAlertPreviewState(state, a1Dup, 3, 4);
+    expect(state.items).toHaveLength(1);
 
-    queue = enqueueAlertPreview(queue, a2, 3);
-    queue = enqueueAlertPreview(queue, a3, 3);
-    queue = enqueueAlertPreview(queue, a4, 3);
-    expect(queue.map((i) => i.id)).toEqual([a4.id, a3.id, a2.id]);
+    state = enqueueAlertPreviewState(state, a2, 3, 4);
+    state = enqueueAlertPreviewState(state, a3, 3, 4);
+    // Evicts a1 from visible items (cap 3), but a1 stays in seenIds (cap 4)
+    state = enqueueAlertPreviewState(state, a4, 3, 4);
+    expect(state.items.map((i) => i.id)).toEqual([a4.id, a3.id, a2.id]);
+    expect(state.seenIds).toEqual([a1.id, a2.id, a3.id, a4.id]);
 
-    const afterDismiss = dismissAlertPreview(queue, a3.id);
-    expect(afterDismiss.map((i) => i.id)).toEqual([a4.id, a2.id]);
+    // Replay of capacity-evicted a1 -> still rejected
+    const afterEvictedReplay = enqueueAlertPreviewState(state, a1, 3, 4);
+    expect(afterEvictedReplay.items.map((i) => i.id)).toEqual([a4.id, a3.id, a2.id]);
+
+    // Dismiss a3 and replay a3 -> still rejected
+    const afterDismiss = dismissAlertPreviewState(state, a3.id);
+    expect(afterDismiss.items.map((i) => i.id)).toEqual([a4.id, a2.id]);
+    const afterDismissedReplay = enqueueAlertPreviewState(afterDismiss, a3, 3, 4);
+    expect(afterDismissedReplay.items.map((i) => i.id)).toEqual([a4.id, a2.id]);
+
+    // Clear visible queue keeps seenIds intact so cleared alerts cannot replay
+    const cleared = clearVisibleAlertPreviewQueue(afterDismiss);
+    expect(cleared.items).toEqual([]);
+    expect(enqueueAlertPreviewState(cleared, a4, 3, 4).items).toEqual([]);
+
+    // Adding a 5th distinct ID enforces the bounded seenIds cap (4)
+    const a5 = createAlertPreviewItem('sub', 5);
+    const afterBounded = enqueueAlertPreviewState(cleared, a5, 3, 4);
+    expect(afterBounded.seenIds).toHaveLength(4);
+    expect(afterBounded.seenIds).toEqual([a2.id, a3.id, a4.id, a5.id]);
   });
 });

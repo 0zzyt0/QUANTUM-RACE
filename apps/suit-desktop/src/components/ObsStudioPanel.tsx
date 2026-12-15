@@ -10,36 +10,50 @@ import {
 import {
   ALERT_PREVIEW_KINDS,
   BANNER_BOUNDS,
-  DEFAULT_BANNER_CONFIG,
+  clearVisibleAlertPreviewQueue,
   createAlertPreviewItem,
-  dismissAlertPreview,
-  enqueueAlertPreview,
+  createAlertPreviewQueue,
+  dismissAlertPreviewState,
+  enqueueAlertPreviewState,
+  getDefaultBannerConfig,
   validateBannerDraft,
-  type AlertPreviewItem,
   type AlertPreviewKind,
+  type AlertPreviewQueueState,
   type BannerConfig,
   type BannerDraft,
   type BannerTone,
+  type StudioLocale,
 } from './obsStudioModels';
 
 /**
- * OBS Banner Designer & Twitch Alerts Preview Studio (`OBS-05`, SQP-023).
+ * OBS Banner Designer & Twitch Alerts Preview Studio (`OBS-05`, SQP-024).
  *
  * Strictly rehearsal/preview mode: lets the streamer design banners and test
  * alert visual cadence locally without emitting fake Twitch events or writing
  * to SQLite until backend banner/alert IPC lands.
  */
 export function ObsStudioPanel() {
-  const { t } = useTranslation();
-  const [banner, setBanner] = useState<BannerConfig>(DEFAULT_BANNER_CONFIG);
-  const [draft, setDraft] = useState<BannerDraft>(DEFAULT_BANNER_CONFIG);
+  const { t, i18n } = useTranslation();
+  const locale: StudioLocale = i18n.language === 'en' ? 'en' : 'es';
+
+  const [bannerEdited, setBannerEdited] = useState(false);
+  const [customBanner, setCustomBanner] = useState<BannerConfig>(() =>
+    getDefaultBannerConfig(locale),
+  );
+  const [customDraft, setCustomDraft] = useState<BannerDraft>(() => getDefaultBannerConfig(locale));
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [bannerSaved, setBannerSaved] = useState(false);
 
+  // Follow locale defaults automatically until the operator edits any banner field,
+  // guaranteeing language switches never clobber operator edits.
+  const localizedDefaults = getDefaultBannerConfig(locale);
+  const banner = bannerEdited ? customBanner : localizedDefaults;
+  const draft = bannerEdited ? customDraft : localizedDefaults;
+
   const [alertSeq, setAlertSeq] = useState(1);
-  const [alertQueue, setAlertQueue] = useState<readonly AlertPreviewItem[]>(() => [
-    createAlertPreviewItem('sub', 1),
-  ]);
+  const [alertState, setAlertState] = useState<AlertPreviewQueueState>(() =>
+    createAlertPreviewQueue([createAlertPreviewItem('sub', 1)]),
+  );
 
   const toneOptions: SegmentedOption<BannerTone>[] = [
     { value: 'cyan', label: t('obsStudio.tones.cyan') },
@@ -47,6 +61,17 @@ export function ObsStudioPanel() {
     { value: 'violet', label: t('obsStudio.tones.violet') },
     { value: 'emerald', label: t('obsStudio.tones.emerald') },
   ];
+
+  const updateDraft = (patch: Partial<BannerDraft>) => {
+    const base = bannerEdited ? customDraft : localizedDefaults;
+    if (!bannerEdited) {
+      setCustomBanner(localizedDefaults);
+      setBannerEdited(true);
+    }
+    setCustomDraft({ ...base, ...patch });
+    setBannerError(null);
+    setBannerSaved(false);
+  };
 
   const handleApplyBanner = (e: FormEvent) => {
     e.preventDefault();
@@ -63,7 +88,9 @@ export function ObsStudioPanel() {
       return;
     }
     setBannerError(null);
-    setBanner(check.config);
+    setBannerEdited(true);
+    setCustomDraft(check.config);
+    setCustomBanner(check.config);
     setBannerSaved(true);
   };
 
@@ -71,7 +98,7 @@ export function ObsStudioPanel() {
     const nextSeq = alertSeq + 1;
     setAlertSeq(nextSeq);
     const item = createAlertPreviewItem(kind, nextSeq);
-    setAlertQueue((prev) => enqueueAlertPreview(prev, item));
+    setAlertState((prev) => enqueueAlertPreviewState(prev, item));
   };
 
   return (
@@ -117,11 +144,7 @@ export function ObsStudioPanel() {
                   type="text"
                   className="suit-input suit-input-plain"
                   value={draft.tag}
-                  onChange={(e) => {
-                    setDraft((p) => ({ ...p, tag: e.target.value }));
-                    setBannerError(null);
-                    setBannerSaved(false);
-                  }}
+                  onChange={(e) => updateDraft({ tag: e.target.value })}
                   maxLength={BANNER_BOUNDS.tagMaxLen + 6}
                 />
               </label>
@@ -132,11 +155,7 @@ export function ObsStudioPanel() {
                   type="text"
                   className="suit-input suit-input-plain"
                   value={draft.title}
-                  onChange={(e) => {
-                    setDraft((p) => ({ ...p, title: e.target.value }));
-                    setBannerError(null);
-                    setBannerSaved(false);
-                  }}
+                  onChange={(e) => updateDraft({ title: e.target.value })}
                   maxLength={BANNER_BOUNDS.titleMaxLen + 8}
                 />
               </label>
@@ -147,11 +166,7 @@ export function ObsStudioPanel() {
                   type="text"
                   className="suit-input suit-input-plain"
                   value={draft.subtitle}
-                  onChange={(e) => {
-                    setDraft((p) => ({ ...p, subtitle: e.target.value }));
-                    setBannerError(null);
-                    setBannerSaved(false);
-                  }}
+                  onChange={(e) => updateDraft({ subtitle: e.target.value })}
                   maxLength={BANNER_BOUNDS.subtitleMaxLen + 10}
                 />
               </label>
@@ -162,11 +177,7 @@ export function ObsStudioPanel() {
                   type="text"
                   className="suit-input suit-num suit-input-plain"
                   value={draft.cta}
-                  onChange={(e) => {
-                    setDraft((p) => ({ ...p, cta: e.target.value }));
-                    setBannerError(null);
-                    setBannerSaved(false);
-                  }}
+                  onChange={(e) => updateDraft({ cta: e.target.value })}
                   maxLength={BANNER_BOUNDS.ctaMaxLen + 6}
                 />
               </label>
@@ -176,20 +187,14 @@ export function ObsStudioPanel() {
               <SegmentedControl
                 value={draft.tone}
                 options={toneOptions}
-                onChange={(tone) => {
-                  setDraft((p) => ({ ...p, tone }));
-                  setBannerSaved(false);
-                }}
+                onChange={(tone) => updateDraft({ tone })}
                 ariaLabel={t('obsStudio.banner.toneLabel')}
               />
               <label className="suit-obs-check">
                 <input
                   type="checkbox"
                   checked={draft.visible}
-                  onChange={(e) => {
-                    setDraft((p) => ({ ...p, visible: e.target.checked }));
-                    setBannerSaved(false);
-                  }}
+                  onChange={(e) => updateDraft({ visible: e.target.checked })}
                 />
                 <span>{t('obsStudio.banner.showOnOverlay')}</span>
               </label>
@@ -225,8 +230,10 @@ export function ObsStudioPanel() {
               <Bell size={15} aria-hidden />
               {t('obsStudio.alerts.heading')}
             </span>
-            {alertQueue.length > 0 && (
-              <SuitButton onClick={() => setAlertQueue([])}>
+            {alertState.items.length > 0 && (
+              <SuitButton
+                onClick={() => setAlertState((prev) => clearVisibleAlertPreviewQueue(prev))}
+              >
                 <Trash2 size={13} aria-hidden />
                 {t('obsStudio.alerts.clearQueue')}
               </SuitButton>
@@ -248,11 +255,11 @@ export function ObsStudioPanel() {
             ))}
           </div>
 
-          {alertQueue.length === 0 ? (
+          {alertState.items.length === 0 ? (
             <p className="suit-hint">{t('obsStudio.alerts.emptyQueue')}</p>
           ) : (
             <div className="suit-alert-queue" aria-live="polite">
-              {alertQueue.map((item) => (
+              {alertState.items.map((item) => (
                 <div key={item.id} className={`suit-alert-pill is-tone-${item.tone}`}>
                   <div className="suit-alert-pill-copy">
                     <span className="suit-title">{t(`obsStudio.alerts.kinds.${item.kind}`)}</span>
@@ -264,7 +271,7 @@ export function ObsStudioPanel() {
                     </span>
                   </div>
                   <SuitButton
-                    onClick={() => setAlertQueue((prev) => dismissAlertPreview(prev, item.id))}
+                    onClick={() => setAlertState((prev) => dismissAlertPreviewState(prev, item.id))}
                     aria-label={t('obsStudio.alerts.dismiss')}
                   >
                     <X size={13} aria-hidden />

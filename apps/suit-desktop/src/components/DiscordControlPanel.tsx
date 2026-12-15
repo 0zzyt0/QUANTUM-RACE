@@ -13,10 +13,9 @@ import {
 } from 'lucide-react';
 import { StatusBadge, SuitButton } from '@quantum-race/suit-ui';
 import {
+  applyDiscordWebhookPreviewSave,
   createDiscordPreviewState,
   discordBadgeKind,
-  isValidDiscordWebhookUrl,
-  maskDiscordWebhookUrl,
   type DiscordScenarioId,
   type DiscordState,
 } from './settingsModulesModels';
@@ -73,25 +72,20 @@ export function DiscordControlPanel() {
   const handleSaveWebhook = (e: FormEvent) => {
     e.preventDefault();
     setSavedNotice(false);
-    const trimmed = webhookInput.trim();
-    if (!isValidDiscordWebhookUrl(trimmed)) {
-      setInputErrorKey('settingsModules.discord.errors.invalidWebhook');
+    const result = applyDiscordWebhookPreviewSave(state, webhookInput);
+    if (!result.ok) {
+      setInputErrorKey(result.errorKey);
       return;
     }
     clearRevealTimer();
     setRevealInput(false);
     setInputErrorKey(null);
     setWebhookInput('');
-    setState((prev) => ({
-      ...prev,
-      status: 'configured',
-      webhookUrl: trimmed,
-      errorKey: null,
-    }));
+    setState(result.nextState);
     setSavedNotice(true);
   };
 
-  const maskedSavedWebhook = maskDiscordWebhookUrl(state.webhookUrl);
+  const maskedSavedWebhook = state.maskedWebhook ?? '—';
 
   return (
     <div className="suit-settings-mod">
@@ -254,7 +248,7 @@ export function DiscordControlPanel() {
           <div className="suit-earning-actions">
             <SuitButton
               type="button"
-              disabled={!state.webhookUrl || state.status === 'sending'}
+              disabled={!state.configured || state.status === 'sending'}
               onClick={() => handleSelectScenario('sent')}
             >
               <Send size={14} aria-hidden />

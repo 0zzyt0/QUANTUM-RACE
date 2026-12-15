@@ -1,4 +1,5 @@
 export type BannerTone = 'cyan' | 'amber' | 'violet' | 'emerald';
+export type StudioLocale = 'es' | 'en';
 
 export const BANNER_BOUNDS = {
   tagMaxLen: 28,
@@ -34,14 +35,28 @@ export type BannerValidation =
       max?: number;
     };
 
-export const DEFAULT_BANNER_CONFIG: BannerConfig = {
-  tag: 'SORTEO MENSUAL',
-  title: 'RSI Zeus Mk II CL · Participa con tus Tickets',
-  subtitle: 'Gana QC estando en directo y canjea Tickets permanentes con !canjear.',
-  cta: '!cartera · !canjear',
-  tone: 'cyan',
-  visible: true,
-};
+export function getDefaultBannerConfig(locale: StudioLocale = 'es'): BannerConfig {
+  if (locale === 'en') {
+    return {
+      tag: 'MONTHLY GIVEAWAY',
+      title: 'RSI Zeus Mk II CL · Enter with your Tickets',
+      subtitle: 'Earn QC while the stream is live and redeem permanent Tickets with !canjear.',
+      cta: '!cartera · !canjear',
+      tone: 'cyan',
+      visible: true,
+    };
+  }
+  return {
+    tag: 'SORTEO MENSUAL',
+    title: 'RSI Zeus Mk II CL · Participa con tus Tickets',
+    subtitle: 'Gana QC estando en directo y canjea Tickets permanentes con !canjear.',
+    cta: '!cartera · !canjear',
+    tone: 'cyan',
+    visible: true,
+  };
+}
+
+export const DEFAULT_BANNER_CONFIG: BannerConfig = getDefaultBannerConfig('es');
 
 function sanitizeSingleLine(raw: string): string {
   // Collapse whitespace & strip ASCII control chars (0x00-0x1F, 0x7F) safely.
@@ -98,7 +113,7 @@ export function validateBannerDraft(draft: BannerDraft): BannerValidation {
 }
 
 /* ========================================================================== */
-/* TWITCH ALERTS PREVIEW QUEUE (Deterministic, Cue-Deduplicated Rehearsal)    */
+/* TWITCH ALERTS PREVIEW QUEUE (Deterministic, Bounded Seen-ID Deduplication) */
 /* ========================================================================== */
 
 export type AlertPreviewKind = 'follow' | 'sub' | 'gift_sub' | 'bits' | 'raid';
@@ -111,12 +126,21 @@ export const ALERT_PREVIEW_KINDS: readonly AlertPreviewKind[] = [
   'raid',
 ];
 
+export const DEFAULT_MAX_VISIBLE_ALERTS = 5;
+export const DEFAULT_MAX_SEEN_ALERT_IDS = 64;
+
 export interface AlertPreviewItem {
   id: string;
   kind: AlertPreviewKind;
   actor: string;
   amount: number;
   tone: BannerTone;
+}
+
+export interface AlertPreviewQueueState {
+  items: readonly AlertPreviewItem[];
+  /** Bounded FIFO history of seen event IDs so dismissed or evicted alerts never replay. */
+  seenIds: readonly string[];
 }
 
 export function createAlertPreviewItem(kind: AlertPreviewKind, seq: number): AlertPreviewItem {
@@ -136,25 +160,57 @@ export function createAlertPreviewItem(kind: AlertPreviewKind, seq: number): Ale
   }
 }
 
-/**
- * Enqueues a rehearsal alert while enforcing ADR-0023 §8 cue-ID deduplication
- * and bounding the visible queue cleanly.
- */
-export function enqueueAlertPreview(
-  queue: readonly AlertPreviewItem[],
-  next: AlertPreviewItem,
-  maxItems = 5,
-): readonly AlertPreviewItem[] {
-  if (queue.some((item) => item.id === next.id)) {
-    return queue;
+export function createAlertPreviewQueue(
+  initial: readonly AlertPreviewItem[] = [],
+  maxVisible = DEFAULT_MAX_VISIBLE_ALERTS,
+  maxSeen = DEFAULT_MAX_SEEN_ALERT_IDS,
+): AlertPreviewQueueState {
+  let state: AlertPreviewQueueState = { items: [], seenIds: [] };
+  for (const item of initial) {
+    state = enqueueAlertPreviewState(state, item, maxVisible, maxSeen);
   }
-  const cap = Math.max(1, Math.floor(maxItems));
-  return [next, ...queue].slice(0, cap);
+  return state;
 }
 
-export function dismissAlertPreview(
-  queue: readonly AlertPreviewItem[],
+/**
+ * Enqueues a rehearsal alert while deduplicating against a bounded `seenIds`
+ * history (so replaying a dismissed or capacity-evicted ID is still ignored).
+ */
+export function enqueueAlertPreviewState(
+  state: AlertPreviewQueueState,
+  next: AlertPreviewItem,
+  maxVisible = DEFAULT_MAX_VISIBLE_ALERTS,
+  maxSeen = DEFAULT_MAX_SEEN_ALERT_IDS,
+): AlertPreviewQueueState {
+  if (state.seenIds.includes(next.id)) {
+    return state;
+  }
+  const visibleCap = Math.max(1, Math.floor(maxVisible));
+  const seenCap = Math.max(visibleCap, Math.floor(maxSeen));
+  const nextSeen = [...state.seenIds, next.id];
+  const boundedSeen =
+    nextSeen.length > seenCap ? nextSeen.slice(nextSeen.length - seenCap) : nextSeen;
+  return {
+    items: [next, ...state.items].slice(0, visibleCap),
+    seenIds: boundedSeen,
+  };
+}
+
+export function dismissAlertPreviewState(
+  state: AlertPreviewQueueState,
   id: string,
-): readonly AlertPreviewItem[] {
-  return queue.filter((item) => item.id !== id);
+): AlertPreviewQueueState {
+  return {
+    ...state,
+    items: state.items.filter((item) => item.id !== id),
+  };
+}
+
+export function clearVisibleAlertPreviewQueue(
+  state: AlertPreviewQueueState,
+): AlertPreviewQueueState {
+  return {
+    ...state,
+    items: [],
+  };
 }
