@@ -9,7 +9,7 @@ import {
   validateBannerDraft,
 } from '../../apps/suit-desktop/src/components/obsStudioModels';
 
-describe('SQP-023 OBS Banner Designer & Twitch Alerts Preview Studio models', () => {
+describe('SQP-024 OBS Banner Designer & Twitch Alerts Preview Studio models', () => {
   it('validates banner fields, strips control chars, and enforces length/required bounds', () => {
     expect(validateBannerDraft(DEFAULT_BANNER_CONFIG)).toEqual({
       ok: true,

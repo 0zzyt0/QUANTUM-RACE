@@ -5,11 +5,11 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-15 by gemini (SQP-021 merged at 7b1dcaa; SQP-023 desktop code-splitting, OBS studio & Discord security refinement ready for review)_
+_Last updated: 2026-12-15 by gemini (SQP-021 merged at 7b1dcaa; SQP-024 desktop code-splitting, OBS studio & Discord security refinement ready for review)_
 
-## SQP-023 — Desktop route code-splitting, OBS Banner/Alerts studio & Discord `#108` security refinement
+## SQP-024 — Desktop route code-splitting, OBS Banner/Alerts studio & Discord `#108` security refinement
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-15-gemini-SQP-023-desktop-perf-banners-alerts.md)
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-15-gemini-SQP-024-desktop-perf-banners-alerts.md)
 
 Branch `feature/gemini/SQP-023-desktop-perf-banners-alerts` off `develop` (`7b1dcaa`), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7739119142). Presentation layer & unit tests only:
 
