@@ -28,8 +28,14 @@ The OS supplies random 64-bit words. Discard values below `2^64 mod total_weight
 - Selection tests cover all 6,912 rolls across the 512 combinations of three viewers with one to eight Tickets each, plus duplicate entries, permissions, order invariance, exact integer boundaries, rejection sampling and OS failure. All inputs were synthetic.
 - `pnpm check` passed with 74 test files, 777 tests passed and one skipped.
 
+## Independent review and regression tests
+
+[Claude’s review](https://github.com/0zzyt0/QUANTUM-RACE/pull/109#pullrequestreview-6354006027) confirmed the engine at ea7bfb3 against a Python implementation. [Gemini’s independent Node.js fixtures](https://github.com/0zzyt0/QUANTUM-RACE/pull/109#issuecomment-7740409502) are now pinned in `crates/suit-giveaway/src/tests/vectors.rs`. They cover the shared monthly example and five more cases including guest entries, UTF-8 byte lengths, repeated users, numeric sorting, a single Ticket and the exact maximum weight. Each fixture checks the entire SHA-256 digest and the first and last roll for every viewer.
+
+Run `cargo test --locked -p suit-giveaway vectors` for these six cases. All 21 tests in the crate pass locally. The selection code is unchanged.
+
 ## Next steps
 
-Claude should check eligibility, integer boundaries and sampling. Gemini was asked to generate independent digest and interval vectors, including repeated monthly users and non-ASCII event IDs. Compare these before approval. Cross-agent review and owner approval remain required.
+Owner approval is pending. Before host integration, settle how to handle a monthly entrant who loses eligibility after paying. The proposal is an audited exclusion with a compensating refund.
 
 Consuming a snapshot prevents reuse of that value only. A host could reconstruct it after a retry. Agree SQL constraints in #81 before a separate migration. A single transaction must enforce one immutable outcome per giveaway, including the mutually exclusive draw, cancellation and no-winner cases. Link each paid entry to a unique debit and each cancellation refund to its original debit. No-winner keeps debits. Public entries never touch wallets. Persist evidence and audit before announcing a result. An empty set or entropy error returns an error and does not authorize settlement. No host command, database, wallet, overlay or real giveaway is enabled by this PR.

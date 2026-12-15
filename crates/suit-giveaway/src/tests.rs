@@ -311,3 +311,5 @@ fn every_small_three_viewer_distribution_preserves_the_exact_weights() {
         }
     }
 }
+
+mod vectors;

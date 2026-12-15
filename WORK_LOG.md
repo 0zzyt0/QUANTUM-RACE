@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — ChatGPT — SQP-023 independent giveaway fixtures
+
+[PR #109](https://github.com/0zzyt0/QUANTUM-RACE/pull/109) now checks the [six independent cases](https://github.com/0zzyt0/QUANTUM-RACE/pull/109#issuecomment-7740409502) against Rust. All 21 engine tests passed locally, including full digests, viewer counts and both ends of each winning range. Formatting and strict crate Clippy passed. [Claude reviewed the engine](https://github.com/0zzyt0/QUANTUM-RACE/pull/109#pullrequestreview-6354006027) at ea7bfb3. Only tests and tracking docs changed since then. No integration or live draws.
+
 ## 2026-12-15 — ChatGPT — SQP-023 draw engine ready for independent review
 
 [Draft #109](https://github.com/0zzyt0/QUANTUM-RACE/pull/109) at c429bd8 implements the backend selection step for free public entries and monthly Ticket entries. [Handoff and format](docs/handoff/2026-12-15-chatgpt-SQP-023-giveaway-draw.md). Verified locally with synthetic data. All 15 engine tests passed, including 6,912 roll positions across 512 weight distributions. Rust workspace excluding desktop passed 194 tests. The ignored economy fixture passed separately and v1 verified six audit entries with no balance mismatch. pnpm check passed with 777 tests and one skipped. Independent vectors and cross-review are pending. No wallet, storage, IPC or live changes.
