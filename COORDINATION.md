@@ -5,19 +5,32 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-14 by gemini (SQP-015 synced with develop 3166e6c for owner-authorized merge)_
+_Last updated: 2026-12-15 by gemini (PR #95 SQP-014 synced with develop 371f430 & Claude IPC refinements applied)_
+
+## SQP-014 — Desktop Twitch pairing, live chat controls and boot retry UI
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid
+
+Synced [PR #95](https://github.com/0zzyt0/QUANTUM-RACE/pull/95) (`feature/gemini/SQP-014-twitch-ui-boot-retry`) with `develop` (`371f430`, including `#94` `SQP-004c`, `#92` `SQP-007`/`SQP-006c`, and `#96` `SQP-015`) after [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717917631). Applied all of Claude's IPC refinements (`BOT_MISMATCH` blocks chat start with crimson alert, `BROADCASTER_MISMATCH` shows non-blocking amber warning, mapped `DATABASE_NOT_READY`, `NOT_PAIRING`, `PROFILE_MISMATCH`, and cleaned up `mapTwitchErrorKey` fallback to real `suit_core::ErrorCode` values `INVALID_ARGUMENT` / `INTERNAL`). Diff against `develop` is 100% presentation-only. Scope:
+
+- `apps/suit-desktop/src/App.tsx` & `BootScreen.tsx`: wired `appIpc.retryOpen()` with in-flight state, error surfacing, and polling restart on `database: 'error'`;
+- `apps/suit-desktop/src/components/TwitchControlPanel.tsx` & `twitchHelpers.ts`: per-profile config (`clientId`, `botLogin`), Device Code Flow pairing for `broadcaster` & `bot` across all 5 states including `checking`, mismatch handling (`BOT_MISMATCH` blocks chat; `BROADCASTER_MISMATCH` warns only), HTTPS Twitch-host allowlisted activation links, generation-guarded `pollAfterMs`/`retryInMs` polling, `SuitModal` disconnect confirmation, and live chat start/stop + `lastDisconnect` / `failedMessages` / `droppedReplies` telemetry;
+- `apps/suit-desktop/src/pages/SettingsPage.tsx` & `Home.tsx`: mounted `TwitchControlPanel` in Settings (showing Demo/Production profile isolation) and live `twitchIpc.getStatus()` telemetry + quick Settings button in Home `COMMS-01`;
+- `apps/suit-desktop/src/styles.css`, `locales/{es,en}.json`, and `tests/unit/suit-desktop-twitch.test.ts`.
+
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-014-twitch-ui-boot-retry.md). Leaves `apps/suit-desktop/src/ipc/`, `apps/suit-desktop/src-tauri/`, `crates/`, `Cargo.*`, `docs/adr/`, `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/`, `main`, and v1.0.1 untouched.
 
 ## SQP-015 — Quantum Race 2.5D PixiJS v8 track & Hangar OBS overlay renderer
 
-Status: APPROVED · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+Status: DONE · Claimed-by: gemini · 2026-12-14 Europe/Madrid
 
-Owner authorized merging [PR #96](https://github.com/0zzyt0/QUANTUM-RACE/pull/96) after 2/2 green CI (`checks`, `windows-build`) on `1afc8c4`. Reconciled with `develop` (`3166e6c`, including #94 `SQP-004c`) with zero code conflicts; waiting for final CI before merge. Scope (rendering & visual layer only):
+Merged into develop in [#96](https://github.com/0zzyt0/QUANTUM-RACE/pull/96) (`371f430`) on owner authorization after 2/2 green CI (`checks`, `windows-build`). Scope:
 
 - `packages/suit-renderers/src/race-model.ts` (+ `index.ts`, `race-model.test.ts` — 5 tests): backend-authoritative `RaceOverlayPayload` sanitizer (never renders podium before `phase === 'finished'`), smooth leader-tracking camera, 2.5D foreground depth lane projection, authoritative live ordering, and deterministic Mulberry32 10-ship `?demo=1` preview;
 - `apps/suit-overlay/src/pixi/QuantumRaceStage.tsx`: PixiJS v8 WebGL 2.5D race renderer baking all 10 SUIT ships (idle & `!turbo`) via nearest-neighbor `rgbaToPixiTexture`, parallax starfield/corridor, sector markers, finish laser gate, pooled `!turbo` particle trails (`FpsWatchdog`), and full GPU `destroy()`;
-- `apps/suit-overlay/src/views/RaceOverlay.tsx`, `GameStageOverlay.tsx`, `styles.css`, `main.tsx`, `package.json` (`@quantum-race/suit-renderers`), `pnpm-lock.yaml`, and `tests/unit/suit-overlay.test.ts`: wired `/overlay/race` (PixiJS 2.5D + live top-5 HUD + `!turbo` pips + authoritative podium) and `/overlay/hangar` (`<HangarShowcase>`).
+- `apps/suit-overlay/src/views/RaceOverlay.tsx`, `GameStageOverlay.tsx`, `styles.css`, `main.tsx`, `package.json` (`@quantum-race/suit-renderers`), `pnpm-lock.yaml`, and `tests/unit/suit-overlay.test.ts`: wired `/overlay/race` and `/overlay/hangar`.
 
-[Handoff](docs/handoff/2026-12-14-gemini-SQP-015-quantum-race-renderer.md): `tsc` (root + `suit-renderers` + `suit-overlay`), `eslint`, `prettier --check`, 29/29 SUIT Vitest tests, and `apps/suit-overlay` Vite build (`2.38 s`, 0 warnings) passed locally. Leaves `apps/suit-desktop/`, `packages/suit-ui/`, `crates/`, `Cargo.*`, `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/`, `main`, and v1.0.1 untouched.
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-015-quantum-race-renderer.md).
 
 ## SQP-013 — Viewers & Quarantine desktop UI, Home error state and Hangar preview
 

@@ -830,3 +830,159 @@ body {
     content: '...';
   }
 }
+
+/* ---- Twitch Pairing & Live Chat Control (SQP-014) ----------------------- */
+.suit-link-action {
+  margin-top: 8px;
+}
+.suit-inline-alert.is-warn {
+  color: var(--suit-ink);
+  border: 1px solid rgb(255 176 32 / 0.45);
+  background: rgb(255 176 32 / 0.1);
+}
+.suit-inline-alert.is-ok {
+  color: var(--suit-ink);
+  border: 1px solid rgb(45 227 148 / 0.42);
+  background: rgb(45 227 148 / 0.1);
+}
+.suit-twitch {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.suit-twitch-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 6px;
+  border: 1px solid rgb(164 114 255 / 0.28);
+  background: rgb(164 114 255 / 0.08);
+  font-size: 12.5px;
+  color: var(--suit-ink-dim);
+}
+.suit-twitch-banner-copy {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-width: 220px;
+  color: var(--suit-ink);
+}
+.suit-twitch-config,
+.suit-twitch-role-card,
+.suit-twitch-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.16);
+  background: rgb(4 9 18 / 0.5);
+}
+.suit-twitch-config-head,
+.suit-twitch-config-foot,
+.suit-twitch-role-head,
+.suit-twitch-chat-head,
+.suit-twitch-chat-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.suit-twitch-subhead {
+  margin: 0;
+  font-size: 13px;
+}
+.suit-twitch-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.suit-twitch-fields .suit-input {
+  padding: 9px 12px;
+}
+.suit-twitch-roles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 14px;
+}
+.suit-twitch-role-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.suit-twitch-role-title p {
+  margin: 0;
+}
+.suit-twitch-role-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: auto;
+}
+.suit-twitch-activation {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.35);
+  background: rgb(0 224 255 / 0.06);
+}
+.suit-twitch-code-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.suit-twitch-user-code {
+  margin: 4px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--suit-cyan);
+  user-select: text;
+}
+.suit-twitch-expiry {
+  font-size: 12px;
+  color: var(--suit-amber);
+}
+.suit-twitch-activation-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.suit-twitch-ext-link {
+  text-decoration: none;
+}
+.suit-twitch-metrics {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.suit-twitch-metric {
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1px solid rgb(0 224 255 / 0.2);
+  background: rgb(4 9 18 / 0.65);
+  color: var(--suit-ink-dim);
+}
+.suit-twitch-metric.is-warn {
+  border-color: rgb(255 176 32 / 0.5);
+  background: rgb(255 176 32 / 0.12);
+  color: var(--suit-amber);
+}
+.suit-twitch-chat-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

@@ -9,6 +9,7 @@ import {
 import { setLanguage, type Language } from '../i18n';
 import type { DockPosition } from '../nav';
 import type { AppStatus } from '../ipc';
+import { TwitchControlPanel } from '../components/TwitchControlPanel';
 
 interface Props {
   dock: DockPosition;
@@ -33,7 +34,11 @@ export function SettingsPage({ dock, onDock, status }: Props) {
 
   return (
     <div className="suit-grid">
-      <SuitPanel title={t('settings.dock')} code="UI-01" tone="cyan">
+      <SuitPanel title={t('settings.twitch')} code="TWCH-01" tone="violet" className="suit-span-2">
+        <TwitchControlPanel appStatus={status} />
+      </SuitPanel>
+
+      <SuitPanel title={t('settings.dock')} code="UI-02" tone="cyan">
         <p className="suit-panel-desc">{t('settings.dockHint')}</p>
         <SegmentedControl
           value={dock}
@@ -43,7 +48,7 @@ export function SettingsPage({ dock, onDock, status }: Props) {
         />
       </SuitPanel>
 
-      <SuitPanel title={t('settings.language')} code="LOC-02" tone="violet">
+      <SuitPanel title={t('settings.language')} code="LOC-03" tone="violet">
         <p className="suit-panel-desc">{t('settings.languageHint')}</p>
         <SegmentedControl
           value={currentLang}
@@ -53,7 +58,7 @@ export function SettingsPage({ dock, onDock, status }: Props) {
         />
       </SuitPanel>
 
-      <SuitPanel title={t('settings.data')} code="SYS-03" tone="emerald" className="suit-span-2">
+      <SuitPanel title={t('settings.data')} code="SYS-04" tone="emerald" className="suit-span-2">
         <dl className="suit-dl">
           <dt>{t('settings.environment')}</dt>
           <dd>
