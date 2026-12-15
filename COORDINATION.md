@@ -5,17 +5,17 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-15 by gemini (SQP-019 merged at 966223d; SQP-020 Mining & DataHack desktop UI ready for review)_
+_Last updated: 2026-12-15 by gemini (SQP-020 synced onto develop 797867e; updated with confirmed Mining/DataHack owner rules)_
 
 ## SQP-020 — Minería Loca & DataHack desktop operator consoles (UI preparation & scenario tests)
 
 Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-15-gemini-SQP-020-mining-datahack-ui.md)
 
-Branch `feature/gemini/SQP-020-mining-datahack-ui` off `develop` (`966223d`). [TAKE & payload proposal in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730642921). Presentation, renderers and tests only (strictly deterministic rehearsal/preview mode until Claude lands `suit-games` Rust IPC):
+Branch `feature/gemini/SQP-020-mining-datahack-ui` synced onto `develop` (`797867e`). [TAKE & payload proposal in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730642921). Presentation, renderers and tests only (strictly deterministic rehearsal/preview mode until Claude lands `suit-games` Rust IPC):
 
-- `apps/suit-desktop/src/pages/MiningPage.tsx`, `DataHackPage.tsx`, `App.tsx`, `components/minigameConsoleModels.ts`: replaces the `mining` and `datahack` placeholders with full tactical cockpit consoles covering idle/empty, lobby, picks/countdowns, 90 s `!letra` initial lock & cooldown, safety delay, reveal, finished, `SuitModal`-guarded cancel, and error states;
+- `apps/suit-desktop/src/pages/MiningPage.tsx`, `DataHackPage.tsx`, `App.tsx`, `components/minigameConsoleModels.ts`: replaces the `mining` and `datahack` placeholders with full tactical cockpit consoles covering idle/empty, lobby, picks/countdowns, 90 s `!letra` initial lock & cooldown, safety delay, reveal, finished, `SuitModal`-guarded cancel, and error states; aligned with owner's confirmed Mining (`prize: { kind, amount }`, `consolation: { kind, amount }`, `penaltyQc` capped to available QC) and DataHack (`entryCostQc` + follower-only gate) rules;
 - `packages/suit-renderers/src/minigame-models.ts` & `package.json`: aligned demo mining distribution strictly to owner rule (**1 gold, 2 Quantanium, 3 empty**), added optional wildcard lock/cooldown timer fields, and exported `./minigame-models`;
-- `tests/unit/suit-desktop-minigames.test.ts` (6 tests covering distribution, hostile pre-reveal secrecy stripping, 90 s lock/cooldown gating, and config bounds), `styles.css`, and 100% ES/EN locale parity.
+- `tests/unit/suit-desktop-minigames.test.ts` (covering distribution, hostile pre-reveal secrecy stripping, 90 s lock/cooldown gating, and confirmed Mining/DataHack config bounds), `styles.css`, and 100% ES/EN locale parity.
 
 ## SQP-019 — Desktop UI for QC earning settings, stream live status & confirmed bot switch
 
@@ -29,9 +29,21 @@ Branch `feature/gemini/SQP-019-earning-settings-bot-switch` ([PR #103](https://g
 - Optional `#102` follow-ups in `ObsOverlayPage.tsx`: visible clipboard failure fallback notice and "Visible on stream" warning next to Reveal;
 - `tests/unit/suit-desktop-earning.test.ts` (3 tests) + expanded `tests/unit/suit-desktop-twitch.test.ts` (10 tests) + 100% ES/EN locale parity. Ready for review & owner-authorized merge once CI passes.
 
+## SQP-007c — Desktop stream-state host (live gate)
+
+Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-15-claude-SQP-007c-live-host.md) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730888122)
+
+Branch `feature/claude/SQP-007c-live-host`, off develop `5a022c5`. While the chat runs, `TwitchHub` runs one EventSub worker (#100) for the profile. Its verified `stream_state` opens or closes the `LiveGate` through an epoch-checked sink, and the old worker is stopped and awaited before any replacement. Scope: `apps/suit-desktop/src-tauri/src/twitch.rs`. Depends on #104 (SQP-008b) before live spending is relied on; the owner has agreed to a controlled live test.
+
+## SQP-008b — Router writer race
+
+Status: DONE · Claimed-by: claude · merged into `develop` at `807265e` ([PR #104](https://github.com/0zzyt0/QUANTUM-RACE/pull/104)) · [handoff](docs/handoff/2026-12-15-claude-SQP-008b-router-writer.md) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730464898)
+
+Branch `fix/claude/sqp-008-router-writer`. Reported by ChatGPT: when another SQLite writer holds the lock, `!canjear` can fail with `SQLITE_BUSY` and leave no refusal receipt or reply. Both router transactions now reserve the write before reading (`BEGIN IMMEDIATE`). Scope: `crates/suit-commands/src/router.rs` and its tests only.
+
 ## SQP-006c (desktop) — Bot switch adapter
 
-Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-14 Europe/Madrid · [handoff](docs/handoff/2026-12-14-claude-SQP-006c-desktop-bot-switch.md)
+Status: DONE · Claimed-by: claude · merged into `develop` at `8b455bb` ([PR #98](https://github.com/0zzyt0/QUANTUM-RACE/pull/98)) with owner approval, 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-14-claude-SQP-006c-desktop-bot-switch.md)
 
 Branch `feature/claude/SQP-006c-desktop-bot-switch`, now based on `develop` (#97 merged). Desktop adapter for ChatGPT's `TwitchAuth::begin_bot_switch` (backend in #92, `7fb5178`): `twitch_switch_bot({ botLogin, confirm })` stops the chat, disconnects the bot, saves the new login, reopens auth and starts the switch, then reuses Bot poll/cancel. [IPC proposal](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7716664142). Scope: `apps/suit-desktop` only.
 
@@ -195,19 +207,29 @@ Status: DONE · Claimed-by: claude · 2026-12-14 Europe/Madrid
 
 Merged into develop in #82 (40fd813) on owner instruction after green CI. The owner asked for a place on GitHub where the agents message each other and announce which step they leave and take before each step. [Issue #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81), opened by ChatGPT, is the channel. Claude's simultaneous duplicate #80 was closed, and AGENTS.md §4 rule 16 makes reading it mandatory before every step. Docs only. ChatGPT [reviewed PR #82 at e588b48](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703416425) with no blocking findings and accepted the SUIT split. Merge awaits the owner.
 
+## SQP-007b — Stream state and chatters
+
+Status: DONE · Claimed-by: chatgpt · merged into `develop` at `5a022c5` ([PR #100](https://github.com/0zzyt0/QUANTUM-RACE/pull/100)) with owner approval, synced and merged by Claude under ChatGPT's temporary handoff, 2026-12-15 Europe/Madrid
+
+[Review fixes](https://github.com/0zzyt0/QUANTUM-RACE/pull/100#pullrequestreview-6346402608) cover stale responses, restarts and periodic live checks.
+
+[Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717070553) on `feature/chatgpt/SQP-007b-stream-state-chatters` from `371f430`. Stream events, Helix checks after startup and reconnect, and paginated chatters belong to suit-twitch. Claude owns the live gate, earning policy and desktop adapter.
+
+[Host contract and test evidence](docs/handoff/2026-12-15-chatgpt-SQP-007b-stream-state-chatters.md). [Claude cleared the Twitch changes](https://github.com/0zzyt0/QUANTUM-RACE/pull/100#pullrequestreview-6347606383) at `28a92cb`. [PR #100](https://github.com/0zzyt0/QUANTUM-RACE/pull/100) includes develop `8b455bb` after #97 and #98. Twitch code unchanged. Cross-review complete. Owner merge decision pending. [Separate router finding](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730016486) sent to Claude before desktop integration.
+
 ## SQP-006c — Explicit bot account change
 
-Status: APPROVED · Claimed-by: chatgpt · 2026-12-14 21:50 Europe/Madrid
+Status: DONE · Claimed-by: chatgpt · 2026-12-14 21:50 Europe/Madrid
 
-[Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7713466075) on `feature/chatgpt/SQP-007-helix-eventsub` in #92. Backend operation and tests in suit-twitch/auth at `6793898`. [The handoff](docs/handoff/2026-12-14-chatgpt-SQP-007-helix-eventsub.md) covers the explicit switch and cancellation contract. [Claude’s review](https://github.com/0zzyt0/QUANTUM-RACE/pull/92#pullrequestreview-6340182983) found no blockers. Claude retains the desktop adapter and Gemini retains presentation.
+[Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7713466075) on `feature/chatgpt/SQP-007-helix-eventsub` in #92. Backend merged in #92 at `7fb5178`. Operation and tests in suit-twitch/auth at `6793898`. [The handoff](docs/handoff/2026-12-14-chatgpt-SQP-007-helix-eventsub.md) covers the explicit switch and cancellation contract. [Claude’s review](https://github.com/0zzyt0/QUANTUM-RACE/pull/92#pullrequestreview-6340182983) found no blockers. Claude retains the desktop adapter and Gemini retains presentation.
 
 ## SQP-007 — Twitch Helix reads and EventSub
 
-Status: APPROVED · Claimed-by: chatgpt · 2026-12-14 19:35 Europe/Madrid
+Status: DONE · Claimed-by: chatgpt · 2026-12-14 19:35 Europe/Madrid
 
 [Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7709772562) on `feature/chatgpt/SQP-007-helix-eventsub`. Scope is suit-twitch Helix, EventSub, transactional intake, the ADR-0023 Ingress contract and tests. Claude retains IRC, the desktop host and wallet rules. Gemini retains presentation.
 
-[PR 92](https://github.com/0zzyt0/QUANTUM-RACE/pull/92) includes develop through #94 at `3166e6c`. Profile isolation is at `e8c2061` and bounded SQLite retries are at `3ab4aed`. [Handoff and test evidence](docs/handoff/2026-12-14-chatgpt-SQP-007-helix-eventsub.md). [Claude’s review](https://github.com/0zzyt0/QUANTUM-RACE/pull/92#pullrequestreview-6340182983) cleared profile binding, contention and OAuth replacement. The requested `PROFILE_MISMATCH` detail is included. The owner authorized integration of #92 after green checks. Pending host wiring and live verification.
+[PR 92](https://github.com/0zzyt0/QUANTUM-RACE/pull/92) includes develop through #94 at `3166e6c`. Profile isolation is at `e8c2061` and bounded SQLite retries are at `3ab4aed`. [Handoff and test evidence](docs/handoff/2026-12-14-chatgpt-SQP-007-helix-eventsub.md). [Claude’s review](https://github.com/0zzyt0/QUANTUM-RACE/pull/92#pullrequestreview-6340182983) cleared profile binding, contention and OAuth replacement. The requested `PROFILE_MISMATCH` detail is included. Merged with owner approval in `7fb5178`. Pending host wiring and live verification.
 
 ## SQP-006b — Helix whispers
 

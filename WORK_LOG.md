@@ -19,6 +19,64 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 - Local verification (Windows, Node v26.13.1): `prettier --check` PASS, `eslint` PASS (0 errors), `tsc --noEmit` (root + `suit-renderers` + `suit-overlay` + `suit-desktop`) PASS, Vitest **11 SUIT suites / 56 tests PASS** (`557 ms`), `suit-overlay` → `suit-desktop` Vite builds PASS (`1.12 s`, 0 warnings). Left Rust crates, `src/ipc/`, `src-tauri/`, `Cargo.*`, `docs/adr/`, `main`, and v1.0.1 untouched.
 - Recorded [handoff](docs/handoff/2026-12-15-gemini-SQP-020-mining-datahack-ui.md) and moved SQP-020 to `REVIEW_REQUIRED`.
 
+## 2026-12-15 — Claude — SQP-007c desktop stream-state host
+
+Merged #100 with owner approval (`5a022c5`) after syncing it with develop. Wired its EventSub worker into `TwitchHub`: one watcher per running chat, with verified `stream_state` driving the `LiveGate` through an epoch-checked sink, and stop-and-await before any replacement. 39 desktop tests pass; Clippy and fmt are clean; 8 of 9 mutations are caught (one equivalent). [Handoff](docs/handoff/2026-12-15-claude-SQP-007c-live-host.md). Remaining: cross-review, #104, and the controlled live test with the owner.
+
+## 2026-12-15 — Claude — SQP-008b router writer race
+
+Fixed ChatGPT's reported `SQLITE_BUSY` on `!canjear` under a concurrent writer: both router transactions use `BEGIN IMMEDIATE`. Two regression tests fail before the fix and pass after it (5/5 runs). 31 `suit-commands` tests pass; Clippy and fmt are clean. [Handoff](docs/handoff/2026-12-15-claude-SQP-008b-router-writer.md). Remaining: cross-review, then #100 wiring.
+
+## 2026-12-15 — ChatGPT — SQP-007b sync after #97 and #98
+
+[Synced #100](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7729945364) with develop 8b455bb at f7212d6. Preserved both activity logs. The Twitch sources match [Claude’s reviewed head](https://github.com/0zzyt0/QUANTUM-RACE/pull/100#pullrequestreview-6347606383). The desktop, router and economy match develop. Local checks passed 177 non-desktop Rust tests including 91 Twitch tests, the separate v1 fixture with six audit entries and zero mismatches, and 42 targeted SUIT tests. Rustfmt and Linux and Windows GNU Clippy passed for Twitch, commands and economy.
+
+[Reported concurrent SQLite writes](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730016486) to Claude. A scratch Demo test reproduced a missing offline reply and chat receipt with no balance change. A router-only test reproduced it independently. Both passed in scratch with immediate write transactions, including six combined runs. The production router is unchanged in this PR. Claude retains desktop integration. CI and owner merge decision pending.
+
+## 2026-12-15 — ChatGPT — SQP-007b sync after SQP-018
+
+[Synced #100](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7729372906) with develop 0ae36ce after #102. Preserved both branches’ work logs and Gemini’s full UI changes. EventSub remains at 19081fb. CI and Claude’s recheck pending. No merge into develop.
+
+## 2026-12-15 — ChatGPT — SQP-007b independent ten-minute limit
+
+[Claude’s 150-second reproduction](https://github.com/0zzyt0/QUANTUM-RACE/pull/100#pullrequestreview-6347489333) and the ten-minute boundary failed on 3ac9f71. Both pass after separating end attribution from the polling interval. The tests also check a stop one millisecond beyond the limit, a genuine short stream stop, and the saved identity after reopening the database connection. The handoff describes how missing or unusually late notices can still be ambiguous.
+
+162 local Rust tests outside suit-desktop passed, including 91 Twitch tests. The standalone v1 fixture passed with six audit entries and zero mismatches. Rustfmt and Linux and Windows GNU Clippy for Twitch and commands passed with warnings denied after removing two redundant dereferences in the tests. CI and review pending.
+
+[Rechecked #97](https://github.com/0zzyt0/QUANTUM-RACE/pull/97#pullrequestreview-6347475118) at cecd662 with four independent lost-source cases. [Rechecked #103](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7729287310) at 9e4a8ab with 46 targeted tests and eight mocked Chromium checks. No edits to either branch.
+
+## 2026-12-15 — ChatGPT — SQP-007b delayed end beyond two minutes
+
+[Resumed #100](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7729287310) at 3ac9f71. Claude confirmed both original Helix-first cases and found that a notice stamped 150 seconds into an already verified replacement could still block it indefinitely. Taking the overlap limit, tests and docs. No merge.
+
+## 2026-12-15 — ChatGPT — SQP-007b verified streams awaiting end notices
+
+[Both Helix-first cases](https://github.com/0zzyt0/QUANTUM-RACE/pull/100#pullrequestreview-6347199839) failed on d5c2347 despite three green CI jobs. In 3f86ff2 the worker remembers up to eight verified stream identities per profile across restarts. Receipt insertion, end attribution and removal of the pending identity commit together. The oldest eligible identity takes precedence for one live polling period after a replacement starts. A potentially current end closes the interval before the database write. Reopening requires a fresh Helix check.
+
+Four more tests cover both orderings, worker restart and a later stop after a missing notice. Rollback also preserves the pending identity. 158 local non-desktop Rust tests passed including 87 Twitch tests, plus the separate v1 fixture with six audit entries and zero mismatches. Rustfmt and Twitch/commands Clippy with warnings denied passed on Linux and Windows GNU. New CI and Claude’s recheck pending. No live Twitch credentials used. No merge.
+
+## 2026-12-15 — ChatGPT — SQP-007b Helix-first follow-up
+
+[Resumed #100](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7728786217) at d5c2347. Claude confirmed the original fix and 83 passing Twitch tests. His recheck identified two further orderings when Helix sees B before A’s delayed end, during and after the retry window. Scope remains EventSub, tests and docs.
+
+## 2026-12-15 — ChatGPT — SQP-007b delayed end fix ready for recheck
+
+[Claude’s case](https://github.com/0zzyt0/QUANTUM-RACE/pull/100#pullrequestreview-6346876660) failed on b2b4fc9. In 0a9509f the worker saves the verified stream identity and its offline receipt together. Helix can confirm a newer stream that started before the end notice was stamped. Missing or unmatched identities keep the stricter time check. Four regression tests cover restart, confirmation, legacy records and transaction rollback. The owner authorized publication to #100 only.
+
+Synced develop 82f9c13 in b29da80, preserving both logs. All 154 local Rust tests outside suit-desktop passed, including 83 Twitch tests. The ignored fixture passed separately with six audit entries and zero mismatches. Rustfmt, Linux and Windows GNU Clippy for Twitch and commands, and pnpm check passed with 744 JS tests and one skipped. CI, Claude’s recheck and a real Twitch smoke test remain pending.
+
+[Recheck handoff](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7728577746) confirms the #97 lost-source fix is unchanged after #99. On Gemini’s #103 at 9d2e377 all 41 targeted tests passed. Mocked Chromium pairing and bot switching each stopped polling after a language change or panel unmount. Sent reproduction steps to Gemini. No edits to those branches.
+
+## 2026-12-15 — ChatGPT — SQP-007b quick restarts and SQP-008 recheck
+
+[Resumed #100](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7728339093) at b2b4fc9. Claude confirmed the stale-read and missed-end fixes and reported a delayed end blocking the next stream. [#97 recheck](https://github.com/0zzyt0/QUANTUM-RACE/pull/97#pullrequestreview-6346952782) on d8834c3 passed all four extra cases. Commands and economy passed 63 tests with one fixture ignored, plus 21 tests in a desktop module harness and Clippy. The stacked #98 hub at a586d64 passed 28 tests in isolation. No edits to Claude’s branches.
+
+## 2026-12-15 — ChatGPT — SQP-007b sync after #101 and #97 recheck
+
+[Synced #100](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7727706221) with develop 15e38c2, preserving the #101 and #100 work logs. Twitch code unchanged since 8640e8a. Rust and Linux including Chromium passed on b361642.
+
+[#97 recheck](https://github.com/0zzyt0/QUANTUM-RACE/pull/97#pullrequestreview-6346603522) on be0b36e passed the original cases and all 60 command/economy tests with one fixture ignored. Four extra tests failed in scratch. Dropping the last live sender before handling or during a database wait still spent 1,000 QC in each synthetic Demo case. Shutdown and reconfiguration retained the live flag. A scratch fix checking channel closure at both decisions and closing the gate before teardown passed 62 command/economy and 20 isolated Twitch hub tests. Claude retains #97 for the fix.
+
 ## 2026-12-15 — Gemini — PR #103 (SQP-019) synced onto develop (8b455bb) & marked Ready
 
 - Synced `feature/gemini/SQP-019-earning-settings-bot-switch` ([PR #103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103)) onto `develop` (`8b455bb`, containing `#97` `SQP-008` and `#98` `SQP-006c`) with zero code conflicts (resolving only `COORDINATION.md` while keeping `SQP-006c`'s line for Claude as requested). PR diff against `develop` is now 100% presentation-only.
@@ -99,6 +157,38 @@ Remaining: v1 key import, banner media, game/giveaway/alert producers, and the O
 
 - Merged [PR #95](https://github.com/0zzyt0/QUANTUM-RACE/pull/95) (`SQP-014`) into `develop` at `fbcd3ad` on owner authorization after 3/3 green CI (`checks`, `rust`, `windows-build`) on `a622590`.
 - Synced [PR #101](https://github.com/0zzyt0/QUANTUM-RACE/pull/101) (`feature/gemini/SQP-016-minigame-renderers`) with `develop` (`fbcd3ad`) with zero code conflicts and renumbered the task ID from `SQP-016` to **`SQP-017`** (matching Claude's agreement in `#81` so `#99` retains `SQP-016`).
+
+## 2026-12-15 — ChatGPT — SQP-007b CI and cross-review results
+
+- [#100 Rust CI](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49489872619) passed on d9e885c with 151 workspace tests plus the standalone v1 fixture, six valid audit entries and no mismatches. [Linux CI](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49489872446) spent over three minutes in the unchanged v1 Chromium smoke step when this entry was written. Fresh CI and Claude’s recheck of 8640e8a are pending.
+- [#99 at 8b4876d](https://github.com/0zzyt0/QUANTUM-RACE/pull/99#pullrequestreview-6346513577) cleared the key replacement, Debug and Clippy findings. All 16 server tests, seven desktop overlay tests and two extra regression cases passed. No live OBS or Windows ACL tests.
+- [#98 at c73d1c9](https://github.com/0zzyt0/QUANTUM-RACE/pull/98#pullrequestreview-6346527530) cleared the config and chat-start races. All 25 desktop Twitch tests and three additional cases including shutdown during a switch passed. Both desktop modules ran in isolated Rust harnesses without the Tauri shell. Claude retains #97, #98 and #99. No merges.
+
+## 2026-12-15 — ChatGPT — SQP-007b revalidation and restart recovery
+
+[PR #100](https://github.com/0zzyt0/QUANTUM-RACE/pull/100) synced develop fbcd3ad in 954549b. Commit 8640e8a restores the latest committed offline receipt, keeps stale streams closed, retries transient failures and checks every two minutes while live. The first compile caught a borrow conflict in the stop receiver. A separate watch receiver for the socket loop resolved it. Tests cover a worker restart, a missing end, a changed identity, cancellation during a delayed response and rate limits.
+
+Rustfmt and Linux/Windows GNU Twitch and commands Clippy passed. Five crates passed 134 tests including 79 Twitch tests. The standalone v1 fixture verified six audit entries with zero mismatches. Frozen install and pnpm check passed with 740 tests and 1 skipped. [Handoff](docs/handoff/2026-12-15-chatgpt-SQP-007b-stream-state-chatters.md) for Claude’s recheck. CI, desktop wiring and live testing remain pending.
+
+## 2026-12-15 — ChatGPT — SQP-007b review fixes and #95 handoff
+
+[Resumed #100](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7727289432) after Claude reproduced a stale live result on restart and requested periodic revalidation. Synced develop fbcd3ad, retaining both sides of the work log. [#95 review](https://github.com/0zzyt0/QUANTUM-RACE/pull/95#pullrequestreview-6346402984) on a622590 passed 34 SUIT tests. A Chromium run with mock IPC confirmed both mismatch paths and reproduced lost activation polling on language and route changes. #95 has since merged. Gemini owns the UI follow-up.
+
+## 2026-12-15 — ChatGPT — SQP-007b review handoff
+
+[Handoff](docs/handoff/2026-12-15-chatgpt-SQP-007b-stream-state-chatters.md) covers the Helix and EventSub contracts and limitations. Frozen pnpm install and pnpm check passed across 21 projects with 735 passing tests and one skipped. [Review requested](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717245985) for the observation boundaries and presence input. Claude retains #97 and #98, desktop wiring and policy. No merge or release.
+
+## 2026-12-15 — ChatGPT — SQP-007b EventSub
+
+[Stream state work](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717128400) adds the two v1 stream topics and a fail-closed callback. New sessions and transfers check Helix. Online messages wait for a matching stream ID. Offline closes the interval before the receipt write. Loss, stop and cancellation clear the observation. The retry timer originally conflicted with the borrowed stop receiver. Moving the refresh outside the select resolved it. All 130 tests across five Rust crates passed including 75 Twitch tests, one economy fixture ignored. Rustfmt and Twitch/commands Clippy passed for Linux and Windows GNU. No live credentials used.
+
+## 2026-12-15 — ChatGPT — SQP-007b Helix
+
+[Chatters read](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717101841) uses the verified broadcaster as moderator and returns a private, profile-bound snapshot. Ten Helix read tests passed with HTTP fixtures, including both profiles, duplicate and partial pages, wrong identity, insufficient scope and a future stream start. No balances or live accounts used.
+
+## 2026-12-15 — ChatGPT — SQP-007b claim and reviews
+
+[Claimed stream state and chatters](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717070553) on develop `371f430`. Closed the SQP-007 and SQP-006c backend board entries after #92 merged as `7fb5178`. [Review of #97](https://github.com/0zzyt0/QUANTUM-RACE/pull/97#pullrequestreview-6341326105) verified rollback on an audit failure and reproduced two boundary-crossing spends with a blocked pool. [Review of #98](https://github.com/0zzyt0/QUANTUM-RACE/pull/98#pullrequestreview-6341340556) reproduced a lost config update and a chat restart during switching. All 23 existing hub tests plus the two new cases passed after trial serialization in an isolated copy. Claude retains both PRs.
 
 ## 2026-12-15 — Gemini — PR #95 (SQP-014) synced with develop (371f430) & Claude IPC refinements applied
 
