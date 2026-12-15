@@ -12,7 +12,7 @@ import { Dock } from './components/Dock';
 import { Home } from './pages/Home';
 import { Placeholder } from './pages/Placeholder';
 import { SettingsPage } from './pages/SettingsPage';
-import { appIpc, type AppStatus } from './ipc';
+import { appIpc, isIpcError, type AppStatus, type IpcError } from './ipc';
 import { NAV, loadDockPosition, saveDockPosition, type DockPosition, type Route } from './nav';
 
 const MIN_BOOT_MS = 1600;
@@ -21,6 +21,9 @@ export function App() {
   const { t, i18n } = useTranslation();
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [booted, setBooted] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
+  const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState<IpcError | null>(null);
   const [route, setRoute] = useState<Route>('home');
   const [dock, setDock] = useState<DockPosition>(loadDockPosition);
   const [now, setNow] = useState(() => new Date());
@@ -51,7 +54,26 @@ export function App() {
     };
   }, []);
 
-  useEffect(poll, [poll]);
+  useEffect(() => poll(), [poll, retryNonce]);
+
+  const handleBootRetry = useCallback(() => {
+    if (retrying) return;
+    setRetrying(true);
+    setRetryError(null);
+    appIpc
+      .retryOpen()
+      .then(() => {
+        setStatus((prev) => (prev ? { ...prev, database: 'opening', databaseError: null } : prev));
+        setRetrying(false);
+        setRetryNonce((n) => n + 1);
+      })
+      .catch((err: unknown) => {
+        setRetrying(false);
+        setRetryError(
+          isIpcError(err) ? err : { code: 'IPC_ERROR', message: t('boot.retryFailed') },
+        );
+      });
+  }, [retrying, t]);
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
@@ -71,7 +93,16 @@ export function App() {
     saveDockPosition(p);
   };
 
-  if (!booted) return <BootScreen status={status} onRetry={() => window.location.reload()} />;
+  if (!booted) {
+    return (
+      <BootScreen
+        status={status}
+        onRetry={handleBootRetry}
+        retrying={retrying}
+        retryError={retryError}
+      />
+    );
+  }
 
   return (
     <div className={`suit-shell suit-shell-${dock}`}>
@@ -102,7 +133,7 @@ export function App() {
       <main className="suit-main">
         <ViewTransition viewKey={route}>
           {route === 'home' ? (
-            <Home />
+            <Home onOpenSettings={() => setRoute('settings')} />
           ) : route === 'settings' ? (
             <SettingsPage dock={dock} onDock={changeDock} status={status} />
           ) : (

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
@@ -7,6 +7,7 @@ import {
   MonitorPlay,
   RadioTower,
   RotateCcw,
+  Settings2,
   Ticket,
   Users,
 } from 'lucide-react';
@@ -18,20 +19,36 @@ import {
   SuitPanel,
   TelemetryStat,
   type SuitLocale,
+  type SuitStatusKind,
 } from '@quantum-race/suit-ui';
 import { ViewerControlPanel } from '../components/ViewerControlPanel';
-import { economyIpc, isIpcError, type GlobalBalances, type IpcError } from '../ipc';
+import { summarizeTwitchLink } from '../components/twitchHelpers';
+import {
+  economyIpc,
+  isIpcError,
+  twitchIpc,
+  type GlobalBalances,
+  type IpcError,
+  type TwitchStatus,
+} from '../ipc';
 
 function LinkCard({
   name,
+  stateLabel,
   hint,
+  led,
+  pulse = false,
   icon: Icon,
+  action,
 }: {
   name: string;
+  stateLabel: string;
   hint: string;
+  led: Exclude<SuitStatusKind, 'info'>;
+  pulse?: boolean;
   icon: typeof RadioTower;
+  action?: ReactNode;
 }) {
-  const { t } = useTranslation();
   return (
     <div className="suit-link">
       <div className="suit-link-icon" aria-hidden>
@@ -40,19 +57,26 @@ function LinkCard({
       <div className="suit-link-body">
         <div className="suit-link-top">
           <p className="suit-title suit-link-name">{name}</p>
-          <StatusLed status="offline" />
+          <StatusLed status={led} pulse={pulse} />
         </div>
-        <p className="suit-link-state">{t('home.notConnected')}</p>
+        <p className="suit-link-state">{stateLabel}</p>
         <p className="suit-hint">{hint}</p>
+        {action && <div className="suit-link-action">{action}</div>}
       </div>
     </div>
   );
 }
 
-export function Home() {
+interface HomeProps {
+  onOpenSettings?: () => void;
+}
+
+export function Home({ onOpenSettings }: HomeProps) {
   const { t, i18n } = useTranslation();
   const [totals, setTotals] = useState<GlobalBalances | null>(null);
   const [balanceError, setBalanceError] = useState<IpcError | null>(null);
+  const [twitchStatus, setTwitchStatus] = useState<TwitchStatus | null>(null);
+  const [twitchError, setTwitchError] = useState<IpcError | null>(null);
   const locale: SuitLocale = i18n.language === 'en' ? 'en' : 'es';
 
   const loadBalances = useCallback(() => {
@@ -69,24 +93,84 @@ export function Home() {
       });
   }, [t]);
 
+  const loadTwitch = useCallback(() => {
+    return twitchIpc
+      .getStatus()
+      .then((s) => {
+        setTwitchStatus(s);
+        setTwitchError(null);
+      })
+      .catch((err: unknown) => {
+        setTwitchError(
+          isIpcError(err) ? err : { code: 'IPC_ERROR', message: t('home.dataUnavailable') },
+        );
+      });
+  }, [t]);
+
   useEffect(() => {
     void loadBalances();
-    const id = setInterval(() => void loadBalances(), 5000);
+    void loadTwitch();
+    const id = setInterval(() => {
+      void loadBalances();
+      void loadTwitch();
+    }, 5000);
     return () => {
       clearInterval(id);
     };
-  }, [loadBalances]);
+  }, [loadBalances, loadTwitch]);
+
+  const twitchLink = summarizeTwitchLink(twitchStatus, twitchError);
+  const commsBadgeText =
+    twitchLink.badge === 'online'
+      ? t('home.liveSync')
+      : twitchLink.badge === 'error'
+        ? t('home.dataUnavailable')
+        : t('home.standby');
 
   return (
     <div className="suit-grid">
       <SuitPanel
         title={t('home.links')}
         code="COMMS-01"
-        actions={<StatusBadge status="standby">{t('home.standby')}</StatusBadge>}
+        tone={twitchLink.badge === 'error' ? 'crimson' : 'cyan'}
+        actions={
+          <StatusBadge
+            status={twitchLink.badge}
+            showLed
+            pulse={twitchLink.led === 'online' || twitchLink.led === 'standby'}
+          >
+            {commsBadgeText}
+          </StatusBadge>
+        }
       >
         <div className="suit-links">
-          <LinkCard name={t('home.twitch')} hint={t('home.pendingTwitch')} icon={RadioTower} />
-          <LinkCard name={t('home.obs')} hint={t('home.pendingObs')} icon={MonitorPlay} />
+          <LinkCard
+            name={t('home.twitch')}
+            stateLabel={t(twitchLink.stateKey)}
+            hint={
+              twitchLink.hintParams
+                ? t(twitchLink.hintKey, twitchLink.hintParams)
+                : t(twitchLink.hintKey)
+            }
+            led={twitchLink.led}
+            pulse={twitchLink.led === 'online' || twitchLink.led === 'standby'}
+            icon={RadioTower}
+            action={
+              onOpenSettings ? (
+                <SuitButton onClick={onOpenSettings}>
+                  <Settings2 size={13} aria-hidden />
+                  {t('home.manageTwitch')}
+                </SuitButton>
+              ) : undefined
+            }
+          />
+          <LinkCard
+            name={t('home.obs')}
+            stateLabel={t('home.notConnected')}
+            hint={t('home.pendingObs')}
+            led="offline"
+            icon={MonitorPlay}
+          />
         </div>
       </SuitPanel>
 
