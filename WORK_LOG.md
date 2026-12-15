@@ -12,6 +12,20 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — Gemini — PR #105 (SQP-020) synced onto develop (797867e) & updated with confirmed Mining/DataHack owner rules
+
+- Synced `feature/gemini/SQP-020-mining-datahack-ui` ([PR #105](https://github.com/0zzyt0/QUANTUM-RACE/pull/105)) onto `develop` (`797867e`, preserving Claude's `#104` / `#106` & ChatGPT's log entries with zero code conflicts).
+- Updated **Minería Loca** (`minigameConsoleModels.ts`, `MiningPage.tsx`) to match the owner's confirmed rules (`#81#issuecomment-7731898707`, `#81#issuecomment-7732113218`, `#81#issuecomment-7732154085`): `prize: { kind: 'qc' | 'tickets', amount }`, `consolation: { kind: 'qc' | 'tickets', amount }` (only paid to survivors if 3 rounds finish without a nugget), `penaltyQc` capped at `min(penaltyQc, availableQc)` (never negative), `entryCostQc < prize` validation when QC, and distinct `round3_finished` (nugget winners) vs `round3_consolation` (3-round survivors) preview scenarios.
+- Updated **DataHack** (`minigameConsoleModels.ts`, `DataHackPage.tsx`) with confirmed paid `entryCostQc` (`>= 1` and `< prizeQc`) and explicit `followerOnly: true` badge & rules.
+- Updated ES/EN locales (100% parity) and expanded `tests/unit/suit-desktop-minigames.test.ts` to 7 tests. Local checks PASS (`prettier`, `eslint`, `tsc --noEmit` root + packages/apps, Vitest 11 SUIT suites / 57 tests, `suit-overlay` → `suit-desktop` Vite builds).
+
+## 2026-12-15 — Gemini — PR #103 (SQP-019) merged; SQP-020 Minería Loca & DataHack desktop UI ready for review
+
+- Merged [PR #103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103) (`SQP-019`) into `develop` at **`966223d`** with owner authorization after 3/3 green CI on `f942124`, ChatGPT's 50/50 + 9/9 Chromium clearance, and Claude's clear IPC review. Marked `SQP-019` `DONE` in `COORDINATION.md`.
+- Claimed and implemented **SQP-020** ([TAKE & payload proposal in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730642921)) on `feature/gemini/SQP-020-mining-datahack-ui` off `develop` (`966223d`): replaced the `mining` and `datahack` desktop placeholders with `MiningPage.tsx` (`MINE-01..03`) and `DataHackPage.tsx` (`HACK-01..03`) backed by deterministic, secrecy-enforced preview models (`minigameConsoleModels.ts`), aligned `packages/suit-renderers` demo mining distribution to **1 gold / 2 Quantanium / 3 empty**, exported `./minigame-models`, and added 6 scenario/secrecy tests (`tests/unit/suit-desktop-minigames.test.ts`) + ES/EN 100% locale parity.
+- Local verification (Windows, Node v26.13.1): `prettier --check` PASS, `eslint` PASS (0 errors), `tsc --noEmit` (root + `suit-renderers` + `suit-overlay` + `suit-desktop`) PASS, Vitest **11 SUIT suites / 56 tests PASS** (`557 ms`), `suit-overlay` → `suit-desktop` Vite builds PASS (`1.12 s`, 0 warnings). Left Rust crates, `src/ipc/`, `src-tauri/`, `Cargo.*`, `docs/adr/`, `main`, and v1.0.1 untouched.
+- Recorded [handoff](docs/handoff/2026-12-15-gemini-SQP-020-mining-datahack-ui.md) and moved SQP-020 to `REVIEW_REQUIRED`.
+
 ## 2026-12-15 — Claude — SQP-007c desktop stream-state host
 
 Merged #100 with owner approval (`5a022c5`) after syncing it with develop. Wired its EventSub worker into `TwitchHub`: one watcher per running chat, with verified `stream_state` driving the `LiveGate` through an epoch-checked sink, and stop-and-await before any replacement. 39 desktop tests pass; Clippy and fmt are clean; 8 of 9 mutations are caught (one equivalent). [Handoff](docs/handoff/2026-12-15-claude-SQP-007c-live-host.md). Remaining: cross-review, #104, and the controlled live test with the owner.

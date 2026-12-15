@@ -421,7 +421,7 @@ export function createMiningDemoSnapshot(
     { slot: 1, label: 'AST-01', minersCount: 5, instabilityPct: pulse, content: 'gold' },
     { slot: 2, label: 'AST-02', minersCount: 3, instabilityPct: 86, content: 'quantanium' },
     { slot: 3, label: 'AST-03', minersCount: 2, instabilityPct: 18, content: 'empty' },
-    { slot: 4, label: 'AST-04', minersCount: 4, instabilityPct: 32, content: 'gold' },
+    { slot: 4, label: 'AST-04', minersCount: 4, instabilityPct: 24, content: 'empty' },
     { slot: 5, label: 'AST-05', minersCount: 6, instabilityPct: 92, content: 'quantanium' },
     { slot: 6, label: 'AST-06', minersCount: 1, instabilityPct: 14, content: 'empty' },
   ];
@@ -466,6 +466,10 @@ export interface DataHackOverlayPayload {
   maskedPattern: string;
   wildcardsUsed: number;
   wildcardsTotal?: number;
+  /** Remaining initial 90 s lock before `!letra` can be triggered. */
+  wildcardLockRemainingMs?: number | null;
+  /** Remaining 90 s cooldown between `!letra` wildcards. */
+  wildcardCooldownRemainingMs?: number | null;
   revealedLetters?: readonly string[];
   recentAttempts?: readonly DataHackAttempt[];
   cosmeticSeed?: number;
