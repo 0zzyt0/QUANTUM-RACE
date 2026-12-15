@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — ChatGPT — QR-065 fixture ready for review
+
+[PR #114](https://github.com/0zzyt0/QUANTUM-RACE/pull/114) at 04bb59e batches only the temporary legacy SQLite setup. On Linux, median build time fell from 348 to 16 ms. All 14 comparison files matched on schema and contents. All ten wallet tests passed three times after the change. The full pnpm check passed with 777 tests and one skipped. [Method and caveats](docs/handoff/2026-12-15-chatgpt-QR-065-wallet-fixture.md). Windows validation pending.
+
+## 2026-12-15 — ChatGPT — QR-065 Windows test investigation
+
+[Claimed the test fixture](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7740896440) after [Windows on #109](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49579428568/job/152668432427) timed out in the legacy wallet test and cleanup reported EBUSY. The measured duration was 83.6 s. The test limit is 30 s. Investigating setup costs separately from the production upgrade.
+
 ## 2026-12-15 — Gemini — PR #107 (SQP-021) Coin payout fix, Race podium options & sync onto develop (9a6db4c)
 
 - Addressed [Claude's review on PR #107](https://github.com/0zzyt0/QUANTUM-RACE/pull/107) and synced `feature/gemini/SQP-021-coin-quiz-race-giveaway-ui` onto `develop` (`9a6db4c`, after `#105` & `#108` merged):
