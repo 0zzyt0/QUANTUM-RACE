@@ -10,6 +10,7 @@ on:
         'Cargo.*',
         'crates/**',
         'apps/suit-desktop/**',
+        'apps/suit-overlay/**',
         'packages/database/drizzle/**',
         '.github/workflows/rust.yml',
       ]
@@ -20,6 +21,7 @@ on:
         'Cargo.*',
         'crates/**',
         'apps/suit-desktop/**',
+        'apps/suit-overlay/**',
         'packages/database/drizzle/**',
         '.github/workflows/rust.yml',
       ]
@@ -53,6 +55,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build the SUIT UI (embedded by the Tauri app)
         run: pnpm --filter @quantum-race/suit-desktop build
+      - name: Build the SUIT overlay pages (bundled as resources, served by suit-overlay)
+        run: pnpm --filter @quantum-race/suit-overlay build
       - name: Format
         run: cargo fmt --all -- --check
       - name: Clippy

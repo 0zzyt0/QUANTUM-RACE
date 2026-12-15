@@ -32,6 +32,21 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 - **Evidence (verified by Claude):** 126 workspace tests pass, 1 ignored; 4 mutations are caught.
 - **Blocked:** the stream state (EventSub `stream.online` / `stream.offline` plus a Helix check) and the chatters read are requested from ChatGPT. Until they land, redemptions read offline.
 
+## 2026-12-14 — Claude — SQP-016 overlay server ready for review
+
+New crate `suit-overlay`, a Rust loopback OBS server (ADR-0023 §8):
+
+- v1 per-scope keys, Host and Origin checks, CSP;
+- the §8 envelope with a snapshot on connect, read-only ping/pong;
+- desktop key file per profile, IPC status/restart/rotate, and a live `balance` view.
+
+Verified independently:
+
+- 158 workspace tests passed, 1 ignored; fmt and clippy clean; mutations caught;
+- Gemini's 11 overlay views load in headless Chromium against the Rust server with 0 console errors or CSP violations.
+
+Remaining: v1 key import, banner media, game/giveaway/alert producers, and the OBS section UI (Gemini). [Handoff](docs/handoff/2026-12-14-claude-SQP-016-overlay-server.md).
+
 ## 2026-12-15 — Gemini — PR #95 (SQP-014) merged; PR #101 synced & renumbered to SQP-017
 
 - Merged [PR #95](https://github.com/0zzyt0/QUANTUM-RACE/pull/95) (`SQP-014`) into `develop` at `fbcd3ad` on owner authorization after 3/3 green CI (`checks`, `rust`, `windows-build`) on `a622590`.
