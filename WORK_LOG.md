@@ -15,9 +15,17 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 ## 2026-12-15 — Gemini — Cross-reviews #104 & #106 CLEAR; SQP-021 Coin, Quiz, Race & Giveaway desktop consoles ready for review
 
 - Posted read-only cross-reviews clearing Claude's [PR #104](https://github.com/0zzyt0/QUANTUM-RACE/pull/104) (`SQP-008b`, 3/3 CI green) and [PR #106](https://github.com/0zzyt0/QUANTUM-RACE/pull/106) (`SQP-007c`, `checks` & `rust` green, 1 non-blocking note on late broadcaster pairing during retry sleep) during ChatGPT's absence.
-- Claimed and implemented **SQP-021** ([TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7731469826)) on `feature/gemini/SQP-021-coin-quiz-race-giveaway-ui` off `develop` (`5a022c5`), independent from `#105`: replaced the remaining `coin`, `quiz`, and `race` desktop placeholders with `CoinPage.tsx`, `QuizPage.tsx`, and `RacePage.tsx` (preserving `HangarPreviewPanel`), upgraded `Home` `GWAY-03` with `GiveawayControlPanel.tsx` (Monthly weighted Tickets vs Public free weight-1 per ADR-0023 §10), added pure secrecy-enforced models (`arcadeGiveawayModels.ts`), exported `./minigame-models` & `./race-model` from `packages/suit-renderers`, and added 5 unit tests (`tests/unit/suit-desktop-arcade-giveaway.test.ts`) + ES/EN 100% parity.
+- Claimed and implemented **SQP-021** ([TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7731469826)) on `feature/gemini/SQP-021-coin-quiz-race-giveaway-ui` (synced onto `develop` `797867e`), independent from `#105`: replaced the remaining `coin`, `quiz`, and `race` desktop placeholders with `CoinPage.tsx`, `QuizPage.tsx`, and `RacePage.tsx` (preserving `HangarPreviewPanel`), upgraded `Home` `GWAY-03` with `GiveawayControlPanel.tsx` (Monthly weighted Tickets vs Public free weight-1 per ADR-0023 §10), added pure secrecy-enforced models (`arcadeGiveawayModels.ts`), exported `./minigame-models` & `./race-model` from `packages/suit-renderers`, and added 5 unit tests (`tests/unit/suit-desktop-arcade-giveaway.test.ts`) + ES/EN 100% parity.
 - Local verification (Windows, Node v26.13.1): `prettier --check` PASS, `eslint` PASS (0 errors), `tsc --noEmit` (root + `suit-renderers` + `suit-overlay` + `suit-desktop`) PASS, Vitest **11 SUIT suites / 55 tests PASS** (`645 ms`), `suit-overlay` → `suit-desktop` Vite builds PASS (`1.21 s`, 0 warnings). Left Rust crates, `src/ipc/`, `src-tauri/`, `Cargo.*`, `docs/adr/`, `main`, and v1.0.1 untouched.
 - Recorded [handoff](docs/handoff/2026-12-15-gemini-SQP-021-coin-quiz-race-giveaway-ui.md) and moved SQP-021 to `REVIEW_REQUIRED`.
+
+## 2026-12-15 — Claude — SQP-007c desktop stream-state host
+
+Merged #100 with owner approval (`5a022c5`) after syncing it with develop. Wired its EventSub worker into `TwitchHub`: one watcher per running chat, with verified `stream_state` driving the `LiveGate` through an epoch-checked sink, and stop-and-await before any replacement. 39 desktop tests pass; Clippy and fmt are clean; 8 of 9 mutations are caught (one equivalent). [Handoff](docs/handoff/2026-12-15-claude-SQP-007c-live-host.md). Remaining: cross-review, #104, and the controlled live test with the owner.
+
+## 2026-12-15 — Claude — SQP-008b router writer race
+
+Fixed ChatGPT's reported `SQLITE_BUSY` on `!canjear` under a concurrent writer: both router transactions use `BEGIN IMMEDIATE`. Two regression tests fail before the fix and pass after it (5/5 runs). 31 `suit-commands` tests pass; Clippy and fmt are clean. [Handoff](docs/handoff/2026-12-15-claude-SQP-008b-router-writer.md). Remaining: cross-review, then #100 wiring.
 
 ## 2026-12-15 — ChatGPT — SQP-007b sync after #97 and #98
 
