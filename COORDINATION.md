@@ -5,13 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-15 by gemini (SQP-025 OBS overlay ADR-0023 §9–§10 parity & 5 Quantum Race tracks ready for review)_
+_Last updated: 2026-12-15 by gemini (SQP-026 OBS overlay ADR-0023 §9–§10 parity & 5 Quantum Race tracks ready for review)_
 
-## SQP-025 — OBS overlay ADR-0023 §9–§10 rules parity & 5 Quantum Race visual track environments
+## SQP-026 — OBS overlay ADR-0023 §9–§10 rules parity & 5 Quantum Race visual track environments
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-15-gemini-SQP-025-overlay-rules-tracks-parity.md)
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-15-gemini-SQP-026-overlay-rules-tracks-parity.md)
 
-Branch `feature/gemini/SQP-025-overlay-rules-tracks-parity` off `develop` (`7b1dcaa`), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7740609000). Presentation & rendering layer only (`packages/suit-renderers/src/`, `apps/suit-overlay/src/`, `tests/unit/suit-overlay.test.ts`):
+Branch `feature/gemini/SQP-025-overlay-rules-tracks-parity` off `develop` (`7b1dcaa`), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7740609000) (renumbered to `SQP-026` so `SQP-025` stays with Claude's `suit-games`). Presentation & rendering layer only (`packages/suit-renderers/src/`, `apps/suit-overlay/src/`, `tests/unit/suit-overlay.test.ts`):
 
 - `packages/suit-renderers/src/minigame-models.ts` & `apps/suit-overlay/src/views/`: aligns `CoinOverlay` (no entry fee/pot split, full QC/Tickets reward per winner, tie pays nobody), `MiningOverlay` (`!1 … !6`, QC/Tickets prize + survivor consolation + Quantanium QC penalty), `DataHackOverlay` (paid `entryCostQc`, followers-only badge, 90 s `!letra` lock/cooldown timers), and `GiveawayOverlay` (Public free weight-1 non-refunded cancel vs Monthly tickets + loopback-allowlisted `sponsorLogoUrl`) with ADR-0023 §9–§10;
 - `packages/suit-renderers/src/race-model.ts`, `apps/suit-overlay/src/pixi/QuantumRaceStage.tsx` & `RaceOverlay.tsx`: adds all 5 Quantum Race visual track environments (`stanton`, `pyro`, `nyx`, `terra`, `crusader`) × 4 sizes (`small|medium|large|xl`) in PixiJS v8 and QC (55/30/15) / Tickets / La Caja podium support;

@@ -181,7 +181,7 @@ describe('SQP-012 PixiJS CSP safety & v1 isolation', () => {
   });
 });
 
-describe('SQP-025 OBS overlays ADR-0023 §9–§10 parity & 5 Quantum Race tracks', () => {
+describe('SQP-026 OBS overlays ADR-0023 §9–§10 parity & 5 Quantum Race tracks', () => {
   it('formats Coin presentation for tie (pays nobody) and full reward per winner without pot split', () => {
     const tie = buildCoinPresentation(
       sanitizeCoinPayload({

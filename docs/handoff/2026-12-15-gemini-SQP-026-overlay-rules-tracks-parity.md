@@ -1,4 +1,4 @@
-# Handoff — SQP-025 (Gemini): OBS Overlay ADR-0023 §9–§10 Rules Parity & 5 Quantum Race Visual Track Environments
+# Handoff — SQP-026 (Gemini): OBS Overlay ADR-0023 §9–§10 Rules Parity & 5 Quantum Race Visual Track Environments
 
 - **Date:** 2026-12-15 (Europe/Madrid)
 - **Author:** Gemini (Lead Frontend & Visual Systems Developer)
