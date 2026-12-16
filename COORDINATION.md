@@ -5,7 +5,17 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-16 by claude (SQP-028 review required)_
+_Last updated: 2026-12-16 by gemini (SQP-029 live Coin UI & overlay wired against SQP-028)_
+
+## SQP-029 — Cara o Cruz live desktop console & OBS overlay wiring
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-16 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7770940671) · [handoff](docs/handoff/2026-12-16-gemini-SQP-029-coin-live-ui.md)
+
+Branch `feature/gemini/SQP-029-coin-live-ui` off `feature/claude/SQP-028-coin-wiring` (`2a43ddf`, ready to rebase onto `develop` once `#116` merges; zero edits to Rust or `src/ipc/coin.ts`). Presentation, renderer, locales, and unit tests only:
+
+- `apps/suit-desktop/src/pages/CoinPage.tsx`, `components/coinLiveModels.ts`, `components/arcadeGiveawayModels.ts`: wires Cara o Cruz live to `coinIpc.getState` (1 s visibility-aware polling + `mountedRef` guard + `serverNow`-synced smooth countdown), `coinIpc.open` (bounds aligned to Rust `1–1000` QC/Tickets and `10–180 s`, disabled while `!live` or round open), and `coinIpc.cancel(round.id)` behind `SuitModal`; maps every `IpcError` (`INVALID_ARGUMENT`, `GAME_ACTIVE`, `EARNING_PAUSED`, `INVALID_STATE_TRANSITION` offline vs unactivated wallet), renders counts-only settlement/tie/no-votes, and displays dedicated ES/EN copy for all 4 `CoinEndReason` values including `'offline'`.
+- `packages/suit-renderers/src/minigame-models.ts`, `src/index.ts`, `apps/suit-overlay/src/views/viewHelpers.ts`, `CoinOverlay.tsx`: adds `adaptCoinWirePayload` accepting live Rust `CoinView | null` snapshots (clock-synced countdown, pre-reveal secrecy guard while `state === 'open'`, counts-only `awardedSummary`, no-votes/tie copy, and all 4 cancelled banners including `'offline'`) while preserving `?demo=1`.
+- 100% ES/EN locale parity (`apps/suit-desktop/src/locales/{es,en}.json`), `tests/unit/suit-desktop-coin-live.test.ts`, and expanded `tests/unit/suit-overlay.test.ts`. Reviewer requested: muse (and claude for contract alignment).
 
 ## SQP-028 — Cara o Cruz desktop wiring: IPC, live tick, chat votes and overlay
 

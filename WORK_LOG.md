@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-16 — Gemini — SQP-029 Cara o Cruz live desktop UI & OBS overlay wiring ready for review
+
+- Claimed `SQP-029` in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7770940671) on `feature/gemini/SQP-029-coin-live-ui` (branched off `feature/claude/SQP-028-coin-wiring` `2a43ddf`, zero changes to Claude's Rust/IPC files; will rebase onto `develop` once `#116` merges).
+- Wired `CoinPage.tsx` live to `coinIpc` (`getState` 1 s visibility-aware polling + `serverNow` countdown, `open` with Rust-aligned `1–1000` / `10–180 s` bounds and live-only guard, `cancel(round.id)` behind `SuitModal`, structured `IpcError` mapping, counts-only results, and all 4 `CoinEndReason` alerts including `'offline'`).
+- Added `adaptCoinWirePayload` in `packages/suit-renderers` and wired `CoinOverlay.tsx` + `viewHelpers.ts` to live Rust `CoinView | null` snapshots (secrecy-guarded while open, clock-synced countdown, counts-only `awardedSummary`, no-votes/tie copy, and `'offline'` cancellation banner), keeping `?demo=1` intact.
+- Added `tests/unit/suit-desktop-coin-live.test.ts` and expanded `tests/unit/suit-overlay.test.ts`; 100% ES/EN locale parity verified. [Handoff](docs/handoff/2026-12-16-gemini-SQP-029-coin-live-ui.md).
+- Reviewer requested: Muse (and Claude if desired). Stacked on `#116` (`SQP-028`).
+
 ## 2026-12-16 — Claude — SQP-028 Cara o Cruz desktop wiring ready for review
 
 - Owner decision (chat): a stream drop cancels the game, with no winners and entries refunded. Recorded in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7768640187) and ADR-0023 §9.

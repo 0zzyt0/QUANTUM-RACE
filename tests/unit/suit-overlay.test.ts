@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  adaptCoinWirePayload,
   sanitizeCoinPayload,
   sanitizeDataHackPayload,
   sanitizeMiningPayload,
@@ -458,5 +459,129 @@ describe('SQP-026 OBS overlays ADR-0023 §9–§10 parity & 5 Quantum Race track
     expect(unsafeMonthly.freeWeightBadge).toBeNull();
     expect(unsafeMonthly.safeSponsorLogoUrl).toBeNull();
     expect(unsafeMonthly.safe.winnerDisplayName).toBeNull();
+  });
+
+  it('adapts live Rust CoinView | null wire payloads (SQP-028/029) with pre-reveal secrecy and offline cancel copy', () => {
+    const empty = adaptCoinWirePayload(null, 1_700_000_000_000);
+    expect(empty.phase).toBe('idle');
+    expect(empty.winningSide).toBeNull();
+
+    // Open round with hostile smuggled winner/awarded must strip them completely.
+    const openHostile = adaptCoinWirePayload(
+      {
+        id: 'coin-42',
+        state: 'open',
+        kind: 'qc',
+        amount: 350,
+        opensAt: 1_700_000_000_000,
+        closesAt: 1_700_000_020_000,
+        heads: 11,
+        tails: 8,
+        winner: 'heads',
+        awarded: 11,
+        endedAt: null,
+        endReason: null,
+      },
+      1_700_000_005_000,
+    );
+    expect(openHostile.phase).toBe('lobby');
+    expect(openHostile.remainingMs).toBe(15_000);
+    expect(openHostile.winningSide).toBeNull();
+    expect(openHostile.outcome).toBeNull();
+    expect(openHostile.awardedCount).toBe(0);
+
+    // Final 3 seconds switch visual spin phase to running without revealing outcome.
+    const openFinal = adaptCoinWirePayload(
+      {
+        id: 'coin-42',
+        state: 'open',
+        kind: 'qc',
+        amount: 350,
+        opensAt: 1_700_000_000_000,
+        closesAt: 1_700_000_020_000,
+        heads: 11,
+        tails: 8,
+        winner: null,
+        awarded: 0,
+        endedAt: null,
+        endReason: null,
+      },
+      1_700_000_018_000,
+    );
+    expect(openFinal.phase).toBe('running');
+    expect(openFinal.remainingMs).toBe(2_000);
+    expect(openFinal.winningSide).toBeNull();
+
+    // Settled heads round: counts-only awardedSummary (no voter identities).
+    const settledHeads = adaptCoinWirePayload(
+      {
+        id: 'coin-42',
+        state: 'settled',
+        kind: 'tickets',
+        amount: 2,
+        opensAt: 1_700_000_000_000,
+        closesAt: 1_700_000_020_000,
+        heads: 12,
+        tails: 6,
+        winner: 'heads',
+        awarded: 12,
+        endedAt: 1_700_000_020_100,
+        endReason: null,
+      },
+      1_700_000_025_000,
+    );
+    const settledEs = buildCoinPresentation(settledHeads, 'es');
+    expect(settledEs.isTie).toBe(false);
+    expect(settledEs.isCancelled).toBe(false);
+    expect(settledEs.medallionLabel).toBe('UEE · CARA');
+    expect(settledEs.awardedSummary).toBe('12 ganadores · +2 Tickets c/u');
+    expect(settledEs.winners).toEqual([]);
+
+    // Settled no-votes round: dedicated no-votes copy, 0 payouts.
+    const noVotes = adaptCoinWirePayload(
+      {
+        id: 'coin-43',
+        state: 'settled',
+        kind: 'qc',
+        amount: 200,
+        opensAt: 1_700_000_000_000,
+        closesAt: 1_700_000_020_000,
+        heads: 0,
+        tails: 0,
+        winner: null,
+        awarded: 0,
+        endedAt: 1_700_000_020_100,
+        endReason: null,
+      },
+      1_700_000_025_000,
+    );
+    expect(buildCoinPresentation(noVotes, 'es').medallionLabel).toBe('SIN VOTOS · NADIE COBRA');
+    expect(buildCoinPresentation(noVotes, 'en').medallionLabel).toBe('NO VOTES · NO PAYOUT');
+
+    // Cancelled due to stream drop (`offline`): dedicated ES & EN copy.
+    const cancelledOffline = adaptCoinWirePayload(
+      {
+        id: 'coin-44',
+        state: 'cancelled',
+        kind: 'qc',
+        amount: 250,
+        opensAt: 1_700_000_000_000,
+        closesAt: 1_700_000_020_000,
+        heads: 4,
+        tails: 2,
+        winner: null,
+        awarded: 0,
+        endedAt: 1_700_000_010_000,
+        endReason: 'offline',
+      },
+      1_700_000_012_000,
+    );
+    const cancelEs = buildCoinPresentation(cancelledOffline, 'es');
+    const cancelEn = buildCoinPresentation(cancelledOffline, 'en');
+    expect(cancelEs.isCancelled).toBe(true);
+    expect(cancelEs.medallionLabel).toBe('RONDA CANCELADA');
+    expect(cancelEs.cancelledBanner).toBe('Cancelada: la emisión se cortó · 0 pagos');
+    expect(cancelEn.cancelledBanner).toBe('Cancelled: stream went offline · 0 payouts');
+    expect(cancelEs.awardedSummary).toBeNull();
   });
 });

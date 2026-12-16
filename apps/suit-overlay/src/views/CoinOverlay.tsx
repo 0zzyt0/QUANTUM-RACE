@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  adaptCoinWirePayload,
   createCoinDemoSnapshot,
   formatTimerSeconds,
-  sanitizeCoinPayload,
+  type CoinLiveWirePayload,
   type CoinOverlayPayload,
   type MinigamePhase,
-  type SanitizedCoinPayload,
 } from '@quantum-race/suit-renderers';
 import { useSuitOverlay } from '../connection';
 import type { SuitOverlayParams } from '../params';
@@ -31,35 +31,23 @@ const PHASE_LABELS: Record<'es' | 'en', Record<MinigamePhase, string>> = {
   },
 };
 
-const EMPTY_COIN: SanitizedCoinPayload = {
-  phase: 'idle',
-  potQc: 0,
-  ueeCount: 0,
-  vanduulCount: 0,
-  ueePoolQc: 0,
-  vanduulPoolQc: 0,
-  rewardKind: 'qc',
-  rewardAmount: 0,
-  outcome: null,
-  winningSide: null,
-  winners: [],
-};
-
 export interface CoinOverlayProps {
   params: SuitOverlayParams;
   reducedMotion: boolean;
-  testSnapshot?: CoinOverlayPayload;
+  testSnapshot?: CoinLiveWirePayload | CoinOverlayPayload | null;
 }
 
 /**
  * OBS overlay for Heads or Tails (Cara o Cruz · UEE vs Vanduul).
- * Strictly read-only: never renders `winningSide` or `winners` prior to reveal.
+ * Strictly read-only: accepts live Rust `CoinView | null` snapshots (SQP-028/029)
+ * or `?demo=1` preview payloads, and never renders `winningSide` prior to settlement.
  */
 export function CoinOverlay({ params, reducedMotion, testSnapshot }: CoinOverlayProps) {
   const [demoElapsedMs, setDemoElapsedMs] = useState(0);
+  const [tickNowMs, setTickNowMs] = useState(() => Date.now());
 
   useEffect(() => {
-    if (!params.demo || testSnapshot) return;
+    if (!params.demo || testSnapshot !== undefined) return;
     const started = Date.now();
     const id = window.setInterval(() => setDemoElapsedMs(Date.now() - started), 150);
     return () => window.clearInterval(id);
@@ -70,23 +58,54 @@ export function CoinOverlay({ params, reducedMotion, testSnapshot }: CoinOverlay
     [params.demo, demoElapsedMs],
   );
 
-  const { snapshot } = useSuitOverlay<CoinOverlayPayload>('coin', params.token, {
+  const { snapshot, clockOffsetMs } = useSuitOverlay<
+    CoinLiveWirePayload | CoinOverlayPayload | null
+  >('coin', params.token, {
     demoFallback: demoPayload,
-    enabled: !params.demo && !testSnapshot,
+    enabled: !params.demo && testSnapshot === undefined,
   });
 
+  const liveOpen =
+    !params.demo &&
+    testSnapshot === undefined &&
+    snapshot !== null &&
+    'state' in snapshot &&
+    snapshot.state === 'open';
+
+  useEffect(() => {
+    if (!liveOpen) return;
+    setTickNowMs(Date.now());
+    const id = window.setInterval(() => setTickNowMs(Date.now()), 250);
+    return () => window.clearInterval(id);
+  }, [liveOpen]);
+
   const active = useMemo(() => {
-    if (testSnapshot) return sanitizeCoinPayload(testSnapshot);
+    if (testSnapshot !== undefined) {
+      return adaptCoinWirePayload(testSnapshot, Date.now());
+    }
     if (params.demo && demoPayload) return demoPayload;
-    if (snapshot) return sanitizeCoinPayload(snapshot);
-    return EMPTY_COIN;
-  }, [testSnapshot, params.demo, demoPayload, snapshot]);
+    return adaptCoinWirePayload(snapshot, tickNowMs + clockOffsetMs);
+  }, [testSnapshot, params.demo, demoPayload, snapshot, tickNowMs, clockOffsetMs]);
 
   const lang = params.lang;
   const view = buildCoinPresentation(active, lang);
-  const { split, isTie, rewardBadge, medallionLabel, winners } = view;
+  const {
+    split,
+    isTie,
+    isCancelled,
+    cancelledBanner,
+    awardedSummary,
+    rewardBadge,
+    medallionLabel,
+    winners,
+  } = view;
   const spinning = active.phase === 'running' && !reducedMotion;
   const side = active.winningSide;
+  const phaseLabel = isCancelled
+    ? lang === 'en'
+      ? 'CANCELLED'
+      : 'CANCELADA'
+    : PHASE_LABELS[lang][active.phase];
 
   return (
     <section
@@ -109,7 +128,7 @@ export function CoinOverlay({ params, reducedMotion, testSnapshot }: CoinOverlay
             <span className="ov-title">{lang === 'en' ? 'HEADS OR TAILS' : 'CARA O CRUZ'}</span>
             {params.demo && <span className="ov-chip-demo">DEMO</span>}
           </div>
-          <span className="ov-stage-phase ov-num">{PHASE_LABELS[lang][active.phase]}</span>
+          <span className="ov-stage-phase ov-num">{phaseLabel}</span>
           <div className="ov-race-meta ov-num">
             {active.remainingMs ? (
               <span className="ov-stage-count">{formatTimerSeconds(active.remainingMs)}</span>
@@ -120,7 +139,7 @@ export function CoinOverlay({ params, reducedMotion, testSnapshot }: CoinOverlay
 
         <div className="ov-coin-arena">
           <div
-            className={`ov-coin-medallion${spinning ? ' is-spinning' : ''}${side ? ` is-side-${side}` : ''}${isTie ? ' is-tie' : ''}`}
+            className={`ov-coin-medallion${spinning ? ' is-spinning' : ''}${side ? ` is-side-${side}` : ''}${isTie || isCancelled ? ' is-tie' : ''}`}
             role="status"
             aria-live="polite"
           >
@@ -130,7 +149,15 @@ export function CoinOverlay({ params, reducedMotion, testSnapshot }: CoinOverlay
                 cy="60"
                 r="54"
                 fill="#0a1628"
-                stroke={isTie ? '#ffb020' : side === 'vanduul' ? '#ff3b5c' : '#00e0ff'}
+                stroke={
+                  isCancelled
+                    ? '#ff3b5c'
+                    : isTie
+                      ? '#ffb020'
+                      : side === 'vanduul'
+                        ? '#ff3b5c'
+                        : '#00e0ff'
+                }
                 strokeWidth="4"
               />
               <circle
@@ -156,6 +183,18 @@ export function CoinOverlay({ params, reducedMotion, testSnapshot }: CoinOverlay
             </svg>
             <span className="ov-title ov-coin-label">{medallionLabel}</span>
           </div>
+
+          {cancelledBanner && (
+            <div className="ov-coin-winners" role="status">
+              <span className="ov-winner-chip ov-num">{cancelledBanner}</span>
+            </div>
+          )}
+
+          {awardedSummary && (
+            <div className="ov-coin-winners" role="status">
+              <span className="ov-winner-chip ov-num">{awardedSummary}</span>
+            </div>
+          )}
 
           {winners.length > 0 && (
             <div className="ov-coin-winners">
