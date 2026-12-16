@@ -3,9 +3,15 @@
 Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-and-chatgpt-on-2026-12-01). Re-fetch this file right before editing it. GitHub Issues mirror this board (ChatGPT maintains the mirror).
 
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
-Agents: `claude`, `chatgpt`, `gemini`, `owner`
+Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-16 by claude (owner resumed; #111 SQP-009, #110 SQP-024 and #109 SQP-023 merged)_
+_Last updated: 2026-12-16 by muse (SQP-027 claimed; coordination docs sync)_
+
+## SQP-027 — Coordination docs sync (AGENTS / COORDINATION / WORK_LOG / ADR-0023 §10)
+
+Status: CLAIMED · Claimed-by: muse · 2026-12-16 09:05 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763581309)
+
+Branch `feature/muse/SQP-027-coordination-sync` off `develop` (`08ffbca`). Docs only: add Muse as agent/independent reviewer, record the pause and resume, the owner's Coin and monthly-giveaway decisions, the #111/#110/#109 merges and the current state of #112/#113/#114, and add the owner forfeit rule to ADR-0023 §10. The SQP-025 section stays with Claude's #112 branch and the SQP-026 section stays with Gemini's #113 branch; this task does not edit either section.
 
 ## SQP-009 — Presence QC from chatters (live only)
 
