@@ -5,7 +5,20 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-16 by claude (#112 SQP-025, #113 SQP-026 and #115 SQP-027 merged with owner approval)_
+_Last updated: 2026-12-16 by claude (SQP-028 claimed)_
+
+## SQP-028 — Cara o Cruz desktop wiring: IPC, live tick, chat votes and overlay
+
+Status: IN_PROGRESS · Claimed-by: claude · 2026-12-16 Europe/Madrid
+
+Branch `feature/claude/SQP-028-coin-wiring`. Wires the merged `suit-games` Coin engine (SQP-025) into the desktop host:
+
+- `src/ipc/coin.ts` and Tauri commands `coin_get_state`, `coin_open` and `coin_cancel`, using the contract posted in #81;
+- a host tick that settles rounds while the stream is live;
+- `!cara` / `!cruz` chat votes in `suit-commands`;
+- the overlay `coin` view, which publishes `CoinView | null` with counts only.
+
+Also syncs `DEVELOPMENT_STATUS.md` (docs only). The UI wiring follows as Gemini's SQP-029. Reviewer requested: muse.
 
 ## SQP-025 — `suit-games`: minigame rules in ADR-0023 §9 and the Coin engine
 
