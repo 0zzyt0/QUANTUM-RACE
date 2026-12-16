@@ -4118,6 +4118,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "suit-giveaway"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.3.4",
+ "hex",
+ "sha2",
+ "suit-core",
+ "suit-economy",
+]
+
+[[package]]
 name = "suit-overlay"
 version = "0.1.0"
 dependencies = [

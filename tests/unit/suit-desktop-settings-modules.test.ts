@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AUDIO_BUS_ORDER,
   AUDIO_CUES,
+  applyDiscordWebhookPreviewSave,
   audioBadgeKind,
   backupBadgeKind,
   checkRestoreEligibility,
@@ -91,6 +92,36 @@ describe('SQP-022 Audio Mixer, Discord & Backup/Restore settings models', () => 
       expect(maskDiscordWebhookUrl('raw-secret-token-should-never-echo')).toBe('••••••••');
       expect(maskDiscordWebhookUrl(null)).toBe('—');
       expect(maskDiscordWebhookUrl('   ')).toBe('—');
+    });
+
+    it('discards raw webhook tokens on rehearsal save and never retains them in renderer state', () => {
+      const syntheticMarker = 'SYNTHETIC_TOKEN_MARKER_DO_NOT_RETAIN_9999';
+      const pasted = `https://discord.com/api/webhooks/987654321098765432/${syntheticMarker}`;
+
+      const empty = createDiscordPreviewState('empty');
+      expect(empty.configured).toBe(false);
+      expect(empty.maskedWebhook).toBeNull();
+
+      const saved = applyDiscordWebhookPreviewSave(empty, pasted);
+      expect(saved.ok).toBe(true);
+      if (saved.ok) {
+        expect(saved.nextState.configured).toBe(true);
+        expect(saved.nextState.maskedWebhook).toBe(
+          'https://discord.com/api/webhooks/987654321098765432/••••••••',
+        );
+        expect(JSON.stringify(saved.nextState)).not.toContain(syntheticMarker);
+      }
+
+      // Invalid URLs fail cleanly without altering state.
+      expect(applyDiscordWebhookPreviewSave(empty, 'http://discord.com/api/webhooks/1/x')).toEqual({
+        ok: false,
+        errorKey: 'settingsModules.discord.errors.invalidWebhook',
+      });
+
+      // Scenario fixtures themselves never store unmasked secret tokens either.
+      const configured = createDiscordPreviewState('configured');
+      expect(configured.configured).toBe(true);
+      expect(configured.maskedWebhook).toMatch(/\/••••••••$/);
     });
 
     it('maps Discord scenarios to deterministic states and LED badges', () => {

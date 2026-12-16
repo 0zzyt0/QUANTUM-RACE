@@ -1,12 +1,21 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Check, Eye, EyeOff, Info, Save, Send, ShieldCheck } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  Eye,
+  EyeOff,
+  Info,
+  Lock,
+  Save,
+  Send,
+  ShieldCheck,
+} from 'lucide-react';
 import { StatusBadge, SuitButton } from '@quantum-race/suit-ui';
 import {
+  applyDiscordWebhookPreviewSave,
   createDiscordPreviewState,
   discordBadgeKind,
-  isValidDiscordWebhookUrl,
-  maskDiscordWebhookUrl,
   type DiscordScenarioId,
   type DiscordState,
 } from './settingsModulesModels';
@@ -14,10 +23,12 @@ import {
 const SCENARIOS: readonly DiscordScenarioId[] = ['empty', 'configured', 'sending', 'sent', 'error'];
 
 /**
- * Discord announcements & masked webhook console (`DISC-04`, SQP-022).
+ * Discord announcements & masked webhook console (`DISC-04`, SQP-022 / SQP-023).
  *
- * Security invariant: webhook URLs stay masked by default (`••••••••`), never
- * logged, and auto-re-mask 10 s after temporary reveal with a stream warning.
+ * Security invariant (ADR-0023 & PR #108 review): the stored webhook lives in
+ * the OS credential store and reaches the renderer strictly masked (`••••••••`)
+ * with no plaintext reveal. Temporary Reveal (10 s auto-re-mask + stream warning)
+ * applies ONLY to the operator's unsaved replacement input before saving.
  */
 export function DiscordControlPanel() {
   const { t } = useTranslation();
@@ -25,7 +36,7 @@ export function DiscordControlPanel() {
   const [webhookInput, setWebhookInput] = useState('');
   const [inputErrorKey, setInputErrorKey] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
-  const [revealed, setRevealed] = useState(false);
+  const [revealInput, setRevealInput] = useState(false);
 
   const revealTimerRef = useRef<number | null>(null);
 
@@ -38,21 +49,21 @@ export function DiscordControlPanel() {
 
   useEffect(() => () => clearRevealTimer(), []);
 
-  const handleToggleReveal = () => {
+  const handleToggleRevealInput = () => {
     clearRevealTimer();
-    if (revealed) {
-      setRevealed(false);
+    if (revealInput) {
+      setRevealInput(false);
       return;
     }
-    setRevealed(true);
+    setRevealInput(true);
     revealTimerRef.current = window.setTimeout(() => {
-      setRevealed(false);
+      setRevealInput(false);
     }, 10_000);
   };
 
   const handleSelectScenario = (id: DiscordScenarioId) => {
     clearRevealTimer();
-    setRevealed(false);
+    setRevealInput(false);
     setInputErrorKey(null);
     setSavedNotice(false);
     setState(createDiscordPreviewState(id));
@@ -61,29 +72,20 @@ export function DiscordControlPanel() {
   const handleSaveWebhook = (e: FormEvent) => {
     e.preventDefault();
     setSavedNotice(false);
-    const trimmed = webhookInput.trim();
-    if (!isValidDiscordWebhookUrl(trimmed)) {
-      setInputErrorKey('settingsModules.discord.errors.invalidWebhook');
+    const result = applyDiscordWebhookPreviewSave(state, webhookInput);
+    if (!result.ok) {
+      setInputErrorKey(result.errorKey);
       return;
     }
     clearRevealTimer();
-    setRevealed(false);
+    setRevealInput(false);
     setInputErrorKey(null);
     setWebhookInput('');
-    setState((prev) => ({
-      ...prev,
-      status: 'configured',
-      webhookUrl: trimmed,
-      errorKey: null,
-    }));
+    setState(result.nextState);
     setSavedNotice(true);
   };
 
-  const shownWebhook = state.webhookUrl
-    ? revealed
-      ? state.webhookUrl
-      : maskDiscordWebhookUrl(state.webhookUrl)
-    : '—';
+  const maskedSavedWebhook = state.maskedWebhook ?? '—';
 
   return (
     <div className="suit-settings-mod">
@@ -137,30 +139,42 @@ export function DiscordControlPanel() {
       <div className="suit-discord-masked-box">
         <div className="suit-obs-row-head">
           <span className="suit-field-label">{t('settingsModules.discord.savedWebhookLabel')}</span>
-          <div className="suit-obs-row-actions">
-            <span className="suit-obs-reveal-warn">{t('obs.revealStreamWarn')}</span>
-            <SuitButton onClick={handleToggleReveal} disabled={!state.webhookUrl}>
-              {revealed ? <EyeOff size={14} aria-hidden /> : <Eye size={14} aria-hidden />}
-              {revealed ? t('obs.hideUrl') : t('obs.revealUrl')}
-            </SuitButton>
-          </div>
+          <span className="suit-hint suit-earning-audit-note">
+            <Lock size={13} aria-hidden />
+            {t('settingsModules.discord.vaultMaskedOnly')}
+          </span>
         </div>
-        <p className="suit-obs-url suit-num" data-masked={!revealed}>
-          {shownWebhook}
+        <p className="suit-obs-url suit-num" data-masked="true">
+          {maskedSavedWebhook}
         </p>
       </div>
 
       <form className="suit-earning-form" onSubmit={handleSaveWebhook} noValidate>
-        <label className="suit-field">
-          <span className="suit-field-label">
-            {t('settingsModules.discord.replaceWebhookLabel')}
-          </span>
+        <div className="suit-field">
+          <div className="suit-obs-row-head">
+            <label htmlFor="suit-discord-webhook-input" className="suit-field-label">
+              {t('settingsModules.discord.replaceWebhookLabel')}
+            </label>
+            <div className="suit-obs-row-actions">
+              <span className="suit-obs-reveal-warn">{t('obs.revealStreamWarn')}</span>
+              <SuitButton type="button" onClick={handleToggleRevealInput} disabled={!webhookInput}>
+                {revealInput ? <EyeOff size={14} aria-hidden /> : <Eye size={14} aria-hidden />}
+                {revealInput ? t('obs.hideUrl') : t('obs.revealUrl')}
+              </SuitButton>
+            </div>
+          </div>
           <input
-            type="password"
+            id="suit-discord-webhook-input"
+            type={revealInput ? 'text' : 'password'}
             className="suit-input suit-num suit-input-plain"
             value={webhookInput}
             onChange={(e) => {
-              setWebhookInput(e.target.value);
+              const next = e.target.value;
+              setWebhookInput(next);
+              if (!next) {
+                clearRevealTimer();
+                setRevealInput(false);
+              }
               setInputErrorKey(null);
               setSavedNotice(false);
             }}
@@ -168,7 +182,7 @@ export function DiscordControlPanel() {
             autoComplete="off"
             spellCheck={false}
           />
-        </label>
+        </div>
 
         {inputErrorKey && (
           <div className="suit-inline-alert is-error" role="alert">
@@ -234,7 +248,7 @@ export function DiscordControlPanel() {
           <div className="suit-earning-actions">
             <SuitButton
               type="button"
-              disabled={!state.webhookUrl || state.status === 'sending'}
+              disabled={!state.configured || state.status === 'sending'}
               onClick={() => handleSelectScenario('sent')}
             >
               <Send size={14} aria-hidden />
