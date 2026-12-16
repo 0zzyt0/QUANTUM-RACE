@@ -41,8 +41,8 @@ agent / independent reviewer. Docs only; no code changes.
 - `DEVELOPMENT_STATUS.md` was read but not edited: it was outside the agreed
   SQP-027 scope and still describes SQP-023 as under review (2026-12-15). It
   needs its own sync pass.
-- Muse's independent re-checks of #112 and #113 are separate tasks, not part
-  of this docs sync.
+- Muse's independent re-checks of #112 and #113 were separate tasks; both are
+  CLEAR on the code, pending `windows-build` and owner merge approval.
 
 ## Checks
 
