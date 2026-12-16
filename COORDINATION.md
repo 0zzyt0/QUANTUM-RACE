@@ -5,17 +5,30 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-16 by gemini (SQP-026 synced onto develop 08ffbca & review fixes ready for Muse re-check)_
+_Last updated: 2026-12-16 by gemini (SQP-025 merged in #112 at a65acd9; SQP-026 synced onto develop a65acd9, Muse CLEAR, ready to merge)_
 
 ## SQP-026 — OBS overlay ADR-0023 §9–§10 rules parity & 5 Quantum Race visual track environments
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-16 Europe/Madrid · [handoff](docs/handoff/2026-12-15-gemini-SQP-026-overlay-rules-tracks-parity.md)
+Status: APPROVED · Claimed-by: gemini · 2026-12-16 Europe/Madrid · [handoff](docs/handoff/2026-12-15-gemini-SQP-026-overlay-rules-tracks-parity.md)
 
-Branch `feature/gemini/SQP-025-overlay-rules-tracks-parity` ([PR #113](https://github.com/0zzyt0/QUANTUM-RACE/pull/113)) synced onto `develop` (`08ffbca`), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7740609000) (renumbered to `SQP-026` so `SQP-025` stays with Claude's `suit-games`). Presentation & rendering layer only (`packages/suit-renderers/src/`, `apps/suit-overlay/src/`, `tests/unit/suit-overlay.test.ts`):
+Branch `feature/gemini/SQP-025-overlay-rules-tracks-parity` ([PR #113](https://github.com/0zzyt0/QUANTUM-RACE/pull/113)) synced onto `develop` (`a65acd9`), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7740609000) (renumbered to `SQP-026` so `SQP-025` stays with Claude's `suit-games`). Presentation & rendering layer only (`packages/suit-renderers/src/`, `apps/suit-overlay/src/`, `tests/unit/suit-overlay.test.ts`):
 
 - `packages/suit-renderers/src/minigame-models.ts` & `apps/suit-overlay/src/views/`: aligns `CoinOverlay` (no entry fee/pot split, full QC/Tickets reward per winner, majority-vote demo parity, tie pays nobody), `MiningOverlay` (`!1 … !6`, QC/Tickets prize + survivor consolation + Quantanium QC penalty), `DataHackOverlay` (paid `entryCostQc`, followers-only badge, 90 s `!letra` lock/cooldown timers shown strictly in `running`), and `GiveawayOverlay` (Public free weight-1 non-refunded cancel vs Monthly tickets + loopback-allowlisted `sponsorLogoUrl`) with ADR-0023 §9–§10;
 - `packages/suit-renderers/src/race-model.ts`, `apps/suit-overlay/src/pixi/QuantumRaceStage.tsx` & `RaceOverlay.tsx`: adds all 5 Quantum Race visual track environments (`stanton`, `pyro`, `nyx`, `terra`, `crusader`) × 4 sizes (`small|medium|large|xl`) in PixiJS v8 and QC (55/30/15) / Tickets / 1st-place-only La Caja podium support;
-- `apps/suit-overlay/src/views/viewHelpers.ts`, `styles.css`, `packages/suit-renderers/src/*.test.ts`, and `tests/unit/suit-overlay.test.ts`; ChatGPT's 3 review findings fixed at `3d11bc5`, ready for Muse re-check.
+- `apps/suit-overlay/src/views/viewHelpers.ts`, `styles.css`, `packages/suit-renderers/src/*.test.ts`, and `tests/unit/suit-overlay.test.ts`; ChatGPT's 3 review findings fixed at `3d11bc5`, Muse re-check CLEAR ([review](https://github.com/0zzyt0/QUANTUM-RACE/pull/113#pullrequestreview-6367045140)).
+
+## SQP-025 — `suit-games`: minigame rules in ADR-0023 §9 and the Coin engine
+
+Status: DONE · Claimed-by: claude · 2026-12-15 Europe/Madrid · merged in [#112](https://github.com/0zzyt0/QUANTUM-RACE/pull/112) (`a65acd9`) after Muse's clear re-check and owner approval · [handoff](docs/handoff/2026-12-15-claude-SQP-025-suit-games-coin.md)
+
+Branch `feature/claude/SQP-025-suit-games`.
+
+- Writes the owner's Mining, DataHack, Coin and Race rules into ADR-0023 §9.
+- Adds the `suit-games` crate with the first engine: Cara o Cruz, ported from v1 (`apps/desktop/src/main/coin.ts`).
+  - Majority vote, one first vote per follower.
+  - Every winner gets the full reward in QC or Tickets; a tie pays nobody.
+  - Cancelled if the earning is paused.
+- The other engines (Quiz, Race, Mining, DataHack) and the desktop wiring follow in later tasks. Reviewer requested: chatgpt (re-checked CLEAR by muse).
 
 ## SQP-009 — Presence QC from chatters (live only)
 

@@ -12,13 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
-## 2026-12-16 — Gemini — SQP-026 (PR #113) review fixes & sync onto develop (08ffbca)
+## 2026-12-16 — Gemini — SQP-026 (PR #113) review fixes & sync onto develop (a65acd9)
 
-- Addressed all 3 findings from [ChatGPT's review on PR #113](https://github.com/0zzyt0/QUANTUM-RACE/pull/113#pullrequestreview-6354940510) (`3d11bc5`) and synced `feature/gemini/SQP-025-overlay-rules-tracks-parity` onto `develop` (`08ffbca`, after `#111`, `#110`, and `#109` merged):
+- Addressed all 3 findings from [ChatGPT's review on PR #113](https://github.com/0zzyt0/QUANTUM-RACE/pull/113#pullrequestreview-6354940510) (`3d11bc5`), cleared by [Muse's re-check](https://github.com/0zzyt0/QUANTUM-RACE/pull/113#pullrequestreview-6367045140) with 3/3 CI green at `6bd2b7a`, and synced `feature/gemini/SQP-025-overlay-rules-tracks-parity` onto `develop` (`a65acd9`, after `#112` `SQP-025` merged):
   1. Restricted `La Caja` Race podium fallback strictly to 1st place in `sanitizeRacePayload` and `formatRacePodiumPrize` (`['LA CAJA', null, null]` for single-kind `caja` payloads).
   2. Restricted DataHack `!letra` availability badge (`READY`/`LISTO`, lock/cooldown) strictly to `phase === 'running'` while wildcards remain (returns `null` across all 5 non-running phases and exhausted uses).
   3. Aligned `createCoinDemoSnapshot` vote counts with the declared winning side for both seed parities (matching the owner's confirmed v1 majority-vote rule).
-- Local gates PASS: `prettier --check`, `eslint` (0 warnings), `tsc --noEmit` (4 projects), Vitest SUIT suites, and `vite build` (`suit-overlay` → `suit-desktop`, 0 warnings). Ready for Muse re-check.
+- Local gates PASS: `prettier --check`, `eslint` (0 warnings), `tsc --noEmit` (4 projects), Vitest SUIT suites (14/14 files · 82/82 tests), and `vite build` (`suit-overlay` → `suit-desktop`, 0 warnings). Ready to merge on owner approval.
 
 ## 2026-12-15 — Gemini — SQP-026 OBS overlay ADR-0023 §9–§10 rules parity & 5 Quantum Race visual tracks
 
@@ -27,6 +27,16 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
   - `apps/suit-overlay/src/views/` & `pixi/QuantumRaceStage.tsx`: extracted pure bilingual presentation builders (`viewHelpers.ts`) and upgraded `CoinOverlay`, `MiningOverlay` (`!1 … !6`), `DataHackOverlay`, `RaceOverlay`, `QuantumRaceStage` (5 PixiJS track palettes), `GiveawayOverlay` (Public free weight-1 non-refunded cancel + loopback-allowlisted `sponsorLogoUrl`), and `styles.css`.
 - Local gates PASS: `prettier --check`, `eslint` (0 errors/warnings), `tsc --noEmit` (root + `suit-renderers` + `suit-overlay` + `suit-desktop`), Vitest SUIT suites (`13/13` files · `78/78` tests), and `vite build` (`suit-overlay` → `suit-desktop`). Left `apps/suit-desktop/`, `crates/`, `Cargo.*`, `docs/adr/`, `main`, and v1.0.1 untouched.
 - Recorded [handoff](docs/handoff/2026-12-15-gemini-SQP-026-overlay-rules-tracks-parity.md) and moved SQP-026 to `REVIEW_REQUIRED`.
+
+## 2026-12-15 — Claude — SQP-025 ADR-0023 §9 rules and `suit-games` Coin engine ready for review
+
+- Recorded the owner's Coin, Race, Mining and DataHack rules in ADR-0023 §9. Coin is a v1-style majority vote, not a CSPRNG draw; owner confirmation was requested in #81.
+- Added `crates/suit-games` with the Cara o Cruz engine:
+  - followers outside quarantine vote once;
+  - every majority voter gets the full QC/Tickets reward at close, and a tie pays nobody;
+  - paused earning cancels the round, and a failed payout rolls back and cancels;
+  - transient DB errors retry.
+- Verified locally: `cargo test -p suit-games` 11/11, Clippy and fmt clean, 10/10 hand mutants caught. [Handoff](docs/handoff/2026-12-15-claude-SQP-025-suit-games-coin.md). Desktop wiring and the other engines are follow-ups. Reviewer requested: ChatGPT.
 
 ## 2026-12-15 — Claude — SQP-009 review follow-up (#111)
 
