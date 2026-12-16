@@ -1,6 +1,7 @@
 import { useSuitOverlay } from '../connection';
 import type { SuitOverlayParams } from '../params';
-import { isSafeMediaUrl, sanitizeGiveawayPayload, type GiveawayPayload } from '../protocol';
+import type { GiveawayPayload } from '../protocol';
+import { buildGiveawayPresentation } from './viewHelpers';
 
 const DEMO_GIVEAWAY: GiveawayPayload = {
   name: 'Sorteo Mensual SUIT',
@@ -12,75 +13,60 @@ const DEMO_GIVEAWAY: GiveawayPayload = {
   winnerDisplayName: null,
 };
 
-const COPY = {
-  es: {
-    eyebrow: 'SORTEO MENSUAL · SUIT',
-    participants: 'Participantes',
-    entries: 'Participaciones',
-    winner: 'GANADOR CONFIRMADO',
-    states: {
-      scheduled: 'PROGRAMADO',
-      open: 'INSCRIPCIONES ABIERTAS',
-      closed: 'INSCRIPCIONES CERRADAS',
-      drawn: 'RESULTADO REGISTRADO',
-      cancelled: 'CANCELADO · REEMBOLSADO',
-      no_winner: 'SIN GANADOR',
-    },
-  },
-  en: {
-    eyebrow: 'MONTHLY GIVEAWAY · SUIT',
-    participants: 'Participants',
-    entries: 'Total weight',
-    winner: 'CONFIRMED WINNER',
-    states: {
-      scheduled: 'SCHEDULED',
-      open: 'ENTRIES OPEN',
-      closed: 'ENTRIES CLOSED',
-      drawn: 'RESULT LOGGED',
-      cancelled: 'CANCELLED · REFUNDED',
-      no_winner: 'NO WINNER',
-    },
-  },
-} as const;
+export interface GiveawayOverlayProps {
+  params: SuitOverlayParams;
+  /** Optional static snapshot injection for deterministic tests. */
+  testSnapshot?: GiveawayPayload;
+}
 
 /** Secrecy-safe giveaway overlay: never renders a winner unless `state === 'drawn'`. */
-export function GiveawayOverlay({ params }: { params: SuitOverlayParams }) {
-  const copy = COPY[params.lang];
+export function GiveawayOverlay({ params, testSnapshot }: GiveawayOverlayProps) {
   const { snapshot } = useSuitOverlay<GiveawayPayload>('giveaway', params.token, {
     demoFallback: params.demo ? DEMO_GIVEAWAY : undefined,
-    enabled: !params.demo,
+    enabled: !params.demo && !testSnapshot,
   });
 
-  if (!snapshot) return null;
+  const raw = testSnapshot ?? snapshot;
+  if (!raw) return null;
 
-  const safe = sanitizeGiveawayPayload(snapshot);
+  const view = buildGiveawayPresentation(raw, params.lang);
+  const { safe } = view;
 
   return (
-    <section className="ov-card ov-giveaway" aria-label={safe.name}>
+    <section
+      className={`ov-card ov-giveaway${safe.isPublic ? ' is-public' : ''}`}
+      aria-label={safe.name}
+    >
       <header className="ov-card-head">
-        <span className="ov-title">{copy.eyebrow}</span>
-        <span className={`ov-state-pill is-${safe.state}`}>{copy.states[safe.state]}</span>
+        <span className="ov-title">{view.eyebrow}</span>
+        <div className="ov-race-meta">
+          {view.safeSponsorLogoUrl && (
+            <img src={view.safeSponsorLogoUrl} alt="" className="ov-giveaway-sponsor" />
+          )}
+          <span className={`ov-state-pill is-${safe.state}`}>{view.stateLabel}</span>
+        </div>
       </header>
       <div className="ov-giveaway-body">
-        {isSafeMediaUrl(safe.prizeImageUrl) && (
-          <img src={safe.prizeImageUrl} alt="" className="ov-giveaway-img" />
+        {view.safePrizeImageUrl && (
+          <img src={view.safePrizeImageUrl} alt="" className="ov-giveaway-img" />
         )}
         <div>
           <h2 className="ov-giveaway-name">{safe.name}</h2>
           <p className="ov-giveaway-prize">{safe.prizeLabel}</p>
           <div className="ov-giveaway-stats ov-num">
             <span>
-              {copy.participants}: <strong>{safe.participantCount}</strong>
+              {view.participantsLabel}: <strong>{safe.participantCount}</strong>
             </span>
             <span>
-              {copy.entries}: <strong>{safe.totalWeight}</strong>
+              {view.entriesLabel}: <strong>{safe.totalWeight}</strong>
             </span>
+            {view.freeWeightBadge && <span className="ov-meta-chip">{view.freeWeightBadge}</span>}
           </div>
         </div>
       </div>
       {safe.state === 'drawn' && safe.winnerDisplayName && (
         <div className="ov-winner-banner">
-          <span className="ov-title">{copy.winner}</span>
+          <span className="ov-title">{view.winnerHeading}</span>
           <strong>{safe.winnerDisplayName}</strong>
         </div>
       )}

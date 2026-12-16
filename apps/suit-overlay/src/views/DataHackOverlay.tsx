@@ -11,6 +11,7 @@ import {
 import { useSuitOverlay } from '../connection';
 import type { SuitOverlayParams } from '../params';
 import { PixelSceneView } from '../pixi/PixelSceneView';
+import { buildDataHackPresentation } from './viewHelpers';
 
 const PHASE_LABELS: Record<'es' | 'en', Record<MinigamePhase, string>> = {
   es: {
@@ -34,9 +35,12 @@ const PHASE_LABELS: Record<'es' | 'en', Record<MinigamePhase, string>> = {
 const EMPTY_DATAHACK: SanitizedDataHackPayload = {
   phase: 'idle',
   participantCount: 0,
+  followerOnly: true,
   maskedPattern: '',
   wildcardsUsed: 0,
   wildcardsTotal: 3,
+  wildcardLockRemainingMs: null,
+  wildcardCooldownRemainingMs: null,
   revealedLetters: [],
   recentAttempts: [],
   revealedWord: null,
@@ -83,6 +87,7 @@ export function DataHackOverlay({ params, reducedMotion, testSnapshot }: DataHac
   const displayPattern = active.revealedWord ?? active.maskedPattern;
   const cells = useMemo(() => parseMaskedSlots(displayPattern), [displayPattern]);
   const lang = params.lang;
+  const view = buildDataHackPresentation(active, lang);
   const wildcardSlots = Array.from({ length: active.wildcardsTotal }, (_, i) => i);
 
   return (
@@ -111,6 +116,8 @@ export function DataHackOverlay({ params, reducedMotion, testSnapshot }: DataHac
             <span>
               {active.participantCount} {lang === 'en' ? 'HACKERS' : 'HACKERS'}
             </span>
+            {view.entryCostBadge && <span className="ov-meta-chip">{view.entryCostBadge}</span>}
+            {view.followerBadge && <span className="ov-meta-chip">{view.followerBadge}</span>}
             {active.prizeLabel && <strong className="ov-race-prize">{active.prizeLabel}</strong>}
           </div>
         </header>
@@ -122,6 +129,11 @@ export function DataHackOverlay({ params, reducedMotion, testSnapshot }: DataHac
             </span>
             <div className="ov-hack-wildcards ov-num">
               <span className="ov-subtle">!letra</span>
+              {view.wildcardStatus && (
+                <span className={`ov-meta-chip is-${view.wildcardStatus.tone}`}>
+                  {view.wildcardStatus.label}
+                </span>
+              )}
               {wildcardSlots.map((idx) => {
                 const letter = active.revealedLetters[idx];
                 const used = idx < active.wildcardsUsed;

@@ -11,12 +11,13 @@ import {
 import { useSuitOverlay } from '../connection';
 import type { SuitOverlayParams } from '../params';
 import { PixelSceneView } from '../pixi/PixelSceneView';
+import { buildMiningPresentation } from './viewHelpers';
 
 const PHASE_LABELS: Record<'es' | 'en', Record<MinigamePhase, string>> = {
   es: {
     idle: 'EN ESPERA',
     lobby: 'LOBBY ABIERTO · !unirse',
-    running: 'ELIGE ASTEROIDE · !picar 1..6',
+    running: 'ELIGE ASTEROIDE · !1 … !6',
     safety_delay: 'DISPARANDO LÁSERES DE EXTRACCIÓN…',
     reveal: 'RESULTADO DE EXTRACCIÓN',
     finished: 'EXPEDICIÓN FINALIZADA',
@@ -24,7 +25,7 @@ const PHASE_LABELS: Record<'es' | 'en', Record<MinigamePhase, string>> = {
   en: {
     idle: 'STANDBY',
     lobby: 'LOBBY OPEN · !unirse',
-    running: 'PICK ASTEROID · !picar 1..6',
+    running: 'PICK ASTEROID · !1 … !6',
     safety_delay: 'FIRING EXTRACTION LASERS…',
     reveal: 'EXTRACTION RESULT',
     finished: 'EXPEDITION COMPLETE',
@@ -92,6 +93,7 @@ export function MiningOverlay({ params, reducedMotion, testSnapshot }: MiningOve
   }, [testSnapshot, params.demo, demoPayload, snapshot]);
 
   const lang = params.lang;
+  const view = buildMiningPresentation(active, lang);
   const firing = active.phase === 'safety_delay';
 
   return (
@@ -124,6 +126,9 @@ export function MiningOverlay({ params, reducedMotion, testSnapshot }: MiningOve
               {active.participantCount} {lang === 'en' ? 'MINERS' : 'MINEROS'}
             </span>
             {active.prizeLabel && <strong className="ov-race-prize">{active.prizeLabel}</strong>}
+            {view.penaltyBadge && (
+              <span className="ov-meta-chip is-danger">{view.penaltyBadge}</span>
+            )}
           </div>
         </header>
 
@@ -200,21 +205,29 @@ export function MiningOverlay({ params, reducedMotion, testSnapshot }: MiningOve
         </div>
 
         <footer className="ov-stage-foot">
-          {active.roundWinners.length > 0 ? (
+          {view.winners.length > 0 ? (
             <div className="ov-coin-winners">
-              {active.roundWinners.map((w) => (
-                <span key={w.displayName} className="ov-winner-chip ov-num">
-                  {w.displayName} <strong>+{w.rewardQc} QC</strong>
+              {view.winners.map((w) => (
+                <span
+                  key={w.key}
+                  className={`ov-winner-chip ov-num${w.isConsolation ? ' is-consolation' : ''}`}
+                >
+                  {w.displayName} <strong>+{w.rewardText}</strong>
+                  {w.suffix}
                 </span>
               ))}
             </div>
           ) : (
-            <span className="ov-subtle">
-              {lang === 'en'
-                ? 'Type !picar 1..6 in Twitch chat to lock your extraction beam.'
-                : 'Escribe !picar 1..6 en el chat de Twitch para fijar tu láser de extracción.'}
-            </span>
+            <span className="ov-subtle">{view.commandHint}</span>
           )}
+          <div className="ov-race-meta ov-num">
+            {view.consolationText && <span className="ov-subtle">{view.consolationText}</span>}
+            {active.survivorCount !== undefined && (
+              <span className="ov-meta-chip">
+                {lang === 'en' ? 'Alive' : 'Vivos'}: {active.survivorCount}
+              </span>
+            )}
+          </div>
         </footer>
       </div>
     </section>

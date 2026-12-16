@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  computeCoinPotSplit,
   createCoinDemoSnapshot,
   formatTimerSeconds,
   sanitizeCoinPayload,
@@ -11,11 +10,12 @@ import {
 import { useSuitOverlay } from '../connection';
 import type { SuitOverlayParams } from '../params';
 import { PixelSceneView } from '../pixi/PixelSceneView';
+import { buildCoinPresentation } from './viewHelpers';
 
 const PHASE_LABELS: Record<'es' | 'en', Record<MinigamePhase, string>> = {
   es: {
     idle: 'EN ESPERA',
-    lobby: 'APUESTAS ABIERTAS · !cara / !cruz',
+    lobby: 'ELIGE BANDO · !cara / !cruz',
     running: 'LANZANDO MONEDA…',
     safety_delay: 'VENTANA DE SEGURIDAD',
     reveal: 'RESULTADO OFICIAL',
@@ -23,7 +23,7 @@ const PHASE_LABELS: Record<'es' | 'en', Record<MinigamePhase, string>> = {
   },
   en: {
     idle: 'STANDBY',
-    lobby: 'BETS OPEN · !cara / !cruz',
+    lobby: 'PICK SIDE · !cara / !cruz',
     running: 'FLIPPING COIN…',
     safety_delay: 'SAFETY DELAY',
     reveal: 'OFFICIAL RESULT',
@@ -38,6 +38,9 @@ const EMPTY_COIN: SanitizedCoinPayload = {
   vanduulCount: 0,
   ueePoolQc: 0,
   vanduulPoolQc: 0,
+  rewardKind: 'qc',
+  rewardAmount: 0,
+  outcome: null,
   winningSide: null,
   winners: [],
 };
@@ -79,8 +82,9 @@ export function CoinOverlay({ params, reducedMotion, testSnapshot }: CoinOverlay
     return EMPTY_COIN;
   }, [testSnapshot, params.demo, demoPayload, snapshot]);
 
-  const split = computeCoinPotSplit(active.ueePoolQc, active.vanduulPoolQc);
   const lang = params.lang;
+  const view = buildCoinPresentation(active, lang);
+  const { split, isTie, rewardBadge, medallionLabel, winners } = view;
   const spinning = active.phase === 'running' && !reducedMotion;
   const side = active.winningSide;
 
@@ -110,13 +114,13 @@ export function CoinOverlay({ params, reducedMotion, testSnapshot }: CoinOverlay
             {active.remainingMs ? (
               <span className="ov-stage-count">{formatTimerSeconds(active.remainingMs)}</span>
             ) : null}
-            <strong className="ov-race-prize">{active.potQc.toLocaleString(lang)} QC</strong>
+            <strong className="ov-race-prize">{rewardBadge}</strong>
           </div>
         </header>
 
         <div className="ov-coin-arena">
           <div
-            className={`ov-coin-medallion${spinning ? ' is-spinning' : ''}${side ? ` is-side-${side}` : ''}`}
+            className={`ov-coin-medallion${spinning ? ' is-spinning' : ''}${side ? ` is-side-${side}` : ''}${isTie ? ' is-tie' : ''}`}
             role="status"
             aria-live="polite"
           >
@@ -126,7 +130,7 @@ export function CoinOverlay({ params, reducedMotion, testSnapshot }: CoinOverlay
                 cy="60"
                 r="54"
                 fill="#0a1628"
-                stroke={side === 'vanduul' ? '#ff3b5c' : '#00e0ff'}
+                stroke={isTie ? '#ffb020' : side === 'vanduul' ? '#ff3b5c' : '#00e0ff'}
                 strokeWidth="4"
               />
               <circle
@@ -150,28 +154,14 @@ export function CoinOverlay({ params, reducedMotion, testSnapshot }: CoinOverlay
                 />
               )}
             </svg>
-            <span className="ov-title ov-coin-label">
-              {side === 'uee'
-                ? lang === 'en'
-                  ? 'UEE · HEADS'
-                  : 'UEE · CARA'
-                : side === 'vanduul'
-                  ? lang === 'en'
-                    ? 'VANDUUL · TAILS'
-                    : 'VANDUUL · CRUZ'
-                  : active.phase === 'safety_delay'
-                    ? lang === 'en'
-                      ? 'VERIFYING'
-                      : 'VERIFICANDO'
-                    : 'UEE / VANDUUL'}
-            </span>
+            <span className="ov-title ov-coin-label">{medallionLabel}</span>
           </div>
 
-          {active.winners.length > 0 && (
+          {winners.length > 0 && (
             <div className="ov-coin-winners">
-              {active.winners.map((w) => (
+              {winners.map((w) => (
                 <span key={w.displayName} className="ov-winner-chip ov-num">
-                  {w.displayName} <strong>+{w.payoutQc} QC</strong>
+                  {w.displayName} <strong>+{w.payoutText}</strong>
                 </span>
               ))}
             </div>
@@ -180,9 +170,9 @@ export function CoinOverlay({ params, reducedMotion, testSnapshot }: CoinOverlay
 
         <footer className="ov-stage-foot ov-coin-foot">
           <div className={`ov-coin-side is-uee${side === 'uee' ? ' is-winner' : ''}`}>
-            <span className="ov-title">{lang === 'en' ? 'UEE (!cara)' : 'UEE (!cara)'}</span>
+            <span className="ov-title">UEE (!cara)</span>
             <span className="ov-num">
-              {active.ueeCount} · {active.ueePoolQc.toLocaleString(lang)} QC ({split.ueePct}%)
+              {active.ueeCount} {lang === 'en' ? 'players' : 'jugadores'} ({split.ueePct}%)
             </span>
           </div>
           <div className="ov-coin-split-bar" aria-hidden>
@@ -190,12 +180,9 @@ export function CoinOverlay({ params, reducedMotion, testSnapshot }: CoinOverlay
             <span className="ov-coin-split-vanduul" style={{ width: `${split.vanduulPct}%` }} />
           </div>
           <div className={`ov-coin-side is-vanduul${side === 'vanduul' ? ' is-winner' : ''}`}>
-            <span className="ov-title">
-              {lang === 'en' ? 'VANDUUL (!cruz)' : 'VANDUUL (!cruz)'}
-            </span>
+            <span className="ov-title">VANDUUL (!cruz)</span>
             <span className="ov-num">
-              {active.vanduulCount} · {active.vanduulPoolQc.toLocaleString(lang)} QC (
-              {split.vanduulPct}%)
+              {active.vanduulCount} {lang === 'en' ? 'players' : 'jugadores'} ({split.vanduulPct}%)
             </span>
           </div>
         </footer>

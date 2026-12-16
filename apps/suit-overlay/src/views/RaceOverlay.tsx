@@ -4,6 +4,7 @@ import {
   createRaceDemoSnapshot,
   getSuitShip,
   rankRacePilots,
+  resolveRaceTrackTheme,
   sanitizeRacePayload,
   type RaceOverlayPayload,
   type RacePhase,
@@ -12,6 +13,7 @@ import {
 import { useSuitOverlay } from '../connection';
 import type { SuitOverlayParams } from '../params';
 import { QuantumRaceStage } from '../pixi/QuantumRaceStage';
+import { formatRacePodiumPrize, formatRaceTrackBadge } from './viewHelpers';
 
 const PHASE_LABELS: Record<'es' | 'en', Record<RacePhase, string>> = {
   es: {
@@ -41,6 +43,8 @@ export interface RaceOverlayProps {
 
 const EMPTY_RACE: SanitizedRacePayload = {
   phase: 'idle',
+  trackId: 'stanton',
+  trackSize: 'medium',
   trackLength: 1000,
   elapsedMs: 0,
   pilots: [],
@@ -85,10 +89,12 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
   const leaderProgressPct = Math.round((ranked[0]?.progress ?? 0) * 100);
   const topFive = ranked.slice(0, 5);
   const lang = params.lang;
+  const trackTheme = resolveRaceTrackTheme(active.trackId);
 
   return (
     <section
       className={`ov-stage ov-race${params.layout === 'portrait' ? ' is-portrait' : ''}`}
+      data-track={trackTheme.id}
       aria-label="Quantum Race 2.5D"
     >
       <QuantumRaceStage
@@ -104,6 +110,12 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
         <header className="ov-stage-bar">
           <div className="ov-race-brand">
             <span className="ov-title">QUANTUM RACE 2.5D</span>
+            <span
+              className="ov-meta-chip ov-num"
+              style={{ borderColor: trackTheme.accentCss, color: trackTheme.accentCss }}
+            >
+              {formatRaceTrackBadge(active, lang)}
+            </span>
             {params.demo && <span className="ov-chip-demo">DEMO</span>}
           </div>
           <span className="ov-stage-phase ov-num">{PHASE_LABELS[lang][active.phase]}</span>
@@ -174,6 +186,7 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
               <div className="ov-race-podium-grid">
                 {active.podium.map((entry) => {
                   const ship = getSuitShip(entry.shipId);
+                  const prizeText = formatRacePodiumPrize(entry, active.prizeKind, lang);
                   return (
                     <div key={entry.pilotId} className={`ov-podium-slot is-rank-${entry.rank}`}>
                       <span className="ov-num ov-podium-rank">#{entry.rank}</span>
@@ -186,9 +199,7 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
                       </div>
                       <p className="ov-podium-pilot">{entry.displayName}</p>
                       <p className="ov-subtle">{ship.name[lang]}</p>
-                      {entry.prizeQc !== undefined && (
-                        <strong className="ov-num ov-podium-prize">+{entry.prizeQc} QC</strong>
-                      )}
+                      {prizeText && <strong className="ov-num ov-podium-prize">{prizeText}</strong>}
                     </div>
                   );
                 })}
