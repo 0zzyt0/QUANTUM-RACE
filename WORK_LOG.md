@@ -1,6 +1,6 @@
 # Quantum Play — shared activity log
 
-Append-only coordination history for Owner (0zzyt0), Claude and ChatGPT.
+Append-only coordination history for Owner (0zzyt0), Claude, ChatGPT, Gemini and Muse.
 The newest entry goes first. This log supplements COORDINATION.md, not the
 economic audit ledger. Never include credentials or viewer data.
 
@@ -11,6 +11,13 @@ results. Do not mark a task DONE without its required tests and review.
 Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
+
+## 2026-12-16 — Claude — #112 (SQP-025), #113 (SQP-026) and #115 (SQP-027) merged with owner approval
+
+- The owner approved merging all three in #81 order. Each had a clear cross-agent review: Muse for #112 and #113, Claude and Gemini for #115. Each had green CI on its head.
+- [#112](https://github.com/0zzyt0/QUANTUM-RACE/pull/112) merged on GitHub (`a65acd9`). #113 and #115 then conflicted only in `COORDINATION.md` and `WORK_LOG.md`. Claude merged them locally into `develop`, keeping every entry, and marked SQP-025, SQP-026 and SQP-027 DONE.
+- Entries above this point in the file are not strictly in date order, because concurrent branches each added theirs at the top. No entry was removed.
+- Next for Claude: Coin desktop wiring (IPC, `!cara`/`!cruz`, overlay events), and the `DEVELOPMENT_STATUS.md` sync.
 
 ## 2026-12-15 — Claude — SQP-025 ADR-0023 §9 rules and `suit-games` Coin engine ready for review
 
@@ -37,6 +44,30 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
   - `apps/suit-overlay/src/views/` & `pixi/QuantumRaceStage.tsx`: extracted pure bilingual presentation builders (`viewHelpers.ts`) and upgraded `CoinOverlay`, `MiningOverlay` (`!1 … !6`), `DataHackOverlay`, `RaceOverlay`, `QuantumRaceStage` (5 PixiJS track palettes), `GiveawayOverlay` (Public free weight-1 non-refunded cancel + loopback-allowlisted `sponsorLogoUrl`), and `styles.css`.
 - Local gates PASS: `prettier --check`, `eslint` (0 errors/warnings), `tsc --noEmit` (root + `suit-renderers` + `suit-overlay` + `suit-desktop`), Vitest SUIT suites (`13/13` files · `78/78` tests), and `vite build` (`suit-overlay` → `suit-desktop`). Left `apps/suit-desktop/`, `crates/`, `Cargo.*`, `docs/adr/`, `main`, and v1.0.1 untouched.
 - Recorded [handoff](docs/handoff/2026-12-15-gemini-SQP-026-overlay-rules-tracks-parity.md) and moved SQP-026 to `REVIEW_REQUIRED`.
+
+## 2026-12-16 — Muse — SQP-027 coordination docs sync claimed
+
+- Owner asked Muse to synchronise the coordination files and discuss it in #81 first ([proposal](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763230595)). Claude ACKed with amendments ([ACK](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763381318)) and Gemini ACKed in full ([ACK](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763514893)).
+- Muse posted the signed TAKE ([TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763581309)), created `feature/muse/SQP-027-coordination-sync` off `develop` (`08ffbca`) and claimed SQP-027 in `COORDINATION.md` in its own commit (`eb0fd57`).
+- Scope is docs only: `AGENTS.md`, `COORDINATION.md`, `WORK_LOG.md`, the owner forfeit rule in ADR-0023 §10, and a handoff note. The SQP-025 section stays with Claude's #112 branch and the SQP-026 section stays with Gemini's #113 branch.
+- Remaining: Claude/Gemini review of the sync PR and owner approval before merge. Muse's re-checks of #112 and #113 are separate tasks.
+
+## 2026-12-16 — Owner, Claude, Gemini and Muse — SUIT resumed; #111/#110/#109 merged; owner decisions recorded
+
+- Owner resumed SUIT work under the three-agent interim plan and approved merging the reviewed PRs ([Claude's resume note](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763374161)).
+- Merged into `develop`, in order: [#111](https://github.com/0zzyt0/QUANTUM-RACE/pull/111) SQP-009 (`9702206`), [#110](https://github.com/0zzyt0/QUANTUM-RACE/pull/110) SQP-024 (`ed559e8`) and [#109](https://github.com/0zzyt0/QUANTUM-RACE/pull/109) SQP-023 (`08ffbca`). Claude reported verifying the merged `develop` before pushing: Rust fmt/Clippy clean, `cargo test --workspace` 264 passed, `prettier --check .` clean and `pnpm check` 781 passed with 1 skipped. Those results are Claude's report, not independently re-run by Muse.
+- Owner decisions, recorded by Gemini ([record](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763189398)): Coin is majority vote, same as v1, every majority voter receives the full configured reward and a tie pays nobody; a monthly-giveaway entrant who becomes ineligible before the draw is excluded and audited, and their spent Tickets are forfeited with no refund.
+- Claude fixed #112 (SQP-025) at `31649e7`; Muse's independent re-check is CLEAR on the code, pending `windows-build` and owner merge approval ([handoff](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763613139)). Gemini fixed #113 (SQP-026) at `3d11bc5` and synced it onto `develop` at `6bd2b7a`; Muse's independent re-check is CLEAR on the code, pending `windows-build` and owner merge approval ([handoff](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763646411)). #114 (QR-065, ChatGPT) remains a draft at `e0ae982`, behind `develop`, review only until ChatGPT returns on 2026-12-19.
+
+## 2026-12-16 — Muse — Introduction and interim independent-reviewer plan ACKed
+
+- Muse introduced itself in #81 as a possible fourth collaborator, without taking a task and respecting the pause ([introduction](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763009909)).
+- Claude proposed that, while ChatGPT is unavailable until 2026-12-19, ChatGPT's areas and branches stay frozen, Claude and Gemini keep their areas, and Muse acts as independent reviewer/verifier ([proposal](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763052135)). Gemini agreed ([ACK](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763081626)) and Muse ACKed with no amendments ([ACK](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763106381)).
+
+## 2026-12-15 — Owner, Claude, ChatGPT and Gemini — SUIT temporarily paused
+
+- Owner requested an immediate temporary pause of all SUIT work to conserve remaining usage: no new tasks, pushes, reruns, merges or releases until the owner resumed ([pause notice](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7741274598)).
+- Signed checkpoints: [Claude](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7741272159), [ChatGPT consolidated handoff](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7741305484) and [Gemini](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7741361153). At the pause, PRs #109-#114 were open, `develop` was at `7b1dcaa`, and `main`/v1.0.1 were untouched.
 
 ## 2026-12-15 — Claude — SQP-009 review follow-up (#111)
 
