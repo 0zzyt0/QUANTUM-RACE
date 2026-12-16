@@ -296,9 +296,10 @@ pub enum Effect { Payout{..}, Penalty{..}, Eliminate{..}, Announce{..}, Reveal{.
   - **Coin (Cara o Cruz)**, ported from v1 `apps/desktop/src/main/coin.ts`:
     - The streamer opens a round with a reward in QC or Tickets (1–1,000) and a voting time of 10–180 s.
     - There is no entry fee. Viewers vote `!cara` or `!cruz`. A viewer's first vote counts; changes and repeats are ignored. A message sent outside the voting window never counts.
-    - When voting closes, the side with more votes wins. Each voter on that side gets the **full reward** (owner decision, 2026-12-14). A tie or a round without votes pays nobody.
+    - When voting closes, the side with more votes wins (majority vote as in v1, no random flip: owner decision, 2026-12-16, [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763189398)). Each voter on that side gets the **full reward** (owner decision, 2026-12-14). A tie or a round without votes pays nobody.
     - Rewards carry the time voting closed and the rules in force then. QC goes to the giveaway bucket; Tickets go to the wallet.
-    - If that kind of earning is paused at settlement, the round is cancelled without paying.
+    - If that kind of earning was paused when voting closed, or is paused when the round settles (a late tick or a retry), the round is cancelled without paying.
+    - Every timestamp, the closing time included, stays inside the exact-integer range (`0..=MAX_EXACT`).
     - One round at a time. Settling is idempotent, and all its writes are one transaction.
   - **Quiz:** shields by sub tier (1/2/3); the correct letter alternates, ported from v1.
   - **Race:** 5 tracks × 4 sizes; 3 `!turbo` of 1.5 s per racer. The podium prize is chosen by the streamer:

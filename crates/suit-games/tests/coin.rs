@@ -416,3 +416,130 @@ async fn a_transient_database_error_keeps_the_round_for_a_retry() {
     assert_eq!((done.state, done.awarded), (CoinState::Settled, 1));
     assert_eq!(qc(&mut c, v[0]).await, 100);
 }
+
+/// Records a streamer change of the earning switches at `at`, as the host does.
+async fn set_controls(c: &mut SqliteConnection, qp: bool, tickets: bool, at: i64) {
+    let value = serde_json::json!({ "qp": qp, "tickets": tickets });
+    let before: serde_json::Value = sqlx::query_scalar::<_, String>(
+        "SELECT value_json FROM application_settings WHERE key = 'earning_controls'",
+    )
+    .fetch_optional(&mut *c)
+    .await
+    .unwrap()
+    .map_or(serde_json::json!({ "qp": true, "tickets": true }), |v| {
+        serde_json::from_str(&v).unwrap()
+    });
+    sqlx::query(
+        "INSERT INTO application_settings (key, value_json, updated_at) \
+         VALUES ('earning_controls', ?, ?) \
+         ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at",
+    )
+    .bind(value.to_string())
+    .bind(at)
+    .execute(&mut *c)
+    .await
+    .unwrap();
+    for key in ["qp", "tickets"] {
+        if before[key] == value[key] {
+            continue;
+        }
+        suit_economy::audit::write_audit(
+            c,
+            &suit_economy::audit::AuditEntry {
+                action: "earning.control_changed",
+                actor: "owner",
+                target_type: Some("earning"),
+                target_id: Some(key),
+                payload: serde_json::json!({ "before": before, "after": value }),
+                at,
+            },
+        )
+        .await
+        .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn a_pause_after_voting_closes_still_cancels_a_late_settlement() {
+    for kind in [RewardKind::Qc, RewardKind::Tickets] {
+        let (_d, pool) = pool(DataEnvironment::Demo).await;
+        let mut c = pool.acquire().await.unwrap();
+        let v = viewers(&mut c, 1).await;
+        open_coin(&mut c, kind, 100, 10, T0).await.unwrap();
+        vote_coin(&mut c, v[0], Heads, T0 + 1).await.unwrap();
+        // Voting closed at T0+10s with earning on; the streamer pauses that
+        // earning at T0+11s, before the (late) tick at T0+12s.
+        let (qp, tk) = match kind {
+            RewardKind::Qc => (false, true),
+            RewardKind::Tickets => (true, false),
+        };
+        set_controls(&mut c, qp, tk, T0 + 11_000).await;
+        let done = tick_coin(&mut c, T0 + 12_000).await.unwrap().unwrap();
+        assert_eq!(
+            (done.state, done.end_reason, done.awarded),
+            (CoinState::Cancelled, Some(CoinEnd::Paused), 0),
+            "{kind:?}"
+        );
+        assert_eq!(qc(&mut c, v[0]).await + tickets(&mut c, v[0]).await, 0);
+    }
+}
+
+#[tokio::test]
+async fn resuming_before_settlement_does_not_revive_a_paused_close() {
+    let (_d, pool) = pool(DataEnvironment::Demo).await;
+    let mut c = pool.acquire().await.unwrap();
+    let v = viewers(&mut c, 1).await;
+    open_coin(&mut c, RewardKind::Qc, 100, 10, T0)
+        .await
+        .unwrap();
+    vote_coin(&mut c, v[0], Heads, T0 + 1).await.unwrap();
+    set_controls(&mut c, false, true, T0 + 5_000).await;
+    set_controls(&mut c, true, true, T0 + 11_000).await;
+    let done = tick_coin(&mut c, T0 + 12_000).await.unwrap().unwrap();
+    assert_eq!(done.end_reason, Some(CoinEnd::Paused));
+    assert_eq!(qc(&mut c, v[0]).await, 0);
+}
+
+#[tokio::test]
+async fn every_timestamp_stays_exact() {
+    use suit_core::MAX_EXACT;
+    let (_d, pool) = pool(DataEnvironment::Demo).await;
+    let mut c = pool.acquire().await.unwrap();
+    for at in [-1, MAX_EXACT - 9_999, MAX_EXACT, i64::MAX] {
+        let e = open_coin(&mut c, RewardKind::Qc, 5, 10, at)
+            .await
+            .unwrap_err();
+        assert_eq!(e.code, ErrorCode::InvalidArgument, "{at}");
+    }
+    assert_eq!(coin_info(&mut c).await.unwrap(), None, "nothing stored");
+    let round = open_coin(&mut c, RewardKind::Qc, 5, 10, T0).await.unwrap();
+    for at in [-1, MAX_EXACT + 1, i64::MAX] {
+        assert_eq!(
+            tick_coin(&mut c, at).await.unwrap_err().code,
+            ErrorCode::InvalidArgument
+        );
+        assert_eq!(
+            settle_coin(&mut c, &round.id, at).await.unwrap_err().code,
+            ErrorCode::InvalidArgument
+        );
+        assert_eq!(
+            cancel_coin(&mut c, &round.id, at, CoinEnd::Owner)
+                .await
+                .unwrap_err()
+                .code,
+            ErrorCode::InvalidArgument
+        );
+    }
+    assert_eq!(
+        coin_info(&mut c).await.unwrap().unwrap().state,
+        CoinState::Open
+    );
+    // The latest valid opening closes exactly at the limit.
+    cancel_coin(&mut c, &round.id, T0 + 1, CoinEnd::Owner)
+        .await
+        .unwrap();
+    let last = open_coin(&mut c, RewardKind::Qc, 5, 10, MAX_EXACT - 10_000)
+        .await
+        .unwrap();
+    assert_eq!(last.closes_at, MAX_EXACT);
+}

@@ -10,7 +10,10 @@
 //!   round pays nobody. A winner who can no longer earn (quarantined, blocked,
 //!   not following) is skipped, as in v1.
 //! * Rewards carry the time voting closed and the rules in force then. If that
-//!   kind of earning was paused then, the round is cancelled without paying.
+//!   kind of earning was paused then, or is paused when the round settles,
+//!   the round is cancelled without paying.
+//! * Every timestamp, the closing time included, stays inside
+//!   `0..=MAX_EXACT`.
 //!
 //! The round lives in `application_settings` under [`KEY`]; every step is one
 //! transaction (a savepoint inside the caller's) with an audit entry.
@@ -20,9 +23,11 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::{Connection, SqliteConnection};
-use suit_core::{Error, ErrorCode, Millis, Result};
+use suit_core::{Error, ErrorCode, MAX_EXACT, Millis, Result};
 use suit_economy::audit::{AuditEntry, write_audit};
-use suit_economy::settings::{EarningKind, earning_enabled_at, wallet_enabled};
+use suit_economy::settings::{
+    EarningKind, earning_enabled_at, earning_enabled_now, wallet_enabled,
+};
 use suit_economy::{Applied, Op, Purpose, UserId, Verdict, credit_qc, credit_tickets, eligibility};
 
 /// Storage key of the current round.
@@ -229,7 +234,7 @@ pub async fn open_coin(
     if !(MIN_SECONDS..=MAX_SECONDS).contains(&seconds) {
         return Err(invalid("invalid voting duration"));
     }
-    if at < 0 {
+    if !(0..=MAX_EXACT - seconds * 1000).contains(&at) {
         return Err(invalid("invalid time"));
     }
     let mut tx = conn.begin().await.map_err(db_err)?;
@@ -328,12 +333,21 @@ pub async fn cancel_coin(
     Ok(view)
 }
 
+fn check_time(at: Millis) -> Result<()> {
+    if (0..=MAX_EXACT).contains(&at) {
+        Ok(())
+    } else {
+        Err(invalid("invalid time"))
+    }
+}
+
 async fn cancel_in(
     conn: &mut SqliteConnection,
     id: &str,
     at: Millis,
     reason: CoinEnd,
 ) -> Result<CoinView> {
+    check_time(at)?;
     let mut round = read(conn)
         .await?
         .filter(|r| r.id == id && r.state == CoinState::Open)
@@ -369,6 +383,7 @@ pub async fn settle_coin(conn: &mut SqliteConnection, id: &str, at: Millis) -> R
 }
 
 async fn settle_in(conn: &mut SqliteConnection, id: &str, at: Millis) -> Result<CoinView> {
+    check_time(at)?;
     let mut round = read(conn)
         .await?
         .filter(|r| r.id == id)
@@ -381,7 +396,11 @@ async fn settle_in(conn: &mut SqliteConnection, id: &str, at: Millis) -> Result<
     }
     // Credits carry the time voting closed and the rules in force then.
     let credit_at = round.closes_at;
-    if !earning_enabled_at(conn, round.kind.earning(), credit_at).await? {
+    // Paused when voting closed, or paused since (a late tick, a retry):
+    // nobody is paid.
+    if !earning_enabled_at(conn, round.kind.earning(), credit_at).await?
+        || !earning_enabled_now(conn, round.kind.earning()).await?
+    {
         return cancel_in(conn, id, at, CoinEnd::Paused).await;
     }
     let counts = round.view();
@@ -452,6 +471,7 @@ async fn settle_in(conn: &mut SqliteConnection, id: &str, at: Millis) -> Result<
 /// fails is rolled back whole and the round is cancelled as `PayoutFailed`,
 /// so a reward that was not paid is never shown or retried later.
 pub async fn tick_coin(conn: &mut SqliteConnection, at: Millis) -> Result<Option<CoinView>> {
+    check_time(at)?;
     let Some(round) = read(conn).await? else {
         return Ok(None);
     };

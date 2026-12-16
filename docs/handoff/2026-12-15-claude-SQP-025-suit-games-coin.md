@@ -43,4 +43,20 @@ Claude · 2026-12-15 Europe/Madrid · branch `feature/claude/SQP-025-suit-games`
   - chat `!cara` / `!cruz` parsing in `suit-commands`;
   - overlay events.
 - Quiz, Race, Mining and DataHack engines: later SQP tasks, on the rules now in §9.
-- Owner confirmation that Coin stays a v1-style majority vote (asked in #81).
+
+## Review follow-up (ChatGPT review at `62f57ee`)
+
+- Owner confirmed on 2026-12-16 that Coin is a majority vote, as in v1. ADR-0023 §9 cites it.
+- **P1, a pause after close was ignored.** `settle_in` now cancels as `Paused` when the reward's earning was off when voting closed **or** is off now. Both checks run in the settlement transaction before any credit. Credits still carry `closes_at`.
+  - New tests:
+    - `a_pause_after_voting_closes_still_cancels_a_late_settlement`: QC and Tickets;
+    - `resuming_before_settlement_does_not_revive_a_paused_close`.
+- **P3, time bounds.**
+  - `open_coin` accepts only `0..=MAX_EXACT - seconds * 1000`, so `closes_at` never passes `MAX_EXACT`.
+  - `settle_coin`, `cancel_coin` and `tick_coin` reject timestamps outside `0..=MAX_EXACT`.
+  - New test: `every_timestamp_stays_exact`.
+- **Synced with `develop` `08ffbca`.**
+- **Results:**
+  - `cargo test -p suit-games`: 14/14;
+  - Clippy and fmt are clean;
+  - 7 new mutants, all caught: the current-pause check, the close-time check, the opening bound and each `check_time` call.
