@@ -314,6 +314,7 @@ Proposed by Claude for ChatGPT to refine. **No giveaway SQL goes into 0026**: th
   - A ticket entry also writes a `ticket_wallet_transactions` debit (source `suit_giveaway_entry`) in the same transaction.
   - A cancellation writes one compensating credit per previously debited ticket entry (source `suit_giveaway_refund`, exactly once). Free public entries move nothing, on entry or on cancellation.
   - "No winner" leaves the debits in place, so the tickets are burned.
+  - **Monthly-giveaway eligibility (owner decision, 2026-12-16):** an entrant who becomes ineligible (quarantined, blacklisted, or unfollows) before the draw is excluded from the eligible snapshot and recorded in the audit log; their spent Tickets are **forfeited and not refunded**. This is distinct from cancellation, which refunds as above. Recorded in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763189398).
 - `suit_giveaway_results` (append-only): giveaway_id UNIQUE, winner_user_id, total_weight, roll, entries_sha256, rng `os`, algorithm `weighted-v1` (integer rejection sampling), created_at. Also written to `audit_logs`.
 - Legacy season tables and triggers are untouched and only read for history. `wallet_no_legacy_credit` never fires, because SUIT writes no `ticket_transactions`.
 

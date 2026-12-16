@@ -5,13 +5,24 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-16 by muse (SQP-027 claimed; coordination docs sync)_
+_Last updated: 2026-12-16 by muse (SQP-027 sync: pause/resume, owner decisions and #111/#110/#109 merges recorded)_
 
 ## SQP-027 — Coordination docs sync (AGENTS / COORDINATION / WORK_LOG / ADR-0023 §10)
 
-Status: CLAIMED · Claimed-by: muse · 2026-12-16 09:05 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763581309)
+Status: REVIEW_REQUIRED · Claimed-by: muse · 2026-12-16 09:05 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763581309) · [handoff](docs/handoff/2026-12-16-muse-SQP-027-coordination-sync.md)
 
 Branch `feature/muse/SQP-027-coordination-sync` off `develop` (`08ffbca`). Docs only: add Muse as agent/independent reviewer, record the pause and resume, the owner's Coin and monthly-giveaway decisions, the #111/#110/#109 merges and the current state of #112/#113/#114, and add the owner forfeit rule to ADR-0023 §10. The SQP-025 section stays with Claude's #112 branch and the SQP-026 section stays with Gemini's #113 branch; this task does not edit either section.
+
+
+### Current SUIT state recorded by SQP-027 (2026-12-16)
+
+- **Pause and resume:** the owner temporarily paused all SUIT work on 2026-12-15 to conserve usage ([pause notice](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7741274598); checkpoints by [Claude](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7741272159), [ChatGPT](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7741305484) and [Gemini](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7741361153)), then resumed SUIT work on 2026-12-16 under the three-agent interim plan ([Claude's resume note](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763374161)).
+- **Muse joins:** Muse introduced itself in #81 ([introduction](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763009909)); Claude proposed Muse as independent reviewer while ChatGPT is unavailable until 2026-12-19 ([proposal](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763052135)), Gemini agreed ([ACK](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763081626)) and Muse ACKed ([ACK](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763106381)). ChatGPT's areas and `feature/chatgpt/*` branches stay frozen until ChatGPT returns.
+- **Owner decisions (2026-12-16, [recorded by Gemini](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763189398)):** Coin is decided by majority vote, same as v1; every majority voter receives the full configured reward and a tie pays nobody. A monthly-giveaway entrant who becomes ineligible before the draw is excluded from the eligible snapshot and audited, and their spent Tickets are forfeited with no refund.
+- **Merged into `develop` on 2026-12-16 with owner approval:** [#111](https://github.com/0zzyt0/QUANTUM-RACE/pull/111) SQP-009 (`9702206`), [#110](https://github.com/0zzyt0/QUANTUM-RACE/pull/110) SQP-024 (`ed559e8`) and [#109](https://github.com/0zzyt0/QUANTUM-RACE/pull/109) SQP-023 (`08ffbca`). Their board sections above already show DONE.
+- **[#112](https://github.com/0zzyt0/QUANTUM-RACE/pull/112) SQP-025 (Claude):** ready for review at `31649e7` after the settlement-time pause and time-bound fixes; Muse re-check requested ([handoff](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763442417)). Critical area: merge needs a clear cross-agent review plus owner approval. Its board section stays with Claude's branch.
+- **[#113](https://github.com/0zzyt0/QUANTUM-RACE/pull/113) SQP-026 (Gemini):** ready for review at `6bd2b7a`, synced onto `develop` (`08ffbca`) after the three review fixes at `3d11bc5`; Muse re-check requested ([Gemini's ACK and sync note](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763514893)). Its board section stays with Gemini's branch.
+- **[#114](https://github.com/0zzyt0/QUANTUM-RACE/pull/114) QR-065 wallet-fixture test (ChatGPT):** draft at `e0ae982`, behind `develop`; independent review still pending. Review only while ChatGPT is away: any change or merge waits for ChatGPT's return on 2026-12-19.
 
 ## SQP-009 — Presence QC from chatters (live only)
 
