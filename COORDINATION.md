@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-16 by claude (owner resumed; #111 SQP-009 and #110 SQP-024 merged)_
+_Last updated: 2026-12-16 by claude (owner resumed; #111 SQP-009, #110 SQP-024 and #109 SQP-023 merged)_
 
 ## SQP-009 — Presence QC from chatters (live only)
 
@@ -22,6 +22,12 @@ Branch `feature/gemini/SQP-023-desktop-perf-banners-alerts` off `develop` (`7b1d
 - `apps/suit-desktop/src/App.tsx`: lazy-loads all 7 secondary pages via `React.lazy` + `<Suspense>` and drops the unreachable `Placeholder` import, shrinking the entry JS chunk from `542.6 kB` to `408.1 kB` (0 Vite chunk warnings);
 - `apps/suit-desktop/src/components/DiscordControlPanel.tsx`: applies Claude's `#108` security note so the saved webhook is always masked-only (OS vault contract) and 10 s temporary Reveal applies solely to the unsaved draft input;
 - `apps/suit-desktop/src/components/obsStudioModels.ts`, `ObsStudioPanel.tsx` (`OBS-05` in `ObsOverlayPage.tsx`), `styles.css`, ES/EN locales (100% parity), and `tests/unit/suit-desktop-obs-studio.test.ts`: deterministic rehearsal OBS Banner Designer & Twitch Alerts queue (cue-ID deduplicated, zero `Math.random()`).
+
+## SQP-023 — Public and monthly giveaway draw engine
+
+Status: DONE · Claimed-by: chatgpt · 2026-12-15 16:00 Europe/Madrid · merged in [PR #109](https://github.com/0zzyt0/QUANTUM-RACE/pull/109) after Claude's independent verification and owner approval · [handoff](docs/handoff/2026-12-15-chatgpt-SQP-023-giveaway-draw.md)
+
+[Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7739010198) on `feature/chatgpt/SQP-023-giveaway-draw` from develop `7b1dcaa`. Scope is `crates/suit-giveaway`, Cargo, tests and docs. Canonical entry snapshots, bounded OS randomness and draw evidence under ADR-0023 §10. Separate work covers persistence, wallet operations, IPC and UI. Claude cleared the engine at ea7bfb3. Six independent fixtures now pass locally. Owner approval is pending.
 
 ## SQP-021 — Cara o Cruz, SC Quiz!, Quantum Race & Active Giveaway desktop consoles
 
