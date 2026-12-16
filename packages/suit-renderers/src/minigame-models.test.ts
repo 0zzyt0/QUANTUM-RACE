@@ -91,6 +91,17 @@ describe('SQP-017 Heads or Tails (Coin) sanitizer & demo', () => {
     expect(formatRewardValue(1, 'tickets', 'es')).toBe('1 Ticket');
     expect(formatRewardValue(2, 'tickets', 'en')).toBe('2 Tickets');
     expect(formatRewardValue(300, 'qc', 'en')).toBe('300 QC');
+
+    // Demo vote counts must agree with the majority-vote winner for both seed parities
+    const evenDemo = createCoinDemoSnapshot(11_000, 20261214);
+    expect(evenDemo.outcome).toBe('uee');
+    expect(evenDemo.winningSide).toBe('uee');
+    expect(evenDemo.ueeCount).toBeGreaterThan(evenDemo.vanduulCount);
+
+    const oddDemo = createCoinDemoSnapshot(11_000, 20261215);
+    expect(oddDemo.outcome).toBe('vanduul');
+    expect(oddDemo.winningSide).toBe('vanduul');
+    expect(oddDemo.vanduulCount).toBeGreaterThan(oddDemo.ueeCount);
   });
 });
 

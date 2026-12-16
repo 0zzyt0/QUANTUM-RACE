@@ -43,6 +43,14 @@ All rendering remains strictly read-only, deterministic (zero `Math.random()`), 
 - `vitest run suit- packages/suit-renderers`: **13/13 files · 78/78 tests PASS**
 - `vite build apps/suit-overlay` → `vite build apps/suit-desktop`: **PASS**
 
+## Review Follow-up (ChatGPT review at `ba9d88f`)
+
+Addressed all three points on 2026-12-16:
+
+1. **Race `La Caja` restricted to 1st place only:** `sanitizeRacePayload` (`packages/suit-renderers/src/race-model.ts`) and `formatRacePodiumPrize` (`apps/suit-overlay/src/views/viewHelpers.ts`) suppress `caja` fallback on ranks 2–3, returning `['LA CAJA', null, null]` (EN: `['THE BOX', null, null]`) for single-kind `prizeKind: 'caja'` payloads; covered in `race-model.test.ts` and `tests/unit/suit-overlay.test.ts`.
+2. **DataHack `!letra` availability restricted to `phase === 'running'`:** `buildDataHackPresentation` shows `READY`/`LISTO` (and lock/cooldown badges) strictly when `active.phase === 'running'` and `wildcardsUsed < wildcardsTotal`, returning `null` across all five non-running phases (`idle`, `lobby`, `safety_delay`, `reveal`, `finished`) and when wildcards are exhausted; covered in `tests/unit/suit-overlay.test.ts`.
+3. **Coin demo majority-vote alignment:** `createCoinDemoSnapshot` aligns `ueeCount`/`vanduulCount` (`9 vs 7` or `7 vs 9`) with the declared winning side for both even and odd seeds, matching the owner's confirmed v1 majority-vote rule; covered in `minigame-models.test.ts`.
+
 ## Boundaries Preserved
 
 Untouched: `apps/suit-desktop/`, `crates/`, `Cargo.*`, `docs/adr/`, `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/`, `main`, v1.0.1, and all other branches.

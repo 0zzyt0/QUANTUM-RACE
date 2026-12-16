@@ -307,10 +307,50 @@ describe('SQP-026 OBS overlays ADR-0023 §9–§10 parity & 5 Quantum Race track
       'en',
     );
     expect(ready.wildcardStatus).toEqual({ tone: 'ready', label: 'READY' });
+
+    const cooldown = buildDataHackPresentation(
+      sanitizeDataHackPayload({
+        phase: 'running',
+        participantCount: 11,
+        maskedPattern: '_ U _ _ T U M',
+        wildcardsUsed: 1,
+        wildcardCooldownRemainingMs: 45_000,
+      }),
+      'es',
+    );
+    expect(cooldown.wildcardStatus).toEqual({ tone: 'warn', label: 'ESPERA 00:45' });
+
+    const exhausted = buildDataHackPresentation(
+      sanitizeDataHackPayload({
+        phase: 'running',
+        participantCount: 11,
+        maskedPattern: 'Q U _ _ T U M',
+        wildcardsUsed: 3,
+        wildcardsTotal: 3,
+      }),
+      'es',
+    );
+    expect(exhausted.wildcardStatus).toBeNull();
+
+    // Non-running phases must never show !letra READY/LISTO availability
+    const nonRunningPhases = ['idle', 'lobby', 'safety_delay', 'reveal', 'finished'] as const;
+    for (const phase of nonRunningPhases) {
+      const inactive = buildDataHackPresentation(
+        sanitizeDataHackPayload({
+          phase,
+          participantCount: 11,
+          maskedPattern: '_ U _ _ T U M',
+          wildcardsUsed: 0,
+          wildcardsTotal: 3,
+        }),
+        'es',
+      );
+      expect(inactive.wildcardStatus).toBeNull();
+    }
   });
 
-  it('formats Race track theme badges and QC / Tickets / La Caja podium prizes', () => {
-    const finished = sanitizeRacePayload({
+  it('formats Race track theme badges and restricts La Caja strictly to 1st place', () => {
+    const singleKindCaja = sanitizeRacePayload({
       phase: 'finished',
       trackId: 'pyro',
       trackSize: 'xl',
@@ -319,30 +359,65 @@ describe('SQP-026 OBS overlays ADR-0023 §9–§10 parity & 5 Quantum Race track
       prizeKind: 'caja',
       pilots: [],
       podium: [
-        { rank: 1, pilotId: 'p1', displayName: 'Valkiria_01', shipId: 'cometa', prizeKind: 'caja' },
+        { rank: 1, pilotId: 'p1', displayName: 'Valkiria_01', shipId: 'cometa' },
+        { rank: 2, pilotId: 'p2', displayName: 'Orion_K', shipId: 'espectro' },
+        { rank: 3, pilotId: 'p3', displayName: 'Draco_Zero', shipId: 'halcon' },
+      ],
+    });
+    expect(formatRaceTrackBadge(singleKindCaja, 'es')).toBe('PYR-02 · Nebulosa de Pyro · XL');
+    expect(
+      singleKindCaja.podium.map((entry) =>
+        formatRacePodiumPrize(entry, singleKindCaja.prizeKind, 'es'),
+      ),
+    ).toEqual(['LA CAJA', null, null]);
+    expect(
+      singleKindCaja.podium.map((entry) =>
+        formatRacePodiumPrize(entry, singleKindCaja.prizeKind, 'en'),
+      ),
+    ).toEqual(['THE BOX', null, null]);
+
+    // Direct formatter defense even if an unsanitized rank-2 entry passes prizeKind: 'caja'
+    expect(
+      formatRacePodiumPrize(
+        { rank: 2, pilotId: 'p2', displayName: 'Orion_K', shipId: 'specter', prizeKind: 'caja' },
+        'caja',
+        'es',
+      ),
+    ).toBeNull();
+
+    const mixedFinished = sanitizeRacePayload({
+      phase: 'finished',
+      trackId: 'stanton',
+      trackSize: 'medium',
+      trackLength: 1000,
+      elapsedMs: 24_000,
+      prizeKind: 'qc',
+      pilots: [],
+      podium: [
+        {
+          rank: 1,
+          pilotId: 'p1',
+          displayName: 'Valkiria_01',
+          shipId: 'cometa',
+          prizeKind: 'tickets',
+          prizeAmount: 2,
+        },
         {
           rank: 2,
           pilotId: 'p2',
           displayName: 'Orion_K',
           shipId: 'espectro',
-          prizeKind: 'tickets',
-          prizeAmount: 2,
-        },
-        {
-          rank: 3,
-          pilotId: 'p3',
-          displayName: 'Draco_Zero',
-          shipId: 'halcon',
           prizeKind: 'qc',
-          prizeQc: 375,
+          prizeQc: 750,
         },
       ],
     });
-    expect(formatRaceTrackBadge(finished, 'es')).toBe('PYR-02 · Nebulosa de Pyro · XL');
-    expect(formatRacePodiumPrize(finished.podium[0]!, finished.prizeKind, 'es')).toBe('LA CAJA');
-    expect(formatRacePodiumPrize(finished.podium[0]!, finished.prizeKind, 'en')).toBe('THE BOX');
-    expect(formatRacePodiumPrize(finished.podium[1]!, finished.prizeKind, 'es')).toBe('+2 Tickets');
-    expect(formatRacePodiumPrize(finished.podium[2]!, finished.prizeKind, 'es')).toBe('+375 QC');
+    expect(formatRacePodiumPrize(mixedFinished.podium[0]!, mixedFinished.prizeKind, 'es')).toBe(
+      '+2 Tickets',
+    );
+    expect(formatRacePodiumPrize(mixedFinished.podium[1]!, mixedFinished.prizeKind, 'es')).toBe(
+      '+750 QC',
+    );
   });
 
   it('formats Giveaway presentation for public free non-refunded cancel, allowlisted sponsor logo, and secrecy', () => {

@@ -188,6 +188,9 @@ export const COIN_DEMO_CYCLE_MS = 16_000;
 export function createCoinDemoSnapshot(elapsedMs: number, seed = 20261214): SanitizedCoinPayload {
   const t = ((elapsedMs % COIN_DEMO_CYCLE_MS) + COIN_DEMO_CYCLE_MS) % COIN_DEMO_CYCLE_MS;
   const side: CoinSide = (seed & 1) === 0 ? 'uee' : 'vanduul';
+  // ADR-0023 §9 majority-vote consistency: the winning side holds the vote majority for both parities.
+  const finalUee = side === 'uee' ? 9 : 7;
+  const finalVanduul = side === 'vanduul' ? 9 : 7;
   const rewardAmount = 300;
   const base = {
     round: 1,
@@ -204,8 +207,8 @@ export function createCoinDemoSnapshot(elapsedMs: number, seed = 20261214): Sani
 
   if (t < 6_000) {
     const progress = t / 6_000;
-    const ueeCount = Math.max(1, Math.round(9 * progress));
-    const vanduulCount = Math.max(1, Math.round(7 * progress));
+    const ueeCount = Math.max(1, Math.round(finalUee * progress));
+    const vanduulCount = Math.max(1, Math.round(finalVanduul * progress));
     return {
       ...base,
       phase: 'lobby',
@@ -222,8 +225,8 @@ export function createCoinDemoSnapshot(elapsedMs: number, seed = 20261214): Sani
     return {
       ...base,
       phase: 'running',
-      ueeCount: 9,
-      vanduulCount: 7,
+      ueeCount: finalUee,
+      vanduulCount: finalVanduul,
       remainingMs: 9_000 - t,
       outcome: null,
       winningSide: null,
@@ -235,8 +238,8 @@ export function createCoinDemoSnapshot(elapsedMs: number, seed = 20261214): Sani
     return {
       ...base,
       phase: 'safety_delay',
-      ueeCount: 9,
-      vanduulCount: 7,
+      ueeCount: finalUee,
+      vanduulCount: finalVanduul,
       remainingMs: 10_500 - t,
       outcome: null,
       winningSide: null,
@@ -247,8 +250,8 @@ export function createCoinDemoSnapshot(elapsedMs: number, seed = 20261214): Sani
   return {
     ...base,
     phase: 'reveal',
-    ueeCount: 9,
-    vanduulCount: 7,
+    ueeCount: finalUee,
+    vanduulCount: finalVanduul,
     remainingMs: 0,
     outcome: side,
     winningSide: side,

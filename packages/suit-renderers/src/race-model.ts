@@ -236,10 +236,17 @@ export function sanitizeRacePayload(payload: RaceOverlayPayload): SanitizedRaceP
   const podium: SanitizedRacePodiumEntry[] =
     payload.phase === 'finished' && Array.isArray(payload.podium)
       ? payload.podium.slice(0, 3).map((entry) => {
-          const prizeKind: RacePrizeKind | undefined =
+          const explicitKind: RacePrizeKind | undefined =
             entry.prizeKind === 'qc' || entry.prizeKind === 'tickets' || entry.prizeKind === 'caja'
               ? entry.prizeKind
-              : defaultPrizeKind;
+              : undefined;
+          // ADR-0023 §9: La Caja is awarded exclusively to 1st place.
+          const inheritedKind: RacePrizeKind | undefined =
+            defaultPrizeKind === 'caja' && entry.rank !== 1 ? undefined : defaultPrizeKind;
+          const prizeKind: RacePrizeKind | undefined =
+            explicitKind === 'caja' && entry.rank !== 1
+              ? undefined
+              : (explicitKind ?? inheritedKind);
           return {
             rank: entry.rank,
             pilotId: entry.pilotId,

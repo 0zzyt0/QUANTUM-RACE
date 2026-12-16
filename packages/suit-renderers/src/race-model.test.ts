@@ -253,5 +253,23 @@ describe('SQP-015 Quantum Race view-model, camera & 2.5D projection', () => {
     expect(cajaFinished.podium[0]?.prizeLabel).toBe('La Caja — Pack Estelar');
     expect(cajaFinished.podium[1]?.prizeKind).toBe('tickets');
     expect(cajaFinished.podium[1]?.prizeAmount).toBe(2);
+
+    // Ordinary single-kind La Caja payload across ranks 1-3 with no per-entry overrides:
+    // ADR-0023 §9 restricts La Caja exclusively to 1st place.
+    const singleKindCaja = sanitizeRacePayload({
+      phase: 'finished',
+      trackId: 'terra',
+      trackSize: 'medium',
+      trackLength: 1000,
+      elapsedMs: 22_000,
+      prizeKind: 'caja',
+      pilots: [],
+      podium: [
+        { rank: 1, pilotId: 'p1', displayName: 'First', shipId: 'cometa' },
+        { rank: 2, pilotId: 'p2', displayName: 'Second', shipId: 'espectro' },
+        { rank: 3, pilotId: 'p3', displayName: 'Third', shipId: 'halcon' },
+      ],
+    });
+    expect(singleKindCaja.podium.map((p) => p.prizeKind)).toEqual(['caja', undefined, undefined]);
   });
 });

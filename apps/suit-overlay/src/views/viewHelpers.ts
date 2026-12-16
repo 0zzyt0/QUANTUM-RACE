@@ -149,36 +149,40 @@ export function buildDataHackPresentation(
     : null;
 
   let wildcardStatus: DataHackPresentation['wildcardStatus'] = null;
-  if (active.wildcardLockRemainingMs) {
-    wildcardStatus = {
-      tone: 'warn',
-      label: `${lang === 'en' ? 'LOCK' : 'BLOQUEO'} ${formatTimerSeconds(active.wildcardLockRemainingMs)}`,
-    };
-  } else if (active.wildcardCooldownRemainingMs) {
-    wildcardStatus = {
-      tone: 'warn',
-      label: `${lang === 'en' ? 'COOLDOWN' : 'ESPERA'} ${formatTimerSeconds(active.wildcardCooldownRemainingMs)}`,
-    };
-  } else if (active.wildcardsUsed < active.wildcardsTotal) {
-    wildcardStatus = {
-      tone: 'ready',
-      label: lang === 'en' ? 'READY' : 'LISTO',
-    };
+  if (active.phase === 'running' && active.wildcardsUsed < active.wildcardsTotal) {
+    if (active.wildcardLockRemainingMs) {
+      wildcardStatus = {
+        tone: 'warn',
+        label: `${lang === 'en' ? 'LOCK' : 'BLOQUEO'} ${formatTimerSeconds(active.wildcardLockRemainingMs)}`,
+      };
+    } else if (active.wildcardCooldownRemainingMs) {
+      wildcardStatus = {
+        tone: 'warn',
+        label: `${lang === 'en' ? 'COOLDOWN' : 'ESPERA'} ${formatTimerSeconds(active.wildcardCooldownRemainingMs)}`,
+      };
+    } else {
+      wildcardStatus = {
+        tone: 'ready',
+        label: lang === 'en' ? 'READY' : 'LISTO',
+      };
+    }
   }
 
   return { entryCostBadge, followerBadge, wildcardStatus };
 }
 
-/** Pure ADR-0023 §9 podium prize formatter (QC, Tickets, or La Caja). */
+/** Pure ADR-0023 §9 podium prize formatter (QC, Tickets, or 1st-place-only La Caja). */
 export function formatRacePodiumPrize(
   entry: SanitizedRacePodiumEntry,
   fallbackKind: SanitizedRacePayload['prizeKind'],
   lang: OverlayLang,
 ): string | null {
   if (entry.prizeLabel) return entry.prizeLabel;
-  const kind = entry.prizeKind ?? fallbackKind;
+  // ADR-0023 §9: La Caja applies exclusively to 1st place.
+  const safeFallback = fallbackKind === 'caja' && entry.rank !== 1 ? undefined : fallbackKind;
+  const kind = entry.prizeKind ?? safeFallback;
   if (kind === 'caja') {
-    return lang === 'en' ? 'THE BOX' : 'LA CAJA';
+    return entry.rank === 1 ? (lang === 'en' ? 'THE BOX' : 'LA CAJA') : null;
   }
   if (kind === 'tickets') {
     if (entry.prizeAmount !== undefined) {
