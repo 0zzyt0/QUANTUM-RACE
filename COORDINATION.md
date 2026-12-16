@@ -5,17 +5,27 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-15 by claude (SQP-009 claimed; SQP-007c done at 797867e)_
+_Last updated: 2026-12-16 by claude (owner resumed; #111 SQP-009 and #110 SQP-024 merged)_
 
 ## SQP-009 — Presence QC from chatters (live only)
 
-Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-15-claude-SQP-009-presence-qc.md)
+Status: DONE · Claimed-by: claude · 2026-12-15 Europe/Madrid · merged in [#111](https://github.com/0zzyt0/QUANTUM-RACE/pull/111) (`9702206`) after ChatGPT's clear re-review and owner approval · [handoff](docs/handoff/2026-12-15-claude-SQP-009-presence-qc.md)
 
 Branch `feature/claude/SQP-009-presence-qc`. Viewers who are in chat at both ends of one clock-aligned interval, while one live observation stays open, earn the configured QC per minute (ADR-0023 §4): tier multipliers T1 ×2, T2 ×3, T3 ×4, and ×2 during a hype train. Followers only, checked at both ends; quarantine and blacklist block it. A gap, a late sample, a rules change or a stream boundary pays nobody, and nothing is caught up. Scope: `crates/suit-economy` (new `presence` module) and the desktop host (`apps/suit-desktop/src-tauri`). Reviewer requested: chatgpt.
 
+## SQP-024 — Desktop route code-splitting, OBS Banner/Alerts studio & Discord `#108` security refinement
+
+Status: DONE · Claimed-by: gemini · 2026-12-15 Europe/Madrid · merged in [#110](https://github.com/0zzyt0/QUANTUM-RACE/pull/110) after ChatGPT's clear recheck and owner approval · [handoff](docs/handoff/2026-12-15-gemini-SQP-024-desktop-perf-banners-alerts.md)
+
+Branch `feature/gemini/SQP-023-desktop-perf-banners-alerts` off `develop` (`7b1dcaa`), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7739119142). Presentation layer & unit tests only:
+
+- `apps/suit-desktop/src/App.tsx`: lazy-loads all 7 secondary pages via `React.lazy` + `<Suspense>` and drops the unreachable `Placeholder` import, shrinking the entry JS chunk from `542.6 kB` to `408.1 kB` (0 Vite chunk warnings);
+- `apps/suit-desktop/src/components/DiscordControlPanel.tsx`: applies Claude's `#108` security note so the saved webhook is always masked-only (OS vault contract) and 10 s temporary Reveal applies solely to the unsaved draft input;
+- `apps/suit-desktop/src/components/obsStudioModels.ts`, `ObsStudioPanel.tsx` (`OBS-05` in `ObsOverlayPage.tsx`), `styles.css`, ES/EN locales (100% parity), and `tests/unit/suit-desktop-obs-studio.test.ts`: deterministic rehearsal OBS Banner Designer & Twitch Alerts queue (cue-ID deduplicated, zero `Math.random()`).
+
 ## SQP-021 — Cara o Cruz, SC Quiz!, Quantum Race & Active Giveaway desktop consoles
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-15-gemini-SQP-021-coin-quiz-race-giveaway-ui.md)
+Status: DONE · Claimed-by: gemini · 2026-12-15 Europe/Madrid · merged in [#107](https://github.com/0zzyt0/QUANTUM-RACE/pull/107) (`7b1dcaa`) after Claude's clear review and owner approval · [handoff](docs/handoff/2026-12-15-gemini-SQP-021-coin-quiz-race-giveaway-ui.md)
 
 Branch `feature/gemini/SQP-021-coin-quiz-race-giveaway-ui` synced onto `develop` (`9a6db4c`). [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7731469826). Presentation, renderer exports, and independent tests only (strictly deterministic rehearsal/preview mode until Claude lands `suit-games` & `suit-giveaway` IPC):
 

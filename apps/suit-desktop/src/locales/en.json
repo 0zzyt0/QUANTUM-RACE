@@ -3,7 +3,8 @@
     "title": "SUIT // QUANTUM PLAY!",
     "demo": "DEMO",
     "production": "PRODUCTION",
-    "clock": "Madrid local time"
+    "clock": "Madrid local time",
+    "loadingView": "Loading console…"
   },
   "boot": {
     "systemTag": "ON-BOARD INTERFACE · POST",
@@ -718,7 +719,8 @@
       }
     },
     "discord": {
-      "securityHint": "The Discord webhook stays masked by default so secrets never leak on stream, and automatically re-masks after 10 s.",
+      "securityHint": "The saved webhook lives in the OS credential store and reaches the UI masked only. Reveal applies exclusively to the unsaved draft while typing.",
+      "vaultMaskedOnly": "Masked only (OS vault)",
       "scenarios": {
         "empty": "No webhook",
         "configured": "Configured",
@@ -769,6 +771,59 @@
         "profileMismatch": "Blocked: this snapshot belongs to another profile and cannot be restored into the active environment.",
         "unverifiedChecksum": "Blocked: this snapshot's SHA-256 checksum is not verified.",
         "engineNotConnected": "The Rust suit-backup service is not connected yet. No disk operation was performed."
+      }
+    }
+  },
+  "obsStudio": {
+    "panelTitle": "Visual Banner & Twitch Alerts Studio",
+    "previewBadge": "REHEARSAL MODE",
+    "previewNotice": "Local rehearsal studio: design giveaway/sponsor banners and inspect alert cadence without emitting live Twitch events or writing to SQLite.",
+    "tones": {
+      "cyan": "Cyan",
+      "amber": "Amber",
+      "violet": "Violet",
+      "emerald": "Emerald"
+    },
+    "banner": {
+      "heading": "OBS Banner Designer (/overlay/banner)",
+      "visible": "Visible",
+      "hidden": "Hidden",
+      "toneLabel": "Banner accent tone",
+      "showOnOverlay": "Show banner on overlay",
+      "applyPreview": "Apply to preview",
+      "appliedNotice": "Banner updated in local preview.",
+      "fields": {
+        "tag": "Top badge tag",
+        "title": "Headline",
+        "subtitle": "Supporting subtitle",
+        "cta": "Commands / CTA"
+      },
+      "defaults": {
+        "tag": "MONTHLY GIVEAWAY",
+        "title": "RSI Zeus Mk II CL · Enter with your Tickets",
+        "subtitle": "Earn QC while the stream is live and redeem permanent Tickets with !canjear.",
+        "cta": "!cartera · !canjear"
+      }
+    },
+    "alerts": {
+      "heading": "Twitch Alerts Queue (/overlay/alerts)",
+      "hint": "Trigger rehearsal alerts with event-ID deduplication (ADR-0023 §8) to verify visual pacing and readability.",
+      "clearQueue": "Clear queue",
+      "emptyQueue": "No active alerts in the rehearsal queue.",
+      "dismiss": "Dismiss alert",
+      "kinds": {
+        "follow": "New Follow",
+        "sub": "Subscription",
+        "gift_sub": "Gifted Subs",
+        "bits": "Cheer Bits",
+        "raid": "Incoming Raid"
+      },
+      "messages": {
+        "follow": "@{{actor}} joined the fleet.",
+        "sub": "@{{actor}} activated a Tier {{amount}} subscription.",
+        "gift_sub": "@{{actor}} gifted {{amount}} subscriptions to the squad.",
+        "bits": "@{{actor}} cheered {{amount}} Bits of quantum energy.",
+        "raid": "@{{actor}} raided with {{amount}} pilots."
       }
     }
   },

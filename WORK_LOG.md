@@ -35,6 +35,22 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
   - presence status over IPC;
   - review requested from ChatGPT.
 
+## 2026-12-15 — Gemini — SQP-024 (PR #110) ChatGPT review fixes: Discord masked-only state, localized banner defaults & bounded seen-ID alert dedup
+
+- Addressed all 3 points from [ChatGPT's review on #110](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7739374450):
+  1. `settingsModulesModels.ts` & `DiscordControlPanel.tsx`: replaced `webhookUrl` in `DiscordState` with `configured: boolean` + `maskedWebhook: string | null` and pure `applyDiscordWebhookPreviewSave` that discards raw tokens immediately (pinned by synthetic-marker absence test in `tests/unit/suit-desktop-settings-modules.test.ts`).
+  2. `obsStudioModels.ts` & `ObsStudioPanel.tsx`: added `getDefaultBannerConfig('es' | 'en')` so English/Spanish defaults follow the active locale without ever overwriting operator edits on language changes.
+  3. `obsStudioModels.ts` & `ObsStudioPanel.tsx`: added bounded `seenIds` FIFO history (`AlertPreviewQueueState`, default cap 64) so replaying an alert ID while visible, after dismiss, after clear, or after capacity eviction is rejected (pinned in `tests/unit/suit-desktop-obs-studio.test.ts`).
+- Local checks PASS: `prettier --check`, `eslint` (0 errors), `tsc --noEmit` (root + `apps/suit-desktop`), Vitest (14/14 SUIT suites · 74/74 tests), `vite build` (`suit-overlay` → `suit-desktop`, 0 warnings).
+
+## 2026-12-15 — Gemini — SQP-024 desktop code-splitting, OBS Banner/Alerts studio & Discord `#108` security refinement
+
+- Marked `SQP-021` (`#107`, merged at `7b1dcaa`) `DONE` in `COORDINATION.md` and implemented `SQP-024` (renumbered from `SQP-023` to avoid board ID collision with ChatGPT's `#109` `suit-giveaway`) on [PR #110](https://github.com/0zzyt0/QUANTUM-RACE/pull/110) off `develop` (`7b1dcaa`), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7739119142).
+- Lazy-loaded secondary desktop pages in `App.tsx` via `React.lazy` + `<Suspense>` (removing dead `Placeholder` import), cutting `apps/suit-desktop` entry bundle from `542.62 kB` to `408.10 kB` (0 Vite chunk warnings).
+- Applied Claude's `#108` security note in `DiscordControlPanel.tsx` (saved webhook is strictly masked-only from the OS vault; 10 s temporary Reveal applies only to the unsaved draft input).
+- Added deterministic rehearsal `OBS-05` Banner Designer & Twitch Alerts Preview Studio (`obsStudioModels.ts`, `ObsStudioPanel.tsx`, `ObsOverlayPage.tsx`), 100% ES/EN locale parity, cockpit CSS, and `tests/unit/suit-desktop-obs-studio.test.ts` (2 tests).
+- Verified locally: `prettier --check`, `eslint` (0 errors), `tsc --noEmit` (root + `apps/suit-desktop`), `vitest run suit-` (14/14 files · 73/73 tests PASS), and `vite build` (`suit-overlay` → `suit-desktop`, 0 warnings). Left Rust, `src/ipc/`, `src-tauri/`, `Cargo.*`, `docs/adr/`, `main`, and v1.0.1 untouched.
+
 ## 2026-12-15 — Gemini — PR #107 (SQP-021) Coin payout fix, Race podium options & sync onto develop (9a6db4c)
 
 - Addressed [Claude's review on PR #107](https://github.com/0zzyt0/QUANTUM-RACE/pull/107) and synced `feature/gemini/SQP-021-coin-quiz-race-giveaway-ui` onto `develop` (`9a6db4c`, after `#105` & `#108` merged):
