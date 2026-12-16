@@ -10,9 +10,18 @@ pub enum Command {
     Wallet,
     /// `!canjear [n]` / `!reclamar [n]`: QC → Tickets.
     Redeem,
+    /// `!cara`: a heads vote in the open Cara o Cruz round.
+    Heads,
+    /// `!cruz`: a tails vote in the open Cara o Cruz round.
+    Tails,
 }
 
-pub const COMMANDS: [Command; 2] = [Command::Wallet, Command::Redeem];
+pub const COMMANDS: [Command; 4] = [
+    Command::Wallet,
+    Command::Redeem,
+    Command::Heads,
+    Command::Tails,
+];
 
 impl Command {
     /// Default aliases, Spanish first. Lower case ASCII, without `!`.
@@ -20,6 +29,8 @@ impl Command {
         match self {
             Command::Wallet => &["cartera", "monedero"],
             Command::Redeem => &["canjear", "reclamar"],
+            Command::Heads => &["cara"],
+            Command::Tails => &["cruz"],
         }
     }
 }
@@ -152,6 +163,8 @@ mod tests {
             assert_eq!(p(ignored), None, "{ignored}");
         }
         assert_eq!(p(&format!("!cartera {}", "x".repeat(500))), None);
+        assert_eq!(p("!cara"), Some((Command::Heads, Arg::None)));
+        assert_eq!(p("!CRUZ gg"), Some((Command::Tails, Arg::Invalid)));
     }
 
     #[test]

@@ -160,6 +160,8 @@ impl Router {
         let window = self.live_now().covering(msg.sent_at);
         // Set when a redemption was applied inside `window`.
         let mut spent_in: Option<u64> = None;
+        // Set when a Cara o Cruz vote was stored inside `window`.
+        let mut voted_in: Option<u64> = None;
 
         // Reserve the write lock before the first read: a deferred
         // transaction cannot upgrade while another writer holds the lock
@@ -208,7 +210,27 @@ impl Router {
                     answer
                 }
             }
+            // Votes are silent (one per viewer, the first counts) and only
+            // count inside the live observation that covers the send time.
+            // Ineligible voters and closed rounds change nothing.
+            Command::Heads | Command::Tails => {
+                if let (false, Some(generation)) = (delayed, window) {
+                    let side = if parsed.command == Command::Heads {
+                        suit_games::CoinSide::Heads
+                    } else {
+                        suit_games::CoinSide::Tails
+                    };
+                    suit_games::vote_coin(&mut tx, user, side, msg.sent_at).await?;
+                    voted_in = Some(generation);
+                }
+                Answer::None
+            }
         };
+        // A vote whose observation ended or changed before commit does not count.
+        if voted_in.is_some_and(|g| self.live_generation() != Some(g)) {
+            tx.rollback().await.map_err(db_err)?;
+            return Ok(None);
+        }
         // The writes above hold SQLite's write lock: the decision is taken
         // now. If the observation ended or changed meanwhile, nothing is
         // spent and the message is recorded as an offline refusal.

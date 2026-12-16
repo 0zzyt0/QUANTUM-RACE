@@ -3,6 +3,7 @@
 //! The renderer is untrusted: it only calls the typed commands registered
 //! here, never SQL, the file system or the shell.
 
+mod coin;
 mod commands;
 mod overlay;
 mod presence;
@@ -36,6 +37,10 @@ pub fn run() {
             tauri::async_runtime::spawn(async move {
                 commands::publish_balances(handle).await;
             });
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                coin::run(handle).await;
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -58,6 +63,9 @@ pub fn run() {
             commands::overlay_get_status,
             commands::overlay_restart,
             commands::overlay_rotate_keys,
+            commands::coin_get_state,
+            commands::coin_open,
+            commands::coin_cancel,
         ])
         .build(tauri::generate_context!())
         .expect("error while building SUIT - QUANTUM PLAY!")

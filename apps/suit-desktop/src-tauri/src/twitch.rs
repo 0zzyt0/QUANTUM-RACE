@@ -753,6 +753,11 @@ impl<A: AuthService> TwitchHub<A> {
         self
     }
 
+    /// The stream's live observation now (closed while unknown).
+    pub fn live_now(&self) -> suit_commands::LiveWindow {
+        self.live.current()
+    }
+
     /// Closes the gate and invalidates every running watcher's sink.
     fn close_live(&self) {
         let mut epoch = self.live_epoch.lock().unwrap_or_else(|e| e.into_inner());
