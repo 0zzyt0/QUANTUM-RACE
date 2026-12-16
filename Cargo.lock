@@ -4118,6 +4118,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "suit-games"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sqlx",
+ "suit-core",
+ "suit-db",
+ "suit-economy",
+ "tempfile",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "suit-giveaway"
 version = "0.1.0"
 dependencies = [

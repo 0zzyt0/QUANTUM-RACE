@@ -12,6 +12,16 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-15 — Claude — SQP-025 ADR-0023 §9 rules and `suit-games` Coin engine ready for review
+
+- Recorded the owner's Coin, Race, Mining and DataHack rules in ADR-0023 §9. Coin is a v1-style majority vote, not a CSPRNG draw; owner confirmation was requested in #81.
+- Added `crates/suit-games` with the Cara o Cruz engine:
+  - followers outside quarantine vote once;
+  - every majority voter gets the full QC/Tickets reward at close, and a tie pays nobody;
+  - paused earning cancels the round, and a failed payout rolls back and cancels;
+  - transient DB errors retry.
+- Verified locally: `cargo test -p suit-games` 11/11, Clippy and fmt clean, 10/10 hand mutants caught. [Handoff](docs/handoff/2026-12-15-claude-SQP-025-suit-games-coin.md). Desktop wiring and the other engines are follow-ups. Reviewer requested: ChatGPT.
+
 ## 2026-12-15 — Claude — SQP-009 review follow-up (#111)
 
 - Addressed [ChatGPT's review of #111](https://github.com/0zzyt0/QUANTUM-RACE/pull/111):

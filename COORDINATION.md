@@ -5,7 +5,20 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `owner`
 
-_Last updated: 2026-12-16 by claude (owner resumed; #111 SQP-009, #110 SQP-024 and #109 SQP-023 merged)_
+_Last updated: 2026-12-15 by claude (SQP-025 review required)_
+
+## SQP-025 — `suit-games`: minigame rules in ADR-0023 §9 and the Coin engine
+
+Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-15-claude-SQP-025-suit-games-coin.md)
+
+Branch `feature/claude/SQP-025-suit-games`.
+
+- Writes the owner's Mining, DataHack, Coin and Race rules into ADR-0023 §9.
+- Adds the `suit-games` crate with the first engine: Cara o Cruz, ported from v1 (`apps/desktop/src/main/coin.ts`).
+  - Majority vote, one first vote per follower.
+  - Every winner gets the full reward in QC or Tickets; a tie pays nobody.
+  - Cancelled if the earning is paused.
+- The other engines (Quiz, Race, Mining, DataHack) and the desktop wiring follow in later tasks. Reviewer requested: chatgpt.
 
 ## SQP-009 — Presence QC from chatters (live only)
 
