@@ -5,11 +5,11 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-16 by claude (SQP-028 claimed)_
+_Last updated: 2026-12-16 by claude (SQP-028 review required)_
 
 ## SQP-028 — Cara o Cruz desktop wiring: IPC, live tick, chat votes and overlay
 
-Status: IN_PROGRESS · Claimed-by: claude · 2026-12-16 Europe/Madrid
+Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-16 Europe/Madrid · [handoff](docs/handoff/2026-12-16-claude-SQP-028-coin-wiring.md)
 
 Branch `feature/claude/SQP-028-coin-wiring`. Wires the merged `suit-games` Coin engine (SQP-025) into the desktop host:
 
