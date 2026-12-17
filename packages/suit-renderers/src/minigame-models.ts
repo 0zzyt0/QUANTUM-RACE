@@ -55,6 +55,26 @@ export function formatTimerSeconds(remainingMs: number | null | undefined): stri
 
 export type CoinSide = 'uee' | 'vanduul';
 export type CoinOutcome = CoinSide | 'tie';
+export type CoinEndReason = 'owner' | 'paused' | 'payoutFailed' | 'offline';
+
+/**
+ * Authoritative live Rust `CoinView` DTO published on `/ws?view=coin` (SQP-028).
+ * Counts only — never voter identities.
+ */
+export interface CoinLiveWirePayload {
+  id: string;
+  state: 'open' | 'settled' | 'cancelled';
+  kind: RewardKind;
+  amount: number;
+  opensAt: number;
+  closesAt: number;
+  heads: number;
+  tails: number;
+  winner: 'heads' | 'tails' | null;
+  awarded: number;
+  endedAt: number | null;
+  endReason: CoinEndReason | null;
+}
 
 export interface CoinWinnerEntry {
   displayName: string;
@@ -110,6 +130,153 @@ export interface SanitizedCoinPayload extends Omit<
   outcome: CoinOutcome | null;
   winningSide: CoinSide | null;
   winners: readonly CoinWinnerEntry[];
+  /** Live Rust round id (SQP-028/029). */
+  roundId?: string;
+  /** Live Rust counts-only winner count (never voter identities). */
+  awardedCount?: number;
+  /** True when the live round ended in `state === 'cancelled'`. */
+  cancelled?: boolean;
+  /** Authoritative cancellation reason (`owner` | `paused` | `payoutFailed` | `offline`). */
+  endReason?: CoinEndReason | null;
+}
+
+const VALID_COIN_END_REASONS = new Set<CoinEndReason>([
+  'owner',
+  'paused',
+  'payoutFailed',
+  'offline',
+]);
+
+function normalizeCoinEndReason(raw: unknown): CoinEndReason | null {
+  return typeof raw === 'string' && VALID_COIN_END_REASONS.has(raw as CoinEndReason)
+    ? (raw as CoinEndReason)
+    : null;
+}
+
+function isLiveCoinWire(raw: unknown): raw is CoinLiveWirePayload {
+  if (typeof raw !== 'object' || raw === null) return false;
+  const r = raw as Record<string, unknown>;
+  return (
+    (r.state === 'open' || r.state === 'settled' || r.state === 'cancelled') &&
+    typeof r.heads === 'number' &&
+    typeof r.tails === 'number'
+  );
+}
+
+/**
+ * Adapts either the live Rust `CoinView | null` DTO from `suit-overlay` (SQP-028)
+ * or a rehearsal `CoinOverlayPayload` into a secrecy-safe `SanitizedCoinPayload`.
+ * Never reveals `winner` or `awarded` while `state === 'open'`.
+ */
+export function adaptCoinWirePayload(
+  raw: CoinLiveWirePayload | CoinOverlayPayload | null | undefined,
+  nowMs: number,
+): SanitizedCoinPayload {
+  if (!raw) {
+    return {
+      phase: 'idle',
+      potQc: 0,
+      ueeCount: 0,
+      vanduulCount: 0,
+      ueePoolQc: 0,
+      vanduulPoolQc: 0,
+      rewardKind: 'qc',
+      rewardAmount: 0,
+      outcome: null,
+      winningSide: null,
+      winners: [],
+      awardedCount: 0,
+      cancelled: false,
+      endReason: null,
+    };
+  }
+
+  if (!isLiveCoinWire(raw)) {
+    return sanitizeCoinPayload(raw);
+  }
+
+  const rewardKind: RewardKind = raw.kind === 'tickets' ? 'tickets' : 'qc';
+  const rewardAmount = nonNegInt(raw.amount);
+  const ueeCount = nonNegInt(raw.heads);
+  const vanduulCount = nonNegInt(raw.tails);
+  const roundId = typeof raw.id === 'string' ? raw.id : undefined;
+
+  if (raw.state === 'open') {
+    const safeNow = Number.isFinite(nowMs) ? nowMs : 0;
+    const remainingMs =
+      typeof raw.closesAt === 'number' && Number.isFinite(raw.closesAt)
+        ? Math.max(0, raw.closesAt - safeNow)
+        : 0;
+    const phase: MinigamePhase = remainingMs > 0 && remainingMs <= 3_000 ? 'running' : 'lobby';
+    // Strict secrecy guard: strip any smuggled winner/awarded while round is still open.
+    return {
+      phase,
+      roundId,
+      entryFeeQc: 0,
+      potQc: 0,
+      ueeCount,
+      vanduulCount,
+      ueePoolQc: 0,
+      vanduulPoolQc: 0,
+      rewardKind,
+      rewardAmount,
+      remainingMs,
+      outcome: null,
+      winningSide: null,
+      winners: [],
+      awardedCount: 0,
+      cancelled: false,
+      endReason: null,
+    };
+  }
+
+  if (raw.state === 'cancelled') {
+    return {
+      phase: 'idle',
+      roundId,
+      entryFeeQc: 0,
+      potQc: 0,
+      ueeCount,
+      vanduulCount,
+      ueePoolQc: 0,
+      vanduulPoolQc: 0,
+      rewardKind,
+      rewardAmount,
+      remainingMs: 0,
+      outcome: null,
+      winningSide: null,
+      winners: [],
+      awardedCount: 0,
+      cancelled: true,
+      endReason: normalizeCoinEndReason(raw.endReason) ?? 'owner',
+    };
+  }
+
+  // state === 'settled'
+  const winningSide: CoinSide | null =
+    raw.winner === 'heads' ? 'uee' : raw.winner === 'tails' ? 'vanduul' : null;
+  const outcome: CoinOutcome = winningSide ?? 'tie';
+  const awardedCount = winningSide ? nonNegInt(raw.awarded) : 0;
+
+  return {
+    phase: 'reveal',
+    roundId,
+    entryFeeQc: 0,
+    potQc: 0,
+    ueeCount,
+    vanduulCount,
+    ueePoolQc: 0,
+    vanduulPoolQc: 0,
+    rewardKind,
+    rewardAmount,
+    remainingMs: 0,
+    outcome,
+    winningSide,
+    winners: [],
+    awardedCount,
+    cancelled: false,
+    endReason: null,
+  };
 }
 
 export function sanitizeCoinPayload(payload: CoinOverlayPayload): SanitizedCoinPayload {

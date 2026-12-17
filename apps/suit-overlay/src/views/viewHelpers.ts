@@ -2,6 +2,7 @@ import {
   computeCoinCountSplit,
   formatRewardValue,
   formatTimerSeconds,
+  type CoinEndReason,
   type SanitizedCoinPayload,
   type SanitizedDataHackPayload,
   type SanitizedMiningPayload,
@@ -23,10 +24,28 @@ export const TRACK_SIZE_BADGES: Record<RaceTrackSize, string> = {
   xl: 'XL',
 };
 
+const COIN_CANCEL_COPY: Record<OverlayLang, Record<CoinEndReason, string>> = {
+  es: {
+    owner: 'Cancelada por el streamer · 0 pagos',
+    paused: 'Cancelada: recompensas en pausa · 0 pagos',
+    payoutFailed: 'Cancelada: pago revertido · 0 pagos',
+    offline: 'Cancelada: la emisión se cortó · 0 pagos',
+  },
+  en: {
+    owner: 'Cancelled by streamer · 0 payouts',
+    paused: 'Cancelled: rewards were paused · 0 payouts',
+    payoutFailed: 'Cancelled: payout rolled back · 0 payouts',
+    offline: 'Cancelled: stream went offline · 0 payouts',
+  },
+};
+
 export interface CoinPresentation {
   rewardBadge: string;
   split: { ueePct: number; vanduulPct: number };
   isTie: boolean;
+  isCancelled: boolean;
+  cancelledBanner: string | null;
+  awardedSummary: string | null;
   medallionLabel: string;
   winners: ReadonlyArray<{ displayName: string; payoutText: string }>;
 }
@@ -38,7 +57,9 @@ export function buildCoinPresentation(
 ): CoinPresentation {
   const split = computeCoinCountSplit(active.ueeCount, active.vanduulCount);
   const side = active.winningSide;
-  const isTie = active.outcome === 'tie';
+  const isCancelled = Boolean(active.cancelled);
+  const isTie = !isCancelled && active.outcome === 'tie';
+  const isNoVotes = isTie && active.ueeCount === 0 && active.vanduulCount === 0;
   const rewardCore =
     active.rewardLabel ??
     (active.rewardAmount > 0
@@ -48,34 +69,66 @@ export function buildCoinPresentation(
         : formatRewardValue(0, active.rewardKind, lang));
   const rewardBadge = `${rewardCore} ${lang === 'en' ? '/ winner' : '/ ganador'}`;
 
-  const medallionLabel = isTie
+  const cancelledBanner = isCancelled ? COIN_CANCEL_COPY[lang][active.endReason ?? 'owner'] : null;
+
+  const medallionLabel = isCancelled
     ? lang === 'en'
-      ? 'TIE · NO PAYOUT'
-      : 'EMPATE · NADIE COBRA'
-    : side === 'uee'
+      ? 'ROUND CANCELLED'
+      : 'RONDA CANCELADA'
+    : isNoVotes
       ? lang === 'en'
-        ? 'UEE · HEADS'
-        : 'UEE · CARA'
-      : side === 'vanduul'
+        ? 'NO VOTES · NO PAYOUT'
+        : 'SIN VOTOS · NADIE COBRA'
+      : isTie
         ? lang === 'en'
-          ? 'VANDUUL · TAILS'
-          : 'VANDUUL · CRUZ'
-        : active.phase === 'safety_delay'
+          ? 'TIE · NO PAYOUT'
+          : 'EMPATE · NADIE COBRA'
+        : side === 'uee'
           ? lang === 'en'
-            ? 'VERIFYING'
-            : 'VERIFICANDO'
-          : 'UEE / VANDUUL';
+            ? 'UEE · HEADS'
+            : 'UEE · CARA'
+          : side === 'vanduul'
+            ? lang === 'en'
+              ? 'VANDUUL · TAILS'
+              : 'VANDUUL · CRUZ'
+            : active.phase === 'safety_delay'
+              ? lang === 'en'
+                ? 'VERIFYING'
+                : 'VERIFICANDO'
+              : 'UEE / VANDUUL';
 
-  const winners = isTie
-    ? []
-    : active.winners.map((w) => ({
-        displayName: w.displayName,
-        payoutText:
-          w.rewardLabel ??
-          formatRewardValue(w.payoutAmount ?? w.payoutQc, w.payoutKind ?? active.rewardKind, lang),
-      }));
+  const winners =
+    isTie || isCancelled
+      ? []
+      : active.winners.map((w) => ({
+          displayName: w.displayName,
+          payoutText:
+            w.rewardLabel ??
+            formatRewardValue(
+              w.payoutAmount ?? w.payoutQc,
+              w.payoutKind ?? active.rewardKind,
+              lang,
+            ),
+        }));
 
-  return { rewardBadge, split, isTie, medallionLabel, winners };
+  const awardedCount = !isTie && !isCancelled && side ? (active.awardedCount ?? 0) : 0;
+  const awardedSummary =
+    awardedCount > 0 && winners.length === 0
+      ? lang === 'en'
+        ? `${awardedCount.toLocaleString('en')} ${awardedCount === 1 ? 'winner' : 'winners'} · +${rewardCore} each`
+        : `${awardedCount.toLocaleString('es')} ${awardedCount === 1 ? 'ganador' : 'ganadores'} · +${rewardCore} c/u`
+      : null;
+
+  return {
+    rewardBadge,
+    split,
+    isTie,
+    isCancelled,
+    cancelledBanner,
+    awardedSummary,
+    medallionLabel,
+    winners,
+  };
 }
 
 export interface MiningPresentation {

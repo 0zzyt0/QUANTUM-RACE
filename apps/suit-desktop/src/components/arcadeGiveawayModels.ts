@@ -94,9 +94,9 @@ export type CoinScenarioId =
   'idle' | 'lobby' | 'running' | 'safety_delay' | 'reveal' | 'tie' | 'cancelled' | 'error';
 
 export const COIN_CONFIG_BOUNDS = {
-  rewardQc: { min: 1, max: 10_000_000 },
+  rewardQc: { min: 1, max: 1_000 },
   rewardTickets: { min: 1, max: 1_000 },
-  roundDurationSec: { min: 15, max: 120 },
+  roundDurationSec: { min: 10, max: 180 },
 } as const;
 
 export interface CoinConfig {
