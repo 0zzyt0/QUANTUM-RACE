@@ -481,3 +481,92 @@ async fn canjear_waits_for_another_writer_then_spends_while_live() {
     assert!(again.is_none(), "a duplicate delivery is answered once");
     assert_eq!(e.wallet(id).await, (2_000, 1));
 }
+
+/// SQP-028: opens a Cara o Cruz round at T0 for 30 s.
+async fn open_coin_round(e: &Env) {
+    let mut c = e.pool.acquire().await.unwrap();
+    suit_economy::ensure_rules(&mut c, T0 - 120_000)
+        .await
+        .unwrap();
+    suit_games::open_coin(&mut c, suit_games::RewardKind::Qc, 100, 30, T0)
+        .await
+        .unwrap();
+}
+
+async fn coin_counts(e: &Env) -> (i64, i64) {
+    let mut c = e.pool.acquire().await.unwrap();
+    let v = suit_games::coin_info(&mut c).await.unwrap().unwrap();
+    (v.heads, v.tails)
+}
+
+#[tokio::test]
+async fn cara_and_cruz_vote_once_silently_while_live() {
+    let mut e = env(DataEnvironment::Demo).await;
+    e.follower("801", 0).await;
+    e.follower("802", 0).await;
+    open_coin_round(&e).await;
+    assert_eq!(
+        e.say("801", "!cara", T0 + 1_000).await,
+        None,
+        "no chat reply"
+    );
+    assert_eq!(e.say("801", "!cruz", T0 + 2_000).await, None);
+    assert_eq!(e.say("802", "!CRUZ vamos", T0 + 3_000).await, None);
+    // A non-follower who only chats now: not counted.
+    assert_eq!(e.say("803", "!cara", T0 + 4_000).await, None);
+    assert_eq!(
+        coin_counts(&e).await,
+        (1, 1),
+        "first vote only, followers only"
+    );
+    assert!(e.receipts().await.is_empty(), "votes write no receipts");
+}
+
+#[tokio::test]
+async fn votes_count_only_inside_the_live_observation() {
+    let mut e = env(DataEnvironment::Demo).await;
+    e.follower("811", 0).await;
+    e.follower("812", 0).await;
+    e.follower("813", 0).await;
+    open_coin_round(&e).await;
+    e.gate.close();
+    assert_eq!(e.say("811", "!cara", T0 + 1_000).await, None);
+    // Sent before the new observation was verified.
+    let queued = e.msg("812", "!cara", T0 + 2_000);
+    e.gate.open(T0 + 2_001);
+    assert_eq!(e.router.handle(&e.pool, &queued).await.unwrap(), None);
+    // A late message (sent 31 s before it arrived) is ignored.
+    let mut late = e.msg("813", "!cara", T0 + 3_000);
+    late.received_at = T0 + 34_000;
+    assert_eq!(e.router.handle(&e.pool, &late).await.unwrap(), None);
+    assert_eq!(coin_counts(&e).await, (0, 0));
+    assert_eq!(e.say("811", "!cruz", T0 + 4_000).await, None);
+    assert_eq!(coin_counts(&e).await, (0, 1));
+}
+
+#[tokio::test]
+async fn a_vote_is_dropped_if_the_observation_changes_before_commit() {
+    for reopen in [false, true] {
+        let mut e = env(DataEnvironment::Demo).await;
+        e.follower("821", 0).await;
+        open_coin_round(&e).await;
+        let m = e.msg("821", "!cara", T0 + 1_000);
+        let held = hold_pool(&e.pool).await;
+        let pool = e.pool.clone();
+        let mut router = std::mem::take(&mut e.router);
+        let task = tokio::spawn(async move {
+            let r = router.handle(&pool, &m).await;
+            (router, r)
+        });
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        e.gate.close();
+        if reopen {
+            e.gate.open(T0);
+        }
+        drop(held);
+        let (router, r) = task.await.unwrap();
+        e.router = router;
+        assert_eq!(r.unwrap(), None);
+        assert_eq!(coin_counts(&e).await, (0, 0), "reopen={reopen}");
+    }
+}

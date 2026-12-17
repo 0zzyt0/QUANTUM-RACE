@@ -17,6 +17,8 @@ pub struct AppState {
     pub twitch: crate::twitch::TwitchHub,
     /// The OBS overlay server for this profile (SQP-016).
     pub overlay: crate::overlay::OverlayRuntime,
+    /// Cara o Cruz rounds (SQP-028).
+    pub coin: crate::coin::CoinHost,
 }
 
 impl AppState {
@@ -24,6 +26,7 @@ impl AppState {
         Self {
             twitch: crate::twitch::TwitchHub::new(data_dir.clone(), environment),
             overlay: crate::overlay::OverlayRuntime::new(&data_dir, environment, overlay_dir),
+            coin: crate::coin::CoinHost::default(),
             data_dir,
             environment,
             db: OnceCell::new(),

@@ -292,6 +292,7 @@ pub enum Effect { Payout{..}, Penalty{..}, Eliminate{..}, Announce{..}, Reveal{.
   - refunds on cancellation.
 - **Randomness.** Every random choice that decides a prize uses the OS CSPRNG: mining placement, race outcome and DataHack word selection. The coin is not random: the side with more votes wins (v1). Cosmetic randomness uses a seeded PRNG. Floating-point randomness is never used.
 - **Who may play.** Every minigame needs a follower (owner decision, 2026-12-14: "En el resto el rango mínimo es Seguidor"). Quarantined viewers cannot join, vote, pay an entry fee or receive a reward. Only public giveaways are open to non-followers (§10).
+- **Stream drops (owner decision, 2026-12-16, [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7768640187)).** If the stream goes offline while a game is in progress, the game is cancelled: no winners, and every entry fee in QC or Tickets is refunded exactly once. Not every viewer could take part, so paying only those who joined before the drop would be unfair. Giveaways are not covered by this decision.
 - **Per-game rules:**
   - **Coin (Cara o Cruz)**, ported from v1 `apps/desktop/src/main/coin.ts`:
     - The streamer opens a round with a reward in QC or Tickets (1–1,000) and a voting time of 10–180 s.
@@ -301,6 +302,7 @@ pub enum Effect { Payout{..}, Penalty{..}, Eliminate{..}, Announce{..}, Reveal{.
     - If that kind of earning was paused when voting closed, or is paused when the round settles (a late tick or a retry), the round is cancelled without paying.
     - Every timestamp, the closing time included, stays inside the exact-integer range (`0..=MAX_EXACT`).
     - One round at a time. Settling is idempotent, and all its writes are one transaction.
+    - A round opens only while the stream is live and belongs to that live observation. If the stream drops, or reconnects into a new observation, before the round settles, it is cancelled (`offline`) and nobody is paid. A round found open at app start is cancelled the same way. Votes count only from messages sent inside the observation.
   - **Quiz:** shields by sub tier (1/2/3); the correct letter alternates, ported from v1.
   - **Race:** 5 tracks × 4 sizes; 3 `!turbo` of 1.5 s per racer. The podium prize is chosen by the streamer:
     - QC, split 55/30/15;

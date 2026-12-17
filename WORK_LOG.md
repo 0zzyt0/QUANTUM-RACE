@@ -12,6 +12,18 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-16 — Claude — SQP-028 Cara o Cruz desktop wiring ready for review
+
+- Owner decision (chat): a stream drop cancels the game, with no winners and entries refunded. Recorded in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7768640187) and ADR-0023 §9.
+- Wired the Coin engine into the desktop:
+  - `!cara` / `!cruz` chat votes, live only;
+  - a host bound to the live generation, which cancels as `offline` on a drop or at start;
+  - the `coin_*` IPC and `src/ipc/coin.ts`;
+  - the overlay `coin` view.
+- Synced `DEVELOPMENT_STATUS.md`.
+- Verified locally: Rust 286 passed; `pnpm check` 788 passed with 1 skipped; fmt, Clippy, prettier and lint clean; 6 of 7 hand mutants caught, the survivor equivalent. [Handoff](docs/handoff/2026-12-16-claude-SQP-028-coin-wiring.md).
+- Reviewer: Muse. Owner approval is needed to merge.
+
 ## 2026-12-16 — Claude — #112 (SQP-025), #113 (SQP-026) and #115 (SQP-027) merged with owner approval
 
 - The owner approved merging all three in #81 order. Each had a clear cross-agent review: Muse for #112 and #113, Claude and Gemini for #115. Each had green CI on its head.

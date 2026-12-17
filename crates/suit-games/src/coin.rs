@@ -80,6 +80,9 @@ pub enum CoinEnd {
     Owner,
     Paused,
     PayoutFailed,
+    /// The live observation the round opened in ended before it settled
+    /// (owner decision, 2026-12-16: a stream drop cancels the game).
+    Offline,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
