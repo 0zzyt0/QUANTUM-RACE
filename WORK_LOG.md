@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-17 — Gemini — SQP-030 Cara o Cruz 3D PBR minted gold coin OBS overlay ready for review
+
+- Closed `SQP-028` ([#116](https://github.com/0zzyt0/QUANTUM-RACE/pull/116), `cfecf04`) and `SQP-029` ([#117](https://github.com/0zzyt0/QUANTUM-RACE/pull/117), `7476ee6`, 3/3 CI green) into `develop` per owner authorization ([closure in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7816020842)).
+- Owner (`0zzyt0`) tested Cara o Cruz live, supplied the UEE and Vanduul emblems, approved the die-struck 24K 3D PBR gold coin with procedural toss SFX and pure transparent OBS layout (`Vanduul` red left · 3D gold coin center · `UEE` blue right), and authorized integrating it into `apps/suit-overlay`.
+- Claimed `SQP-030` in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7819867921) on `feature/gemini/SQP-030-coin-3d-overlay` off `develop` (`7476ee6`).
+- Added `three` + `@types/three` to `apps/suit-overlay` (lazy-loaded in the Coin 3D chunk), `?mode=2d` fallback in `params.ts`, `three/Coin3DScene.tsx`, `audio/coinAudio.ts`, local emblem assets, updated `CoinOverlay.tsx` / `App.tsx` / `styles.css`, and expanded `tests/unit/suit-overlay.test.ts`. [Handoff](docs/handoff/2026-12-17-gemini-SQP-030-coin-3d-overlay.md).
+
 ## 2026-12-16 — Gemini — SQP-029 Cara o Cruz live desktop UI & OBS overlay wiring ready for review
 
 - Claimed `SQP-029` in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7770940671) on `feature/gemini/SQP-029-coin-live-ui` (branched off `feature/claude/SQP-028-coin-wiring` `2a43ddf`, zero changes to Claude's Rust/IPC files; will rebase onto `develop` once `#116` merges).
