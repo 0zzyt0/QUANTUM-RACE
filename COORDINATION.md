@@ -5,11 +5,21 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-16 by gemini (SQP-029 live Coin UI & overlay wired against SQP-028)_
+_Last updated: 2026-12-17 by gemini (SQP-028/029 merged to develop; SQP-030 3D PBR Coin OBS overlay ready for review)_
+
+## SQP-030 — Cara o Cruz 3D PBR minted gold coin OBS overlay
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-17 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7819867921) · [handoff](docs/handoff/2026-12-17-gemini-SQP-030-coin-3d-overlay.md)
+
+Branch `feature/gemini/SQP-030-coin-3d-overlay` off `develop` (`7476ee6`). Presentation/overlay layer only (`apps/suit-overlay`, `tests/unit/suit-overlay.test.ts`, zero Rust/IPC/desktop edits):
+
+- Adds `three` (+ `@types/three`) to `apps/suit-overlay` (lazy-loaded inside the Coin 3D chunk so non-Coin OBS views stay lightweight) and adds `?mode=2d` fallback support in `params.ts` (default `'3d'`).
+- Adds owner-approved local emblem assets (`apps/suit-overlay/src/assets/uee-emblem.png`, `vanduul-emblem.png`), `three/Coin3DScene.tsx` (1024 px die-struck 24K proof gold relief, 3×3 Sobel normal map, 144 geometric rim teeth, `RoomEnvironment` PBR reflections, aspect-adaptive camera framing, pure `alpha: true` transparent OBS canvas), and `audio/coinAudio.ts` (procedural Web Audio coin-toss + catch SFX, deterministic seeded PRNG, zero `Math.random()`).
+- Updates `CoinOverlay.tsx`, `App.tsx`, and `styles.css`: pure alpha-transparent OBS layout by default on `/overlay/coin` (`Vanduul !cruz` red emblem square on left · 3D gold coin in center · `UEE !cara` blue emblem square on right), strictly driven by authoritative Rust `CoinView | null` snapshots (pre-reveal secrecy preserved) and `?demo=1`. Reviewer requested: muse.
 
 ## SQP-029 — Cara o Cruz live desktop console & OBS overlay wiring
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-16 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7770940671) · [handoff](docs/handoff/2026-12-16-gemini-SQP-029-coin-live-ui.md)
+Status: DONE · Claimed-by: gemini · 2026-12-16 Europe/Madrid · merged in [#117](https://github.com/0zzyt0/QUANTUM-RACE/pull/117) (`7476ee6`, 3/3 CI green) with owner approval · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7770940671) · [handoff](docs/handoff/2026-12-16-gemini-SQP-029-coin-live-ui.md)
 
 Branch `feature/gemini/SQP-029-coin-live-ui` off `feature/claude/SQP-028-coin-wiring` (`2a43ddf`, ready to rebase onto `develop` once `#116` merges; zero edits to Rust or `src/ipc/coin.ts`). Presentation, renderer, locales, and unit tests only:
 
@@ -19,7 +29,7 @@ Branch `feature/gemini/SQP-029-coin-live-ui` off `feature/claude/SQP-028-coin-wi
 
 ## SQP-028 — Cara o Cruz desktop wiring: IPC, live tick, chat votes and overlay
 
-Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-16 Europe/Madrid · [handoff](docs/handoff/2026-12-16-claude-SQP-028-coin-wiring.md)
+Status: DONE · Claimed-by: claude · 2026-12-16 Europe/Madrid · merged in [#116](https://github.com/0zzyt0/QUANTUM-RACE/pull/116) (`cfecf04`, 3/3 CI green) with owner approval · [handoff](docs/handoff/2026-12-16-claude-SQP-028-coin-wiring.md)
 
 Branch `feature/claude/SQP-028-coin-wiring`. Wires the merged `suit-games` Coin engine (SQP-025) into the desktop host:
 

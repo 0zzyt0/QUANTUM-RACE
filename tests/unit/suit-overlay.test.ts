@@ -585,3 +585,43 @@ describe('SQP-026 OBS overlays ADR-0023 §9–§10 parity & 5 Quantum Race track
     expect(cancelEs.awardedSummary).toBeNull();
   });
 });
+
+describe('SQP-030 Cara o Cruz 3D PBR minted gold coin OBS overlay', () => {
+  it('defaults overlay mode to 3d and supports ?mode=2d lightweight fallback', () => {
+    const def = readOverlayParams({ pathname: '/overlay/coin', search: '?token=t1' });
+    expect(def.mode).toBe('3d');
+    const fallback = readOverlayParams({
+      pathname: '/overlay/coin',
+      search: '?token=t1&mode=2d',
+    });
+    expect(fallback.mode).toBe('2d');
+  });
+
+  it('keeps Three.js 3D coin lazy-loaded, transparent for OBS, deterministic, and CDN-free', () => {
+    const sceneSrc = readFileSync(
+      resolve(ROOT, 'apps/suit-overlay/src/three/Coin3DScene.tsx'),
+      'utf8',
+    );
+    const audioSrc = readFileSync(
+      resolve(ROOT, 'apps/suit-overlay/src/audio/coinAudio.ts'),
+      'utf8',
+    );
+    const overlaySrc = readFileSync(
+      resolve(ROOT, 'apps/suit-overlay/src/views/CoinOverlay.tsx'),
+      'utf8',
+    );
+
+    expect(sceneSrc).not.toMatch(/Math\.random/);
+    expect(audioSrc).not.toMatch(/Math\.random/);
+    expect(sceneSrc).not.toMatch(/https?:\/\//);
+    expect(audioSrc).not.toMatch(/https?:\/\//);
+    expect(sceneSrc).toContain('alpha: true');
+    expect(sceneSrc).toContain('scene.background = null');
+    expect(overlaySrc).toContain("import('../three/Coin3DScene')");
+    expect(overlaySrc).toContain("params.mode === '2d'");
+    const stage3d = overlaySrc.slice(overlaySrc.indexOf('ov-coin3d-stage'));
+    expect(stage3d.indexOf('is-vanduul')).toBeGreaterThan(-1);
+    expect(stage3d.indexOf('is-vanduul')).toBeLessThan(stage3d.indexOf('ov-coin3d-slot'));
+    expect(stage3d.indexOf('ov-coin3d-slot')).toBeLessThan(stage3d.indexOf('is-uee'));
+  });
+});
