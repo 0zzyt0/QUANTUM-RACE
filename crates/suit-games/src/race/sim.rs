@@ -9,14 +9,14 @@
 //! Units: millimetres, millimetres per second, ticks of [`FRAME_MS`].
 //! Speed factors are per mille. No floating point.
 //!
-//! Values marked *default* are not fixed by the owner yet; they are listed
-//! in the SQP-032 handoff for confirmation.
+//! Values marked "owner-approved" were proposed in the SQP-032 handoff and
+//! approved by the owner on 2026-12-18 (#81); the rest are owner rules.
 
 use std::collections::HashMap;
 
 use super::proto::{
     ChokeState, CrateKind, CrateState, EventKind, FRAME_MS, Frame, GridEntry, Hazard, Phase,
-    RaceEvent, flags,
+    RaceEvent, TrackSize, flags,
 };
 use super::track::Track;
 
@@ -29,46 +29,46 @@ pub const MAX_PILOTS: usize = 32;
 pub const TURBO_USES: u8 = 3;
 /// Turbo duration, 1.5 s (owner).
 pub const TURBO_TICKS: u32 = 15;
-/// *Default:* turbo speed factor.
+/// Owner-approved (2026-12-18): turbo speed factor.
 pub const TURBO_PERMILLE: i64 = 1_500;
 /// Worm latch: 2.0 s at 0.38× (v9 spec).
 pub const WORM_TICKS: u32 = 20;
 pub const WORM_PERMILLE: i64 = 380;
 /// A crater rearms 4 s after it erupts (owner).
 pub const CRATER_REARM_TICKS: u32 = 40;
-/// *Default:* a ship passes "over" a crater within this lateral distance.
+/// Owner-approved (2026-12-18): a ship passes "over" a crater within this lateral distance.
 pub const CRATER_RADIUS_MM: i64 = 5_000;
 /// Ship B is "nearby": |Δs| ≤ 15 m and |Δlat| ≤ 4 m (owner).
 pub const WORM_B_DS_MM: i64 = 15_000;
 pub const WORM_B_DLAT_MM: i64 = 4_000;
-/// *Default:* nebula speed factor.
+/// Owner-approved (2026-12-18): nebula speed factor.
 pub const NEBULA_PERMILLE: i64 = 700;
 /// The black hole teleports every 3 s (v4 spec).
 pub const BLACK_HOLE_TICKS: u32 = 30;
-/// *Default:* black hole radius and speed factor.
+/// Owner-approved (2026-12-18): black hole radius and speed factor.
 pub const BLACK_HOLE_RADIUS_MM: i64 = 40_000;
 pub const BLACK_HOLE_PERMILLE: i64 = 500;
-/// *Default:* an asteroid hits a ship within this lateral distance.
+/// Owner-approved (2026-12-18): an asteroid hits a ship within this lateral distance.
 pub const ASTEROID_HIT_MM: i64 = 3_000;
-/// *Default:* an asteroid crosses the track and back in this time.
+/// Owner-approved (2026-12-18): an asteroid crosses the track and back in this time.
 pub const ASTEROID_PERIOD_TICKS: i64 = 40;
-/// *Default:* an exploded ship is stopped this long, then recovers.
+/// Owner-approved (2026-12-18): an exploded ship is stopped this long, then recovers.
 pub const RESPAWN_TICKS: u32 = 15;
-/// *Default:* after a respawn the speed deficit starts here and shrinks
+/// Owner-approved (2026-12-18): after a respawn the speed deficit starts here and shrinks
 /// by [`RECOVERY_KEEP_PERMILLE`] each tick (exponential recovery).
 pub const RECOVERY_START_PERMILLE: i64 = 800;
 pub const RECOVERY_KEEP_PERMILLE: i64 = 850;
-/// *Default:* a ship picks a crate within this lateral distance.
+/// Owner-approved (2026-12-18): a ship picks a crate within this lateral distance.
 pub const CRATE_PICK_MM: i64 = 3_000;
-/// *Default:* a picked crate comes back after 10 s.
+/// Owner-approved (2026-12-18): a picked crate comes back after 10 s.
 pub const CRATE_RESPAWN_TICKS: u32 = 100;
-/// *Default:* missile flight speed and flight-time bounds.
+/// Owner-approved (2026-12-18): missile flight speed and flight-time bounds.
 pub const MISSILE_SPEED_MM_S: i64 = 150_000;
 pub const MISSILE_MIN_TICKS: u32 = 5;
 pub const MISSILE_MAX_TICKS: u32 = 20;
 /// Phase jump takes the collector to this place (v5 spec).
 pub const PHASE_JUMP_RANK: usize = 4;
-/// *Default:* the displaced ship is braked this much for this long.
+/// Owner-approved (2026-12-18): the displaced ship is braked this much for this long.
 pub const DISPLACED_PERMILLE: i64 = 600;
 pub const DISPLACED_TICKS: u32 = 20;
 /// Ship-to-ship contact box.
@@ -96,6 +96,16 @@ pub const JITTER_PERMILLE: (i64, i64) = (970, 1_030);
 pub const GRID_COLUMNS: usize = 4;
 pub const GRID_ROW_MM: i64 = 8_000;
 pub const GRID_LANE_MM: i64 = 8_000;
+
+/// Owner-approved (2026-12-18): the target race length for each size.
+pub fn target_race_ms(size: TrackSize) -> i64 {
+    match size {
+        TrackSize::Small => 60_000,
+        TrackSize::Medium => 90_000,
+        TrackSize::Large => 120_000,
+        TrackSize::Xl => 150_000,
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RngError;
@@ -1682,6 +1692,19 @@ mod tests {
             .collect();
         assert_eq!(ranks, [1, 2, 3]);
         assert_eq!(r.tick(), 50);
+    }
+
+    #[test]
+    fn sizes_set_the_race_length() {
+        let ms: Vec<_> = [
+            TrackSize::Small,
+            TrackSize::Medium,
+            TrackSize::Large,
+            TrackSize::Xl,
+        ]
+        .map(target_race_ms)
+        .into();
+        assert_eq!(ms, [60_000, 90_000, 120_000, 150_000]);
     }
 
     #[test]

@@ -38,9 +38,9 @@
   - the time cap;
   - an RNG failure, which returns an error and does not panic.
 
-## Defaults the owner still has to confirm
+## Values approved by the owner (2026-12-18)
 
-Each default is a named constant in `sim.rs`, so changing one is a one-line edit.
+The owner approved every value below on 2026-12-18 ("Valores aprobados"). Each one is a named constant in `sim.rs` marked owner-approved, so changing one later is a one-line edit.
 
 | Rule                   | Default                                                                                                            |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------ |

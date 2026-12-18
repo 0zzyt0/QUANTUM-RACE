@@ -16,7 +16,7 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 
 - Aligned the `proto: 1` Rust types with the overlay contract of #120 (golden fixture `tests/fixtures/suit-race-proto1.json`); the overlay hub publishes `race.frame` / `race.event` sub-topics.
 - Added the track loader (shared `RaceTrackJson` schema, exact decimals) and the live simulation (OS CSPRNG, turbo, shields, worms, chokes, collisions, asteroids, nebulae, black hole, crates, missiles, phase jump, podium split).
-- Verified locally: Rust 319 passed; fmt and Clippy clean; a mutant of the once-per-crater rule is caught. Unconfirmed values are listed for the owner. [Handoff](docs/handoff/2026-12-18-claude-SQP-032-race-engine.md). Reviewers: Muse; Gemini for the contract.
+- Verified locally: Rust 319 passed; fmt and Clippy clean; a mutant of the once-per-crater rule is caught. The owner approved every proposed value on 2026-12-18 ("Valores aprobados"), including race length per size (60/90/120/150 s). [Handoff](docs/handoff/2026-12-18-claude-SQP-032-race-engine.md). Reviewers: Muse; Gemini for the contract.
 
 ## 2026-12-18 — Claude — SQP-028b Coin follow-up ready for review
 
