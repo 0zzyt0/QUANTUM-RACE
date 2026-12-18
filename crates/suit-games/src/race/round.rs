@@ -11,7 +11,7 @@
 //! * The podium is paid when the race finishes. A winner who can no longer
 //!   earn is skipped (as in Coin). If that kind of earning is paused, the race
 //!   is cancelled instead.
-//! * A cancelled race (owner, stream drop, pause, failed payout, nobody
+//! * A cancelled race (owner, stream drop, pause, a failure, nobody
 //!   joined) pays nobody and refunds every fee exactly once.
 //!
 //! The round lives in `application_settings` under [`KEY`]; every step is one
@@ -72,7 +72,8 @@ pub enum RaceEnd {
     /// The stream dropped (owner decision, 2026-12-16).
     Offline,
     Paused,
-    PayoutFailed,
+    /// The race could not be run or paid (an internal failure).
+    Failed,
     /// Nobody joined before the countdown.
     NoPilots,
 }

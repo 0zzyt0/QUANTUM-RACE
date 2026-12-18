@@ -1,0 +1,35 @@
+{
+  "race": {
+    "id": "00000000-0000-4000-8000-000000000032",
+    "phase": "finished",
+    "config": {
+      "system": "nyx",
+      "variant": 2,
+      "size": "small",
+      "prizeKind": "qc",
+      "prizeAmount": 1000,
+      "cajaLabel": null,
+      "entryFeeQc": 100,
+      "lobbySeconds": 30
+    },
+    "opensAt": 1765700000000,
+    "lobbyClosesAt": 1765700030000,
+    "countdownAt": 1765700030000,
+    "startedAt": 1765700040000,
+    "endedAt": 1765700101000,
+    "endReason": null,
+    "pilots": ["Pilot0"],
+    "podium": [
+      {
+        "rank": 1,
+        "pilotId": "p1",
+        "displayName": "Pilot0",
+        "amount": 1000,
+        "paid": true
+      }
+    ],
+    "refunded": 0
+  },
+  "live": true,
+  "serverNow": 1765700102000
+}
