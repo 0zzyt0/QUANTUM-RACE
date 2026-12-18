@@ -1,0 +1,423 @@
+import { DEFAULT_SUIT_SHIP, suitShipFromName } from './ships';
+import {
+  normalizeRaceTrackId,
+  normalizeRaceTrackSize,
+  type RacePhase,
+  type RacePodiumEntry,
+  type RacePrizeKind,
+  type RaceTrackId,
+  type RaceTrackSize,
+  type SanitizedRacePodiumEntry,
+} from './race-model';
+
+/** Authoritative Quantum Race live WebSocket protocol version (ADR-0024 §4). */
+export const RACE_LIVE_PROTO = 1 as const;
+
+/** Playback interpolation buffer behind latest 10 Hz frame (100–150 ms per ADR-0024 §5). */
+export const RACE_INTERPOLATION_DELAY_MS = 120;
+
+/** Bitmask flags in `RaceFrameTuple[4]` (integer, 10 Hz). */
+export const RACE_PILOT_FLAG = {
+  TURBO: 1 << 0,
+  SHIELD: 1 << 1,
+  WORM_LATCHED: 1 << 2,
+  RESPAWNING: 1 << 3,
+  IN_NEBULA: 1 << 4,
+  FINISHED: 1 << 5,
+  IN_BLACK_HOLE: 1 << 6,
+} as const;
+
+export type RaceCameraMode = 'global' | 'leader' | 'pack' | 'tail' | 'auto_tv' | 'free';
+
+export const RACE_CAMERA_MODES: readonly RaceCameraMode[] = [
+  'global',
+  'leader',
+  'pack',
+  'tail',
+  'auto_tv',
+  'free',
+] as const;
+
+export type RaceCrateKind = 'shield' | 'missile' | 'phase';
+
+/** Compact integer tuple per pilot in 10 Hz `race.frame`. */
+export type RaceFrameTuple = readonly [
+  slot: number,
+  sMm: number,
+  latMm: number,
+  speedMmS: number,
+  flags: number,
+];
+
+export interface RaceLiveFrame {
+  tick: number;
+  simMs: number;
+  p: readonly RaceFrameTuple[];
+  /** Optional active Black Hole centerline position in mm (teleports every 3 s in Rust). */
+  blackHoleSMm?: number | null;
+}
+
+export interface RaceTrackHeader {
+  system: RaceTrackId;
+  variant: number;
+  size: RaceTrackSize;
+  lengthMm: number;
+  geometryRev: string;
+}
+
+export interface RaceGridEntry {
+  pilotId: string;
+  displayName: string;
+  shipId: string;
+  slot: number;
+  shielded: boolean;
+}
+
+export interface RaceCrateState {
+  id: string;
+  kind: RaceCrateKind;
+  sMm: number;
+  latMm: number;
+  active: boolean;
+}
+
+export interface RaceChokeState {
+  index: number;
+  occupiedBySlot: number | null;
+}
+
+export type RaceLiveEvent =
+  | { kind: 'turbo'; tick: number; slot: number; usesLeft: number; cue?: string }
+  | {
+      kind: 'collision';
+      tick: number;
+      a: number;
+      b: number;
+      intensity: 1 | 2 | 3;
+      cue?: string;
+    }
+  | {
+      kind: 'worm';
+      tick: number;
+      crater: number;
+      slots: readonly [number] | readonly [number, number];
+      untilTick: number;
+      cue?: string;
+    }
+  | {
+      kind: 'explosion';
+      tick: number;
+      slot: number;
+      cause: 'asteroid' | 'missile';
+      respawnTick: number;
+      cue?: string;
+    }
+  | {
+      /** Shield protects against explosive impacts (asteroid, missile) AND Space Worms (not nebulae). */
+      kind: 'shield';
+      tick: number;
+      slot: number;
+      blocked: 'asteroid' | 'missile' | 'worm';
+      cue?: string;
+    }
+  | { kind: 'finish'; tick: number; slot: number; rank: number; simMs: number; cue?: string }
+  | { kind: 'phase'; tick: number; from: RacePhase; to: RacePhase; cue?: string }
+  | { kind: 'blackHole'; tick: number; sMm: number; cue?: string }
+  | {
+      kind: 'crate';
+      tick: number;
+      id: string;
+      kindType: RaceCrateKind;
+      active: boolean;
+      bySlot?: number;
+      cue?: string;
+    }
+  | {
+      kind: 'missile';
+      tick: number;
+      fromSlot: number;
+      targetSlot: number;
+      hitTick: number;
+      cue?: string;
+    }
+  | {
+      kind: 'phaseJump';
+      tick: number;
+      slot: number;
+      toRank: number;
+      displacedSlot: number | null;
+      cue?: string;
+    };
+
+export interface RaceLiveSnapshot {
+  proto: number;
+  raceId: string;
+  phase: RacePhase;
+  track: RaceTrackHeader;
+  grid: readonly RaceGridEntry[];
+  tick: number;
+  simMs: number;
+  /** Optional wall-clock ms when 10 s countdown ends (5 s Semáforo sync). */
+  countdownEndsAt?: number | null;
+  lastFrame: RaceLiveFrame | null;
+  chokes?: readonly RaceChokeState[];
+  crates?: readonly RaceCrateState[];
+  cameraMode?: RaceCameraMode;
+  cosmeticSeed: number;
+  prizeLabel?: string;
+  prizeKind?: RacePrizeKind;
+  /** Present and rendered ONLY when `phase === 'finished'`. */
+  podium?: readonly RacePodiumEntry[];
+}
+
+export interface SanitizedRaceLiveSnapshot {
+  proto: typeof RACE_LIVE_PROTO;
+  raceId: string;
+  phase: RacePhase;
+  track: RaceTrackHeader;
+  grid: readonly RaceGridEntry[];
+  tick: number;
+  simMs: number;
+  countdownEndsAt: number | null;
+  lastFrame: RaceLiveFrame | null;
+  chokes: readonly RaceChokeState[];
+  crates: readonly RaceCrateState[];
+  cameraMode: RaceCameraMode;
+  cosmeticSeed: number;
+  prizeLabel?: string;
+  prizeKind?: RacePrizeKind;
+  podium: readonly SanitizedRacePodiumEntry[];
+}
+
+export interface InterpolatedPilotState {
+  slot: number;
+  pilotId: string;
+  displayName: string;
+  shipId: string;
+  /** Normalized centerline progress [0..1] derived strictly from interpolated `sMm / lengthMm`. */
+  progress: number;
+  /** Lateral offset in meters derived from `latMm / 1000`. */
+  laneMeters: number;
+  speedMS: number;
+  flags: number;
+  turboActive: boolean;
+  shielded: boolean;
+  wormLatched: boolean;
+  respawning: boolean;
+  inNebula: boolean;
+  inBlackHole: boolean;
+  finished: boolean;
+  /** Authoritative finish rank derived ONLY from `finish` events / finished podium (never interpolation!). */
+  finishRank: number | null;
+}
+
+export interface RaceDegradationProfile {
+  level: 0 | 1 | 2 | 3 | 4 | 5;
+  dprCap: number;
+  shadows: boolean;
+  labelLimit: number;
+  particleScale: number;
+  fallback2d: boolean;
+}
+
+/**
+ * 5-step non-oscillating GPU degradation ladder before 2D fallback (ADR-0024 §7):
+ *  0 = full PBR (DPR <= 1.5, shadows, all labels, full particles)
+ *  1 = DPR -> 1.0
+ *  2 = shadows off
+ *  3 = labels top-8 + camera-focused only
+ *  4 = reduced particles
+ *  5 = fallback to PixiJS 2D
+ */
+export const RACE_DEGRADATION_LADDER: readonly RaceDegradationProfile[] = [
+  { level: 0, dprCap: 1.5, shadows: true, labelLimit: 24, particleScale: 1.0, fallback2d: false },
+  { level: 1, dprCap: 1.0, shadows: true, labelLimit: 24, particleScale: 1.0, fallback2d: false },
+  { level: 2, dprCap: 1.0, shadows: false, labelLimit: 24, particleScale: 1.0, fallback2d: false },
+  { level: 3, dprCap: 1.0, shadows: false, labelLimit: 8, particleScale: 1.0, fallback2d: false },
+  { level: 4, dprCap: 1.0, shadows: false, labelLimit: 8, particleScale: 0.35, fallback2d: false },
+  { level: 5, dprCap: 1.0, shadows: false, labelLimit: 8, particleScale: 0.0, fallback2d: true },
+] as const;
+
+export function getRaceDegradationProfile(level: number): RaceDegradationProfile {
+  const idx = Math.max(0, Math.min(RACE_DEGRADATION_LADDER.length - 1, Math.floor(level)));
+  return RACE_DEGRADATION_LADDER[idx] ?? RACE_DEGRADATION_LADDER[0]!;
+}
+
+/** Type guard detecting a v1 (`proto: 1`) live Race snapshot vs legacy 2.5D payload. */
+export function isRaceLiveSnapshotCandidate(raw: unknown): raw is { proto: unknown } {
+  return typeof raw === 'object' && raw !== null && 'proto' in raw;
+}
+
+export function isSupportedRaceProto(raw: unknown): boolean {
+  return isRaceLiveSnapshotCandidate(raw) && raw.proto === RACE_LIVE_PROTO;
+}
+
+export function normalizeRaceCameraMode(raw: unknown): RaceCameraMode {
+  if (typeof raw === 'string' && (RACE_CAMERA_MODES as readonly string[]).includes(raw)) {
+    return raw as RaceCameraMode;
+  }
+  return 'auto_tv';
+}
+
+/**
+ * Sanitizes an authoritative `proto: 1` live snapshot.
+ * Returns `null` if `proto !== 1` so the overlay displays "Update app" instead of painting corrupt state.
+ * Strictly strips `podium` whenever `phase !== 'finished'` (secrecy invariant).
+ */
+export function sanitizeRaceLiveSnapshot(raw: unknown): SanitizedRaceLiveSnapshot | null {
+  if (!isSupportedRaceProto(raw)) return null;
+  const s = raw as RaceLiveSnapshot;
+  const validPhases: readonly RacePhase[] = [
+    'idle',
+    'lobby',
+    'countdown',
+    'running',
+    'safety_delay',
+    'finished',
+  ];
+  const phase: RacePhase = validPhases.includes(s.phase) ? s.phase : 'idle';
+  const lengthMm = Math.max(100_000, Math.round(Number(s.track?.lengthMm) || 2_200_000));
+  const variant = ((Math.floor(Number(s.track?.variant) || 0) % 5) + 5) % 5;
+
+  const podium: SanitizedRacePodiumEntry[] =
+    phase === 'finished' && Array.isArray(s.podium)
+      ? s.podium
+          .filter((e) => e && (e.rank === 1 || e.rank === 2 || e.rank === 3))
+          .slice(0, 3)
+          .map((e, idx) => ({
+            rank: e.rank,
+            pilotId: String(e.pilotId ?? `podium-${idx}`).slice(0, 32),
+            displayName: String(e.displayName ?? '').slice(0, 32),
+            shipId: suitShipFromName(e.shipId) ?? DEFAULT_SUIT_SHIP,
+            prizeQc:
+              e.prizeQc !== undefined ? Math.max(0, Math.round(Number(e.prizeQc) || 0)) : undefined,
+            prizeKind: e.prizeKind === 'caja' && e.rank !== 1 ? undefined : e.prizeKind,
+            prizeAmount:
+              e.prizeAmount !== undefined
+                ? Math.max(0, Math.round(Number(e.prizeAmount) || 0))
+                : undefined,
+            prizeLabel: typeof e.prizeLabel === 'string' ? e.prizeLabel.slice(0, 40) : undefined,
+          }))
+      : [];
+
+  return {
+    proto: RACE_LIVE_PROTO,
+    raceId: String(s.raceId ?? 'race-0').slice(0, 48),
+    phase,
+    track: {
+      system: normalizeRaceTrackId(s.track?.system),
+      variant,
+      size: normalizeRaceTrackSize(s.track?.size),
+      lengthMm,
+      geometryRev: String(s.track?.geometryRev ?? '').slice(0, 64),
+    },
+    grid: Array.isArray(s.grid)
+      ? s.grid.slice(0, 32).map((g, idx) => ({
+          pilotId: String(g.pilotId ?? `p-${idx}`).slice(0, 32),
+          displayName: String(g.displayName ?? `Pilot ${idx + 1}`).slice(0, 28),
+          shipId: String(g.shipId ?? 'falcon').slice(0, 24),
+          slot: Math.max(0, Math.floor(Number(g.slot) || idx)),
+          shielded: Boolean(g.shielded),
+        }))
+      : [],
+    tick: Math.max(0, Math.floor(Number(s.tick) || 0)),
+    simMs: Math.max(0, Math.floor(Number(s.simMs) || 0)),
+    countdownEndsAt: typeof s.countdownEndsAt === 'number' ? s.countdownEndsAt : null,
+    lastFrame: s.lastFrame && Array.isArray(s.lastFrame.p) ? s.lastFrame : null,
+    chokes: Array.isArray(s.chokes) ? s.chokes : [],
+    crates: Array.isArray(s.crates) ? s.crates : [],
+    cameraMode: normalizeRaceCameraMode(s.cameraMode),
+    cosmeticSeed: (Number(s.cosmeticSeed) || 20261218) >>> 0,
+    prizeLabel: typeof s.prizeLabel === 'string' ? s.prizeLabel.slice(0, 40) : undefined,
+    prizeKind: s.prizeKind,
+    podium,
+  };
+}
+
+/**
+ * Pure 1-frame interpolator (100–150 ms playback buffer behind latest 10 Hz Rust frame).
+ * NEVER extrapolates beyond `alpha = 1.0`, and derives final podium/finish rank ONLY
+ * from `finishRankBySlot` populated by authoritative `finish` events (ADR-0024 §5).
+ */
+export function interpolateRaceFrames(
+  grid: readonly RaceGridEntry[],
+  lengthMm: number,
+  prevFrame: RaceLiveFrame | null,
+  nextFrame: RaceLiveFrame | null,
+  renderSimMs: number,
+  finishRankBySlot: ReadonlyMap<number, number>,
+): InterpolatedPilotState[] {
+  const safeLen = Math.max(1, lengthMm);
+  const frameA = prevFrame ?? nextFrame;
+  const frameB = nextFrame ?? prevFrame;
+  if (!frameA || !frameB) {
+    return grid.map((g) => ({
+      slot: g.slot,
+      pilotId: g.pilotId,
+      displayName: g.displayName,
+      shipId: g.shipId,
+      progress: 0.015,
+      laneMeters: 0,
+      speedMS: 0,
+      flags: g.shielded ? RACE_PILOT_FLAG.SHIELD : 0,
+      turboActive: false,
+      shielded: g.shielded,
+      wormLatched: false,
+      respawning: false,
+      inNebula: false,
+      inBlackHole: false,
+      finished: false,
+      finishRank: finishRankBySlot.get(g.slot) ?? null,
+    }));
+  }
+
+  const span = frameB.simMs - frameA.simMs;
+  // Strictly clamp alpha to [0, 1] -> NEVER extrapolates more than 1 frame!
+  const alpha = span > 0 ? Math.max(0, Math.min(1, (renderSimMs - frameA.simMs) / span)) : 1;
+
+  const mapA = new Map<number, RaceFrameTuple>();
+  for (const row of frameA.p) mapA.set(row[0], row);
+  const mapB = new Map<number, RaceFrameTuple>();
+  for (const row of frameB.p) mapB.set(row[0], row);
+
+  return grid.map((g) => {
+    const a = mapA.get(g.slot) ?? mapB.get(g.slot);
+    const b = mapB.get(g.slot) ?? mapA.get(g.slot);
+    const sMm = a && b ? a[1] + (b[1] - a[1]) * alpha : 0;
+    const latMm = a && b ? a[2] + (b[2] - a[2]) * alpha : 0;
+    const speedMmS = a && b ? a[3] + (b[3] - a[3]) * alpha : 0;
+    const flags = b ? b[4] : a ? a[4] : 0;
+    const finishRank = finishRankBySlot.get(g.slot) ?? null;
+
+    return {
+      slot: g.slot,
+      pilotId: g.pilotId,
+      displayName: g.displayName,
+      shipId: g.shipId,
+      progress: Math.max(0, Math.min(1, sMm / safeLen)),
+      laneMeters: latMm / 1000,
+      speedMS: speedMmS / 1000,
+      flags,
+      turboActive: (flags & RACE_PILOT_FLAG.TURBO) !== 0,
+      shielded: (flags & RACE_PILOT_FLAG.SHIELD) !== 0,
+      wormLatched: (flags & RACE_PILOT_FLAG.WORM_LATCHED) !== 0,
+      respawning: (flags & RACE_PILOT_FLAG.RESPAWNING) !== 0,
+      inNebula: (flags & RACE_PILOT_FLAG.IN_NEBULA) !== 0,
+      inBlackHole: (flags & RACE_PILOT_FLAG.IN_BLACK_HOLE) !== 0,
+      finished: finishRank !== null || (flags & RACE_PILOT_FLAG.FINISHED) !== 0,
+      finishRank,
+    };
+  });
+}
+
+/** Sorts live standings: authoritative `finishRank` ALWAYS wins over interpolated progress! */
+export function sortInterpolatedStandings(
+  pilots: readonly InterpolatedPilotState[],
+): InterpolatedPilotState[] {
+  return [...pilots].sort((a, b) => {
+    if (a.finishRank !== null && b.finishRank !== null) return a.finishRank - b.finishRank;
+    if (a.finishRank !== null) return -1;
+    if (b.finishRank !== null) return 1;
+    return b.progress - a.progress || a.slot - b.slot;
+  });
+}

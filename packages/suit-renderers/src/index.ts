@@ -68,6 +68,46 @@ export {
   type TrackMetrics,
 } from './race-model';
 export {
+  RACE_CAMERA_MODES,
+  RACE_DEGRADATION_LADDER,
+  RACE_INTERPOLATION_DELAY_MS,
+  RACE_LIVE_PROTO,
+  RACE_PILOT_FLAG,
+  getRaceDegradationProfile,
+  interpolateRaceFrames,
+  isRaceLiveSnapshotCandidate,
+  isSupportedRaceProto,
+  normalizeRaceCameraMode,
+  sanitizeRaceLiveSnapshot,
+  sortInterpolatedStandings,
+  type InterpolatedPilotState,
+  type RaceCameraMode,
+  type RaceChokeState,
+  type RaceCrateKind,
+  type RaceCrateState,
+  type RaceDegradationProfile,
+  type RaceFrameTuple,
+  type RaceGridEntry,
+  type RaceLiveEvent,
+  type RaceLiveFrame,
+  type RaceLiveSnapshot,
+  type RaceTrackHeader,
+  type SanitizedRaceLiveSnapshot,
+} from './race-3d-contract';
+export {
+  RACE_VARIANT_NAMES,
+  buildCanonicalTrackJson,
+  createDeterministicRng,
+  type RaceCrateAnchorJson,
+  type RaceNarrowZoneJson,
+  type RaceTrackJson,
+} from './race-tracks-data';
+export {
+  RACE_3D_DEMO_CYCLE_MS,
+  sampleRace3DDemoPlayback,
+  type Race3DDemoPlayback,
+} from './race-3d-demo-fixture';
+export {
   COIN_DEMO_CYCLE_MS,
   DATAHACK_DEMO_CYCLE_MS,
   MINING_DEMO_CYCLE_MS,
