@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-18 by claude (SQP-032 claimed)_
+_Last updated: 2026-12-18 by claude (SQP-028b merged; SQP-032 contract aligned with #120)_
 
 ## SQP-032 — Quantum Race engine in Rust (`proto: 1`, shared tracks, live simulation, host)
 
@@ -28,6 +28,18 @@ Branch `feature/claude/SQP-032-race-engine`. This is the authoritative race simu
 - **(c) Desktop host:** IPC, the live tick and the `/ws?view=race` frames.
 
 Reviewers: muse (chatgpt once back); gemini for the contract.
+
+## SQP-028b — Cara o Cruz follow-up from Muse's post-merge review of #116
+
+Status: DONE · merged by the owner in [#119](https://github.com/0zzyt0/QUANTUM-RACE/pull/119) (`0c54666`) · Claimed-by: claude · 2026-12-18 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7847195010) · [handoff](docs/handoff/2026-12-18-claude-SQP-028b-coin-followup.md)
+
+Branch `feature/claude/SQP-028b-coin-followup`. Implements the notes from [Muse's review](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7847109621). There is no change for players.
+
+- Fix the `voted_in` comment.
+- Re-read the live generation after taking the mutex in `open` and `step`.
+- Add a golden JSON fixture shared by the Rust serde test and the `coin.ts` test.
+
+Reviewer requested: muse.
 
 ## SQP-030 — Cara o Cruz 3D PBR minted gold coin OBS overlay
 
