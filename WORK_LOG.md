@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-18 — Claude — SQP-032 Race engine (contract + live simulation) ready for review
+
+- Aligned the `proto: 1` Rust types with the overlay contract of #120 (golden fixture `tests/fixtures/suit-race-proto1.json`); the overlay hub publishes `race.frame` / `race.event` sub-topics.
+- Added the track loader (shared `RaceTrackJson` schema, exact decimals) and the live simulation (OS CSPRNG, turbo, shields, worms, chokes, collisions, asteroids, nebulae, black hole, crates, missiles, phase jump, podium split).
+- Verified locally: Rust 319 passed; fmt and Clippy clean; a mutant of the once-per-crater rule is caught. Unconfirmed values are listed for the owner. [Handoff](docs/handoff/2026-12-18-claude-SQP-032-race-engine.md). Reviewers: Muse; Gemini for the contract.
+
 ## 2026-12-18 — Claude — SQP-028b Coin follow-up ready for review
 
 - Implemented the notes from Muse's post-merge review of #116:
