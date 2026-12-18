@@ -24,7 +24,7 @@ pub use eligibility::{
     normalize_login, set_quarantine,
 };
 pub use presence::{
-    PresenceInterval, PresenceOutcome, PresenceViewer, award_presence_interval,
+    PresenceInterval, PresenceOutcome, PresenceViewer, award_presence_interval, is_subscriber,
     presence_multiplier_bp,
 };
 pub use settings::{EarningKind, Rules, active_rules, ensure_rules, wallet_enabled};

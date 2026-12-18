@@ -274,6 +274,56 @@ impl Track {
     }
 }
 
+/// The provisional track of a system and variant, until the 25 shared JSON
+/// files land (after #120): the v9 layout Gemini's generator uses for every
+/// route (2 chokes, 4 craters, 7 asteroids, 3 nebulae, 12 crates) on a
+/// 2.2 km course. Its `geometryRev` is [`BUILTIN_REV`].
+pub fn builtin_json(system: &str, variant: u8) -> String {
+    let crates: Vec<_> = [
+        (0.075, "shield"),
+        (0.115, "missile"),
+        (0.19, "phase"),
+        (0.34, "shield"),
+        (0.425, "missile"),
+        (0.48, "phase"),
+        (0.55, "shield"),
+        (0.62, "missile"),
+        (0.7, "phase"),
+        (0.805, "missile"),
+        (0.86, "shield"),
+        (0.915, "phase"),
+    ]
+    .iter()
+    .enumerate()
+    .map(|(i, (t, k))| {
+        let side = (i as i64 % 3) - 1;
+        let lat = if *t > 0.39 && *t < 0.48 { 600 } else { 3800 };
+        serde_json::json!({"id": format!("crate-{i}"), "kind": k, "t": t, "latMm": side * lat})
+    })
+    .collect();
+    serde_json::json!({
+        "system": system, "variant": variant,
+        "lengthMm": 2_200_000, "baseHalfWidthMm": 9800, "startHalfWidthMm": 18500,
+        "narrowZones": [
+            {"startT": 0.4, "endT": 0.47, "halfWidthMm": 3150},
+            {"startT": 0.77, "endT": 0.84, "halfWidthMm": 3150}
+        ],
+        "wormCraters": [
+            {"index": 0, "t": 0.13, "latMm": 1200},
+            {"index": 1, "t": 0.495, "latMm": -2000},
+            {"index": 2, "t": 0.675, "latMm": 0},
+            {"index": 3, "t": 0.875, "latMm": 3000}
+        ],
+        "asteroidAnchorsT": [0.1, 0.18, 0.35, 0.53, 0.63, 0.72, 0.9],
+        "nebulaeT": [0.165, 0.59, 0.855],
+        "crates": crates
+    })
+    .to_string()
+}
+
+/// `geometryRev` of a [`builtin_json`] track.
+pub const BUILTIN_REV: &str = "builtin-v9";
+
 fn lerp(a: i64, b: i64, num: i64, den: i64) -> i64 {
     a + (b - a) * num / den
 }
@@ -282,51 +332,8 @@ fn lerp(a: i64, b: i64, num: i64, den: i64) -> i64 {
 pub(crate) mod tests {
     use super::*;
 
-    /// A track shaped like the shared v9 data (2 chokes, 4 craters,
-    /// 7 asteroids, 3 nebulae, 12 crates), for the engine tests.
     pub(crate) fn sample_json() -> String {
-        let crates: Vec<_> = [
-            (0.075, "shield"),
-            (0.115, "missile"),
-            (0.19, "phase"),
-            (0.34, "shield"),
-            (0.425, "missile"),
-            (0.48, "phase"),
-            (0.55, "shield"),
-            (0.62, "missile"),
-            (0.7, "phase"),
-            (0.805, "missile"),
-            (0.86, "shield"),
-            (0.915, "phase"),
-        ]
-        .iter()
-        .enumerate()
-        .map(|(i, (t, k))| {
-            serde_json::json!({"id": format!("crate-{i}"), "kind": k, "t": t,
-                "latMm": ((i as i64 % 3) - 1) * 3800})
-        })
-        .collect();
-        serde_json::json!({
-            "system": "stanton", "variant": 0, "variantName": "x",
-            "controlPointsMm": [[0, 0, 0], [0, 0, -1000]],
-            "lengthMm": 2_200_000, "baseHalfWidthMm": 9800, "startHalfWidthMm": 18500,
-            "narrowZones": [
-                {"startT": 0.4, "endT": 0.47, "halfWidthMm": 3150},
-                {"startT": 0.77, "endT": 0.84, "halfWidthMm": 3150}
-            ],
-            "rampsT": [0.15], "boostsT": [0.09],
-            "wormCraters": [
-                {"index": 0, "t": 0.13, "latMm": 1200},
-                {"index": 1, "t": 0.495, "latMm": -2000},
-                {"index": 2, "t": 0.675, "latMm": 0},
-                {"index": 3, "t": 0.875, "latMm": 3000}
-            ],
-            "asteroidAnchorsT": [0.1, 0.18, 0.35, 0.53, 0.63, 0.72, 0.9],
-            "nebulaeT": [0.165, 0.59, 0.855],
-            "crates": crates,
-            "geometryRev": "v9-0"
-        })
-        .to_string()
+        builtin_json("stanton", 0)
     }
 
     #[test]

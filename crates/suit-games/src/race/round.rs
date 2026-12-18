@@ -27,7 +27,7 @@ use suit_economy::settings::{
 };
 use suit_economy::{
     Applied, MINIGAME_REFUND, Op, Purpose, UserId, Verdict, credit_qc, credit_tickets, debit_qc,
-    eligibility, refund_qc,
+    eligibility, is_subscriber, refund_qc,
 };
 
 use super::proto::{Phase, PrizeKind, TrackSize};
@@ -350,13 +350,13 @@ pub async fn open_race(
 }
 
 /// `!unirse` from a verified viewer; `sent_at` is when the message was sent.
-/// The fee is charged in the same transaction as the entry.
+/// The fee is charged in the same transaction as the entry. Subscribers
+/// (any tier, from the synced subscription status) start with a shield.
 pub async fn join_race(
     conn: &mut SqliteConnection,
     user: UserId,
     display_name: &str,
     ship_id: Option<&str>,
-    subscriber: bool,
     sent_at: Millis,
 ) -> Result<JoinOutcome> {
     if user < 1 {
@@ -397,6 +397,7 @@ pub async fn join_race(
             Err(e) => return Err(e),
         }
     }
+    let subscriber = is_subscriber(&mut tx, user).await?;
     let name: String = display_name
         .chars()
         .filter(|c| !c.is_control())
@@ -654,6 +655,20 @@ async fn finish_in(
     )
     .await?;
     Ok(round.view())
+}
+
+/// The running race and this viewer's pilot in it, for `!turbo`.
+pub async fn pilot_of(
+    conn: &mut SqliteConnection,
+    user: UserId,
+) -> Result<Option<(String, String)>> {
+    Ok(read(conn)
+        .await?
+        .filter(|r| r.phase == Phase::Running)
+        .and_then(|r| {
+            let pilot = r.entries.iter().find(|e| e.user == user)?.pilot_id.clone();
+            Some((r.id, pilot))
+        }))
 }
 
 /// Cancels a race left live by an earlier run of the app (a crash or a

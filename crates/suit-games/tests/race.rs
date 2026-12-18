@@ -78,7 +78,17 @@ async fn lobby(c: &mut SqliteConnection, cfg: RaceConfig, n: i64) -> (String, Ve
     let mut users = Vec::new();
     for i in 0..n {
         let u = pilot(c, base + i, 1_000).await;
-        let out = join_race(c, u, &format!("Pilot{i}"), None, i == 0, T0 + 1_000)
+        if i == 0 {
+            sqlx::query(
+                "INSERT INTO subscription_status (user_id, tier, updated_at) VALUES (?, 'tier1', ?)",
+            )
+            .bind(u)
+            .bind(T0)
+            .execute(&mut *c)
+            .await
+            .unwrap();
+        }
+        let out = join_race(c, u, &format!("Pilot{i}"), None, T0 + 1_000)
             .await
             .unwrap();
         assert_eq!(out, JoinOutcome::Joined);
@@ -183,9 +193,7 @@ async fn joining_rules() {
     let mut c = pool.acquire().await.unwrap();
     let u = pilot(&mut c, 1, 1_000).await;
     assert_eq!(
-        join_race(&mut c, u, "Pilot1", None, false, T0)
-            .await
-            .unwrap(),
+        join_race(&mut c, u, "Pilot1", None, T0).await.unwrap(),
         JoinOutcome::NoLobby
     );
     let race = open_race(&mut c, config(PrizeKind::Qc, 1_000, 600), T0)
@@ -199,27 +207,25 @@ async fn joining_rules() {
         ErrorCode::GameActive
     );
     assert_eq!(
-        join_race(&mut c, u, "Pilot1", Some("nova"), false, T0 - 1)
+        join_race(&mut c, u, "Pilot1", Some("nova"), T0 - 1)
             .await
             .unwrap(),
         JoinOutcome::Closed
     );
     assert_eq!(
-        join_race(&mut c, u, "Pilot1", Some("nova"), false, T0 + 1)
+        join_race(&mut c, u, "Pilot1", Some("nova"), T0 + 1)
             .await
             .unwrap(),
         JoinOutcome::Joined
     );
     assert_eq!(
-        join_race(&mut c, u, "Pilot1", None, false, T0 + 2)
-            .await
-            .unwrap(),
+        join_race(&mut c, u, "Pilot1", None, T0 + 2).await.unwrap(),
         JoinOutcome::AlreadyJoined
     );
     assert_eq!(qc(&mut c, u).await, 400, "charged once");
     let poor = pilot(&mut c, 2, 100).await;
     assert_eq!(
-        join_race(&mut c, poor, "Pilot2", None, false, T0 + 3)
+        join_race(&mut c, poor, "Pilot2", None, T0 + 3)
             .await
             .unwrap(),
         JoinOutcome::NotEnoughQc
@@ -230,14 +236,12 @@ async fn joining_rules() {
         .await
         .unwrap();
     assert_eq!(
-        join_race(&mut c, q, "Pilot3", None, false, T0 + 4)
-            .await
-            .unwrap(),
+        join_race(&mut c, q, "Pilot3", None, T0 + 4).await.unwrap(),
         JoinOutcome::NotEligible(Verdict::Quarantined)
     );
     let late = pilot(&mut c, 4, 1_000).await;
     assert_eq!(
-        join_race(&mut c, late, "Pilot4", None, false, T0 + 60_000)
+        join_race(&mut c, late, "Pilot4", None, T0 + 60_000)
             .await
             .unwrap(),
         JoinOutcome::Closed,
@@ -248,7 +252,7 @@ async fn joining_rules() {
         .await
         .unwrap();
     assert_eq!(
-        join_race(&mut c, late, "Pilot4", None, false, T0 + 30_001)
+        join_race(&mut c, late, "Pilot4", None, T0 + 30_001)
             .await
             .unwrap(),
         JoinOutcome::NoLobby

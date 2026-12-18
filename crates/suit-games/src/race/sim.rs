@@ -20,6 +20,11 @@ use super::proto::{
 };
 use super::track::Track;
 
+/// The ships of the hangar (`SUIT_SHIP_IDS` in `packages/suit-renderers`).
+pub const SHIPS: [&str; 10] = [
+    "falcon", "lance", "manta", "hammer", "wasp", "raven", "trident", "mule", "comet", "specter",
+];
+
 /// Ticks per second.
 pub const TPS: i64 = 1000 / FRAME_MS as i64;
 
