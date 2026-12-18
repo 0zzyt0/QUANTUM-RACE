@@ -284,7 +284,11 @@ pub async fn coin_get_state(state: State<'_, AppState>) -> Result<crate::coin::C
     let db = open_db(&state)?;
     state
         .coin
-        .status(&db.pool, state.twitch.live_now(), suit_core::now_millis())
+        .status(
+            &db.pool,
+            &|| state.twitch.live_now(),
+            suit_core::now_millis(),
+        )
         .await
 }
 
@@ -303,7 +307,7 @@ pub async fn coin_open(
         .coin
         .open(
             &db.pool,
-            state.twitch.live_now(),
+            &|| state.twitch.live_now(),
             kind,
             amount,
             seconds,

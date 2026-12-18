@@ -160,7 +160,8 @@ impl Router {
         let window = self.live_now().covering(msg.sent_at);
         // Set when a redemption was applied inside `window`.
         let mut spent_in: Option<u64> = None;
-        // Set when a Cara o Cruz vote was stored inside `window`.
+        // Set when a Cara o Cruz vote was attempted inside `window` (stored
+        // or not): such a vote is re-checked against the live generation.
         let mut voted_in: Option<u64> = None;
 
         // Reserve the write lock before the first read: a deferred

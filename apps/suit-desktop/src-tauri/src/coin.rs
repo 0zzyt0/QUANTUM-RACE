@@ -61,13 +61,13 @@ impl CoinHost {
     pub async fn status(
         &self,
         pool: &SqlitePool,
-        live: LiveWindow,
+        live: &(dyn Fn() -> LiveWindow + Sync),
         now: Millis,
     ) -> Result<CoinStatus> {
         let mut c = pool.acquire().await.map_err(storage)?;
         Ok(CoinStatus {
             round: suit_games::coin_info(&mut c).await?,
-            live: live.is_open(),
+            live: live().is_open(),
             server_now: now,
         })
     }
@@ -75,15 +75,16 @@ impl CoinHost {
     pub async fn open(
         &self,
         pool: &SqlitePool,
-        live: LiveWindow,
+        live: &(dyn Fn() -> LiveWindow + Sync),
         kind: RewardKind,
         amount: i64,
         seconds: i64,
         now: Millis,
     ) -> Result<CoinView> {
         let mut bound = self.bound.lock().await;
-        let generation = live.generation().ok_or_else(offline)?;
         let mut c = pool.acquire().await.map_err(storage)?;
+        // Read after every wait: the observation the round belongs to.
+        let generation = live().generation().ok_or_else(offline)?;
         let view = suit_games::open_coin(&mut c, kind, amount, seconds, now).await?;
         *bound = Some((view.id.clone(), generation));
         Ok(view)
@@ -98,14 +99,20 @@ impl CoinHost {
 
     /// Cancels an open round whose live observation ended, and settles a
     /// round that is due. Returns the round if this step ended it.
+    ///
+    /// `live` is read after the mutex and the connection are held, so a
+    /// drop seen while waiting cancels instead of paying. What remains is
+    /// a drop during the settlement transaction itself (accepted by the
+    /// owner, 2026-12-18).
     pub async fn step(
         &self,
         pool: &SqlitePool,
-        live: LiveWindow,
+        live: &(dyn Fn() -> LiveWindow + Sync),
         now: Millis,
     ) -> Result<Option<CoinView>> {
         let bound = self.bound.lock().await;
         let mut c = pool.acquire().await.map_err(storage)?;
+        let live = live();
         let Some(round) = suit_games::coin_info(&mut c)
             .await?
             .filter(|r| r.state == CoinState::Open)
@@ -133,17 +140,17 @@ pub async fn run(app: tauri::AppHandle) {
         tokio::time::sleep(STEP).await;
         let state = app.state::<crate::state::AppState>();
         let Some(db) = state.database() else { continue };
-        let live = state.twitch.live_now();
+        let live = || state.twitch.live_now();
         if let Err(e) = state
             .coin
-            .step(&db.pool, live, suit_core::now_millis())
+            .step(&db.pool, &live, suit_core::now_millis())
             .await
         {
             tracing::warn!(code = ?e.code, "coin step failed; retrying");
         }
         let Ok(status) = state
             .coin
-            .status(&db.pool, live, suit_core::now_millis())
+            .status(&db.pool, &live, suit_core::now_millis())
             .await
         else {
             continue;
@@ -218,25 +225,31 @@ mod tests {
         let (_d, pool, user) = pool().await;
         let host = CoinHost::default();
         let e = host
-            .open(&pool, LiveWindow::Closed, RewardKind::Qc, 100, 10, T0)
+            .open(&pool, &|| LiveWindow::Closed, RewardKind::Qc, 100, 10, T0)
             .await
             .unwrap_err();
         assert_eq!(e.code, ErrorCode::InvalidStateTransition);
         assert_eq!(e.details.unwrap()["reason"], "offline");
-        host.open(&pool, live(3), RewardKind::Qc, 100, 10, T0)
+        host.open(&pool, &|| live(3), RewardKind::Qc, 100, 10, T0)
             .await
             .unwrap();
         vote(&pool, user, T0 + 1).await;
-        assert_eq!(host.step(&pool, live(3), T0 + 9_999).await.unwrap(), None);
+        assert_eq!(
+            host.step(&pool, &|| live(3), T0 + 9_999).await.unwrap(),
+            None
+        );
         let done = host
-            .step(&pool, live(3), T0 + 10_000)
+            .step(&pool, &|| live(3), T0 + 10_000)
             .await
             .unwrap()
             .unwrap();
         assert_eq!((done.state, done.awarded), (CoinState::Settled, 1));
         assert_eq!(qc(&pool, user).await, 100);
-        assert_eq!(host.step(&pool, live(3), T0 + 11_000).await.unwrap(), None);
-        let status = host.status(&pool, live(3), T0 + 12_000).await.unwrap();
+        assert_eq!(
+            host.step(&pool, &|| live(3), T0 + 11_000).await.unwrap(),
+            None
+        );
+        let status = host.status(&pool, &|| live(3), T0 + 12_000).await.unwrap();
         assert_eq!(status.round.unwrap().state, CoinState::Settled);
         assert!(status.live);
     }
@@ -249,11 +262,11 @@ mod tests {
             for at in [T0 + 5_000, T0 + 20_000] {
                 let (_d, pool, user) = pool().await;
                 let host = CoinHost::default();
-                host.open(&pool, live(3), RewardKind::Qc, 100, 10, T0)
+                host.open(&pool, &|| live(3), RewardKind::Qc, 100, 10, T0)
                     .await
                     .unwrap();
                 vote(&pool, user, T0 + 1).await;
-                let done = host.step(&pool, after, at).await.unwrap().unwrap();
+                let done = host.step(&pool, &|| after, at).await.unwrap().unwrap();
                 assert_eq!(
                     (done.state, done.end_reason, done.awarded),
                     (CoinState::Cancelled, Some(CoinEnd::Offline), 0),
@@ -270,13 +283,13 @@ mod tests {
         for now_live in [live(3), LiveWindow::Closed] {
             let (_d, pool, user) = pool().await;
             CoinHost::default()
-                .open(&pool, live(3), RewardKind::Qc, 100, 10, T0)
+                .open(&pool, &|| live(3), RewardKind::Qc, 100, 10, T0)
                 .await
                 .unwrap();
             vote(&pool, user, T0 + 1).await;
             let host = CoinHost::default();
             let done = host
-                .step(&pool, now_live, T0 + 20_000)
+                .step(&pool, &|| now_live, T0 + 20_000)
                 .await
                 .unwrap()
                 .unwrap();
@@ -290,7 +303,7 @@ mod tests {
         let (_d, pool, user) = pool().await;
         let host = CoinHost::default();
         let first = host
-            .open(&pool, live(3), RewardKind::Qc, 100, 10, T0)
+            .open(&pool, &|| live(3), RewardKind::Qc, 100, 10, T0)
             .await
             .unwrap();
         host.cancel(&pool, &first.id, T0 + 1).await.unwrap();
@@ -302,7 +315,7 @@ mod tests {
         drop(c);
         vote(&pool, user, T0 + 3).await;
         let done = host
-            .step(&pool, live(3), T0 + 20_000)
+            .step(&pool, &|| live(3), T0 + 20_000)
             .await
             .unwrap()
             .unwrap();
@@ -315,21 +328,86 @@ mod tests {
         let (_d, pool, _user) = pool().await;
         let host = CoinHost::default();
         let first = host
-            .open(&pool, live(3), RewardKind::Qc, 100, 10, T0)
+            .open(&pool, &|| live(3), RewardKind::Qc, 100, 10, T0)
             .await
             .unwrap();
         host.cancel(&pool, &first.id, T0 + 1).await.unwrap();
         let second = host
-            .open(&pool, live(3), RewardKind::Qc, 100, 10, T0 + 2)
+            .open(&pool, &|| live(3), RewardKind::Qc, 100, 10, T0 + 2)
             .await
             .unwrap();
         assert!(
             host.cancel(&pool, &first.id, T0 + 3).await.is_err(),
             "stale id"
         );
-        let status = host.status(&pool, live(3), T0 + 4).await.unwrap();
+        let status = host.status(&pool, &|| live(3), T0 + 4).await.unwrap();
         assert_eq!(status.round.unwrap().id, second.id);
         let done = host.cancel(&pool, &second.id, T0 + 5).await.unwrap();
         assert_eq!(done.end_reason, Some(CoinEnd::Owner));
+    }
+
+    #[tokio::test]
+    async fn a_drop_seen_while_waiting_for_the_mutex_cancels_instead_of_paying() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let (_d, pool, user) = pool().await;
+        let host = std::sync::Arc::new(CoinHost::default());
+        host.open(&pool, &|| live(3), RewardKind::Qc, 100, 10, T0)
+            .await
+            .unwrap();
+        vote(&pool, user, T0 + 1).await;
+        let online = std::sync::Arc::new(AtomicBool::new(true));
+        // Something else holds the host (an IPC call) while the stream drops.
+        let held = host.bound.lock().await;
+        let task = {
+            let (host, pool, online) = (host.clone(), pool.clone(), online.clone());
+            tokio::spawn(async move {
+                let source = move || {
+                    if online.load(Ordering::SeqCst) {
+                        live(3)
+                    } else {
+                        LiveWindow::Closed
+                    }
+                };
+                host.step(&pool, &source, T0 + 10_000).await
+            })
+        };
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        online.store(false, Ordering::SeqCst);
+        drop(held);
+        let done = task.await.unwrap().unwrap().unwrap();
+        assert_eq!(
+            (done.state, done.end_reason),
+            (CoinState::Cancelled, Some(CoinEnd::Offline))
+        );
+        assert_eq!(qc(&pool, user).await, 0);
+    }
+
+    /// The IPC shape `coin_get_state` sends, pinned in a fixture that the
+    /// renderer's `coin.ts` test reads too.
+    #[test]
+    fn the_ipc_json_matches_the_shared_fixture() {
+        let status = CoinStatus {
+            round: Some(CoinView {
+                id: "00000000-0000-4000-8000-000000000001".into(),
+                state: CoinState::Cancelled,
+                kind: RewardKind::Tickets,
+                amount: 5,
+                opens_at: 1_765_700_000_000,
+                closes_at: 1_765_700_010_000,
+                heads: 3,
+                tails: 2,
+                winner: Some(suit_games::CoinSide::Heads),
+                awarded: 0,
+                ended_at: Some(1_765_700_012_000),
+                end_reason: Some(CoinEnd::Offline),
+            }),
+            live: true,
+            server_now: 1_765_700_013_000,
+        };
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/suit-coin-ipc.json"
+        ))
+        .unwrap();
+        assert_eq!(serde_json::to_value(&status).unwrap(), fixture);
     }
 }
