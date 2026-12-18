@@ -19,14 +19,20 @@ pub struct AppState {
     pub overlay: crate::overlay::OverlayRuntime,
     /// Cara o Cruz rounds (SQP-028).
     pub coin: crate::coin::CoinHost,
+    /// Quantum Race (SQP-032).
+    pub race: crate::race::RaceHost,
 }
 
 impl AppState {
     pub fn new(data_dir: PathBuf, environment: DataEnvironment, overlay_dir: PathBuf) -> Self {
+        // Accepted `!turbo` go from the chat router to the race host.
+        let (turbo_tx, turbo_rx) = tokio::sync::mpsc::unbounded_channel();
         Self {
-            twitch: crate::twitch::TwitchHub::new(data_dir.clone(), environment),
+            twitch: crate::twitch::TwitchHub::new(data_dir.clone(), environment)
+                .with_turbo(turbo_tx),
             overlay: crate::overlay::OverlayRuntime::new(&data_dir, environment, overlay_dir),
             coin: crate::coin::CoinHost::default(),
+            race: crate::race::RaceHost::new(turbo_rx),
             data_dir,
             environment,
             db: OnceCell::new(),

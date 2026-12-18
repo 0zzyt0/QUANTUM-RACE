@@ -7,6 +7,7 @@ use suit_economy::{
     ADMIN_ADJUSTMENT, Applied, Op, Purpose, Verdict, audit, balances, convert_qc_to_tickets,
     credit_qc, credit_tickets, debit_qc, debit_tickets, eligibility, set_quarantine,
 };
+use suit_economy::{MINIGAME_REFUND, refund_qc};
 
 const T0: i64 = 1_765_700_000_000;
 
@@ -789,4 +790,122 @@ async fn write_v1_crosscheck_file() {
         .unwrap();
     drop(c);
     db.pool.close().await;
+}
+
+// SQP-032: a cancelled race returns every entry fee exactly once.
+
+#[tokio::test]
+async fn a_refund_returns_each_bucket_once_and_is_not_lifetime_qc() {
+    let e = env(DataEnvironment::Demo).await;
+    let mut c = e.pool.acquire().await.unwrap();
+    let id = funded(&mut c, "pilot", 100, 900).await;
+    debit_qc(&mut c, id, 250, op("race:r1:fee:1", "minigame_fee"))
+        .await
+        .unwrap();
+    let refund = op("race:r1:refund:1", MINIGAME_REFUND);
+    assert_eq!(
+        refund_qc(&mut c, id, "race:r1:fee:1", refund)
+            .await
+            .unwrap(),
+        Applied::Applied
+    );
+    let w = balances(&mut c, id).await.unwrap();
+    assert_eq!(
+        (w.qc, w.giveaway_qc, w.loyalty_qc, w.lifetime_qc),
+        (1_000, 100, 900, 1_000)
+    );
+    assert_eq!(
+        refund_qc(&mut c, id, "race:r1:fee:1", refund)
+            .await
+            .unwrap(),
+        Applied::Duplicate
+    );
+    let err = refund_qc(
+        &mut c,
+        id,
+        "race:r1:fee:1",
+        op("race:r1:refund:again", MINIGAME_REFUND),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(err.code, ErrorCode::Conflict);
+    assert_eq!(balances(&mut c, id).await.unwrap().qc, 1_000);
+}
+
+#[tokio::test]
+async fn a_refund_needs_a_matching_charge_and_the_refund_source() {
+    let e = env(DataEnvironment::Demo).await;
+    let mut c = e.pool.acquire().await.unwrap();
+    let id = funded(&mut c, "pilot", 500, 0).await;
+    let other = funded(&mut c, "other", 500, 0).await;
+    debit_qc(&mut c, id, 50, op("fee-a", "minigame_fee"))
+        .await
+        .unwrap();
+    let r = op("ref-a", MINIGAME_REFUND);
+    assert_eq!(
+        refund_qc(&mut c, id, "nope", r).await.unwrap_err().code,
+        ErrorCode::NotFound
+    );
+    assert_eq!(
+        refund_qc(&mut c, other, "fee-a", r).await.unwrap_err().code,
+        ErrorCode::Conflict
+    );
+    // A credit, not a charge.
+    assert_eq!(
+        refund_qc(&mut c, id, "seed-g-pilot", r)
+            .await
+            .unwrap_err()
+            .code,
+        ErrorCode::NotFound
+    );
+    assert_eq!(
+        refund_qc(&mut c, id, "fee-a", op("ref-a", "presence"))
+            .await
+            .unwrap_err()
+            .code,
+        ErrorCode::InvalidArgument
+    );
+    // Nobody else may write the refund source.
+    for err in [
+        credit_qc(&mut c, id, 5, op("x1", MINIGAME_REFUND)).await,
+        debit_qc(&mut c, id, 5, op("x2", MINIGAME_REFUND)).await,
+    ] {
+        assert_eq!(err.unwrap_err().code, ErrorCode::InvalidArgument);
+    }
+    assert_eq!(balances(&mut c, id).await.unwrap().qc, 450);
+}
+
+#[tokio::test]
+async fn a_refund_works_while_paused_and_for_a_quarantined_viewer() {
+    let e = env(DataEnvironment::Demo).await;
+    let mut c = e.pool.acquire().await.unwrap();
+    let id = funded(&mut c, "pilot", 300, 0).await;
+    debit_qc(&mut c, id, 100, op("fee-q", "minigame_fee"))
+        .await
+        .unwrap();
+    set_quarantine(&mut c, id, true, "q-1", "test quarantine", "owner", T0)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT OR REPLACE INTO application_settings (key, value_json, updated_at) \
+         VALUES ('earning_controls', '{\"qp\":false,\"tickets\":false}', ?)",
+    )
+    .bind(T0)
+    .execute(&mut *c)
+    .await
+    .unwrap();
+    let other = viewer(&mut c, "earner", true).await;
+    assert!(
+        credit_qc(&mut c, other, 5, op("paused", "presence"))
+            .await
+            .is_err(),
+        "earning is paused"
+    );
+    assert_eq!(
+        refund_qc(&mut c, id, "fee-q", op("ref-q", MINIGAME_REFUND))
+            .await
+            .unwrap(),
+        Applied::Applied
+    );
+    assert_eq!(balances(&mut c, id).await.unwrap().qc, 300);
 }

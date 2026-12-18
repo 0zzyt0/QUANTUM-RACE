@@ -158,6 +158,12 @@ impl<S: ChatSender, W: Whisperer> ChatService<S, W> {
         self
     }
 
+    /// Sends accepted `!turbo` to the race host.
+    pub fn with_turbo(mut self, tx: mpsc::UnboundedSender<crate::router::TurboRequest>) -> Self {
+        self.router.set_turbo(tx);
+        self
+    }
+
     pub fn status(&self) -> watch::Receiver<ChatStatus> {
         self.status.subscribe()
     }
