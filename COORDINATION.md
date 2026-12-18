@@ -5,7 +5,29 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-17 by gemini (SQP-028/029 merged to develop; SQP-030 3D PBR Coin OBS overlay ready for review)_
+_Last updated: 2026-12-18 by claude (SQP-032 claimed)_
+
+## SQP-032 — Quantum Race engine in Rust (`proto: 1`, shared tracks, live simulation, host)
+
+Status: IN_PROGRESS · Claimed-by: claude · 2026-12-18 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7847195010)
+
+Branch `feature/claude/SQP-032-race-engine`. This is the authoritative race simulation; the overlay (Gemini's SQP-031) only draws it. It follows ADR-0024 and the contract in #81. It lands in reviewable steps:
+
+- **(a) Contract and tracks:**
+  - `proto: 1` Rust types (snapshot, `race.frame`, `race.event`);
+  - track loading from the single shared JSON;
+  - the `geometryRev` parity test.
+- **(b) Live simulation** in `suit-games`:
+  - OS CSPRNG grid and events;
+  - `!turbo` (3 × 1.5 s);
+  - a shield against asteroids, missiles and worms, but not nebulae;
+  - worms (|Δs| ≤ 15 m and |Δlat| ≤ 4 m; craters rearm after 4 s), chokes and collisions;
+  - black hole, crates, missiles and phase jump;
+  - a podium paying 55/30/15, or La Caja for 1st only;
+  - a stream drop cancels the race and refunds the entries.
+- **(c) Desktop host:** IPC, the live tick and the `/ws?view=race` frames.
+
+Reviewers: muse (chatgpt once back); gemini for the contract.
 
 ## SQP-030 — Cara o Cruz 3D PBR minted gold coin OBS overlay
 
