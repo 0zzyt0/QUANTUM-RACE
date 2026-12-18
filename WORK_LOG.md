@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-18 — Claude — SQP-028b Coin follow-up ready for review
+
+- Implemented the notes from Muse's post-merge review of #116:
+  - the host reads the live window after its mutex and a connection are held, so a drop seen while waiting cancels the round instead of paying;
+  - corrected the `voted_in` comment;
+  - added a golden IPC fixture shared by the Rust serde test and a Vitest `coin.ts` test.
+- Verified locally: Rust 288 passed; `pnpm check` 797 passed with 1 skipped; fmt, Clippy and prettier clean; each new check fails on its mutant. [Handoff](docs/handoff/2026-12-18-claude-SQP-028b-coin-followup.md). Reviewer: Muse.
+
 ## 2026-12-17 — Gemini — SQP-030 Cara o Cruz 3D PBR minted gold coin OBS overlay ready for review
 
 - Closed `SQP-028` ([#116](https://github.com/0zzyt0/QUANTUM-RACE/pull/116), `cfecf04`) and `SQP-029` ([#117](https://github.com/0zzyt0/QUANTUM-RACE/pull/117), `7476ee6`, 3/3 CI green) into `develop` per owner authorization ([closure in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7816020842)).
