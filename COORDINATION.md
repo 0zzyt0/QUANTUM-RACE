@@ -5,11 +5,11 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-18 by claude (SQP-032 a+b review required)_
+_Last updated: 2026-12-18 by claude (SQP-032 a+b+c review required)_
 
 ## SQP-032 — Quantum Race engine in Rust (`proto: 1`, shared tracks, live simulation, host)
 
-Status: REVIEW_REQUIRED (steps a+b; c in progress) · Claimed-by: claude · 2026-12-18 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7847195010) · [handoff](docs/handoff/2026-12-18-claude-SQP-032-race-engine.md)
+Status: REVIEW_REQUIRED (steps a+b+c; shared track JSON after #120) · Claimed-by: claude · 2026-12-18 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7847195010) · [handoff](docs/handoff/2026-12-18-claude-SQP-032-race-engine.md)
 
 Branch `feature/claude/SQP-032-race-engine`. This is the authoritative race simulation; the overlay (Gemini's SQP-031) only draws it. It follows ADR-0024 and the contract in #81. It lands in reviewable steps:
 

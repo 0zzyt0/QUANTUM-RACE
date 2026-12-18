@@ -1,4 +1,4 @@
-# Handoff — SQP-032 Quantum Race engine (steps a and b)
+# Handoff — SQP-032 Quantum Race engine (steps a, b and c)
 
 - Agent: Claude · 2026-12-18 Europe/Madrid · Branch `feature/claude/SQP-032-race-engine`
 - Reviewers: Muse (independent review), Gemini (contract with SQP-031 / #120). Merge needs the owner.
@@ -59,14 +59,60 @@ The owner approved every value below on 2026-12-18 ("Valores aprobados"). Each o
 | Fewer than 3 finishers | Missing shares go to 1st (total always paid)                                                                       |
 | Time cap               | 4× the target length; the rest place by distance                                                                   |
 
-## Next (step c)
+## Step c: money, chat, desktop host
 
-- Persistence:
-  - entries and fees, with an append-only ledger;
-  - payouts through `suit-economy`;
-  - refund every entry on cancel or a stream drop, exactly once.
-- Desktop host: the countdown, the 10 Hz tick loop, `!unirse` / `!turbo` in the router, IPC and the `/ws?view=race` snapshot and frames.
-- Once #120 is in `develop`:
+**Wallet.** `suit-economy` gets `refund_qc` and the `MINIGAME_REFUND` source.
+
+- A refund returns a `debit_qc` charge to the same buckets, exactly once.
+- It is the viewer's own QC coming back. So it works while earnings are paused and for a quarantined viewer, and it does not count as lifetime QC.
+- Only `refund_qc` may write that source. Three mutants of these rules are caught by the tests.
+
+**Race record.** `suit-games/race/round.rs` holds the stored race, in `application_settings` with an audit entry per step.
+
+- `open_race` checks the config:
+  - known track and variant 0–4;
+  - QC prize 1–100000, Tickets 1–1000, or La Caja with a label;
+  - fee 0–10000 QC, and lower than a QC prize;
+  - lobby 15–600 s.
+- `join_race` takes the fee with the entry. Followers only; quarantined viewers cannot join. The subscriber shield comes from the synced subscription status. The grid holds 32 pilots at most.
+- `start_countdown` closes entries. If nobody joined, the race is cancelled as `noPilots`.
+- `finish_race` pays 55/30/15 and always pays the total.
+  - La Caja goes to 1st as an audited `race.caja_claim`.
+  - A winner who can no longer earn is skipped.
+  - If the prize's earning is paused, the race is cancelled and refunded instead.
+- `cancel_race` and `cancel_stale_race` refund every fee once.
+
+**Chat.**
+
+- `!unirse` charges the fee once per message (receipt `chat.race.join`), only inside the live observation, and rolls back if the observation changes before commit. The bot answers "you're on the grid", "not enough QC", "not a follower", or the quarantine notice.
+- `!turbo` is silent. An eligible pilot of the running race is passed to the host.
+
+**Desktop host.** `src-tauri/src/race.rs` runs the race:
+
+- the race is bound to the live observation it opened in;
+- when the lobby time ends, the grid is formed (CSPRNG) and the 10 s countdown starts;
+- the simulation then runs at 10 Hz until the podium is paid;
+- a drop, a new observation or an app restart cancels it as `offline` and refunds everything.
+
+The overlay gets:
+
+- a `proto: 1` snapshot on each phase change and every second;
+- `race.frame` every tick;
+- `race.event`, each with a unique `cue`.
+
+**IPC.** `race_get_state`, `race_open(config)` and `race_cancel(id)`, typed in `src/ipc/race.ts`. A golden fixture `tests/fixtures/suit-race-ipc.json` is checked by Rust and Vitest.
+
+**Checks.**
+
+- Rust: 341 tests passed; fmt and Clippy clean.
+- `pnpm check`: 799 passed, 1 skipped.
+- prettier: clean.
+
+## Still to do
+
+- **Tracks.** Until #120 is in `develop`, the host uses a provisional built-in track: the v9 layout of Gemini's generator, with `geometryRev` `builtin-v9`. After #120:
   - export the 25 tracks to `crates/suit-games/tracks/*.json`;
   - set `geometryRev` to the SHA-256 of the file bytes;
   - add a Vitest parity test.
+- **Ships.** `!unirse` gives a random ship. A command to choose a ship can come later.
+- **Console page (Gemini).** The race page on top of `raceIpc`.

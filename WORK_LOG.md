@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-18 — Claude — SQP-032 step c: race money, chat and desktop host
+
+- Added `refund_qc` (exactly-once refund to the same buckets; allowed while paused or quarantined; not lifetime QC) and the race record: lobby, fees, podium payout, refunds, stale-race cancel.
+- Added `!unirse` (fee once per message, live only) and `!turbo` (silent, eligible running pilots), the desktop race host (live binding, countdown, 10 Hz frames and events, drop or restart cancels and refunds) and `race_*` IPC with a golden fixture.
+- Verified locally: Rust 341 passed; `pnpm check` 799 passed with 1 skipped; fmt, Clippy and prettier clean; refund mutants caught. [Handoff](docs/handoff/2026-12-18-claude-SQP-032-race-engine.md). Reviewer: Muse.
+
 ## 2026-12-18 — Claude — SQP-032 Race engine (contract + live simulation) ready for review
 
 - Aligned the `proto: 1` Rust types with the overlay contract of #120 (golden fixture `tests/fixtures/suit-race-proto1.json`); the overlay hub publishes `race.frame` / `race.event` sub-topics.
