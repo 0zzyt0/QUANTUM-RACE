@@ -1,6 +1,7 @@
 {
   "events": [
     {
+      "cue": "race-turbo-500",
       "kind": "turbo",
       "slot": 0,
       "tick": 500,
@@ -9,7 +10,7 @@
     {
       "a": 0,
       "b": 1,
-      "class": 2,
+      "intensity": 2,
       "kind": "collision",
       "tick": 501
     },
@@ -43,27 +44,24 @@
     {
       "active": false,
       "bySlot": 0,
-      "id": 1,
+      "id": "crate-1",
       "kind": "crate",
+      "kindType": "missile",
       "tick": 506
     },
     {
       "fromSlot": 0,
+      "hitTick": 515,
       "kind": "missile",
       "targetSlot": 1,
       "tick": 507
-    },
-    {
-      "kind": "missileHit",
-      "targetSlot": 1,
-      "tick": 508
     },
     {
       "displacedSlot": 1,
       "fromRank": 4,
       "kind": "phaseJump",
       "slot": 2,
-      "tick": 509,
+      "tick": 508,
       "toRank": 3
     },
     {
@@ -71,38 +69,38 @@
       "rank": 1,
       "simMs": 119900,
       "slot": 0,
-      "tick": 510
+      "tick": 509
     },
     {
       "from": "running",
       "kind": "phase",
-      "tick": 511,
+      "tick": 510,
       "to": "finished"
     }
   ],
   "snapshot": {
-    "blackHole": {
-      "sMm": 900000,
-      "untilTick": 1230
-    },
-    "cameraMode": "global",
-    "chokesMm": [6300, 12000],
+    "cameraMode": "auto_tv",
+    "chokes": [
+      {
+        "index": 0,
+        "occupiedBySlot": null
+      },
+      {
+        "index": 1,
+        "occupiedBySlot": 0
+      }
+    ],
     "cosmeticSeed": 7,
     "countdownEndsAt": null,
     "crates": [
       {
         "active": false,
-        "id": 1,
+        "id": "crate-1",
         "kind": "missile",
         "latMm": 2000,
         "sMm": 500000
       }
     ],
-    "frame": {
-      "p": [[0, 2200000, -1500, 0, 32]],
-      "simMs": 120000,
-      "tick": 1200
-    },
     "grid": [
       {
         "displayName": "Pilot1",
@@ -112,15 +110,26 @@
         "slot": 0
       }
     ],
+    "lastFrame": {
+      "blackHoleSMm": 900000,
+      "p": [[0, 2200000, -1500, 0, 32]],
+      "simMs": 120000,
+      "tick": 1200
+    },
     "phase": "finished",
     "podium": [
       {
         "displayName": "Pilot1",
+        "pilotId": "p1",
+        "prizeAmount": null,
+        "prizeKind": "caja",
         "rank": 1,
+        "shipId": "cometa",
         "simMs": 119900,
         "slot": 0
       }
     ],
+    "prizeKind": "caja",
     "proto": 1,
     "raceId": "00000000-0000-4000-8000-000000000032",
     "simMs": 120000,
@@ -128,9 +137,9 @@
     "track": {
       "geometryRev": "0000000000000000000000000000000000000000000000000000000000000000",
       "lengthMm": 2200000,
-      "size": "m",
+      "size": "medium",
       "system": "stanton",
-      "variant": 1
+      "variant": 0
     }
   }
 }

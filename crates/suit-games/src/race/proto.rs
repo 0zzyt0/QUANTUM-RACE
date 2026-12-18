@@ -3,8 +3,10 @@
 //!
 //! * `snapshot`: on connect and after a reconnect. The podium appears only
 //!   once the race has finished.
-//! * [`Frame`] (`race.frame`): every 100 ms of simulation, integers only.
-//! * [`RaceEvent`] (`race.event`): discrete events, each with its `tick`.
+//! * [`Frame`] (overlay topic `race.frame`): every 100 ms of simulation,
+//!   integers only.
+//! * [`RaceEvent`] (overlay topic `race.event`): discrete events, each with
+//!   its `tick`.
 //!   Final ranks come **only** from [`EventKind::Finish`].
 //!
 //! New fields are only ever added; a breaking change bumps [`PROTO`].
@@ -43,15 +45,24 @@ pub enum Phase {
     Cancelled,
 }
 
+/// The four race sizes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TrackSize {
+    Small,
+    Medium,
+    Large,
+    Xl,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TrackRef {
-    /// Star system, e.g. `stanton`.
+    /// Star system: `stanton`, `pyro`, `nyx`, `terra` or `crusader`.
     pub system: String,
-    /// 1–5.
+    /// 0–4.
     pub variant: u8,
-    /// `s`, `m`, `l` or `xl` (the four race sizes).
-    pub size: String,
+    pub size: TrackSize,
     pub length_mm: i64,
     /// SHA-256 (hex) of the shared track JSON bytes.
     pub geometry_rev: String,
@@ -73,11 +84,13 @@ pub type ShipSample = [i64; 5];
 
 /// `race.frame`: every ship at one simulation tick.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Frame {
     pub tick: u32,
-    #[serde(rename = "simMs")]
     pub sim_ms: i64,
     pub p: Vec<ShipSample>,
+    /// Where the black hole is, while one is open.
+    pub black_hole_s_mm: Option<i64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -86,8 +99,6 @@ pub enum Hazard {
     Asteroid,
     Missile,
     Worm,
-    Nebula,
-    BlackHole,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -101,22 +112,43 @@ pub enum CrateKind {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CrateState {
-    pub id: u16,
+    /// The track's crate id, e.g. `crate-3`.
+    pub id: String,
     pub kind: CrateKind,
     pub s_mm: i64,
     pub lat_mm: i64,
     pub active: bool,
 }
 
+/// A single-file choke zone, in track order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct BlackHole {
-    pub s_mm: i64,
-    pub until_tick: u32,
+pub struct ChokeState {
+    pub index: u8,
+    pub occupied_by_slot: Option<u8>,
 }
 
-/// What happened. `cue` (set by the host) lets the overlay play each
-/// sound once; events are never replayed from a snapshot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PrizeKind {
+    Qc,
+    Tickets,
+    /// La Caja: first place only.
+    Caja,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CameraMode {
+    Global,
+    Leader,
+    Pack,
+    Tail,
+    AutoTv,
+    Free,
+}
+
+/// What happened. Events are never replayed from a snapshot.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
@@ -128,17 +160,18 @@ pub enum EventKind {
         slot: u8,
         uses_left: u8,
     },
-    /// `class`: 1–3, a bounded intensity for sparks and sound.
+    /// `intensity`: 1–3, bounded, for sparks and sound.
     Collision {
         a: u8,
         b: u8,
-        class: u8,
+        intensity: u8,
     },
     Worm {
         crater: u8,
         slots: Vec<u8>,
         until_tick: u32,
     },
+    /// `cause` is `asteroid` or `missile`; a worm never explodes a ship.
     Explosion {
         slot: u8,
         cause: Hazard,
@@ -153,18 +186,18 @@ pub enum EventKind {
         from_tick: u32,
         until_tick: u32,
     },
+    /// `kind` is the event tag, so the crate's own kind is `kindType`.
     Crate {
-        id: u16,
+        id: String,
+        kind_type: CrateKind,
         active: bool,
         by_slot: Option<u8>,
     },
+    /// Fired; it lands at `hit_tick` as an `explosion` or a `shield` event.
     Missile {
         from_slot: u8,
         target_slot: u8,
-    },
-    /// The outcome of a missile, decided when it lands.
-    MissileHit {
-        target_slot: u8,
+        hit_tick: u32,
     },
     PhaseJump {
         slot: u8,
@@ -189,15 +222,24 @@ pub struct RaceEvent {
     pub tick: u32,
     #[serde(flatten)]
     pub kind: EventKind,
+    /// Plays the event's sound once, even if a page receives it twice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cue: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PodiumEntry {
+    /// 1–3.
     pub rank: u8,
     pub slot: u8,
+    pub pilot_id: String,
     pub display_name: String,
+    pub ship_id: String,
     pub sim_ms: i64,
+    pub prize_kind: PrizeKind,
+    /// The amount paid; none for La Caja.
+    pub prize_amount: Option<i64>,
 }
 
 /// `snapshot`.
@@ -212,19 +254,19 @@ pub struct Snapshot {
     pub tick: u32,
     pub sim_ms: i64,
     /// The last complete frame (none before `running`).
-    pub frame: Option<Frame>,
-    /// Current width of each choke zone, in track order.
-    pub chokes_mm: Vec<i64>,
-    pub black_hole: Option<BlackHole>,
+    pub last_frame: Option<Frame>,
+    pub chokes: Vec<ChokeState>,
     pub crates: Vec<CrateState>,
     /// Host clock while `phase == countdown`.
     pub countdown_ends_at: Option<i64>,
     /// Presentation only; never persisted.
-    pub camera_mode: String,
+    pub camera_mode: CameraMode,
     /// Seeds cosmetic randomness only (sparks, debris); never positions.
     pub cosmetic_seed: u32,
-    /// Only when `phase == finished`.
-    pub podium: Option<Vec<PodiumEntry>>,
+    /// What 1st place wins (the podium splits it 55/30/15).
+    pub prize_kind: PrizeKind,
+    /// Only when `phase == finished`; empty otherwise.
+    pub podium: Vec<PodiumEntry>,
 }
 
 #[cfg(test)]
@@ -239,8 +281,8 @@ mod tests {
             phase: Phase::Finished,
             track: TrackRef {
                 system: "stanton".into(),
-                variant: 1,
-                size: "m".into(),
+                variant: 0,
+                size: TrackSize::Medium,
                 length_mm: 2_200_000,
                 geometry_rev: "0".repeat(64),
             },
@@ -253,32 +295,43 @@ mod tests {
             }],
             tick: 1200,
             sim_ms: 120_000,
-            frame: Some(Frame {
+            last_frame: Some(Frame {
                 tick: 1200,
                 sim_ms: 120_000,
                 p: vec![[0, 2_200_000, -1500, 0, i64::from(flags::FINISHED)]],
+                black_hole_s_mm: Some(900_000),
             }),
-            chokes_mm: vec![6300, 12_000],
-            black_hole: Some(BlackHole {
-                s_mm: 900_000,
-                until_tick: 1230,
-            }),
+            chokes: vec![
+                ChokeState {
+                    index: 0,
+                    occupied_by_slot: None,
+                },
+                ChokeState {
+                    index: 1,
+                    occupied_by_slot: Some(0),
+                },
+            ],
             crates: vec![CrateState {
-                id: 1,
+                id: "crate-1".into(),
                 kind: CrateKind::Missile,
                 s_mm: 500_000,
                 lat_mm: 2000,
                 active: false,
             }],
             countdown_ends_at: None,
-            camera_mode: "global".into(),
+            camera_mode: CameraMode::AutoTv,
             cosmetic_seed: 7,
-            podium: Some(vec![PodiumEntry {
+            prize_kind: PrizeKind::Caja,
+            podium: vec![PodiumEntry {
                 rank: 1,
                 slot: 0,
+                pilot_id: "p1".into(),
                 display_name: "Pilot1".into(),
+                ship_id: "cometa".into(),
                 sim_ms: 119_900,
-            }]),
+                prize_kind: PrizeKind::Caja,
+                prize_amount: None,
+            }],
         };
         let events: Vec<RaceEvent> = [
             EventKind::Turbo {
@@ -288,7 +341,7 @@ mod tests {
             EventKind::Collision {
                 a: 0,
                 b: 1,
-                class: 2,
+                intensity: 2,
             },
             EventKind::Worm {
                 crater: 3,
@@ -310,15 +363,16 @@ mod tests {
                 until_tick: 1230,
             },
             EventKind::Crate {
-                id: 1,
+                id: "crate-1".into(),
+                kind_type: CrateKind::Missile,
                 active: false,
                 by_slot: Some(0),
             },
             EventKind::Missile {
                 from_slot: 0,
                 target_slot: 1,
+                hit_tick: 515,
             },
-            EventKind::MissileHit { target_slot: 1 },
             EventKind::PhaseJump {
                 slot: 2,
                 from_rank: 4,
@@ -339,6 +393,7 @@ mod tests {
         .enumerate()
         .map(|(i, kind)| RaceEvent {
             tick: 500 + i as u32,
+            cue: (i == 0).then(|| format!("race-turbo-{}", 500 + i)),
             kind,
         })
         .collect();
@@ -352,6 +407,19 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(sample(), fixture);
+    }
+
+    #[test]
+    #[ignore = "writes the fixture"]
+    fn write_fixture() {
+        std::fs::write(
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../tests/fixtures/suit-race-proto1.json"
+            ),
+            serde_json::to_string_pretty(&sample()).unwrap(),
+        )
+        .unwrap();
     }
 
     #[test]
