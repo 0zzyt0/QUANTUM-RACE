@@ -2,3 +2,5 @@
 //! The overlay only draws what this module emits ([`proto`]).
 
 pub mod proto;
+pub mod sim;
+pub mod track;
