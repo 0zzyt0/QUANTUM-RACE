@@ -1,0 +1,18 @@
+{
+  "round": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "state": "cancelled",
+    "kind": "tickets",
+    "amount": 5,
+    "opensAt": 1765700000000,
+    "closesAt": 1765700010000,
+    "heads": 3,
+    "tails": 2,
+    "winner": "heads",
+    "awarded": 0,
+    "endedAt": 1765700012000,
+    "endReason": "offline"
+  },
+  "live": true,
+  "serverNow": 1765700013000
+}
