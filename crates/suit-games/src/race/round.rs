@@ -392,8 +392,8 @@ pub async fn join_race(
             at: sent_at,
         };
         match debit_qc(&mut tx, user, fee, op).await {
-            Ok(Applied::Applied) => {}
-            Ok(Applied::Duplicate) => return Err(Error::integrity("race fee charged twice")),
+            // A replay means this fee is already charged: the entry stands.
+            Ok(Applied::Applied | Applied::Duplicate) => {}
             Err(e) if e.code == ErrorCode::InsufficientQp => return Ok(JoinOutcome::NotEnoughQc),
             Err(e) => return Err(e),
         }
@@ -512,9 +512,9 @@ async fn cancel_in(
             reason: None,
             at,
         };
-        if refund_qc(conn, e.user, charge, op).await? != Applied::Applied {
-            return Err(Error::integrity("race fee already refunded"));
-        }
+        // `Duplicate`: this very refund was already written. Another
+        // refund of the charge is a Conflict and still fails.
+        refund_qc(conn, e.user, charge, op).await?;
         e.refunded = true;
     }
     round.phase = Phase::Cancelled;
@@ -607,13 +607,12 @@ async fn finish_in(
                 reason: None,
                 at,
             };
-            let applied = match kind {
+            // `Duplicate`: this prize was already credited with the same
+            // amount (a different one is a Conflict and still fails).
+            match kind {
                 PrizeKind::Qc => credit_qc(conn, entry.user, shares[i], op).await?,
                 _ => credit_tickets(conn, entry.user, shares[i], op).await?,
             };
-            if applied != Applied::Applied {
-                return Err(Error::integrity("unexpected prior race prize"));
-            }
         }
         podium.push(Placed {
             rank,

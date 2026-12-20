@@ -3,7 +3,9 @@
 use sqlx::{SqliteConnection, SqlitePool};
 use suit_core::{DataEnvironment, ErrorCode};
 use suit_db::{OpenOptions, open_database};
-use suit_economy::{Op, Verdict, balances, credit_qc, ensure_rules, set_quarantine};
+use suit_economy::{
+    MINIGAME_REFUND, Op, Verdict, balances, credit_qc, ensure_rules, refund_qc, set_quarantine,
+};
 use suit_games::race::proto::{Phase, PrizeKind, TrackSize};
 use suit_games::race::round::{
     JoinOutcome, RaceConfig, RaceEnd, cancel_race, cancel_stale_race, finish_race, join_race,
@@ -442,4 +444,49 @@ async fn a_race_left_live_by_a_restart_is_cancelled_and_refunded() {
             .unwrap()
             .is_none()
     );
+}
+
+/// A prize or refund already written under the round's own event id (a
+/// crash between the ledger and the round record) counts as done: the round
+/// completes and nobody is paid or refunded twice.
+#[tokio::test]
+async fn ledger_entries_already_written_count_as_done() {
+    let (_d, pool) = pool().await;
+    let mut c = pool.acquire().await.unwrap();
+    let (id, u) = lobby(&mut c, config(PrizeKind::Qc, 1_000, 100), 3).await;
+    start_countdown(&mut c, &id, T0 + 60_000).await.unwrap();
+    mark_running(&mut c, &id, T0 + 70_000).await.unwrap();
+    let event_id = format!("race:{id}:prize:1");
+    let op = Op {
+        event_id: &event_id,
+        actor: "system",
+        source: "community_event",
+        reason: None,
+        at: T0 + 80_000,
+    };
+    credit_qc(&mut c, u[0], 550, op).await.unwrap();
+    let done = finish_race(&mut c, &id, &order(3), T0 + 80_000)
+        .await
+        .unwrap();
+    assert_eq!(done.phase, Phase::Finished);
+    assert_eq!(qc(&mut c, u[0]).await, 900 + 550, "1st paid once");
+
+    let (id, u) = lobby(&mut c, config(PrizeKind::Qc, 1_000, 100), 2).await;
+    let event_id = format!("race:{id}:refund:{}", u[0]);
+    let op = Op {
+        event_id: &event_id,
+        actor: "system",
+        source: MINIGAME_REFUND,
+        reason: None,
+        at: T0 + 90_000,
+    };
+    let charge = format!("race:{id}:fee:{}", u[0]);
+    refund_qc(&mut c, u[0], &charge, op).await.unwrap();
+    let v = cancel_race(&mut c, &id, T0 + 90_000, RaceEnd::Offline)
+        .await
+        .unwrap();
+    assert_eq!(v.refunded, 2);
+    for x in &u {
+        assert_eq!(qc(&mut c, *x).await, 1_000, "refunded once");
+    }
 }

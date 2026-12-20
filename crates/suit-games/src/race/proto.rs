@@ -397,7 +397,44 @@ mod tests {
             kind,
         })
         .collect();
-        serde_json::json!({ "snapshot": snapshot, "events": events })
+        // The other shapes the overlay must accept: a countdown (no frame,
+        // no podium), a cancel (no podium) and a QC podium whose 2nd place
+        // was skipped (placed, `prizeAmount: null`).
+        let countdown = Snapshot {
+            phase: Phase::Countdown,
+            tick: 0,
+            sim_ms: 0,
+            last_frame: None,
+            countdown_ends_at: Some(1_765_700_040_000),
+            prize_kind: PrizeKind::Qc,
+            podium: Vec::new(),
+            ..snapshot.clone()
+        };
+        let cancelled = Snapshot {
+            phase: Phase::Cancelled,
+            countdown_ends_at: None,
+            ..countdown.clone()
+        };
+        let place = |rank: u8, amount: Option<i64>| PodiumEntry {
+            rank,
+            slot: rank - 1,
+            pilot_id: format!("p{rank}"),
+            display_name: format!("Pilot{rank}"),
+            ship_id: "falcon".into(),
+            sim_ms: 119_000 + i64::from(rank) * 500,
+            prize_kind: PrizeKind::Qc,
+            prize_amount: amount,
+        };
+        let paid_qc = Snapshot {
+            prize_kind: PrizeKind::Qc,
+            podium: vec![place(1, Some(550)), place(2, None), place(3, Some(150))],
+            ..snapshot.clone()
+        };
+        serde_json::json!({
+            "snapshot": snapshot,
+            "events": events,
+            "snapshots": [countdown, cancelled, paid_qc],
+        })
     }
 
     #[test]
@@ -427,6 +464,10 @@ mod tests {
         let v = sample();
         let s: Snapshot = serde_json::from_value(v["snapshot"].clone()).unwrap();
         let e: Vec<RaceEvent> = serde_json::from_value(v["events"].clone()).unwrap();
-        assert_eq!(serde_json::json!({ "snapshot": s, "events": e }), v);
+        let more: Vec<Snapshot> = serde_json::from_value(v["snapshots"].clone()).unwrap();
+        assert_eq!(
+            serde_json::json!({ "snapshot": s, "events": e, "snapshots": more }),
+            v
+        );
     }
 }

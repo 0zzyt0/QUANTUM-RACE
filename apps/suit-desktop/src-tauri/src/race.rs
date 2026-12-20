@@ -22,7 +22,8 @@ use sqlx::SqlitePool;
 use suit_commands::{LiveWindow, TurboRequest};
 use suit_core::{Error, ErrorCode, Millis, Result};
 use suit_games::race::proto::{
-    CameraMode, Frame, GridEntry, PROTO, Phase, PodiumEntry, RaceEvent, Snapshot, TrackRef,
+    CameraMode, EventKind, Frame, GridEntry, PROTO, Phase, PodiumEntry, RaceEvent, Snapshot,
+    TrackRef,
 };
 use suit_games::race::round::{self, RaceConfig, RaceEnd, RaceView};
 use suit_games::race::sim::{OsRng, Race, RaceRng, SHIPS, target_race_ms};
@@ -73,8 +74,9 @@ pub struct RaceHost {
     /// Held across every open, cancel and step.
     bound: Mutex<Option<Bound>>,
     turbo: Mutex<mpsc::UnboundedReceiver<TurboRequest>>,
-    /// A snapshot to publish on the next step (an owner cancel).
-    pending: std::sync::Mutex<Option<Snapshot>>,
+    /// What to publish on the next step after an owner cancel: the
+    /// snapshot and the `phase` event.
+    pending: std::sync::Mutex<Option<(Snapshot, Vec<RaceEvent>)>>,
 }
 
 fn storage(e: sqlx::Error) -> Error {
@@ -168,11 +170,10 @@ impl RaceHost {
         let mut c = pool.acquire().await.map_err(storage)?;
         let view = round::cancel_race(&mut c, id, now, RaceEnd::Owner).await?;
         if let Some(mut b) = bound.take().filter(|b| b.race_id == id) {
-            if let Some(sim) = b.sim.as_mut() {
-                sim.cancel();
-            }
+            let mut events: Vec<RaceEvent> = cancel_event(&mut b).into_iter().collect();
+            stamp_cues(&mut b, &mut events);
             let snap = snapshot(&view, Some(&b), now);
-            *self.pending.lock().expect("pending lock") = Some(snap);
+            *self.pending.lock().expect("pending lock") = Some((snap, events));
         }
         Ok(view)
     }
@@ -192,10 +193,11 @@ impl RaceHost {
         let mut bound = self.bound.lock().await;
         let mut c = pool.acquire().await.map_err(storage)?;
         let live = live();
-        let mut out = Output {
-            snapshot: self.pending.lock().expect("pending lock").take(),
-            ..Output::default()
-        };
+        let mut out = Output::default();
+        if let Some((snap, events)) = self.pending.lock().expect("pending lock").take() {
+            out.snapshot = Some(snap);
+            out.events = events;
+        }
         let turbos: Vec<TurboRequest> = {
             let mut rx = self.turbo.lock().await;
             std::iter::from_fn(|| rx.try_recv().ok()).collect()
@@ -343,13 +345,27 @@ impl RaceHost {
         let v = round::cancel_race(c, &view.id, now, reason).await?;
         let mut b = bound.take().filter(|b| b.race_id == view.id);
         if let Some(b) = b.as_mut() {
-            if let Some(e) = b.sim.as_mut().and_then(Race::cancel) {
-                out.events.push(e);
-            }
+            out.events.extend(cancel_event(b));
             stamp_cues(b, &mut out.events);
         }
         out.snapshot = Some(snapshot(&v, b.as_ref(), now));
         Ok(out)
+    }
+}
+
+/// The `phase` event of a cancel: from the simulation's phase, or from the
+/// lobby when the grid was never formed. None if the race already ended.
+fn cancel_event(b: &mut Bound) -> Option<RaceEvent> {
+    match b.sim.as_mut() {
+        Some(sim) => sim.cancel(),
+        None => Some(RaceEvent {
+            tick: 0,
+            kind: EventKind::Phase {
+                from: Phase::Lobby,
+                to: Phase::Cancelled,
+            },
+            cue: None,
+        }),
     }
 }
 
@@ -409,7 +425,8 @@ fn snapshot(view: &RaceView, b: Option<&Bound>, now: Millis) -> Snapshot {
                         .unwrap_or_default(),
                     sim_ms: r.map_or(0, |r| r.3),
                     prize_kind: view.config.prize_kind,
-                    prize_amount: p.amount,
+                    // A skipped winner was paid nothing.
+                    prize_amount: p.amount.filter(|_| p.paid),
                 }
             })
             .collect()
@@ -657,6 +674,36 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_skipped_winner_shows_no_prize_amount() {
+        let (_d, pool) = pool().await;
+        let (host, _t) = host();
+        host.open(&pool, &|| live(4), config(), T0).await.unwrap();
+        let users = join(&pool, 3).await;
+        host.step(&pool, &|| live(4), T0 + 30_000).await.unwrap();
+        host.step(&pool, &|| live(4), T0 + 40_000).await.unwrap();
+        // Pilot0 is quarantined mid-race: placed, but not paid.
+        let mut c = pool.acquire().await.unwrap();
+        suit_economy::set_quarantine(&mut c, users[0], true, "q0", "test", "owner", T0 + 41_000)
+            .await
+            .unwrap();
+        drop(c);
+        let mut now = T0 + 40_000;
+        let last = loop {
+            now += 1_000;
+            let out = host.step(&pool, &|| live(4), now).await.unwrap();
+            if let Some(s) = out.snapshot.filter(|s| s.phase == Phase::Finished) {
+                break s;
+            }
+            assert!(now < T0 + 400_000, "the race ends");
+        };
+        for p in &last.podium {
+            let paid = p.display_name != "Pilot0";
+            assert_eq!(p.prize_amount.is_some(), paid, "{p:?}");
+        }
+        assert_eq!(qc(&pool, users[0]).await, 400, "fee only");
+    }
+
+    #[tokio::test]
     async fn a_stream_drop_cancels_and_refunds_at_any_phase() {
         for (drop_at, phase) in [
             (T0 + 10_000, Phase::Lobby),
@@ -683,6 +730,15 @@ mod tests {
             let snap = out.snapshot.unwrap();
             assert_eq!(snap.phase, Phase::Cancelled);
             assert!(snap.podium.is_empty());
+            assert!(
+                out.events.iter().any(|e| e.kind
+                    == EventKind::Phase {
+                        from: phase,
+                        to: Phase::Cancelled
+                    }),
+                "{phase:?}: {:?}",
+                out.events
+            );
             for u in &users {
                 assert_eq!(qc(&pool, *u).await, 500, "refunded ({phase:?})");
             }
@@ -720,6 +776,17 @@ mod tests {
         assert_eq!(qc(&pool, users[0]).await, 500);
         let out = host.step(&pool, &|| live(1), T0 + 31_100).await.unwrap();
         assert_eq!(out.snapshot.unwrap().phase, Phase::Cancelled);
+        let [cancelled] = out.events.as_slice() else {
+            panic!("one phase event: {:?}", out.events)
+        };
+        assert!(matches!(
+            cancelled.kind,
+            EventKind::Phase {
+                to: Phase::Cancelled,
+                ..
+            }
+        ));
+        assert!(cancelled.cue.is_some());
         assert!(
             host.step(&pool, &|| live(1), T0 + 31_200)
                 .await

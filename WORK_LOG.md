@@ -12,6 +12,15 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-20 — Claude — SQP-032: Muse's five minor notes (PR #121)
+
+- **Phase jump:** the jumper lands just ahead of 4th but stays behind 3rd when the pack is tight. The event reports the place it really took. The tight-pack test catches the mutant.
+- **Podium snapshot:** a skipped winner shows `prizeAmount: null`. A host test catches the mutant.
+- **Owner cancel:** it now publishes the `phase → cancelled` event (with a cue) together with the snapshot. Every cancel path sends that event, from the lobby too.
+- **Round:** a prize or refund already written under its own event id counts as done, so the round can be retried without paying anyone twice. A test covers this.
+- **Proto fixture:** it now also pins a countdown, a cancelled race and a QC podium with a skipped place.
+- **Checks:** Rust 343 passed; Clippy 1.100 clean; `pnpm check` 799 passed with 1 skipped.
+
 ## 2026-12-20 — Claude — SQP-032: Muse review fixes (PR #121)
 
 - `rust` CI was red: Clippy 1.100 flagged a test loop (`needless_range_loop`) that 1.97 accepted. Fixed it, then ran fmt, Clippy and the tests on 1.100.

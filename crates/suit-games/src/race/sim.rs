@@ -865,15 +865,19 @@ impl Race {
         }
         let len = self.track.length_mm;
         let s4 = self.ships[fourth].s;
-        self.ships[i].s = (s4 + 1_000).min(len - 1);
+        // Just ahead of 4th, but behind 3rd when the pack is tight.
+        let s3 = self.ships[order[PHASE_JUMP_RANK - 2]].s;
+        self.ships[i].s = (s4 + 1_000).min(s3 - 1).max(s4).min(len - 1);
         self.ships[i].v = self.ships[i].v.max(self.ships[fourth].v);
         self.ships[fourth].displaced_until = ends_after(self.tick, DISPLACED_TICKS);
+        // The place it really took (a tie with 4th is broken by slot).
+        let to_rank = self.order().iter().position(|&j| j == i).expect("in order") + 1;
         out.push(ev(
             self.tick,
             EventKind::PhaseJump {
                 slot: slot(i),
                 from_rank: slot(from_rank),
-                to_rank: slot(PHASE_JUMP_RANK),
+                to_rank: slot(to_rank),
                 displaced_slot: Some(slot(fourth)),
             },
         ));
@@ -1665,6 +1669,23 @@ mod tests {
         r.phase_jump(0, ev);
         r.phase_jump(5, ev);
         assert!(ev.is_empty());
+        // A tight pack: 3rd is right on 4th's tail. The ship stays behind
+        // 3rd, and the event reports the place it really took.
+        let (mut r, _) = quiet_race(6);
+        let o = r.order();
+        let (third, fourth) = (o[2], o[3]);
+        r.ships[third].s = r.ships[fourth].s + 400;
+        let ev = &mut Vec::new();
+        r.phase_jump(0, ev);
+        let EventKind::PhaseJump { to_rank, .. } = ev[0].kind else {
+            panic!("{ev:?}")
+        };
+        assert_eq!(
+            usize::from(to_rank),
+            r.order().iter().position(|&j| j == 0).unwrap() + 1
+        );
+        assert_eq!(to_rank, 4);
+        assert!(r.ships[0].s < r.ships[third].s);
         // Fewer than 5 racers: nobody is behind 4th.
         let (mut r, _) = quiet_race(4);
         let ev = &mut Vec::new();
