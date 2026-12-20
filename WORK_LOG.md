@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-20 — Claude — SQP-032: Muse review fixes (PR #121)
+
+- `rust` CI was red: Clippy 1.100 flagged a test loop (`needless_range_loop`) that 1.97 accepted. Fixed it, then ran fmt, Clippy and the tests on 1.100.
+- `!turbo` now writes a `chat.race.turbo` receipt in the same transaction. The request goes to the host only after commit, so a replayed IRC message spends no extra use. A test covers the replay, and a mutant is caught.
+- Turbo, respawn, worm latch and the displaced brake now last exactly their approved number of physics steps (1.5 s, 1.5 s, 2 s, 2 s) through `ends_after`. Before this fix each was one step short. The tests check the edge, and the off-by-one mutant fails them.
+- Rust: 341 passed.
+
 ## 2026-12-18 — Claude — SQP-032 step c: race money, chat and desktop host
 
 - Added `refund_qc` (exactly-once refund to the same buckets; allowed while paused or quarantined; not lifetime QC) and the race record: lobby, fees, podium payout, refunds, stale-race cancel.

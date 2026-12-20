@@ -185,6 +185,8 @@ impl Router {
         // Set when a Cara o Cruz vote was attempted inside `window` (stored
         // or not): such a vote is re-checked against the live generation.
         let mut voted_in: Option<u64> = None;
+        // An accepted `!turbo`, handed to the host once the receipt commits.
+        let mut turbo: Option<TurboRequest> = None;
 
         // Reserve the write lock before the first read: a deferred
         // transaction cannot upgrade while another writer holds the lock
@@ -267,14 +269,24 @@ impl Router {
                     answer
                 }
             }
-            // Silent: the host applies it to the running simulation.
+            // Silent: the host applies it to the running simulation. A
+            // receipt makes it once per message (a replayed message must
+            // not spend another of the three uses); it is sent after commit.
             Command::Turbo => {
-                if let (false, Some(_), Some(sink)) = (delayed, window, &self.turbo)
-                    && eligibility(&mut tx, user, Purpose::Minigame).await? == Verdict::Allowed
-                    && let Some((race_id, pilot_id)) =
-                        suit_games::race::round::pilot_of(&mut tx, user).await?
-                {
-                    let _ = sink.send(TurboRequest { race_id, pilot_id });
+                if !receipt_exists(&mut tx, &msg.message_id).await? {
+                    if let (false, Some(_), Some(_)) = (delayed, window, &self.turbo)
+                        && eligibility(&mut tx, user, Purpose::Minigame).await? == Verdict::Allowed
+                        && let Some((race_id, pilot_id)) =
+                            suit_games::race::round::pilot_of(&mut tx, user).await?
+                    {
+                        turbo = Some(TurboRequest { race_id, pilot_id });
+                    }
+                    let outcome = if turbo.is_some() {
+                        Outcome::Applied
+                    } else {
+                        Outcome::Ignored
+                    };
+                    write_receipt(&mut tx, msg, "chat.race.turbo", outcome).await?;
                 }
                 Answer::None
             }
@@ -303,6 +315,9 @@ impl Router {
             }
             _ => {
                 tx.commit().await.map_err(db_err)?;
+                if let (Some(request), Some(sink)) = (turbo, &self.turbo) {
+                    let _ = sink.send(request);
+                }
                 answer
             }
         };

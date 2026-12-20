@@ -672,6 +672,13 @@ async fn turbo_reaches_the_host_only_for_a_running_pilot() {
             pilot_id: "p1".into()
         }
     );
+    // The same IRC message delivered again does not spend another use.
+    let replay = ChatMessage {
+        message_id: format!("m{}", e.seq),
+        ..e.msg("921", "!turbo", T0 + 14_000)
+    };
+    assert_eq!(e.router.handle(&e.pool, &replay).await.unwrap(), None);
+    assert!(rx.try_recv().is_err(), "a replay is not sent twice");
     // Not a pilot of this race.
     e.say("922", "!turbo", T0 + 15_000).await;
     assert!(rx.try_recv().is_err());
@@ -692,5 +699,13 @@ async fn turbo_reaches_the_host_only_for_a_running_pilot() {
     drop(c);
     e.say("921", "!turbo", T0 + 16_000).await;
     assert!(rx.try_recv().is_err());
-    assert!(e.receipts().await.len() == 1, "turbo writes no receipt");
+    // One receipt per `!turbo` message: only the running pilot's is applied.
+    let turbo: Vec<_> = e
+        .receipts()
+        .await
+        .into_iter()
+        .skip(1)
+        .map(|r| r.1)
+        .collect();
+    assert_eq!(turbo, ["ignored", "applied", "ignored", "ignored"]);
 }

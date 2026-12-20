@@ -28,6 +28,13 @@ pub const SHIPS: [&str; 10] = [
 /// Ticks per second.
 pub const TPS: i64 = 1000 / FRAME_MS as i64;
 
+/// The first tick without an effect that starts at `tick` and lasts `ticks`
+/// physics steps. Effects are checked as `until > t` in the steps after
+/// `tick`, so it covers steps `tick + 1 ..= tick + ticks` exactly.
+const fn ends_after(tick: u32, ticks: u32) -> u32 {
+    tick + ticks + 1
+}
+
 /// Most pilots in one race.
 pub const MAX_PILOTS: usize = 32;
 /// `!turbo` uses per pilot and race (owner).
@@ -399,11 +406,12 @@ impl Race {
         if s.turbo_left == 0 {
             return Err(TurboRefusal::NoUsesLeft);
         }
-        if s.turbo_until > tick {
+        // Active while the next step is still boosted.
+        if s.turbo_until > tick + 1 {
             return Err(TurboRefusal::AlreadyActive);
         }
         s.turbo_left -= 1;
-        s.turbo_until = tick + TURBO_TICKS;
+        s.turbo_until = ends_after(tick, TURBO_TICKS);
         Ok(ev(
             tick,
             EventKind::Turbo {
@@ -652,7 +660,7 @@ impl Race {
     fn explode(&mut self, i: usize, cause: Hazard, out: &mut Events) {
         let t = self.tick;
         let s = &mut self.ships[i];
-        s.respawn_until = t + RESPAWN_TICKS;
+        s.respawn_until = ends_after(t, RESPAWN_TICKS);
         s.recovery_deficit = RECOVERY_START_PERMILLE;
         s.v = 0;
         s.turbo_until = 0;
@@ -662,7 +670,7 @@ impl Race {
             EventKind::Explosion {
                 slot: slot(i),
                 cause,
-                respawn_tick: t + RESPAWN_TICKS,
+                respawn_tick: s.respawn_until,
             },
         ));
     }
@@ -715,7 +723,7 @@ impl Race {
                 if self.absorb(i, Hazard::Worm, out) {
                     continue;
                 }
-                let until = t + WORM_TICKS;
+                let until = ends_after(t, WORM_TICKS);
                 self.ships[i].latched_until = until;
                 let mut slots = vec![slot(i)];
                 // Ship B: the nearest other ship within the box.
@@ -859,7 +867,7 @@ impl Race {
         let s4 = self.ships[fourth].s;
         self.ships[i].s = (s4 + 1_000).min(len - 1);
         self.ships[i].v = self.ships[i].v.max(self.ships[fourth].v);
-        self.ships[fourth].displaced_until = self.tick + DISPLACED_TICKS;
+        self.ships[fourth].displaced_until = ends_after(self.tick, DISPLACED_TICKS);
         out.push(ev(
             self.tick,
             EventKind::PhaseJump {
@@ -1249,11 +1257,12 @@ mod tests {
         assert!(matches!(first.kind, EventKind::Turbo { uses_left: 2, .. }));
         assert_eq!(r.turbo("p0"), Err(TurboRefusal::AlreadyActive));
         let i = r.grid().iter().position(|g| g.pilot_id == "p0").unwrap();
-        r.step(&mut rng).unwrap();
-        assert_ne!(r.frame().p[i][4] & i64::from(flags::TURBO), 0);
-        for _ in 0..TURBO_TICKS {
+        // Exactly 15 physics steps (1.5 s) carry the turbo, not 14.
+        for n in 0..TURBO_TICKS {
             r.step(&mut rng).unwrap();
+            assert_ne!(r.frame().p[i][4] & i64::from(flags::TURBO), 0, "step {n}");
         }
+        r.step(&mut rng).unwrap();
         assert_eq!(r.frame().p[i][4] & i64::from(flags::TURBO), 0, "1.5 s");
         for left in [1, 0] {
             let e = r.turbo("p0").unwrap();
@@ -1314,8 +1323,8 @@ mod tests {
     fn a_worm_latches_two_nearby_ships_and_rearms() {
         let (mut r, mut rng) = quiet_race(3);
         let (cs, clat) = crater(&r, 1);
-        for i in 0..3 {
-            r.ships[i].shield = false;
+        for ship in &mut r.ships[..3] {
+            ship.shield = false;
         }
         place_at(&mut r, 0, cs, clat);
         place_at(&mut r, 1, cs - 10_000, clat + 3_000);
@@ -1334,7 +1343,7 @@ mod tests {
                 _ => None,
             })
             .expect("worm");
-        assert_eq!(worm, (1, vec![0, 1], 6 + WORM_TICKS));
+        assert_eq!(worm, (1, vec![0, 1], ends_after(6, WORM_TICKS)));
         let f = r.frame();
         assert_ne!(f.p[0][4] & i64::from(flags::LATCHED), 0);
         assert_ne!(f.p[1][4] & i64::from(flags::LATCHED), 0);
@@ -1397,10 +1406,10 @@ mod tests {
             == EventKind::Explosion {
                 slot: 0,
                 cause: Hazard::Asteroid,
-                respawn_tick: 6 + RESPAWN_TICKS
+                respawn_tick: ends_after(6, RESPAWN_TICKS)
             }));
         let stuck = r.frame().p[0][1];
-        for _ in 0..RESPAWN_TICKS - 1 {
+        for _ in 0..RESPAWN_TICKS {
             r.step(&mut rng).unwrap();
             assert_ne!(r.frame().p[0][4] & i64::from(flags::RESPAWNING), 0);
             assert_eq!(r.frame().p[0][1], stuck, "never a DNF, but stopped");
@@ -1411,6 +1420,10 @@ mod tests {
             speeds.push(r.frame().p[0][3]);
         }
         assert_eq!(r.frame().p[0][4] & i64::from(flags::RESPAWNING), 0);
+        assert!(
+            speeds[0] > 0,
+            "moves again on the 16th step (1.5 s stopped)"
+        );
         assert!(speeds[0] < speeds[39] / 3, "slow restart: {speeds:?}");
         assert!(speeds[39] > r.cruise_mm_s * 9 / 10, "recovers: {speeds:?}");
     }
@@ -1582,7 +1595,7 @@ mod tests {
                     == (EventKind::Explosion {
                         slot: 2,
                         cause: Hazard::Missile,
-                        respawn_tick: hit_tick + RESPAWN_TICKS,
+                        respawn_tick: ends_after(hit_tick, RESPAWN_TICKS),
                     })
                 {
                     assert_eq!(e.tick, hit_tick);
@@ -1643,7 +1656,10 @@ mod tests {
             }
         );
         assert_eq!(r.order()[3], 0);
-        assert_eq!(r.ships[2].displaced_until, r.tick + DISPLACED_TICKS);
+        assert_eq!(
+            r.ships[2].displaced_until,
+            ends_after(r.tick, DISPLACED_TICKS)
+        );
         // From 4th or better it does nothing.
         let ev = &mut Vec::new();
         r.phase_jump(0, ev);
