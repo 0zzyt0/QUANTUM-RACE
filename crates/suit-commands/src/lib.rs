@@ -19,5 +19,5 @@ pub use chat::{
 pub use limits::{Cooldowns, Delivery, OutboundQueue, Outgoing, Priority, QUARANTINE_NOTICE_EVERY};
 pub use live::{LiveGate, LiveWindow};
 pub use parse::{Aliases, Arg, Command, Parsed};
-pub use router::{ChatMessage, MAX_CHAT_DELAY, MAX_REDEEM, Response, Router};
+pub use router::{ChatMessage, MAX_CHAT_DELAY, MAX_REDEEM, Response, Router, TurboRequest};
 pub use text::{Lang, Text};

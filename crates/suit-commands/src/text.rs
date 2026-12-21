@@ -61,6 +61,15 @@ pub enum Text {
     WalletOff,
     QuarantineNotice,
     Failed,
+    /// `!unirse` accepted.
+    RaceJoined {
+        fee: i64,
+    },
+    /// `!unirse` without enough QC for the fee.
+    RaceNoQc {
+        fee: i64,
+        qc: i64,
+    },
 }
 
 impl Text {
@@ -188,6 +197,30 @@ impl Text {
             (Text::OfflineOnly, Lang::En) => {
                 format!("{who} redemptions are only available during the live stream.")
             }
+            (Text::RaceJoined { fee: 0 }, Lang::Es) => {
+                format!("{who} ¡estás en la parrilla de Quantum Race!")
+            }
+            (Text::RaceJoined { fee: 0 }, Lang::En) => {
+                format!("{who} you are on the Quantum Race grid!")
+            }
+            (Text::RaceJoined { fee }, Lang::Es) => format!(
+                "{who} ¡estás en la parrilla de Quantum Race! Entrada: {} QC.",
+                n(*fee)
+            ),
+            (Text::RaceJoined { fee }, Lang::En) => format!(
+                "{who} you are on the Quantum Race grid! Entry: {} QC.",
+                n(*fee)
+            ),
+            (Text::RaceNoQc { fee, qc }, Lang::Es) => format!(
+                "{who} no tienes QC suficientes para la carrera: la entrada cuesta {} QC y tienes {} QC.",
+                n(*fee),
+                n(*qc)
+            ),
+            (Text::RaceNoQc { fee, qc }, Lang::En) => format!(
+                "{who} not enough QC for the race: the entry costs {} QC and you have {} QC.",
+                n(*fee),
+                n(*qc)
+            ),
             (Text::WalletOff, Lang::Es) => {
                 format!("{who} la cartera de Tickets todavía no está activada.")
             }

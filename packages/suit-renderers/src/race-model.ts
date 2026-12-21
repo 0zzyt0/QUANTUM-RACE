@@ -1,6 +1,14 @@
 import { DEFAULT_SUIT_SHIP, SUIT_SHIPS, suitShipFromName, type SuitShipId } from './ships';
 
-export type RacePhase = 'idle' | 'lobby' | 'countdown' | 'running' | 'safety_delay' | 'finished';
+export type RacePhase =
+  | 'idle'
+  | 'lobby'
+  | 'countdown'
+  | 'running'
+  | 'safety_delay'
+  | 'finished'
+  /** `proto: 1` only: owner cancel or stream drop; nobody is paid and entries are refunded. */
+  | 'cancelled';
 export type RaceTrackId = 'stanton' | 'pyro' | 'nyx' | 'terra' | 'crusader';
 export type RaceTrackSize = 'small' | 'medium' | 'large' | 'xl';
 export type RacePrizeKind = 'qc' | 'tickets' | 'caja';

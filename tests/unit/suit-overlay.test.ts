@@ -786,6 +786,7 @@ describe('SQP-031 Quantum Race 3D PBR OBS overlay (ADR-0024 / proto: 1)', () => 
   it('keeps all SQP-031 Three.js & renderer modules deterministic, CDN-free, lazy-loaded, and fixed-horizon', () => {
     const files = [
       'packages/suit-renderers/src/race-3d-contract.ts',
+      'packages/suit-renderers/src/race-event-feed.ts',
       'packages/suit-renderers/src/race-tracks-data.ts',
       'packages/suit-renderers/src/race-3d-demo-fixture.ts',
       'apps/suit-overlay/src/three/race/ships3d.ts',
@@ -812,5 +813,23 @@ describe('SQP-031 Quantum Race 3D PBR OBS overlay (ADR-0024 / proto: 1)', () => 
     expect(overlaySrc).toContain('degradation.fallback2d');
     expect(stageSrc).toContain('WORLD_UP');
     expect(stageSrc).toContain("cur.reducedMotion ? 'global'");
+    // Re-emissions share the cue on the envelope (or the payload), not the `seq`.
+    expect(overlaySrc).toContain('env.cue ?? ev.cue');
+    // VFX/audio read events by absolute serial, so the capped buffer never stalls them.
+    expect(stageSrc).toContain('takeNewRaceEvents(');
+    expect(overlaySrc).toContain('eventsTotal={activeEventsTotal}');
+  });
+
+  it('reads every snapshot of the Rust golden fixture (cancelled kept, null prizes dropped)', () => {
+    const fixture = JSON.parse(
+      readFileSync(resolve(ROOT, 'tests/fixtures/suit-race-proto1.json'), 'utf8'),
+    ) as { snapshots: { phase: string }[] };
+    expect(fixture.snapshots.map((s) => s.phase)).toContain('cancelled');
+    for (const raw of fixture.snapshots) {
+      const s = sanitizeRaceLiveSnapshot(raw);
+      expect(s).not.toBeNull();
+      expect(s?.phase).toBe(raw.phase);
+      for (const p of s?.podium ?? []) expect(p.prizeAmount).not.toBe(0);
+    }
   });
 });
