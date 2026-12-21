@@ -7,6 +7,12 @@ Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
 _Last updated: 2026-12-21 by gemini (SQP-038 merged in #132 af73f09; SQP-040 ready for review)_
 
+## SQP-041 — Single Quiz winner and deferred prizes
+
+Status: CLAIMED · Claimed-by: chatgpt · 2026-12-21 23:52 Europe/Madrid · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7929345832)
+
+Branch `feature/chatgpt/SQP-041-quiz-winner`. Update only Quiz settlement, config, messaging and tests after #131. Preserve legacy refunds.
+
 ## SQP-040 — Quantum Race Console visual polish, 50-track blueprint & 10-anthem explorer, and OBS URL Studio upgrade
 
 Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-21 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7925872407) · [handoff](docs/handoff/2026-12-21-gemini-SQP-040-race-obs-visual-polish.md)
