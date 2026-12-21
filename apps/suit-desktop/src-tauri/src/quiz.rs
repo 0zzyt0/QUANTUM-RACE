@@ -66,21 +66,10 @@ impl QuizHost {
 
     async fn step(&self, pool: &SqlitePool, live: Gate<'_>) -> Result<Option<View>> {
         let mut guard = self.0.lock().await;
-        let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(storage)?;
-        let generation = live().generation();
-        let bound = guard
+        let binding = guard
             .as_ref()
-            .filter(|(_, g)| Some(*g) == generation)
-            .map(|(id, _)| id.as_str());
-        let mut view = quiz::step(&mut tx, bound, now_millis()).await?;
-        // A disconnect during the payout rolls back ALL places. Re-read
-        // under the next write lock before returning the original fees.
-        if bound.is_some() && live().generation() != generation {
-            tx.rollback().await.map_err(storage)?;
-            tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(storage)?;
-            view = quiz::step(&mut tx, None, now_millis()).await?;
-        }
-        tx.commit().await.map_err(storage)?;
+            .map(|(id, generation)| (id.as_str(), *generation));
+        let view = quiz::guarded_step(pool, binding, || live().generation(), now_millis).await?;
         if view.as_ref().is_none_or(|v| !v.phase.active()) {
             *guard = None;
         }

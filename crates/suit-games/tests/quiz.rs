@@ -271,3 +271,59 @@ async fn shield_tiers_and_paused_payout_return_ticket_fees() {
     assert_eq!(qc(&mut c, u[2]).await, 100);
     assert_eq!(balances(&mut c, u[2]).await.unwrap().tickets, 10);
 }
+
+#[tokio::test]
+async fn generation_change_during_settlement_rolls_back_the_whole_podium() {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    let (_d, pool) = pool().await;
+    let mut c = pool.acquire().await.unwrap();
+    let mut cfg = config();
+    cfg.rounds = 1;
+    let (id, users) = lobby(&mut c, cfg).await;
+    tick(&mut c, &id, 15000).await;
+    tick(&mut c, &id, 37000).await;
+    drop(c);
+    // Generation 8 under the lock, generation 9 immediately before commit.
+    let gate = AtomicU64::new(8);
+    let result = guarded_step(
+        &pool,
+        Some((&id, 8)),
+        || Some(gate.fetch_add(1, Ordering::SeqCst)),
+        || T0 + 42000,
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(result.end, Some(End::Offline));
+    let mut c = pool.acquire().await.unwrap();
+    for u in users {
+        let w = balances(&mut c, u).await.unwrap();
+        assert_eq!((w.qc, w.tickets), (100, 10));
+    }
+    let paid: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM ticket_wallet_transactions WHERE event_id LIKE 'quiz:%:place:%'",
+    )
+    .fetch_one(&mut *c)
+    .await
+    .unwrap();
+    assert_eq!(paid, 0);
+}
+
+#[tokio::test]
+async fn owner_cancel_is_id_bound_and_too_few_players_get_the_entry_back() {
+    let (_d, pool) = pool().await;
+    let mut c = pool.acquire().await.unwrap();
+    let id = open(&mut c, config(), BANK, T0).await.unwrap().id;
+    let user = pilot(&mut c, 1, 100).await;
+    join(&mut c, user, "Pilot", T0 + 1).await.unwrap();
+    assert_eq!(tick(&mut c, &id, 15000).await["end"], "tooFew");
+    assert_eq!(qc(&mut c, user).await, 100);
+    let new_id = open(&mut c, config(), BANK, T0 + 20000).await.unwrap().id;
+    join(&mut c, user, "Pilot", T0 + 20001).await.unwrap();
+    assert!(cancel(&mut c, &id, End::Owner, T0 + 21000).await.is_err());
+    assert_eq!(qc(&mut c, user).await, 90);
+    cancel(&mut c, &new_id, End::Owner, T0 + 22000)
+        .await
+        .unwrap();
+    assert_eq!(qc(&mut c, user).await, 100);
+}

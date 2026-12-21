@@ -62,8 +62,16 @@ impl Round {
         }
         self.phase = Phase::Cancelled;
         self.end = Some(reason);
-        self.audit(c,"quiz.cancelled",if reason==End::Owner{"owner"}else{"system"},at,
-            json!({"reason":reason,"entries":self.pilots.len(),"fee":self.config.fee,"kind":self.config.fee_kind})).await
+        let actor = if reason == End::Owner {
+            "owner"
+        } else {
+            "system"
+        };
+        let payload = json!({
+            "reason":reason, "entries":self.pilots.len(),
+            "fee":self.config.fee, "kind":self.config.fee_kind
+        });
+        self.audit(c, "quiz.cancelled", actor, at, payload).await
     }
 
     async fn finish(&mut self, c: &mut SqliteConnection, at: Millis) -> Result<()> {
@@ -177,4 +185,28 @@ pub async fn step(
     r.save(&mut tx, at).await?;
     tx.commit().await.map_err(db)?;
     Ok(Some(r.view(at)))
+}
+
+/// Called with the host mutex held. Check the generation after acquiring
+/// the writer lock and once more after staging the podium. A changed
+/// generation undoes all places before refunding the original fees.
+pub async fn guarded_step(
+    pool: &sqlx::SqlitePool,
+    binding: Option<(&str, u64)>,
+    live: impl Fn() -> Option<u64> + Sync,
+    now: impl Fn() -> Millis + Sync,
+) -> Result<Option<View>> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(db)?;
+    let generation = live();
+    let bound = binding
+        .filter(|(_, g)| Some(*g) == generation)
+        .map(|(id, _)| id);
+    let mut view = step(&mut tx, bound, now()).await?;
+    if bound.is_some() && live() != generation {
+        tx.rollback().await.map_err(db)?;
+        tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(db)?;
+        view = step(&mut tx, None, now()).await?;
+    }
+    tx.commit().await.map_err(db)?;
+    Ok(view)
 }

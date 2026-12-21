@@ -771,3 +771,12 @@ async fn quiz_receipts_deduplicate_fees_and_answers_across_questions() {
     assert_eq!(types.iter().filter(|s| *s == "chat.quiz.answer").count(), 4);
     assert!(e.receipts().await.iter().all(|(_, v)| v == "applied"));
 }
+
+#[tokio::test]
+async fn quiz_english_alias_does_not_spend_on_a_race() {
+    let mut e = env(DataEnvironment::Demo).await;
+    open_race(&e, 25).await;
+    let user = e.follower("765", 100).await;
+    assert!(e.say("765", "!join", T0 + 500).await.is_none());
+    assert_eq!(e.wallet(user).await.0, 100);
+}

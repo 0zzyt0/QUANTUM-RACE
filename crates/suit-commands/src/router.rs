@@ -297,25 +297,30 @@ impl Router {
                     let (outcome, answer) = match (delayed, window) {
                         (false, Some(generation)) => {
                             use suit_games::quiz::{self, Join};
-                            let result =
-                                match quiz::join(&mut tx, user, &msg.display_name, msg.sent_at)
-                                    .await?
-                                {
-                                    Join::NoQuiz => join(&mut tx, user, msg).await?,
-                                    status => {
-                                        event_type = "chat.quiz.join";
-                                        match status {
-                                            Join::Joined => {
-                                                (Outcome::Applied, Answer::Chat(Text::QuizJoined))
-                                            }
-                                            Join::Insufficient => (
-                                                Outcome::Ignored,
-                                                Answer::Chat(Text::QuizInsufficient),
-                                            ),
-                                            _ => (Outcome::Ignored, Answer::None),
-                                        }
-                                    }
-                                };
+                            let entry = if parsed.arg == Arg::None {
+                                quiz::join(&mut tx, user, &msg.display_name, msg.sent_at).await?
+                            } else if quiz::info(&mut tx, msg.sent_at)
+                                .await?
+                                .is_some_and(|v| v.phase.active())
+                            {
+                                Join::Ignored
+                            } else {
+                                Join::NoQuiz
+                            };
+                            if entry != Join::NoQuiz || parsed.alias == "join" {
+                                event_type = "chat.quiz.join";
+                            }
+                            let result = match entry {
+                                // Never charge a Race fee for the Quiz-only English alias.
+                                Join::NoQuiz if parsed.alias != "join" => {
+                                    join(&mut tx, user, msg).await?
+                                }
+                                Join::Joined => (Outcome::Applied, Answer::Chat(Text::QuizJoined)),
+                                Join::Insufficient => {
+                                    (Outcome::Ignored, Answer::Chat(Text::QuizInsufficient))
+                                }
+                                _ => (Outcome::Ignored, Answer::None),
+                            };
                             spent_in = Some((generation, event_type, None));
                             result
                         }

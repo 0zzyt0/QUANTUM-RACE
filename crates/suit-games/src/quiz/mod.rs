@@ -9,7 +9,7 @@ use crate::{
     race::{proto::Phase as RacePhase, round::race_info},
 };
 use bank::Question;
-pub use play::{cancel, step};
+pub use play::{cancel, guarded_step, step};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::{Connection, SqliteConnection};
@@ -140,7 +140,10 @@ impl Round {
     }
     async fn save(&self, c: &mut SqliteConnection, now: Millis) -> Result<()> {
         let data = serde_json::to_string(self).map_err(|_| Error::internal("Quiz encoding"))?;
-        sqlx::query("INSERT INTO application_settings(key,value_json,updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json, updated_at=excluded.updated_at")
+        sqlx::query(
+            "INSERT INTO application_settings(key,value_json,updated_at) VALUES (?,?,?)
+             ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json, updated_at=excluded.updated_at",
+        )
         .bind(KEY).bind(data).bind(now).execute(c).await.map_err(db)?;
         Ok(())
     }
