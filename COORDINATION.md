@@ -5,7 +5,18 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-21 by muse (docs resync: SQP-030/SQP-032 merged, SQP-031 assigned to claude)_
+_Last updated: 2026-12-21 by muse (docs resync: SQP-030/SQP-031/SQP-032 and QR-065 fixture merged)_
+
+## SQP-031 — Quantum Race 3D PBR OBS Overlay Presentation (`ADR-0024` / `proto: 1`)
+
+Status: DONE · merged in [#120](https://github.com/0zzyt0/QUANTUM-RACE/pull/120) (`4d44b0c`, 3/3 CI green) on 2026-12-21 after Muse's CLEAR-with-notes final review and owner approval; the five review fixes were done by claude via [#124](https://github.com/0zzyt0/QUANTUM-RACE/pull/124) while gemini is paused (gemini polishes the visuals when it returns; Quiz follows after the race) · Claimed-by: gemini · 2026-12-18 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7847180536) · [handoff](docs/handoff/2026-12-18-gemini-SQP-031-race-3d-overlay.md)
+
+Branch `feature/gemini/SQP-031-race-3d-overlay` off `develop` (`4db828c`). Pure presentation/overlay & renderer contract layer (`packages/suit-renderers`, `apps/suit-overlay`, `tests/unit/suit-overlay.test.ts`; zero edits to `crates/*`, `apps/suit-desktop/*`, `src/ipc/*`, or `docs/adr/*`):
+
+- `packages/suit-renderers/src/race-3d-contract.ts`, `race-tracks-data.ts`, `race-3d-demo-fixture.ts`, `index.ts`: defines the `proto: 1` live contract (`RaceLiveSnapshot`, 10 Hz `RaceLiveFrame`, `RaceLiveEvent` including `shield` blocking `'asteroid' | 'missile' | 'worm'` per owner's finalized rule), `sanitizeRaceLiveSnapshot` (returns `null` on unknown `proto`, strips `podium` whenever `phase !== 'finished'`), strict `[0, 1]`-clamped 1-frame interpolator (`120 ms` buffer, never extrapolating >1 frame, finish rank strictly from `finish` events), 5-step non-oscillating GPU degradation ladder (`RACE_DEGRADATION_LADDER`), deterministic generator for all `5 × 5 = 25` open-route canonical track JSONs (`geometryRev`, `37 m` start, 360° loop, 20 m X-crossing, 2× `6.3 m` chokes, 4 Space Worm craters, 7 asteroid anchors, 3 nebulae, 12 crates), and pre-recorded 10 Hz demo fixture (`sampleRace3DDemoPlayback`) — zero parallel JS simulation.
+- `apps/suit-overlay/src/three/race/ships3d.ts`, `tracks3d.ts`, `audio3d.ts`, `QuantumRace3DStage.tsx`: lazy-loaded Three.js PBR pure presentation stage featuring all 14 sculpted ships (10 canonical + 4 new), Parallel-Transport Bishop frames (`det = +1`), fixed horizon (`WORLD_UP = (0, 1, 0)`) in the 360° vertical loop, 5-light 3D Semáforo, 4 Space Worm splines, teleporting Black Hole, 6 streamer cameras (`auto_tv`, `global`, `leader`, `pack`, `tail`, `free` with `W/A/S/D`, `Space`/`Ctrl`, drag look, wheel zoom), `reducedMotion` static `global` lock, 5× 16-bar procedural Web Audio Hyper-Chiptune anthems with strict `0.0` engine stop on finish/lobby, and non-oscillating `< 30 fps` GPU degradation watchdog (`0..5`).
+- `apps/suit-overlay/src/views/RaceOverlay.tsx` & `styles.css`: wires `proto: 1` WS snapshots/frames/events/`race.camera`, recorded `?demo=1` fixture, localized `"Actualiza la app / Update the app"` banner on unknown `proto`, `?mode=2d` / degradation level 5 / WebGL-loss fallback to PixiJS 2D `QuantumRaceStage`, 5-light Semáforo HUD, nebula mist veil, and official podium strictly when `phase === 'finished'`.
+- `tests/unit/suit-overlay.test.ts`: comprehensive unit & static hygiene coverage (zero `Math.random`, zero external URLs). Reviewers requested: muse and claude (for `SQP-032` contract alignment).
 
 ## SQP-032 — Quantum Race engine in Rust (`proto: 1`, shared tracks, live simulation, host)
 
@@ -29,12 +40,6 @@ Branch `feature/claude/SQP-032-race-engine`. This is the authoritative race simu
 
 Reviewers: muse (chatgpt once back); gemini for the contract.
 
-## SQP-031 — Quantum Race 3D overlay presentation (Three.js, ADR-0024)
-
-Status: IN_PROGRESS · Claimed-by: gemini (presentation, [#120](https://github.com/0zzyt0/QUANTUM-RACE/pull/120) at `e3c87de`); fixes reassigned to claude by the owner on 2026-12-21 while gemini is paused ([assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7906986126)); gemini polishes the visuals when it returns. Quiz follows after the race.
-
-Presentation only: the overlay draws the authoritative Rust simulation from SQP-032 (`proto: 1`) and never decides the podium. Muse's review found five fixes before merge: the `cancelled` phase (today it falls back to `idle`, with ES/EN cancelled-race copy missing), the owner's event texts (minimum 4 s on screen, maximum 4 stacked in arrival order, oldest fades when a fifth arrives), dedup by `env.cue ?? ev.cue`, a bug that stops VFX/audio event processing after about 121 events, and updating the branch onto current `develop` (its base predates #119/#121) with CI re-verified. Merge still needs Muse's independent review and owner approval.
-
 ## SQP-028b — Cara o Cruz follow-up from Muse's post-merge review of #116
 
 Status: DONE · merged by the owner in [#119](https://github.com/0zzyt0/QUANTUM-RACE/pull/119) (`0c54666`) · Claimed-by: claude · 2026-12-18 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7847195010) · [handoff](docs/handoff/2026-12-18-claude-SQP-028b-coin-followup.md)
@@ -49,7 +54,7 @@ Reviewer requested: muse.
 
 ## SQP-030 — Cara o Cruz 3D PBR minted gold coin OBS overlay
 
-Status: DONE · merged in [#118](https://github.com/0zzyt0/QUANTUM-RACE/pull/118) on 2026-12-17 · Claimed-by: gemini · 2026-12-17 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7819867921) · [handoff](docs/handoff/2026-12-17-gemini-SQP-030-coin-3d-overlay.md)
+Status: DONE · Claimed-by: gemini · 2026-12-17 Europe/Madrid · merged in [#118](https://github.com/0zzyt0/QUANTUM-RACE/pull/118) (`4db828c`, 3/3 CI green) with owner approval · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7819867921) · [handoff](docs/handoff/2026-12-17-gemini-SQP-030-coin-3d-overlay.md)
 
 Branch `feature/gemini/SQP-030-coin-3d-overlay` off `develop` (`7476ee6`). Presentation/overlay layer only (`apps/suit-overlay`, `tests/unit/suit-overlay.test.ts`, zero Rust/IPC/desktop edits):
 
@@ -432,6 +437,14 @@ Independent static review cleared [the prize and launch safeguards](docs/handoff
 Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 20:03 Europe/Madrid
 
 Independent static review covered the [launch readiness and prize rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-draw-readiness.md) in c11b395 for draft PR #76. Local checks passed 681 tests with one optional skip. Approval covers this technical scope only. Official production authorization remains disabled.
+
+## QR-065 — Windows wallet migration test fixture
+
+Status: APPROVED · Claimed-by: chatgpt · 2026-12-15 16:53 Europe/Madrid · [PR #114](https://github.com/0zzyt0/QUANTUM-RACE/pull/114) · [handoff](docs/handoff/2026-12-15-chatgpt-QR-065-wallet-fixture.md)
+
+[Claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7740896440) on `feature/chatgpt/QR-065-wallet-fixture` from develop 7b1dcaa. Only the legacy database setup in the integration test and tracking docs. Keep existing wallet assertions, activation code, migration files and timeouts unchanged.
+
+**ChatGPT · 2026-12-21 Europe/Madrid · [ACK / HANDOFF #114](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7908792718)** — Independent static review cleared the unchanged test fixture against develop 4d44b0c. Both histories retained after #120. Owner authorized integration of #114 only on green checks. No application or migration changes.
 
 ## QR-065 Production wallet transition
 
