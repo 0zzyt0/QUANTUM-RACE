@@ -3,6 +3,7 @@
 //! The renderer is untrusted: it only calls the typed commands registered
 //! here, never SQL, the file system or the shell.
 
+mod alerts;
 mod coin;
 mod commands;
 mod overlay;
@@ -74,6 +75,10 @@ pub fn run() {
             commands::race_get_state,
             commands::race_open,
             commands::race_cancel,
+            commands::alerts_rehearse,
+            commands::alerts_get_sounds,
+            commands::alerts_set_sound,
+            commands::alerts_clear_sound,
         ])
         .build(tauri::generate_context!())
         .expect("error while building SUIT - QUANTUM PLAY!")

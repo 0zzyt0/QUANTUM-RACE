@@ -30,6 +30,9 @@ async fn fixture() -> Fixture {
             port: 0,
             static_dir: dir.path().to_path_buf(),
             keys: keys.clone(),
+            alert_sounds: Some(suit_overlay::AlertSoundStore::new(
+                dir.path().join("sounds"),
+            )),
         },
         hub.clone(),
     )
@@ -340,6 +343,7 @@ async fn a_taken_port_is_reported() {
             port: f.server.port(),
             static_dir: f._dir.path().to_path_buf(),
             keys: f.keys.clone(),
+            alert_sounds: None,
         },
         OverlayHub::new(),
     )
@@ -351,5 +355,43 @@ async fn a_taken_port_is_reported() {
         "{err}"
     );
     assert!(!err.to_string().contains(f.keys.get(Scope::Race)));
+    f.server.close().await;
+}
+
+#[tokio::test]
+async fn alert_sounds_need_the_alerts_key_and_a_known_kind() {
+    let f = fixture().await;
+    let port = f.server.port();
+    let host = format!("127.0.0.1:{port}");
+    let store = suit_overlay::AlertSoundStore::new(f._dir.path().join("sounds"));
+    let mut wav = b"RIFF\0\0\0\0WAVEfmt ".to_vec();
+    wav.resize(256, 0);
+    let stored = store.set("raid", &wav).unwrap();
+    let alerts = f.keys.get(Scope::Subalerts);
+    let race = f.keys.get(Scope::Race);
+
+    let (code, head, body) = http(
+        port,
+        "GET",
+        &format!("/alert-sounds/raid?token={alerts}&v={}", stored.version),
+        &host,
+    )
+    .await;
+    assert_eq!(code, 200);
+    assert!(head.contains("content-type: audio/wav"), "{head}");
+    assert_eq!(body.len(), 256);
+
+    for (path, want) in [
+        (format!("/alert-sounds/raid?token={race}"), 401),
+        ("/alert-sounds/raid".to_owned(), 401),
+        (format!("/alert-sounds/follow?token={alerts}"), 404),
+        (format!("/alert-sounds/..%2Fkeys?token={alerts}"), 404),
+        (
+            format!("/alert-sounds/raid?token={alerts}&v=0000000000000000"),
+            404,
+        ),
+    ] {
+        assert_eq!(http(port, "GET", &path, &host).await.0, want, "{path}");
+    }
     f.server.close().await;
 }

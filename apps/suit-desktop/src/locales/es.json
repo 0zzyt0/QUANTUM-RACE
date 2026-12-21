@@ -841,7 +841,7 @@
   "obsStudio": {
     "panelTitle": "Estudio visual de Banners y Alertas Twitch",
     "previewBadge": "MODO ENSAYO",
-    "previewNotice": "Estudio local en modo ensayo: diseña banners de sorteo/patrocinador y comprueba la cadencia de alertas sin emitir eventos reales a Twitch ni OBS.",
+    "previewNotice": "Estudio en modo ensayo: el banner es solo vista previa local; las alertas de ensayo sí llegan al overlay de OBS, marcadas como ENSAYO. Nada se escribe en SQLite ni en Twitch.",
     "tones": {
       "cyan": "Cian",
       "amber": "Ámbar",
@@ -871,13 +871,17 @@
     },
     "alerts": {
       "heading": "Cola de alertas Twitch (/overlay/alerts)",
-      "hint": "Dispara alertas de ensayo con deduplicación por ID de evento (ADR-0023 §8) para verificar estilos y legibilidad.",
+      "hint": "Cada botón envía una alerta de ensayo al overlay /overlay/alerts (con su sonido y la etiqueta ENSAYO) y la añade a esta cola. No toca datos ni Twitch.",
+      "sentNotice": "Alerta de ensayo enviada al overlay de OBS.",
+      "overlayDown": "El servidor de overlays está parado: la alerta solo se ve aquí. Reinícialo en la página Overlay OBS.",
+      "sendFailed": "No se pudo enviar la alerta al overlay; solo se ve aquí.",
       "clearQueue": "Vaciar cola",
       "emptyQueue": "No hay alertas activas en la cola de ensayo.",
       "dismiss": "Descartar alerta",
       "kinds": {
         "follow": "Nuevo Follow",
         "sub": "Suscripción",
+        "resub": "Renovación",
         "gift_sub": "Subs regaladas",
         "bits": "Cheer Bits",
         "raid": "Raid entrante"
@@ -885,9 +889,29 @@
       "messages": {
         "follow": "@{{actor}} se une a la flota.",
         "sub": "@{{actor}} activa suscripción Tier {{amount}}.",
+        "resub": "@{{actor}} renueva su suscripción: {{amount}} meses.",
         "gift_sub": "@{{actor}} regala {{amount}} suscripciones al escuadrón.",
         "bits": "@{{actor}} aporta {{amount}} Bits de energía cuántica.",
         "raid": "@{{actor}} entra en raid con {{amount}} pilotos."
+      }
+    },
+    "sounds": {
+      "heading": "Sonidos de las alertas",
+      "hint": "Elige un archivo OGG, MP3 o WAV para cada tipo de alerta (máximo {{max}} MB). Sin archivo suena el sonido de serie. La app guarda una copia, así que puedes mover o borrar el original. Usa sonidos cortos.",
+      "builtin": "Sonido de serie",
+      "builtinBadge": "De serie",
+      "custom": "Archivo propio · {{format}} · {{size}}",
+      "customBadge": "Propio",
+      "choose": "Elegir archivo de sonido para {{kind}}",
+      "chooseShort": "Elegir archivo",
+      "reset": "Volver al sonido de serie para {{kind}}",
+      "test": "Probar la alerta {{kind}} en OBS",
+      "saved": "Sonido guardado para {{kind}}. OBS ya lo usa.",
+      "errors": {
+        "tooLarge": "El archivo pesa más de {{max}} MB. Elige uno más corto.",
+        "unsupported": "Ese archivo no es un sonido OGG, MP3 o WAV.",
+        "failed": "No se pudo guardar el sonido. Inténtalo otra vez.",
+        "loadFailed": "No se pudieron leer los sonidos guardados."
       }
     }
   },
