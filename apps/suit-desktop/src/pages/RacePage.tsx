@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
@@ -7,14 +7,18 @@ import {
   Flag,
   Flame,
   Gift,
-  Info,
   Lock,
   MonitorPlay,
+  Play,
+  Radio,
+  RefreshCw,
   Rocket,
   ShieldCheck,
   Ticket,
+  Timer,
   Trophy,
   Users,
+  WifiOff,
 } from 'lucide-react';
 import {
   EmptyState,
@@ -28,83 +32,178 @@ import {
   type SuitLocale,
 } from '@quantum-race/suit-ui';
 import { SUIT_SHIPS } from '@quantum-race/suit-renderers';
+import { formatTimerSeconds } from '@quantum-race/suit-renderers/minigame-models';
 import { HangarPreviewPanel } from '../components/HangarPreviewPanel';
+import { arcadeBadgeKind } from '../components/arcadeGiveawayModels';
 import {
-  DEFAULT_RACE_CONFIG,
-  RACE_CONFIG_BOUNDS,
-  arcadeBadgeKind,
-  createRacePreviewScenario,
-  validateRaceConfig,
-  type RaceConfig,
-  type RaceConfigDraft,
+  DEFAULT_LIVE_RACE_DRAFT,
+  LIVE_RACE_BOUNDS,
+  RACE_SIZES,
+  RACE_SIZE_SECONDS,
+  RACE_SYSTEMS,
+  computeRaceRemainingMs,
+  deriveRaceBadge,
+  isRaceInProgress,
+  mapRaceIpcError,
+  raceEndReasonKey,
+  validateLiveRaceConfig,
+  type LiveRaceDraft,
+} from '../components/raceLiveModels';
+import {
+  raceIpc,
   type RacePrizeKind,
-  type RaceScenarioId,
-} from '../components/arcadeGiveawayModels';
+  type RaceSize,
+  type RaceState,
+  type RaceSystem,
+} from '../ipc/race';
 
 interface RacePageProps {
   onOpenObs?: () => void;
 }
 
-const SCENARIOS: readonly RaceScenarioId[] = [
-  'idle',
-  'lobby',
-  'countdown',
-  'running',
-  'safety_delay',
-  'finished',
-  'cancelled',
-  'error',
-];
+const POLL_INTERVAL_MS = 1_000;
+const COUNTDOWN_TICK_MS = 250;
+const SYSTEM_NAMES: Record<RaceSystem, string> = {
+  stanton: 'Stanton',
+  pyro: 'Pyro',
+  nyx: 'Nyx',
+  terra: 'Terra',
+  crusader: 'Crusader',
+};
 
-/** Quantum Race desktop operator console + interactive 10-ship Hangar preview (SQP-021). */
+/**
+ * Quantum Race live desktop console (SQP-033), on the Rust `raceIpc` (SQP-032):
+ * - a race opens only while the stream is live; viewers join with `!unirse`;
+ * - the lobby closes into a 10 s countdown, then the Rust simulation runs;
+ * - the podium is paid 55/30/15 (or La Caja to 1st) by Rust, never here;
+ * - a cancel or a stream drop refunds every entry fee.
+ */
 export function RacePage({ onOpenObs }: RacePageProps) {
   const { t, i18n } = useTranslation();
   const locale: SuitLocale = i18n.language === 'en' ? 'en' : 'es';
 
-  const [scenario, setScenario] = useState<RaceScenarioId>('running');
-  const [config, setConfig] = useState<RaceConfig>(DEFAULT_RACE_CONFIG);
-  const [draft, setDraft] = useState<RaceConfigDraft>({
-    entryFeeQc: String(DEFAULT_RACE_CONFIG.entryFeeQc),
-    prizeKind: DEFAULT_RACE_CONFIG.prizeKind,
-    prizeAmount: String(DEFAULT_RACE_CONFIG.prizeAmount),
-    cajaLabel: DEFAULT_RACE_CONFIG.cajaLabel,
-  });
-  const [configError, setConfigError] = useState<string | null>(null);
-  const [configSaved, setConfigSaved] = useState(false);
+  const [raceState, setRaceState] = useState<RaceState | null>(null);
+  const [syncedAtMs, setSyncedAtMs] = useState<number>(() => Date.now());
+  const [tickNowMs, setTickNowMs] = useState<number>(() => Date.now());
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<'open' | 'cancel' | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [draft, setDraft] = useState<LiveRaceDraft>(DEFAULT_LIVE_RACE_DRAFT);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const mountedRef = useRef(true);
+  // One `race_get_state` at a time: a slow reply never piles up polls.
+  const inFlightRef = useRef(false);
+
+  const refreshState = useCallback(async () => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    try {
+      const next = await raceIpc.getState();
+      if (!mountedRef.current) return;
+      const now = Date.now();
+      setRaceState(next);
+      setSyncedAtMs(now);
+      setTickNowMs(now);
+      setLoadError(null);
+    } catch (err) {
+      if (!mountedRef.current) return;
+      setLoadError(t(mapRaceIpcError(err, 'load')));
+    } finally {
+      inFlightRef.current = false;
+      if (mountedRef.current) setLoading(false);
+    }
+  }, [t]);
+
+  // 1 s polling while the page is visible (SQP-032 contract).
+  useEffect(() => {
+    mountedRef.current = true;
+    void refreshState();
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void refreshState();
+    }, POLL_INTERVAL_MS);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') void refreshState();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      mountedRef.current = false;
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [refreshState]);
+
+  const race = raceState?.race ?? null;
+  const inProgress = isRaceInProgress(race);
+  const isLive = raceState?.live ?? false;
+  const standings = raceState?.standings ?? [];
+  const timed = race?.phase === 'lobby' || race?.phase === 'countdown';
+
+  // Smooth local timer between the 1 s polls.
+  useEffect(() => {
+    if (!timed) return;
+    const id = window.setInterval(() => setTickNowMs(Date.now()), COUNTDOWN_TICK_MS);
+    return () => window.clearInterval(id);
+  }, [timed]);
+
+  const remainingMs = useMemo(
+    () =>
+      raceState
+        ? computeRaceRemainingMs(raceState.race, raceState.serverNow, tickNowMs - syncedAtMs)
+        : 0,
+    [raceState, tickNowMs, syncedAtMs],
+  );
+
+  const shipNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of SUIT_SHIPS) map.set(s.id, s.name[locale]);
+    return map;
+  }, [locale]);
+
+  const number = useMemo(
+    () => new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'es-ES'),
+    [locale],
+  );
+
+  const statusBadge = loadError ? 'error' : deriveRaceBadge(race);
+  // Only on a fresh state: live, no race in progress, nothing pending.
+  const canOpen = !loading && !loadError && isLive && !inProgress && busy === null;
 
   const prizeKindOptions: SegmentedOption<RacePrizeKind>[] = [
     { value: 'qc', label: t('arcade.rewardKind.qc'), icon: Coins },
     { value: 'tickets', label: t('arcade.rewardKind.tickets'), icon: Ticket },
     { value: 'caja', label: t('race.prizeKind.caja'), icon: Gift },
   ];
+  const systemOptions: SegmentedOption<RaceSystem>[] = RACE_SYSTEMS.map((s) => ({
+    value: s,
+    label: SYSTEM_NAMES[s],
+  }));
+  const variantOptions: SegmentedOption<string>[] = [0, 1, 2, 3, 4].map((v) => ({
+    value: String(v),
+    label: String(v + 1),
+  }));
+  const sizeOptions: SegmentedOption<RaceSize>[] = RACE_SIZES.map((s) => ({
+    value: s,
+    label: t('race.sizes.label', { size: t(`race.sizes.${s}`), seconds: RACE_SIZE_SECONDS[s] }),
+  }));
 
   const prizeBounds =
-    draft.prizeKind === 'tickets' ? RACE_CONFIG_BOUNDS.prizeTickets : RACE_CONFIG_BOUNDS.prizeQc;
+    draft.prizeKind === 'tickets' ? LIVE_RACE_BOUNDS.prizeTickets : LIVE_RACE_BOUNDS.prizeQc;
 
-  const state = useMemo(
-    () => createRacePreviewScenario(scenario, config, locale),
-    [scenario, config, locale],
-  );
-  const finished = state.overlay.phase === 'finished';
-  const canCancel =
-    state.status === 'lobby' ||
-    state.status === 'countdown' ||
-    state.status === 'running' ||
-    state.status === 'safety_delay';
+  const edit = (patch: Partial<LiveRaceDraft>) => {
+    setDraft((p) => ({ ...p, ...patch }));
+    setFormError(null);
+    setActionError(null);
+  };
 
-  const shipNameById = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const s of SUIT_SHIPS) {
-      map.set(s.id, s.name[locale]);
-    }
-    return map;
-  }, [locale]);
-
-  const handleApply = (e: FormEvent) => {
+  const handleOpenRace = async (e: FormEvent) => {
     e.preventDefault();
-    setConfigSaved(false);
-    const check = validateRaceConfig(draft);
+    // Enter in a field submits too: the same guard as the button.
+    if (!canOpen) return;
+    setActionError(null);
+    const check = validateLiveRaceConfig(draft);
     if (!check.ok) {
       const key =
         check.reason === 'notInteger'
@@ -113,37 +212,71 @@ export function RacePage({ onOpenObs }: RacePageProps) {
             ? 'arcade.errors.required'
             : check.reason === 'tooLong'
               ? 'arcade.errors.tooLong'
-              : 'arcade.errors.outOfRange';
-      setConfigError(
+              : check.reason === 'feeNotBelowPrize'
+                ? 'race.errors.feeNotBelowPrize'
+                : 'arcade.errors.outOfRange';
+      setFormError(
         t(key, {
           field: t(`race.fields.${check.field}`),
           min: check.min ?? 0,
-          max: check.max ?? RACE_CONFIG_BOUNDS.cajaLabelMaxLen,
+          max: check.max ?? LIVE_RACE_BOUNDS.cajaLabelMaxLen,
         }),
       );
       return;
     }
-    setConfigError(null);
-    setConfig(check.config);
-    setConfigSaved(true);
+    setFormError(null);
+    setBusy('open');
+    try {
+      await raceIpc.open(check.config);
+      await refreshState();
+    } catch (err) {
+      if (mountedRef.current) setActionError(t(mapRaceIpcError(err, 'open')));
+    } finally {
+      if (mountedRef.current) setBusy(null);
+    }
   };
+
+  const handleConfirmCancel = async () => {
+    setCancelOpen(false);
+    if (!isRaceInProgress(race)) return;
+    const targetId = race.id;
+    setActionError(null);
+    setBusy('cancel');
+    try {
+      await raceIpc.cancel(targetId);
+      await refreshState();
+    } catch (err) {
+      if (mountedRef.current) setActionError(t(mapRaceIpcError(err, 'cancel')));
+    } finally {
+      if (mountedRef.current) setBusy(null);
+    }
+  };
+
+  const prizeOf = (amount: number | null) =>
+    race?.config.prizeKind === 'caja'
+      ? (race.config.cajaLabel ?? t('race.prizeKind.caja'))
+      : amount === null
+        ? ''
+        : `+${number.format(amount)} ${t(`arcade.rewardKind.${race?.config.prizeKind ?? 'qc'}`)}`;
 
   return (
     <div className="suit-grid">
       <SuitPanel
         title={t('race.consoleTitle')}
         code="RACE-01"
-        tone={state.status === 'error' ? 'crimson' : 'violet'}
+        tone={loadError || actionError ? 'crimson' : 'violet'}
         className="suit-span-2"
         actions={
           <div className="suit-comms-badges">
-            <StatusBadge status="info">{t('arcade.previewBadge')}</StatusBadge>
+            <StatusBadge status={isLive ? 'online' : 'offline'} showLed pulse={isLive}>
+              {isLive ? t('race.liveStreamOn') : t('race.liveStreamOff')}
+            </StatusBadge>
             <StatusBadge
-              status={arcadeBadgeKind(state.status)}
+              status={arcadeBadgeKind(statusBadge)}
               showLed
-              pulse={state.status === 'running' || state.status === 'countdown'}
+              pulse={race?.phase === 'running' || race?.phase === 'countdown'}
             >
-              {t(`arcade.phase.${state.status}`)}
+              {t(`arcade.phase.${statusBadge}`)}
             </StatusBadge>
           </div>
         }
@@ -151,19 +284,33 @@ export function RacePage({ onOpenObs }: RacePageProps) {
         <div className="suit-arcade-console">
           <div className="suit-earning-banner">
             <div className="suit-earning-banner-copy">
-              <Info size={16} aria-hidden />
-              <span>{t('arcade.previewNotice')}</span>
+              {isLive ? <Radio size={16} aria-hidden /> : <WifiOff size={16} aria-hidden />}
+              <span>{isLive ? t('race.liveNoticeOnline') : t('race.liveNoticeOffline')}</span>
             </div>
             <div className="suit-earning-banner-meta">
-              {state.overlay.countdownSec ? (
-                <span className="suit-cmd-chip suit-num">T-{state.overlay.countdownSec}s</span>
-              ) : (
+              {timed && (
                 <span className="suit-cmd-chip suit-num">
-                  <Flag size={12} aria-hidden /> {state.overlay.trackLength} m
+                  <Timer size={12} aria-hidden />{' '}
+                  {race?.phase === 'lobby' ? t('race.entriesClose') : t('race.startsIn')}{' '}
+                  {formatTimerSeconds(remainingMs)}
                 </span>
               )}
-              {canCancel && (
-                <SuitButton variant="danger" onClick={() => setCancelOpen(true)}>
+              {race && (
+                <span className="suit-cmd-chip suit-num">
+                  <Flag size={12} aria-hidden /> {SYSTEM_NAMES[race.config.system]}{' '}
+                  {race.config.variant + 1} · {t(`race.sizes.${race.config.size}`)}
+                </span>
+              )}
+              <SuitButton onClick={() => void refreshState()} disabled={busy !== null}>
+                <RefreshCw size={14} aria-hidden />
+                {t('race.refresh')}
+              </SuitButton>
+              {inProgress && (
+                <SuitButton
+                  variant="danger"
+                  onClick={() => setCancelOpen(true)}
+                  disabled={busy !== null}
+                >
                   <Ban size={14} aria-hidden />
                   {t('arcade.cancelSession')}
                 </SuitButton>
@@ -171,119 +318,149 @@ export function RacePage({ onOpenObs }: RacePageProps) {
             </div>
           </div>
 
-          <div className="suit-arcade-scenarios" role="group" aria-label={t('arcade.scenarios')}>
-            {SCENARIOS.map((id) => (
-              <SuitButton key={id} active={scenario === id} onClick={() => setScenario(id)}>
-                {t(`race.scenarios.${id}`)}
-              </SuitButton>
-            ))}
-          </div>
-
-          {state.errorKey && (
+          {(loadError || actionError) && (
             <div className="suit-inline-alert is-error" role="alert">
               <AlertTriangle size={15} aria-hidden />
-              <span>{t(state.errorKey)}</span>
+              <span>{actionError ?? loadError}</span>
             </div>
           )}
 
-          {state.status === 'cancelled' && (
+          {race?.phase === 'cancelled' && (
             <div className="suit-inline-alert is-warn" role="status">
               <Ban size={15} aria-hidden />
-              <span>{t('arcade.cancelledNotice')}</span>
+              <span>
+                {t(raceEndReasonKey(race.endReason))}{' '}
+                {t('race.refundedNotice', { count: race.refunded })}
+              </span>
             </div>
           )}
 
           <div className="suit-stats">
             <TelemetryStat
               label={t('race.stats.prize')}
-              value={state.prizeKind === 'caja' ? 1 : state.prizeAmount}
+              value={race ? (race.config.prizeKind === 'caja' ? 1 : race.config.prizeAmount) : 0}
               locale={locale}
               unit={
-                state.prizeKind === 'caja'
+                race?.config.prizeKind === 'caja'
                   ? t('race.prizeKind.caja')
-                  : t(`arcade.rewardKind.${state.prizeKind}`)
+                  : t(`arcade.rewardKind.${race?.config.prizeKind ?? 'qc'}`)
               }
-              sublabel={state.prizeKind === 'caja' ? state.cajaLabel : undefined}
+              sublabel={race?.config.cajaLabel ?? undefined}
               icon={
-                state.prizeKind === 'caja' ? Gift : state.prizeKind === 'tickets' ? Ticket : Coins
+                race?.config.prizeKind === 'caja'
+                  ? Gift
+                  : race?.config.prizeKind === 'tickets'
+                    ? Ticket
+                    : Coins
               }
               tone="amber"
             />
             <TelemetryStat
               label={t('race.stats.pilots')}
-              value={state.standings.length}
+              value={race?.pilots.length ?? 0}
               locale={locale}
               icon={Users}
               tone="cyan"
             />
             <TelemetryStat
-              label={t('race.stats.turbosMax')}
-              value={3}
+              label={t('race.stats.entryFee')}
+              value={race?.config.entryFeeQc ?? 0}
               locale={locale}
+              unit="QC"
               icon={Flame}
               tone="violet"
             />
           </div>
 
-          {state.status === 'idle' ? (
+          {!race ? (
             <EmptyState
               icon={Rocket}
               title={t('race.emptyTitle')}
               description={t('race.emptyDesc')}
             />
+          ) : race.phase === 'lobby' ? (
+            <div className="suit-race-standings">
+              <p className="suit-hint">{t('race.lobbyHint')}</p>
+              {race.pilots.length === 0 ? (
+                <p className="suit-hint">{t('race.lobbyEmpty')}</p>
+              ) : (
+                <div className="suit-arcade-chips">
+                  {race.pilots.map((name, i) => (
+                    <span key={`${i}-${name}`} className="suit-cmd-chip">
+                      {name}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
           ) : (
             <div className="suit-race-standings">
-              {state.standings.map((pilot, idx) => (
-                <div key={pilot.id} className="suit-race-row">
+              {standings.map((pilot) => (
+                <div key={pilot.place} className="suit-race-row">
                   <div className="suit-race-row-head">
                     <div className="suit-arcade-chips">
-                      <span className="suit-cmd-chip suit-num">#{idx + 1}</span>
+                      <span className="suit-cmd-chip suit-num">#{pilot.place}</span>
                       <span className="suit-title">{pilot.displayName}</span>
                       <span className="suit-hint">
                         {shipNameById.get(pilot.shipId) ?? pilot.shipId}
                       </span>
                     </div>
                     <div className="suit-arcade-chips suit-num">
-                      {pilot.turboActive && (
+                      {pilot.turbo && (
                         <StatusBadge status="online" showLed pulse>
                           !turbo
+                        </StatusBadge>
+                      )}
+                      {pilot.shield && (
+                        <span className="suit-hint">
+                          <ShieldCheck size={12} aria-hidden /> {t('race.shield')}
+                        </span>
+                      )}
+                      {pilot.respawning && (
+                        <StatusBadge status="standby">{t('race.respawning')}</StatusBadge>
+                      )}
+                      {pilot.finishedRank !== null && (
+                        <StatusBadge status="online">
+                          {t('race.finishedRank', { rank: pilot.finishedRank })}
                         </StatusBadge>
                       )}
                       <span className="suit-hint">
                         {t('race.turbosLeft', { count: pilot.turbosLeft })}
                       </span>
-                      <span className="suit-cmd-chip">{Math.round(pilot.progress * 100)}%</span>
+                      <span className="suit-cmd-chip">
+                        {Math.floor(pilot.progressPermille / 10)}%
+                      </span>
                     </div>
                   </div>
                   <div className="suit-race-track" aria-hidden>
                     <div
-                      className={`suit-race-fill${pilot.turboActive ? ' is-turbo' : ''}`}
-                      style={{ width: `${Math.round(pilot.progress * 100)}%` }}
+                      className={`suit-race-fill${pilot.turbo ? ' is-turbo' : ''}`}
+                      style={{ width: `${pilot.progressPermille / 10}%` }}
                     />
                   </div>
                 </div>
               ))}
 
-              {!finished ? (
-                <div className="suit-arcade-secret-row">
-                  <Lock size={14} aria-hidden />
-                  <span>{t('race.hiddenPodiumNotice')}</span>
+              {race.phase === 'finished' ? (
+                <div className="suit-arcade-winners" role="status">
+                  <div className="suit-arcade-winners-head">
+                    <Trophy size={16} aria-hidden />
+                    <span className="suit-title">{t('race.podiumTitle')}</span>
+                  </div>
+                  <div className="suit-arcade-chips">
+                    {race.podium.map((p) => (
+                      <span key={p.rank} className="suit-cmd-chip suit-num">
+                        #{p.rank} {p.displayName}
+                        {p.paid ? ` · ${prizeOf(p.amount)}` : ` · ${t('race.podiumUnpaid')}`}
+                      </span>
+                    ))}
+                  </div>
                 </div>
               ) : (
-                state.podiumRewards.length > 0 && (
-                  <div className="suit-arcade-winners" role="status">
-                    <div className="suit-arcade-winners-head">
-                      <Trophy size={16} aria-hidden />
-                      <span className="suit-title">{t('race.podiumTitle')}</span>
-                    </div>
-                    <div className="suit-arcade-chips">
-                      {state.podiumRewards.map((p) => (
-                        <span key={p.pilotId} className="suit-cmd-chip suit-num">
-                          #{p.rank} {p.displayName}
-                          {p.rewardLabel ? ` · ${p.rewardLabel}` : ''}
-                        </span>
-                      ))}
-                    </div>
+                race.phase !== 'cancelled' && (
+                  <div className="suit-arcade-secret-row">
+                    <Lock size={14} aria-hidden />
+                    <span>{t('race.hiddenPodiumNotice')}</span>
                   </div>
                 )
               )}
@@ -292,66 +469,74 @@ export function RacePage({ onOpenObs }: RacePageProps) {
         </div>
       </SuitPanel>
 
-      <SuitPanel title={t('race.configTitle')} code="RACE-02" tone="cyan">
-        <form className="suit-earning-form" onSubmit={handleApply} noValidate>
-          <p className="suit-hint">{t('race.configHint')}</p>
+      <SuitPanel title={t('race.liveConfigTitle')} code="RACE-02" tone="cyan">
+        <form className="suit-earning-form" onSubmit={(e) => void handleOpenRace(e)} noValidate>
+          <p className="suit-hint">{t('race.liveConfigHint')}</p>
           <div className="suit-earning-grid">
-            <label className="suit-field">
-              <span className="suit-field-label">
-                {t('race.fields.entryFeeQc')} ({RACE_CONFIG_BOUNDS.entryFeeQc.min}–
-                {RACE_CONFIG_BOUNDS.entryFeeQc.max})
-              </span>
-              <input
-                type="text"
-                inputMode="numeric"
-                className="suit-input suit-num suit-input-plain"
-                value={draft.entryFeeQc}
-                onChange={(e) => {
-                  setDraft((p) => ({ ...p, entryFeeQc: e.target.value }));
-                  setConfigError(null);
-                  setConfigSaved(false);
-                }}
+            <div className="suit-field">
+              <span className="suit-field-label">{t('race.fields.system')}</span>
+              <SegmentedControl
+                value={draft.system}
+                options={systemOptions}
+                onChange={(system) => edit({ system })}
+                ariaLabel={t('race.fields.system')}
               />
-            </label>
-
+            </div>
+            <div className="suit-field">
+              <span className="suit-field-label">{t('race.fields.variant')}</span>
+              <SegmentedControl
+                value={String(draft.variant)}
+                options={variantOptions}
+                onChange={(v) => edit({ variant: Number(v) })}
+                ariaLabel={t('race.fields.variant')}
+              />
+            </div>
+            <div className="suit-field">
+              <span className="suit-field-label">{t('race.fields.size')}</span>
+              <SegmentedControl
+                value={draft.size}
+                options={sizeOptions}
+                onChange={(size) => edit({ size })}
+                ariaLabel={t('race.fields.size')}
+              />
+            </div>
             <div className="suit-field">
               <span className="suit-field-label">{t('race.fields.prizeKind')}</span>
               <SegmentedControl
                 value={draft.prizeKind}
                 options={prizeKindOptions}
-                onChange={(prizeKind) => {
-                  setDraft((p) => ({
-                    ...p,
+                onChange={(prizeKind) =>
+                  edit({
                     prizeKind,
                     prizeAmount:
-                      prizeKind === 'tickets' ? '5' : prizeKind === 'qc' ? '3000' : p.prizeAmount,
-                  }));
-                  setConfigError(null);
-                  setConfigSaved(false);
-                }}
+                      prizeKind === 'tickets'
+                        ? '5'
+                        : prizeKind === 'qc'
+                          ? DEFAULT_LIVE_RACE_DRAFT.prizeAmount
+                          : draft.prizeAmount,
+                  })
+                }
                 ariaLabel={t('race.fields.prizeKind')}
               />
             </div>
-
             {draft.prizeKind === 'caja' ? (
               <label className="suit-field">
-                <span className="suit-field-label">{t('race.fields.cajaLabel')}</span>
+                <span className="suit-field-label">
+                  {t('race.fields.cajaLabel')} (≤ {LIVE_RACE_BOUNDS.cajaLabelMaxLen})
+                </span>
                 <input
                   type="text"
                   className="suit-input suit-input-plain"
                   value={draft.cajaLabel}
-                  onChange={(e) => {
-                    setDraft((p) => ({ ...p, cajaLabel: e.target.value }));
-                    setConfigError(null);
-                    setConfigSaved(false);
-                  }}
-                  maxLength={RACE_CONFIG_BOUNDS.cajaLabelMaxLen + 10}
+                  disabled={busy !== null}
+                  onChange={(e) => edit({ cajaLabel: e.target.value })}
+                  maxLength={LIVE_RACE_BOUNDS.cajaLabelMaxLen + 10}
                 />
               </label>
             ) : (
               <label className="suit-field">
                 <span className="suit-field-label">
-                  {t('race.fields.prizeAmount')} ({prizeBounds.min}–{prizeBounds.max}{' '}
+                  {t('race.fields.prizeAmount')} ({prizeBounds.min}–{number.format(prizeBounds.max)}{' '}
                   {t(`arcade.rewardKind.${draft.prizeKind}`)})
                 </span>
                 <input
@@ -359,30 +544,50 @@ export function RacePage({ onOpenObs }: RacePageProps) {
                   inputMode="numeric"
                   className="suit-input suit-num suit-input-plain"
                   value={draft.prizeAmount}
-                  onChange={(e) => {
-                    setDraft((p) => ({ ...p, prizeAmount: e.target.value }));
-                    setConfigError(null);
-                    setConfigSaved(false);
-                  }}
+                  disabled={busy !== null}
+                  onChange={(e) => edit({ prizeAmount: e.target.value })}
                 />
               </label>
             )}
+            <label className="suit-field">
+              <span className="suit-field-label">
+                {t('race.fields.entryFeeQc')} ({LIVE_RACE_BOUNDS.entryFeeQc.min}–
+                {number.format(LIVE_RACE_BOUNDS.entryFeeQc.max)})
+              </span>
+              <input
+                type="text"
+                inputMode="numeric"
+                className="suit-input suit-num suit-input-plain"
+                value={draft.entryFeeQc}
+                disabled={busy !== null}
+                onChange={(e) => edit({ entryFeeQc: e.target.value })}
+              />
+            </label>
+            <label className="suit-field">
+              <span className="suit-field-label">
+                {t('race.fields.lobbySeconds')} ({LIVE_RACE_BOUNDS.lobbySeconds.min}–
+                {LIVE_RACE_BOUNDS.lobbySeconds.max} s)
+              </span>
+              <input
+                type="text"
+                inputMode="numeric"
+                className="suit-input suit-num suit-input-plain"
+                value={draft.lobbySeconds}
+                disabled={busy !== null}
+                onChange={(e) => edit({ lobbySeconds: e.target.value })}
+              />
+            </label>
           </div>
-          {configError && (
+          {formError && (
             <div className="suit-inline-alert is-error" role="alert">
               <AlertTriangle size={14} aria-hidden />
-              <span>{configError}</span>
-            </div>
-          )}
-          {configSaved && (
-            <div className="suit-inline-alert is-ok" role="status">
-              <ShieldCheck size={14} aria-hidden />
-              <span>{t('arcade.previewConfigApplied')}</span>
+              <span>{formError}</span>
             </div>
           )}
           <div className="suit-earning-actions">
-            <SuitButton type="submit" variant="primary">
-              {t('arcade.applyPreviewConfig')}
+            <SuitButton type="submit" variant="primary" disabled={!canOpen}>
+              <Play size={14} aria-hidden />
+              {busy === 'open' ? t('race.openingRace') : t('race.openRace')}
             </SuitButton>
           </div>
         </form>
@@ -390,11 +595,10 @@ export function RacePage({ onOpenObs }: RacePageProps) {
 
       <SuitPanel title={t('race.rulesTitle')} code="RACE-03" tone="amber">
         <div className="suit-arcade-rules">
-          <p className="suit-panel-desc">{t('race.rulesDesc')}</p>
+          <p className="suit-panel-desc">{t('race.liveRulesDesc')}</p>
           <div className="suit-placeholder-cmds">
             <span className="suit-cmd-chip suit-num">!unirse</span>
             <span className="suit-cmd-chip suit-num">!turbo</span>
-            <span className="suit-cmd-chip suit-num">!hangar</span>
             <span className="suit-cmd-chip suit-num">/overlay/race</span>
             {onOpenObs && (
               <SuitButton onClick={onOpenObs}>
@@ -419,10 +623,8 @@ export function RacePage({ onOpenObs }: RacePageProps) {
             <SuitButton onClick={() => setCancelOpen(false)}>{t('viewers.cancel')}</SuitButton>
             <SuitButton
               variant="danger"
-              onClick={() => {
-                setCancelOpen(false);
-                setScenario('cancelled');
-              }}
+              disabled={busy !== null}
+              onClick={() => void handleConfirmCancel()}
             >
               <Ban size={14} aria-hidden />
               {t('arcade.confirmCancelSession')}
@@ -430,7 +632,7 @@ export function RacePage({ onOpenObs }: RacePageProps) {
           </>
         }
       >
-        <p className="suit-modal-lead">{t('race.cancelModalDesc')}</p>
+        <p className="suit-modal-lead">{t('race.liveCancelModalDesc')}</p>
       </SuitModal>
     </div>
   );

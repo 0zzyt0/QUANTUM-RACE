@@ -5,13 +5,25 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-21 by ChatGPT (QR-069 cleanup and documentation review)_
+_Last updated: 2026-12-21 by claude (SQP-033 Race console claimed, review required)_
 
 ## QR-069 — Repository cleanup and documentation
 
 Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-21 · [Draft PR #125](https://github.com/0zzyt0/QUANTUM-RACE/pull/125) · [Handoff](docs/handoff/2026-12-21-chatgpt-QR-069-repository-cleanup.md)
 
 Completed [Muse’s cleanup scope](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7909492477) for 39 v1 issue mirrors, 54 verified merged branches and the agent labels. Preserved all exceptions. The draft reconciles both application guides and records the existing Race contract. Independent review is pending. No runtime work claimed.
+
+## SQP-033 — Quantum Race live desktop console
+
+Status: REVIEW_REQUIRED · Claimed-by: claude (owner assignment 2026-12-21, while gemini is paused) · 2026-12-21 Europe/Madrid · [handoff](docs/handoff/2026-12-21-claude-SQP-033-race-console.md)
+
+Branch `feature/claude/SQP-033-race-console`. The Race page stops being a preview and drives the Rust race (SQP-032):
+
+- `race_get_state` also returns live `standings` (place, progress, turbos, shield, respawn, finish rank); there is no change to money or rules;
+- `RacePage` polls `raceIpc` every second, opens a race (track, length, prize, fee, entry time), shows the lobby, the countdown, the standings and the paid podium, and cancels with a refund;
+- `raceLiveModels.ts` holds the form check (Rust's bounds), the error and end-reason texts and the timers, with Vitest tests; ES/EN texts.
+
+Reviewer requested: muse. Gemini can polish the visuals on return.
 
 ## SQP-031 — Quantum Race 3D PBR OBS Overlay Presentation (`ADR-0024` / `proto: 1`)
 

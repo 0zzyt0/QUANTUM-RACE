@@ -638,40 +638,75 @@
     }
   },
   "race": {
-    "consoleTitle": "Quantum Race · Control de pista 2.5D",
+    "consoleTitle": "Quantum Race · Control de carrera",
     "emptyTitle": "Sin carrera en pista",
-    "emptyDesc": "Selecciona un escenario para inspeccionar parrilla, cuenta atrás, cargas de !turbo y podio final junto al Hangar de 10 naves.",
+    "emptyDesc": "Abre una carrera mientras el directo esté activo. Los seguidores se apuntan con !unirse y, cuando cierra la inscripción, empieza la cuenta atrás de 10 s.",
+    "liveStreamOn": "EN DIRECTO",
+    "liveStreamOff": "OFFLINE",
+    "liveNoticeOnline": "Motor Rust conectado. Los seguidores fuera de cuarentena se apuntan con !unirse y usan !turbo en carrera.",
+    "liveNoticeOffline": "Emisión desconectada: solo se pueden abrir carreras en directo. Si el directo cae, la carrera se cancela y se devuelven las inscripciones.",
+    "refresh": "Actualizar",
+    "entriesClose": "Inscripción cierra en",
+    "startsIn": "Salida en",
     "stats": {
       "prize": "Premio total",
-      "pilots": "Pilotos en pista",
-      "turbosMax": "!turbo por piloto"
+      "pilots": "Pilotos apuntados",
+      "entryFee": "Inscripción"
     },
+    "lobbyHint": "Inscripción abierta: los seguidores escriben !unirse. A quien no tenga nave se le asigna una al azar.",
+    "lobbyEmpty": "Todavía no se ha apuntado nadie.",
     "turbosLeft": "{{count}} !turbo",
-    "hiddenPodiumNotice": "El podio oficial solo aparece cuando el backend confirma el estado Finalizado.",
+    "shield": "Escudo",
+    "respawning": "Reapareciendo",
+    "finishedRank": "Meta · {{rank}}º",
+    "hiddenPodiumNotice": "El podio oficial solo aparece cuando el motor Rust confirma la llegada y el pago.",
     "podiumTitle": "Podio oficial Quantum Race",
+    "podiumUnpaid": "sin premio (no puede ganar ahora)",
+    "refundedNotice": "Inscripciones devueltas: {{count}}.",
     "prizeKind": {
       "caja": "La Caja"
     },
-    "configTitle": "Parámetros (ensayo)",
-    "configHint": "Ajusta la inscripción y el premio del podio (QC 55/30/15, Tickets o La Caja del streamer).",
+    "sizes": {
+      "label": "{{size}} · {{seconds}} s",
+      "small": "Corta",
+      "medium": "Media",
+      "large": "Larga",
+      "xl": "Extra"
+    },
+    "liveConfigTitle": "Abrir carrera en directo",
+    "liveConfigHint": "Elige pista y premio. El podio paga 55/30/15 (QC o Tickets) o La Caja al 1º. La inscripción se cobra con !unirse y se devuelve si la carrera se cancela.",
+    "openRace": "Abrir carrera",
+    "openingRace": "Abriendo…",
     "fields": {
+      "system": "Sistema",
+      "variant": "Ruta",
+      "size": "Duración",
       "entryFeeQc": "Inscripción (QC)",
       "prizeKind": "Tipo de premio",
       "prizeAmount": "Premio total",
-      "cajaLabel": "Regalo de La Caja"
+      "cajaLabel": "Regalo de La Caja",
+      "lobbySeconds": "Inscripción abierta"
     },
     "rulesTitle": "Comandos y enlace OBS",
-    "rulesDesc": "Hasta 10 modelos originales (incluyendo Cometa y Espectro), 3 !turbo por piloto y podio en QC (55/30/15), Tickets o La Caja.",
-    "cancelModalDesc": "Cancelarás la carrera actual en modo ensayo.",
-    "scenarios": {
-      "idle": "Inactivo",
-      "lobby": "Parrilla",
-      "countdown": "Cuenta atrás",
-      "running": "En carrera",
-      "safety_delay": "Foto-finish",
-      "finished": "Podio",
-      "cancelled": "Cancelada",
-      "error": "Error"
+    "liveRulesDesc": "Solo seguidores fuera de cuarentena. !unirse paga la inscripción una vez; !turbo da 1,5 s de impulso, hasta 3 por carrera. Las naves que explotan reaparecen, nadie queda fuera. El podio lo decide y lo paga el motor Rust.",
+    "liveCancelModalDesc": "Cancelarás la carrera en Rust. Nadie recibe premio y se devuelven todas las inscripciones.",
+    "endReason": {
+      "owner": "Cancelada por el streamer.",
+      "offline": "Cancelada: el directo se cortó o la app se reinició.",
+      "paused": "Cancelada: el premio estaba en pausa al llegar a meta.",
+      "failed": "Cancelada: la carrera no se pudo ejecutar o pagar.",
+      "noPilots": "Cancelada: nadie se apuntó antes de la salida."
+    },
+    "errors": {
+      "invalidArgument": "Revisa los datos: premio QC 1–100.000, Tickets 1–1.000, inscripción 0–10.000 e inscripción abierta 15–600 s.",
+      "feeNotBelowPrize": "La inscripción debe ser menor que el premio en QC.",
+      "gameActive": "Ya hay una carrera o minijuego activo. Espera a que termine o cancélalo antes.",
+      "earningPaused": "Ese tipo de recompensa está en pausa en Ajustes → Economía.",
+      "offline": "El directo debe estar activo para abrir una carrera.",
+      "walletNotActivated": "Activa la cartera oficial antes de dar Tickets.",
+      "cancelFailed": "No se pudo cancelar: la carrera ya había terminado o cambió de estado.",
+      "loadFailed": "No se pudo consultar el estado de la carrera en el backend Rust.",
+      "unknown": "No se pudo completar la operación de la carrera."
     }
   },
   "giveaway": {
@@ -856,5 +891,7 @@
       }
     }
   },
-  "error": { "retry": "Reintentar" }
+  "error": {
+    "retry": "Reintentar"
+  }
 }

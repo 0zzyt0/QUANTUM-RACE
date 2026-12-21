@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_LIVE_RACE_DRAFT,
+  LIVE_RACE_BOUNDS,
+  RACE_COUNTDOWN_MS,
+  computeRaceRemainingMs,
+  deriveRaceBadge,
+  isRaceInProgress,
+  mapRaceIpcError,
+  raceEndReasonKey,
+  validateLiveRaceConfig,
+  type LiveRaceDraft,
+} from '../../apps/suit-desktop/src/components/raceLiveModels';
+import type { RaceView } from '../../apps/suit-desktop/src/ipc/race';
+import fixture from '../fixtures/suit-race-ipc.json';
+
+const T0 = 1_765_700_000_000;
+
+function draft(patch: Partial<LiveRaceDraft> = {}): LiveRaceDraft {
+  return { ...DEFAULT_LIVE_RACE_DRAFT, ...patch };
+}
+
+function view(patch: Partial<RaceView> = {}): RaceView {
+  return { ...((fixture as { race: RaceView }).race as RaceView), ...patch };
+}
+
+describe('SQP-033 live Race console helpers', () => {
+  it('uses the Rust check_config bounds', () => {
+    expect(LIVE_RACE_BOUNDS).toEqual({
+      entryFeeQc: { min: 0, max: 10_000 },
+      prizeQc: { min: 1, max: 100_000 },
+      prizeTickets: { min: 1, max: 1_000 },
+      lobbySeconds: { min: 15, max: 600 },
+      variant: { min: 0, max: 4 },
+      cajaLabelMaxLen: 60,
+    });
+  });
+
+  it('builds the race_open config with the exact Rust field names', () => {
+    const ok = validateLiveRaceConfig(draft({ system: 'nyx', variant: 2, size: 'small' }));
+    expect(ok).toEqual({
+      ok: true,
+      config: {
+        system: 'nyx',
+        variant: 2,
+        size: 'small',
+        prizeKind: 'qc',
+        prizeAmount: 3000,
+        cajaLabel: null,
+        entryFeeQc: 100,
+        lobbySeconds: 60,
+      },
+    });
+    const keys = Object.keys((fixture as { race: RaceView }).race.config).sort();
+    expect(Object.keys((ok as { config: object }).config).sort()).toEqual(keys);
+  });
+
+  it('refuses what Rust would refuse', () => {
+    const fail = (patch: Partial<LiveRaceDraft>) => validateLiveRaceConfig(draft(patch));
+    expect(fail({ prizeAmount: '100001' })).toMatchObject({
+      field: 'prizeAmount',
+      reason: 'outOfRange',
+    });
+    expect(fail({ prizeKind: 'tickets', prizeAmount: '1001' })).toMatchObject({
+      field: 'prizeAmount',
+      reason: 'outOfRange',
+      max: 1_000,
+    });
+    expect(fail({ prizeAmount: '12.5' })).toMatchObject({ reason: 'notInteger' });
+    expect(fail({ entryFeeQc: '10001' })).toMatchObject({ field: 'entryFeeQc' });
+    expect(fail({ entryFeeQc: '3000' })).toMatchObject({ reason: 'feeNotBelowPrize' });
+    expect(fail({ lobbySeconds: '14' })).toMatchObject({ field: 'lobbySeconds' });
+    expect(fail({ lobbySeconds: '601' })).toMatchObject({ field: 'lobbySeconds' });
+    expect(fail({ variant: 5 })).toMatchObject({ field: 'variant' });
+    expect(fail({ prizeKind: 'caja', cajaLabel: '  ' })).toMatchObject({ reason: 'required' });
+    expect(fail({ prizeKind: 'caja', cajaLabel: 'x'.repeat(61) })).toMatchObject({
+      reason: 'tooLong',
+    });
+  });
+
+  it('sends La Caja with no amount and a trimmed label; a fee is fine with Tickets', () => {
+    const caja = validateLiveRaceConfig(
+      draft({ prizeKind: 'caja', cajaLabel: '  Juego de Steam ', entryFeeQc: '9000' }),
+    );
+    expect(caja).toMatchObject({
+      ok: true,
+      config: { prizeKind: 'caja', prizeAmount: 0, cajaLabel: 'Juego de Steam' },
+    });
+    expect(
+      validateLiveRaceConfig(draft({ prizeKind: 'tickets', prizeAmount: '5', entryFeeQc: '500' }))
+        .ok,
+    ).toBe(true);
+  });
+
+  it('maps every race IpcError code', () => {
+    expect(mapRaceIpcError({ code: 'INVALID_ARGUMENT', message: 'x' }, 'open')).toBe(
+      'race.errors.invalidArgument',
+    );
+    expect(mapRaceIpcError({ code: 'INVALID_ARGUMENT', message: 'x' }, 'cancel')).toBe(
+      'race.errors.cancelFailed',
+    );
+    expect(mapRaceIpcError({ code: 'GAME_ACTIVE', message: 'x' })).toBe('race.errors.gameActive');
+    expect(mapRaceIpcError({ code: 'EARNING_PAUSED', message: 'x' })).toBe(
+      'race.errors.earningPaused',
+    );
+    expect(
+      mapRaceIpcError({
+        code: 'INVALID_STATE_TRANSITION',
+        message: 'x',
+        details: { reason: 'offline' },
+      }),
+    ).toBe('race.errors.offline');
+    expect(mapRaceIpcError({ code: 'INVALID_STATE_TRANSITION', message: 'x' })).toBe(
+      'race.errors.walletNotActivated',
+    );
+    expect(mapRaceIpcError(new Error('boom'), 'load')).toBe('race.errors.loadFailed');
+  });
+
+  it('names every end reason', () => {
+    expect(
+      (['owner', 'offline', 'paused', 'failed', 'noPilots', null] as const).map(raceEndReasonKey),
+    ).toEqual([
+      'race.endReason.owner',
+      'race.endReason.offline',
+      'race.endReason.paused',
+      'race.endReason.failed',
+      'race.endReason.noPilots',
+      'race.endReason.owner',
+    ]);
+  });
+
+  it('times the lobby and the countdown against serverNow', () => {
+    const lobby = view({ phase: 'lobby', lobbyClosesAt: T0 + 30_000, countdownAt: null });
+    expect(computeRaceRemainingMs(lobby, T0, 0)).toBe(30_000);
+    expect(computeRaceRemainingMs(lobby, T0, 1_000)).toBe(29_000);
+    expect(computeRaceRemainingMs(lobby, T0 + 40_000, 0)).toBe(0);
+    const countdown = view({ phase: 'countdown', countdownAt: T0 + 30_000 });
+    expect(computeRaceRemainingMs(countdown, T0 + 30_000, 0)).toBe(RACE_COUNTDOWN_MS);
+    expect(computeRaceRemainingMs(view({ phase: 'running' }), T0, 0)).toBe(0);
+    expect(computeRaceRemainingMs(null, T0, 0)).toBe(0);
+  });
+
+  it('can cancel only a race still in progress', () => {
+    expect(deriveRaceBadge(null)).toBe('idle');
+    for (const phase of ['lobby', 'countdown', 'running'] as const) {
+      expect(isRaceInProgress(view({ phase }))).toBe(true);
+      expect(deriveRaceBadge(view({ phase }))).toBe(phase);
+    }
+    for (const phase of ['finished', 'cancelled'] as const) {
+      expect(isRaceInProgress(view({ phase }))).toBe(false);
+    }
+  });
+});

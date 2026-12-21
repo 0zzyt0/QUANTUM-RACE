@@ -1026,6 +1026,34 @@ impl Race {
             .collect()
     }
 
+    /// The current order for the streamer's console: finished ships by
+    /// rank, then by distance covered. Information only: the podium comes
+    /// from [`Race::results`].
+    pub fn standings(&self) -> Vec<Standing> {
+        let t = self.tick;
+        let len = self.track.length_mm.max(1);
+        self.order()
+            .into_iter()
+            .map(|i| {
+                let s = &self.ships[i];
+                Standing {
+                    slot: slot(i),
+                    pilot_id: s.pilot_id.clone(),
+                    progress_permille: if s.finished.is_some() {
+                        1_000
+                    } else {
+                        u16::try_from((s.s.clamp(0, len) * 1_000 / len).min(999)).unwrap_or(999)
+                    },
+                    turbos_left: s.turbo_left,
+                    turbo: s.turbo_until > t,
+                    shield: s.shield,
+                    respawning: s.respawn_until > t,
+                    finished_rank: s.finished.map(|(rank, _)| rank),
+                }
+            })
+            .collect()
+    }
+
     /// Final places once finished: `(rank, slot, pilot_id, sim_ms)`.
     pub fn results(&self) -> Vec<(u8, u8, &str, i64)> {
         if self.phase != Phase::Finished {
@@ -1043,6 +1071,20 @@ impl Race {
         r.sort();
         r
     }
+}
+
+/// One ship in [`Race::standings`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Standing {
+    pub slot: u8,
+    pub pilot_id: String,
+    /// 0–1000 of the track; 1000 only once finished.
+    pub progress_permille: u16,
+    pub turbos_left: u8,
+    pub turbo: bool,
+    pub shield: bool,
+    pub respawning: bool,
+    pub finished_rank: Option<u8>,
 }
 
 /// The podium prize split for `places` finishers (at most 3 are paid):
@@ -1691,6 +1733,36 @@ mod tests {
         let ev = &mut Vec::new();
         r.phase_jump(0, ev);
         assert!(ev.is_empty());
+    }
+
+    #[test]
+    fn standings_follow_the_race_order() {
+        let (mut r, mut rng) = race(4, 21);
+        r.go(&mut rng).unwrap();
+        let st = r.standings();
+        assert_eq!(st.len(), 4);
+        assert!(
+            st.iter()
+                .all(|x| x.turbos_left == TURBO_USES && x.finished_rank.is_none())
+        );
+        let order: Vec<u8> = r.order().into_iter().map(slot).collect();
+        assert_eq!(st.iter().map(|x| x.slot).collect::<Vec<_>>(), order);
+        let lead = st[0].pilot_id.clone();
+        r.turbo(&lead).unwrap();
+        r.step(&mut rng).unwrap();
+        let me = r
+            .standings()
+            .into_iter()
+            .find(|x| x.pilot_id == lead)
+            .unwrap();
+        assert!(me.turbo && me.turbos_left == TURBO_USES - 1);
+        while r.phase() == Phase::Running {
+            r.step(&mut rng).unwrap();
+        }
+        let st = r.standings();
+        let ranks: Vec<_> = st.iter().map(|x| x.finished_rank).collect();
+        assert_eq!(ranks, [Some(1), Some(2), Some(3), Some(4)]);
+        assert!(st.iter().all(|x| x.progress_permille == 1_000));
     }
 
     #[test]
