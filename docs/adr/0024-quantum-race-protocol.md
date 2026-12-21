@@ -1,6 +1,6 @@
 # ADR-0024 — Quantum Race live overlay protocol
 
-- Status: **Draft for review**, 2026-12-21. Records the implementation in [#121](https://github.com/0zzyt0/QUANTUM-RACE/pull/121) and [#120](https://github.com/0zzyt0/QUANTUM-RACE/pull/120), including [#124](https://github.com/0zzyt0/QUANTUM-RACE/pull/124).
+- Status: **Draft — producer (Claude) and consumer (Gemini) verified**, 2026-12-21 (pending independent review by Muse and owner acceptance). Records the implementation in [#121](https://github.com/0zzyt0/QUANTUM-RACE/pull/121), [#120](https://github.com/0zzyt0/QUANTUM-RACE/pull/120) (including [#124](https://github.com/0zzyt0/QUANTUM-RACE/pull/124)), and the consumer parity alignment in SQP-037.
 - Scope: SUIT, SQP-032 and SQP-031. See [ADR-0023 §9](0023-suit-rust-architecture.md) and the [contract discussion](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7846825328).
 
 ## 1. Authority
@@ -11,7 +11,7 @@ This is a standalone SUIT minigame. The v1 giveaway animation presents a previou
 
 ## 2. Lifecycle and settlement
 
-A `lobby` takes entries until registration closes. The grid forms for a ten-second `countdown`, then the race enters `running`. A `finished` snapshot contains the settled podium. A `cancelled` race has no podium. Owner cancellation or a stream drop refunds entries once through the host. A disconnected OBS source has no effect on settlement.
+A `lobby` takes entries until registration closes. The grid forms for a ten-second `countdown`, then the race enters `running`. A `finished` snapshot contains the settled podium. A `cancelled` race has no podium. Owner cancellation, a stream drop, an app restart while open, an engine failure (`failed`), or closing the lobby with nobody joined (`noPilots`) cancels the race and refunds any entries once through the host. A disconnected OBS source has no effect on settlement.
 
 ## 3. Transport and recovery
 
@@ -49,21 +49,21 @@ Each 100 ms of simulation produces an integer frame with `tick`, `simMs`, `p` an
 
 Each payload has `tick`, `kind`, optional `cue` and the following fields at the same level.
 
-| `kind`      | Additional fields                                                        |
-| ----------- | ------------------------------------------------------------------------ |
-| `turbo`     | `slot`, `usesLeft`                                                       |
-| `collision` | `a`, `b`, `intensity` (1–3)                                              |
-| `worm`      | `crater`, `slots`, `untilTick`                                           |
-| `explosion` | `slot`, `cause` (asteroid or missile), `respawnTick`                     |
-| `shield`    | `slot`, `blocked` (asteroid, missile or worm)                            |
-| `blackHole` | `sMm`, `fromTick`, `untilTick`.                                          |
-| `crate`     | `id`, `kindType` (shield, missile or phase), `active`, nullable `bySlot` |
-| `missile`   | `fromSlot`, `targetSlot`, `hitTick`                                      |
-| `phaseJump` | `slot`, `fromRank`, `toRank`, nullable `displacedSlot`                   |
-| `finish`    | `slot`, `rank`, `simMs`                                                  |
-| `phase`     | `from`, `to`                                                             |
+| `kind`      | Additional fields                                                                            |
+| ----------- | -------------------------------------------------------------------------------------------- |
+| `turbo`     | `slot`, `usesLeft`                                                                           |
+| `collision` | `a`, `b`, `intensity` (1–3)                                                                  |
+| `worm`      | `crater`, `slots`, `untilTick`                                                               |
+| `explosion` | `slot`, `cause` (asteroid or missile), `respawnTick`                                         |
+| `shield`    | `slot`, `blocked` (asteroid, missile or worm)                                                |
+| `blackHole` | `sMm`, `fromTick`, `untilTick`.                                                              |
+| `crate`     | `id`, `kindType` (shield, missile or phase), `active`, nullable `bySlot`                     |
+| `missile`   | `fromSlot`, `targetSlot`, `hitTick`                                                          |
+| `phaseJump` | `slot`, `fromRank`, `toRank` (normally 4; 3 on exact 3rd/4th tie), nullable `displacedSlot`  |
+| `finish`    | `slot`, `rank`, `simMs`                                                                      |
+| `phase`     | `from`, `to` (every cancellation emits `phase → cancelled` with a cue; from lobby `tick: 0`) |
 
-The Rust payload includes timing for `blackHole` and the origin rank for `phaseJump`. The current TypeScript union omits those fields and models `bySlot` as optional rather than nullable. Preserve the Rust wire representation in fixtures and account for these differences before consuming those fields.
+The TypeScript consumer union in [`packages/suit-renderers/src/race-3d-contract.ts`](../../packages/suit-renderers/src/race-3d-contract.ts) and [`race-model.ts`](../../packages/suit-renderers/src/race-model.ts) matches the Rust wire representation (including `blackHole` `fromTick`/`untilTick`, `phaseJump` `fromRank`, nullable `crate.bySlot`, and podium `slot`, `simMs`, and nullable `prizeAmount`) and is pinned against [`tests/fixtures/suit-race-proto1.json`](../../tests/fixtures/suit-race-proto1.json) in both Rust and Vitest.
 
 The browser also accepts `race.camera` with a `mode` of `global`, `leader`, `pack`, `tail`, `auto_tv` or `free`. The current Rust loop publishes frames, race events and snapshots only.
 

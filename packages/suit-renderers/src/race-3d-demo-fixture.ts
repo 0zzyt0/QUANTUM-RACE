@@ -93,7 +93,14 @@ function getOrCreateRecordedFixture(system: RaceTrackId, variant: number): Recor
     if (tick > 0 && tick % 30 === 0) {
       const stops = [0.36, 0.52, 0.64, 0.74, 0.88, 0.17];
       blackHoleS = Math.round((stops[(tick / 30) % stops.length] ?? 0.48) * len);
-      events.push({ kind: 'blackHole', tick, sMm: blackHoleS, cue: `bh:${tick}` });
+      events.push({
+        kind: 'blackHole',
+        tick,
+        sMm: blackHoleS,
+        fromTick: tick,
+        untilTick: tick + 30,
+        cue: `bh:${tick}`,
+      });
     }
 
     // Scripted iconic showcase moments in the recorded demo fixture
@@ -148,6 +155,7 @@ function getOrCreateRecordedFixture(system: RaceTrackId, variant: number): Recor
         kind: 'phaseJump',
         tick,
         slot: 8,
+        fromRank: 9,
         toRank: 4,
         displacedSlot: 3,
         cue: `phase:8:${tick}`,

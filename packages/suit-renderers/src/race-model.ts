@@ -157,13 +157,16 @@ export interface RacePilotTelemetry {
 
 export interface RacePodiumEntry {
   rank: 1 | 2 | 3;
+  slot?: number;
   pilotId: string;
   displayName: string;
   shipId: SuitShipId | string;
+  simMs?: number;
   prizeQc?: number;
   /** Confirmed ADR-0023 §9 podium prize kind (`qc`, `tickets`, or `caja`). */
   prizeKind?: RacePrizeKind;
-  prizeAmount?: number;
+  /** Rust sends `null` for La Caja and skipped payouts; sanitizers strip `null` so "+0" is never shown. */
+  prizeAmount?: number | null;
   prizeLabel?: string;
 }
 
@@ -188,8 +191,9 @@ export interface SanitizedRacePilot extends Omit<RacePilotTelemetry, 'shipId'> {
   shipId: SuitShipId;
 }
 
-export interface SanitizedRacePodiumEntry extends Omit<RacePodiumEntry, 'shipId'> {
+export interface SanitizedRacePodiumEntry extends Omit<RacePodiumEntry, 'shipId' | 'prizeAmount'> {
   shipId: SuitShipId;
+  prizeAmount?: number;
 }
 
 export interface SanitizedRacePayload extends Omit<
@@ -257,9 +261,17 @@ export function sanitizeRacePayload(payload: RaceOverlayPayload): SanitizedRaceP
               : (explicitKind ?? inheritedKind);
           return {
             rank: entry.rank,
+            slot:
+              typeof entry.slot === 'number' && Number.isFinite(entry.slot) && entry.slot >= 0
+                ? Math.floor(entry.slot)
+                : undefined,
             pilotId: entry.pilotId,
             displayName: entry.displayName,
             shipId: suitShipFromName(entry.shipId) ?? DEFAULT_SUIT_SHIP,
+            simMs:
+              typeof entry.simMs === 'number' && Number.isFinite(entry.simMs) && entry.simMs >= 0
+                ? Math.floor(entry.simMs)
+                : undefined,
             prizeQc:
               typeof entry.prizeQc === 'number' && Number.isFinite(entry.prizeQc)
                 ? Math.max(0, Math.floor(entry.prizeQc))

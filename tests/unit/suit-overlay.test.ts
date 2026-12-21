@@ -17,9 +17,11 @@ import {
   isSupportedRaceProto,
   sanitizeRaceLiveSnapshot,
   sortInterpolatedStandings,
+  type RaceLiveEvent,
   type RaceLiveFrame,
   type RaceLiveSnapshot,
 } from '../../packages/suit-renderers/src/race-3d-contract';
+import { describeRaceEvent } from '../../packages/suit-renderers/src/race-event-feed';
 import { sampleRace3DDemoPlayback } from '../../packages/suit-renderers/src/race-3d-demo-fixture';
 import { buildCanonicalTrackJson } from '../../packages/suit-renderers/src/race-tracks-data';
 import { RACE_TRACK_IDS, sanitizeRacePayload } from '../../packages/suit-renderers/src/race-model';
@@ -820,16 +822,69 @@ describe('SQP-031 Quantum Race 3D PBR OBS overlay (ADR-0024 / proto: 1)', () => 
     expect(overlaySrc).toContain('eventsTotal={activeEventsTotal}');
   });
 
-  it('reads every snapshot of the Rust golden fixture (cancelled kept, null prizes dropped)', () => {
+  it('validates every snapshot and all 11 event kinds of the Rust golden fixture (ADR-0024 consumer parity)', () => {
     const fixture = JSON.parse(
       readFileSync(resolve(ROOT, 'tests/fixtures/suit-race-proto1.json'), 'utf8'),
-    ) as { snapshots: { phase: string }[] };
-    expect(fixture.snapshots.map((s) => s.phase)).toContain('cancelled');
+    ) as {
+      snapshot: RaceLiveSnapshot;
+      snapshots: RaceLiveSnapshot[];
+      events: RaceLiveEvent[];
+    };
+
+    // 1. Top-level finished La Caja snapshot (prizeAmount: null -> "LA CAJA", never "+0")
+    const top = sanitizeRaceLiveSnapshot(fixture.snapshot);
+    expect(top).not.toBeNull();
+    expect(top?.phase).toBe('finished');
+    expect(top?.podium[0]?.slot).toBe(0);
+    expect(top?.podium[0]?.simMs).toBe(119_900);
+    expect(top?.podium[0]?.prizeAmount).toBeUndefined();
+    expect(formatRacePodiumPrize(top!.podium[0]!, top?.prizeKind, 'es')).toBe('LA CAJA');
+
+    // 2. All lifecycle snapshots (countdown, cancelled, finished with skipped 2nd-place null payout)
+    expect(fixture.snapshots.map((s) => s.phase)).toEqual(['countdown', 'cancelled', 'finished']);
     for (const raw of fixture.snapshots) {
       const s = sanitizeRaceLiveSnapshot(raw);
       expect(s).not.toBeNull();
       expect(s?.phase).toBe(raw.phase);
       for (const p of s?.podium ?? []) expect(p.prizeAmount).not.toBe(0);
+    }
+    const finishedSnap = sanitizeRaceLiveSnapshot(fixture.snapshots[2]);
+    expect(finishedSnap?.podium).toHaveLength(3);
+    expect(formatRacePodiumPrize(finishedSnap!.podium[0]!, finishedSnap?.prizeKind, 'es')).toBe(
+      '+550 QC',
+    );
+    // Skipped payout (`prizeAmount: null`) MUST suppress numeric reward (never "+0 QC")
+    expect(
+      formatRacePodiumPrize(finishedSnap!.podium[1]!, finishedSnap?.prizeKind, 'es'),
+    ).toBeNull();
+    expect(formatRacePodiumPrize(finishedSnap!.podium[2]!, finishedSnap?.prizeKind, 'es')).toBe(
+      '+150 QC',
+    );
+
+    // 3. All 11 ADR-0024 event kinds including Rust wire fields (fromTick/untilTick, fromRank, nullable bySlot)
+    expect(fixture.events.map((e) => e.kind)).toEqual([
+      'turbo',
+      'collision',
+      'worm',
+      'explosion',
+      'shield',
+      'blackHole',
+      'crate',
+      'missile',
+      'phaseJump',
+      'finish',
+      'phase',
+    ]);
+    const bh = fixture.events.find((e) => e.kind === 'blackHole');
+    expect(bh && bh.kind === 'blackHole' ? [bh.fromTick, bh.untilTick] : []).toEqual([1200, 1230]);
+    const pj = fixture.events.find((e) => e.kind === 'phaseJump');
+    expect(pj && pj.kind === 'phaseJump' ? [pj.fromRank, pj.toRank] : []).toEqual([4, 3]);
+    const crateEv = fixture.events.find((e) => e.kind === 'crate');
+    expect(crateEv && crateEv.kind === 'crate' ? crateEv.bySlot : null).toBe(0);
+
+    // Verify describeRaceEvent handles every golden fixture event cleanly without throwing
+    for (const ev of fixture.events) {
+      expect(() => describeRaceEvent(ev, top!.grid, 'es')).not.toThrow();
     }
   });
 });

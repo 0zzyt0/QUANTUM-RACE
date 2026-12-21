@@ -245,7 +245,7 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
     [rawIncoming],
   );
 
-  // Reset per-race accumulators when a new `raceId` starts on WS
+  // Reset per-race accumulators when a new `raceId` starts on WS, and sync authoritative podium ranks on finish
   useEffect(() => {
     if (!liveSnapshot || params.demo) return;
     if (liveSnapshot.raceId !== lastRaceIdRef.current) {
@@ -255,8 +255,8 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
       const initFinish = new Map<number, number>();
       if (liveSnapshot.phase === 'finished') {
         for (const p of liveSnapshot.podium) {
-          const gridMatch = liveSnapshot.grid.find((g) => g.pilotId === p.pilotId);
-          if (gridMatch) initFinish.set(gridMatch.slot, p.rank);
+          const slot = p.slot ?? liveSnapshot.grid.find((g) => g.pilotId === p.pilotId)?.slot;
+          if (slot !== undefined) initFinish.set(slot, p.rank);
         }
       }
       setWsFinishRanks(initFinish);
@@ -264,7 +264,23 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
       setWsNextFrame(liveSnapshot.lastFrame);
       setWsFrameAtMs(performance.now());
       setCameraMode(liveSnapshot.cameraMode);
-    } else if (liveSnapshot.lastFrame && !wsNextFrame) {
+      return;
+    }
+    if (liveSnapshot.phase === 'finished' && liveSnapshot.podium.length > 0) {
+      setWsFinishRanks((prev) => {
+        let changed = false;
+        const next = new Map(prev);
+        for (const p of liveSnapshot.podium) {
+          const slot = p.slot ?? liveSnapshot.grid.find((g) => g.pilotId === p.pilotId)?.slot;
+          if (slot !== undefined && next.get(slot) !== p.rank) {
+            next.set(slot, p.rank);
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }
+    if (liveSnapshot.lastFrame && !wsNextFrame) {
       setWsPrevFrame(liveSnapshot.lastFrame);
       setWsNextFrame(liveSnapshot.lastFrame);
       setWsFrameAtMs(performance.now());
