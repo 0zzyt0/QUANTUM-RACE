@@ -5,7 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-21 by claude (SQP-033 Race console claimed, review required)_
+_Last updated: 2026-12-21 by claude (SQP-035 SUIT Windows test installer claimed)_
+
+## SQP-035 — SUIT Windows test installer (CI)
+
+Status: REVIEW_REQUIRED · Claimed-by: claude (owner assignment via muse, 2026-12-21) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7911048788) · [handoff](docs/handoff/2026-12-21-claude-SQP-035-suit-windows-installer.md)
+
+Branch `feature/claude/SQP-035-suit-windows-installer`. A new `suit-windows` workflow builds the unsigned NSIS installer of `apps/suit-desktop`, with a 14-day artifact and the SHA256 and an unsigned warning in the run summary. v1 is untouched. Reviewer: muse.
 
 ## QR-069 — Repository cleanup and documentation
 
@@ -15,7 +21,7 @@ Completed [Muse’s cleanup scope](https://github.com/0zzyt0/QUANTUM-RACE/issues
 
 ## SQP-033 — Quantum Race live desktop console
 
-Status: REVIEW_REQUIRED · Claimed-by: claude (owner assignment 2026-12-21, while gemini is paused) · 2026-12-21 Europe/Madrid · [handoff](docs/handoff/2026-12-21-claude-SQP-033-race-console.md)
+Status: DONE · merged by the owner in [#127](https://github.com/0zzyt0/QUANTUM-RACE/pull/127) (`ed9ccb6`) after Muse's CLEAR with notes (fixed) · Claimed-by: claude (owner assignment 2026-12-21, while gemini is paused) · 2026-12-21 Europe/Madrid · [handoff](docs/handoff/2026-12-21-claude-SQP-033-race-console.md)
 
 Branch `feature/claude/SQP-033-race-console`. The Race page stops being a preview and drives the Rust race (SQP-032):
 
