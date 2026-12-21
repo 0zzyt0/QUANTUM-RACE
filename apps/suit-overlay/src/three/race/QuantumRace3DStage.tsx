@@ -13,6 +13,7 @@ import {
   type RaceLiveEvent,
   type RaceLiveFrame,
   type SanitizedRaceLiveSnapshot,
+  takeNewRaceEvents,
 } from '@quantum-race/suit-renderers';
 import { QuantumRaceAudioEngine } from './audio3d';
 import { buildShip3D, type Ship3DInstance } from './ships3d';
@@ -26,6 +27,12 @@ export interface QuantumRace3DStageProps {
   frameReceivedAtMs: number;
   /** Authoritative discrete events accumulated for the current race (deduplicated by caller). */
   events: readonly RaceLiveEvent[];
+  /**
+   * Events accepted for this race so far, including those the caller already dropped
+   * from the front of `events`. `events` holds the last `events.length` of them.
+   * Defaults to `events.length` (nothing dropped).
+   */
+  eventsTotal?: number;
   /** Authoritative finish ranks keyed by pilot slot (derived strictly from `finish` events). */
   finishRankBySlot: ReadonlyMap<number, number>;
   cameraMode: RaceCameraMode;
@@ -297,7 +304,9 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
     const bursts: ActiveBurst[] = [];
     const activeWorms = new Map<number, ActiveWormLatch>();
     const activeMissiles: ActiveMissileVisual[] = [];
-    const processedEventCountRef = { count: propsRef.current.events.length };
+    const processedEventCountRef = {
+      count: propsRef.current.eventsTotal ?? propsRef.current.events.length,
+    };
     let cameraShake = 0;
     let lastCountdownSec = -1;
     let lastPhase = snap0.phase;
@@ -504,13 +513,15 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
       const elapsedSec = (nowMs - startWallMs) / 1000;
 
       // Process newly appended authoritative discrete events (never replayed from initial snapshot!)
-      if (cur.events.length < processedEventCountRef.count) {
-        processedEventCountRef.count = 0;
-        activeWorms.clear();
-      }
-      while (processedEventCountRef.count < cur.events.length) {
-        const ev = cur.events[processedEventCountRef.count]!;
-        processedEventCountRef.count += 1;
+      // Events are read by absolute serial, so a capped buffer never stalls VFX/audio.
+      const newEvents = takeNewRaceEvents(
+        cur.events,
+        cur.eventsTotal ?? cur.events.length,
+        processedEventCountRef.count,
+      );
+      if (newEvents.reset) activeWorms.clear();
+      processedEventCountRef.count = newEvents.processed;
+      for (const ev of newEvents.fresh) {
         switch (ev.kind) {
           case 'turbo': {
             const p = shipWorldPosBySlot.get(ev.slot);

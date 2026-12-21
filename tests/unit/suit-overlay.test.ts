@@ -786,6 +786,7 @@ describe('SQP-031 Quantum Race 3D PBR OBS overlay (ADR-0024 / proto: 1)', () => 
   it('keeps all SQP-031 Three.js & renderer modules deterministic, CDN-free, lazy-loaded, and fixed-horizon', () => {
     const files = [
       'packages/suit-renderers/src/race-3d-contract.ts',
+      'packages/suit-renderers/src/race-event-feed.ts',
       'packages/suit-renderers/src/race-tracks-data.ts',
       'packages/suit-renderers/src/race-3d-demo-fixture.ts',
       'apps/suit-overlay/src/three/race/ships3d.ts',
@@ -812,5 +813,10 @@ describe('SQP-031 Quantum Race 3D PBR OBS overlay (ADR-0024 / proto: 1)', () => 
     expect(overlaySrc).toContain('degradation.fallback2d');
     expect(stageSrc).toContain('WORLD_UP');
     expect(stageSrc).toContain("cur.reducedMotion ? 'global'");
+    // Re-emissions share the cue on the envelope (or the payload), not the `seq`.
+    expect(overlaySrc).toContain('env.cue ?? ev.cue');
+    // VFX/audio read events by absolute serial, so the capped buffer never stalls them.
+    expect(stageSrc).toContain('takeNewRaceEvents(');
+    expect(overlaySrc).toContain('eventsTotal={activeEventsTotal}');
   });
 });

@@ -274,6 +274,7 @@ export function sanitizeRaceLiveSnapshot(raw: unknown): SanitizedRaceLiveSnapsho
     'running',
     'safety_delay',
     'finished',
+    'cancelled',
   ];
   const phase: RacePhase = validPhases.includes(s.phase) ? s.phase : 'idle';
   const lengthMm = Math.max(100_000, Math.round(Number(s.track?.lengthMm) || 2_200_000));

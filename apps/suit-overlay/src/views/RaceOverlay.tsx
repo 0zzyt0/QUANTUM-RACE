@@ -4,12 +4,15 @@ import {
   RACE_TRACK_IDS,
   SuitShipPixelArt,
   createRaceDemoSnapshot,
+  describeRaceEvent,
   getRaceDegradationProfile,
   getSuitShip,
   interpolateRaceFrames,
   isRaceLiveSnapshotCandidate,
   isSupportedRaceProto,
   normalizeRaceCameraMode,
+  pushRaceEventFeedItem,
+  takeNewRaceEvents,
   rankRacePilots,
   resolveRaceTrackTheme,
   sampleRace3DDemoPlayback,
@@ -17,7 +20,9 @@ import {
   sanitizeRacePayload,
   sortInterpolatedStandings,
   suitShipFromName,
+  tickRaceEventFeed,
   type RaceCameraMode,
+  type RaceEventFeedItem,
   type RaceLiveEvent,
   type RaceLiveFrame,
   type RaceLiveSnapshot,
@@ -46,6 +51,7 @@ const PHASE_LABELS: Record<'es' | 'en', Record<RacePhase, string>> = {
     running: 'CARRERA EN VIVO · !turbo',
     safety_delay: 'VENTANA DE SEGURIDAD',
     finished: 'PODIO OFICIAL',
+    cancelled: 'CARRERA CANCELADA',
   },
   en: {
     idle: 'STANDBY',
@@ -54,6 +60,7 @@ const PHASE_LABELS: Record<'es' | 'en', Record<RacePhase, string>> = {
     running: 'LIVE RACE · !turbo',
     safety_delay: 'SAFETY DELAY',
     finished: 'OFFICIAL PODIUM',
+    cancelled: 'RACE CANCELLED',
   },
 };
 
@@ -82,6 +89,18 @@ export interface RaceOverlayProps {
   /** Optional static snapshot injection for deterministic SSR & unit tests (v1 `proto: 1` or legacy 2.5D). */
   testSnapshot?: RaceLiveSnapshot | RaceOverlayPayload | { proto: number };
 }
+
+/** Keep at most this many events in memory; the stage reads them by absolute serial. */
+const RACE_EVENT_BUFFER = 121;
+const RACE_EVENT_FEED_TICK_MS = 200;
+
+interface RaceEventLog {
+  events: RaceLiveEvent[];
+  /** Events accepted for this race so far, including those dropped from `events`. */
+  total: number;
+}
+
+const EMPTY_EVENT_LOG: RaceEventLog = { events: [], total: 0 };
 
 const EMPTY_RACE: SanitizedRacePayload = {
   phase: 'idle',
@@ -168,7 +187,9 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
   const [wsFrameAtMs, setWsFrameAtMs] = useState<number>(() =>
     typeof performance !== 'undefined' ? performance.now() : 0,
   );
-  const [wsEvents, setWsEvents] = useState<RaceLiveEvent[]>([]);
+  const [wsEventLog, setWsEventLog] = useState<RaceEventLog>(EMPTY_EVENT_LOG);
+  const [eventFeed, setEventFeed] = useState<readonly RaceEventFeedItem[]>([]);
+  const feedProcessedTotalRef = useRef(0);
   const [wsFinishRanks, setWsFinishRanks] = useState<Map<number, number>>(() => new Map());
   const eventDedupRef = useRef(new CueDeduplicator(512));
   const lastProcessedSeqRef = useRef<number>(0);
@@ -230,7 +251,7 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
     if (liveSnapshot.raceId !== lastRaceIdRef.current) {
       lastRaceIdRef.current = liveSnapshot.raceId;
       eventDedupRef.current.clear();
-      setWsEvents([]);
+      setWsEventLog(EMPTY_EVENT_LOG);
       const initFinish = new Map<number, number>();
       if (liveSnapshot.phase === 'finished') {
         for (const p of liveSnapshot.podium) {
@@ -269,9 +290,13 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
         setWsFrameAtMs(performance.now());
       } else if (env.topic === 'race.event' && isRaceLiveEvent(env.payload)) {
         const ev = env.payload;
-        const cueKey = ev.cue ?? `${ev.kind}:${ev.tick}:${env.seq}`;
+        // A re-emission carries a new `seq` but the same cue, on the envelope or the payload.
+        const cueKey = env.cue ?? ev.cue ?? `${ev.kind}:${ev.tick}:${env.seq}`;
         if (!eventDedupRef.current.accept(cueKey)) continue;
-        setWsEvents((prev) => [...prev.slice(-120), ev]);
+        setWsEventLog((prev) => ({
+          events: [...prev.events.slice(-(RACE_EVENT_BUFFER - 1)), ev],
+          total: prev.total + 1,
+        }));
         if (ev.kind === 'finish') {
           setWsFinishRanks((prev) => {
             const next = new Map(prev);
@@ -306,7 +331,44 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
     params.demo && demo3D ? demo3D.prevFrame : (wsPrevFrame ?? liveSnapshot?.lastFrame ?? null);
   const activeNextFrame =
     params.demo && demo3D ? demo3D.nextFrame : (wsNextFrame ?? liveSnapshot?.lastFrame ?? null);
-  const activeEvents = params.demo && demo3D ? demo3D.events : wsEvents;
+  const activeEvents = params.demo && demo3D ? demo3D.events : wsEventLog.events;
+  const activeEventsTotal = params.demo && demo3D ? demo3D.events.length : wsEventLog.total;
+  const feedGrid = liveSnapshot?.grid;
+
+  // On-screen event texts: ≥ 4 s each, at most 4 stacked in arrival order (owner rule, #81).
+  useEffect(() => {
+    const { fresh, processed, reset } = takeNewRaceEvents(
+      activeEvents,
+      activeEventsTotal,
+      feedProcessedTotalRef.current,
+    );
+    feedProcessedTotalRef.current = processed;
+    // New race or demo loop: clear the texts of the previous one.
+    if (reset) setEventFeed([]);
+    if (fresh.length === 0) return;
+    const now = typeof performance !== 'undefined' ? performance.now() : 0;
+    const firstSerial = processed - fresh.length;
+    const added: { id: string; text: string; tone: RaceEventFeedItem['tone'] }[] = [];
+    fresh.forEach((ev, i) => {
+      const described = describeRaceEvent(ev, feedGrid ?? [], params.lang);
+      if (described) added.push({ id: ev.cue ?? `${firstSerial + i}:${ev.kind}`, ...described });
+    });
+    if (added.length === 0) return;
+    setEventFeed((prev) =>
+      added.reduce<readonly RaceEventFeedItem[]>(
+        (feed, item) => pushRaceEventFeedItem(feed, item, now),
+        prev,
+      ),
+    );
+  }, [activeEvents, activeEventsTotal, feedGrid, params.lang]);
+
+  useEffect(() => {
+    if (eventFeed.length === 0) return;
+    const id = window.setInterval(() => {
+      setEventFeed((prev) => tickRaceEventFeed(prev, performance.now()));
+    }, RACE_EVENT_FEED_TICK_MS);
+    return () => window.clearInterval(id);
+  }, [eventFeed.length]);
 
   const activeFinishRanks = useMemo(() => {
     if (params.demo && demo3D) {
@@ -413,6 +475,7 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
                   : wsFrameAtMs
               }
               events={activeEvents}
+              eventsTotal={activeEventsTotal}
               finishRankBySlot={activeFinishRanks}
               cameraMode={cameraMode}
               transparent={params.transparent}
@@ -503,6 +566,33 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
                   })}
                 </ol>
               </aside>
+            )}
+
+            {eventFeed.length > 0 && (
+              <ol
+                className="ov-race-feed"
+                aria-live="polite"
+                aria-label={lang === 'en' ? 'Race events' : 'Eventos de carrera'}
+              >
+                {eventFeed.map((item) => (
+                  <li
+                    key={item.id}
+                    className={`ov-race-feed-item is-${item.tone}${item.leavingAtMs !== null ? ' is-leaving' : ''}`}
+                  >
+                    {item.text}
+                  </li>
+                ))}
+              </ol>
+            )}
+
+            {liveSnapshot.phase === 'cancelled' && (
+              <div className="ov-race-cancelled" role="status" aria-live="assertive">
+                <p className="ov-title">
+                  {lang === 'en'
+                    ? 'Race cancelled · entries refunded'
+                    : 'Carrera cancelada · entradas devueltas'}
+                </p>
+              </div>
             )}
 
             {liveSnapshot.phase === 'countdown' && cdRemainingSec > 0 && (

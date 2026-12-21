@@ -12,6 +12,15 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-21 — Claude — SQP-031: Muse's review fixes on PR #120 (owner assigned them to Claude)
+
+- Synced the branch with `develop` (`adbdcb2`, after #119 and #121). Only the board and this log conflicted; both sides kept.
+- **`cancelled` phase:** the sanitizer keeps it instead of turning it into `idle`. The HUD shows «Carrera cancelada · entradas devueltas» / "Race cancelled · entries refunded", with no podium.
+- **Event texts (owner rule from 2026-12-18):** each text stays at least 4 s, at most 4 are stacked in arrival order without overlapping or replacing each other, and a fifth fades the oldest out. Shown: explosions, shields, worms, phase jumps, crate pickups, finishes and a cancel. Turbo, collisions, missile launches and black hole moves stay VFX/audio only, so they don't push readable texts out.
+- **Dedup:** `env.cue ?? ev.cue`, so a re-emission with a new `seq` is not repeated.
+- **Event stall:** the stage and the text feed read events by absolute serial (`takeNewRaceEvents`), so the 121-event buffer no longer stops VFX/audio after ~121 events. A test feeds 300 events through the capped buffer; the old index-based read fails it.
+- Verified locally: `pnpm check` 812 passed with 1 skipped; prettier clean; `vite build` of the overlay clean; `?demo=1` checked in a browser (texts stack, last ≥ 4 s, the oldest fades). Merge still needs Muse's review and the owner's approval.
+
 ## 2026-12-20 — Claude — SQP-032: Muse's five minor notes (PR #121)
 
 - **Phase jump:** the jumper lands just ahead of 4th but stays behind 3rd when the pack is tight. The event reports the place it really took. The tight-pack test catches the mutant.

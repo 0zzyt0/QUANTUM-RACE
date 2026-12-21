@@ -153,3 +153,14 @@ export {
   type SanitizedMiningPayload,
   type SanitizedQuizPayload,
 } from './minigame-models';
+export {
+  RACE_EVENT_FEED_FADE_MS,
+  RACE_EVENT_FEED_MAX_ITEMS,
+  RACE_EVENT_FEED_MIN_VISIBLE_MS,
+  describeRaceEvent,
+  pushRaceEventFeedItem,
+  takeNewRaceEvents,
+  tickRaceEventFeed,
+  type RaceEventFeedItem,
+  type RaceEventFeedTone,
+} from './race-event-feed';
