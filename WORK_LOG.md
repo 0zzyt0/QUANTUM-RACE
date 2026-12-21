@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-21 — ChatGPT — QR-069 GitHub reconciliation and protocol draft
+
+- Checked 58 candidates against merged PRs and remote heads. Preserved all initial refs locally, then dry-ran and applied one atomic deletion with expected SHA leases for 54 matching branches. The remote changed from 114 to 60 heads with no other differences. Three candidates were absent and #113 had advanced. Kept 48 branches without a matching PR, the seven closed drafts, #123 and all other exceptions. Verified all four agent labels after adding `agent:muse`.
+- Re-read issues and comments after closure. Verified 39 completed issues, 38 new evidence comments, one existing Muse comment on #4 and nine open issues. Muse's four prior closures are unchanged.
+- Updated the guides and ADR-0023, drafted ADR-0024 against Rust and the shared JSON. The first field comparison caught an omitted `phaseJump.fromRank` in the draft. Corrected it and recorded the differences between the producer and the renderer types. No runtime edits.
+
 ## 2026-12-21 — ChatGPT — QR-069 cleanup claim
 
 Owner requested the remaining [cleanup](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7909492477). Verified seven historical drafts already closed and their tips preserved. The 48 open issues include nine exclusions, leaving 39 total closures including #4. Preserve comments, unpublished work, changed tips and both application branches. [Claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7909524123) on feature/chatgpt/QR-069-repository-cleanup from eaa81a8.

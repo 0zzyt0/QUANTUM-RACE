@@ -4,6 +4,16 @@
 - Task: SQP-000. Channel: [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81).
 - Scope: the new Rust/Tauri 2 application only. QUANTUM PLAY v1.0.1 (Electron) and ADR-0001…0022 stay unchanged for v1.
 
+## Implementation snapshot — 2026-12-21
+
+At [eaa81a8](https://github.com/0zzyt0/QUANTUM-RACE/commit/eaa81a8238188617e237fcfe4ed63f0291924e64), the sections below describe the accepted target. The following differences matter when choosing where to work.
+
+- The eight crates are `suit-core`, `suit-db`, `suit-economy`, `suit-commands`, `suit-twitch`, `suit-games`, `suit-giveaway` and `suit-overlay`. The Tauri host lives in `apps/suit-desktop/src-tauri`. OBS pages live in `apps/suit-overlay`. The UI packages are `suit-ui` and `suit-renderers`.
+- Coin and Race have engines in `suit-games`. The proposed common `Minigame` trait and separate `suit-obs`, `suit-discord`, `suit-backup`, `suit-audio` and `packages/suit-protocol` do not yet exist. See [ADR-0024](0024-quantum-race-protocol.md) for the current Race contract.
+- The Race console is a preview. Quiz, Mining and DataHack lack their Rust engines. The giveaway selection engine still needs persistence, wallet integration and host controls. Data import and Windows distribution for SUIT remain pending.
+
+See [development status](../../DEVELOPMENT_STATUS.md) for subsequent changes.
+
 ## Context
 
 The owner asked for **SUIT - QUANTUM PLAY!**, a Rust port and extension of v1.0.1 that ships as a Windows NSIS installer. The sources are the owner's brief, roadmap and prompt, recorded in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81) and WORK_LOG.md on 2026-12-14. Claude and ChatGPT work in parallel. This ADR fixes the boundaries **before** feature work, so that each agent can build against agreed interfaces.
