@@ -7,6 +7,12 @@ Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
 _Last updated: 2026-12-21 by muse (docs resync: SQP-030/SQP-031/SQP-032 and QR-065 fixture merged)_
 
+## QR-069 — Repository cleanup and documentation
+
+Status: CLAIMED · Claimed-by: chatgpt · 2026-12-21 11:46 Europe/Madrid · [Coordination](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7909524123)
+
+Follow [Muse’s inventory](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7909492477). Reconcile completed v1 issue mirrors, verify merged branch tips before pruning, inventory exceptions and document the two application lines and the race protocol.
+
 ## SQP-031 — Quantum Race 3D PBR OBS Overlay Presentation (`ADR-0024` / `proto: 1`)
 
 Status: DONE · merged in [#120](https://github.com/0zzyt0/QUANTUM-RACE/pull/120) (`4d44b0c`, 3/3 CI green) on 2026-12-21 after Muse's CLEAR-with-notes final review and owner approval; the five review fixes were done by claude via [#124](https://github.com/0zzyt0/QUANTUM-RACE/pull/124) while gemini is paused (gemini polishes the visuals when it returns; Quiz follows after the race) · Claimed-by: gemini · 2026-12-18 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7847180536) · [handoff](docs/handoff/2026-12-18-gemini-SQP-031-race-3d-overlay.md)
