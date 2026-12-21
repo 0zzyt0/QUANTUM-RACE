@@ -99,18 +99,22 @@ describe('QR-065 explicit production cutover', () => {
     // Build the schema from the previous installer, then upgrade in place.
     const old = new Database(filename);
     try {
-      old.exec(
-        'CREATE TABLE database_migrations (id TEXT PRIMARY KEY NOT NULL, applied_at INTEGER NOT NULL)',
-      );
-      for (const migration of MIGRATIONS.filter((m) => m.id < '0025')) {
-        old.exec(migration.sql);
-        old.prepare('INSERT INTO database_migrations VALUES (?, ?)').run(migration.id, T0);
-      }
-      old
-        .prepare(
-          "INSERT INTO application_settings (key,value_json,updated_at) VALUES ('environment',?,?)",
-        )
-        .run(JSON.stringify('production'), T0);
+      // Build only the legacy fixture in one commit. A separate disk flush for
+      // every schema statement can exhaust the Windows test timeout.
+      old.transaction(() => {
+        old.exec(
+          'CREATE TABLE database_migrations (id TEXT PRIMARY KEY NOT NULL, applied_at INTEGER NOT NULL)',
+        );
+        for (const migration of MIGRATIONS.filter((m) => m.id < '0025')) {
+          old.exec(migration.sql);
+          old.prepare('INSERT INTO database_migrations VALUES (?, ?)').run(migration.id, T0);
+        }
+        old
+          .prepare(
+            "INSERT INTO application_settings (key,value_json,updated_at) VALUES ('environment',?,?)",
+          )
+          .run(JSON.stringify('production'), T0);
+      })();
     } finally {
       old.close();
     }

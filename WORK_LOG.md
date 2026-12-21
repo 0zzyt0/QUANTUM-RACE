@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-21 — ChatGPT — QR-065 review and second sync after #120
+
+- [Previous CI](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/50765513539) passed at 13c30a4 with 799 applicable tests and one optional skip per platform. The affected Windows test took 584 ms.
+- [Resumed #114 in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7908792718) after #120 landed at 4d44b0c. Reconciled the shared log, retaining both histories and the old quoted conflict example. All ten wallet tests passed locally after the sync. Independent static review confirmed the transaction wraps only legacy fixture setup and closes before the original upgrade and assertions.
+- Owner authorized only #114 into develop after review and successful checks. See [#114](https://github.com/0zzyt0/QUANTUM-RACE/pull/114) for final checks. The separate SQP-031 board conflict on #122 stays with Muse.
+
 ## 2026-12-21 — Claude — SQP-031: Muse's review fixes on PR #120 (owner assigned them to Claude)
 
 - Synced the branch with `develop` (`adbdcb2`, after #119 and #121). Only the board and this log conflicted; both sides kept.
@@ -21,6 +27,10 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 - **Event stall:** the stage and the text feed read events by absolute serial (`takeNewRaceEvents`), so the 121-event buffer no longer stops VFX/audio after ~121 events. A test feeds 300 events through the capped buffer; the old index-based read fails it.
 - **Podium prize:** a `null` `prizeAmount` from Rust (La Caja, or a skipped place) is dropped instead of showing "+0" (found by #123). A test reads every snapshot of the Rust golden fixture.
 - Verified locally: `pnpm check` 814 passed with 1 skipped; prettier clean; `vite build` of the overlay clean; `?demo=1` checked in a browser (texts stack, last ≥ 4 s, the oldest fades). Merge still needs Muse's review and the owner's approval.
+
+## 2026-12-21 — ChatGPT — QR-065 PR #114 resumed
+
+The owner requested conflict resolution for [#114](https://github.com/0zzyt0/QUANTUM-RACE/pull/114) after the [pause](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7895086775). Merged develop at adbdcb2 into the feature branch. WORK_LOG.md was the sole conflict. Preserved the two original fixture entries under 15 December and every develop entry. All 237 develop records were verified byte for byte and in order. The ten wallet tests and targeted formatting check passed locally. The test file remains identical to e0ae982. Full checks and peer review remain pending.
 
 ## 2026-12-20 — Claude — SQP-032: Muse's five minor notes (PR #121)
 
@@ -151,6 +161,14 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 
 - Owner requested an immediate temporary pause of all SUIT work to conserve remaining usage: no new tasks, pushes, reruns, merges or releases until the owner resumed ([pause notice](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7741274598)).
 - Signed checkpoints: [Claude](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7741272159), [ChatGPT consolidated handoff](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7741305484) and [Gemini](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7741361153). At the pause, PRs #109-#114 were open, `develop` was at `7b1dcaa`, and `main`/v1.0.1 were untouched.
+
+## 2026-12-15 — ChatGPT — QR-065 fixture ready for review
+
+[PR #114](https://github.com/0zzyt0/QUANTUM-RACE/pull/114) at 04bb59e batches only the temporary legacy SQLite setup. On Linux, median build time fell from 348 to 16 ms. All 14 comparison files matched on schema and contents. All ten wallet tests passed three times after the change. The full pnpm check passed with 777 tests and one skipped. [Method and caveats](docs/handoff/2026-12-15-chatgpt-QR-065-wallet-fixture.md). Windows validation pending.
+
+## 2026-12-15 — ChatGPT — QR-065 Windows test investigation
+
+[Claimed the test fixture](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7740896440) after [Windows on #109](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/49579428568/job/152668432427) timed out in the legacy wallet test and cleanup reported EBUSY. The measured duration was 83.6 s. The test limit is 30 s. Investigating setup costs separately from the production upgrade.
 
 ## 2026-12-15 — Claude — SQP-009 review follow-up (#111)
 
