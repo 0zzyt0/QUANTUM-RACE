@@ -150,17 +150,46 @@ describe('SQP-031 podium prize from the Rust golden fixture', () => {
       lastFrame: null,
       cosmeticSeed: 1,
       podium: [
-        { rank: 1, pilotId: 'p0', displayName: 'Valkiria', shipId: 'falcon', prizeAmount: 550 },
+        {
+          rank: 1,
+          slot: 0,
+          pilotId: 'p0',
+          displayName: 'Valkiria',
+          shipId: 'falcon',
+          simMs: 119_500,
+          prizeAmount: 550,
+        },
         {
           rank: 2,
+          slot: 1,
           pilotId: 'p1',
           displayName: 'Orion',
           shipId: 'manta',
-          prizeAmount: null as unknown as number,
+          simMs: 120_000,
+          prizeAmount: null,
         },
       ],
     });
     expect(s?.podium[0]?.prizeAmount).toBe(550);
+    expect(s?.podium[0]?.slot).toBe(0);
+    expect(s?.podium[0]?.simMs).toBe(119_500);
     expect(s?.podium[1]?.prizeAmount).toBeUndefined();
+  });
+
+  it('suppresses crate text when Rust serializes bySlot as null (ADR-0024 §4)', () => {
+    expect(
+      describeRaceEvent(
+        { kind: 'crate', tick: 50, id: 'crate-1', kindType: 'shield', active: false, bySlot: null },
+        grid,
+        'es',
+      ),
+    ).toBeNull();
+    expect(
+      describeRaceEvent(
+        { kind: 'crate', tick: 51, id: 'crate-1', kindType: 'shield', active: false, bySlot: 0 },
+        grid,
+        'es',
+      )?.text,
+    ).toBe('Valkiria recoge un escudo');
   });
 });
