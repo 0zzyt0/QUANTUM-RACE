@@ -6,12 +6,14 @@ import {
   createDeterministicRng,
   interpolateRaceFrames,
   RACE_INTERPOLATION_DELAY_MS,
+  resolveEffectiveMusicTrack,
   sortInterpolatedStandings,
   type InterpolatedPilotState,
   type RaceCameraMode,
   type RaceDegradationProfile,
   type RaceLiveEvent,
   type RaceLiveFrame,
+  type RaceMusicTrackId,
   type SanitizedRaceLiveSnapshot,
   takeNewRaceEvents,
 } from '@quantum-race/suit-renderers';
@@ -36,6 +38,8 @@ export interface QuantumRace3DStageProps {
   /** Authoritative finish ranks keyed by pilot slot (derived strictly from `finish` events). */
   finishRankBySlot: ReadonlyMap<number, number>;
   cameraMode: RaceCameraMode;
+  /** Selected race music (`'auto'`, `'off'`, or any of the 10 built-in Hyper-Chiptune anthems). */
+  musicTrack: RaceMusicTrackId;
   transparent: boolean;
   targetFps: number;
   reducedMotion: boolean;
@@ -233,8 +237,14 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
     const camera = new THREE.PerspectiveCamera(56, initW / initH, 0.8, 3600);
     camera.up.copy(WORLD_UP);
     const startSample = world.sampler.sample(0.02);
-    const globalCamPos = new THREE.Vector3(0, 230, -340);
-    const globalCamLook = world.sampler.sample(0.45).pos.clone();
+    const boundsCenterX = (world.sampler.bounds.minX + world.sampler.bounds.maxX) * 0.5;
+    const boundsCenterZ = (world.sampler.bounds.minZ + world.sampler.bounds.maxZ) * 0.5;
+    const globalCamLook = trackJson.closed
+      ? new THREE.Vector3(boundsCenterX, 24, boundsCenterZ)
+      : world.sampler.sample(0.45).pos.clone();
+    const globalCamPos = trackJson.closed
+      ? new THREE.Vector3(boundsCenterX, 340, boundsCenterZ + 380)
+      : new THREE.Vector3(0, 230, -340);
     camera.position.copy(startSample.pos.clone().add(new THREE.Vector3(0, 34, 62)));
     camera.lookAt(startSample.pos);
 
@@ -508,6 +518,7 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
         cur.nextFrame,
         renderSimMs,
         cur.finishRankBySlot,
+        snap.track,
       );
       const standings = sortInterpolatedStandings(pilots);
       const elapsedSec = (nowMs - startWallMs) / 1000;
@@ -587,13 +598,17 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
             break;
           }
           case 'blackHole': {
-            world.blackHole.placeAtT(ev.sMm / Math.max(1, snap.track.lengthMm));
+            const bhSpan = Math.max(
+              1,
+              snap.track.closed ? snap.track.lapLengthMm : snap.track.lengthMm,
+            );
+            world.blackHole.placeAtT((ev.sMm % bhSpan) / bhSpan);
             audio.playBlackHoleWarp();
             break;
           }
           case 'finish': {
             if (ev.rank === 1) {
-              const finSample = world.sampler.sample(0.985);
+              const finSample = world.sampler.sample(trackJson.closed ? 0.02 : 0.985);
               spawnBurst(finSample.pos.clone().addScaledVector(finSample.up, 6), 0xfacc15, 48, 30);
             }
             break;
@@ -603,10 +618,12 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
         }
       }
 
-      // Sync audio phase, hyper-chiptune anthem & strict engine stop on finish/lobby
+      // Sync audio phase, selectable Hyper-Chiptune anthem (or loopback local audio) & strict engine stop
       const musicMode =
         snap.phase === 'countdown' ? 'countdown' : snap.phase === 'running' ? 'race' : 'off';
-      audio.setMusicState(snap.track.system, musicMode);
+      const chosenTrack = resolveEffectiveMusicTrack(cur.musicTrack, snap.track.system);
+      audio.setCustomAudioUrl(cur.musicTrack === 'off' ? null : snap.customAudioUrl);
+      audio.setMusicState(chosenTrack, chosenTrack ? musicMode : 'off');
       if (snap.phase === 'finished' && lastPhase !== 'finished') {
         audio.playVictoryFanfare();
       }
@@ -665,7 +682,11 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
       // Black hole position from authoritative frame
       const bhSMm = cur.nextFrame?.blackHoleSMm ?? cur.prevFrame?.blackHoleSMm ?? null;
       if (typeof bhSMm === 'number') {
-        world.blackHole.placeAtT(bhSMm / Math.max(1, snap.track.lengthMm));
+        const bhSpan = Math.max(
+          1,
+          snap.track.closed ? snap.track.lapLengthMm : snap.track.lengthMm,
+        );
+        world.blackHole.placeAtT((bhSMm % bhSpan) / bhSpan);
       }
       world.blackHole.disk.rotation.z += dt * 2.1;
       world.blackHole.rim.rotation.y -= dt * 1.5;
@@ -683,12 +704,12 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
         }
       });
 
-      // Position all ships strictly from interpolated (progress, laneMeters)
+      // Position all ships strictly from interpolated (lapT, laneMeters)
       for (const pilot of pilots) {
         const inst = shipsBySlot.get(pilot.slot);
         if (!inst) continue;
 
-        const f = world.sampler.sample(pilot.progress);
+        const f = world.sampler.sample(pilot.lapT);
         const hover =
           2.05 + (cur.reducedMotion ? 0 : Math.sin(elapsedSec * 5.2 + pilot.slot) * 0.22);
         const worldPos = shipWorldPosBySlot.get(pilot.slot) ?? new THREE.Vector3();
@@ -901,6 +922,15 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
         if (cur.reducedMotion) {
           camera.position.copy(globalCamPos);
           camera.lookAt(globalCamLook);
+        } else if (trackJson.closed) {
+          camTargetPos.set(
+            boundsCenterX + Math.sin(elapsedSec * 0.14) * 340,
+            320,
+            boundsCenterZ + Math.cos(elapsedSec * 0.14) * 340,
+          );
+          camera.position.lerp(camTargetPos, Math.min(1, dt * 2.4));
+          smoothLook.lerp(globalCamLook, Math.min(1, dt * 3.0));
+          camera.lookAt(smoothLook);
         } else {
           camTargetPos.set(
             Math.sin(elapsedSec * 0.12) * 145,
@@ -912,7 +942,7 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
           camera.lookAt(smoothLook);
         }
       } else {
-        const pf = world.sampler.sample(focusPilot.progress);
+        const pf = world.sampler.sample(focusPilot.lapT);
         const pPos = shipWorldPosBySlot.get(focusPilot.slot) ?? pf.pos;
         const distBack = activeView === 'pack' ? 28 : 21;
         const heightOffset = activeView === 'pack' ? 12.5 : 8.8;

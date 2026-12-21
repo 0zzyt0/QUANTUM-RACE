@@ -157,6 +157,131 @@ export const RACE_SYSTEM_PALETTES: Record<RaceTrackId, RaceSystemPalette> = {
     wormColor: 0xe879f9,
     wormGlow: 0x22d3ee,
   },
+  arccorp: {
+    id: 'arccorp',
+    name: 'ArcCorp Neon Ring',
+    skyTop: '#050314',
+    skyMid: '#140836',
+    skyHorizon: '#3b0764',
+    nebulaA: 'rgba(0, 245, 255, 0.34)',
+    nebulaB: 'rgba(255, 42, 133, 0.34)',
+    mistColor: '#f472b6',
+    fogColor: 0x0d0624,
+    sunColor: 0xf5d0fe,
+    hemiSky: 0x00f5ff,
+    hemiGround: 0x3b0764,
+    railLeft: 0x00f5ff,
+    railRight: 0xff2a85,
+    kerbA: '#00f5ff',
+    kerbB: '#ff2a85',
+    deckA: '#0d0c24',
+    deckB: '#18143b',
+    planetStops: ['#f0abfc', '#ec4899', '#6b21a8', '#1e1b4b'],
+    planetRing: 0x00f5ff,
+    gateColor: 0x00f5ff,
+    wormColor: 0xff2a85,
+    wormGlow: 0x00f5ff,
+  },
+  microtech: {
+    id: 'microtech',
+    name: 'MicroTech Frost Circuit',
+    skyTop: '#020d1a',
+    skyMid: '#082c4a',
+    skyHorizon: '#164e63',
+    nebulaA: 'rgba(52, 211, 153, 0.32)',
+    nebulaB: 'rgba(125, 211, 252, 0.34)',
+    mistColor: '#bae6fd',
+    fogColor: 0x062033,
+    sunColor: 0xe0f2fe,
+    hemiSky: 0xbae6fd,
+    hemiGround: 0x0f2942,
+    railLeft: 0x7dd3fc,
+    railRight: 0x34d399,
+    kerbA: '#7dd3fc',
+    kerbB: '#34d399',
+    deckA: '#0c1e2e',
+    deckB: '#133047',
+    planetStops: ['#f0f9ff', '#7dd3fc', '#0369a1', '#082f49'],
+    planetRing: 0x34d399,
+    gateColor: 0x7dd3fc,
+    wormColor: 0x34d399,
+    wormGlow: 0x7dd3fc,
+  },
+  hurston: {
+    id: 'hurston',
+    name: 'Hurston Foundry Oval',
+    skyTop: '#140803',
+    skyMid: '#3b1708',
+    skyHorizon: '#78350f',
+    nebulaA: 'rgba(245, 158, 11, 0.36)',
+    nebulaB: 'rgba(239, 68, 68, 0.28)',
+    mistColor: '#fbbf24',
+    fogColor: 0x241005,
+    sunColor: 0xfde68a,
+    hemiSky: 0xf59e0b,
+    hemiGround: 0x291105,
+    railLeft: 0xf59e0b,
+    railRight: 0xef4444,
+    kerbA: '#f59e0b',
+    kerbB: '#ef4444',
+    deckA: '#1f140d',
+    deckB: '#301d12',
+    planetStops: ['#fef3c7', '#f59e0b', '#92400e', '#291105'],
+    planetRing: 0xf59e0b,
+    gateColor: 0xf59e0b,
+    wormColor: 0xef4444,
+    wormGlow: 0xfde047,
+  },
+  grimhex: {
+    id: 'grimhex',
+    name: 'Grim HEX Canyon Loop',
+    skyTop: '#0d0209',
+    skyMid: '#2b081a',
+    skyHorizon: '#581c3a',
+    nebulaA: 'rgba(255, 59, 92, 0.34)',
+    nebulaB: 'rgba(168, 85, 247, 0.30)',
+    mistColor: '#fb7185',
+    fogColor: 0x1a0612,
+    sunColor: 0xfecdd3,
+    hemiSky: 0xfb7185,
+    hemiGround: 0x1e071a,
+    railLeft: 0xff3b5c,
+    railRight: 0xa855f7,
+    kerbA: '#ff3b5c',
+    kerbB: '#a855f7',
+    deckA: '#1a0c14',
+    deckB: '#291220',
+    planetStops: ['#ffe4e6', '#f43f5e', '#881337', '#1f0614'],
+    planetRing: 0xa855f7,
+    gateColor: 0xff3b5c,
+    wormColor: 0xff3b5c,
+    wormGlow: 0xc084fc,
+  },
+  orison: {
+    id: 'orison',
+    name: 'Orison Cloud Speedway',
+    skyTop: '#160b24',
+    skyMid: '#4c1d4b',
+    skyHorizon: '#be4b78',
+    nebulaA: 'rgba(251, 113, 133, 0.34)',
+    nebulaB: 'rgba(56, 189, 248, 0.32)',
+    mistColor: '#fda4af',
+    fogColor: 0x2a1230,
+    sunColor: 0xfef08a,
+    hemiSky: 0xfda4af,
+    hemiGround: 0x1e1b4b,
+    railLeft: 0xfb7185,
+    railRight: 0x38bdf8,
+    kerbA: '#fb7185',
+    kerbB: '#38bdf8',
+    deckA: '#1d132b',
+    deckB: '#2b1c40',
+    planetStops: ['#fef9c3', '#fb7185', '#9d174d', '#311042'],
+    planetRing: 0x38bdf8,
+    gateColor: 0xfb7185,
+    wormColor: 0x38bdf8,
+    wormGlow: 0xfef08a,
+  },
 };
 
 export interface TrackFrameSample {
@@ -267,7 +392,7 @@ export class BishopTrackSampler {
     const pts = trackJson.controlPointsMm.map(
       ([x, y, z]) => new THREE.Vector3(x / 1000, y / 1000, z / 1000),
     );
-    this.curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.48);
+    this.curve = new THREE.CatmullRomCurve3(pts, trackJson.closed, 'catmullrom', 0.48);
 
     let minX = Infinity;
     let maxX = -Infinity;
@@ -284,16 +409,19 @@ export class BishopTrackSampler {
 
     for (let i = 0; i <= this.samples; i++) {
       const t = i / this.samples;
-      const tPrev = Math.max(0, t - 1 / this.samples);
-      const tNext = Math.min(1, t + 1 / this.samples);
+      const step = 1 / this.samples;
+      const tPrev = trackJson.closed ? (t - step + 1) % 1 : Math.max(0, t - step);
+      const tNext = trackJson.closed ? (t + step) % 1 : Math.min(1, t + step);
 
-      const pos = this.curve.getPointAt(t);
+      const pos = this.curve.getPointAt(trackJson.closed && i === this.samples ? 0 : t);
       minX = Math.min(minX, pos.x);
       maxX = Math.max(maxX, pos.x);
       minZ = Math.min(minZ, pos.z);
       maxZ = Math.max(maxZ, pos.z);
 
-      const tangent = this.curve.getTangentAt(t).normalize();
+      const tangent = this.curve
+        .getTangentAt(trackJson.closed && i === this.samples ? 0 : t)
+        .normalize();
       if (i > 0) {
         rotQ.setFromUnitVectors(prevTangent, tangent);
         currUp.applyQuaternion(rotQ).normalize();
@@ -339,6 +467,29 @@ export class BishopTrackSampler {
         jumpPitch: 0,
       });
     }
+
+    // Close holonomy twist on closed circuits so Start/Finish seam welds with zero twist jump!
+    if (trackJson.closed && this.frames.length > 2) {
+      const f0 = this.frames[0]!;
+      const fEnd = this.frames[this.samples]!;
+      const sinTwist = new THREE.Vector3().crossVectors(fEnd.up, f0.up).dot(f0.tangent);
+      const cosTwist = fEnd.up.dot(f0.up);
+      const totalTwist = Math.atan2(sinTwist, cosTwist);
+      if (Math.abs(totalTwist) > 1e-5) {
+        for (let i = 1; i <= this.samples; i++) {
+          const fr = this.frames[i]!;
+          const corr = (totalTwist * i) / this.samples;
+          fr.right.applyAxisAngle(fr.tangent, corr).normalize();
+          fr.up.applyAxisAngle(fr.tangent, corr).normalize();
+        }
+      }
+      fEnd.pos.copy(f0.pos);
+      fEnd.tangent.copy(f0.tangent);
+      fEnd.right.copy(f0.right);
+      fEnd.up.copy(f0.up);
+      fEnd.hw = f0.hw;
+    }
+
     this.bounds = { minX: minX - 35, maxX: maxX + 35, minZ: minZ - 35, maxZ: maxZ + 35 };
   }
 
@@ -347,6 +498,9 @@ export class BishopTrackSampler {
     if (t < 0.072) {
       const startBlend = 1 - smoothstep(0.03, 0.07, t);
       hw = THREE.MathUtils.lerp(hw, this.trackJson.startHalfWidthMm / 1000, startBlend);
+    } else if (this.trackJson.closed && t > 0.928) {
+      const endBlend = smoothstep(0.93, 0.97, t);
+      hw = THREE.MathUtils.lerp(hw, this.trackJson.startHalfWidthMm / 1000, endBlend);
     }
     for (const nz of this.trackJson.narrowZones) {
       const fadeIn = smoothstep(nz.startT - 0.022, nz.startT + 0.008, t);
@@ -360,7 +514,7 @@ export class BishopTrackSampler {
   }
 
   sample(tRaw: number): TrackFrameSample {
-    const t = THREE.MathUtils.clamp(tRaw, 0, 1);
+    const t = this.trackJson.closed ? ((tRaw % 1) + 1) % 1 : THREE.MathUtils.clamp(tRaw, 0, 1);
     const f = t * this.samples;
     const i0 = Math.min(this.samples - 1, Math.floor(f));
     const i1 = Math.min(this.samples, i0 + 1);
@@ -792,7 +946,8 @@ export function buildOpenRaceWorld3D(
   // Dynamic-width floating guardrails
   const leftPts: THREE.Vector3[] = [];
   const rightPts: THREE.Vector3[] = [];
-  for (let i = 0; i <= segs; i += 3) {
+  const railLimit = trackJson.closed ? segs - 1 : segs;
+  for (let i = 0; i <= railLimit; i += 3) {
     const f = sampler.frames[i]!;
     leftPts.push(
       f.pos
@@ -809,7 +964,13 @@ export function buildOpenRaceWorld3D(
   }
   group.add(
     new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(leftPts, false), 520, 0.22, 6, false),
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3(leftPts, trackJson.closed),
+        520,
+        0.22,
+        6,
+        trackJson.closed,
+      ),
       new THREE.MeshStandardMaterial({
         color: palette.railLeft,
         emissive: palette.railLeft,
@@ -817,7 +978,13 @@ export function buildOpenRaceWorld3D(
       }),
     ),
     new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rightPts, false), 520, 0.22, 6, false),
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3(rightPts, trackJson.closed),
+        520,
+        0.22,
+        6,
+        trackJson.closed,
+      ),
       new THREE.MeshStandardMaterial({
         color: palette.railRight,
         emissive: palette.railRight,
@@ -912,62 +1079,101 @@ export function buildOpenRaceWorld3D(
     wireframe: true,
   });
 
-  const portals = [
-    {
-      t: 0.029,
-      title: 'SALIDA // PARRILLA ANCHA',
-      sub: trackJson.variantName.toUpperCase(),
-      col: '#34d399',
-      check: false,
-      tall: true,
-      isStart: true,
-    },
-    {
-      t: 0.2,
-      title: '⚡ LOOP 360° VERTICAL',
-      sub: 'HORIZONTE FIJO · ¡ACELERA!',
-      col: '#22d3ee',
-      check: false,
-      tall: false,
-      isStart: false,
-    },
-    {
-      t: 0.385,
-      title: '⚠ EMBUDO · 1 NAVE',
-      sub: 'ZONA ESTRECHA · COLISIÓN ACTIVA',
-      col: '#f97316',
-      check: false,
-      tall: false,
-      isStart: false,
-    },
-    {
-      t: 0.56,
-      title: '✖ CRUCE ESPACIAL',
-      sub: 'PASO INFERIOR + PUENTE ELEVADO',
-      col: '#a855f7',
-      check: false,
-      tall: false,
-      isStart: false,
-    },
-    {
-      t: 0.755,
-      title: '⚠ PASO ESTRECHO 2',
-      sub: '¡SOLO CABE UNA NAVE A LA VEZ!',
-      col: '#ff3b5c',
-      check: false,
-      tall: false,
-      isStart: false,
-    },
-    {
-      t: 0.982,
-      title: '🏁 META // FINISH 🏁',
-      sub: 'PODIO OFICIAL 55 / 30 / 15 QC',
-      col: '#facc15',
-      check: true,
-      tall: true,
-      isStart: false,
-    },
-  ];
+  const portals = trackJson.closed
+    ? [
+        {
+          t: 0.02,
+          title: '🏁 SALIDA / META // VUELTAS 🏁',
+          sub: `${palette.name.toUpperCase()} · ${trackJson.variantName.toUpperCase()}`,
+          col: '#facc15',
+          check: true,
+          tall: true,
+          isStart: true,
+        },
+        {
+          t: 0.385,
+          title: '⚠ EMBUDO 1 · 1 NAVE',
+          sub: 'ZONA ESTRECHA · COLISIÓN ACTIVA',
+          col: '#f97316',
+          check: false,
+          tall: false,
+          isStart: false,
+        },
+        {
+          t: 0.56,
+          title: '⚡ SECTOR 2 // VELOCIDAD',
+          sub: 'CIRCUITO CERRADO · ¡A FONDO!',
+          col: '#22d3ee',
+          check: false,
+          tall: false,
+          isStart: false,
+        },
+        {
+          t: 0.755,
+          title: '⚠ EMBUDO 2 · PASO ESTRECHO',
+          sub: '¡SOLO CABE UNA NAVE A LA VEZ!',
+          col: '#ff3b5c',
+          check: false,
+          tall: false,
+          isStart: false,
+        },
+      ]
+    : [
+        {
+          t: 0.029,
+          title: 'SALIDA // PARRILLA ANCHA',
+          sub: trackJson.variantName.toUpperCase(),
+          col: '#34d399',
+          check: false,
+          tall: true,
+          isStart: true,
+        },
+        {
+          t: 0.2,
+          title: '⚡ LOOP 360° VERTICAL',
+          sub: 'HORIZONTE FIJO · ¡ACELERA!',
+          col: '#22d3ee',
+          check: false,
+          tall: false,
+          isStart: false,
+        },
+        {
+          t: 0.385,
+          title: '⚠ EMBUDO · 1 NAVE',
+          sub: 'ZONA ESTRECHA · COLISIÓN ACTIVA',
+          col: '#f97316',
+          check: false,
+          tall: false,
+          isStart: false,
+        },
+        {
+          t: 0.56,
+          title: '✖ CRUCE ESPACIAL',
+          sub: 'PASO INFERIOR + PUENTE ELEVADO',
+          col: '#a855f7',
+          check: false,
+          tall: false,
+          isStart: false,
+        },
+        {
+          t: 0.755,
+          title: '⚠ PASO ESTRECHO 2',
+          sub: '¡SOLO CABE UNA NAVE A LA VEZ!',
+          col: '#ff3b5c',
+          check: false,
+          tall: false,
+          isStart: false,
+        },
+        {
+          t: 0.982,
+          title: '🏁 META // FINISH 🏁',
+          sub: 'PODIO OFICIAL 55 / 30 / 15 QC',
+          col: '#facc15',
+          check: true,
+          tall: true,
+          isStart: false,
+        },
+      ];
 
   portals.forEach((p) => {
     const f = sampler.sample(p.t);

@@ -10,6 +10,7 @@
     ".": "./src/index.ts",
     "./minigame-models": "./src/minigame-models.ts",
     "./race-model": "./src/race-model.ts",
+    "./race-3d-contract": "./src/race-3d-contract.ts",
     "./hangar.css": "./src/hangar.css"
   },
   "scripts": {

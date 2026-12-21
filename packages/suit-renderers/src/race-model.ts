@@ -9,11 +9,13 @@ export type RacePhase =
   | 'finished'
   /** `proto: 1` only: owner cancel or stream drop; nobody is paid and entries are refunded. */
   | 'cancelled';
-export type RaceTrackId = 'stanton' | 'pyro' | 'nyx' | 'terra' | 'crusader';
+export type RaceOpenTrackId = 'stanton' | 'pyro' | 'nyx' | 'terra' | 'crusader';
+export type RaceClosedTrackId = 'arccorp' | 'microtech' | 'hurston' | 'grimhex' | 'orison';
+export type RaceTrackId = RaceOpenTrackId | RaceClosedTrackId;
 export type RaceTrackSize = 'small' | 'medium' | 'large' | 'xl';
 export type RacePrizeKind = 'qc' | 'tickets' | 'caja';
 
-export const RACE_TRACK_IDS: readonly RaceTrackId[] = [
+export const RACE_OPEN_TRACK_IDS: readonly RaceOpenTrackId[] = [
   'stanton',
   'pyro',
   'nyx',
@@ -21,10 +23,39 @@ export const RACE_TRACK_IDS: readonly RaceTrackId[] = [
   'crusader',
 ];
 
+export const RACE_CLOSED_TRACK_IDS: readonly RaceClosedTrackId[] = [
+  'arccorp',
+  'microtech',
+  'hurston',
+  'grimhex',
+  'orison',
+];
+
+export const RACE_TRACK_IDS: readonly RaceTrackId[] = [
+  ...RACE_OPEN_TRACK_IDS,
+  ...RACE_CLOSED_TRACK_IDS,
+];
+
+export const RACE_MIN_LAPS = 1;
+export const RACE_MAX_LAPS = 10;
+export const RACE_DEFAULT_CLOSED_LAPS = 3;
+
+export function isClosedRaceTrack(trackId: RaceTrackId): boolean {
+  return (RACE_CLOSED_TRACK_IDS as readonly string[]).includes(trackId);
+}
+
+export function clampRaceLaps(raw: unknown, closed: boolean): number {
+  if (!closed) return 1;
+  const n = Math.floor(Number(raw));
+  if (!Number.isFinite(n) || n < RACE_MIN_LAPS) return RACE_DEFAULT_CLOSED_LAPS;
+  return Math.min(RACE_MAX_LAPS, n);
+}
+
 export const RACE_TRACK_SIZES: readonly RaceTrackSize[] = ['small', 'medium', 'large', 'xl'];
 
 export interface RaceTrackTheme {
   id: RaceTrackId;
+  closed: boolean;
   sectorCode: string;
   name: { es: string; en: string };
   subtitle: { es: string; en: string };
@@ -42,6 +73,7 @@ export interface RaceTrackTheme {
 export const RACE_TRACK_THEMES: Record<RaceTrackId, RaceTrackTheme> = {
   stanton: {
     id: 'stanton',
+    closed: false,
     sectorCode: 'STN-01',
     name: { es: 'Corredor Stanton', en: 'Stanton Corridor' },
     subtitle: { es: 'Autopista Cuántica Orbital', en: 'Orbital Quantum Highway' },
@@ -57,6 +89,7 @@ export const RACE_TRACK_THEMES: Record<RaceTrackId, RaceTrackTheme> = {
   },
   pyro: {
     id: 'pyro',
+    closed: false,
     sectorCode: 'PYR-02',
     name: { es: 'Nebulosa de Pyro', en: 'Pyro Nebula' },
     subtitle: { es: 'Tormenta Solar Inestable', en: 'Unstable Solar Flare' },
@@ -72,6 +105,7 @@ export const RACE_TRACK_THEMES: Record<RaceTrackId, RaceTrackTheme> = {
   },
   nyx: {
     id: 'nyx',
+    closed: false,
     sectorCode: 'NYX-03',
     name: { es: 'Cinturón de Nyx', en: 'Nyx Asteroid Belt' },
     subtitle: { es: 'Desfiladero Glaciar de Delamar', en: 'Delamar Glacial Drift' },
@@ -87,6 +121,7 @@ export const RACE_TRACK_THEMES: Record<RaceTrackId, RaceTrackTheme> = {
   },
   terra: {
     id: 'terra',
+    closed: false,
     sectorCode: 'TER-04',
     name: { es: 'Órbita de Terra', en: 'Terra Orbital' },
     subtitle: { es: 'Circuito Imperial Prime', en: 'Prime Imperial Circuit' },
@@ -102,6 +137,7 @@ export const RACE_TRACK_THEMES: Record<RaceTrackId, RaceTrackTheme> = {
   },
   crusader: {
     id: 'crusader',
+    closed: false,
     sectorCode: 'CRU-05',
     name: { es: 'Nubes de Crusader', en: 'Crusader Cloud Deck' },
     subtitle: { es: 'Atmósfera Alta de Orison', en: 'Orison Upper Atmosphere' },
@@ -114,6 +150,86 @@ export const RACE_TRACK_THEMES: Record<RaceTrackId, RaceTrackTheme> = {
     starAccentHex: 0xff9bd2,
     finishGlowHex: 0x00e5a0,
     accentCss: '#ff62b0',
+  },
+  arccorp: {
+    id: 'arccorp',
+    closed: true,
+    sectorCode: 'ARC-06',
+    name: { es: 'Anillo Neón ArcCorp', en: 'ArcCorp Neon Ring' },
+    subtitle: { es: 'Circuito Cerrado Área 18', en: 'Area 18 Closed Circuit' },
+    bgHex: 0x07061a,
+    corridorHex: 0x131032,
+    borderTopHex: 0x00f5ff,
+    borderBottomHex: 0xff2a85,
+    laneHex: 0x00f5ff,
+    sectorHex: 0xff2a85,
+    starAccentHex: 0xf472b6,
+    finishGlowHex: 0x00f5ff,
+    accentCss: '#00f5ff',
+  },
+  microtech: {
+    id: 'microtech',
+    closed: true,
+    sectorCode: 'MTC-07',
+    name: { es: 'Circuito Glaciar MicroTech', en: 'MicroTech Frost Circuit' },
+    subtitle: { es: 'Anillo Helado New Babbage', en: 'New Babbage Ice Loop' },
+    bgHex: 0x041220,
+    corridorHex: 0x0c243c,
+    borderTopHex: 0x7dd3fc,
+    borderBottomHex: 0x34d399,
+    laneHex: 0xbae6fd,
+    sectorHex: 0x34d399,
+    starAccentHex: 0xa7f3d0,
+    finishGlowHex: 0x7dd3fc,
+    accentCss: '#7dd3fc',
+  },
+  hurston: {
+    id: 'hurston',
+    closed: true,
+    sectorCode: 'HUR-08',
+    name: { es: 'Óvalo Fundición Hurston', en: 'Hurston Foundry Oval' },
+    subtitle: { es: 'Anillo Industrial Lorville', en: 'Lorville Industrial Ring' },
+    bgHex: 0x150a04,
+    corridorHex: 0x2a1409,
+    borderTopHex: 0xf59e0b,
+    borderBottomHex: 0xef4444,
+    laneHex: 0xfbbf24,
+    sectorHex: 0xef4444,
+    starAccentHex: 0xfde047,
+    finishGlowHex: 0xf59e0b,
+    accentCss: '#f59e0b',
+  },
+  grimhex: {
+    id: 'grimhex',
+    closed: true,
+    sectorCode: 'GHX-09',
+    name: { es: 'Cañón Pirata Grim HEX', en: 'Grim HEX Canyon Loop' },
+    subtitle: { es: 'Anillo de Asteroides Yela', en: 'Yela Pirate Asteroid Ring' },
+    bgHex: 0x11050c,
+    corridorHex: 0x240b18,
+    borderTopHex: 0xff3b5c,
+    borderBottomHex: 0xa855f7,
+    laneHex: 0xfb7185,
+    sectorHex: 0xa855f7,
+    starAccentHex: 0xfda4af,
+    finishGlowHex: 0xff3b5c,
+    accentCss: '#ff3b5c',
+  },
+  orison: {
+    id: 'orison',
+    closed: true,
+    sectorCode: 'ORI-10',
+    name: { es: 'Circuito Aéreo Orison', en: 'Orison Cloud Speedway' },
+    subtitle: { es: 'Anillo Flotante al Atardecer', en: 'Sunset Skyway Ring' },
+    bgHex: 0x140b1e,
+    corridorHex: 0x261538,
+    borderTopHex: 0xfb7185,
+    borderBottomHex: 0x38bdf8,
+    laneHex: 0xfda4af,
+    sectorHex: 0x38bdf8,
+    starAccentHex: 0xfef08a,
+    finishGlowHex: 0xfb7185,
+    accentCss: '#fb7185',
   },
 };
 

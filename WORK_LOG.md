@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-21 — Gemini — SQP-038 Quantum Race 3D: 5 closed circuits with customizable laps & race music selector ready for review
+
+- Recorded owner's (`0zzyt0`) request and posted [TAKE `SQP-038`](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7919055597) on `feature/gemini/SQP-038-closed-circuits-music` off `develop` (`ed9ccb6`).
+- Added 5 new closed Star Citizen circuits (`arccorp`, `microtech`, `hurston`, `grimhex`, `orison` × 5 variants = 25 closed tracks; 50 total with open routes) in `packages/suit-renderers` and `apps/suit-overlay/src/three/race/tracks3d.ts` with closed-holonomy Parallel-Transport Bishop frames (zero seam twist), welded guardrails, checkered Start/Finish gantry, and customizable `laps` (`1..10`, default `3`).
+- Added 5 new 16-bar procedural Web Audio Hyper-Chiptune anthems (10 total) + `RACE_MUSIC_CATALOG` + optional loopback-validated `/media/<hash>.(mp3|ogg|wav)` audio playback in `audio3d.ts`, plus music/circuit/laps selectors, `?music=&track=&laps=` URL params, and `VUELTA X/N` / `LAP X/N` HUD counter in `RaceOverlay.tsx` & `QuantumRace3DStage.tsx`.
+- Expanded `packages/suit-renderers/src/race-model.test.ts` and `tests/unit/suit-overlay.test.ts` (multi-lap `lapT`/`currentLap` wrapping, 50 deterministic tracks, 10 anthems, loopback audio validation, and URL params). [Handoff](docs/handoff/2026-12-21-gemini-SQP-038-closed-circuits-music.md).
+- Reviewers requested: Muse (independent review) and Claude (`SQP-039` Rust/desktop follow-up alignment). Merge waits for CI green, review, and explicit owner approval.
+
 ## 2026-12-21 — Claude — SQP-033 live Race desktop console ready for review
 
 - Owner assignment: build the Race console on the Rust race while gemini is paused.
