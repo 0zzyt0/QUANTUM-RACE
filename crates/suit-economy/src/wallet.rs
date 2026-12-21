@@ -28,6 +28,12 @@ pub const MAX_TICKETS_PER_REQUEST: i64 = 1000;
 /// earnings: allowed while earnings are paused and for any viewer.
 pub const ADMIN_ADJUSTMENT: &str = "admin_adjustment";
 
+/// Source of a returned minigame entry fee ([`refund_qc`]). Only
+/// `refund_qc` writes it: it is not an earning, so it passes neither the
+/// earning switch nor the eligibility gate, and it does not count as
+/// lifetime QC.
+pub const MINIGAME_REFUND: &str = "minigame_refund";
+
 /// One ledger operation. `event_id` is the idempotency key: the IRC message id,
 /// the EventSub message id, or a UUID for operator actions.
 #[derive(Debug, Clone, Copy)]
@@ -55,6 +61,13 @@ impl Op<'_> {
 
     fn is_admin(&self) -> bool {
         self.source == ADMIN_ADJUSTMENT
+    }
+
+    fn reject_refund_source(&self) -> Result<()> {
+        if self.source == MINIGAME_REFUND {
+            return Err(invalid("refunds go through refund_qc"));
+        }
+        Ok(())
     }
 }
 
@@ -181,7 +194,8 @@ async fn record_qc(conn: &mut SqliteConnection, e: &QcEntry<'_>) -> Result<Appli
         }
         return Ok(Applied::Duplicate);
     }
-    if e.amount > 0 && e.source != ADMIN_ADJUSTMENT {
+    let refund = e.source == MINIGAME_REFUND;
+    if e.amount > 0 && e.source != ADMIN_ADJUSTMENT && !refund {
         if is_blacklisted(conn, e.user).await? {
             return Err(Error::new(ErrorCode::EarningPaused, "viewer is blocked"));
         }
@@ -207,7 +221,8 @@ async fn record_qc(conn: &mut SqliteConnection, e: &QcEntry<'_>) -> Result<Appli
         // SUIT always runs unified QC, so the combined balance must stay exact.
         exact_sum(&[next, other], "combined QC")?;
     }
-    let credit = e.amount.max(0);
+    // A refund returns spent QC: it was already counted when first earned.
+    let credit = if refund { 0 } else { e.amount.max(0) };
     let next_lifetime = exact_sum(&[lifetime, credit], "lifetime total")?;
     // `balances` reports the combined lifetime, so it must stay exact too.
     exact_sum(&[next_lifetime, other_lifetime], "lifetime QC")?;
@@ -308,6 +323,7 @@ async fn credit_qc_in(
     op: Op<'_>,
 ) -> Result<Applied> {
     op.check()?;
+    op.reject_refund_source()?;
     check_amount(amount, "QC amount")?;
     let reason = if op.is_admin() {
         Some(require_reason(op.reason)?)
@@ -394,6 +410,7 @@ async fn debit_qc_in(
     op: Op<'_>,
 ) -> Result<Applied> {
     op.check()?;
+    op.reject_refund_source()?;
     check_amount(amount, "QC amount")?;
     let reason = if op.is_admin() {
         Some(require_reason(op.reason)?)
@@ -432,6 +449,99 @@ async fn debit_qc_in(
     )
     .await?;
     Ok(Applied::Applied)
+}
+
+/// Returns an entry fee taken by [`debit_qc`] under `charge_event_id`: each
+/// bucket gets back exactly what it gave, under `<op.event_id>:g` and
+/// `<op.event_id>:l`. `op.source` must be [`MINIGAME_REFUND`].
+///
+/// A refund is the viewer's own QC coming back, so it is allowed while
+/// earnings are paused and for a quarantined or blocked viewer. A charge is
+/// refunded at most once: a replay with the same `op` is a duplicate, and
+/// another refund event for the same charge is a conflict.
+pub async fn refund_qc(
+    conn: &mut SqliteConnection,
+    user: UserId,
+    charge_event_id: &str,
+    op: Op<'_>,
+) -> Result<Applied> {
+    let mut tx = savepoint(conn).await?;
+    let r = refund_qc_in(&mut tx, user, charge_event_id, op).await;
+    finish(tx, r).await
+}
+
+async fn refund_qc_in(
+    conn: &mut SqliteConnection,
+    user: UserId,
+    charge_event_id: &str,
+    op: Op<'_>,
+) -> Result<Applied> {
+    op.check()?;
+    if op.source != MINIGAME_REFUND || charge_event_id.trim().is_empty() || op.reason.is_some() {
+        return Err(invalid("invalid refund"));
+    }
+    let legs: Vec<(String, i64, String, i64)> = sqlx::query_as(
+        "SELECT event_id, user_id, kind, amount FROM quantum_transactions WHERE event_id IN (?, ?)",
+    )
+    .bind(format!("{charge_event_id}:g"))
+    .bind(format!("{charge_event_id}:l"))
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    if legs.is_empty() {
+        return Err(Error::new(ErrorCode::NotFound, "no such charge"));
+    }
+    if legs.iter().any(|(_, u, _, a)| *u != user || *a >= 0) {
+        return Err(Error::new(
+            ErrorCode::Conflict,
+            "not a charge of this viewer",
+        ));
+    }
+    let g_key = format!("{}:g", op.event_id);
+    let l_key = format!("{}:l", op.event_id);
+    let other: Option<String> = sqlx::query_scalar(
+        "SELECT event_id FROM quantum_transactions \
+         WHERE source = ? AND reason = ? AND event_id NOT IN (?, ?) LIMIT 1",
+    )
+    .bind(MINIGAME_REFUND)
+    .bind(charge_event_id)
+    .bind(&g_key)
+    .bind(&l_key)
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    if other.is_some() {
+        return Err(Error::new(ErrorCode::Conflict, "charge already refunded"));
+    }
+    let rules = active_rules(conn, op.at).await?;
+    let mut applied = Vec::new();
+    for (_, _, kind, amount) in &legs {
+        let (bucket, key) = match kind.as_str() {
+            "giveaway" => (Bucket::Giveaway, &g_key),
+            "loyalty" => (Bucket::Loyalty, &l_key),
+            _ => return Err(Error::integrity("unknown QC bucket")),
+        };
+        let entry = QcEntry {
+            event_id: key.clone(),
+            user,
+            bucket,
+            amount: -amount,
+            source: MINIGAME_REFUND,
+            rule_version: rules.version,
+            actor: op.actor,
+            reason: Some(charge_event_id),
+            at: op.at,
+        };
+        applied.push(record_qc(conn, &entry).await?);
+    }
+    match (
+        applied.iter().all(|a| *a == Applied::Duplicate),
+        applied.iter().all(|a| *a == Applied::Applied),
+    ) {
+        (true, _) => Ok(Applied::Duplicate),
+        (_, true) => Ok(Applied::Applied),
+        _ => Err(Error::integrity("refund half recorded")),
+    }
 }
 
 /// Writes both bucket debits for `cost` (giveaway first). Returns QC spent per bucket.
@@ -627,6 +737,7 @@ async fn move_tickets(
     op: Op<'_>,
 ) -> Result<Applied> {
     op.check()?;
+    op.reject_refund_source()?;
     // Callers pass a checked positive count, negated for a debit.
     exact(amount, "ticket amount")?;
     if amount == 0 {

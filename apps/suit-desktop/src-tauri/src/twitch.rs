@@ -670,6 +670,8 @@ pub struct TwitchHub<A = TwitchAuth> {
     /// closed).
     watcher: Option<Watcher<A>>,
     watch_retry: Duration,
+    /// Where the chat router sends accepted `!turbo` (the race host).
+    turbo: Option<tokio::sync::mpsc::UnboundedSender<suit_commands::TurboRequest>>,
 }
 
 /// Checks the stored credentials of both roles once after the auth service
@@ -744,7 +746,17 @@ impl<A: AuthService> TwitchHub<A> {
             live_epoch: Arc::new(std::sync::Mutex::new(0)),
             watcher: None,
             watch_retry: WATCH_RETRY,
+            turbo: None,
         }
+    }
+
+    /// Sends accepted `!turbo` to the race host.
+    pub fn with_turbo(
+        mut self,
+        tx: tokio::sync::mpsc::UnboundedSender<suit_commands::TurboRequest>,
+    ) -> Self {
+        self.turbo = Some(tx);
+        self
     }
 
     /// Watch the stream state with `watcher` while the chat runs.
@@ -1134,13 +1146,16 @@ impl<A: AuthService> TwitchHub<A> {
         }
         let helix = Helix::new(&config.client_id, auth.clone())?;
         let (irc, events) = IrcClient::spawn(auth, CHANNEL)?;
-        let service = ChatService::new(
+        let mut service = ChatService::new(
             pool.clone(),
             Router::default(),
             irc.clone(),
             HelixWhisperer::new(helix),
         )
         .with_live(self.live.subscribe());
+        if let Some(tx) = &self.turbo {
+            service = service.with_turbo(tx.clone());
+        }
         let status = service.status();
         let (stop, stop_rx) = watch::channel(false);
         let task = tokio::spawn(service.run(events, stop_rx));

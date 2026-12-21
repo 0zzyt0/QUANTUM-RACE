@@ -238,6 +238,12 @@ async fn overlaps(
     Ok(row.is_some())
 }
 
+/// Whether the viewer has an active subscription (any tier), as last
+/// synced from Twitch.
+pub async fn is_subscriber(conn: &mut SqliteConnection, user: UserId) -> Result<bool> {
+    Ok(sub_tier(conn, user).await?.is_some())
+}
+
 async fn sub_tier(conn: &mut SqliteConnection, user: UserId) -> Result<Option<String>> {
     let tier: Option<Option<String>> =
         sqlx::query_scalar("SELECT tier FROM subscription_status WHERE user_id = ?")
