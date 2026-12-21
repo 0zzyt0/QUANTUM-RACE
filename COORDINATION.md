@@ -5,13 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-21 by muse (docs resync: SQP-030/SQP-031/SQP-032 and QR-065 fixture merged)_
+_Last updated: 2026-12-21 by ChatGPT (QR-069 cleanup and documentation review)_
 
 ## QR-069 — Repository cleanup and documentation
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-21 11:46 Europe/Madrid · [Coordination](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7909524123)
+Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-21 · [Draft PR #125](https://github.com/0zzyt0/QUANTUM-RACE/pull/125) · [Handoff](docs/handoff/2026-12-21-chatgpt-QR-069-repository-cleanup.md)
 
-Follow [Muse’s inventory](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7909492477). Reconcile completed v1 issue mirrors, verify merged branch tips before pruning, inventory exceptions and document the two application lines and the race protocol.
+Completed [Muse’s cleanup scope](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7909492477) for 39 v1 issue mirrors, 54 verified merged branches and the agent labels. Preserved all exceptions. The draft reconciles both application guides and records the existing Race contract. Independent review is pending. No runtime work claimed.
 
 ## SQP-031 — Quantum Race 3D PBR OBS Overlay Presentation (`ADR-0024` / `proto: 1`)
 
