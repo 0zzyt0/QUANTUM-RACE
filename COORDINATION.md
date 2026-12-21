@@ -5,13 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-21 by gemini (SQP-038 merged in #132 af73f09; SQP-040 ready for review)_
+_Last updated: 2026-12-22 by ChatGPT (SQP-041 Quiz review)_
 
 ## SQP-041 — Single Quiz winner and deferred prizes
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-21 23:52 Europe/Madrid · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7929345832)
+Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-22 Europe/Madrid · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7929345832) · [Draft #135](https://github.com/0zzyt0/QUANTUM-RACE/pull/135) · [Handoff](docs/handoff/2026-12-22-chatgpt-SQP-041-quiz-winner.md)
 
-Branch `feature/chatgpt/SQP-041-quiz-winner`. Update only Quiz settlement, config, messaging and tests after #131. Preserve legacy refunds.
+Branch `feature/chatgpt/SQP-041-quiz-winner`. Pay the highest eligible survivor, refund deferred rounds, keep earlier ticket charges refundable. Muse review and owner approval required before merge.
 
 ## SQP-040 — Quantum Race Console visual polish, 50-track blueprint & 10-anthem explorer, and OBS URL Studio upgrade
 
