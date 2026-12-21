@@ -24,7 +24,8 @@ describe('SQP-034 live Quiz', () => {
     const status = fixture;
     const keys: Record<keyof QuizStatus, true> = { live: true, quiz: true };
     expect(Object.keys(status).sort()).toEqual(Object.keys(keys).sort());
-    expect(status.quiz.config.prizes).toHaveLength(3);
+    expect(status.quiz.config.prizes).toEqual([6, 0, 0]);
+    expect(status.quiz.config.feeKind).toBe('qc');
     expect(Object.keys(status.quiz.config).sort()).toEqual(Object.keys(fields).sort());
     expect(status.quiz?.options).toEqual([]);
     expect(status.quiz).not.toHaveProperty('correctOptionKey');
@@ -50,5 +51,31 @@ describe('SQP-034 live Quiz', () => {
     expect(v.correctOptionKey).toBe('A');
     expect(v.explanation).toBe('Synthetic explanation');
     expect(v.options[0]?.votes).toBe(2);
+  });
+  it('only shows the confirmed award, including a survivor outside the top five', () => {
+    const winner = { rank: 6, displayName: 'Pilot6', paid: 6, score: 100 };
+    const input: QuizOverlayPayload = {
+      phase: 'finished',
+      round: 1,
+      totalRounds: 1,
+      participantCount: 6,
+      question: 'Synthetic',
+      options: [],
+      winner,
+      leaderboard: Array.from({ length: 6 }, (_, i) => ({
+        rank: i + 1,
+        displayName: 'Pilot' + (i + 1),
+        score: 100,
+      })),
+    };
+    const v = sanitizeQuizPayload(input);
+    expect(v.leaderboard).toHaveLength(5);
+    expect(v.winner).toEqual(winner);
+    for (const phase of ['lobby', 'running', 'safety_delay', 'reveal', 'idle'] as const) {
+      expect(sanitizeQuizPayload({ ...input, phase }).winner).toBeUndefined();
+    }
+    for (const end of ['noCorrectAnswers', 'noEligibleSurvivor', 'offline', 'owner']) {
+      expect(sanitizeQuizPayload({ ...input, end }).winner).toBeUndefined();
+    }
   });
 });

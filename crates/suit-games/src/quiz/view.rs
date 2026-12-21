@@ -37,7 +37,10 @@ pub struct View {
     explanation: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     survivor_count: Option<usize>,
-    pub(super) leaderboard: Vec<Leader>,
+    leaderboard: Vec<Leader>,
+    // The highest eligible survivor may rank outside the five display rows.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    winner: Option<Leader>,
     #[serde(skip_serializing_if = "Option::is_none")]
     shields: Option<serde_json::Value>,
 }
@@ -65,24 +68,30 @@ impl Round {
         } else {
             vec![]
         };
+        let order = self.order();
+        let leader = |(rank, &i): (usize, &usize)| {
+            let p = &self.pilots[i];
+            Leader {
+                rank: rank + 1,
+                display_name: p.name.clone(),
+                score: p.score,
+                shield_tier: (p.shields > 0).then_some(p.tier),
+                paid: p.paid,
+            }
+        };
         let leaderboard = if self.phase == Phase::Cancelled {
             vec![]
         } else {
-            self.order()
-                .into_iter()
-                .take(5)
+            order.iter().take(5).enumerate().map(leader).collect()
+        };
+        let winner = if self.phase == Phase::Finished && self.config.single_prize() {
+            order
+                .iter()
                 .enumerate()
-                .map(|(rank, i)| {
-                    let p = &self.pilots[i];
-                    Leader {
-                        rank: rank + 1,
-                        display_name: p.name.clone(),
-                        score: p.score,
-                        shield_tier: (p.shields > 0).then_some(p.tier),
-                        paid: p.paid,
-                    }
-                })
-                .collect()
+                .find(|&(_, &i)| self.pilots[i].paid > 0)
+                .map(leader)
+        } else {
+            None
         };
         let count = |tier| {
             self.pilots
@@ -123,6 +132,7 @@ impl Round {
                     .count()
             }),
             leaderboard,
+            winner,
             shields: self
                 .config
                 .shields

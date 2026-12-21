@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-21 — ChatGPT — SQP-041 settlement and presentation
+
+- Under the existing live guard, pay one prize to the highest eligible survivor. Collective misses across the game or no eligible survivor now return fees once and record the deferred amount and currency. New openings reject ticket entry and multiple prizes. Old ticket debits remain refundable.
+- Added a public winner separate from the five-row leaderboard. Updated the console, OBS, English and Spanish messages and the shared fixture. The reuse control copies the last deferred amount and currency into the form without a wallet operation.
+- On the first integration run, 152 tests passed across suit-games, suit-economy and suit-commands. Two fixture writers were ignored. The repeat run also passed with the audit assertion. Three targeted TypeScript tests passed. Both SUIT web builds passed and a local Chromium check with mock IPC and OBS frames verified rank six, the form and both deferrals. Full checks and independent review remain pending.
+
 ## 2026-12-21 — ChatGPT — SQP-041 owner decisions
 
 Resumed after #131 had already delivered SQP-034. New [scope](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7929345832) on a47582b. Owner confirmed automatic progression, optional shields, free or QC entry, one full QC or ticket award, next eligible survivor if needed and refunds with a deferred prize when nobody qualifies or scores.
