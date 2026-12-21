@@ -1,11 +1,17 @@
 /**
- * Plays the per-type alert sounds of `alertSoundData.ts` (SQP-036): 100 %
- * Web Audio, no files and no URLs. OBS captures them from the browser source
- * like any page audio (OBS allows autoplay; a normal browser tab stays silent
- * until it is clicked once).
+ * Plays the alert sounds (SQP-036): the streamer's own file for a kind when
+ * the app has one, otherwise the built-in sound of `alertSoundData.ts`
+ * (100 % Web Audio, no files, no external URLs). OBS captures both from the
+ * browser source like any page audio (OBS allows autoplay; a normal browser
+ * tab stays silent until it is clicked once).
  */
 import type { AlertKind } from './protocol';
-import { ALERT_SOUNDS, alertMasterGain } from './alertSoundData';
+import {
+  ALERT_SOUNDS,
+  alertMasterGain,
+  customAlertSoundUrl,
+  customAlertVolume,
+} from './alertSoundData';
 
 export { shouldPlayAlertSound } from './alertSoundData';
 
@@ -78,5 +84,42 @@ export function playAlertSound(kind: AlertKind, volume: number): void {
     }
   } catch {
     // Audio is a nicety: never break the alert over it.
+  }
+}
+
+/** The custom sound playing now: a new alert cuts it short. */
+let current: HTMLAudioElement | null = null;
+
+/**
+ * Plays the streamer's file for `kind`, from this app's overlay server. If
+ * the file cannot be played (removed, or a codec this browser lacks), the
+ * built-in sound plays instead.
+ */
+export function playCustomAlertSound(
+  kind: AlertKind,
+  token: string,
+  version: string,
+  volume: number,
+): void {
+  const level = customAlertVolume(volume);
+  if (level <= 0) return;
+  try {
+    current?.pause();
+    const audio = new Audio(customAlertSoundUrl(kind, token, version));
+    audio.volume = level;
+    current = audio;
+    let fellBack = false;
+    const fallback = () => {
+      if (fellBack || current !== audio) return;
+      fellBack = true;
+      playAlertSound(kind, volume);
+    };
+    audio.addEventListener('error', fallback, { once: true });
+    audio.play().catch((e: unknown) => {
+      // Autoplay refusals stay silent, as for the built-in sounds.
+      if (!(e instanceof DOMException && e.name === 'NotAllowedError')) fallback();
+    });
+  } catch {
+    playAlertSound(kind, volume);
   }
 }

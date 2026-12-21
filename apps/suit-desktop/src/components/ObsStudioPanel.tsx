@@ -24,6 +24,7 @@ import {
   type BannerTone,
 } from './obsStudioModels';
 import { alertsIpc } from '../ipc';
+import { AlertSoundsPanel } from './AlertSoundsPanel';
 
 /** What the last rehearsal send to the OBS overlay did. */
 type AlertSendState = 'sent' | 'overlayDown' | 'sendFailed' | null;
@@ -312,6 +313,9 @@ export function ObsStudioPanel() {
             </div>
           )}
         </div>
+
+        {/* ---- Custom alert sounds (SQP-036) ---- */}
+        <AlertSoundsPanel />
       </div>
     </div>
   );

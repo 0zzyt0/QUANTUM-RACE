@@ -72,6 +72,11 @@ export interface AlertEventItem {
 
 export interface AlertsPayload {
   items: readonly AlertEventItem[];
+  /**
+   * Kinds with a sound file the streamer chose, mapped to its version
+   * (SQP-036). Other kinds play their built-in sound.
+   */
+  sounds?: Partial<Record<AlertKind, string>>;
   style?: 'cyber-deck' | 'quantum-surge' | 'minimal-hud';
 }
 

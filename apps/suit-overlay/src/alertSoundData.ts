@@ -111,3 +111,23 @@ export function shouldPlayAlertSound(
 ): boolean {
   return params.volume > 0 && (!params.demo || params.sound);
 }
+
+/**
+ * Where the page fetches the streamer's own sound for `kind` (served by the
+ * app with the `alerts` key; `v` changes with the file, so a new file is
+ * never read from an old cache).
+ */
+export function customAlertSoundUrl(kind: AlertKind, token: string, version: string): string {
+  const q = new URLSearchParams({ token, v: version });
+  return `/alert-sounds/${kind}?${q.toString()}`;
+}
+
+/**
+ * `<audio>` volume (0–1) for a 0–100 setting, on the same curve as the
+ * built-in sounds but a little louder at the top: files are usually
+ * mastered quieter than raw oscillators.
+ */
+export function customAlertVolume(volume: number): number {
+  const v = Math.min(100, Math.max(0, volume)) / 100;
+  return v * v;
+}

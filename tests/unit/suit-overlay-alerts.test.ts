@@ -3,6 +3,8 @@ import {
   ALERT_SOUNDS,
   alertMasterGain,
   alertSoundLength,
+  customAlertSoundUrl,
+  customAlertVolume,
   shouldPlayAlertSound,
 } from '../../apps/suit-overlay/src/alertSoundData';
 import { DEFAULT_ALERT_VOLUME, readOverlayParams } from '../../apps/suit-overlay/src/params';
@@ -52,5 +54,20 @@ describe('SQP-036 per-type alert sounds', () => {
     expect(shouldPlayAlertSound({ demo: false, sound: false, volume: 0 })).toBe(false);
     expect(shouldPlayAlertSound({ demo: true, sound: false, volume: 40 })).toBe(false);
     expect(shouldPlayAlertSound({ demo: true, sound: true, volume: 40 })).toBe(true);
+  });
+});
+
+describe('SQP-036 custom alert sound files', () => {
+  it('asks the app for the file with the alerts key and the file version', () => {
+    expect(customAlertSoundUrl('gift_sub', 'k&y=1', '0123456789abcdef')).toBe(
+      '/alert-sounds/gift_sub?token=k%26y%3D1&v=0123456789abcdef',
+    );
+  });
+
+  it('plays custom files on the same volume curve, muted at 0', () => {
+    expect(customAlertVolume(0)).toBe(0);
+    expect(customAlertVolume(100)).toBe(1);
+    expect(customAlertVolume(150)).toBe(1);
+    expect(customAlertVolume(40)).toBeCloseTo(0.16);
   });
 });

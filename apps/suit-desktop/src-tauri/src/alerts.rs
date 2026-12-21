@@ -8,8 +8,10 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use suit_core::{Ingress, Millis};
-use suit_overlay::{OverlayHub, View};
+use suit_core::{Error, ErrorCode, Ingress, Millis, Result};
+use suit_overlay::{
+    AlertSoundError, AlertSoundStore, MAX_ALERT_SOUND_BYTES, OverlayHub, StoredAlertSound, View,
+};
 use suit_twitch::Tier;
 use suit_twitch::eventsub::Event;
 
@@ -143,6 +145,74 @@ pub fn rehearsal(kind: AlertKind) -> AlertItem {
         months,
         test: true,
     }
+}
+
+/// The streamer's custom sounds, as the app sees them.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AlertSoundsStatus {
+    /// Kinds without an entry play their built-in sound.
+    pub sounds: Vec<StoredAlertSound>,
+    pub max_bytes: usize,
+}
+
+pub fn sounds_status(store: &AlertSoundStore) -> AlertSoundsStatus {
+    AlertSoundsStatus {
+        sounds: store.list(),
+        max_bytes: MAX_ALERT_SOUND_BYTES,
+    }
+}
+
+/// Tells the alerts page which kinds have a custom sound, and its version:
+/// `{items: [], sounds: {raid: "<version>", …}}`. Sent as the snapshot, so a
+/// page that connects later learns it too.
+pub fn publish_sounds(hub: &OverlayHub, store: &AlertSoundStore) {
+    let sounds: serde_json::Map<String, serde_json::Value> = store
+        .list()
+        .into_iter()
+        .map(|s| (s.kind.to_owned(), json!(s.version)))
+        .collect();
+    hub.publish_snapshot(View::Alerts, json!({ "items": [], "sounds": sounds }));
+}
+
+/// Stores the streamer's file for `kind` (format from its bytes) and tells
+/// the page.
+pub fn set_sound(
+    hub: &OverlayHub,
+    store: &AlertSoundStore,
+    kind: &str,
+    bytes: &[u8],
+) -> Result<AlertSoundsStatus> {
+    store.set(kind, bytes).map_err(sound_error)?;
+    publish_sounds(hub, store);
+    Ok(sounds_status(store))
+}
+
+/// Back to the built-in sound for `kind`.
+pub fn clear_sound(
+    hub: &OverlayHub,
+    store: &AlertSoundStore,
+    kind: &str,
+) -> Result<AlertSoundsStatus> {
+    store.clear(kind).map_err(sound_error)?;
+    publish_sounds(hub, store);
+    Ok(sounds_status(store))
+}
+
+/// `INVALID_ARGUMENT` with `details.alertSound` for what the streamer can
+/// fix; the file system error itself (with its path) is only logged.
+fn sound_error(e: AlertSoundError) -> Error {
+    let reason = match e {
+        AlertSoundError::UnknownKind => "UNKNOWN_KIND",
+        AlertSoundError::TooLarge => "TOO_LARGE",
+        AlertSoundError::UnsupportedFormat => "UNSUPPORTED_FORMAT",
+        AlertSoundError::Io(e) => {
+            tracing::warn!(error = %e, "alert sound not stored");
+            return Error::internal("the sound could not be stored");
+        }
+    };
+    Error::new(ErrorCode::InvalidArgument, "alert sound refused")
+        .with_details(json!({ "alertSound": reason }))
 }
 
 /// Sends alerts to the overlay hub. Cheap to clone.
@@ -341,6 +411,40 @@ mod tests {
         assert_eq!(env.cue.as_deref(), Some("alert:evt-1"));
         assert_eq!(env.payload["items"][0]["kind"], "raid");
         assert!(rx.try_recv().is_err(), "the subscription end sent nothing");
+    }
+
+    #[test]
+    fn custom_sounds_reach_the_page_snapshot_and_bad_files_are_explained() {
+        let dir = tempfile::tempdir().unwrap();
+        let hub = OverlayHub::new();
+        let store = AlertSoundStore::new(dir.path().join("alert-sounds"));
+        publish_sounds(&hub, &store);
+        let (snap, _) = hub.subscribe(View::Alerts);
+        assert_eq!(snap.unwrap().payload, json!({"items": [], "sounds": {}}));
+
+        let mut ogg = b"OggS".to_vec();
+        ogg.resize(256, 7);
+        let status = set_sound(&hub, &store, "bits", &ogg).unwrap();
+        assert_eq!(status.sounds.len(), 1);
+        assert_eq!(status.max_bytes, MAX_ALERT_SOUND_BYTES);
+        let version = status.sounds[0].version.clone();
+        let (snap, _) = hub.subscribe(View::Alerts);
+        assert_eq!(snap.unwrap().payload["sounds"], json!({ "bits": version }));
+
+        let e = set_sound(
+            &hub,
+            &store,
+            "bits",
+            b"plain text, not audio at all, really not",
+        )
+        .unwrap_err();
+        assert_eq!(e.details, Some(json!({"alertSound": "UNSUPPORTED_FORMAT"})));
+        let e = clear_sound(&hub, &store, "hype").unwrap_err();
+        assert_eq!(e.details, Some(json!({"alertSound": "UNKNOWN_KIND"})));
+
+        assert!(clear_sound(&hub, &store, "bits").unwrap().sounds.is_empty());
+        let (snap, _) = hub.subscribe(View::Alerts);
+        assert_eq!(snap.unwrap().payload["sounds"], json!({}));
     }
 
     #[test]

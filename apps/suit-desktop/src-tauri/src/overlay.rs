@@ -13,7 +13,8 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use suit_core::{DataEnvironment, Error, ErrorCode, Result};
 use suit_overlay::{
-    DEFAULT_OVERLAY_PORT, OverlayHub, OverlayKeys, OverlayServer, ServerConfig, View,
+    AlertSoundStore, DEFAULT_OVERLAY_PORT, OverlayHub, OverlayKeys, OverlayServer, ServerConfig,
+    View,
 };
 use tokio::sync::Mutex;
 
@@ -153,15 +154,24 @@ pub struct OverlayRuntime {
     path: PathBuf,
     static_dir: PathBuf,
     pub hub: OverlayHub,
+    /// The streamer's alert sounds (`alert-sounds/` in the data folder,
+    /// shared by both profiles: it is presentation, not data).
+    pub sounds: AlertSoundStore,
     inner: Mutex<Inner>,
 }
 
 impl OverlayRuntime {
     pub fn new(data_dir: &Path, environment: DataEnvironment, static_dir: PathBuf) -> Self {
+        let hub = OverlayHub::new();
+        let sounds = AlertSoundStore::new(data_dir.join("alert-sounds"));
+        // The alerts page learns which kinds have a custom sound from its
+        // snapshot (SQP-036).
+        crate::alerts::publish_sounds(&hub, &sounds);
         OverlayRuntime {
             path: file_path(data_dir, environment),
             static_dir,
-            hub: OverlayHub::new(),
+            hub,
+            sounds,
             inner: Mutex::new(Inner {
                 file: None,
                 server: None,
@@ -227,6 +237,7 @@ impl OverlayRuntime {
             port: file.port,
             static_dir: self.static_dir.clone(),
             keys: file.keys,
+            alert_sounds: Some(self.sounds.clone()),
         };
         match suit_overlay::start(config, self.hub.clone()).await {
             Ok(server) => {

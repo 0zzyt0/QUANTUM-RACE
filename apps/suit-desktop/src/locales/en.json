@@ -894,6 +894,25 @@
         "bits": "@{{actor}} cheered {{amount}} Bits of quantum energy.",
         "raid": "@{{actor}} raided with {{amount}} pilots."
       }
+    },
+    "sounds": {
+      "heading": "Alert sounds",
+      "hint": "Pick an OGG, MP3 or WAV file for each alert type (up to {{max}} MB). Without a file the built-in sound plays. The app keeps a copy, so you can move or delete the original. Use short sounds.",
+      "builtin": "Built-in sound",
+      "builtinBadge": "Built-in",
+      "custom": "Your file · {{format}} · {{size}}",
+      "customBadge": "Custom",
+      "choose": "Choose a sound file for {{kind}}",
+      "chooseShort": "Choose file",
+      "reset": "Back to the built-in sound for {{kind}}",
+      "test": "Test the {{kind}} alert in OBS",
+      "saved": "Sound saved for {{kind}}. OBS uses it now.",
+      "errors": {
+        "tooLarge": "The file is larger than {{max}} MB. Pick a shorter one.",
+        "unsupported": "That file is not an OGG, MP3 or WAV sound.",
+        "failed": "The sound could not be saved. Try again.",
+        "loadFailed": "The saved sounds could not be read."
+      }
     }
   },
   "error": {

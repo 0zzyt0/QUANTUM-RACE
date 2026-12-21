@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSuitOverlay } from '../connection';
 import type { SuitOverlayParams } from '../params';
 import { CueDeduplicator, type AlertEventItem, type AlertsPayload } from '../protocol';
-import { playAlertSound, shouldPlayAlertSound } from '../alertSounds';
+import { playAlertSound, playCustomAlertSound, shouldPlayAlertSound } from '../alertSounds';
 
 const DEMO_ALERT: AlertEventItem = {
   id: 'demo-alert-1',
@@ -79,14 +79,22 @@ export function AlertsOverlay({ params }: { params: SuitOverlayParams }) {
   // Sound and timer belong to the shown alert alone, so queue changes never
   // cancel its timer (SQP-036). Each kind has its own sound; the demo
   // preview stays silent unless `sound=1` asks for it.
-  const { demo, sound, volume } = params;
+  const { demo, sound, volume, token } = params;
+  // The streamer's own file for a kind, when the app has one; read through a
+  // ref so a new snapshot never replays the alert on screen.
+  const customRef = useRef<AlertsPayload['sounds']>(undefined);
+  customRef.current = snapshot?.sounds;
   useEffect(() => {
     if (!active) return;
-    if (shouldPlayAlertSound({ demo, sound, volume })) playAlertSound(active.kind, volume);
+    if (shouldPlayAlertSound({ demo, sound, volume })) {
+      const version = demo ? undefined : customRef.current?.[active.kind];
+      if (version) playCustomAlertSound(active.kind, token, version, volume);
+      else playAlertSound(active.kind, volume);
+    }
     const ms = Math.max(2500, Math.min(12_000, active.durationMs ?? 6500));
     const timer = window.setTimeout(() => setActive(null), ms);
     return () => window.clearTimeout(timer);
-  }, [active, demo, sound, volume]);
+  }, [active, demo, sound, volume, token]);
 
   if (!active) return null;
 

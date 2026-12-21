@@ -9,12 +9,17 @@
 //! - Rust is authoritative. Producers publish overlay-safe public state only
 //!   (the §8 secrecy rule); [`OverlayHub`] adds a defense-in-depth filter.
 
+mod alert_sounds;
 mod hub;
 mod keys;
 mod server;
 mod static_files;
 mod views;
 
+pub use alert_sounds::{
+    ALERT_SOUND_KINDS, AlertSoundError, AlertSoundFormat, AlertSoundStore, MAX_ALERT_SOUND_BYTES,
+    StoredAlertSound, alert_sound_kind,
+};
 pub use hub::{Envelope, EnvelopeKind, OverlayHub};
 pub use keys::{KEY_MAX_LEN, KEY_MIN_LEN, OverlayKeys};
 pub use server::{

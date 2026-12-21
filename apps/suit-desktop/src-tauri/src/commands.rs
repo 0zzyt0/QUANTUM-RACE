@@ -396,3 +396,48 @@ pub async fn alerts_rehearse(
         overlay_running: state.overlay.status().await.running,
     })
 }
+
+/// The custom alert sounds; kinds without one play their built-in sound.
+#[tauri::command]
+pub async fn alerts_get_sounds(
+    state: State<'_, AppState>,
+) -> Result<crate::alerts::AlertSoundsStatus, Error> {
+    Ok(crate::alerts::sounds_status(&state.overlay.sounds))
+}
+
+/// Sets the sound of one alert kind from a file the streamer picked. The
+/// file's bytes are the raw request body (the renderer never sends a path);
+/// the kind is the `x-alert-kind` header. Only OGG, MP3 and WAV are kept,
+/// recognized by their content.
+#[tauri::command]
+pub async fn alerts_set_sound(
+    state: State<'_, AppState>,
+    request: tauri::ipc::Request<'_>,
+) -> Result<crate::alerts::AlertSoundsStatus, Error> {
+    let kind = request
+        .headers()
+        .get("x-alert-kind")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+        .to_owned();
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(Error::new(
+            ErrorCode::InvalidArgument,
+            "the sound must be sent as raw bytes",
+        ));
+    };
+    let bytes = bytes.clone();
+    let (hub, store) = (state.overlay.hub.clone(), state.overlay.sounds.clone());
+    tokio::task::spawn_blocking(move || crate::alerts::set_sound(&hub, &store, &kind, &bytes))
+        .await
+        .map_err(|_| Error::internal("the sound could not be stored"))?
+}
+
+/// Back to the built-in sound for `kind`.
+#[tauri::command]
+pub async fn alerts_clear_sound(
+    state: State<'_, AppState>,
+    kind: String,
+) -> Result<crate::alerts::AlertSoundsStatus, Error> {
+    crate::alerts::clear_sound(&state.overlay.hub, &state.overlay.sounds, &kind)
+}

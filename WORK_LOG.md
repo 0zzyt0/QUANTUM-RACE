@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-21 — Claude — SQP-036 custom alert sound files (owner request)
+
+- Owner: "ad que pueda elegir yo el archivo de audio, entre varios formatos, ogg, mp3, wav".
+- `suit-overlay`: `AlertSoundStore` keeps one file per kind. The format is detected from the content, the limit is 5 MB, and writes are atomic. The server serves `/alert-sounds/<kind>` to the alerts key only, and the CSP gains `media-src 'self'`.
+- Desktop: `alerts_get_sounds`, `alerts_set_sound` (raw bytes, no path) and `alerts_clear_sound`, and a new "Sonidos de las alertas" card. The alerts snapshot announces the custom versions. The overlay plays the file and falls back to the built-in sound.
+- Verified locally: Rust 357 passed; Clippy 1.100 and fmt clean; `pnpm check` 832 passed with 1 skipped. Chromium played a WAV from the real server. Not verified: MP3 inside OBS.
+
 ## 2026-12-21 — Claude — SQP-036 Twitch alerts on the overlay ready for review
 
 - Owner go ("Empezar alertas") on Muse's task. TAKE with the sound proposal on #81.

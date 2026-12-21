@@ -15,7 +15,8 @@ Branch `feature/claude/SQP-036-twitch-alerts`. Presentation only, no economy cha
 
 - the EventSub host publishes follow, sub, resub, gift, bits and raid to `View::Alerts` once per committed receipt (anonymous gifts and cheers carry no name; no IDs, no chat text, no QC);
 - `alerts_rehearse` sends a TEST-tagged alert from the app's rehearsal panel to the same page;
-- each kind plays its own procedural Web Audio sound (`?volume=0–100`, default 40; the `demo=1` preview is silent unless `sound=1`).
+- each kind plays its own procedural Web Audio sound (`?volume=0–100`, default 40; the `demo=1` preview is silent unless `sound=1`);
+- owner request: the streamer can choose an OGG, MP3 or WAV file per kind in the app. Rust checks the content and keeps a copy, and the overlay server serves it to the alerts page only.
 
 Reviewer requested: muse. Merge only with the owner's decision.
 

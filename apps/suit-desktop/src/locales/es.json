@@ -894,6 +894,25 @@
         "bits": "@{{actor}} aporta {{amount}} Bits de energía cuántica.",
         "raid": "@{{actor}} entra en raid con {{amount}} pilotos."
       }
+    },
+    "sounds": {
+      "heading": "Sonidos de las alertas",
+      "hint": "Elige un archivo OGG, MP3 o WAV para cada tipo de alerta (máximo {{max}} MB). Sin archivo suena el sonido de serie. La app guarda una copia, así que puedes mover o borrar el original. Usa sonidos cortos.",
+      "builtin": "Sonido de serie",
+      "builtinBadge": "De serie",
+      "custom": "Archivo propio · {{format}} · {{size}}",
+      "customBadge": "Propio",
+      "choose": "Elegir archivo de sonido para {{kind}}",
+      "chooseShort": "Elegir archivo",
+      "reset": "Volver al sonido de serie para {{kind}}",
+      "test": "Probar la alerta {{kind}} en OBS",
+      "saved": "Sonido guardado para {{kind}}. OBS ya lo usa.",
+      "errors": {
+        "tooLarge": "El archivo pesa más de {{max}} MB. Elige uno más corto.",
+        "unsupported": "Ese archivo no es un sonido OGG, MP3 o WAV.",
+        "failed": "No se pudo guardar el sonido. Inténtalo otra vez.",
+        "loadFailed": "No se pudieron leer los sonidos guardados."
+      }
     }
   },
   "error": {
