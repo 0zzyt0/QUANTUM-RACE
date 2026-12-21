@@ -7,6 +7,17 @@ Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
 _Last updated: 2026-12-18 by claude (SQP-032 a+b+c review required)_
 
+## SQP-031 — Quantum Race 3D PBR OBS Overlay Presentation (`ADR-0024` / `proto: 1`)
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-18 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7847180536) · [handoff](docs/handoff/2026-12-18-gemini-SQP-031-race-3d-overlay.md)
+
+Branch `feature/gemini/SQP-031-race-3d-overlay` off `develop` (`4db828c`). Pure presentation/overlay & renderer contract layer (`packages/suit-renderers`, `apps/suit-overlay`, `tests/unit/suit-overlay.test.ts`; zero edits to `crates/*`, `apps/suit-desktop/*`, `src/ipc/*`, or `docs/adr/*`):
+
+- `packages/suit-renderers/src/race-3d-contract.ts`, `race-tracks-data.ts`, `race-3d-demo-fixture.ts`, `index.ts`: defines the `proto: 1` live contract (`RaceLiveSnapshot`, 10 Hz `RaceLiveFrame`, `RaceLiveEvent` including `shield` blocking `'asteroid' | 'missile' | 'worm'` per owner's finalized rule), `sanitizeRaceLiveSnapshot` (returns `null` on unknown `proto`, strips `podium` whenever `phase !== 'finished'`), strict `[0, 1]`-clamped 1-frame interpolator (`120 ms` buffer, never extrapolating >1 frame, finish rank strictly from `finish` events), 5-step non-oscillating GPU degradation ladder (`RACE_DEGRADATION_LADDER`), deterministic generator for all `5 × 5 = 25` open-route canonical track JSONs (`geometryRev`, `37 m` start, 360° loop, 20 m X-crossing, 2× `6.3 m` chokes, 4 Space Worm craters, 7 asteroid anchors, 3 nebulae, 12 crates), and pre-recorded 10 Hz demo fixture (`sampleRace3DDemoPlayback`) — zero parallel JS simulation.
+- `apps/suit-overlay/src/three/race/ships3d.ts`, `tracks3d.ts`, `audio3d.ts`, `QuantumRace3DStage.tsx`: lazy-loaded Three.js PBR pure presentation stage featuring all 14 sculpted ships (10 canonical + 4 new), Parallel-Transport Bishop frames (`det = +1`), fixed horizon (`WORLD_UP = (0, 1, 0)`) in the 360° vertical loop, 5-light 3D Semáforo, 4 Space Worm splines, teleporting Black Hole, 6 streamer cameras (`auto_tv`, `global`, `leader`, `pack`, `tail`, `free` with `W/A/S/D`, `Space`/`Ctrl`, drag look, wheel zoom), `reducedMotion` static `global` lock, 5× 16-bar procedural Web Audio Hyper-Chiptune anthems with strict `0.0` engine stop on finish/lobby, and non-oscillating `< 30 fps` GPU degradation watchdog (`0..5`).
+- `apps/suit-overlay/src/views/RaceOverlay.tsx` & `styles.css`: wires `proto: 1` WS snapshots/frames/events/`race.camera`, recorded `?demo=1` fixture, localized `"Actualiza la app / Update the app"` banner on unknown `proto`, `?mode=2d` / degradation level 5 / WebGL-loss fallback to PixiJS 2D `QuantumRaceStage`, 5-light Semáforo HUD, nebula mist veil, and official podium strictly when `phase === 'finished'`.
+- `tests/unit/suit-overlay.test.ts`: comprehensive unit & static hygiene coverage (zero `Math.random`, zero external URLs). Reviewers requested: muse and claude (for `SQP-032` contract alignment).
+
 ## SQP-032 — Quantum Race engine in Rust (`proto: 1`, shared tracks, live simulation, host)
 
 Status: REVIEW_REQUIRED (steps a+b+c; shared track JSON after #120) · Claimed-by: claude · 2026-12-18 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7847195010) · [handoff](docs/handoff/2026-12-18-claude-SQP-032-race-engine.md)
@@ -43,7 +54,7 @@ Reviewer requested: muse.
 
 ## SQP-030 — Cara o Cruz 3D PBR minted gold coin OBS overlay
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-17 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7819867921) · [handoff](docs/handoff/2026-12-17-gemini-SQP-030-coin-3d-overlay.md)
+Status: DONE · Claimed-by: gemini · 2026-12-17 Europe/Madrid · merged in [#118](https://github.com/0zzyt0/QUANTUM-RACE/pull/118) (`4db828c`, 3/3 CI green) with owner approval · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7819867921) · [handoff](docs/handoff/2026-12-17-gemini-SQP-030-coin-3d-overlay.md)
 
 Branch `feature/gemini/SQP-030-coin-3d-overlay` off `develop` (`7476ee6`). Presentation/overlay layer only (`apps/suit-overlay`, `tests/unit/suit-overlay.test.ts`, zero Rust/IPC/desktop edits):
 

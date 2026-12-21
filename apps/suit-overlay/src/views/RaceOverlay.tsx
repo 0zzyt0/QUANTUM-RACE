@@ -1,19 +1,47 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  RACE_CAMERA_MODES,
+  RACE_TRACK_IDS,
   SuitShipPixelArt,
   createRaceDemoSnapshot,
+  describeRaceEvent,
+  getRaceDegradationProfile,
   getSuitShip,
+  interpolateRaceFrames,
+  isRaceLiveSnapshotCandidate,
+  isSupportedRaceProto,
+  normalizeRaceCameraMode,
+  pushRaceEventFeedItem,
+  takeNewRaceEvents,
   rankRacePilots,
   resolveRaceTrackTheme,
+  sampleRace3DDemoPlayback,
+  sanitizeRaceLiveSnapshot,
   sanitizeRacePayload,
+  sortInterpolatedStandings,
+  suitShipFromName,
+  tickRaceEventFeed,
+  type RaceCameraMode,
+  type RaceEventFeedItem,
+  type RaceLiveEvent,
+  type RaceLiveFrame,
+  type RaceLiveSnapshot,
   type RaceOverlayPayload,
   type RacePhase,
+  type RaceTrackId,
+  type SanitizedRaceLiveSnapshot,
   type SanitizedRacePayload,
 } from '@quantum-race/suit-renderers';
 import { useSuitOverlay } from '../connection';
 import type { SuitOverlayParams } from '../params';
 import { QuantumRaceStage } from '../pixi/QuantumRaceStage';
+import { CueDeduplicator } from '../protocol';
 import { formatRacePodiumPrize, formatRaceTrackBadge } from './viewHelpers';
+
+// Lazy-load Three.js PBR 3D Race stage so non-Race OBS views stay ultra-lightweight.
+const QuantumRace3DStage = lazy(() =>
+  import('../three/race/QuantumRace3DStage').then((m) => ({ default: m.QuantumRace3DStage })),
+);
 
 const PHASE_LABELS: Record<'es' | 'en', Record<RacePhase, string>> = {
   es: {
@@ -23,6 +51,7 @@ const PHASE_LABELS: Record<'es' | 'en', Record<RacePhase, string>> = {
     running: 'CARRERA EN VIVO · !turbo',
     safety_delay: 'VENTANA DE SEGURIDAD',
     finished: 'PODIO OFICIAL',
+    cancelled: 'CARRERA CANCELADA',
   },
   en: {
     idle: 'STANDBY',
@@ -31,15 +60,47 @@ const PHASE_LABELS: Record<'es' | 'en', Record<RacePhase, string>> = {
     running: 'LIVE RACE · !turbo',
     safety_delay: 'SAFETY DELAY',
     finished: 'OFFICIAL PODIUM',
+    cancelled: 'RACE CANCELLED',
+  },
+};
+
+const CAMERA_LABELS: Record<'es' | 'en', Record<RaceCameraMode, string>> = {
+  es: {
+    auto_tv: 'AUTO TV',
+    global: 'GLOBAL',
+    leader: 'LÍDER',
+    pack: 'PELOTÓN',
+    tail: 'COLA',
+    free: 'LIBRE',
+  },
+  en: {
+    auto_tv: 'AUTO TV',
+    global: 'GLOBAL',
+    leader: 'LEADER',
+    pack: 'PACK',
+    tail: 'TAIL',
+    free: 'FREE',
   },
 };
 
 export interface RaceOverlayProps {
   params: SuitOverlayParams;
   reducedMotion: boolean;
-  /** Optional static snapshot injection for deterministic SSR & unit tests. */
-  testSnapshot?: RaceOverlayPayload;
+  /** Optional static snapshot injection for deterministic SSR & unit tests (v1 `proto: 1` or legacy 2.5D). */
+  testSnapshot?: RaceLiveSnapshot | RaceOverlayPayload | { proto: number };
 }
+
+/** Keep at most this many events in memory; the stage reads them by absolute serial. */
+const RACE_EVENT_BUFFER = 121;
+const RACE_EVENT_FEED_TICK_MS = 200;
+
+interface RaceEventLog {
+  events: RaceLiveEvent[];
+  /** Events accepted for this race so far, including those dropped from `events`. */
+  total: number;
+}
+
+const EMPTY_EVENT_LOG: RaceEventLog = { events: [], total: 0 };
 
 const EMPTY_RACE: SanitizedRacePayload = {
   phase: 'idle',
@@ -51,54 +112,643 @@ const EMPTY_RACE: SanitizedRacePayload = {
   podium: [],
 };
 
+function isRaceLiveFrame(raw: unknown): raw is RaceLiveFrame {
+  if (!raw || typeof raw !== 'object') return false;
+  const obj = raw as Record<string, unknown>;
+  return typeof obj.tick === 'number' && typeof obj.simMs === 'number' && Array.isArray(obj.p);
+}
+
+function isRaceLiveEvent(raw: unknown): raw is RaceLiveEvent {
+  if (!raw || typeof raw !== 'object') return false;
+  const obj = raw as Record<string, unknown>;
+  return typeof obj.kind === 'string' && typeof obj.tick === 'number';
+}
+
+function adaptLiveSnapshotToLegacy2D(
+  live: SanitizedRaceLiveSnapshot,
+  standings: ReturnType<typeof sortInterpolatedStandings>,
+): SanitizedRacePayload {
+  return {
+    phase: live.phase,
+    trackId: live.track.system,
+    trackSize: live.track.size,
+    trackLength: Math.round(live.track.lengthMm / 1000),
+    elapsedMs: live.simMs,
+    countdownSec:
+      live.phase === 'countdown' && live.countdownEndsAt !== null
+        ? Math.max(0, Math.ceil((live.countdownEndsAt - Date.now()) / 1000))
+        : null,
+    prizeKind: live.prizeKind,
+    prizeLabel: live.prizeLabel,
+    cosmeticSeed: live.cosmeticSeed,
+    pilots: standings.map((p, idx) => ({
+      id: p.pilotId,
+      displayName: p.displayName,
+      shipId: suitShipFromName(p.shipId) ?? 'falcon',
+      lane: idx,
+      progress: p.progress,
+      speed: p.speedMS,
+      turboActive: p.turboActive,
+      turbosLeft: 3,
+      finishedRank: p.finishRank,
+    })),
+    podium: live.phase === 'finished' ? live.podium : [],
+  };
+}
+
 /**
- * OBS browser-source overlay for Quantum Race 2.5D.
- * Renders the PixiJS v8 WebGL track stage + F1 live leaderboard + authoritative podium.
- * Never computes race outcomes or reveals podium entries before `phase === 'finished'`.
+ * OBS browser-source overlay for Quantum Race (`ADR-0024` / `proto: 1`).
+ *
+ * - Default (`mode !== '2d'`): Pure-presentation Three.js PBR 3D open-route highway with
+ *   14 sculpted ships, 5-light Semáforo, 360° vertical loop (fixed horizon), Space Worms,
+ *   5×16-bar Hyper-Chiptune anthems, and 5-step non-oscillating GPU degradation ladder.
+ * - Fallback (`?mode=2d`, degradation level 5, WebGL loss, or legacy snapshot): PixiJS 2D stage.
+ * - Unknown `proto`: renders a localized "Actualiza la app / Update the app" notice and never paints.
+ * - Zero parallel JS physics: all positions, collisions, worm latches & podium come from Rust (`proto: 1`)
+ *   or pre-recorded 10 Hz demo fixtures (`?demo=1`).
  */
 export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlayProps) {
   const [demoElapsedMs, setDemoElapsedMs] = useState(0);
+  const [demoSystem, setDemoSystem] = useState<RaceTrackId>('stanton');
+  const [demoVariant, setDemoVariant] = useState(0);
+  const [cameraMode, setCameraMode] = useState<RaceCameraMode>('auto_tv');
+  const [degradationLevel, setDegradationLevel] = useState<number>(0);
+  const [audioMuted, setAudioMuted] = useState(false);
+  const [musicMuted, setMusicMuted] = useState(false);
+  const [audioUnlockNonce, setAudioUnlockNonce] = useState(0);
+  const [nebulaVeil, setNebulaVeil] = useState<{ active: boolean; color: string }>({
+    active: false,
+    color: '#38bdf8',
+  });
 
+  // Live WS frame & event accumulators for `proto: 1`
+  const [wsPrevFrame, setWsPrevFrame] = useState<RaceLiveFrame | null>(null);
+  const [wsNextFrame, setWsNextFrame] = useState<RaceLiveFrame | null>(null);
+  const [wsFrameAtMs, setWsFrameAtMs] = useState<number>(() =>
+    typeof performance !== 'undefined' ? performance.now() : 0,
+  );
+  const [wsEventLog, setWsEventLog] = useState<RaceEventLog>(EMPTY_EVENT_LOG);
+  const [eventFeed, setEventFeed] = useState<readonly RaceEventFeedItem[]>([]);
+  const feedProcessedTotalRef = useRef(0);
+  const [wsFinishRanks, setWsFinishRanks] = useState<Map<number, number>>(() => new Map());
+  const eventDedupRef = useRef(new CueDeduplicator(512));
+  const lastProcessedSeqRef = useRef<number>(0);
+  const lastRaceIdRef = useRef<string>('');
+
+  const want3D = params.mode !== '2d';
+  const degradation = useMemo(
+    () => getRaceDegradationProfile(degradationLevel),
+    [degradationLevel],
+  );
+
+  // Offline demo clock (10 Hz to match authoritative Rust 10 Hz cadence)
   useEffect(() => {
-    if (!params.demo || testSnapshot) return;
+    if (!params.demo || testSnapshot !== undefined) return;
     const startedAt = Date.now();
     const id = window.setInterval(() => {
       setDemoElapsedMs(Date.now() - startedAt);
     }, 100);
     return () => window.clearInterval(id);
-  }, [params.demo, testSnapshot]);
+  }, [params.demo, testSnapshot, demoSystem, demoVariant]);
 
-  const demoPayload = useMemo(
-    () => (params.demo ? createRaceDemoSnapshot(demoElapsedMs) : undefined),
-    [params.demo, demoElapsedMs],
+  const demo3D = useMemo(
+    () =>
+      params.demo && want3D && testSnapshot === undefined
+        ? sampleRace3DDemoPlayback(demoElapsedMs, demoSystem, demoVariant, cameraMode)
+        : null,
+    [params.demo, want3D, testSnapshot, demoElapsedMs, demoSystem, demoVariant, cameraMode],
   );
 
-  const { snapshot } = useSuitOverlay<RaceOverlayPayload>('race', params.token, {
-    demoFallback: demoPayload,
-    enabled: !params.demo && !testSnapshot,
-  });
+  const demoLegacy2D = useMemo(
+    () =>
+      params.demo && !want3D && testSnapshot === undefined
+        ? createRaceDemoSnapshot(demoElapsedMs)
+        : undefined,
+    [params.demo, want3D, testSnapshot, demoElapsedMs],
+  );
 
-  const active = useMemo(() => {
-    if (testSnapshot) return sanitizeRacePayload(testSnapshot);
-    if (params.demo && demoPayload) return demoPayload;
-    if (snapshot) return sanitizeRacePayload(snapshot);
-    return EMPTY_RACE;
-  }, [testSnapshot, params.demo, demoPayload, snapshot]);
+  const { snapshot: wsSnapshot, events: wsEnvelopes } = useSuitOverlay<unknown>(
+    'race',
+    params.token,
+    {
+      enabled: !params.demo && testSnapshot === undefined,
+    },
+  );
 
-  const ranked = useMemo(() => rankRacePilots(active.pilots), [active.pilots]);
-  const leaderProgressPct = Math.round((ranked[0]?.progress ?? 0) * 100);
-  const topFive = ranked.slice(0, 5);
+  const rawIncoming =
+    testSnapshot !== undefined ? testSnapshot : params.demo ? demo3D?.snapshot : wsSnapshot;
+  const unsupportedProto =
+    isRaceLiveSnapshotCandidate(rawIncoming) && !isSupportedRaceProto(rawIncoming);
+
+  const liveSnapshot = useMemo(
+    () => (isSupportedRaceProto(rawIncoming) ? sanitizeRaceLiveSnapshot(rawIncoming) : null),
+    [rawIncoming],
+  );
+
+  // Reset per-race accumulators when a new `raceId` starts on WS
+  useEffect(() => {
+    if (!liveSnapshot || params.demo) return;
+    if (liveSnapshot.raceId !== lastRaceIdRef.current) {
+      lastRaceIdRef.current = liveSnapshot.raceId;
+      eventDedupRef.current.clear();
+      setWsEventLog(EMPTY_EVENT_LOG);
+      const initFinish = new Map<number, number>();
+      if (liveSnapshot.phase === 'finished') {
+        for (const p of liveSnapshot.podium) {
+          const gridMatch = liveSnapshot.grid.find((g) => g.pilotId === p.pilotId);
+          if (gridMatch) initFinish.set(gridMatch.slot, p.rank);
+        }
+      }
+      setWsFinishRanks(initFinish);
+      setWsPrevFrame(liveSnapshot.lastFrame);
+      setWsNextFrame(liveSnapshot.lastFrame);
+      setWsFrameAtMs(performance.now());
+      setCameraMode(liveSnapshot.cameraMode);
+    } else if (liveSnapshot.lastFrame && !wsNextFrame) {
+      setWsPrevFrame(liveSnapshot.lastFrame);
+      setWsNextFrame(liveSnapshot.lastFrame);
+      setWsFrameAtMs(performance.now());
+    }
+  }, [liveSnapshot, params.demo, wsNextFrame]);
+
+  // Process incoming WS envelopes (`race.frame`, `race.event`, `race.camera`)
+  useEffect(() => {
+    if (params.demo || testSnapshot !== undefined || wsEnvelopes.length === 0) return;
+    for (const env of wsEnvelopes) {
+      if (env.seq <= lastProcessedSeqRef.current) continue;
+      lastProcessedSeqRef.current = env.seq;
+
+      if (env.topic === 'race.camera' && env.payload && typeof env.payload === 'object') {
+        const mode = (env.payload as { mode?: unknown }).mode;
+        setCameraMode(normalizeRaceCameraMode(mode));
+      } else if (env.topic === 'race.frame' && isRaceLiveFrame(env.payload)) {
+        const frame = env.payload;
+        setWsNextFrame((prevNext) => {
+          setWsPrevFrame(prevNext ?? frame);
+          return frame;
+        });
+        setWsFrameAtMs(performance.now());
+      } else if (env.topic === 'race.event' && isRaceLiveEvent(env.payload)) {
+        const ev = env.payload;
+        // A re-emission carries a new `seq` but the same cue, on the envelope or the payload.
+        const cueKey = env.cue ?? ev.cue ?? `${ev.kind}:${ev.tick}:${env.seq}`;
+        if (!eventDedupRef.current.accept(cueKey)) continue;
+        setWsEventLog((prev) => ({
+          events: [...prev.events.slice(-(RACE_EVENT_BUFFER - 1)), ev],
+          total: prev.total + 1,
+        }));
+        if (ev.kind === 'finish') {
+          setWsFinishRanks((prev) => {
+            const next = new Map(prev);
+            if (!next.has(ev.slot)) next.set(ev.slot, ev.rank);
+            return next;
+          });
+        }
+      }
+    }
+  }, [wsEnvelopes, params.demo, testSnapshot]);
+
+  const handleDegrade = useCallback(() => {
+    setDegradationLevel((lvl) => Math.min(5, lvl + 1));
+  }, []);
+
+  const handleFallback2D = useCallback(() => {
+    setDegradationLevel(5);
+  }, []);
+
+  const handleNebulaVeilChange = useCallback((inNebula: boolean, mistColor: string) => {
+    setNebulaVeil((prev) =>
+      prev.active === inNebula && prev.color === mistColor
+        ? prev
+        : { active: inNebula, color: mistColor },
+    );
+  }, []);
+
   const lang = params.lang;
-  const trackTheme = resolveRaceTrackTheme(active.trackId);
+
+  // All hooks MUST run unconditionally before any conditional return (React Rules of Hooks).
+  const activePrevFrame =
+    params.demo && demo3D ? demo3D.prevFrame : (wsPrevFrame ?? liveSnapshot?.lastFrame ?? null);
+  const activeNextFrame =
+    params.demo && demo3D ? demo3D.nextFrame : (wsNextFrame ?? liveSnapshot?.lastFrame ?? null);
+  const activeEvents = params.demo && demo3D ? demo3D.events : wsEventLog.events;
+  const activeEventsTotal = params.demo && demo3D ? demo3D.events.length : wsEventLog.total;
+  const feedGrid = liveSnapshot?.grid;
+
+  // On-screen event texts: ≥ 4 s each, at most 4 stacked in arrival order (owner rule, #81).
+  useEffect(() => {
+    const { fresh, processed, reset } = takeNewRaceEvents(
+      activeEvents,
+      activeEventsTotal,
+      feedProcessedTotalRef.current,
+    );
+    feedProcessedTotalRef.current = processed;
+    // New race or demo loop: clear the texts of the previous one.
+    if (reset) setEventFeed([]);
+    if (fresh.length === 0) return;
+    const now = typeof performance !== 'undefined' ? performance.now() : 0;
+    const firstSerial = processed - fresh.length;
+    const added: { id: string; text: string; tone: RaceEventFeedItem['tone'] }[] = [];
+    fresh.forEach((ev, i) => {
+      const described = describeRaceEvent(ev, feedGrid ?? [], params.lang);
+      if (described) added.push({ id: ev.cue ?? `${firstSerial + i}:${ev.kind}`, ...described });
+    });
+    if (added.length === 0) return;
+    setEventFeed((prev) =>
+      added.reduce<readonly RaceEventFeedItem[]>(
+        (feed, item) => pushRaceEventFeedItem(feed, item, now),
+        prev,
+      ),
+    );
+  }, [activeEvents, activeEventsTotal, feedGrid, params.lang]);
+
+  useEffect(() => {
+    if (eventFeed.length === 0) return;
+    const id = window.setInterval(() => {
+      setEventFeed((prev) => tickRaceEventFeed(prev, performance.now()));
+    }, RACE_EVENT_FEED_TICK_MS);
+    return () => window.clearInterval(id);
+  }, [eventFeed.length]);
+
+  const activeFinishRanks = useMemo(() => {
+    if (params.demo && demo3D) {
+      const m = new Map<number, number>();
+      for (const ev of demo3D.events) {
+        if (ev.kind === 'finish' && !m.has(ev.slot)) m.set(ev.slot, ev.rank);
+      }
+      return m;
+    }
+    return wsFinishRanks;
+  }, [params.demo, demo3D, wsFinishRanks]);
+
+  const hudPilots = useMemo(() => {
+    if (!liveSnapshot) return [];
+    const latestSimMs = activeNextFrame?.simMs ?? liveSnapshot.simMs;
+    return sortInterpolatedStandings(
+      interpolateRaceFrames(
+        liveSnapshot.grid,
+        liveSnapshot.track.lengthMm,
+        activePrevFrame,
+        activeNextFrame,
+        latestSimMs,
+        activeFinishRanks,
+      ),
+    );
+  }, [liveSnapshot, activePrevFrame, activeNextFrame, activeFinishRanks]);
+
+  const activeLegacy = useMemo(() => {
+    if (testSnapshot && !isRaceLiveSnapshotCandidate(testSnapshot)) {
+      return sanitizeRacePayload(testSnapshot);
+    }
+    if (params.demo && demoLegacy2D) return demoLegacy2D;
+    if (wsSnapshot && !isRaceLiveSnapshotCandidate(wsSnapshot)) {
+      return sanitizeRacePayload(wsSnapshot as RaceOverlayPayload);
+    }
+    return EMPTY_RACE;
+  }, [testSnapshot, params.demo, demoLegacy2D, wsSnapshot]);
+
+  const rankedLegacy = useMemo(() => rankRacePilots(activeLegacy.pilots), [activeLegacy.pilots]);
+
+  // Unknown `proto` version -> render clean update banner and NEVER paint corrupt WebGL/2D state (ADR-0024 §4)
+  if (unsupportedProto) {
+    return (
+      <section
+        className="ov-stage ov-race ov-race-proto-err"
+        data-race-proto="unsupported"
+        aria-label="Quantum Race"
+      >
+        <div className="ov-race-proto-card" role="alert">
+          <span className="ov-title">QUANTUM RACE</span>
+          <p className="ov-race-proto-msg">
+            {lang === 'en'
+              ? 'Update the app — unsupported live race protocol version.'
+              : 'Actualiza la app — versión de protocolo de carrera no compatible.'}
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  // `proto: 1` Live / Recorded-Demo 3D Path
+  if (liveSnapshot) {
+    const use2DFallback = !want3D || degradation.fallback2d;
+    const trackTheme = resolveRaceTrackTheme(liveSnapshot.track.system);
+    const leaderProgressPct = Math.round((hudPilots[0]?.progress ?? 0) * 100);
+    const visibleBoard = hudPilots.slice(0, Math.min(8, degradation.labelLimit));
+    const cdRemainingSec =
+      liveSnapshot.phase === 'countdown' && liveSnapshot.countdownEndsAt !== null
+        ? Math.max(0, Math.ceil((liveSnapshot.countdownEndsAt - Date.now()) / 1000))
+        : 0;
+    const legacyAdapted = use2DFallback
+      ? adaptLiveSnapshotToLegacy2D(liveSnapshot, hudPilots)
+      : null;
+
+    return (
+      <section
+        className={`ov-stage ov-race ov-race-3d${params.layout === 'portrait' ? ' is-portrait' : ''}`}
+        data-track={trackTheme.id}
+        data-race-mode={use2DFallback ? '2d' : '3d'}
+        data-race-proto="1"
+        data-degradation={degradation.level}
+        aria-label="Quantum Race 3D"
+      >
+        {use2DFallback && legacyAdapted ? (
+          <QuantumRaceStage
+            payload={legacyAdapted}
+            transparent={params.transparent}
+            quality={params.quality}
+            targetFps={params.fps}
+            scale={params.scale}
+            reducedMotion={reducedMotion}
+          />
+        ) : (
+          <Suspense fallback={null}>
+            <QuantumRace3DStage
+              snapshot={liveSnapshot}
+              prevFrame={activePrevFrame}
+              nextFrame={activeNextFrame}
+              frameReceivedAtMs={
+                params.demo
+                  ? typeof performance !== 'undefined'
+                    ? performance.now()
+                    : 0
+                  : wsFrameAtMs
+              }
+              events={activeEvents}
+              eventsTotal={activeEventsTotal}
+              finishRankBySlot={activeFinishRanks}
+              cameraMode={cameraMode}
+              transparent={params.transparent}
+              targetFps={params.fps}
+              reducedMotion={reducedMotion}
+              degradation={degradation}
+              audioMuted={audioMuted}
+              musicMuted={musicMuted}
+              audioUnlockNonce={audioUnlockNonce}
+              onNebulaVeilChange={handleNebulaVeilChange}
+              onDegrade={handleDegrade}
+              onFallback2D={handleFallback2D}
+            />
+          </Suspense>
+        )}
+
+        {nebulaVeil.active && !use2DFallback && (
+          <div
+            className="ov-race3d-nebula-veil"
+            style={{ ['--ov-nebula-color' as string]: nebulaVeil.color }}
+            aria-hidden
+          />
+        )}
+
+        <div className="ov-stage-hud ov-race-hud">
+          <header className="ov-stage-bar">
+            <div className="ov-race-brand">
+              <span className="ov-title">QUANTUM RACE {use2DFallback ? '2D' : '3D'}</span>
+              <span
+                className="ov-meta-chip ov-num"
+                style={{ borderColor: trackTheme.accentCss, color: trackTheme.accentCss }}
+              >
+                {trackTheme.sectorCode} · {trackTheme.name[lang]} · V
+                {liveSnapshot.track.variant + 1}
+              </span>
+              {params.demo && <span className="ov-chip-demo">DEMO</span>}
+              {degradation.level > 0 && (
+                <span className="ov-meta-chip ov-num">LOD-{degradation.level}</span>
+              )}
+            </div>
+            <span className="ov-stage-phase ov-num">{PHASE_LABELS[lang][liveSnapshot.phase]}</span>
+            <div className="ov-race-meta ov-num">
+              <span className="ov-stage-count">
+                {liveSnapshot.grid.length} {lang === 'en' ? 'PILOTS' : 'PILOTOS'}
+              </span>
+              {liveSnapshot.prizeLabel && (
+                <strong className="ov-race-prize">{liveSnapshot.prizeLabel}</strong>
+              )}
+            </div>
+          </header>
+
+          <div className="ov-race-middle">
+            {visibleBoard.length > 0 && liveSnapshot.phase !== 'finished' && (
+              <aside
+                className="ov-race-board"
+                aria-label={lang === 'en' ? 'Live standings' : 'Clasificación en vivo'}
+              >
+                <p className="ov-title ov-race-board-title">
+                  {lang === 'en' ? 'LIVE ORDER' : 'ORDEN EN VIVO'}
+                </p>
+                <ol className="ov-race-board-list">
+                  {visibleBoard.map((pilot, idx) => {
+                    const ship = getSuitShip(suitShipFromName(pilot.shipId) ?? 'falcon');
+                    return (
+                      <li
+                        key={pilot.pilotId}
+                        className={`ov-race-row${pilot.turboActive ? ' is-turbo' : ''}${pilot.wormLatched ? ' is-worm' : ''}`}
+                      >
+                        <span className="ov-num ov-race-pos">P{pilot.finishRank ?? idx + 1}</span>
+                        <span
+                          className="ov-race-swatch"
+                          style={{ backgroundColor: ship.palette.accent }}
+                          aria-hidden
+                        />
+                        <span className="ov-race-name">{pilot.displayName}</span>
+                        <span className="ov-race3d-badges" aria-hidden>
+                          {pilot.shielded && <span className="ov-race3d-badge is-shield">SHD</span>}
+                          {pilot.wormLatched && (
+                            <span className="ov-race3d-badge is-worm">WORM</span>
+                          )}
+                          {pilot.inNebula && <span className="ov-race3d-badge is-nebula">NEB</span>}
+                        </span>
+                        <span className="ov-num ov-race-pct">
+                          {Math.round(pilot.progress * 100)}%
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </aside>
+            )}
+
+            {eventFeed.length > 0 && (
+              <ol
+                className="ov-race-feed"
+                aria-live="polite"
+                aria-label={lang === 'en' ? 'Race events' : 'Eventos de carrera'}
+              >
+                {eventFeed.map((item) => (
+                  <li
+                    key={item.id}
+                    className={`ov-race-feed-item is-${item.tone}${item.leavingAtMs !== null ? ' is-leaving' : ''}`}
+                  >
+                    {item.text}
+                  </li>
+                ))}
+              </ol>
+            )}
+
+            {liveSnapshot.phase === 'cancelled' && (
+              <div className="ov-race-cancelled" role="status" aria-live="assertive">
+                <p className="ov-title">
+                  {lang === 'en'
+                    ? 'Race cancelled · entries refunded'
+                    : 'Carrera cancelada · entradas devueltas'}
+                </p>
+              </div>
+            )}
+
+            {liveSnapshot.phase === 'countdown' && cdRemainingSec > 0 && (
+              <div
+                className="ov-race-countdown ov-race3d-semaforo"
+                role="status"
+                aria-live="assertive"
+              >
+                <span className="ov-title ov-race-countdown-label">
+                  {lang === 'en' ? 'LAUNCH SEQUENCE' : 'SECUENCIA DE DESPEGUE'}
+                </span>
+                <div className="ov-semaforo-lights" aria-hidden>
+                  {[0, 1, 2, 3, 4].map((idx) => (
+                    <span
+                      key={idx}
+                      className={`ov-semaforo-lamp${cdRemainingSec <= 5 && idx < 6 - cdRemainingSec ? ' is-red' : ''}`}
+                    />
+                  ))}
+                </div>
+                <span className="ov-num ov-race-countdown-num">{cdRemainingSec}</span>
+              </div>
+            )}
+
+            {liveSnapshot.phase === 'finished' && liveSnapshot.podium.length > 0 && (
+              <div className="ov-race-podium" role="status" aria-live="polite">
+                <p className="ov-title ov-race-podium-title">
+                  {lang === 'en' ? 'QUANTUM RACE PODIUM' : 'PODIO QUANTUM RACE'}
+                </p>
+                <div className="ov-race-podium-grid">
+                  {liveSnapshot.podium.map((entry) => {
+                    const ship = getSuitShip(entry.shipId);
+                    const prizeText = formatRacePodiumPrize(entry, liveSnapshot.prizeKind, lang);
+                    return (
+                      <div key={entry.pilotId} className={`ov-podium-slot is-rank-${entry.rank}`}>
+                        <span className="ov-num ov-podium-rank">#{entry.rank}</span>
+                        <div className="ov-podium-ship">
+                          <SuitShipPixelArt
+                            shipId={entry.shipId}
+                            pixelScale={4}
+                            turbo={entry.rank === 1}
+                          />
+                        </div>
+                        <p className="ov-podium-pilot">{entry.displayName}</p>
+                        <p className="ov-subtle">{ship.name[lang]}</p>
+                        {prizeText && (
+                          <strong className="ov-num ov-podium-prize">{prizeText}</strong>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <footer className="ov-stage-foot ov-race-foot">
+            <div className="ov-race-progress-wrap">
+              <span className="ov-num ov-subtle">
+                {lang === 'en' ? 'TRACK PROGRESS' : 'PROGRESO DE PISTA'}
+              </span>
+              <div className="ov-race-progress-bar" aria-hidden>
+                <span
+                  className="ov-race-progress-fill"
+                  style={{ width: `${leaderProgressPct}%` }}
+                />
+              </div>
+              <span className="ov-num">{leaderProgressPct}%</span>
+            </div>
+
+            {!params.transparent && (
+              <div className="ov-race3d-controls">
+                <div className="ov-race3d-cam-group" role="group" aria-label="Camera mode">
+                  {RACE_CAMERA_MODES.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      className={`ov-race3d-btn${cameraMode === m ? ' is-active' : ''}`}
+                      onClick={() => {
+                        setCameraMode(m);
+                        setAudioUnlockNonce((n) => n + 1);
+                      }}
+                    >
+                      {CAMERA_LABELS[lang][m]}
+                    </button>
+                  ))}
+                </div>
+
+                {params.demo && (
+                  <div className="ov-race3d-cam-group" role="group" aria-label="Demo track">
+                    <button
+                      type="button"
+                      className="ov-race3d-btn"
+                      onClick={() => {
+                        const idx =
+                          (RACE_TRACK_IDS.indexOf(demoSystem) + 1) % RACE_TRACK_IDS.length;
+                        setDemoSystem(RACE_TRACK_IDS[idx] ?? 'stanton');
+                        setDemoElapsedMs(0);
+                      }}
+                    >
+                      {demoSystem.toUpperCase()}
+                    </button>
+                    <button
+                      type="button"
+                      className="ov-race3d-btn"
+                      onClick={() => {
+                        setDemoVariant((v) => (v + 1) % 5);
+                        setDemoElapsedMs(0);
+                      }}
+                    >
+                      V{demoVariant + 1}
+                    </button>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  className={`ov-race3d-btn${!audioMuted ? ' is-active' : ''}`}
+                  onClick={() => {
+                    setAudioUnlockNonce((n) => n + 1);
+                    setAudioMuted((m) => !m);
+                  }}
+                >
+                  {audioMuted ? 'SFX OFF' : 'SFX ON'}
+                </button>
+                <button
+                  type="button"
+                  className={`ov-race3d-btn${!musicMuted ? ' is-active' : ''}`}
+                  onClick={() => {
+                    setAudioUnlockNonce((n) => n + 1);
+                    setMusicMuted((m) => !m);
+                  }}
+                >
+                  {musicMuted ? 'BGM OFF' : 'BGM ON'}
+                </button>
+              </div>
+            )}
+          </footer>
+        </div>
+      </section>
+    );
+  }
+
+  // Legacy 2.5D PixiJS path (`?mode=2d` or legacy non-`proto` test/WS snapshots)
+  const leaderProgressPct = Math.round((rankedLegacy[0]?.progress ?? 0) * 100);
+  const topFive = rankedLegacy.slice(0, 5);
+  const trackTheme = resolveRaceTrackTheme(activeLegacy.trackId);
 
   return (
     <section
       className={`ov-stage ov-race${params.layout === 'portrait' ? ' is-portrait' : ''}`}
       data-track={trackTheme.id}
+      data-race-mode="2d"
       aria-label="Quantum Race 2.5D"
     >
       <QuantumRaceStage
-        payload={active}
+        payload={activeLegacy}
         transparent={params.transparent}
         quality={params.quality}
         targetFps={params.fps}
@@ -114,21 +764,23 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
               className="ov-meta-chip ov-num"
               style={{ borderColor: trackTheme.accentCss, color: trackTheme.accentCss }}
             >
-              {formatRaceTrackBadge(active, lang)}
+              {formatRaceTrackBadge(activeLegacy, lang)}
             </span>
             {params.demo && <span className="ov-chip-demo">DEMO</span>}
           </div>
-          <span className="ov-stage-phase ov-num">{PHASE_LABELS[lang][active.phase]}</span>
+          <span className="ov-stage-phase ov-num">{PHASE_LABELS[lang][activeLegacy.phase]}</span>
           <div className="ov-race-meta ov-num">
             <span className="ov-stage-count">
-              {active.pilots.length} {lang === 'en' ? 'PILOTS' : 'PILOTOS'}
+              {activeLegacy.pilots.length} {lang === 'en' ? 'PILOTS' : 'PILOTOS'}
             </span>
-            {active.prizeLabel && <strong className="ov-race-prize">{active.prizeLabel}</strong>}
+            {activeLegacy.prizeLabel && (
+              <strong className="ov-race-prize">{activeLegacy.prizeLabel}</strong>
+            )}
           </div>
         </header>
 
         <div className="ov-race-middle">
-          {topFive.length > 0 && active.phase !== 'finished' && (
+          {topFive.length > 0 && activeLegacy.phase !== 'finished' && (
             <aside
               className="ov-race-board"
               aria-label={lang === 'en' ? 'Live standings' : 'Clasificación en vivo'}
@@ -169,24 +821,24 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
             </aside>
           )}
 
-          {active.phase === 'countdown' && active.countdownSec ? (
+          {activeLegacy.phase === 'countdown' && activeLegacy.countdownSec ? (
             <div className="ov-race-countdown" role="status" aria-live="assertive">
               <span className="ov-title ov-race-countdown-label">
                 {lang === 'en' ? 'IGNITION' : 'IGNICIÓN'}
               </span>
-              <span className="ov-num ov-race-countdown-num">{active.countdownSec}</span>
+              <span className="ov-num ov-race-countdown-num">{activeLegacy.countdownSec}</span>
             </div>
           ) : null}
 
-          {active.phase === 'finished' && active.podium.length > 0 && (
+          {activeLegacy.phase === 'finished' && activeLegacy.podium.length > 0 && (
             <div className="ov-race-podium" role="status" aria-live="polite">
               <p className="ov-title ov-race-podium-title">
                 {lang === 'en' ? 'QUANTUM RACE PODIUM' : 'PODIO QUANTUM RACE'}
               </p>
               <div className="ov-race-podium-grid">
-                {active.podium.map((entry) => {
+                {activeLegacy.podium.map((entry) => {
                   const ship = getSuitShip(entry.shipId);
-                  const prizeText = formatRacePodiumPrize(entry, active.prizeKind, lang);
+                  const prizeText = formatRacePodiumPrize(entry, activeLegacy.prizeKind, lang);
                   return (
                     <div key={entry.pilotId} className={`ov-podium-slot is-rank-${entry.rank}`}>
                       <span className="ov-num ov-podium-rank">#{entry.rank}</span>
@@ -218,7 +870,7 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
             </div>
             <span className="ov-num">{leaderProgressPct}%</span>
           </div>
-          {active.headline && <span className="ov-subtle">{active.headline}</span>}
+          {activeLegacy.headline && <span className="ov-subtle">{activeLegacy.headline}</span>}
         </footer>
       </div>
     </section>

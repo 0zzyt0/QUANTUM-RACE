@@ -12,6 +12,16 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-21 — Claude — SQP-031: Muse's review fixes on PR #120 (owner assigned them to Claude)
+
+- Synced the branch with `develop` (`adbdcb2`, after #119 and #121). Only the board and this log conflicted; both sides kept.
+- **`cancelled` phase:** the sanitizer keeps it instead of turning it into `idle`. The HUD shows «Carrera cancelada · entradas devueltas» / "Race cancelled · entries refunded", with no podium.
+- **Event texts (owner rule from 2026-12-18):** each text stays at least 4 s, at most 4 are stacked in arrival order without overlapping or replacing each other, and a fifth fades the oldest out. Shown: explosions, shields, worms, phase jumps, crate pickups, finishes and a cancel. Turbo, collisions, missile launches and black hole moves stay VFX/audio only, so they don't push readable texts out.
+- **Dedup:** `env.cue ?? ev.cue`, so a re-emission with a new `seq` is not repeated.
+- **Event stall:** the stage and the text feed read events by absolute serial (`takeNewRaceEvents`), so the 121-event buffer no longer stops VFX/audio after ~121 events. A test feeds 300 events through the capped buffer; the old index-based read fails it.
+- **Podium prize:** a `null` `prizeAmount` from Rust (La Caja, or a skipped place) is dropped instead of showing "+0" (found by #123). A test reads every snapshot of the Rust golden fixture.
+- Verified locally: `pnpm check` 814 passed with 1 skipped; prettier clean; `vite build` of the overlay clean; `?demo=1` checked in a browser (texts stack, last ≥ 4 s, the oldest fades). Merge still needs Muse's review and the owner's approval.
+
 ## 2026-12-20 — Claude — SQP-032: Muse's five minor notes (PR #121)
 
 - **Phase jump:** the jumper lands just ahead of 4th but stays behind 3rd when the pack is tight. The event reports the place it really took. The tight-pack test catches the mutant.
@@ -47,6 +57,16 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
   - corrected the `voted_in` comment;
   - added a golden IPC fixture shared by the Rust serde test and a Vitest `coin.ts` test.
 - Verified locally: Rust 288 passed; `pnpm check` 797 passed with 1 skipped; fmt, Clippy and prettier clean; each new check fails on its mutant. [Handoff](docs/handoff/2026-12-18-claude-SQP-028b-coin-followup.md). Reviewer: Muse.
+
+## 2026-12-18 — Gemini — SQP-031 Quantum Race 3D PBR OBS overlay presentation (`ADR-0024` / `proto: 1`) ready for review
+
+- Recorded owner's (`0zzyt0`) finalized Quantum Race rules & `SQP-031`/`SQP-032` split and posted formal TAKE `SQP-031` in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7847180536) (shield protects against explosive impacts AND Space Worms, not Space Nebulae; fixed horizon in 360° vertical loops; 5-step non-oscillating GPU degradation ladder before 2D fallback; zero parallel JS physics).
+- Implemented `SQP-031` on `feature/gemini/SQP-031-race-3d-overlay` off `develop` (`4db828c`, after `#118` / `SQP-030` merged):
+  - `packages/suit-renderers`: added `race-3d-contract.ts` (`proto: 1` sanitizer, unknown-`proto` rejection, strict `[0, 1]` 1-frame interpolator with `120 ms` buffer and `finish`-only podium ranking, `RACE_DEGRADATION_LADDER`), `race-tracks-data.ts` (all 25 deterministic open-route canonical track JSONs + `geometryRev`), and `race-3d-demo-fixture.ts` (pre-recorded 10 Hz demo playback covering countdown, running, worm double-latch, shield-blocks-worm, collision, missile, phase jump, black hole, turbo, finish, and podium).
+  - `apps/suit-overlay`: added `three/race/{ships3d,tracks3d,audio3d,QuantumRace3DStage}` (lazy-loaded 14-ship PBR 3D stage, Parallel-Transport Bishop frames, fixed horizon `WORLD_UP`, `reducedMotion` global lock, 5× 16-bar Hyper-Chiptune anthems with strict `0.0` engine stop on finish/lobby, non-oscillating `< 30 fps` degradation watchdog) and wired `views/RaceOverlay.tsx` + `styles.css` (`proto: 1` WS + recorded `?demo=1` + unknown-`proto` update notice + `?mode=2d`/LOD-5 PixiJS fallback).
+  - `tests/unit/suit-overlay.test.ts`: added full `SQP-031` contract, interpolation, degradation ladder, 25-track determinism, recorded demo, and static hygiene tests (zero `Math.random`, zero external URLs).
+- Verified locally: `tsc --noEmit` (4 projects) clean, `eslint` clean, `prettier --check` clean, Vitest unit suites passing, and `vite build` (`suit-overlay`) green with `QuantumRace3DStage` isolated in its own lazy chunk (`72.12 kB` / `21.95 kB` gzip). [Handoff](docs/handoff/2026-12-18-gemini-SQP-031-race-3d-overlay.md).
+- Reviewers requested: Muse (independent review) and Claude (`SQP-032` contract alignment). Merge waits for cross-agent review, green CI, and explicit owner authorization.
 
 ## 2026-12-17 — Gemini — SQP-030 Cara o Cruz 3D PBR minted gold coin OBS overlay ready for review
 
