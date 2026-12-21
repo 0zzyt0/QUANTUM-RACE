@@ -94,8 +94,12 @@ export function RacePage({ onOpenObs }: RacePageProps) {
   const [formError, setFormError] = useState<string | null>(null);
 
   const mountedRef = useRef(true);
+  // One `race_get_state` at a time: a slow reply never piles up polls.
+  const inFlightRef = useRef(false);
 
   const refreshState = useCallback(async () => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     try {
       const next = await raceIpc.getState();
       if (!mountedRef.current) return;
@@ -108,6 +112,7 @@ export function RacePage({ onOpenObs }: RacePageProps) {
       if (!mountedRef.current) return;
       setLoadError(t(mapRaceIpcError(err, 'load')));
     } finally {
+      inFlightRef.current = false;
       if (mountedRef.current) setLoading(false);
     }
   }, [t]);
@@ -163,7 +168,8 @@ export function RacePage({ onOpenObs }: RacePageProps) {
   );
 
   const statusBadge = loadError ? 'error' : deriveRaceBadge(race);
-  const canOpen = !loading && isLive && !inProgress && busy === null;
+  // Only on a fresh state: live, no race in progress, nothing pending.
+  const canOpen = !loading && !loadError && isLive && !inProgress && busy === null;
 
   const prizeKindOptions: SegmentedOption<RacePrizeKind>[] = [
     { value: 'qc', label: t('arcade.rewardKind.qc'), icon: Coins },
@@ -194,6 +200,8 @@ export function RacePage({ onOpenObs }: RacePageProps) {
 
   const handleOpenRace = async (e: FormEvent) => {
     e.preventDefault();
+    // Enter in a field submits too: the same guard as the button.
+    if (!canOpen) return;
     setActionError(null);
     const check = validateLiveRaceConfig(draft);
     if (!check.ok) {
