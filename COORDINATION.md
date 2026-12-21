@@ -7,6 +7,12 @@ Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
 _Last updated: 2026-12-21 by claude (SQP-033 Race console claimed, review required)_
 
+## SQP-034 — SUIT live Quiz
+
+Status: CLAIMED · Claimed-by: chatgpt · 2026-12-21 17:23 Europe/Madrid · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7918898670)
+
+Branch `feature/chatgpt/SQP-034-quiz-engine`. Quiz engine, persistence, economy, receipts, desktop host, IPC, console, OBS and tests. Independent review by Muse.
+
 ## QR-069 — Repository cleanup and documentation
 
 Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-21 · [Draft PR #125](https://github.com/0zzyt0/QUANTUM-RACE/pull/125) · [Handoff](docs/handoff/2026-12-21-chatgpt-QR-069-repository-cleanup.md)
