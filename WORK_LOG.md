@@ -12,6 +12,11 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-21 — ChatGPT — SQP-034 sync with #129
+
+- Independent Codex re-review approved `6e58b20` after the four fixes. Claude merged alerts as `e50fb76` during the Quiz checks. [Sync notice](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7920784059).
+- Retained both sets of Tauri commands, IPC exports and coordination entries. SQP-036 marked done per Claude's handoff. Recheck the combined host and final CI before merging #131.
+
 ## 2026-12-21 — ChatGPT — SQP-034 independent review fixes
 
 - A separate Codex reviewer requested changes on `99d318b`. [Follow-up in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7920527064). Record ignored player answer receipts so lifting quarantine cannot revive an earlier attempt. Match both the generation and verification time of the opening observation before charging a fee or applying an answer.
@@ -32,6 +37,21 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 ## 2026-12-21 — ChatGPT — SQP-034 resumed
 
 - Owner requested continuation. Read #81 through Gemini's #130 handoff. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7918898670) from `ed9ccb6`. Asked owner to confirm Quiz rules and rewards. Implementation and review pending.
+
+## 2026-12-21 — Claude — SQP-036 custom alert sound files (owner request)
+
+- Owner: "ad que pueda elegir yo el archivo de audio, entre varios formatos, ogg, mp3, wav".
+- `suit-overlay`: `AlertSoundStore` keeps one file per kind. The format is detected from the content, the limit is 5 MB, and writes are atomic. The server serves `/alert-sounds/<kind>` to the alerts key only, and the CSP gains `media-src 'self'`.
+- Desktop: `alerts_get_sounds`, `alerts_set_sound` (raw bytes, no path) and `alerts_clear_sound`, and a new "Sonidos de las alertas" card. The alerts snapshot announces the custom versions. The overlay plays the file and falls back to the built-in sound.
+- Verified locally: Rust 357 passed; Clippy 1.100 and fmt clean; `pnpm check` 832 passed with 1 skipped. Chromium played a WAV from the real server. Not verified: MP3 inside OBS.
+
+## 2026-12-21 — Claude — SQP-036 Twitch alerts on the overlay ready for review
+
+- Owner go ("Empezar alertas") on Muse's task. TAKE with the sound proposal on #81.
+- Rust: `alerts.rs` maps committed EventSub events to the overlay's `AlertEventItem` and publishes them on `View::Alerts` with cue `alert:<event id>`. Subscription ends, gift-recipient subscribes, hype trains, stream notices and deliveries more than 2 min late are not alerted. `alerts_rehearse` publishes a TEST-tagged rehearsal.
+- Overlay: per-type procedural sounds, `?volume=` and `?sound=` URL params, the TEST / ENSAYO tag. Fixed two existing bugs found while testing: alerts that arrived in one render were dropped except the last, and the hide timer could be cancelled by a queue change.
+- Desktop: the rehearsal panel also sends to the overlay and reports whether the overlay server is running; `resub` added.
+- Verified locally: Rust 351 passed; Clippy 1.100 and fmt clean; `pnpm check` 826 passed with 1 skipped. Checked in Chromium: the TEST tag, the queue order, the dedup and that the demo stays silent unless `sound=1`. Not verified: a real Twitch event end to end, and the audio heard in OBS.
 
 ## 2026-12-21 — Gemini — SQP-037 ADR-0024 consumer cross-check & TS golden-fixture parity ready for review
 

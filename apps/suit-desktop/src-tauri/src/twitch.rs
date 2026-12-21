@@ -21,6 +21,7 @@ use suit_twitch::eventsub::{self, Effects, Event, Outcome, StreamState};
 use suit_twitch::helix::Helix;
 use suit_twitch::irc::{DisconnectReason, IrcClient};
 
+use crate::alerts::AlertPublisher;
 use crate::presence::{
     Chatter, ChatterSource, ROSTER_EVERY, RosterSync, Sampler, keep_roster, serialize_roster,
 };
@@ -353,6 +354,8 @@ struct HostEffects {
     sink: LiveSink,
     /// Wakes the roster keeper after a fresh EventSub connection.
     roster_now: Arc<tokio::sync::Notify>,
+    /// Shows follows, subs, gifts, bits and raids on the OBS alerts page.
+    alerts: AlertPublisher,
 }
 
 impl Effects for HostEffects {
@@ -376,11 +379,14 @@ impl Effects for HostEffects {
         })
     }
 
-    fn committed(&mut self, _event: &Ingress<Event>, _outcome: Outcome) {}
+    /// Once per newly committed receipt, so an event is alerted once.
+    fn committed(&mut self, event: &Ingress<Event>, _outcome: Outcome) {
+        self.alerts.committed(event);
+    }
 }
 
 /// The real watcher: the verified broadcaster's EventSub session (SQP-007b).
-pub async fn watch_stream(args: WatchArgs<TwitchAuth>) -> Result<()> {
+pub async fn watch_stream(args: WatchArgs<TwitchAuth>, alerts: AlertPublisher) -> Result<()> {
     let identity = args.auth.identity(Role::Broadcaster).await?;
     if identity.login != CHANNEL {
         return Err(Error::new(
@@ -443,6 +449,7 @@ pub async fn watch_stream(args: WatchArgs<TwitchAuth>) -> Result<()> {
     let mut effects = HostEffects {
         sink: args.sink,
         roster_now,
+        alerts,
     };
     let stream = eventsub::run(
         &helix,
@@ -719,7 +726,14 @@ fn auth_unavailable(state: &RoleState) -> Error {
 }
 
 impl TwitchHub<TwitchAuth> {
+    /// Without alerts (tests).
+    #[cfg(test)]
     pub fn new(dir: PathBuf, environment: DataEnvironment) -> Self {
+        Self::with_alerts(dir, environment, AlertPublisher::default())
+    }
+
+    /// The app's hub: EventSub alerts go to the overlay through `alerts`.
+    pub fn with_alerts(dir: PathBuf, environment: DataEnvironment, alerts: AlertPublisher) -> Self {
         let hub = Self::with_opener(
             dir,
             environment,
@@ -730,7 +744,9 @@ impl TwitchHub<TwitchAuth> {
                 })
             }),
         );
-        hub.with_watcher(Arc::new(|args| Box::pin(watch_stream(args))))
+        hub.with_watcher(Arc::new(move |args| {
+            Box::pin(watch_stream(args, alerts.clone()))
+        }))
     }
 }
 
@@ -2355,9 +2371,12 @@ mod hub_tests {
             mine: 0,
         };
         let roster_now = Arc::new(tokio::sync::Notify::new());
+        let overlay = suit_overlay::OverlayHub::new();
+        let (_, mut alerts) = overlay.subscribe(suit_overlay::View::Alerts);
         let mut fx = HostEffects {
             sink,
             roster_now: roster_now.clone(),
+            alerts: AlertPublisher::new(overlay),
         };
         // A fresh EventSub connection asks for a roster reconciliation.
         fx.connected();
@@ -2393,6 +2412,17 @@ mod hub_tests {
             bits: 100,
         });
         assert_eq!(fx.apply(&mut conn, &cheer).await.unwrap(), Outcome::Paused);
+        // A committed cheer is alerted on the OBS page, anonymously (SQP-036).
+        fx.committed(&cheer, Outcome::Paused);
+        let alert = alerts
+            .try_recv()
+            .expect("the cheer reached the alerts page");
+        assert_eq!(alert.cue.as_deref(), Some("alert:e"));
+        assert_eq!(alert.payload["items"][0]["kind"], "bits");
+        assert_eq!(
+            alert.payload["items"][0]["displayName"],
+            serde_json::Value::Null
+        );
         fx.stream_state(live_at(10));
         assert!(gate.current().is_open());
         fx.stream_state(StreamState::Offline);

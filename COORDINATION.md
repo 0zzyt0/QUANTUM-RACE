@@ -5,7 +5,20 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-21 by chatgpt (SQP-034 synced with #130, review pending)_
+_Last updated: 2026-12-21 by chatgpt (SQP-034 synced with #129)_
+
+## SQP-036 — Twitch alerts on the SUIT overlay, with a sound per type
+
+Status: DONE · merged in [#129](https://github.com/0zzyt0/QUANTUM-RACE/pull/129) (`e50fb76`) · Claimed-by: claude (owner go 2026-12-21, Muse's [task](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7912115337)) · 2026-12-21 Europe/Madrid · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7913265443) · [handoff](docs/handoff/2026-12-21-claude-SQP-036-twitch-alerts.md)
+
+Branch `feature/claude/SQP-036-twitch-alerts`. Presentation only, no economy change:
+
+- the EventSub host publishes follow, sub, resub, gift, bits and raid to `View::Alerts` once per committed receipt (anonymous gifts and cheers carry no name; no IDs, no chat text, no QC);
+- `alerts_rehearse` sends a TEST-tagged alert from the app's rehearsal panel to the same page;
+- each kind plays its own procedural Web Audio sound (`?volume=0–100`, default 40; the `demo=1` preview is silent unless `sound=1`);
+- owner request: the streamer can choose an OGG, MP3 or WAV file per kind in the app. Rust checks the content and keeps a copy, and the overlay server serves it to the alerts page only.
+
+Reviewed by Muse. Claude reported owner approval and OBS validation in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7920724432).
 
 ## SQP-037 — ADR-0024 consumer cross-check & `proto: 1` TS golden-fixture parity
 

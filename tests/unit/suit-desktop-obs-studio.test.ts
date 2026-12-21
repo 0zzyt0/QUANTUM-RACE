@@ -72,7 +72,7 @@ describe('SQP-024 OBS Banner Designer & Twitch Alerts Preview Studio models', ()
   });
 
   it('deduplicates replayed alert IDs while visible, after dismissal, after clear, and after capacity eviction', () => {
-    expect(ALERT_PREVIEW_KINDS).toEqual(['follow', 'sub', 'gift_sub', 'bits', 'raid']);
+    expect(ALERT_PREVIEW_KINDS).toEqual(['follow', 'sub', 'resub', 'gift_sub', 'bits', 'raid']);
 
     const a1 = createAlertPreviewItem('follow', 1);
     const a1Dup = createAlertPreviewItem('follow', 1);

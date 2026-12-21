@@ -114,11 +114,12 @@ export function validateBannerDraft(draft: BannerDraft): BannerValidation {
 /* TWITCH ALERTS PREVIEW QUEUE (Deterministic, Bounded Seen-ID Deduplication) */
 /* ========================================================================== */
 
-export type AlertPreviewKind = 'follow' | 'sub' | 'gift_sub' | 'bits' | 'raid';
+export type AlertPreviewKind = 'follow' | 'sub' | 'resub' | 'gift_sub' | 'bits' | 'raid';
 
 export const ALERT_PREVIEW_KINDS: readonly AlertPreviewKind[] = [
   'follow',
   'sub',
+  'resub',
   'gift_sub',
   'bits',
   'raid',
@@ -148,7 +149,9 @@ export function createAlertPreviewItem(kind: AlertPreviewKind, seq: number): Ale
     case 'follow':
       return { id, kind, actor: 'Valkiria_01', amount: 1, tone: 'cyan' };
     case 'sub':
-      return { id, kind, actor: 'Orion_K', amount: 2, tone: 'violet' };
+      return { id, kind, actor: 'Orion_K', amount: 1, tone: 'violet' };
+    case 'resub':
+      return { id, kind, actor: 'Nebula_Rex', amount: 12, tone: 'violet' };
     case 'gift_sub':
       return { id, kind, actor: 'Cometa_Ace', amount: 5, tone: 'amber' };
     case 'bits':
