@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   createQuizDemoSnapshot,
   formatTimerSeconds,
+  formatRewardValue,
   sanitizeQuizPayload,
   type MinigamePhase,
   type QuizOverlayPayload,
@@ -79,6 +80,13 @@ export function QuizOverlay({ params, reducedMotion, testSnapshot }: QuizOverlay
   }, [testSnapshot, params.demo, demoPayload, snapshot]);
 
   const lang = params.lang;
+  const rules = active.config;
+  const cancelled = Boolean(active.end);
+  const title = cancelled
+    ? lang === 'en'
+      ? 'CANCELLED · FEES REFUNDED'
+      : 'CANCELADA · ENTRADAS DEVUELTAS'
+    : PHASE_LABELS[lang][active.phase];
 
   return (
     <section className="ov-stage ov-quiz" aria-label="SC Quiz!">
@@ -101,7 +109,7 @@ export function QuizOverlay({ params, reducedMotion, testSnapshot }: QuizOverlay
             </span>
             {params.demo && <span className="ov-chip-demo">DEMO</span>}
           </div>
-          <span className="ov-stage-phase ov-num">{PHASE_LABELS[lang][active.phase]}</span>
+          <span className="ov-stage-phase ov-num">{title}</span>
           <div className="ov-race-meta ov-num">
             {active.remainingMs ? (
               <span className="ov-stage-count">{formatTimerSeconds(active.remainingMs)}</span>
@@ -116,6 +124,14 @@ export function QuizOverlay({ params, reducedMotion, testSnapshot }: QuizOverlay
         <div className="ov-quiz-body">
           <div className="ov-quiz-card">
             <div className="ov-quiz-meta">
+              {rules && !cancelled && (
+                <span className="ov-num">
+                  {lang === 'en' ? 'Entry' : 'Entrada'} ·{' '}
+                  {formatRewardValue(rules.fee, rules.feeKind, lang)} ·{' '}
+                  {lang === 'en' ? 'Podium' : 'Podio'} · {rules.prizes.join(' / ')}{' '}
+                  {rules.prizeKind === 'qc' ? 'QC' : 'Tickets'}
+                </span>
+              )}
               {active.category && <span className="ov-title ov-quiz-cat">{active.category}</span>}
               {active.shields && (
                 <div
@@ -130,10 +146,12 @@ export function QuizOverlay({ params, reducedMotion, testSnapshot }: QuizOverlay
             </div>
 
             <p className="ov-quiz-question">
-              {active.question ||
-                (lang === 'en'
-                  ? 'Waiting for next Star Citizen question…'
-                  : 'Esperando la siguiente pregunta de Star Citizen…')}
+              {cancelled
+                ? title
+                : active.question ||
+                  (lang === 'en'
+                    ? 'Waiting for next Star Citizen question…'
+                    : 'Esperando la siguiente pregunta de Star Citizen…')}
             </p>
 
             <div className="ov-quiz-options">
@@ -154,6 +172,7 @@ export function QuizOverlay({ params, reducedMotion, testSnapshot }: QuizOverlay
                 );
               })}
             </div>
+            {active.explanation && <p className="ov-subtle">{active.explanation}</p>}
           </div>
         </div>
 
@@ -162,6 +181,9 @@ export function QuizOverlay({ params, reducedMotion, testSnapshot }: QuizOverlay
             {active.leaderboard.map((entry) => (
               <span key={`${entry.rank}-${entry.displayName}`} className="ov-leader-pill">
                 <strong>#{entry.rank}</strong> {entry.displayName} · {entry.score}
+                {active.phase === 'finished' && rules && entry.rank <= 3 && (
+                  <strong> · {formatRewardValue(entry.paid ?? 0, rules.prizeKind, lang)}</strong>
+                )}
                 {entry.shieldTier ? ` [T${entry.shieldTier}]` : ''}
               </span>
             ))}
