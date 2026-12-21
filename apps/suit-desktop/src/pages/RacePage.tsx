@@ -31,7 +31,12 @@ import {
   type SegmentedOption,
   type SuitLocale,
 } from '@quantum-race/suit-ui';
-import { SUIT_SHIPS, SuitShipGraphic, isSuitShipId } from '@quantum-race/suit-renderers';
+import {
+  RACE_MUSIC_CATALOG,
+  SUIT_SHIPS,
+  SuitShipGraphic,
+  isSuitShipId,
+} from '@quantum-race/suit-renderers';
 import { formatTimerSeconds } from '@quantum-race/suit-renderers/minigame-models';
 import { HangarPreviewPanel } from '../components/HangarPreviewPanel';
 import { RaceCatalogExplorerPanel } from '../components/RaceCatalogExplorerPanel';
@@ -40,19 +45,25 @@ import { arcadeBadgeKind } from '../components/arcadeGiveawayModels';
 import {
   DEFAULT_LIVE_RACE_DRAFT,
   LIVE_RACE_BOUNDS,
+  RACE_CLOSED_SYSTEMS,
+  RACE_MUSIC_TRACKS,
+  RACE_OPEN_SYSTEMS,
   RACE_SIZES,
   RACE_SIZE_SECONDS,
-  RACE_SYSTEMS,
   computeRaceRemainingMs,
   deriveRaceBadge,
+  isClosedRaceSystem,
   isRaceInProgress,
+  lapsForSystem,
   mapRaceIpcError,
   raceEndReasonKey,
+  raceTargetSeconds,
   validateLiveRaceConfig,
   type LiveRaceDraft,
 } from '../components/raceLiveModels';
 import {
   raceIpc,
+  type RaceMusicTrack,
   type RacePrizeKind,
   type RaceSize,
   type RaceState,
@@ -71,7 +82,13 @@ const SYSTEM_NAMES: Record<RaceSystem, string> = {
   nyx: 'Nyx',
   terra: 'Terra',
   crusader: 'Crusader',
+  arccorp: 'ArcCorp',
+  microtech: 'microTech',
+  hurston: 'Hurston',
+  grimhex: 'GrimHEX',
+  orison: 'Orison',
 };
+const MUSIC_TITLES = new Map<string, string>(RACE_MUSIC_CATALOG.map((m) => [m.id, m.title]));
 
 /**
  * Quantum Race live desktop console (SQP-033), on the Rust `raceIpc` (SQP-032):
@@ -180,10 +197,19 @@ export function RacePage({ onOpenObs }: RacePageProps) {
     { value: 'tickets', label: t('arcade.rewardKind.tickets'), icon: Ticket },
     { value: 'caja', label: t('race.prizeKind.caja'), icon: Gift },
   ];
-  const systemOptions: SegmentedOption<RaceSystem>[] = RACE_SYSTEMS.map((s) => ({
+  const draftClosed = isClosedRaceSystem(draft.system);
+  const groupOptions: SegmentedOption<'open' | 'closed'>[] = [
+    { value: 'open', label: t('race.catalog.groupOpen') },
+    { value: 'closed', label: t('race.catalog.groupClosed') },
+  ];
+  const systemOptions: SegmentedOption<RaceSystem>[] = (
+    draftClosed ? RACE_CLOSED_SYSTEMS : RACE_OPEN_SYSTEMS
+  ).map((s) => ({
     value: s,
     label: SYSTEM_NAMES[s],
   }));
+  const musicLabel = (m: RaceMusicTrack) =>
+    m === 'auto' || m === 'off' ? t(`race.music.${m}`) : (MUSIC_TITLES.get(m) ?? SYSTEM_NAMES[m]);
   const variantOptions: SegmentedOption<string>[] = [0, 1, 2, 3, 4].map((v) => ({
     value: String(v),
     label: String(v + 1),
@@ -197,7 +223,11 @@ export function RacePage({ onOpenObs }: RacePageProps) {
     draft.prizeKind === 'tickets' ? LIVE_RACE_BOUNDS.prizeTickets : LIVE_RACE_BOUNDS.prizeQc;
 
   const edit = (patch: Partial<LiveRaceDraft>) => {
-    setDraft((p) => ({ ...p, ...patch }));
+    setDraft((p) => {
+      const next = { ...p, ...patch };
+      // Open routes run once; a circuit keeps a valid lap count.
+      return patch.system ? { ...next, laps: lapsForSystem(next.system, p.laps) } : next;
+    });
     setFormError(null);
     setActionError(null);
   };
@@ -303,6 +333,8 @@ export function RacePage({ onOpenObs }: RacePageProps) {
                 <span className="suit-cmd-chip suit-num">
                   <Flag size={12} aria-hidden /> {SYSTEM_NAMES[race.config.system]}{' '}
                   {race.config.variant + 1} · {t(`race.sizes.${race.config.size}`)}
+                  {isClosedRaceSystem(race.config.system) &&
+                    ` · ${t('race.statusLaps', { laps: race.config.laps })}`}
                 </span>
               )}
               <SuitButton onClick={() => void refreshState()} disabled={busy !== null}>
@@ -503,6 +535,17 @@ export function RacePage({ onOpenObs }: RacePageProps) {
           <p className="suit-hint">{t('race.liveConfigHint')}</p>
           <div className="suit-earning-grid">
             <div className="suit-field">
+              <span className="suit-field-label">{t('race.fields.group')}</span>
+              <SegmentedControl
+                value={draftClosed ? 'closed' : 'open'}
+                options={groupOptions}
+                onChange={(g) =>
+                  edit({ system: g === 'closed' ? RACE_CLOSED_SYSTEMS[0] : RACE_OPEN_SYSTEMS[0] })
+                }
+                ariaLabel={t('race.fields.group')}
+              />
+            </div>
+            <div className="suit-field">
               <span className="suit-field-label">{t('race.fields.system')}</span>
               <SegmentedControl
                 value={draft.system}
@@ -529,6 +572,56 @@ export function RacePage({ onOpenObs }: RacePageProps) {
                 ariaLabel={t('race.fields.size')}
               />
             </div>
+            {draftClosed && (
+              <div className="suit-field">
+                <span className="suit-field-label">
+                  {t('race.fields.laps')} ({LIVE_RACE_BOUNDS.laps.min}–{LIVE_RACE_BOUNDS.laps.max})
+                </span>
+                <div
+                  className="suit-race-lap-stepper"
+                  role="group"
+                  aria-label={t('race.fields.laps')}
+                >
+                  <SuitButton
+                    onClick={() =>
+                      edit({ laps: Math.max(LIVE_RACE_BOUNDS.laps.min, draft.laps - 1) })
+                    }
+                    disabled={busy !== null || draft.laps <= LIVE_RACE_BOUNDS.laps.min}
+                    aria-label={t('race.catalog.decreaseLaps')}
+                  >
+                    −
+                  </SuitButton>
+                  <span className="suit-cmd-chip suit-num">{draft.laps}</span>
+                  <SuitButton
+                    onClick={() =>
+                      edit({ laps: Math.min(LIVE_RACE_BOUNDS.laps.max, draft.laps + 1) })
+                    }
+                    disabled={busy !== null || draft.laps >= LIVE_RACE_BOUNDS.laps.max}
+                    aria-label={t('race.catalog.increaseLaps')}
+                  >
+                    +
+                  </SuitButton>
+                </div>
+              </div>
+            )}
+            <label className="suit-field">
+              <span className="suit-field-label">{t('race.fields.musicTrack')}</span>
+              <select
+                className="suit-input"
+                value={draft.musicTrack}
+                disabled={busy !== null}
+                onChange={(e) => {
+                  const m = RACE_MUSIC_TRACKS.find((x) => x === e.target.value);
+                  if (m) edit({ musicTrack: m });
+                }}
+              >
+                {RACE_MUSIC_TRACKS.map((m) => (
+                  <option key={m} value={m}>
+                    {musicLabel(m)}
+                  </option>
+                ))}
+              </select>
+            </label>
             <div className="suit-field">
               <span className="suit-field-label">{t('race.fields.prizeKind')}</span>
               <SegmentedControl
@@ -607,9 +700,18 @@ export function RacePage({ onOpenObs }: RacePageProps) {
               />
             </label>
           </div>
+          <p className="suit-hint suit-num">
+            {draftClosed
+              ? t('race.lapsDuration', {
+                  laps: draft.laps,
+                  seconds: raceTargetSeconds(draft.size, draft.system, draft.laps),
+                })
+              : t('race.openDuration', { seconds: RACE_SIZE_SECONDS[draft.size] })}
+          </p>
           <RaceTrackBlueprintCard
             system={draft.system}
             variant={draft.variant}
+            laps={draft.laps}
             locale={locale}
             compact
           />

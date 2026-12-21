@@ -32,6 +32,7 @@ use suit_economy::{
 
 use super::proto::{Phase, PrizeKind, TrackSize};
 use super::sim::{Entrant, MAX_PILOTS, split_prize};
+use super::track::{MAX_LAPS, is_closed};
 
 /// Storage key of the current race.
 pub const KEY: &str = "suit_race_round_v1";
@@ -45,7 +46,18 @@ pub const MAX_FEE: i64 = 10_000;
 pub const MIN_LOBBY_SECONDS: i64 = 15;
 pub const MAX_LOBBY_SECONDS: i64 = 600;
 pub const MAX_CAJA_LABEL: usize = 60;
-pub const SYSTEMS: [&str; 5] = ["stanton", "pyro", "nyx", "terra", "crusader"];
+pub use super::track::SYSTEMS;
+/// The music choices besides a system's own theme (`auto`, the default).
+pub const MUSIC_AUTO: &str = "auto";
+pub const MUSIC_OFF: &str = "off";
+
+fn one_lap() -> u8 {
+    1
+}
+
+fn auto_music() -> String {
+    MUSIC_AUTO.into()
+}
 
 /// What the streamer sets when opening a race.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,6 +74,14 @@ pub struct RaceConfig {
     pub caja_label: Option<String>,
     pub entry_fee_qc: i64,
     pub lobby_seconds: i64,
+    /// 1 on open routes; 1–10 on closed circuits (SQP-039). Rounds stored
+    /// before laps existed read as 1.
+    #[serde(default = "one_lap")]
+    pub laps: u8,
+    /// `auto` (the system's theme), `off`, or one of [`SYSTEMS`]' themes.
+    /// Presentation only: it never changes the race.
+    #[serde(default = "auto_music")]
+    pub music_track: String,
 }
 
 /// Why a race ended without a podium.
@@ -254,6 +274,20 @@ async fn audit(
 fn check_config(c: &RaceConfig) -> Result<()> {
     if !SYSTEMS.contains(&c.system.as_str()) || c.variant > 4 {
         return Err(invalid("unknown track"));
+    }
+    let laps = if is_closed(&c.system) {
+        1..=MAX_LAPS
+    } else {
+        1..=1
+    };
+    if !laps.contains(&c.laps) {
+        return Err(invalid(
+            "laps must be 1 on open routes and 1 to 10 on circuits",
+        ));
+    }
+    let music = c.music_track.as_str();
+    if music != MUSIC_AUTO && music != MUSIC_OFF && !SYSTEMS.contains(&music) {
+        return Err(invalid("unknown music track"));
     }
     match c.prize_kind {
         PrizeKind::Qc if !(1..=MAX_QC_PRIZE).contains(&c.prize_amount) => {

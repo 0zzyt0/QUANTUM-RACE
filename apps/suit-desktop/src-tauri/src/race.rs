@@ -26,8 +26,8 @@ use suit_games::race::proto::{
     TrackRef,
 };
 use suit_games::race::round::{self, RaceConfig, RaceEnd, RaceView};
-use suit_games::race::sim::{OsRng, Race, RaceRng, SHIPS, target_race_ms};
-use suit_games::race::track::{BUILTIN_REV, Track, builtin_json};
+use suit_games::race::sim::{OsRng, Race, RaceRng, SHIPS, race_ms_for};
+use suit_games::race::track::{self, Track};
 use tokio::sync::{Mutex, mpsc};
 
 /// One simulation tick; the host loop runs at this rate.
@@ -139,18 +139,23 @@ pub fn offline() -> Error {
     .with_details(serde_json::json!({ "reason": "offline" }))
 }
 
+/// The shared track the overlay draws, over the configured laps. A bad
+/// route or lap count is the caller's mistake (`round` rejects it too).
 fn load_track(config: &RaceConfig) -> Result<Track> {
-    Track::from_json(&builtin_json(&config.system, config.variant))
-        .map_err(|e| Error::internal(e.to_string()))
+    track::load(&config.system, config.variant, config.laps)
+        .map_err(|e| Error::new(ErrorCode::InvalidArgument, e.to_string()))
 }
 
 fn track_ref(config: &RaceConfig, track: &Track) -> TrackRef {
     TrackRef {
-        system: config.system.clone(),
-        variant: config.variant,
+        system: track.system.clone(),
+        variant: track.variant,
         size: config.size,
         length_mm: track.length_mm,
-        geometry_rev: BUILTIN_REV.into(),
+        geometry_rev: track.geometry_rev.clone(),
+        closed: track.closed,
+        laps: track.laps,
+        lap_length_mm: track.lap_mm,
     }
 }
 
@@ -283,7 +288,7 @@ impl RaceHost {
                     b.track.clone(),
                     entrants,
                     &SHIPS,
-                    target_race_ms(v.config.size),
+                    race_ms_for(v.config.size, &b.track),
                     &mut OsRng,
                 );
                 match race {
@@ -434,15 +439,22 @@ fn stamp_cues(b: &mut Bound, events: &mut [RaceEvent]) {
 /// The `proto: 1` snapshot of a race as stored, with its simulation if any.
 fn snapshot(view: &RaceView, b: Option<&Bound>, now: Millis) -> Snapshot {
     let sim = b.and_then(|b| b.sim.as_ref());
-    let length_mm = b.map_or(0, |b| b.track.length_mm);
+    // A stored race without its simulation (after a restart) still names
+    // its track: the shared files are built in.
     let track = match b {
         Some(b) => track_ref(&view.config, &b.track),
-        None => TrackRef {
-            system: view.config.system.clone(),
-            variant: view.config.variant,
-            size: view.config.size,
-            length_mm,
-            geometry_rev: BUILTIN_REV.into(),
+        None => match load_track(&view.config) {
+            Ok(t) => track_ref(&view.config, &t),
+            Err(_) => TrackRef {
+                system: view.config.system.clone(),
+                variant: view.config.variant,
+                size: view.config.size,
+                length_mm: 0,
+                geometry_rev: String::new(),
+                closed: track::is_closed(&view.config.system),
+                laps: view.config.laps,
+                lap_length_mm: 0,
+            },
         },
     };
     let grid = match sim {
@@ -507,6 +519,7 @@ fn snapshot(view: &RaceView, b: Option<&Bound>, now: Millis) -> Snapshot {
         camera_mode: CameraMode::AutoTv,
         cosmetic_seed: b.map_or(0, |b| b.cosmetic_seed),
         prize_kind: view.config.prize_kind,
+        music_track: view.config.music_track.clone(),
         podium,
         grid,
     }
@@ -592,6 +605,8 @@ mod tests {
             caja_label: None,
             entry_fee_qc: 100,
             lobby_seconds: 30,
+            laps: 1,
+            music_track: "auto".into(),
         }
     }
 
@@ -960,5 +975,39 @@ mod tests {
         assert_eq!(keys(&v), keys(&fixture["snapshot"]));
         assert_eq!(v["track"]["size"], "small");
         assert_eq!(v["cameraMode"], "auto_tv");
+        assert_eq!(keys(&v["track"]), keys(&fixture["snapshot"]["track"]));
+    }
+
+    /// SQP-039: a closed circuit runs on the shared file the overlay draws,
+    /// over the configured laps, and the snapshot says so.
+    #[tokio::test]
+    async fn a_closed_circuit_races_the_shared_track_over_its_laps() {
+        let (_d, pool) = pool().await;
+        let (host, _t) = host();
+        let cfg = RaceConfig {
+            system: "orison".into(),
+            variant: 3,
+            laps: 4,
+            music_track: "off".into(),
+            ..config()
+        };
+        host.open(&pool, &|| live(1), cfg, T0).await.unwrap();
+        join(&pool, 2).await;
+        let out = host.step(&pool, &|| live(1), T0 + 30_000).await.unwrap();
+        let v = serde_json::to_value(out.snapshot.unwrap()).unwrap();
+        let shared: serde_json::Value =
+            serde_json::from_str(track::shared_json("orison", 3).unwrap()).unwrap();
+        let lap = v["track"]["lapLengthMm"].as_i64().unwrap();
+        assert_eq!(v["track"]["geometryRev"], shared["geometryRev"]);
+        assert_eq!(v["track"]["closed"], true);
+        assert_eq!(v["track"]["laps"], 4);
+        assert_eq!(v["track"]["lengthMm"].as_i64().unwrap(), lap * 4);
+        assert_eq!(v["musicTrack"], "off");
+        // An open route keeps one lap.
+        let one = track::load("nyx", 2, 1).unwrap();
+        assert_eq!(
+            (one.closed, one.laps, one.lap_mm),
+            (false, 1, one.length_mm)
+        );
     }
 }

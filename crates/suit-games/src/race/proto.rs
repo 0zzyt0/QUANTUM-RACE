@@ -58,14 +58,23 @@ pub enum TrackSize {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TrackRef {
-    /// Star system: `stanton`, `pyro`, `nyx`, `terra` or `crusader`.
+    /// One of the 5 open routes (`stanton`, `pyro`, `nyx`, `terra`,
+    /// `crusader`) or the 5 closed circuits (`arccorp`, `microtech`,
+    /// `hurston`, `grimhex`, `orison`).
     pub system: String,
     /// 0–4.
     pub variant: u8,
     pub size: TrackSize,
+    /// The whole race: `lapLengthMm × laps`.
     pub length_mm: i64,
-    /// SHA-256 (hex) of the shared track JSON bytes.
+    /// The shared track file's `geometryRev` (`crates/suit-games/tracks`).
     pub geometry_rev: String,
+    /// A closed circuit, raced over `laps` laps (SQP-039).
+    pub closed: bool,
+    /// 1 on open routes; 1–10 on closed circuits.
+    pub laps: u8,
+    /// One lap (the whole route when open).
+    pub lap_length_mm: i64,
 }
 
 /// One racer. No Twitch ids: `pilot_id` is an opaque per-race id.
@@ -265,6 +274,8 @@ pub struct Snapshot {
     pub cosmetic_seed: u32,
     /// What 1st place wins (the podium splits it 55/30/15).
     pub prize_kind: PrizeKind,
+    /// `auto`, `off` or a system's theme. Presentation only.
+    pub music_track: String,
     /// Only when `phase == finished`; empty otherwise.
     pub podium: Vec<PodiumEntry>,
 }
@@ -280,11 +291,14 @@ mod tests {
             race_id: "00000000-0000-4000-8000-000000000032".into(),
             phase: Phase::Finished,
             track: TrackRef {
-                system: "stanton".into(),
+                system: "arccorp".into(),
                 variant: 0,
                 size: TrackSize::Medium,
-                length_mm: 2_200_000,
-                geometry_rev: "0".repeat(64),
+                length_mm: 6_600_000,
+                geometry_rev: "v10c-0123456789abcdef".into(),
+                closed: true,
+                laps: 3,
+                lap_length_mm: 2_200_000,
             },
             grid: vec![GridEntry {
                 pilot_id: "p1".into(),
@@ -298,7 +312,7 @@ mod tests {
             last_frame: Some(Frame {
                 tick: 1200,
                 sim_ms: 120_000,
-                p: vec![[0, 2_200_000, -1500, 0, i64::from(flags::FINISHED)]],
+                p: vec![[0, 6_600_000, -1500, 0, i64::from(flags::FINISHED)]],
                 black_hole_s_mm: Some(900_000),
             }),
             chokes: vec![
@@ -322,6 +336,7 @@ mod tests {
             camera_mode: CameraMode::AutoTv,
             cosmetic_seed: 7,
             prize_kind: PrizeKind::Caja,
+            music_track: "auto".into(),
             podium: vec![PodiumEntry {
                 rank: 1,
                 slot: 0,
@@ -400,7 +415,19 @@ mod tests {
         // The other shapes the overlay must accept: a countdown (no frame,
         // no podium), a cancel (no podium) and a QC podium whose 2nd place
         // was skipped (placed, `prizeAmount: null`).
+        // The countdown is on an open route (one lap, `music_track: off`).
         let countdown = Snapshot {
+            track: TrackRef {
+                system: "stanton".into(),
+                variant: 2,
+                size: TrackSize::Small,
+                length_mm: 2_200_000,
+                geometry_rev: "v9-0123456789abcdef".into(),
+                closed: false,
+                laps: 1,
+                lap_length_mm: 2_200_000,
+            },
+            music_track: "off".into(),
             phase: Phase::Countdown,
             tick: 0,
             sim_ms: 0,
