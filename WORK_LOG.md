@@ -12,6 +12,15 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-21 — Claude — SQP-031 (#120): develop merged and SQP-032 contract requests applied
+
+- Merged `develop` (`adbdcb2`, with #121) into the #120 branch; only `COORDINATION.md` and `WORK_LOG.md` conflicted, and both sides were kept.
+- Request 1: `cancelled` is now a `RacePhase`; `sanitizeRaceLiveSnapshot` keeps it instead of turning it into `idle`, and the 3D and 2D HUDs show "Carrera cancelada · Entradas devueltas" with no podium. The 3D stage already treats it as audio off.
+- Request 2: race events dedup on `env.cue ?? ev.cue` through the new `raceEventCueKey` helper.
+- Found while testing against the Rust golden fixture: a `null` `prizeAmount` (La Caja, or a skipped QC place) was sanitized to `0` and would have shown "+0 QC"; it is now dropped.
+- Request 3 (shared track JSON, SHA-256 `geometryRev`) needs no overlay change and stays with SQP-032 after #120 merges.
+- Tests: new Vitest cases read every snapshot of `tests/fixtures/suit-race-proto1.json` and the envelope-cue dedup; each fails when its fix is reverted. `pnpm check` 807 passed with 1 skipped; prettier clean; `vite build` (`suit-overlay`) green.
+
 ## 2026-12-20 — Claude — SQP-032: Muse's five minor notes (PR #121)
 
 - **Phase jump:** the jumper lands just ahead of 4th but stays behind 3rd when the pack is tight. The event reports the place it really took. The tight-pack test catches the mutant.

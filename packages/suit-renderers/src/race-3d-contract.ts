@@ -274,6 +274,7 @@ export function sanitizeRaceLiveSnapshot(raw: unknown): SanitizedRaceLiveSnapsho
     'running',
     'safety_delay',
     'finished',
+    'cancelled',
   ];
   const phase: RacePhase = validPhases.includes(s.phase) ? s.phase : 'idle';
   const lengthMm = Math.max(100_000, Math.round(Number(s.track?.lengthMm) || 2_200_000));
@@ -292,9 +293,10 @@ export function sanitizeRaceLiveSnapshot(raw: unknown): SanitizedRaceLiveSnapsho
             prizeQc:
               e.prizeQc !== undefined ? Math.max(0, Math.round(Number(e.prizeQc) || 0)) : undefined,
             prizeKind: e.prizeKind === 'caja' && e.rank !== 1 ? undefined : e.prizeKind,
+            // `null` (La Caja or a skipped place) means no amount: never render it as `+0`.
             prizeAmount:
-              e.prizeAmount !== undefined
-                ? Math.max(0, Math.round(Number(e.prizeAmount) || 0))
+              typeof e.prizeAmount === 'number' && Number.isFinite(e.prizeAmount)
+                ? Math.max(0, Math.round(e.prizeAmount))
                 : undefined,
             prizeLabel: typeof e.prizeLabel === 'string' ? e.prizeLabel.slice(0, 40) : undefined,
           }))

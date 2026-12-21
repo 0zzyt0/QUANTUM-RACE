@@ -13,7 +13,12 @@ import {
   type SanitizedRacePayload,
   type SanitizedRacePodiumEntry,
 } from '@quantum-race/suit-renderers/race-model';
-import { isSafeMediaUrl, sanitizeGiveawayPayload, type GiveawayPayload } from '../protocol';
+import {
+  isSafeMediaUrl,
+  sanitizeGiveawayPayload,
+  type GiveawayPayload,
+  type SuitOverlayEnvelope,
+} from '../protocol';
 
 export type OverlayLang = 'es' | 'en';
 
@@ -331,4 +336,16 @@ export function buildGiveawayPresentation(
     safePrizeImageUrl: isSafeMediaUrl(safe.prizeImageUrl) ? safe.prizeImageUrl : null,
     safeSponsorLogoUrl: isSafeMediaUrl(safe.sponsorLogoUrl) ? safe.sponsorLogoUrl : null,
   };
+}
+
+/**
+ * Dedup key for a `race.event` envelope. The SQP-032 hub puts `cue` on the envelope as well as
+ * on the payload, so the envelope's wins, then the payload's; events without either fall back to
+ * `kind:tick:seq`, which never collides across envelopes.
+ */
+export function raceEventCueKey(
+  env: Pick<SuitOverlayEnvelope, 'cue' | 'seq'>,
+  ev: { kind: string; tick: number; cue?: string | null },
+): string {
+  return env.cue ?? ev.cue ?? `${ev.kind}:${ev.tick}:${env.seq}`;
 }

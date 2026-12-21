@@ -39,6 +39,7 @@ import {
   buildMiningPresentation,
   formatRacePodiumPrize,
   formatRaceTrackBadge,
+  raceEventCueKey,
 } from '../../apps/suit-overlay/src/views/viewHelpers';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
@@ -781,6 +782,45 @@ describe('SQP-031 Quantum Race 3D PBR OBS overlay (ADR-0024 / proto: 1)', () => 
     expect(finished.snapshot.phase).toBe('finished');
     expect(finished.snapshot.podium).toHaveLength(3);
     expect(finished.events.some((e) => e.kind === 'finish')).toBe(true);
+  });
+
+  it('reads every snapshot of the SQP-032 Rust golden fixture (cancelled phase, null prizes)', () => {
+    const golden = JSON.parse(
+      readFileSync(resolve(ROOT, 'tests/fixtures/suit-race-proto1.json'), 'utf8'),
+    ) as { snapshot: unknown; snapshots: unknown[] };
+    const all = [golden.snapshot, ...golden.snapshots];
+    const phases = all.map((raw) => {
+      const s = sanitizeRaceLiveSnapshot(raw);
+      expect(s, 'Rust proto 1 snapshots must never trigger the update banner').not.toBeNull();
+      if (s?.phase !== 'finished') expect(s?.podium).toEqual([]);
+      return s?.phase;
+    });
+    expect(phases).toContain('countdown');
+    expect(phases).toContain('finished');
+    // Rust emits `cancelled` on a stream drop or owner cancel; it must not collapse to `idle`.
+    expect(phases).toContain('cancelled');
+
+    const qcPodium = all
+      .map((raw) => sanitizeRaceLiveSnapshot(raw))
+      .find((s) => s?.phase === 'finished' && s.prizeKind === 'qc');
+    expect(qcPodium?.podium.map((e) => e.prizeAmount)).toEqual([550, undefined, 150]);
+    // A skipped (unpaid) place shows no prize at all, never "+0 QC".
+    const skipped = qcPodium?.podium[1];
+    expect(skipped && formatRacePodiumPrize(skipped, 'qc', 'es')).toBeNull();
+
+    const caja = sanitizeRaceLiveSnapshot(golden.snapshot);
+    expect(caja?.podium[0]?.prizeAmount).toBeUndefined();
+  });
+
+  it('dedups race events by the envelope cue first, then the payload cue', () => {
+    const dedup = new CueDeduplicator();
+    const ev = { kind: 'turbo', tick: 500, cue: 'race-turbo-500' };
+    expect(raceEventCueKey({ cue: 'env-cue', seq: 7 }, ev)).toBe('env-cue');
+    expect(raceEventCueKey({ cue: null, seq: 7 }, ev)).toBe('race-turbo-500');
+    expect(raceEventCueKey({ seq: 7 }, { kind: 'collision', tick: 501 })).toBe('collision:501:7');
+    // Same cue redelivered under a new seq (reconnect) is accepted once only.
+    expect(dedup.accept(raceEventCueKey({ cue: 'race-turbo-500', seq: 8 }, ev))).toBe(true);
+    expect(dedup.accept(raceEventCueKey({ cue: 'race-turbo-500', seq: 9 }, ev))).toBe(false);
   });
 
   it('keeps all SQP-031 Three.js & renderer modules deterministic, CDN-free, lazy-loaded, and fixed-horizon', () => {

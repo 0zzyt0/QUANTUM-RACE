@@ -1,6 +1,11 @@
 import { DEFAULT_SUIT_SHIP, SUIT_SHIPS, suitShipFromName, type SuitShipId } from './ships';
 
-export type RacePhase = 'idle' | 'lobby' | 'countdown' | 'running' | 'safety_delay' | 'finished';
+/**
+ * `cancelled`: the Rust host (SQP-032) cancelled the race (stream drop or owner cancel):
+ * no winners, every entry refunded. Terminal, like `finished`, but never shows a podium.
+ */
+export type RacePhase =
+  'idle' | 'lobby' | 'countdown' | 'running' | 'safety_delay' | 'finished' | 'cancelled';
 export type RaceTrackId = 'stanton' | 'pyro' | 'nyx' | 'terra' | 'crusader';
 export type RaceTrackSize = 'small' | 'medium' | 'large' | 'xl';
 export type RacePrizeKind = 'qc' | 'tickets' | 'caja';
@@ -155,7 +160,8 @@ export interface RacePodiumEntry {
   prizeQc?: number;
   /** Confirmed ADR-0023 §9 podium prize kind (`qc`, `tickets`, or `caja`). */
   prizeKind?: RacePrizeKind;
-  prizeAmount?: number;
+  /** `null` from the Rust host (SQP-032) for La Caja and for a skipped (unpaid) place. */
+  prizeAmount?: number | null;
   prizeLabel?: string;
 }
 
@@ -180,8 +186,10 @@ export interface SanitizedRacePilot extends Omit<RacePilotTelemetry, 'shipId'> {
   shipId: SuitShipId;
 }
 
-export interface SanitizedRacePodiumEntry extends Omit<RacePodiumEntry, 'shipId'> {
+export interface SanitizedRacePodiumEntry extends Omit<RacePodiumEntry, 'shipId' | 'prizeAmount'> {
   shipId: SuitShipId;
+  /** Sanitizers drop a `null` amount, so an absent amount is always `undefined`. */
+  prizeAmount?: number;
 }
 
 export interface SanitizedRacePayload extends Omit<

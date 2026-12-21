@@ -31,7 +31,7 @@ import { useSuitOverlay } from '../connection';
 import type { SuitOverlayParams } from '../params';
 import { QuantumRaceStage } from '../pixi/QuantumRaceStage';
 import { CueDeduplicator } from '../protocol';
-import { formatRacePodiumPrize, formatRaceTrackBadge } from './viewHelpers';
+import { formatRacePodiumPrize, formatRaceTrackBadge, raceEventCueKey } from './viewHelpers';
 
 // Lazy-load Three.js PBR 3D Race stage so non-Race OBS views stay ultra-lightweight.
 const QuantumRace3DStage = lazy(() =>
@@ -46,6 +46,7 @@ const PHASE_LABELS: Record<'es' | 'en', Record<RacePhase, string>> = {
     running: 'CARRERA EN VIVO · !turbo',
     safety_delay: 'VENTANA DE SEGURIDAD',
     finished: 'PODIO OFICIAL',
+    cancelled: 'CARRERA CANCELADA',
   },
   en: {
     idle: 'STANDBY',
@@ -54,7 +55,14 @@ const PHASE_LABELS: Record<'es' | 'en', Record<RacePhase, string>> = {
     running: 'LIVE RACE · !turbo',
     safety_delay: 'SAFETY DELAY',
     finished: 'OFFICIAL PODIUM',
+    cancelled: 'RACE CANCELLED',
   },
+};
+
+/** Shown when the Rust host cancels the race (stream drop or owner cancel): no winners, entries refunded. */
+const CANCELLED_TEXT: Record<'es' | 'en', { title: string; sub: string }> = {
+  es: { title: 'CARRERA CANCELADA', sub: 'Entradas devueltas' },
+  en: { title: 'RACE CANCELLED', sub: 'Entries refunded' },
 };
 
 const CAMERA_LABELS: Record<'es' | 'en', Record<RaceCameraMode, string>> = {
@@ -269,7 +277,7 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
         setWsFrameAtMs(performance.now());
       } else if (env.topic === 'race.event' && isRaceLiveEvent(env.payload)) {
         const ev = env.payload;
-        const cueKey = ev.cue ?? `${ev.kind}:${ev.tick}:${env.seq}`;
+        const cueKey = raceEventCueKey(env, ev);
         if (!eventDedupRef.current.accept(cueKey)) continue;
         setWsEvents((prev) => [...prev.slice(-120), ev]);
         if (ev.kind === 'finish') {
@@ -526,6 +534,13 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
               </div>
             )}
 
+            {liveSnapshot.phase === 'cancelled' && (
+              <div className="ov-race-cancelled" role="status" aria-live="polite">
+                <p className="ov-title ov-race-cancelled-title">{CANCELLED_TEXT[lang].title}</p>
+                <p className="ov-num ov-race-cancelled-sub">{CANCELLED_TEXT[lang].sub}</p>
+              </div>
+            )}
+
             {liveSnapshot.phase === 'finished' && liveSnapshot.podium.length > 0 && (
               <div className="ov-race-podium" role="status" aria-live="polite">
                 <p className="ov-title ov-race-podium-title">
@@ -739,6 +754,13 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
               <span className="ov-num ov-race-countdown-num">{activeLegacy.countdownSec}</span>
             </div>
           ) : null}
+
+          {activeLegacy.phase === 'cancelled' && (
+            <div className="ov-race-cancelled" role="status" aria-live="polite">
+              <p className="ov-title ov-race-cancelled-title">{CANCELLED_TEXT[lang].title}</p>
+              <p className="ov-num ov-race-cancelled-sub">{CANCELLED_TEXT[lang].sub}</p>
+            </div>
+          )}
 
           {activeLegacy.phase === 'finished' && activeLegacy.podium.length > 0 && (
             <div className="ov-race-podium" role="status" aria-live="polite">
