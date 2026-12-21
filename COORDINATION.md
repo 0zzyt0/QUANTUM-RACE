@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-21 by claude (SQP-035 SUIT Windows test installer claimed)_
+_Last updated: 2026-12-21 by chatgpt (SQP-034 live Quiz ready for review)_
 
 ## SQP-035 — SUIT Windows test installer (CI)
 
@@ -15,9 +15,9 @@ Branch `feature/claude/SQP-035-suit-windows-installer`. A new `suit-windows` wor
 
 ## SQP-034 — SUIT live Quiz
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-21 17:23 Europe/Madrid · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7918898670)
+Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-21 17:23 Europe/Madrid · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7918898670)
 
-Branch `feature/chatgpt/SQP-034-quiz-engine`. Quiz engine, persistence, economy, receipts, desktop host, IPC, console, OBS and tests. Independent review by Muse.
+Branch `feature/chatgpt/SQP-034-quiz-engine`. Quiz engine, persistence, economy, receipts, desktop host, IPC, console, OBS and tests. Independent review by Muse. [PR #131](https://github.com/0zzyt0/QUANTUM-RACE/pull/131) · [Handoff](docs/handoff/2026-12-21-chatgpt-SQP-034-live-quiz.md)
 
 ## QR-069 — Repository cleanup and documentation
 
