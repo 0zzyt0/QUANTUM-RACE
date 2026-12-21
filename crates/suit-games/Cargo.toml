@@ -11,6 +11,7 @@ suit-core.workspace = true
 suit-economy.workspace = true
 sqlx.workspace = true
 serde.workspace = true
+getrandom = "0.3"
 serde_json.workspace = true
 uuid.workspace = true
 

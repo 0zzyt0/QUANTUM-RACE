@@ -284,7 +284,11 @@ pub async fn coin_get_state(state: State<'_, AppState>) -> Result<crate::coin::C
     let db = open_db(&state)?;
     state
         .coin
-        .status(&db.pool, state.twitch.live_now(), suit_core::now_millis())
+        .status(
+            &db.pool,
+            &|| state.twitch.live_now(),
+            suit_core::now_millis(),
+        )
         .await
 }
 
@@ -303,7 +307,7 @@ pub async fn coin_open(
         .coin
         .open(
             &db.pool,
-            state.twitch.live_now(),
+            &|| state.twitch.live_now(),
             kind,
             amount,
             seconds,
@@ -321,6 +325,52 @@ pub async fn coin_cancel(
     let db = open_db(&state)?;
     state
         .coin
+        .cancel(&db.pool, &id, suit_core::now_millis())
+        .await
+}
+
+/// The race page: the live race (or the last one) and whether one may open.
+#[tauri::command]
+pub async fn race_get_state(state: State<'_, AppState>) -> Result<crate::race::RaceStatus, Error> {
+    let db = open_db(&state)?;
+    state
+        .race
+        .status(
+            &db.pool,
+            &|| state.twitch.live_now(),
+            suit_core::now_millis(),
+        )
+        .await
+}
+
+/// Opens a race lobby; only while the stream is live.
+#[tauri::command]
+pub async fn race_open(
+    state: State<'_, AppState>,
+    config: suit_games::race::round::RaceConfig,
+) -> Result<suit_games::race::round::RaceView, Error> {
+    let db = open_db(&state)?;
+    state
+        .race
+        .open(
+            &db.pool,
+            &|| state.twitch.live_now(),
+            config,
+            suit_core::now_millis(),
+        )
+        .await
+}
+
+/// Cancels the race `id` and refunds every fee; a stale id never cancels a
+/// newer race.
+#[tauri::command]
+pub async fn race_cancel(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<suit_games::race::round::RaceView, Error> {
+    let db = open_db(&state)?;
+    state
+        .race
         .cancel(&db.pool, &id, suit_core::now_millis())
         .await
 }

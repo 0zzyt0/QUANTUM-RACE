@@ -14,13 +14,19 @@ pub enum Command {
     Heads,
     /// `!cruz`: a tails vote in the open Cara o Cruz round.
     Tails,
+    /// `!unirse`: join the Quantum Race lobby (pays the entry fee).
+    Join,
+    /// `!turbo`: one of the 3 boosts of a running race.
+    Turbo,
 }
 
-pub const COMMANDS: [Command; 4] = [
+pub const COMMANDS: [Command; 6] = [
     Command::Wallet,
     Command::Redeem,
     Command::Heads,
     Command::Tails,
+    Command::Join,
+    Command::Turbo,
 ];
 
 impl Command {
@@ -31,6 +37,8 @@ impl Command {
             Command::Redeem => &["canjear", "reclamar"],
             Command::Heads => &["cara"],
             Command::Tails => &["cruz"],
+            Command::Join => &["unirse"],
+            Command::Turbo => &["turbo"],
         }
     }
 }
@@ -164,6 +172,8 @@ mod tests {
         }
         assert_eq!(p(&format!("!cartera {}", "x".repeat(500))), None);
         assert_eq!(p("!cara"), Some((Command::Heads, Arg::None)));
+        assert_eq!(p("!unirse"), Some((Command::Join, Arg::None)));
+        assert_eq!(p("!TURBO"), Some((Command::Turbo, Arg::None)));
         assert_eq!(p("!CRUZ gg"), Some((Command::Tails, Arg::Invalid)));
     }
 

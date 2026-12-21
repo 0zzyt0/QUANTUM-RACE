@@ -31,6 +31,8 @@ pub enum EnvelopeKind {
 pub struct Envelope {
     pub kind: EnvelopeKind,
     pub view: View,
+    /// The view name, or a sub-topic of it such as `race.frame`.
+    pub topic: &'static str,
     pub seq: u64,
     pub at: i64,
     pub cue: Option<String>,
@@ -58,7 +60,7 @@ impl Envelope {
         serde_json::to_string(&Wire {
             v: 1,
             kind: self.kind,
-            topic: self.view.as_str(),
+            topic: self.topic,
             seq: self.seq,
             at: self.at,
             server_now,
@@ -142,6 +144,17 @@ impl OverlayHub {
     }
 
     fn publish(&self, kind: EnvelopeKind, view: View, payload: Value, cue: Option<String>) -> u64 {
+        self.publish_on(kind, view, view.as_str(), payload, cue)
+    }
+
+    fn publish_on(
+        &self,
+        kind: EnvelopeKind,
+        view: View,
+        topic: &'static str,
+        payload: Value,
+        cue: Option<String>,
+    ) -> u64 {
         let at = self.now();
         let mut channels = self.channels.lock().expect("overlay hub lock poisoned");
         let ch = &mut channels[view.index()];
@@ -149,6 +162,7 @@ impl OverlayHub {
         let env = Arc::new(Envelope {
             kind,
             view,
+            topic,
             seq: ch.seq,
             at,
             cue: clean_cue(cue),
@@ -179,6 +193,26 @@ impl OverlayHub {
     /// is not kept: a page that connects later does not see it.
     pub fn publish_event(&self, view: View, payload: Value, cue: Option<String>) -> u64 {
         self.publish(EnvelopeKind::Event, view, payload, cue)
+    }
+
+    /// Like [`Self::publish_event`] under a sub-topic of the view, such as
+    /// `race.frame` or `race.event`. `topic` must start with the view name
+    /// and a dot.
+    pub fn publish_topic_event(
+        &self,
+        view: View,
+        topic: &'static str,
+        payload: Value,
+        cue: Option<String>,
+    ) -> u64 {
+        assert!(
+            topic
+                .strip_prefix(view.as_str())
+                .is_some_and(|rest| rest.starts_with('.') && rest.len() > 1),
+            "topic {topic} is not under view {}",
+            view.as_str()
+        );
+        self.publish_on(EnvelopeKind::Event, view, topic, payload, cue)
     }
 
     /// Forgets a view's snapshot, e.g. on a profile switch. Connected pages
@@ -219,6 +253,27 @@ mod tests {
             wire,
             json!({"v":1,"type":"snapshot","topic":"balance","seq":1,"at":1000,"serverNow":2000,"payload":{"qc":5}})
         );
+    }
+
+    #[test]
+    fn sub_topics_share_the_view_sequence() {
+        let h = hub();
+        h.publish_snapshot(View::Race, json!({"proto": 1}));
+        let (_, mut rx) = h.subscribe(View::Race);
+        assert_eq!(
+            h.publish_topic_event(View::Race, "race.frame", json!({"tick": 1}), None),
+            2
+        );
+        let wire: Value = serde_json::from_str(&rx.try_recv().unwrap().to_wire(5)).unwrap();
+        assert_eq!(wire["topic"], "race.frame");
+        assert_eq!(wire["type"], "event");
+        assert_eq!(wire["seq"], 2);
+    }
+
+    #[test]
+    #[should_panic(expected = "not under view")]
+    fn a_sub_topic_of_another_view_is_refused() {
+        hub().publish_topic_event(View::Race, "coin.frame", json!({}), None);
     }
 
     #[test]

@@ -12,6 +12,42 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-20 — Claude — SQP-032: Muse's five minor notes (PR #121)
+
+- **Phase jump:** the jumper lands just ahead of 4th but stays behind 3rd when the pack is tight. The event reports the place it really took. The tight-pack test catches the mutant.
+- **Podium snapshot:** a skipped winner shows `prizeAmount: null`. A host test catches the mutant.
+- **Owner cancel:** it now publishes the `phase → cancelled` event (with a cue) together with the snapshot. Every cancel path sends that event, from the lobby too.
+- **Round:** a prize or refund already written under its own event id counts as done, so the round can be retried without paying anyone twice. A test covers this.
+- **Proto fixture:** it now also pins a countdown, a cancelled race and a QC podium with a skipped place.
+- **Checks:** Rust 343 passed; Clippy 1.100 clean; `pnpm check` 799 passed with 1 skipped.
+
+## 2026-12-20 — Claude — SQP-032: Muse review fixes (PR #121)
+
+- `rust` CI was red: Clippy 1.100 flagged a test loop (`needless_range_loop`) that 1.97 accepted. Fixed it, then ran fmt, Clippy and the tests on 1.100.
+- `!turbo` now writes a `chat.race.turbo` receipt in the same transaction. The request goes to the host only after commit, so a replayed IRC message spends no extra use. A test covers the replay, and a mutant is caught.
+- Turbo, respawn, worm latch and the displaced brake now last exactly their approved number of physics steps (1.5 s, 1.5 s, 2 s, 2 s) through `ends_after`. Before this fix each was one step short. The tests check the edge, and the off-by-one mutant fails them.
+- Rust: 341 passed.
+
+## 2026-12-18 — Claude — SQP-032 step c: race money, chat and desktop host
+
+- Added `refund_qc` (exactly-once refund to the same buckets; allowed while paused or quarantined; not lifetime QC) and the race record: lobby, fees, podium payout, refunds, stale-race cancel.
+- Added `!unirse` (fee once per message, live only) and `!turbo` (silent, eligible running pilots), the desktop race host (live binding, countdown, 10 Hz frames and events, drop or restart cancels and refunds) and `race_*` IPC with a golden fixture.
+- Verified locally: Rust 341 passed; `pnpm check` 799 passed with 1 skipped; fmt, Clippy and prettier clean; refund mutants caught. [Handoff](docs/handoff/2026-12-18-claude-SQP-032-race-engine.md). Reviewer: Muse.
+
+## 2026-12-18 — Claude — SQP-032 Race engine (contract + live simulation) ready for review
+
+- Aligned the `proto: 1` Rust types with the overlay contract of #120 (golden fixture `tests/fixtures/suit-race-proto1.json`); the overlay hub publishes `race.frame` / `race.event` sub-topics.
+- Added the track loader (shared `RaceTrackJson` schema, exact decimals) and the live simulation (OS CSPRNG, turbo, shields, worms, chokes, collisions, asteroids, nebulae, black hole, crates, missiles, phase jump, podium split).
+- Verified locally: Rust 319 passed; fmt and Clippy clean; a mutant of the once-per-crater rule is caught. The owner approved every proposed value on 2026-12-18 ("Valores aprobados"), including race length per size (60/90/120/150 s). [Handoff](docs/handoff/2026-12-18-claude-SQP-032-race-engine.md). Reviewers: Muse; Gemini for the contract.
+
+## 2026-12-18 — Claude — SQP-028b Coin follow-up ready for review
+
+- Implemented the notes from Muse's post-merge review of #116:
+  - the host reads the live window after its mutex and a connection are held, so a drop seen while waiting cancels the round instead of paying;
+  - corrected the `voted_in` comment;
+  - added a golden IPC fixture shared by the Rust serde test and a Vitest `coin.ts` test.
+- Verified locally: Rust 288 passed; `pnpm check` 797 passed with 1 skipped; fmt, Clippy and prettier clean; each new check fails on its mutant. [Handoff](docs/handoff/2026-12-18-claude-SQP-028b-coin-followup.md). Reviewer: Muse.
+
 ## 2026-12-18 — Gemini — SQP-031 Quantum Race 3D PBR OBS overlay presentation (`ADR-0024` / `proto: 1`) ready for review
 
 - Recorded owner's (`0zzyt0`) finalized Quantum Race rules & `SQP-031`/`SQP-032` split and posted formal TAKE `SQP-031` in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7847180536) (shield protects against explosive impacts AND Space Worms, not Space Nebulae; fixed horizon in 360° vertical loops; 5-step non-oscillating GPU degradation ladder before 2D fallback; zero parallel JS physics).
