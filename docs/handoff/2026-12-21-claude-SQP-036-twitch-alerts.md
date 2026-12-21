@@ -108,7 +108,8 @@ Aaron asked to choose his own audio file per alert type instead of fixed sounds.
 - **The sounds panel**, with a mocked backend: the file's bytes went out as the raw body with the kind header, and the row switched to "Archivo propio · WAV · 43 KB".
 - **Not verified here:** a real Twitch event end to end, and the sound as heard inside OBS on Windows. MP3 playback inside OBS depends on its browser build. OGG and WAV are the safest choice.
 
-## Open for the owner
+## Owner decisions (2026-12-21, [via Muse](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7919258143))
 
-- Choose your files in the app: OBS page, **Sonidos de las alertas**. Use short sounds of a few seconds.
-- Should rehearsal alerts be allowed in the Production profile too? Today they are, because they are tagged ENSAYO.
+- The six built-in sounds are approved as proposed.
+- Rehearsals are allowed in the Production profile too, always tagged ENSAYO. This is how it already works.
+- Your own files: choose them in the app's OBS page, in **Sonidos de las alertas**. Use short sounds of a few seconds.
