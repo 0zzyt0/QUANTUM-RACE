@@ -152,8 +152,7 @@ pub(super) fn draw(raw: &str, used: &mut BTreeSet<String>, limit: usize) -> Resu
     for pool in &mut pools {
         shuffle(pool)?;
     }
-    let mut deck = Vec::new();
-    let mut previous = None;
+    let mut deck: Vec<Question> = Vec::new();
     for n in 0..limit {
         let target = (n / 3).min(3);
         let Some(mut q) = (target..4)
@@ -164,12 +163,47 @@ pub(super) fn draw(raw: &str, used: &mut BTreeSet<String>, limit: usize) -> Resu
         };
         loop {
             shuffle(&mut q.options)?;
-            if Some(q.key()) != previous {
+            // Match v1 even when three questions fit in Twitch’s duplicate window.
+            if deck
+                .iter()
+                .rev()
+                .take(2)
+                .all(|prior| prior.key() != q.key())
+            {
                 break;
             }
         }
-        previous = Some(q.key());
         deck.push(q);
     }
     Ok(deck)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn correct_letters_avoid_both_previous_rounds() {
+        let mut bank: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/suit-quiz-bank.json"
+        ))
+        .unwrap();
+        let questions: Vec<_> = (0..25)
+            .map(|i| {
+                let mut item = bank["questions"][0].clone();
+                item["id"] = format!("TEST-{i}").into();
+                item["question"] = format!("Synthetic question {i}?").into();
+                item
+            })
+            .collect();
+        bank["questions"] = questions.into();
+        bank["questionCount"] = 25.into();
+        bank["levels"][0]["questionCount"] = 25.into();
+        let deck = draw(&bank.to_string(), &mut BTreeSet::new(), 25).unwrap();
+        assert_eq!(deck.len(), 25);
+        for triple in deck.windows(3) {
+            assert_ne!(triple[0].key(), triple[1].key());
+            assert_ne!(triple[1].key(), triple[2].key());
+            assert_ne!(triple[0].key(), triple[2].key());
+        }
+    }
 }

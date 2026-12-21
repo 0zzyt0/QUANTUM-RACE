@@ -15,6 +15,11 @@ fn config() -> Config {
 }
 const T0: i64 = 1_765_700_000_000;
 
+const LIVE: Observation = Observation {
+    generation: 8,
+    since: T0 - 60000,
+};
+
 async fn pool() -> (tempfile::TempDir, SqlitePool) {
     let dir = tempfile::tempdir().unwrap();
     let mut o = OpenOptions::new(dir.path().join("suit.sqlite"), DataEnvironment::Demo);
@@ -59,7 +64,7 @@ async fn qc(c: &mut SqliteConnection, u: i64) -> i64 {
 }
 
 async fn lobby(c: &mut SqliteConnection, cfg: Config) -> (String, Vec<i64>) {
-    let id = open(c, cfg, BANK, T0).await.unwrap().id;
+    let id = open(c, cfg, BANK, LIVE, T0).await.unwrap().id;
     let mut users = vec![];
     for i in 1..=3 {
         let user = pilot(c, i, 100).await;
@@ -85,11 +90,13 @@ async fn lobby(c: &mut SqliteConnection, cfg: Config) -> (String, Vec<i64>) {
         .await
         .unwrap();
         assert_eq!(
-            join(c, user, &format!("Pilot{i}"), T0 + 10).await.unwrap(),
+            join(c, user, &format!("Pilot{i}"), LIVE, T0 + 10)
+                .await
+                .unwrap(),
             Join::Joined
         );
         assert_eq!(
-            join(c, user, "duplicate", T0 + 11).await.unwrap(),
+            join(c, user, "duplicate", LIVE, T0 + 11).await.unwrap(),
             Join::Ignored
         );
         users.push(user);
@@ -121,13 +128,19 @@ async fn fixture_invalid_bank_ack_and_exclusive_open() {
     let mut c = pool.acquire().await.unwrap();
     let mut cfg = config();
     cfg.shields = true;
-    assert!(open(&mut c, cfg, BANK, T0).await.is_err());
+    assert!(open(&mut c, cfg, BANK, LIVE, T0).await.is_err());
     assert!(
-        open(&mut c, config(), &BANK.replace("TEST-2", "TEST-1"), T0)
-            .await
-            .is_err()
+        open(
+            &mut c,
+            config(),
+            &BANK.replace("TEST-2", "TEST-1"),
+            LIVE,
+            T0
+        )
+        .await
+        .is_err()
     );
-    let mut v = open(&mut c, config(), BANK, T0).await.unwrap();
+    let mut v = open(&mut c, config(), BANK, LIVE, T0).await.unwrap();
     v.id = "fixture".into();
     assert_eq!(
         json!({"live":true,"quiz":v}),
@@ -136,7 +149,7 @@ async fn fixture_invalid_bank_ack_and_exclusive_open() {
     assert!(
         matches!(suit_games::open_coin(&mut c,RewardKind::Qc,10,20,T0).await,Err(e) if e.code==ErrorCode::GameActive)
     );
-    assert!(open(&mut c, config(), BANK, T0).await.is_err());
+    assert!(open(&mut c, config(), BANK, LIVE, T0).await.is_err());
 }
 
 #[tokio::test]
@@ -150,38 +163,44 @@ async fn secrecy_cutoffs_automatic_reveal_elimination_and_exactly_once_payout() 
         assert!(!v.to_string().contains(secret));
     }
     let k = key(&v);
-    assert!(
-        !answer(&mut c, u[0], k, T0 + 14999, T0 + 15010)
+    assert_eq!(
+        answer(&mut c, u[0], k, T0 + 14999, T0 + 15010, Some(LIVE))
             .await
-            .unwrap()
+            .unwrap(),
+        AnswerOutcome::Ignored
     );
-    assert!(
-        answer(&mut c, u[0], k, T0 + 15100, T0 + 15101)
+    assert_eq!(
+        answer(&mut c, u[0], k, T0 + 15100, T0 + 15101, Some(LIVE))
             .await
-            .unwrap()
+            .unwrap(),
+        AnswerOutcome::Applied
     );
-    assert!(
-        !answer(&mut c, u[0], 'B', T0 + 15200, T0 + 15201)
+    assert_eq!(
+        answer(&mut c, u[0], 'B', T0 + 15200, T0 + 15201, Some(LIVE))
             .await
-            .unwrap()
+            .unwrap(),
+        AnswerOutcome::Ignored
     );
     let delay = tick(&mut c, &id, 35000).await;
     assert_eq!(delay["phase"], "safety_delay");
     assert!(delay.get("correctOptionKey").is_none());
-    assert!(
-        !answer(&mut c, u[1], k, T0 + 35000, T0 + 35001)
+    assert_eq!(
+        answer(&mut c, u[1], k, T0 + 35000, T0 + 35001, Some(LIVE))
             .await
-            .unwrap()
+            .unwrap(),
+        AnswerOutcome::Ignored
     );
-    assert!(
-        !answer(&mut c, u[1], k, T0 + 34999, T0 + 37000)
+    assert_eq!(
+        answer(&mut c, u[1], k, T0 + 34999, T0 + 37000, Some(LIVE))
             .await
-            .unwrap()
+            .unwrap(),
+        AnswerOutcome::Ignored
     );
-    assert!(
-        answer(&mut c, u[1], k, T0 + 34999, T0 + 35001)
+    assert_eq!(
+        answer(&mut c, u[1], k, T0 + 34999, T0 + 35001, Some(LIVE))
             .await
-            .unwrap()
+            .unwrap(),
+        AnswerOutcome::Applied
     );
     let reveal = tick(&mut c, &id, 37000).await;
     assert_eq!(reveal["correctOptionKey"], json!(k));
@@ -190,10 +209,11 @@ async fn secrecy_cutoffs_automatic_reveal_elimination_and_exactly_once_payout() 
     assert_eq!(next["round"], 2);
     assert_ne!(key(&next), k);
     assert!(next.get("correctOptionKey").is_none());
-    assert!(
-        !answer(&mut c, u[2], key(&next), T0 + 42100, T0 + 42150)
+    assert_eq!(
+        answer(&mut c, u[2], key(&next), T0 + 42100, T0 + 42150, Some(LIVE))
             .await
-            .unwrap()
+            .unwrap(),
+        AnswerOutcome::Ignored
     );
     // Everybody misses, so the two survivors stay.
     assert_eq!(tick(&mut c, &id, 64000).await["survivorCount"], 2);
@@ -258,10 +278,11 @@ async fn shield_tiers_and_paused_payout_return_ticket_fees() {
     cfg.rounds = 1;
     let (id, u) = lobby(&mut c, cfg).await;
     let v = tick(&mut c, &id, 15000).await;
-    assert!(
-        answer(&mut c, u[2], key(&v), T0 + 15001, T0 + 15001)
+    assert_eq!(
+        answer(&mut c, u[2], key(&v), T0 + 15001, T0 + 15001, Some(LIVE))
             .await
-            .unwrap()
+            .unwrap(),
+        AnswerOutcome::Applied
     );
     let v = tick(&mut c, &id, 37000).await;
     assert_eq!(v["shields"], json!({"tier1":0,"tier2":1,"tier3":1}));
@@ -313,13 +334,16 @@ async fn generation_change_during_settlement_rolls_back_the_whole_podium() {
 async fn owner_cancel_is_id_bound_and_too_few_players_get_the_entry_back() {
     let (_d, pool) = pool().await;
     let mut c = pool.acquire().await.unwrap();
-    let id = open(&mut c, config(), BANK, T0).await.unwrap().id;
+    let id = open(&mut c, config(), BANK, LIVE, T0).await.unwrap().id;
     let user = pilot(&mut c, 1, 100).await;
-    join(&mut c, user, "Pilot", T0 + 1).await.unwrap();
+    join(&mut c, user, "Pilot", LIVE, T0 + 1).await.unwrap();
     assert_eq!(tick(&mut c, &id, 15000).await["end"], "tooFew");
     assert_eq!(qc(&mut c, user).await, 100);
-    let new_id = open(&mut c, config(), BANK, T0 + 20000).await.unwrap().id;
-    join(&mut c, user, "Pilot", T0 + 20001).await.unwrap();
+    let new_id = open(&mut c, config(), BANK, LIVE, T0 + 20000)
+        .await
+        .unwrap()
+        .id;
+    join(&mut c, user, "Pilot", LIVE, T0 + 20001).await.unwrap();
     assert!(cancel(&mut c, &id, End::Owner, T0 + 21000).await.is_err());
     assert_eq!(qc(&mut c, user).await, 90);
     cancel(&mut c, &new_id, End::Owner, T0 + 22000)

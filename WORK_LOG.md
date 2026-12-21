@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-21 — ChatGPT — SQP-034 independent review fixes
+
+- A separate Codex reviewer requested changes on `99d318b`. [Follow-up in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7920527064). Record ignored player answer receipts so lifting quarantine cannot revive an earlier attempt. Match both the generation and verification time of the opening observation before charging a fee or applying an answer.
+- Restored the rate-limited quarantine notice and v1 exclusion of both previous correct letters. No fee, payout or timer defaults changed.
+- 147 Rust tests passed across suit-games, suit-commands and suit-economy. Two file writers ignored. Targeted Clippy and Windows GNU Clippy on the Tauri host passed. Re-review and fresh CI required.
+
 ## 2026-12-21 — ChatGPT — SQP-034 sync with #130
 
 - Owner approved the Quiz defaults and authorized merging #131 after synchronization and green CI on the final head. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7920463172).

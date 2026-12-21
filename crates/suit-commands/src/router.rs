@@ -185,7 +185,8 @@ impl Router {
 
         // The observation that covers the Twitch send time; re-checked under
         // the write lock right before commit.
-        let window = self.live_now().covering(msg.sent_at);
+        let live = self.live_now();
+        let window = live.covering(msg.sent_at);
         // Set when QC may have been spent inside `window` (a redemption or a
         // race entry fee), with the receipt type and the offline answer.
         let mut spent_in: Option<(u64, &'static str, Option<Text>)> = None;
@@ -202,9 +203,7 @@ impl Router {
         // A single letter is also ordinary conversation. Never create a
         // viewer from it, or store chat outside a live Quiz question.
         if let Some(key) = letter {
-            let (false, Some(generation)) = (delayed, window) else {
-                return Ok(None);
-            };
+            use suit_games::quiz::AnswerOutcome;
             if receipt_exists(&mut tx, &msg.message_id).await? {
                 return Ok(None);
             }
@@ -214,16 +213,38 @@ impl Router {
                     .fetch_optional(&mut *tx)
                     .await
                     .map_err(db_err)?;
-            if let Some(user) = user
-                && suit_games::quiz::answer(&mut tx, user, key, msg.sent_at, msg.received_at)
-                    .await?
-            {
-                write_receipt(&mut tx, msg, "chat.quiz.answer", Outcome::Applied).await?;
-                if self.live_generation() == Some(generation) {
-                    tx.commit().await.map_err(db_err)?;
+            let Some(user) = user else { return Ok(None) };
+            let observation = live.quiz_observation().filter(|_| !delayed);
+            let result = suit_games::quiz::answer(
+                &mut tx,
+                user,
+                key,
+                msg.sent_at,
+                msg.received_at,
+                observation,
+            )
+            .await?;
+            let outcome = match result {
+                AnswerOutcome::NotPlaying => return Ok(None),
+                AnswerOutcome::Applied => Outcome::Applied,
+                AnswerOutcome::Ignored | AnswerOutcome::Quarantined => Outcome::Ignored,
+            };
+            write_receipt(&mut tx, msg, "chat.quiz.answer", outcome).await?;
+            if self.live_now() != live {
+                tx.rollback().await.map_err(db_err)?;
+                let mut retry = pool.begin_with("BEGIN IMMEDIATE").await.map_err(db_err)?;
+                if !receipt_exists(&mut retry, &msg.message_id).await? {
+                    write_receipt(&mut retry, msg, "chat.quiz.answer", Outcome::Ignored).await?;
                 }
+                retry.commit().await.map_err(db_err)?;
+                return Ok(None);
             }
-            return Ok(None);
+            tx.commit().await.map_err(db_err)?;
+            return Ok(if result == AnswerOutcome::Quarantined {
+                self.quarantine_notice(msg)
+            } else {
+                None
+            });
         }
         let Some(parsed) = parsed else {
             return Ok(None);
@@ -298,7 +319,14 @@ impl Router {
                         (false, Some(generation)) => {
                             use suit_games::quiz::{self, Join};
                             let entry = if parsed.arg == Arg::None {
-                                quiz::join(&mut tx, user, &msg.display_name, msg.sent_at).await?
+                                quiz::join(
+                                    &mut tx,
+                                    user,
+                                    &msg.display_name,
+                                    live.quiz_observation().expect("covered live window"),
+                                    msg.sent_at,
+                                )
+                                .await?
                             } else if quiz::info(&mut tx, msg.sent_at)
                                 .await?
                                 .is_some_and(|v| v.phase.active())
@@ -315,6 +343,7 @@ impl Router {
                                 Join::NoQuiz if parsed.alias != "join" => {
                                     join(&mut tx, user, msg).await?
                                 }
+                                Join::Quarantined => (Outcome::Ignored, Answer::QuarantineNotice),
                                 Join::Joined => (Outcome::Applied, Answer::Chat(Text::QuizJoined)),
                                 Join::Insufficient => {
                                     (Outcome::Ignored, Answer::Chat(Text::QuizInsufficient))
@@ -391,22 +420,23 @@ impl Router {
                     reply_to: Some(msg.message_id.clone()),
                 },
             }),
-            Answer::QuarantineNotice => {
-                let last = self.notices.get(&msg.twitch_user_id);
-                if last.is_some_and(|t| msg.received_at - t < QUARANTINE_NOTICE_EVERY) {
-                    None
-                } else {
-                    self.notices
-                        .insert(msg.twitch_user_id.clone(), msg.received_at);
-                    Some(Response {
-                        text: Text::QuarantineNotice.render(&login, self.lang),
-                        delivery: Delivery::Whisper {
-                            to_user_id: msg.twitch_user_id.clone(),
-                            fallback_reply_to: Some(msg.message_id.clone()),
-                        },
-                    })
-                }
-            }
+            Answer::QuarantineNotice => self.quarantine_notice(msg),
+        })
+    }
+
+    fn quarantine_notice(&mut self, msg: &ChatMessage) -> Option<Response> {
+        let last = self.notices.get(&msg.twitch_user_id);
+        if last.is_some_and(|t| msg.received_at - t < QUARANTINE_NOTICE_EVERY) {
+            return None;
+        }
+        self.notices
+            .insert(msg.twitch_user_id.clone(), msg.received_at);
+        Some(Response {
+            text: Text::QuarantineNotice.render(&msg.login.to_ascii_lowercase(), self.lang),
+            delivery: Delivery::Whisper {
+                to_user_id: msg.twitch_user_id.clone(),
+                fallback_reply_to: Some(msg.message_id.clone()),
+            },
         })
     }
 }

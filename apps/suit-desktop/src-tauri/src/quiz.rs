@@ -45,13 +45,13 @@ impl QuizHost {
     ) -> Result<View> {
         let mut guard = self.0.lock().await;
         let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(storage)?;
-        let generation = live().generation().ok_or_else(offline)?;
-        let view = quiz::open(&mut tx, config, bank, now_millis()).await?;
-        if live().generation() != Some(generation) {
+        let observation = live().quiz_observation().ok_or_else(offline)?;
+        let view = quiz::open(&mut tx, config, bank, observation, now_millis()).await?;
+        if live().quiz_observation() != Some(observation) {
             return Err(offline());
         }
         tx.commit().await.map_err(storage)?;
-        *guard = Some((view.id.clone(), generation));
+        *guard = Some((view.id.clone(), observation.generation));
         Ok(view)
     }
 

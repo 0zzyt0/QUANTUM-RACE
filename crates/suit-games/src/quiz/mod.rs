@@ -108,8 +108,18 @@ struct Pilot {
     paid: i64,
 }
 
+/// Bind chat effects to the observation that opened this lobby. Generations
+/// restart with the process, so also compare the verification timestamp.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Observation {
+    pub generation: u64,
+    pub since: Millis,
+}
+
 #[derive(Serialize, Deserialize)]
 struct Round {
+    // Older persisted rounds lack a binding. Only cancellation is safe.
+    observation: Option<Observation>,
     id: String,
     config: Config,
     phase: Phase,
@@ -213,6 +223,7 @@ pub async fn open(
     c: &mut SqliteConnection,
     config: Config,
     bank: &str,
+    observation: Observation,
     at: Millis,
 ) -> Result<View> {
     check_time(at)?;
@@ -244,6 +255,7 @@ pub async fn open(
     let mut used = previous.map(|r| r.used).unwrap_or_default();
     let deck = bank::draw(bank, &mut used, config.rounds)?;
     let r = Round {
+        observation: Some(observation),
         id: uuid::Uuid::new_v4().to_string(),
         phase: Phase::Lobby,
         started: at,
@@ -271,6 +283,7 @@ pub async fn open(
 #[derive(Debug, PartialEq, Eq)]
 pub enum Join {
     NoQuiz,
+    Quarantined,
     Ignored,
     Insufficient,
     Joined,
@@ -281,6 +294,7 @@ pub async fn join(
     c: &mut SqliteConnection,
     user: UserId,
     name: &str,
+    observation: Observation,
     sent: Millis,
 ) -> Result<Join> {
     check_time(sent)?;
@@ -288,14 +302,20 @@ pub async fn join(
     let Some(mut r) = read(&mut tx).await?.filter(|r| r.phase.active()) else {
         return Ok(Join::NoQuiz);
     };
-    if r.phase != Phase::Lobby
+    if r.observation != Some(observation)
+        || sent < observation.since
+        || r.phase != Phase::Lobby
         || sent < r.started
         || sent >= r.deadline
         || r.pilots.len() >= 200
         || r.pilots.iter().any(|p| p.user == user)
-        || eligibility(&mut tx, user, Purpose::Minigame).await? != Verdict::Allowed
     {
         return Ok(Join::Ignored);
+    }
+    match eligibility(&mut tx, user, Purpose::Minigame).await? {
+        Verdict::Allowed => {}
+        Verdict::Quarantined => return Ok(Join::Quarantined),
+        _ => return Ok(Join::Ignored),
     }
     let tier = if r.config.shields {
         match sub_tier(&mut tx, user).await?.as_deref() {
@@ -354,39 +374,51 @@ pub async fn join(
     Ok(Join::Joined)
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub enum AnswerOutcome {
+    // Ordinary chat must not produce receipts.
+    NotPlaying,
+    Ignored,
+    Quarantined,
+    Applied,
+}
+
 pub async fn answer(
     c: &mut SqliteConnection,
     user: UserId,
     key: char,
     sent: Millis,
     received: Millis,
-) -> Result<bool> {
+    observation: Option<Observation>,
+) -> Result<AnswerOutcome> {
     let mut tx = c.begin().await.map_err(db)?;
     let Some(mut r) = read(&mut tx).await? else {
-        return Ok(false);
+        return Ok(AnswerOutcome::NotPlaying);
+    };
+    if !matches!(r.phase, Phase::Running | Phase::SafetyDelay) || !bank::KEYS.contains(&key) {
+        return Ok(AnswerOutcome::NotPlaying);
+    }
+    let Some(p) = r.pilots.iter_mut().find(|p| p.user == user) else {
+        return Ok(AnswerOutcome::NotPlaying);
     };
     let close = r.started + r.config.question_seconds * 1000;
-    if !matches!(r.phase, Phase::Running | Phase::SafetyDelay)
-        || !bank::KEYS.contains(&key)
+    if observation.is_none_or(|o| sent < o.since || r.observation != Some(o))
         || sent < r.started
         || sent >= close
         || received < sent
         || received >= close + r.config.safety_seconds * 1000
+        || p.eliminated.is_some()
+        || p.answer.is_some()
     {
-        return Ok(false);
+        return Ok(AnswerOutcome::Ignored);
     }
-    let Some(p) = r
-        .pilots
-        .iter_mut()
-        .find(|p| p.user == user && p.eliminated.is_none() && p.answer.is_none())
-    else {
-        return Ok(false);
-    };
-    if eligibility(&mut tx, user, Purpose::Minigame).await? != Verdict::Allowed {
-        return Ok(false);
+    match eligibility(&mut tx, user, Purpose::Minigame).await? {
+        Verdict::Allowed => {}
+        Verdict::Quarantined => return Ok(AnswerOutcome::Quarantined),
+        _ => return Ok(AnswerOutcome::Ignored),
     }
     p.answer = Some((key, sent - r.started));
     r.save(&mut tx, received).await?;
     tx.commit().await.map_err(db)?;
-    Ok(true)
+    Ok(AnswerOutcome::Applied)
 }

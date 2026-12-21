@@ -710,13 +710,11 @@ async fn turbo_reaches_the_host_only_for_a_running_pilot() {
     assert_eq!(turbo, ["ignored", "applied", "ignored", "ignored"]);
 }
 
-#[tokio::test]
-async fn quiz_receipts_deduplicate_fees_and_answers_across_questions() {
+async fn open_quiz(e: &Env) -> String {
     use suit_games::{
         RewardKind,
         quiz::{self, Config},
     };
-    let mut e = env(DataEnvironment::Demo).await;
     let mut c = e.pool.acquire().await.unwrap();
     suit_economy::ensure_rules(&mut c, T0 - 120000)
         .await
@@ -734,15 +732,24 @@ async fn quiz_receipts_deduplicate_fees_and_answers_across_questions() {
         shields: false,
         acknowledge_advantage: false,
     };
-    let id = quiz::open(
+    quiz::open(
         &mut c,
         cfg,
         include_str!("../../../tests/fixtures/suit-quiz-bank.json"),
+        e.gate.current().quiz_observation().unwrap(),
         T0,
     )
     .await
     .unwrap()
-    .id;
+    .id
+}
+
+#[tokio::test]
+async fn quiz_receipts_deduplicate_fees_and_answers_across_questions() {
+    use suit_games::quiz;
+    let mut e = env(DataEnvironment::Demo).await;
+    let id = open_quiz(&e).await;
+    let mut c = e.pool.acquire().await.unwrap();
     for name in ["101", "102", "103"] {
         let user = e.follower(name, 100).await;
         let m = e.msg(name, "!unirse", T0 + 1000);
@@ -768,8 +775,10 @@ async fn quiz_receipts_deduplicate_fees_and_answers_across_questions() {
             .await
             .unwrap();
     assert_eq!(types.iter().filter(|s| *s == "chat.quiz.join").count(), 3);
-    assert_eq!(types.iter().filter(|s| *s == "chat.quiz.answer").count(), 4);
-    assert!(e.receipts().await.iter().all(|(_, v)| v == "applied"));
+    assert_eq!(types.iter().filter(|s| *s == "chat.quiz.answer").count(), 5);
+    let receipts = e.receipts().await;
+    assert_eq!(receipts.iter().filter(|(_, v)| v == "applied").count(), 7);
+    assert_eq!(receipts[4].1, "ignored");
 }
 
 #[tokio::test]
@@ -778,5 +787,97 @@ async fn quiz_english_alias_does_not_spend_on_a_race() {
     open_race(&e, 25).await;
     let user = e.follower("765", 100).await;
     assert!(e.say("765", "!join", T0 + 500).await.is_none());
+    assert_eq!(e.wallet(user).await.0, 100);
+}
+
+#[tokio::test]
+async fn quiz_ignores_replayed_answer_after_quarantine_is_lifted() {
+    let mut e = env(DataEnvironment::Demo).await;
+    let id = open_quiz(&e).await;
+    for name in ["201", "202", "203"] {
+        e.follower(name, 100).await;
+        e.say(name, "!join", T0 + 500).await.unwrap();
+    }
+    let mut c = e.pool.acquire().await.unwrap();
+    suit_games::quiz::step(&mut c, Some(&id), T0 + 15000)
+        .await
+        .unwrap();
+    let user = e.user("201").await;
+    set_quarantine(
+        &mut c,
+        user,
+        true,
+        "quiz-on",
+        "test quarantine",
+        "owner",
+        T0 + 15100,
+    )
+    .await
+    .unwrap();
+    let mut m = e.msg("201", "A", T0 + 15200);
+    let response = e.router.handle(&e.pool, &m).await.unwrap().unwrap();
+    assert!(matches!(response.delivery, Delivery::Whisper { .. }));
+    set_quarantine(
+        &mut c,
+        user,
+        false,
+        "quiz-off",
+        "test release",
+        "owner",
+        T0 + 16000,
+    )
+    .await
+    .unwrap();
+    m.received_at = T0 + 16100;
+    assert!(e.router.handle(&e.pool, &m).await.unwrap().is_none());
+    e.say("201", "B", T0 + 16300).await;
+    e.say("999", "A", T0 + 16400).await;
+    let events = e.receipts().await;
+    assert_eq!(events.len(), 5);
+    assert_eq!(
+        events[3],
+        (format!("chat:{}", m.message_id), "ignored".into())
+    );
+    assert_eq!(events[4].1, "applied");
+}
+
+#[tokio::test]
+async fn quiz_never_charges_a_lobby_left_over_from_the_previous_observation() {
+    let mut e = env(DataEnvironment::Demo).await;
+    open_quiz(&e).await;
+    let user = e.follower("301", 100).await;
+    e.gate.close();
+    e.gate.open(T0 + 1000);
+    assert!(e.say("301", "!unirse", T0 + 1500).await.is_none());
+    assert_eq!(e.wallet(user).await.0, 100);
+    assert_eq!(e.receipts().await[0].1, "ignored");
+    let fees: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM quantum_transactions WHERE source='minigame_fee'")
+            .fetch_one(&e.pool)
+            .await
+            .unwrap();
+    assert_eq!(fees, 0);
+}
+
+#[tokio::test]
+async fn quiz_quarantine_join_notice_is_rate_limited() {
+    let mut e = env(DataEnvironment::Demo).await;
+    open_quiz(&e).await;
+    let user = e.follower("401", 100).await;
+    let mut c = e.pool.acquire().await.unwrap();
+    set_quarantine(
+        &mut c,
+        user,
+        true,
+        "quiz-join",
+        "test quarantine",
+        "owner",
+        T0 + 50,
+    )
+    .await
+    .unwrap();
+    let reply = e.say("401", "!unirse", T0 + 1000).await.unwrap();
+    assert!(matches!(reply.delivery, Delivery::Whisper { .. }));
+    assert!(e.say("401", "!unirse", T0 + 2000).await.is_none());
     assert_eq!(e.wallet(user).await.0, 100);
 }
