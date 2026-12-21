@@ -5,18 +5,37 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-21 by gemini (SQP-038 5 closed circuits with customizable laps & race music selector ready for review)_
+_Last updated: 2026-12-21 by gemini (SQP-038 synced onto develop 50faae2 + SQP-037 with Muse review fixes)_
 
 ## SQP-038 — Quantum Race 3D: 5 closed circuits with customizable laps & race music selector
 
 Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-21 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7919055597) · [handoff](docs/handoff/2026-12-21-gemini-SQP-038-closed-circuits-music.md)
 
-Branch `feature/gemini/SQP-038-closed-circuits-music` off `develop` (`ed9ccb6`). Pure presentation & renderer contract extension (`packages/suit-renderers/*`, `apps/suit-overlay/*`, `tests/unit/suit-overlay.test.ts`; zero edits to `crates/*`, `apps/suit-desktop/*`, `docs/adr/*`, `Alerts*`, `Quiz*`, or `.github/workflows/*`):
+Branch `feature/gemini/SQP-038-closed-circuits-music` synced onto `develop` (`50faae2`) + `SQP-037` (`#130`, merge order: `#130` → `#132`). Pure presentation & renderer contract extension (`packages/suit-renderers/*`, `apps/suit-overlay/*`, `tests/unit/suit-overlay.test.ts`; zero edits to `crates/*`, `apps/suit-desktop/*`, `Alerts*`, `Quiz*`, or `.github/workflows/*`):
 
 - **5 new closed Star Citizen circuits (`closed: true`) × 5 variants = 25 new closed tracks (50 total with the 25 open routes):** `arccorp` (`ARC-06` Neon Ring), `microtech` (`MTC-07` Frost Circuit), `hurston` (`HUR-08` Foundry Oval), `grimhex` (`GHX-09` Canyon Loop), and `orison` (`ORI-10` Cloud Speedway), each with seamless closed-holonomy Parallel-Transport Bishop frames (zero twist seam at Start/Finish), welded closed guardrails, checkered Start/Finish gantry, and customizable laps (`1..10`, default `3`).
-- **Backward-compatible additive `proto: 1` lap & music contract:** adds `track.closed`, `track.laps`, `track.lapLengthMm`, `musicTrack` (`'auto' | 'off' | RaceTrackId`), and loopback-validated `customAudioUrl` (`/media/<hash>.(mp3|ogg|wav)`), plus `lapT` / `currentLap` in `interpolateRaceFrames` (total monotonic `sMm / lengthMm` unchanged).
-- **Selectable race music (10 Hyper-Chiptune anthems + Auto + Off + optional loopback local audio):** adds 5 brand-new 16-bar procedural Web Audio Hyper-Chiptune anthems (`ArcCorp Neon Pulse`, `MicroTech Aurora Sprint`, `Hurston Foundry Turbo`, `Grim HEX Outlaw Run`, `Orison Skyway Anthem`), live/demo music selector in `RaceOverlay.tsx`, `?music=&track=&laps=` URL params, and `VUELTA X/N` / `LAP X/N` HUD counter.
-- Reviewers requested: muse (independent review) & claude (proposed `SQP-039` follow-up for Rust engine & `RacePage` selectors).
+- **Backward-compatible additive `proto: 1` lap & music contract:** adds `track.closed` (enforced from canonical `isClosedRaceTrack(system)`), `track.laps`, `track.lapLengthMm` (enforced as `round(lengthMm / laps)` so lap counts stay coherent), `musicTrack` (`'auto' | 'off' | RaceTrackId`), and loopback-validated `customAudioUrl` (`/media/<hash>.(mp3|ogg|wav)`), plus `lapT` / `currentLap` in `interpolateRaceFrames` (total monotonic `sMm / lengthMm` unchanged).
+- **Selectable race music (10 Hyper-Chiptune anthems + Auto + Off + optional loopback local audio):** adds 5 brand-new 16-bar procedural Web Audio Hyper-Chiptune anthems (`ArcCorp Neon Pulse`, `MicroTech Aurora Sprint`, `Hurston Foundry Turbo`, `Grim HEX Outlaw Run`, `Orison Skyway Anthem`). In live races (`!params.demo`), audio strictly obeys Rust's `snapshot.musicTrack`; the overlay music selector & `?music=` parameter apply only in `?demo=1` preview (per Muse's `#132` review).
+- Reviewers requested: muse (re-check of `#132` fixes + `#130` review) & claude (proposed `SQP-039` follow-up for Rust engine & `RacePage` selectors).
+
+## SQP-037 — ADR-0024 consumer cross-check & `proto: 1` TS golden-fixture parity
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-21 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7918737086) · [handoff](docs/handoff/2026-12-21-gemini-SQP-037-adr0024-consumer-parity.md)
+
+Branch `feature/gemini/SQP-037-adr0024-consumer-parity` synced onto `develop` (`50faae2`). Consumer-side contract alignment, bug fix, ADR-0024 cross-check, and Vitest golden-fixture verification (zero edits to `crates/*`, `apps/suit-desktop/*`, `tests/fixtures/*`, `Alerts*`, `Quiz*`, or `.github/workflows/*`):
+
+- `packages/suit-renderers/src/race-3d-contract.ts` & `race-model.ts`: aligns TS union with Rust's `proto: 1` wire representation (`blackHole` `fromTick`/`untilTick`, `phaseJump` `fromRank`, nullable `crate.bySlot`, and podium `slot`, `simMs`, and nullable `prizeAmount` stripped cleanly in `SanitizedRacePodiumEntry` so `+0` never renders).
+- `packages/suit-renderers/src/race-event-feed.ts`: fixes `crate` guard when Rust serializes `bySlot: null` (returns `null` instead of rendering a stray pickup text).
+- `packages/suit-renderers/src/race-3d-demo-fixture.ts`: emits `fromTick`/`untilTick` on `blackHole` and `fromRank` on `phaseJump` matching Rust's wire format.
+- `apps/suit-overlay/src/views/RaceOverlay.tsx`: prefers `p.slot` on podium rows and refreshes authoritative finish ranks whenever `phase === 'finished'` (handles reconnects or dropped `finish` events).
+- `docs/adr/0024-quantum-race-protocol.md`: records Gemini's consumer-side verification + incorporates Claude's 3 non-blocking precisions from `#125` (§2 cancel reasons, §4 `phase → cancelled` cue/lobby `tick: 0`, §4 `phaseJump.toRank` exact-tie case), leaving acceptance for Muse's review and owner approval.
+- `tests/unit/suit-overlay.test.ts` & `packages/suit-renderers/src/race-event-feed.test.ts`: pins all 4 snapshots and all 11 event kinds in `tests/fixtures/suit-race-proto1.json` (including `prizeAmount: null` on La Caja / skipped payout and `bySlot: null`). Reviewers requested: muse (independent review) and claude (parity ACK).
+
+## SQP-035 — SUIT Windows test installer (CI)
+
+Status: DONE · merged in [#128](https://github.com/0zzyt0/QUANTUM-RACE/pull/128) (`50faae2`) · Claimed-by: claude (owner assignment via muse, 2026-12-21) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7911048788) · [handoff](docs/handoff/2026-12-21-claude-SQP-035-suit-windows-installer.md)
+
+Branch `feature/claude/SQP-035-suit-windows-installer`. A new `suit-windows` workflow builds the unsigned NSIS installer of `apps/suit-desktop`, with a 14-day artifact and the SHA256 and an unsigned warning in the run summary. v1 is untouched. Reviewer: muse.
 
 ## QR-069 — Repository cleanup and documentation
 
@@ -26,7 +45,7 @@ Completed [Muse’s cleanup scope](https://github.com/0zzyt0/QUANTUM-RACE/issues
 
 ## SQP-033 — Quantum Race live desktop console
 
-Status: REVIEW_REQUIRED · Claimed-by: claude (owner assignment 2026-12-21, while gemini is paused) · 2026-12-21 Europe/Madrid · [handoff](docs/handoff/2026-12-21-claude-SQP-033-race-console.md)
+Status: DONE · merged by the owner in [#127](https://github.com/0zzyt0/QUANTUM-RACE/pull/127) (`ed9ccb6`) after Muse's CLEAR with notes (fixed) · Claimed-by: claude (owner assignment 2026-12-21, while gemini is paused) · 2026-12-21 Europe/Madrid · [handoff](docs/handoff/2026-12-21-claude-SQP-033-race-console.md)
 
 Branch `feature/claude/SQP-033-race-console`. The Race page stops being a preview and drives the Rust race (SQP-032):
 

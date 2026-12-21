@@ -181,7 +181,7 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
   const [demoVariant, setDemoVariant] = useState(0);
   const [demoLaps, setDemoLaps] = useState<number>(params.laps ?? RACE_DEFAULT_CLOSED_LAPS);
   const [cameraMode, setCameraMode] = useState<RaceCameraMode>('auto_tv');
-  const [musicTrack, setMusicTrack] = useState<RaceMusicTrackId>(params.music ?? 'auto');
+  const [demoMusicTrack, setDemoMusicTrack] = useState<RaceMusicTrackId>(params.music ?? 'auto');
   const [degradationLevel, setDegradationLevel] = useState<number>(0);
   const [audioMuted, setAudioMuted] = useState(false);
   const [musicMuted, setMusicMuted] = useState(false);
@@ -230,7 +230,7 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
             demoVariant,
             cameraMode,
             demoLaps,
-            musicTrack,
+            demoMusicTrack,
           )
         : null,
     [
@@ -242,7 +242,7 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
       demoVariant,
       cameraMode,
       demoLaps,
-      musicTrack,
+      demoMusicTrack,
     ],
   );
 
@@ -272,7 +272,7 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
     [rawIncoming],
   );
 
-  // Reset per-race accumulators when a new `raceId` starts on WS
+  // Reset per-race accumulators when a new `raceId` starts on WS, and sync authoritative podium ranks on finish
   useEffect(() => {
     if (!liveSnapshot || params.demo) return;
     if (liveSnapshot.raceId !== lastRaceIdRef.current) {
@@ -282,8 +282,8 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
       const initFinish = new Map<number, number>();
       if (liveSnapshot.phase === 'finished') {
         for (const p of liveSnapshot.podium) {
-          const gridMatch = liveSnapshot.grid.find((g) => g.pilotId === p.pilotId);
-          if (gridMatch) initFinish.set(gridMatch.slot, p.rank);
+          const slot = p.slot ?? liveSnapshot.grid.find((g) => g.pilotId === p.pilotId)?.slot;
+          if (slot !== undefined) initFinish.set(slot, p.rank);
         }
       }
       setWsFinishRanks(initFinish);
@@ -291,10 +291,23 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
       setWsNextFrame(liveSnapshot.lastFrame);
       setWsFrameAtMs(performance.now());
       setCameraMode(liveSnapshot.cameraMode);
-      if (params.music === undefined) {
-        setMusicTrack(liveSnapshot.musicTrack);
-      }
-    } else if (liveSnapshot.lastFrame && !wsNextFrame) {
+      return;
+    }
+    if (liveSnapshot.phase === 'finished' && liveSnapshot.podium.length > 0) {
+      setWsFinishRanks((prev) => {
+        let changed = false;
+        const next = new Map(prev);
+        for (const p of liveSnapshot.podium) {
+          const slot = p.slot ?? liveSnapshot.grid.find((g) => g.pilotId === p.pilotId)?.slot;
+          if (slot !== undefined && next.get(slot) !== p.rank) {
+            next.set(slot, p.rank);
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }
+    if (liveSnapshot.lastFrame && !wsNextFrame) {
       setWsPrevFrame(liveSnapshot.lastFrame);
       setWsNextFrame(liveSnapshot.lastFrame);
       setWsFrameAtMs(performance.now());
@@ -512,7 +525,7 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
               eventsTotal={activeEventsTotal}
               finishRankBySlot={activeFinishRanks}
               cameraMode={cameraMode}
-              musicTrack={musicTrack}
+              musicTrack={params.demo ? demoMusicTrack : liveSnapshot.musicTrack}
               transparent={params.transparent}
               targetFps={params.fps}
               reducedMotion={reducedMotion}
@@ -796,39 +809,39 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
                         </button>
                       </>
                     )}
+
+                    <select
+                      className="ov-race3d-select"
+                      aria-label={lang === 'en' ? 'Demo race music' : 'Música demo de carrera'}
+                      value={demoMusicTrack}
+                      onChange={(e) => {
+                        setDemoMusicTrack(normalizeRaceMusicTrack(e.target.value));
+                        setAudioUnlockNonce((n) => n + 1);
+                      }}
+                    >
+                      <option value="auto">
+                        {lang === 'en' ? '♪ Music: Auto (Track)' : '♪ Música: Auto (Circuito)'}
+                      </option>
+                      <optgroup label={lang === 'en' ? 'Open Anthems' : 'Himnos Abiertos'}>
+                        {RACE_OPEN_TRACK_IDS.map((id) => (
+                          <option key={id} value={id}>
+                            ♪ {RACE_TRACK_THEMES[id].name[lang]}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label={lang === 'en' ? 'Closed Anthems' : 'Himnos Cerrados'}>
+                        {RACE_CLOSED_TRACK_IDS.map((id) => (
+                          <option key={id} value={id}>
+                            ♪ {RACE_TRACK_THEMES[id].name[lang]}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <option value="off">
+                        {lang === 'en' ? '♪ Music: Off' : '♪ Música: Silencio'}
+                      </option>
+                    </select>
                   </div>
                 )}
-
-                <select
-                  className="ov-race3d-select"
-                  aria-label={lang === 'en' ? 'Race music' : 'Música de carrera'}
-                  value={musicTrack}
-                  onChange={(e) => {
-                    setMusicTrack(normalizeRaceMusicTrack(e.target.value));
-                    setAudioUnlockNonce((n) => n + 1);
-                  }}
-                >
-                  <option value="auto">
-                    {lang === 'en' ? '♪ Music: Auto (Track)' : '♪ Música: Auto (Circuito)'}
-                  </option>
-                  <optgroup label={lang === 'en' ? 'Open Anthems' : 'Himnos Abiertos'}>
-                    {RACE_OPEN_TRACK_IDS.map((id) => (
-                      <option key={id} value={id}>
-                        ♪ {RACE_TRACK_THEMES[id].name[lang]}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label={lang === 'en' ? 'Closed Anthems' : 'Himnos Cerrados'}>
-                    {RACE_CLOSED_TRACK_IDS.map((id) => (
-                      <option key={id} value={id}>
-                        ♪ {RACE_TRACK_THEMES[id].name[lang]}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <option value="off">
-                    {lang === 'en' ? '♪ Music: Off' : '♪ Música: Silencio'}
-                  </option>
-                </select>
 
                 <button
                   type="button"

@@ -95,7 +95,7 @@ export function describeRaceEvent(
       };
     }
     case 'crate': {
-      if (ev.active || ev.bySlot === undefined) return null;
+      if (ev.active || ev.bySlot === undefined || ev.bySlot === null) return null;
       const who = pilotName(grid, ev.bySlot, lang);
       const item =
         ev.kindType === 'shield'

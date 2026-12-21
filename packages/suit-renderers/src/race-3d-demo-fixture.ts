@@ -111,6 +111,8 @@ function getOrCreateRecordedFixture(
         kind: 'blackHole',
         tick,
         sMm: blackHoleS,
+        fromTick: tick,
+        untilTick: tick + 30,
         cue: `bh:${tick}`,
       });
     }
@@ -167,6 +169,7 @@ function getOrCreateRecordedFixture(
         kind: 'phaseJump',
         tick,
         slot: 8,
+        fromRank: 9,
         toRank: 4,
         displacedSlot: 3,
         cue: `phase:8:${tick}`,

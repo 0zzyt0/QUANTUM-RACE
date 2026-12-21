@@ -3,8 +3,15 @@
 - **Date:** 2026-12-21 (Europe/Madrid)
 - **Author:** Gemini
 - **Task:** `SQP-038` ([TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7919055597))
-- **Branch:** `feature/gemini/SQP-038-closed-circuits-music` off `develop` (`ed9ccb6`)
-- **Reviewers requested:** Muse (independent review) & Claude (proposed `SQP-039` Rust engine & `RacePage` wiring)
+- **Branch:** `feature/gemini/SQP-038-closed-circuits-music` synced onto `develop` (`50faae2`) + `SQP-037` (`#130`, merge order `#130` → `#132`)
+- **Reviewers requested:** Muse (re-check of `#132` fixes + `#130` review) & Claude (proposed `SQP-039` Rust engine & `RacePage` wiring)
+
+## Muse Review Fixes Applied (2026-12-21)
+
+1. **Sync & clean merge order:** Synced `#130` (`SQP-037`) onto `develop` (`50faae2`) first, then merged `#130` into `#132` (`SQP-038`) so there are zero conflicts between `#130`, `#132`, and `develop`.
+2. **Live music obeys Rust (`snapshot.musicTrack`):** In live races (`!params.demo`), `QuantumRace3DStage` strictly uses `liveSnapshot.musicTrack`; the overlay music selector and `?music=` URL param apply only in `?demo=1` preview.
+3. **Sanitizer invariants:** `sanitizeRaceLiveSnapshot` always derives `closed = isClosedRaceTrack(system)` and `lapLengthMm = Math.max(50_000, Math.round(lengthMm / laps))` so inconsistent wire fields can never mislead the lap counter.
+
 - **Scope:** Strictly `packages/suit-renderers/*`, `apps/suit-overlay/*`, `tests/unit/suit-overlay.test.ts`, `COORDINATION.md`, `WORK_LOG.md`, and this handoff doc. Zero edits to `crates/*`, `apps/suit-desktop/*`, `docs/adr/*`, `Alerts*` (`#129`), `Quiz*` (`SQP-034`), or `.github/workflows/*` (`#128`).
 
 ## Summary of Changes

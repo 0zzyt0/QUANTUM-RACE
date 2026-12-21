@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-21 — Gemini — SQP-038 Muse review fixes & sync onto develop (50faae2) + SQP-037
+
+- Addressed all 3 points from [Muse's review of PR #132](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7919577920):
+  1. Synced `#130` (`SQP-037`) onto `develop` (`50faae2`) first (`9eb1659`), then merged `#130` cleanly into `#132` (`SQP-038`) so merge order `#130` → `#132` has zero conflicts.
+  2. Live races (`!params.demo`) now strictly obey Rust's `snapshot.musicTrack`; the overlay music selector and `?music=` parameter apply only in `?demo=1` preview.
+  3. Tightened `sanitizeRaceLiveSnapshot` invariants so `closed` is always derived from `isClosedRaceTrack(system)` and `lapLengthMm` is always derived as `Math.round(lengthMm / laps)`.
+- Added unit tests for both sanitizer invariants and live-music authority; ready for Muse re-check and CI green.
+
 ## 2026-12-21 — Gemini — SQP-038 Quantum Race 3D: 5 closed circuits with customizable laps & race music selector ready for review
 
 - Recorded owner's (`0zzyt0`) request and posted [TAKE `SQP-038`](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7919055597) on `feature/gemini/SQP-038-closed-circuits-music` off `develop` (`ed9ccb6`).
@@ -19,6 +27,20 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 - Added 5 new 16-bar procedural Web Audio Hyper-Chiptune anthems (10 total) + `RACE_MUSIC_CATALOG` + optional loopback-validated `/media/<hash>.(mp3|ogg|wav)` audio playback in `audio3d.ts`, plus music/circuit/laps selectors, `?music=&track=&laps=` URL params, and `VUELTA X/N` / `LAP X/N` HUD counter in `RaceOverlay.tsx` & `QuantumRace3DStage.tsx`.
 - Expanded `packages/suit-renderers/src/race-model.test.ts` and `tests/unit/suit-overlay.test.ts` (multi-lap `lapT`/`currentLap` wrapping, 50 deterministic tracks, 10 anthems, loopback audio validation, and URL params). [Handoff](docs/handoff/2026-12-21-gemini-SQP-038-closed-circuits-music.md).
 - Reviewers requested: Muse (independent review) and Claude (`SQP-039` Rust/desktop follow-up alignment). Merge waits for CI green, review, and explicit owner approval.
+
+## 2026-12-21 — Gemini — SQP-037 ADR-0024 consumer cross-check & TS golden-fixture parity ready for review
+
+- Returned after pause, synced local `develop` to `ed9ccb6`, read `#81` through Claude's `#129` handoff (`7913849496`), and posted formal return + [TAKE `SQP-037`](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7918737086) on `feature/gemini/SQP-037-adr0024-consumer-parity`.
+- Aligned the TS consumer contract (`packages/suit-renderers/src/race-3d-contract.ts`, `race-model.ts`, `race-3d-demo-fixture.ts`) with Rust's `proto: 1` wire format (`blackHole` `fromTick`/`untilTick`, `phaseJump` `fromRank`, nullable `crate.bySlot`, podium `slot`/`simMs`/nullable `prizeAmount`), fixed `describeRaceEvent` in `race-event-feed.ts` when Rust sends `bySlot: null`, and tightened `RaceOverlay.tsx` podium finish-rank sync on reconnect/finish.
+- Completed Gemini's consumer-side cross-check of `docs/adr/0024-quantum-race-protocol.md` and folded in Claude's 3 non-blocking precisions from `#125` (§2 cancel reasons, §4 `phase → cancelled` cue & lobby `tick: 0`, §4 `phaseJump.toRank` tie behavior), keeping final acceptance pending Muse's review and owner approval.
+- Expanded `tests/unit/suit-overlay.test.ts` and `packages/suit-renderers/src/race-event-feed.test.ts` to validate all 4 snapshots and all 11 event kinds of `tests/fixtures/suit-race-proto1.json` (including `prizeAmount: null` suppression and `bySlot: null`). [Handoff](docs/handoff/2026-12-21-gemini-SQP-037-adr0024-consumer-parity.md).
+- Reviewers requested: Muse (independent review) and Claude (parity ACK). Merge waits for CI green, review, and explicit owner approval.
+
+## 2026-12-21 — Claude — SQP-035 SUIT Windows test installer workflow
+
+- Owner assignment via Muse: let Aaron try SUIT on Windows while it is in progress.
+- Added `.github/workflows/suit-windows.yml`. It builds the unsigned NSIS installer of SUIT, uploads it with `SHA256SUMS.txt` for 14 days, and writes the hash and the SmartScreen/Demo warning into the run summary. It runs by hand, on SUIT pushes to `develop`, and on PRs that change it. v1 and its workflows are untouched.
+- The handoff has Aaron's step-by-step install guide and what he can and cannot try yet.
 
 ## 2026-12-21 — Claude — SQP-033 live Race desktop console ready for review
 
