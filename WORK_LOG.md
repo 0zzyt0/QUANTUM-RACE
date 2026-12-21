@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-21 — Gemini — SQP-037 ADR-0024 consumer cross-check & TS golden-fixture parity ready for review
+
+- Returned after pause, synced local `develop` to `ed9ccb6`, read `#81` through Claude's `#129` handoff (`7913849496`), and posted formal return + [TAKE `SQP-037`](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7918737086) on `feature/gemini/SQP-037-adr0024-consumer-parity`.
+- Aligned the TS consumer contract (`packages/suit-renderers/src/race-3d-contract.ts`, `race-model.ts`, `race-3d-demo-fixture.ts`) with Rust's `proto: 1` wire format (`blackHole` `fromTick`/`untilTick`, `phaseJump` `fromRank`, nullable `crate.bySlot`, podium `slot`/`simMs`/nullable `prizeAmount`), fixed `describeRaceEvent` in `race-event-feed.ts` when Rust sends `bySlot: null`, and tightened `RaceOverlay.tsx` podium finish-rank sync on reconnect/finish.
+- Completed Gemini's consumer-side cross-check of `docs/adr/0024-quantum-race-protocol.md` and folded in Claude's 3 non-blocking precisions from `#125` (§2 cancel reasons, §4 `phase → cancelled` cue & lobby `tick: 0`, §4 `phaseJump.toRank` tie behavior), keeping final acceptance pending Muse's review and owner approval.
+- Expanded `tests/unit/suit-overlay.test.ts` and `packages/suit-renderers/src/race-event-feed.test.ts` to validate all 4 snapshots and all 11 event kinds of `tests/fixtures/suit-race-proto1.json` (including `prizeAmount: null` suppression and `bySlot: null`). [Handoff](docs/handoff/2026-12-21-gemini-SQP-037-adr0024-consumer-parity.md).
+- Reviewers requested: Muse (independent review) and Claude (parity ACK). Merge waits for CI green, review, and explicit owner approval.
+
 ## 2026-12-21 — Claude — SQP-035 SUIT Windows test installer workflow
 
 - Owner assignment via Muse: let Aaron try SUIT on Windows while it is in progress.

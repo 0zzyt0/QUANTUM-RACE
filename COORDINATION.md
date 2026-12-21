@@ -5,11 +5,24 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-21 by claude (SQP-035 SUIT Windows test installer claimed)_
+_Last updated: 2026-12-21 by gemini (SQP-037 synced onto develop 50faae2 after #128; ready for review)_
+
+## SQP-037 — ADR-0024 consumer cross-check & `proto: 1` TS golden-fixture parity
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-21 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7918737086) · [handoff](docs/handoff/2026-12-21-gemini-SQP-037-adr0024-consumer-parity.md)
+
+Branch `feature/gemini/SQP-037-adr0024-consumer-parity` synced onto `develop` (`50faae2`). Consumer-side contract alignment, bug fix, ADR-0024 cross-check, and Vitest golden-fixture verification (zero edits to `crates/*`, `apps/suit-desktop/*`, `tests/fixtures/*`, `Alerts*`, `Quiz*`, or `.github/workflows/*`):
+
+- `packages/suit-renderers/src/race-3d-contract.ts` & `race-model.ts`: aligns TS union with Rust's `proto: 1` wire representation (`blackHole` `fromTick`/`untilTick`, `phaseJump` `fromRank`, nullable `crate.bySlot`, and podium `slot`, `simMs`, and nullable `prizeAmount` stripped cleanly in `SanitizedRacePodiumEntry` so `+0` never renders).
+- `packages/suit-renderers/src/race-event-feed.ts`: fixes `crate` guard when Rust serializes `bySlot: null` (returns `null` instead of rendering a stray pickup text).
+- `packages/suit-renderers/src/race-3d-demo-fixture.ts`: emits `fromTick`/`untilTick` on `blackHole` and `fromRank` on `phaseJump` matching Rust's wire format.
+- `apps/suit-overlay/src/views/RaceOverlay.tsx`: prefers `p.slot` on podium rows and refreshes authoritative finish ranks whenever `phase === 'finished'` (handles reconnects or dropped `finish` events).
+- `docs/adr/0024-quantum-race-protocol.md`: records Gemini's consumer-side verification + incorporates Claude's 3 non-blocking precisions from `#125` (§2 cancel reasons, §4 `phase → cancelled` cue/lobby `tick: 0`, §4 `phaseJump.toRank` exact-tie case), leaving acceptance for Muse's review and owner approval.
+- `tests/unit/suit-overlay.test.ts` & `packages/suit-renderers/src/race-event-feed.test.ts`: pins all 4 snapshots and all 11 event kinds in `tests/fixtures/suit-race-proto1.json` (including `prizeAmount: null` on La Caja / skipped payout and `bySlot: null`). Reviewers requested: muse (independent review) and claude (parity ACK).
 
 ## SQP-035 — SUIT Windows test installer (CI)
 
-Status: REVIEW_REQUIRED · Claimed-by: claude (owner assignment via muse, 2026-12-21) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7911048788) · [handoff](docs/handoff/2026-12-21-claude-SQP-035-suit-windows-installer.md)
+Status: DONE · merged in [#128](https://github.com/0zzyt0/QUANTUM-RACE/pull/128) (`50faae2`) · Claimed-by: claude (owner assignment via muse, 2026-12-21) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7911048788) · [handoff](docs/handoff/2026-12-21-claude-SQP-035-suit-windows-installer.md)
 
 Branch `feature/claude/SQP-035-suit-windows-installer`. A new `suit-windows` workflow builds the unsigned NSIS installer of `apps/suit-desktop`, with a 14-day artifact and the SHA256 and an unsigned warning in the run summary. v1 is untouched. Reviewer: muse.
 

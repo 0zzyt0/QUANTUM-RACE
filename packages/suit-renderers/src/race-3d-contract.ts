@@ -122,14 +122,22 @@ export type RaceLiveEvent =
     }
   | { kind: 'finish'; tick: number; slot: number; rank: number; simMs: number; cue?: string }
   | { kind: 'phase'; tick: number; from: RacePhase; to: RacePhase; cue?: string }
-  | { kind: 'blackHole'; tick: number; sMm: number; cue?: string }
+  | {
+      kind: 'blackHole';
+      tick: number;
+      sMm: number;
+      fromTick?: number;
+      untilTick?: number;
+      cue?: string;
+    }
   | {
       kind: 'crate';
       tick: number;
       id: string;
       kindType: RaceCrateKind;
       active: boolean;
-      bySlot?: number;
+      /** Rust serializes `null` when absent (e.g. crate spawn/rearm). */
+      bySlot?: number | null;
       cue?: string;
     }
   | {
@@ -144,6 +152,7 @@ export type RaceLiveEvent =
       kind: 'phaseJump';
       tick: number;
       slot: number;
+      fromRank?: number;
       toRank: number;
       displacedSlot: number | null;
       cue?: string;
@@ -287,9 +296,17 @@ export function sanitizeRaceLiveSnapshot(raw: unknown): SanitizedRaceLiveSnapsho
           .slice(0, 3)
           .map((e, idx) => ({
             rank: e.rank,
+            slot:
+              typeof e.slot === 'number' && Number.isFinite(e.slot) && e.slot >= 0
+                ? Math.floor(e.slot)
+                : undefined,
             pilotId: String(e.pilotId ?? `podium-${idx}`).slice(0, 32),
             displayName: String(e.displayName ?? '').slice(0, 32),
             shipId: suitShipFromName(e.shipId) ?? DEFAULT_SUIT_SHIP,
+            simMs:
+              typeof e.simMs === 'number' && Number.isFinite(e.simMs) && e.simMs >= 0
+                ? Math.floor(e.simMs)
+                : undefined,
             prizeQc:
               e.prizeQc !== undefined ? Math.max(0, Math.round(Number(e.prizeQc) || 0)) : undefined,
             prizeKind: e.prizeKind === 'caja' && e.rank !== 1 ? undefined : e.prizeKind,
