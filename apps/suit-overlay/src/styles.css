@@ -209,6 +209,17 @@ body,
   border: 1px solid rgb(234 245 255 / 0.28);
   background: rgb(4 9 18 / 0.88);
 }
+.ov-alert-test {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 2px 10px;
+  border: 1px solid rgb(255 196 0 / 0.7);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: rgb(255 196 0);
+}
 .ov-alert-tag {
   margin: 0;
   font-size: 12px;

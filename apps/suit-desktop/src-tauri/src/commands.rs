@@ -374,3 +374,101 @@ pub async fn race_cancel(
         .cancel(&db.pool, &id, suit_core::now_millis())
         .await
 }
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AlertRehearsal {
+    /// Whether the overlay server is up; if not, no OBS page can show it.
+    overlay_running: bool,
+}
+
+/// Sends a test alert of `kind` to the OBS alerts page (SQP-036). It carries
+/// made-up names and a TEST tag, so it never passes for a real alert, and it
+/// touches no data.
+#[tauri::command]
+pub async fn alerts_rehearse(
+    state: State<'_, AppState>,
+    kind: crate::alerts::AlertKind,
+) -> Result<AlertRehearsal, Error> {
+    let item = crate::alerts::rehearsal(kind);
+    crate::alerts::AlertPublisher::new(state.overlay.hub.clone()).publish(&item);
+    Ok(AlertRehearsal {
+        overlay_running: state.overlay.status().await.running,
+    })
+}
+
+/// The custom alert sounds; kinds without one play their built-in sound.
+#[tauri::command]
+pub async fn alerts_get_sounds(
+    state: State<'_, AppState>,
+) -> Result<crate::alerts::AlertSoundsStatus, Error> {
+    Ok(crate::alerts::sounds_status(&state.overlay.sounds))
+}
+
+/// Sets the sound of one alert kind from a file the streamer picked. The
+/// file's bytes are the raw request body (the renderer never sends a path);
+/// the kind is the `x-alert-kind` header. Only OGG, MP3 and WAV are kept,
+/// recognized by their content.
+#[tauri::command]
+pub async fn alerts_set_sound(
+    state: State<'_, AppState>,
+    request: tauri::ipc::Request<'_>,
+) -> Result<crate::alerts::AlertSoundsStatus, Error> {
+    let kind = request
+        .headers()
+        .get("x-alert-kind")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+        .to_owned();
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(Error::new(
+            ErrorCode::InvalidArgument,
+            "the sound must be sent as raw bytes",
+        ));
+    };
+    let bytes = bytes.clone();
+    let (hub, store) = (state.overlay.hub.clone(), state.overlay.sounds.clone());
+    tokio::task::spawn_blocking(move || crate::alerts::set_sound(&hub, &store, &kind, &bytes))
+        .await
+        .map_err(|_| Error::internal("the sound could not be stored"))?
+}
+
+/// Back to the built-in sound for `kind`.
+#[tauri::command]
+pub async fn alerts_clear_sound(
+    state: State<'_, AppState>,
+    kind: String,
+) -> Result<crate::alerts::AlertSoundsStatus, Error> {
+    crate::alerts::clear_sound(&state.overlay.hub, &state.overlay.sounds, &kind)
+}
+
+#[tauri::command]
+pub async fn quiz_get_state(state: State<'_, AppState>) -> Result<crate::quiz::Status, Error> {
+    let db = open_db(&state)?;
+    state
+        .quiz
+        .status(&db.pool, &|| state.twitch.live_now())
+        .await
+}
+
+#[tauri::command]
+pub async fn quiz_open(
+    state: State<'_, AppState>,
+    config: suit_games::quiz::Config,
+    bank: String,
+) -> Result<suit_games::quiz::View, Error> {
+    let db = open_db(&state)?;
+    state
+        .quiz
+        .open(&db.pool, &|| state.twitch.live_now(), config, &bank)
+        .await
+}
+
+#[tauri::command]
+pub async fn quiz_cancel(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<suit_games::quiz::View, Error> {
+    let db = open_db(&state)?;
+    state.quiz.cancel(&db.pool, &id).await
+}

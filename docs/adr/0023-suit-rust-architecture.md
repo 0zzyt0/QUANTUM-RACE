@@ -313,7 +313,7 @@ pub enum Effect { Payout{..}, Penalty{..}, Eliminate{..}, Announce{..}, Reveal{.
     - Every timestamp, the closing time included, stays inside the exact-integer range (`0..=MAX_EXACT`).
     - One round at a time. Settling is idempotent, and all its writes are one transaction.
     - A round opens only while the stream is live and belongs to that live observation. If the stream drops, or reconnects into a new observation, before the round settles, it is cancelled (`offline`) and nobody is paid. A round found open at app start is cancelled the same way. Votes count only from messages sent inside the observation.
-  - **Quiz:** shields by sub tier (1/2/3); the correct letter alternates, ported from v1.
+  - **Quiz:** shields by sub tier (1/2/3) with explicit acknowledgement, off by default. The correct letter alternates, ported from v1. [Owner decision, 2026-12-21](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7918935797): advance automatically after reveal. The operator configures entry and podium amounts in QC or Tickets, choosing the currencies independently. A cancellation refunds the original fee in its original currency.
   - **Race:** 5 tracks × 4 sizes; 3 `!turbo` of 1.5 s per racer. The podium prize is chosen by the streamer:
     - QC, split 55/30/15;
     - Tickets, with the same split preserving the total;

@@ -604,6 +604,43 @@
     }
   },
   "quiz": {
+    "live": {
+      "back": "Volver al Quiz en directo",
+      "online": "Directo activo · Inscripción con !unirse · Mínimo 3 pilotos",
+      "offline": "Se necesita un directo activo para abrir el Quiz.",
+      "lost": "Sin conexión con el motor. Reintentando…",
+      "invalid": "Revisa el banco v2 (máx. 4 MiB), los tiempos y el podio en orden descendente. Si usas la misma moneda, la entrada debe ser inferior al primer premio.",
+      "occupied": "Ya hay un juego activo.",
+      "paused": "La entrega de premios está pausada.",
+      "unavailable": "Comprueba el directo y la activación de la cartera de tickets.",
+      "failed": "No se pudo completar la operación. Comprueba el estado antes de reintentar.",
+      "fee": "Entrada",
+      "podium": "Podio",
+      "setup": "Configurar partida",
+      "bank": "Banco privado · JSON v2.0",
+      "feeKind": "Moneda de entrada",
+      "prizeKind": "Moneda de premios",
+      "p1": "Primer premio",
+      "p2": "Segundo premio",
+      "p3": "Tercer premio",
+      "lobbySeconds": "Inscripción (s)",
+      "rounds": "Máximo de preguntas",
+      "questionSeconds": "Respuesta (s)",
+      "safetySeconds": "Margen para mensajes en tránsito (s)",
+      "revealSeconds": "Mostrar solución (s)",
+      "shields": "Escudos de suscripción · T1 ×1, T2 ×2, T3 ×3",
+      "ack": "Acepto que los escudos dan ventaja de pago y pueden aumentar las probabilidades de premio.",
+      "open": "Abrir inscripción",
+      "rules": "Solo seguidores. Cuenta la primera respuesta A–D. Un fallo o silencio elimina al piloto o consume un escudo. Si nadie acierta, todos siguen. Tras mostrar la solución, el Quiz avanza automáticamente.",
+      "money": "La entrada se cobra al unirse. Si se cancela la partida o cae el directo, se devuelve en la misma moneda. El podio se paga al finalizar.",
+      "cancel": "Se devolverán todas las entradas y nadie recibirá premios. ¿Cancelar esta partida?",
+      "end": {
+        "tooFew": "No se alcanzó el mínimo de 3 pilotos. Entradas devueltas.",
+        "owner": "Partida cancelada. Entradas devueltas.",
+        "offline": "Directo interrumpido o aplicación reiniciada. Entradas devueltas.",
+        "paused": "Premios pausados o cartera desactivada. Entradas devueltas."
+      }
+    },
     "consoleTitle": "SC Quiz! · Consola de trivia y escudos",
     "roundChip": "Pregunta {{round}} / {{total}}",
     "emptyTitle": "Sin sesión de SC Quiz! activa",
@@ -841,7 +878,7 @@
   "obsStudio": {
     "panelTitle": "Estudio visual de Banners y Alertas Twitch",
     "previewBadge": "MODO ENSAYO",
-    "previewNotice": "Estudio local en modo ensayo: diseña banners de sorteo/patrocinador y comprueba la cadencia de alertas sin emitir eventos reales a Twitch ni OBS.",
+    "previewNotice": "Estudio en modo ensayo: el banner es solo vista previa local; las alertas de ensayo sí llegan al overlay de OBS, marcadas como ENSAYO. Nada se escribe en SQLite ni en Twitch.",
     "tones": {
       "cyan": "Cian",
       "amber": "Ámbar",
@@ -871,13 +908,17 @@
     },
     "alerts": {
       "heading": "Cola de alertas Twitch (/overlay/alerts)",
-      "hint": "Dispara alertas de ensayo con deduplicación por ID de evento (ADR-0023 §8) para verificar estilos y legibilidad.",
+      "hint": "Cada botón envía una alerta de ensayo al overlay /overlay/alerts (con su sonido y la etiqueta ENSAYO) y la añade a esta cola. No toca datos ni Twitch.",
+      "sentNotice": "Alerta de ensayo enviada al overlay de OBS.",
+      "overlayDown": "El servidor de overlays está parado: la alerta solo se ve aquí. Reinícialo en la página Overlay OBS.",
+      "sendFailed": "No se pudo enviar la alerta al overlay; solo se ve aquí.",
       "clearQueue": "Vaciar cola",
       "emptyQueue": "No hay alertas activas en la cola de ensayo.",
       "dismiss": "Descartar alerta",
       "kinds": {
         "follow": "Nuevo Follow",
         "sub": "Suscripción",
+        "resub": "Renovación",
         "gift_sub": "Subs regaladas",
         "bits": "Cheer Bits",
         "raid": "Raid entrante"
@@ -885,9 +926,29 @@
       "messages": {
         "follow": "@{{actor}} se une a la flota.",
         "sub": "@{{actor}} activa suscripción Tier {{amount}}.",
+        "resub": "@{{actor}} renueva su suscripción: {{amount}} meses.",
         "gift_sub": "@{{actor}} regala {{amount}} suscripciones al escuadrón.",
         "bits": "@{{actor}} aporta {{amount}} Bits de energía cuántica.",
         "raid": "@{{actor}} entra en raid con {{amount}} pilotos."
+      }
+    },
+    "sounds": {
+      "heading": "Sonidos de las alertas",
+      "hint": "Elige un archivo OGG, MP3 o WAV para cada tipo de alerta (máximo {{max}} MB). Sin archivo suena el sonido de serie. La app guarda una copia, así que puedes mover o borrar el original. Usa sonidos cortos.",
+      "builtin": "Sonido de serie",
+      "builtinBadge": "De serie",
+      "custom": "Archivo propio · {{format}} · {{size}}",
+      "customBadge": "Propio",
+      "choose": "Elegir archivo de sonido para {{kind}}",
+      "chooseShort": "Elegir archivo",
+      "reset": "Volver al sonido de serie para {{kind}}",
+      "test": "Probar la alerta {{kind}} en OBS",
+      "saved": "Sonido guardado para {{kind}}. OBS ya lo usa.",
+      "errors": {
+        "tooLarge": "El archivo pesa más de {{max}} MB. Elige uno más corto.",
+        "unsupported": "Ese archivo no es un sonido OGG, MP3 o WAV.",
+        "failed": "No se pudo guardar el sonido. Inténtalo otra vez.",
+        "loadFailed": "No se pudieron leer los sonidos guardados."
       }
     }
   },

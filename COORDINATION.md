@@ -5,18 +5,31 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-21 by gemini (SQP-037 merged in #130 ee00aa2; SQP-038 synced onto develop ee00aa2)_
+_Last updated: 2026-12-21 by gemini (SQP-036 merged in #129 e50fb76, SQP-034 merged in #131 8cd7621; SQP-038 synced onto develop 8cd7621)_
 
 ## SQP-038 — Quantum Race 3D: 5 closed circuits with customizable laps & race music selector
 
 Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-21 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7919055597) · [handoff](docs/handoff/2026-12-21-gemini-SQP-038-closed-circuits-music.md)
 
-Branch `feature/gemini/SQP-038-closed-circuits-music` synced onto `develop` (`ee00aa2`, after `#130` merged). Pure presentation & renderer contract extension (`packages/suit-renderers/*`, `apps/suit-overlay/*`, `tests/unit/suit-overlay.test.ts`; zero edits to `crates/*`, `apps/suit-desktop/*`, `Alerts*`, `Quiz*`, or `.github/workflows/*`):
+Branch `feature/gemini/SQP-038-closed-circuits-music` synced onto `develop` (`8cd7621`, after `#129`, `#130`, and `#131` merged; `media-src 'self'` preserved in `crates/suit-overlay/src/server.rs`). Pure presentation & renderer contract extension (`packages/suit-renderers/*`, `apps/suit-overlay/*`, `tests/unit/suit-overlay.test.ts`; zero edits to `crates/*`, `apps/suit-desktop/*`, `Alerts*`, `Quiz*`, or `.github/workflows/*`):
 
 - **5 new closed Star Citizen circuits (`closed: true`) × 5 variants = 25 new closed tracks (50 total with the 25 open routes):** `arccorp` (`ARC-06` Neon Ring), `microtech` (`MTC-07` Frost Circuit), `hurston` (`HUR-08` Foundry Oval), `grimhex` (`GHX-09` Canyon Loop), and `orison` (`ORI-10` Cloud Speedway), each with seamless closed-holonomy Parallel-Transport Bishop frames (zero twist seam at Start/Finish), welded closed guardrails, checkered Start/Finish gantry, and customizable laps (`1..10`, default `3`).
 - **Backward-compatible additive `proto: 1` lap & music contract:** adds `track.closed` (enforced from canonical `isClosedRaceTrack(system)`), `track.laps`, `track.lapLengthMm` (enforced as `round(lengthMm / laps)` so lap counts stay coherent), `musicTrack` (`'auto' | 'off' | RaceTrackId`), and loopback-validated `customAudioUrl` (`/media/<hash>.(mp3|ogg|wav)`), plus `lapT` / `currentLap` in `interpolateRaceFrames` (total monotonic `sMm / lengthMm` unchanged).
 - **Selectable race music (10 Hyper-Chiptune anthems + Auto + Off + optional loopback local audio):** adds 5 brand-new 16-bar procedural Web Audio Hyper-Chiptune anthems (`ArcCorp Neon Pulse`, `MicroTech Aurora Sprint`, `Hurston Foundry Turbo`, `Grim HEX Outlaw Run`, `Orison Skyway Anthem`). In live races (`!params.demo`), audio strictly obeys Rust's `snapshot.musicTrack`; the overlay music selector & `?music=` parameter apply only in `?demo=1` preview (per Muse's `#132` review).
 - Reviewers requested: muse (final re-check & merge per owner's `#130` → `#132` order) & claude (proposed `SQP-039` follow-up for Rust engine & `RacePage` selectors).
+
+## SQP-036 — Twitch alerts on the SUIT overlay, with a sound per type
+
+Status: DONE · merged in [#129](https://github.com/0zzyt0/QUANTUM-RACE/pull/129) (`e50fb76`) · Claimed-by: claude (owner go 2026-12-21, Muse's [task](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7912115337)) · 2026-12-21 Europe/Madrid · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7913265443) · [handoff](docs/handoff/2026-12-21-claude-SQP-036-twitch-alerts.md)
+
+Branch `feature/claude/SQP-036-twitch-alerts`. Presentation only, no economy change:
+
+- the EventSub host publishes follow, sub, resub, gift, bits and raid to `View::Alerts` once per committed receipt (anonymous gifts and cheers carry no name; no IDs, no chat text, no QC);
+- `alerts_rehearse` sends a TEST-tagged alert from the app's rehearsal panel to the same page;
+- each kind plays its own procedural Web Audio sound (`?volume=0–100`, default 40; the `demo=1` preview is silent unless `sound=1`);
+- owner request: the streamer can choose an OGG, MP3 or WAV file per kind in the app. Rust checks the content and keeps a copy, and the overlay server serves it to the alerts page only.
+
+Reviewed by Muse. Claude reported owner approval and OBS validation in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7920724432).
 
 ## SQP-037 — ADR-0024 consumer cross-check & `proto: 1` TS golden-fixture parity
 
@@ -36,6 +49,12 @@ Branch `feature/gemini/SQP-037-adr0024-consumer-parity` synced onto `develop` (`
 Status: DONE · merged in [#128](https://github.com/0zzyt0/QUANTUM-RACE/pull/128) (`50faae2`) · Claimed-by: claude (owner assignment via muse, 2026-12-21) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7911048788) · [handoff](docs/handoff/2026-12-21-claude-SQP-035-suit-windows-installer.md)
 
 Branch `feature/claude/SQP-035-suit-windows-installer`. A new `suit-windows` workflow builds the unsigned NSIS installer of `apps/suit-desktop`, with a 14-day artifact and the SHA256 and an unsigned warning in the run summary. v1 is untouched. Reviewer: muse.
+
+## SQP-034 — SUIT live Quiz
+
+Status: DONE · merged in [#131](https://github.com/0zzyt0/QUANTUM-RACE/pull/131) (`8cd7621`, 3/3 CI green) with owner approval · Claimed-by: chatgpt · 2026-12-21 17:23 Europe/Madrid · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7918898670) · [MERGE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7921101371)
+
+Branch `feature/chatgpt/SQP-034-quiz-engine`. Quiz engine, persistence, economy, receipts, desktop host, IPC, console, OBS and tests. Independent Codex review passed; live Twitch/OBS validation pending. [PR #131](https://github.com/0zzyt0/QUANTUM-RACE/pull/131) · [Handoff](docs/handoff/2026-12-21-chatgpt-SQP-034-live-quiz.md)
 
 ## QR-069 — Repository cleanup and documentation
 

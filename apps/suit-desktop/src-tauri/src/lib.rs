@@ -3,10 +3,12 @@
 //! The renderer is untrusted: it only calls the typed commands registered
 //! here, never SQL, the file system or the shell.
 
+mod alerts;
 mod coin;
 mod commands;
 mod overlay;
 mod presence;
+mod quiz;
 mod race;
 mod state;
 mod twitch;
@@ -46,6 +48,7 @@ pub fn run() {
             tauri::async_runtime::spawn(async move {
                 race::run(handle).await;
             });
+            tauri::async_runtime::spawn(quiz::run(app.handle().clone()));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -71,9 +74,16 @@ pub fn run() {
             commands::coin_get_state,
             commands::coin_open,
             commands::coin_cancel,
+            commands::quiz_get_state,
+            commands::quiz_open,
+            commands::quiz_cancel,
             commands::race_get_state,
             commands::race_open,
             commands::race_cancel,
+            commands::alerts_rehearse,
+            commands::alerts_get_sounds,
+            commands::alerts_set_sound,
+            commands::alerts_clear_sound,
         ])
         .build(tauri::generate_context!())
         .expect("error while building SUIT - QUANTUM PLAY!")

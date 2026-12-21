@@ -34,6 +34,8 @@ _Last updated on 2026-12-21 by ChatGPT (QR-069 repository cleanup)_
 
 **In review:**
 
+- [SQP-034 live Quiz, #131](https://github.com/0zzyt0/QUANTUM-RACE/pull/131) connects the Rust engine to Twitch chat, desktop and OBS. Automatic progression and configurable QC or Ticket entries and prizes. [Defaults, verification and remaining checks](docs/handoff/2026-12-21-chatgpt-SQP-034-live-quiz.md).
+
 - Nothing from SQP-031 or QR-065: both merged into `develop` on 2026-12-21 (#120 and #114).
 
 **Owner rules recorded 2026-12-16:**

@@ -66,10 +66,17 @@ export interface AlertEventItem {
   qcAwarded?: number;
   message?: string;
   durationMs?: number;
+  /** A rehearsal sent from the app (SQP-036): shown with a TEST tag. */
+  test?: boolean;
 }
 
 export interface AlertsPayload {
   items: readonly AlertEventItem[];
+  /**
+   * Kinds with a sound file the streamer chose, mapped to its version
+   * (SQP-036). Other kinds play their built-in sound.
+   */
+  sounds?: Partial<Record<AlertKind, string>>;
   style?: 'cyber-deck' | 'quantum-surge' | 'minimal-hud';
 }
 

@@ -1,0 +1,71 @@
+{
+  "title": "Synthetic Quiz",
+  "language": "en",
+  "version": "2.0",
+  "questionCount": 2,
+  "levels": [
+    {
+      "id": "FACIL",
+      "points": 100,
+      "questionCount": 2
+    }
+  ],
+  "questions": [
+    {
+      "id": "TEST-1",
+      "difficulty": "FACIL",
+      "category": "Numbers",
+      "question": "What is 1 + 0?",
+      "options": [
+        {
+          "id": "A",
+          "text": "1"
+        },
+        {
+          "id": "B",
+          "text": "2"
+        },
+        {
+          "id": "C",
+          "text": "3"
+        },
+        {
+          "id": "D",
+          "text": "4"
+        }
+      ],
+      "correctOptionId": "A",
+      "correctAnswer": "1",
+      "explanation": "Synthetic explanation",
+      "points": 100
+    },
+    {
+      "id": "TEST-2",
+      "difficulty": "FACIL",
+      "category": "Numbers",
+      "question": "What is 2 + 0?",
+      "options": [
+        {
+          "id": "A",
+          "text": "1"
+        },
+        {
+          "id": "B",
+          "text": "2"
+        },
+        {
+          "id": "C",
+          "text": "3"
+        },
+        {
+          "id": "D",
+          "text": "4"
+        }
+      ],
+      "correctOptionId": "B",
+      "correctAnswer": "2",
+      "explanation": "Synthetic explanation",
+      "points": 100
+    }
+  ]
+}

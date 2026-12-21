@@ -25,14 +25,14 @@ pub use eligibility::{
 };
 pub use presence::{
     PresenceInterval, PresenceOutcome, PresenceViewer, award_presence_interval, is_subscriber,
-    presence_multiplier_bp,
+    presence_multiplier_bp, sub_tier,
 };
 pub use settings::{EarningKind, Rules, active_rules, ensure_rules, wallet_enabled};
 pub use viewers::{ViewerInput, upsert_viewer};
 pub use wallet::{
     ADMIN_ADJUSTMENT, Conversion, MAX_TICKETS_PER_REQUEST, MINIGAME_REFUND, Op, Wallet, balances,
     convert_qc_to_tickets, credit_qc, credit_tickets, debit_qc, debit_tickets, refund_qc,
-    ticket_balance,
+    refund_tickets, ticket_balance,
 };
 
 /// Internal viewer id (`users.id`).

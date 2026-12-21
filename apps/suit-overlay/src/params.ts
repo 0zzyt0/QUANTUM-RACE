@@ -37,7 +37,14 @@ export interface SuitOverlayParams {
   laps?: number;
   /** Offline preview mode (`?demo=1`) for local visual verification without backend WS. */
   demo: boolean;
+  /** Alert sound volume, 0–100 (`?volume=`, default 40); 0 mutes (SQP-036). */
+  volume: number;
+  /** `?sound=1`: the `demo=1` preview plays its sounds too (silent otherwise). */
+  sound: boolean;
 }
+
+/** Prudent by default: alerts sit under the stream's own audio. */
+export const DEFAULT_ALERT_VOLUME = 40;
 
 function clampNum(raw: string | null, fallback: number, min: number, max: number): number {
   if (raw === null || raw.trim() === '') return fallback;
@@ -86,5 +93,7 @@ export function readOverlayParams(loc: { pathname: string; search: string }): Su
       : {}),
     ...(parsedLaps !== undefined ? { laps: parsedLaps } : {}),
     demo: q.get('demo') === '1',
+    volume: Math.round(clampNum(q.get('volume'), DEFAULT_ALERT_VOLUME, 0, 100)),
+    sound: q.get('sound') === '1',
   };
 }

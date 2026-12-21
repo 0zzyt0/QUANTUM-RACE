@@ -21,6 +21,7 @@ use serde::Deserialize;
 use tokio::sync::{broadcast, watch};
 
 use crate::OverlayError;
+use crate::alert_sounds::AlertSoundStore;
 use crate::hub::OverlayHub;
 use crate::keys::OverlayKeys;
 use crate::static_files::StaticFiles;
@@ -42,13 +43,15 @@ pub struct ServerConfig {
     /// The `apps/suit-overlay` build (`index.html` plus `assets/`).
     pub static_dir: PathBuf,
     pub keys: OverlayKeys,
+    /// The streamer's alert sounds, served to the `alerts` page (SQP-036).
+    pub alert_sounds: Option<AlertSoundStore>,
 }
 
 /// The v1 page CSP, for the bound port.
 pub fn overlay_csp(port: u16) -> String {
     format!(
         "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; \
-         img-src 'self' data:; connect-src ws://127.0.0.1:{port} ws://localhost:{port}; \
+         img-src 'self' data:; media-src 'self'; connect-src ws://127.0.0.1:{port} ws://localhost:{port}; \
          base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     )
 }
@@ -57,6 +60,7 @@ struct Shared {
     hub: OverlayHub,
     keys: OverlayKeys,
     files: StaticFiles,
+    alert_sounds: Option<AlertSoundStore>,
     port: u16,
     clients: AtomicUsize,
     shutdown: watch::Receiver<bool>,
@@ -110,6 +114,7 @@ pub async fn start(config: ServerConfig, hub: OverlayHub) -> Result<OverlayServe
         hub,
         keys: config.keys,
         files,
+        alert_sounds: config.alert_sounds,
         port,
         clients: AtomicUsize::new(0),
         shutdown: shutdown.clone(),
@@ -118,6 +123,7 @@ pub async fn start(config: ServerConfig, hub: OverlayHub) -> Result<OverlayServe
         .route("/overlay/{view}", get(page))
         .route("/assets/{*path}", get(asset))
         .route("/health", get(health))
+        .route("/alert-sounds/{kind}", get(alert_sound))
         .route("/ws", get(ws))
         .fallback(not_found)
         .layer(middleware::from_fn_with_state(shared.clone(), guard))
@@ -243,6 +249,37 @@ async fn asset(State(s): State<Arc<Shared>>, req: Request) -> Response {
         )
             .into_response(),
         None => status(StatusCode::NOT_FOUND),
+    }
+}
+
+#[derive(Deserialize)]
+struct SoundQuery {
+    token: Option<String>,
+    v: Option<String>,
+}
+
+/// A custom alert sound, for pages holding the `alerts` key. Unknown kinds,
+/// missing files and wrong keys all answer 404 or 401, never a path.
+async fn alert_sound(
+    State(s): State<Arc<Shared>>,
+    Path(kind): Path<String>,
+    query: Result<Query<SoundQuery>, QueryRejection>,
+) -> Response {
+    let Ok(Query(q)) = query else {
+        return status(StatusCode::UNAUTHORIZED);
+    };
+    if q.token.as_deref().and_then(|t| s.keys.scope_of(t)) != Some(View::Alerts.scope()) {
+        return status(StatusCode::UNAUTHORIZED);
+    }
+    let Some(store) = s.alert_sounds.clone() else {
+        return status(StatusCode::NOT_FOUND);
+    };
+    let read = tokio::task::spawn_blocking(move || store.read(&kind, q.v.as_deref())).await;
+    match read {
+        Ok(Some((format, bytes))) => {
+            no_store(([(header::CONTENT_TYPE, format.content_type())], bytes).into_response())
+        }
+        _ => status(StatusCode::NOT_FOUND),
     }
 }
 

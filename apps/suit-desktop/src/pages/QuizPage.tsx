@@ -35,6 +35,9 @@ import {
   type QuizScenarioId,
 } from '../components/arcadeGiveawayModels';
 
+import { LiveQuiz } from './LiveQuiz';
+import type { SanitizedQuizPayload } from '@quantum-race/suit-renderers/minigame-models';
+
 interface QuizPageProps {
   onOpenObs?: () => void;
 }
@@ -52,8 +55,96 @@ const SCENARIOS: readonly QuizScenarioId[] = [
 
 const DEFAULT_CONFIG: QuizConfig = { prizeQc: 1500, totalRounds: 5, questionDurationSec: 25 };
 
+export function QuizPage(props: QuizPageProps) {
+  const [demo, setDemo] = useState(false);
+  const { t } = useTranslation();
+  if (!demo)
+    return (
+      <LiveQuiz
+        {...props}
+        onDemo={() => setDemo(true)}
+        stage={(overlay) => <QuizStage overlay={overlay} />}
+      />
+    );
+  return (
+    <>
+      <SuitButton onClick={() => setDemo(false)}>{t('quiz.live.back')}</SuitButton>
+      <Preview {...props} />
+    </>
+  );
+}
+
+function QuizStage({ overlay }: { overlay: SanitizedQuizPayload }) {
+  const { t } = useTranslation();
+  const revealed = isRevealPhase(overlay.phase);
+  return (
+    <div className="suit-quiz-stage">
+      <div className="suit-quiz-q-head">
+        {overlay.category && <span className="suit-cmd-chip">{overlay.category}</span>}
+        {overlay.shields && (
+          <div className="suit-arcade-chips suit-num">
+            <span className="suit-cmd-chip">T1: {overlay.shields.tier1}</span>
+            <span className="suit-cmd-chip">T2: {overlay.shields.tier2}</span>
+            <span className="suit-cmd-chip">T3: {overlay.shields.tier3}</span>
+          </div>
+        )}
+      </div>
+
+      <p className="suit-quiz-question">{overlay.question}</p>
+
+      <div className="suit-quiz-options">
+        {overlay.options.map((opt) => {
+          const isCorrect = revealed && overlay.correctOptionKey === opt.key;
+          return (
+            <div key={opt.key} className={`suit-quiz-option${isCorrect ? ' is-correct' : ''}`}>
+              <span className="suit-cmd-chip suit-num">{opt.key}</span>
+              <span className="suit-quiz-option-label">{opt.label}</span>
+              {revealed && opt.votes !== undefined && (
+                <span className="suit-num suit-hint">
+                  {t('quiz.votesCount', { count: opt.votes })}
+                </span>
+              )}
+              {isCorrect && <Check size={15} aria-hidden />}
+            </div>
+          );
+        })}
+      </div>
+
+      {revealed && overlay.explanation && <p className="suit-panel-desc">{overlay.explanation}</p>}
+      {!revealed ? (
+        <div className="suit-arcade-secret-row">
+          <Lock size={14} aria-hidden />
+          <span>{t('quiz.hiddenAnswerNotice')}</span>
+        </div>
+      ) : (
+        overlay.leaderboard.length > 0 && (
+          <div className="suit-arcade-winners" role="status">
+            <div className="suit-arcade-winners-head">
+              <Trophy size={16} aria-hidden />
+              <span className="suit-title">{t('quiz.leaderboardTitle')}</span>
+            </div>
+            <div className="suit-arcade-chips">
+              {overlay.leaderboard.map((entry) => (
+                <span key={entry.rank} className="suit-cmd-chip suit-num">
+                  #{entry.rank} {entry.displayName} ({entry.score})
+                  {overlay.phase === 'finished' && overlay.config && entry.rank <= 3 && (
+                    <>
+                      {' '}
+                      · {entry.paid ?? 0} {overlay.config.prizeKind === 'qc' ? 'QC' : 'Tickets'}
+                    </>
+                  )}
+                </span>
+              ))}
+            </div>
+          </div>
+        )
+      )}
+    </div>
+  );
+}
+
 /** SC Quiz! desktop operator console (SQP-021, preview mode with strict secrecy). */
-export function QuizPage({ onOpenObs }: QuizPageProps) {
+function Preview({ onOpenObs }: QuizPageProps) {
   const { t, i18n } = useTranslation();
   const locale: SuitLocale = i18n.language === 'en' ? 'en' : 'es';
 
@@ -72,7 +163,7 @@ export function QuizPage({ onOpenObs }: QuizPageProps) {
     () => createQuizPreviewScenario(scenario, locale, config),
     [scenario, locale, config],
   );
-  const revealed = isRevealPhase(state.overlay.phase);
+
   const canCancel =
     state.status === 'lobby' || state.status === 'running' || state.status === 'safety_delay';
 
@@ -198,66 +289,7 @@ export function QuizPage({ onOpenObs }: QuizPageProps) {
               description={t('quiz.emptyDesc')}
             />
           ) : (
-            <div className="suit-quiz-stage">
-              <div className="suit-quiz-q-head">
-                {state.overlay.category && (
-                  <span className="suit-cmd-chip">{state.overlay.category}</span>
-                )}
-                {state.overlay.shields && (
-                  <div className="suit-arcade-chips suit-num">
-                    <span className="suit-cmd-chip">T1: {state.overlay.shields.tier1}</span>
-                    <span className="suit-cmd-chip">T2: {state.overlay.shields.tier2}</span>
-                    <span className="suit-cmd-chip">T3: {state.overlay.shields.tier3}</span>
-                  </div>
-                )}
-              </div>
-
-              <p className="suit-quiz-question">{state.overlay.question}</p>
-
-              <div className="suit-quiz-options">
-                {state.overlay.options.map((opt) => {
-                  const isCorrect = revealed && state.overlay.correctOptionKey === opt.key;
-                  return (
-                    <div
-                      key={opt.key}
-                      className={`suit-quiz-option${isCorrect ? ' is-correct' : ''}`}
-                    >
-                      <span className="suit-cmd-chip suit-num">{opt.key}</span>
-                      <span className="suit-quiz-option-label">{opt.label}</span>
-                      {revealed && opt.votes !== undefined && (
-                        <span className="suit-num suit-hint">
-                          {t('quiz.votesCount', { count: opt.votes })}
-                        </span>
-                      )}
-                      {isCorrect && <Check size={15} aria-hidden />}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {!revealed ? (
-                <div className="suit-arcade-secret-row">
-                  <Lock size={14} aria-hidden />
-                  <span>{t('quiz.hiddenAnswerNotice')}</span>
-                </div>
-              ) : (
-                state.overlay.leaderboard.length > 0 && (
-                  <div className="suit-arcade-winners" role="status">
-                    <div className="suit-arcade-winners-head">
-                      <Trophy size={16} aria-hidden />
-                      <span className="suit-title">{t('quiz.leaderboardTitle')}</span>
-                    </div>
-                    <div className="suit-arcade-chips">
-                      {state.overlay.leaderboard.map((entry) => (
-                        <span key={entry.displayName} className="suit-cmd-chip suit-num">
-                          #{entry.rank} {entry.displayName} ({entry.score})
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )
-              )}
-            </div>
+            <QuizStage overlay={state.overlay} />
           )}
         </div>
       </SuitPanel>

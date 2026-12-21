@@ -28,8 +28,8 @@ pub const MAX_TICKETS_PER_REQUEST: i64 = 1000;
 /// earnings: allowed while earnings are paused and for any viewer.
 pub const ADMIN_ADJUSTMENT: &str = "admin_adjustment";
 
-/// Source of a returned minigame entry fee ([`refund_qc`]). Only
-/// `refund_qc` writes it: it is not an earning, so it passes neither the
+/// Source of a returned minigame entry fee ([`refund_qc`] or [`refund_tickets`]).
+/// Only a refund writes it: it is not an earning, so it passes neither the
 /// earning switch nor the eligibility gate, and it does not count as
 /// lifetime QC.
 pub const MINIGAME_REFUND: &str = "minigame_refund";
@@ -65,7 +65,7 @@ impl Op<'_> {
 
     fn reject_refund_source(&self) -> Result<()> {
         if self.source == MINIGAME_REFUND {
-            return Err(invalid("refunds go through refund_qc"));
+            return Err(invalid("use a dedicated refund operation"));
         }
         Ok(())
     }
@@ -767,6 +767,29 @@ async fn move_tickets(
         at: op.at,
     };
     Ok(record_movement(conn, &m).await?.0)
+}
+
+/// Return a minigame fee even if the viewer is now blocked or earning is off.
+/// The original debit fixes the owner, amount and unique reversal key.
+pub async fn refund_tickets(
+    conn: &mut SqliteConnection,
+    user: UserId,
+    charge: &str,
+    at: Millis,
+) -> Result<Applied> {
+    let mut tx = savepoint(conn).await?;
+    let result = async {
+        let amount: i64 = sqlx::query_scalar(
+            "SELECT -amount FROM ticket_wallet_transactions WHERE event_id = ? AND user_id = ? AND source = 'minigame_fee' AND amount < 0"
+        ).bind(charge).bind(user).fetch_optional(&mut *tx).await.map_err(db_err)?
+         .ok_or_else(|| Error::new(ErrorCode::Conflict, "no matching ticket entry fee"))?;
+        let movement = Movement {
+            event_id: format!("refund:{charge}"), user, amount, source: MINIGAME_REFUND,
+            reference: Some(charge), actor: "system", at,
+        };
+        Ok(record_movement(&mut tx, &movement).await?.0)
+    }.await;
+    finish(tx, result).await
 }
 
 /// Result of `!canjear`.

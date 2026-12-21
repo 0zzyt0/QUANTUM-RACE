@@ -19,6 +19,8 @@ pub struct AppState {
     pub overlay: crate::overlay::OverlayRuntime,
     /// Cara o Cruz rounds (SQP-028).
     pub coin: crate::coin::CoinHost,
+    /// Live Quiz (SQP-034).
+    pub quiz: crate::quiz::QuizHost,
     /// Quantum Race (SQP-032).
     pub race: crate::race::RaceHost,
 }
@@ -27,11 +29,15 @@ impl AppState {
     pub fn new(data_dir: PathBuf, environment: DataEnvironment, overlay_dir: PathBuf) -> Self {
         // Accepted `!turbo` go from the chat router to the race host.
         let (turbo_tx, turbo_rx) = tokio::sync::mpsc::unbounded_channel();
+        let overlay = crate::overlay::OverlayRuntime::new(&data_dir, environment, overlay_dir);
+        // Twitch alerts go to the OBS alerts page (SQP-036).
+        let alerts = crate::alerts::AlertPublisher::new(overlay.hub.clone());
         Self {
-            twitch: crate::twitch::TwitchHub::new(data_dir.clone(), environment)
+            twitch: crate::twitch::TwitchHub::with_alerts(data_dir.clone(), environment, alerts)
                 .with_turbo(turbo_tx),
-            overlay: crate::overlay::OverlayRuntime::new(&data_dir, environment, overlay_dir),
+            overlay,
             coin: crate::coin::CoinHost::default(),
+            quiz: crate::quiz::QuizHost::default(),
             race: crate::race::RaceHost::new(turbo_rx),
             data_dir,
             environment,

@@ -306,6 +306,7 @@ pub async fn open_race(
         return Err(invalid("invalid time"));
     }
     let mut tx = conn.begin().await.map_err(db_err)?;
+    crate::quiz::ensure_idle(&mut tx).await?;
     if read(&mut tx).await?.is_some_and(|r| r.live()) {
         return Err(Error::new(ErrorCode::GameActive, "a race is already on"));
     }

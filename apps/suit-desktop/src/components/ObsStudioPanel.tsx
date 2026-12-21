@@ -23,13 +23,18 @@ import {
   type BannerDraft,
   type BannerTone,
 } from './obsStudioModels';
+import { alertsIpc } from '../ipc';
+import { AlertSoundsPanel } from './AlertSoundsPanel';
+
+/** What the last rehearsal send to the OBS overlay did. */
+type AlertSendState = 'sent' | 'overlayDown' | 'sendFailed' | null;
 
 /**
  * OBS Banner Designer & Twitch Alerts Preview Studio (`OBS-05`, SQP-024).
  *
- * Strictly rehearsal/preview mode: lets the streamer design banners and test
- * alert visual cadence locally without emitting fake Twitch events or writing
- * to SQLite until backend banner/alert IPC lands.
+ * Rehearsal mode: the banner is a local preview only. Rehearsal alerts also
+ * go to the OBS alerts page through `alerts_rehearse` (SQP-036), tagged TEST
+ * there; nothing is written to SQLite and no Twitch event is faked.
  */
 export function ObsStudioPanel() {
   const { t } = useTranslation();
@@ -56,6 +61,7 @@ export function ObsStudioPanel() {
   const [alertState, setAlertState] = useState<AlertPreviewQueueState>(() =>
     createAlertPreviewQueue([createAlertPreviewItem('sub', 1)]),
   );
+  const [alertSend, setAlertSend] = useState<AlertSendState>(null);
 
   const toneOptions: SegmentedOption<BannerTone>[] = [
     { value: 'cyan', label: t('obsStudio.tones.cyan') },
@@ -101,6 +107,10 @@ export function ObsStudioPanel() {
     setAlertSeq(nextSeq);
     const item = createAlertPreviewItem(kind, nextSeq);
     setAlertState((prev) => enqueueAlertPreviewState(prev, item));
+    alertsIpc
+      .rehearse(kind)
+      .then((r) => setAlertSend(r.overlayRunning ? 'sent' : 'overlayDown'))
+      .catch(() => setAlertSend('sendFailed'));
   };
 
   return (
@@ -244,6 +254,26 @@ export function ObsStudioPanel() {
 
           <p className="suit-hint">{t('obsStudio.alerts.hint')}</p>
 
+          {alertSend && (
+            <div
+              className={`suit-inline-alert ${alertSend === 'sent' ? 'is-ok' : 'is-error'}`}
+              role="status"
+            >
+              {alertSend === 'sent' ? (
+                <Check size={14} aria-hidden />
+              ) : (
+                <AlertTriangle size={14} aria-hidden />
+              )}
+              <span>
+                {t(
+                  alertSend === 'sent'
+                    ? 'obsStudio.alerts.sentNotice'
+                    : `obsStudio.alerts.${alertSend}`,
+                )}
+              </span>
+            </div>
+          )}
+
           <div
             className="suit-settings-mod-scenarios"
             role="group"
@@ -283,6 +313,9 @@ export function ObsStudioPanel() {
             </div>
           )}
         </div>
+
+        {/* ---- Custom alert sounds (SQP-036) ---- */}
+        <AlertSoundsPanel />
       </div>
     </div>
   );

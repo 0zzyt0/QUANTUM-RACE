@@ -244,7 +244,7 @@ pub async fn is_subscriber(conn: &mut SqliteConnection, user: UserId) -> Result<
     Ok(sub_tier(conn, user).await?.is_some())
 }
 
-async fn sub_tier(conn: &mut SqliteConnection, user: UserId) -> Result<Option<String>> {
+pub async fn sub_tier(conn: &mut SqliteConnection, user: UserId) -> Result<Option<String>> {
     let tier: Option<Option<String>> =
         sqlx::query_scalar("SELECT tier FROM subscription_status WHERE user_id = ?")
             .bind(user)
