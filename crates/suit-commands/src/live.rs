@@ -28,6 +28,15 @@ impl LiveWindow {
         matches!(self, LiveWindow::Open { .. })
     }
 
+    pub fn quiz_observation(self) -> Option<suit_games::quiz::Observation> {
+        match self {
+            Self::Open { generation, since } => {
+                Some(suit_games::quiz::Observation { generation, since })
+            }
+            Self::Closed => None,
+        }
+    }
+
     /// The generation of the open observation, if any.
     pub fn generation(self) -> Option<u64> {
         match self {

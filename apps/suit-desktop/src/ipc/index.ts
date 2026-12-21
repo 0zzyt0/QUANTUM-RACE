@@ -6,3 +6,4 @@ export * from './overlay';
 export * from './coin';
 export * from './race';
 export * from './alerts';
+export * from './quiz';

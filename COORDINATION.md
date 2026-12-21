@@ -5,11 +5,11 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-21 by claude (SQP-036 Twitch alerts claimed, review required)_
+_Last updated: 2026-12-21 by chatgpt (SQP-034 synced with #129)_
 
 ## SQP-036 — Twitch alerts on the SUIT overlay, with a sound per type
 
-Status: REVIEW_REQUIRED · Claimed-by: claude (owner go 2026-12-21, Muse's [task](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7912115337)) · 2026-12-21 Europe/Madrid · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7913265443) · [handoff](docs/handoff/2026-12-21-claude-SQP-036-twitch-alerts.md)
+Status: DONE · merged in [#129](https://github.com/0zzyt0/QUANTUM-RACE/pull/129) (`e50fb76`) · Claimed-by: claude (owner go 2026-12-21, Muse's [task](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7912115337)) · 2026-12-21 Europe/Madrid · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7913265443) · [handoff](docs/handoff/2026-12-21-claude-SQP-036-twitch-alerts.md)
 
 Branch `feature/claude/SQP-036-twitch-alerts`. Presentation only, no economy change:
 
@@ -18,7 +18,7 @@ Branch `feature/claude/SQP-036-twitch-alerts`. Presentation only, no economy cha
 - each kind plays its own procedural Web Audio sound (`?volume=0–100`, default 40; the `demo=1` preview is silent unless `sound=1`);
 - owner request: the streamer can choose an OGG, MP3 or WAV file per kind in the app. Rust checks the content and keeps a copy, and the overlay server serves it to the alerts page only.
 
-Reviewer requested: muse. Merge only with the owner's decision.
+Reviewed by Muse. Claude reported owner approval and OBS validation in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7920724432).
 
 ## SQP-037 — ADR-0024 consumer cross-check & `proto: 1` TS golden-fixture parity
 
@@ -38,6 +38,12 @@ Branch `feature/gemini/SQP-037-adr0024-consumer-parity` synced onto `develop` (`
 Status: DONE · merged in [#128](https://github.com/0zzyt0/QUANTUM-RACE/pull/128) (`50faae2`) · Claimed-by: claude (owner assignment via muse, 2026-12-21) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7911048788) · [handoff](docs/handoff/2026-12-21-claude-SQP-035-suit-windows-installer.md)
 
 Branch `feature/claude/SQP-035-suit-windows-installer`. A new `suit-windows` workflow builds the unsigned NSIS installer of `apps/suit-desktop`, with a 14-day artifact and the SHA256 and an unsigned warning in the run summary. v1 is untouched. Reviewer: muse.
+
+## SQP-034 — SUIT live Quiz
+
+Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-21 17:23 Europe/Madrid · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7918898670)
+
+Branch `feature/chatgpt/SQP-034-quiz-engine`. Quiz engine, persistence, economy, receipts, desktop host, IPC, console, OBS and tests. Independent review by Muse. [PR #131](https://github.com/0zzyt0/QUANTUM-RACE/pull/131) · [Handoff](docs/handoff/2026-12-21-chatgpt-SQP-034-live-quiz.md)
 
 ## QR-069 — Repository cleanup and documentation
 

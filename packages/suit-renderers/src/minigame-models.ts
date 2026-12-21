@@ -464,6 +464,7 @@ export interface QuizShieldSummary {
 }
 
 export interface QuizLeaderEntry {
+  paid?: number;
   rank: number;
   displayName: string;
   score: number;
@@ -471,6 +472,15 @@ export interface QuizLeaderEntry {
 }
 
 export interface QuizOverlayPayload {
+  config?: {
+    fee: number;
+    feeKind: RewardKind;
+    prizes: readonly number[];
+    prizeKind: RewardKind;
+    shields: boolean;
+  };
+  explanation?: string;
+  end?: string | null;
   phase: MinigamePhase;
   round: number;
   totalRounds: number;
@@ -520,6 +530,7 @@ export function sanitizeQuizPayload(payload: QuizOverlayPayload): SanitizedQuizP
     participantCount: nonNegInt(payload.participantCount),
     options,
     correctOptionKey,
+    explanation: revealed ? payload.explanation : undefined,
     survivorCount: revealed ? nonNegInt(payload.survivorCount) : undefined,
     eliminatedCount: revealed ? nonNegInt(payload.eliminatedCount) : undefined,
     leaderboard: Array.isArray(payload.leaderboard) ? payload.leaderboard.slice(0, 5) : [],
