@@ -1,6 +1,8 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated on 2026-12-21 by Muse (docs resync after the #120/#121/#114 merges)_
+_Last updated on 2026-12-21 by ChatGPT (QR-069 repository cleanup)_
+
+[QR-069 handoff and branch inventory](docs/handoff/2026-12-21-chatgpt-QR-069-repository-cleanup.md) records the v1 issue and branch cleanup. [ADR-0024](docs/adr/0024-quantum-race-protocol.md) documents the existing SUIT Race protocol in draft for review. The cleanup leaves both application versions unchanged.
 
 ## SUIT - QUANTUM PLAY! (Rust/Tauri 2) — started 2026-12-14
 
