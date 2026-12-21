@@ -1,3 +1,14 @@
+import {
+  RACE_MUSIC_TRACK_IDS,
+  type RaceMusicTrackId,
+} from '@quantum-race/suit-renderers/race-3d-contract';
+import {
+  RACE_MAX_LAPS,
+  RACE_MIN_LAPS,
+  RACE_TRACK_IDS,
+  isClosedRaceTrack,
+  type RaceTrackId,
+} from '@quantum-race/suit-renderers/race-model';
 import type { IpcError, OverlayStatus, OverlayView } from '../ipc';
 
 export type OverlayLedStatus = 'online' | 'offline' | 'standby' | 'error';
@@ -5,12 +16,30 @@ export type OverlayLedStatus = 'online' | 'offline' | 'standby' | 'error';
 export type ObsLayoutPreset = 'auto' | 'landscape' | 'portrait';
 export type ObsMotionPreset = 'auto' | 'reduced';
 export type ObsLangPreset = 'es' | 'en';
+export type ObsRenderModePreset = '3d' | '2d';
+
+/** Default alert volume matching `SQP-036` (`apps/suit-overlay/src/params.ts`). */
+export const DEFAULT_OBS_ALERT_VOLUME = 40;
 
 export interface ObsUrlOptions {
   transparent: boolean;
   layout: ObsLayoutPreset;
   motion: ObsMotionPreset;
   lang: ObsLangPreset;
+  /** 3D/2D render mode for 3D-capable views (`race`, `coin`). Default `'3d'`. */
+  renderMode?: ObsRenderModePreset;
+  /** Alert sound volume (`0..100`, default `40`) applied strictly to `alerts`. */
+  alertVolume?: number;
+  /** Offline OBS preview mode (`?demo=1`) for safe testing before going live. */
+  demoPreview?: boolean;
+  /** When `demoPreview` is on, plays alert sounds in `alerts` (`?sound=1`). */
+  demoAlertSound?: boolean;
+  /** Optional `race` demo-only circuit (`?track=`, never emitted on live URLs). */
+  demoRaceTrack?: RaceTrackId;
+  /** Optional `race` demo-only closed-circuit lap count (`?laps=1..10`). */
+  demoRaceLaps?: number;
+  /** Optional `race` demo-only music track (`?music=`, never emitted on live URLs). */
+  demoRaceMusic?: RaceMusicTrackId;
 }
 
 export const DEFAULT_OBS_URL_OPTIONS: ObsUrlOptions = {
@@ -54,12 +83,25 @@ export function isLoopbackOverlayUrl(rawUrl: string): boolean {
 }
 
 /**
- * Appends safe OBS query parameters (`transparent`, `layout`, `motion`, `lang`)
- * while preserving the backend-issued scope `token` and loopback origin untouched.
+ * Appends safe OBS query parameters while preserving the backend-issued scope
+ * `token` and loopback origin untouched.
+ *
+ * View-scoped parameters:
+ * - `?mode=2d`: only on 3D-capable views (`race`, `coin`).
+ * - `?volume=0..100`: only on `alerts` when different from the 40 % default.
+ * - `?demo=1` (plus `?sound=1` on `alerts` and `?track=&laps=&music=` on `race`):
+ *   strictly when `demoPreview` is enabled so live Race URLs always obey Rust.
  */
-export function buildObsSourceUrl(baseUrl: string, options: ObsUrlOptions): string {
+export function buildObsSourceUrl(
+  baseUrl: string,
+  options: ObsUrlOptions,
+  explicitView?: OverlayView,
+): string {
   try {
     const parsed = new URL(baseUrl);
+    const pathView = parsed.pathname.replace(/^\/overlay\//, '').replace(/\/$/, '');
+    const view = explicitView ?? pathView;
+
     if (options.transparent) parsed.searchParams.set('transparent', '1');
     else parsed.searchParams.delete('transparent');
 
@@ -71,6 +113,69 @@ export function buildObsSourceUrl(baseUrl: string, options: ObsUrlOptions): stri
 
     if (options.lang === 'en') parsed.searchParams.set('lang', 'en');
     else parsed.searchParams.delete('lang');
+
+    if ((view === 'race' || view === 'coin') && options.renderMode === '2d') {
+      parsed.searchParams.set('mode', '2d');
+    } else {
+      parsed.searchParams.delete('mode');
+    }
+
+    if (view === 'alerts' && typeof options.alertVolume === 'number') {
+      const vol = Math.max(0, Math.min(100, Math.round(options.alertVolume)));
+      if (vol !== DEFAULT_OBS_ALERT_VOLUME) parsed.searchParams.set('volume', String(vol));
+      else parsed.searchParams.delete('volume');
+    } else {
+      parsed.searchParams.delete('volume');
+    }
+
+    if (options.demoPreview) {
+      parsed.searchParams.set('demo', '1');
+      if (view === 'alerts' && options.demoAlertSound) {
+        parsed.searchParams.set('sound', '1');
+      } else {
+        parsed.searchParams.delete('sound');
+      }
+
+      if (view === 'race') {
+        const track =
+          options.demoRaceTrack &&
+          (RACE_TRACK_IDS as readonly string[]).includes(options.demoRaceTrack)
+            ? options.demoRaceTrack
+            : null;
+        if (track) parsed.searchParams.set('track', track);
+        else parsed.searchParams.delete('track');
+
+        if (track && isClosedRaceTrack(track) && typeof options.demoRaceLaps === 'number') {
+          const laps = Math.max(
+            RACE_MIN_LAPS,
+            Math.min(RACE_MAX_LAPS, Math.floor(options.demoRaceLaps)),
+          );
+          parsed.searchParams.set('laps', String(laps));
+        } else {
+          parsed.searchParams.delete('laps');
+        }
+
+        if (
+          options.demoRaceMusic &&
+          options.demoRaceMusic !== 'auto' &&
+          (RACE_MUSIC_TRACK_IDS as readonly string[]).includes(options.demoRaceMusic)
+        ) {
+          parsed.searchParams.set('music', options.demoRaceMusic);
+        } else {
+          parsed.searchParams.delete('music');
+        }
+      } else {
+        parsed.searchParams.delete('track');
+        parsed.searchParams.delete('laps');
+        parsed.searchParams.delete('music');
+      }
+    } else {
+      parsed.searchParams.delete('demo');
+      parsed.searchParams.delete('sound');
+      parsed.searchParams.delete('track');
+      parsed.searchParams.delete('laps');
+      parsed.searchParams.delete('music');
+    }
 
     return parsed.toString();
   } catch {

@@ -805,6 +805,8 @@ describe('SQP-031 Quantum Race 3D PBR OBS overlay (ADR-0024 / proto: 1)', () => 
       'packages/suit-renderers/src/race-3d-contract.ts',
       'packages/suit-renderers/src/race-event-feed.ts',
       'packages/suit-renderers/src/race-tracks-data.ts',
+      'packages/suit-renderers/src/race-track-blueprint.ts',
+      'packages/suit-renderers/src/race-audio-engine.ts',
       'packages/suit-renderers/src/race-3d-demo-fixture.ts',
       'apps/suit-overlay/src/three/race/ships3d.ts',
       'apps/suit-overlay/src/three/race/tracks3d.ts',
@@ -964,7 +966,7 @@ describe('SQP-038 Quantum Race 5 closed circuits, customizable laps, and music s
     expect(new Set(RACE_MUSIC_CATALOG.map((m) => m.title)).size).toBe(10);
 
     const audioSrc = readFileSync(
-      resolve(ROOT, 'apps/suit-overlay/src/three/race/audio3d.ts'),
+      resolve(ROOT, 'packages/suit-renderers/src/race-audio-engine.ts'),
       'utf8',
     );
     for (const entry of RACE_MUSIC_CATALOG) {

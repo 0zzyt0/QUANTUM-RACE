@@ -121,6 +121,14 @@ export {
   type RaceTrackJson,
 } from './race-tracks-data';
 export {
+  RACE_CIRCUIT_GROUPS,
+  buildRaceTrackBlueprint,
+  type BlueprintNarrowSegment,
+  type BlueprintPoint2D,
+  type RaceBlueprintOptions,
+  type RaceTrackBlueprint,
+} from './race-track-blueprint';
+export {
   RACE_3D_DEMO_CYCLE_MS,
   sampleRace3DDemoPlayback,
   type Race3DDemoPlayback,

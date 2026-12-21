@@ -11,7 +11,19 @@ import {
   RefreshCw,
   RotateCcw,
   ShieldCheck,
+  Volume2,
 } from 'lucide-react';
+import {
+  RACE_CLOSED_TRACK_IDS,
+  RACE_MAX_LAPS,
+  RACE_MIN_LAPS,
+  RACE_MUSIC_CATALOG,
+  RACE_OPEN_TRACK_IDS,
+  isClosedRaceTrack,
+  resolveRaceTrackTheme,
+  type RaceMusicTrackId,
+  type RaceTrackId,
+} from '@quantum-race/suit-renderers';
 import {
   SegmentedControl,
   StatusBadge,
@@ -19,6 +31,7 @@ import {
   SuitModal,
   SuitPanel,
   type SegmentedOption,
+  type SuitLocale,
 } from '@quantum-race/suit-ui';
 import {
   isIpcError,
@@ -29,6 +42,7 @@ import {
 } from '../ipc';
 import { ObsStudioPanel } from '../components/ObsStudioPanel';
 import {
+  DEFAULT_OBS_ALERT_VOLUME,
   DEFAULT_OBS_URL_OPTIONS,
   OVERLAY_VIEW_META,
   buildObsSourceUrl,
@@ -38,6 +52,7 @@ import {
   type ObsLangPreset,
   type ObsLayoutPreset,
   type ObsMotionPreset,
+  type ObsRenderModePreset,
   type ObsUrlOptions,
 } from '../components/overlayHelpers';
 
@@ -61,7 +76,15 @@ export function ObsOverlayPage() {
   const [options, setOptions] = useState<ObsUrlOptions>(() => ({
     ...DEFAULT_OBS_URL_OPTIONS,
     lang: i18n.language === 'en' ? 'en' : 'es',
+    renderMode: '3d',
+    alertVolume: DEFAULT_OBS_ALERT_VOLUME,
+    demoPreview: false,
+    demoAlertSound: false,
+    demoRaceTrack: 'arccorp',
+    demoRaceLaps: 3,
+    demoRaceMusic: 'auto',
   }));
+  const locale: SuitLocale = i18n.language === 'en' ? 'en' : 'es';
   const [copiedView, setCopiedView] = useState<OverlayView | null>(null);
   const [copyFailedView, setCopyFailedView] = useState<OverlayView | null>(null);
   const [revealedView, setRevealedView] = useState<OverlayView | null>(null);
@@ -210,6 +233,11 @@ export function ObsOverlayPage() {
     { value: 'en', label: 'EN' },
   ];
 
+  const renderModeOptions: SegmentedOption<ObsRenderModePreset>[] = [
+    { value: '3d', label: t('obs.presets.mode3d') },
+    { value: '2d', label: t('obs.presets.mode2d') },
+  ];
+
   const coreViews = OVERLAY_VIEW_META.filter((m) => m.group === 'core');
   const gameViews = OVERLAY_VIEW_META.filter((m) => m.group === 'games');
   const endpoint = status ? `http://127.0.0.1:${status.port}` : 'http://127.0.0.1:8787';
@@ -218,7 +246,7 @@ export function ObsOverlayPage() {
     <div className="suit-obs-list">
       {items.map((meta) => {
         const baseUrl = urlMap.get(meta.view) ?? '';
-        const fullUrl = baseUrl ? buildObsSourceUrl(baseUrl, options) : '';
+        const fullUrl = baseUrl ? buildObsSourceUrl(baseUrl, options, meta.view) : '';
         const isRevealed = revealedView === meta.view;
         const shownUrl = fullUrl ? (isRevealed ? fullUrl : maskOverlayUrl(fullUrl)) : '—';
         const isCopied = copiedView === meta.view;
@@ -386,7 +414,132 @@ export function ObsOverlayPage() {
             onChange={(lang) => setOptions((prev) => ({ ...prev, lang }))}
             ariaLabel={t('obs.presets.langLabel')}
           />
+
+          <SegmentedControl
+            value={options.renderMode ?? '3d'}
+            options={renderModeOptions}
+            onChange={(renderMode) => setOptions((prev) => ({ ...prev, renderMode }))}
+            ariaLabel={t('obs.presets.renderModeLabel')}
+          />
+
+          <label className="suit-obs-volume-control">
+            <Volume2 size={14} aria-hidden />
+            <span>
+              {t('obs.presets.alertVolume')} ({options.alertVolume ?? DEFAULT_OBS_ALERT_VOLUME}%)
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={options.alertVolume ?? DEFAULT_OBS_ALERT_VOLUME}
+              aria-label={t('obs.presets.alertVolume')}
+              onChange={(e) =>
+                setOptions((prev) => ({ ...prev, alertVolume: Number(e.target.value) }))
+              }
+            />
+          </label>
+
+          <label className="suit-obs-check">
+            <input
+              type="checkbox"
+              checked={Boolean(options.demoPreview)}
+              onChange={(e) => setOptions((prev) => ({ ...prev, demoPreview: e.target.checked }))}
+            />
+            <span>{t('obs.presets.demoPreview')}</span>
+          </label>
         </div>
+
+        {options.demoPreview && (
+          <div className="suit-obs-demo-bar">
+            <span className="suit-hint">{t('obs.presets.demoHint')}</span>
+            <div className="suit-obs-demo-controls">
+              <label className="suit-obs-check">
+                <input
+                  type="checkbox"
+                  checked={Boolean(options.demoAlertSound)}
+                  onChange={(e) =>
+                    setOptions((prev) => ({ ...prev, demoAlertSound: e.target.checked }))
+                  }
+                />
+                <span>{t('obs.presets.demoAlertSound')}</span>
+              </label>
+
+              <label className="suit-obs-select-field">
+                <span className="suit-field-label">{t('obs.presets.demoRaceTrack')}</span>
+                <select
+                  className="suit-input suit-input-plain"
+                  value={options.demoRaceTrack ?? 'arccorp'}
+                  onChange={(e) =>
+                    setOptions((prev) => ({
+                      ...prev,
+                      demoRaceTrack: e.target.value as RaceTrackId,
+                    }))
+                  }
+                >
+                  <optgroup label={t('race.catalog.groupClosed')}>
+                    {RACE_CLOSED_TRACK_IDS.map((id) => (
+                      <option key={id} value={id}>
+                        {resolveRaceTrackTheme(id).name[locale]}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label={t('race.catalog.groupOpen')}>
+                    {RACE_OPEN_TRACK_IDS.map((id) => (
+                      <option key={id} value={id}>
+                        {resolveRaceTrackTheme(id).name[locale]}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+              </label>
+
+              {options.demoRaceTrack && isClosedRaceTrack(options.demoRaceTrack) && (
+                <label className="suit-obs-select-field">
+                  <span className="suit-field-label">{t('race.catalog.laps')}</span>
+                  <input
+                    type="number"
+                    min={RACE_MIN_LAPS}
+                    max={RACE_MAX_LAPS}
+                    className="suit-input suit-num suit-input-plain suit-obs-laps-input"
+                    value={options.demoRaceLaps ?? 3}
+                    onChange={(e) =>
+                      setOptions((prev) => ({
+                        ...prev,
+                        demoRaceLaps: Math.max(
+                          RACE_MIN_LAPS,
+                          Math.min(RACE_MAX_LAPS, Number(e.target.value) || 3),
+                        ),
+                      }))
+                    }
+                  />
+                </label>
+              )}
+
+              <label className="suit-obs-select-field">
+                <span className="suit-field-label">{t('obs.presets.demoRaceMusic')}</span>
+                <select
+                  className="suit-input suit-input-plain"
+                  value={options.demoRaceMusic ?? 'auto'}
+                  onChange={(e) =>
+                    setOptions((prev) => ({
+                      ...prev,
+                      demoRaceMusic: e.target.value as RaceMusicTrackId,
+                    }))
+                  }
+                >
+                  <option value="auto">{t('obs.presets.musicAuto')}</option>
+                  {RACE_MUSIC_CATALOG.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.title} ({m.bpm} BPM)
+                    </option>
+                  ))}
+                  <option value="off">{t('obs.presets.musicOff')}</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        )}
       </SuitPanel>
 
       <SuitPanel title={t('obs.groupCore')} code="OBS-03" tone="violet" className="suit-span-2">

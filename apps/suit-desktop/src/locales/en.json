@@ -281,7 +281,18 @@
       "motionLabel": "Motion level",
       "motionFull": "Full motion",
       "motionReduced": "Reduced motion",
-      "langLabel": "Overlay language"
+      "langLabel": "Overlay language",
+      "renderModeLabel": "Render mode (Race / Coin)",
+      "mode3d": "3D PBR",
+      "mode2d": "2D lightweight",
+      "alertVolume": "Alert volume",
+      "demoPreview": "OBS rehearsal mode (?demo=1)",
+      "demoHint": "OBS demo-only parameters (never emitted on live Race URLs).",
+      "demoAlertSound": "Play alert sound in demo (?sound=1)",
+      "demoRaceTrack": "Demo circuit (Race)",
+      "demoRaceMusic": "Demo music (Race)",
+      "musicAuto": "Auto (track anthem)",
+      "musicOff": "Muted (Off)"
     },
     "groupCore": "Global HUD, giveaways, alerts & banners",
     "groupGames": "2.5D minigames & Fleet Hangar",
@@ -744,6 +755,26 @@
       "cancelFailed": "Could not cancel: the race had already ended or changed state.",
       "loadFailed": "Could not read the race state from the Rust backend.",
       "unknown": "The race operation could not be completed."
+    },
+    "catalog": {
+      "title": "Circuit catalog (50 tracks) & Hyper-Chiptune music",
+      "badge": "{{tracks}} tracks · {{anthems}} anthems",
+      "desc": "Browse all 5 closed circuits with customizable laps, all 5 open routes, and audition all 10 local DMCA-free Hyper-Chiptune anthems. Available now in OBS ?demo=1 preview; live Rust race selection arrives in SQP-039.",
+      "groupLabel": "Circuit type",
+      "groupClosed": "5 Closed circuits",
+      "groupOpen": "5 Open routes",
+      "closedLaps": "Closed · {{count}} laps",
+      "openRoute": "Open route",
+      "closedShort": "Closed",
+      "openShort": "Open",
+      "laps": "Laps",
+      "decreaseLaps": "Decrease laps",
+      "increaseLaps": "Increase laps",
+      "hazardSummary": "{{worms}} worms · {{nebulae}} nebulae · {{chokes}} chokes · {{crates}} crates",
+      "musicTitle": "Hyper-Chiptune soundtrack (10 built-in anthems)",
+      "musicIdle": "Click any anthem to audition",
+      "nowPlaying": "Playing: {{title}}",
+      "musicVolume": "Music audition volume"
     }
   },
   "giveaway": {

@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-21 — Gemini — SQP-040 Race Console visual polish, 50-track blueprint & 10-anthem explorer, and OBS URL Studio ready for review
+
+- Following Muse's merge of `#132` (`af73f09`) and owner's instruction ("Abre el siguiente bloque"), posted [TAKE `SQP-040`](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7925872407) on `feature/gemini/SQP-040-race-obs-visual-polish` off `develop` (`af73f09`).
+- Shared renderers (`packages/suit-renderers`): added pure deterministic 2D SVG projection `buildRaceTrackBlueprint` (`race-track-blueprint.ts` + 50-track unit test) and extracted `QuantumRaceAudioEngine` into `@quantum-race/suit-renderers/race-audio` (`race-audio-engine.ts`), keeping `apps/suit-overlay/src/three/race/audio3d.ts` as a thin re-export.
+- Desktop console (`apps/suit-desktop`): polished `RacePage.tsx` (`RACE-01` standings ship silhouettes & podium badges, `RACE-02` live circuit blueprint card, new `RACE-04` 50-track & 10-anthem Hyper-Chiptune audition deck) and upgraded `ObsOverlayPage.tsx` + `overlayHelpers.ts` with view-scoped 3D/2D render mode, alert sound volume, and 1-click OBS `?demo=1` URL presets (never emitting demo/track/laps/music on live URLs).
+- Full ES/EN locale parity maintained; zero Rust, Tauri, IPC, fixture, or workflow edits. [Handoff](docs/handoff/2026-12-21-gemini-SQP-040-race-obs-visual-polish.md). Reviewer requested: Muse.
+
 ## 2026-12-21 — Gemini — SQP-038 sync onto develop (8cd7621) after #129 and #131 merges
 
 - Synced `#132` (`SQP-038`) onto `develop` (`8cd7621`, containing `#129` `e50fb76` Twitch alerts and `#131` `8cd7621` live Quiz) per [Muse's sync request](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7921299194).

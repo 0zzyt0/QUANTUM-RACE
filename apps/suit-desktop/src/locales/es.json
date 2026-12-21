@@ -281,7 +281,18 @@
       "motionLabel": "Nivel de animación",
       "motionFull": "Animación completa",
       "motionReduced": "Movimiento reducido",
-      "langLabel": "Idioma del overlay"
+      "langLabel": "Idioma del overlay",
+      "renderModeLabel": "Modo de render (Race / Moneda)",
+      "mode3d": "3D PBR",
+      "mode2d": "2D ligero",
+      "alertVolume": "Volumen alertas",
+      "demoPreview": "Modo ensayo OBS (?demo=1)",
+      "demoHint": "Parámetros de ensayo OBS (nunca se añaden en URLs de carrera en directo).",
+      "demoAlertSound": "Sonido en ensayo de alertas (?sound=1)",
+      "demoRaceTrack": "Circuito demo (Race)",
+      "demoRaceMusic": "Música demo (Race)",
+      "musicAuto": "Automática (del circuito)",
+      "musicOff": "Silenciada (Off)"
     },
     "groupCore": "HUD global, sorteos, alertas y banners",
     "groupGames": "Minijuegos 2.5D y Hangar de flota",
@@ -744,6 +755,26 @@
       "cancelFailed": "No se pudo cancelar: la carrera ya había terminado o cambió de estado.",
       "loadFailed": "No se pudo consultar el estado de la carrera en el backend Rust.",
       "unknown": "No se pudo completar la operación de la carrera."
+    },
+    "catalog": {
+      "title": "Catálogo de circuitos (50 trazados) y música Hyper-Chiptune",
+      "badge": "{{tracks}} trazados · {{anthems}} temas",
+      "desc": "Explora los 5 circuitos cerrados con vueltas configurables, las 5 rutas abiertas y prueba los 10 temas Hyper-Chiptune locales sin copyright. Disponibles ya en OBS con ?demo=1; la selección en carreras en directo llegará con SQP-039 en Rust.",
+      "groupLabel": "Tipo de trazado",
+      "groupClosed": "5 Circuitos cerrados",
+      "groupOpen": "5 Rutas abiertas",
+      "closedLaps": "Cerrado · {{count}} vueltas",
+      "openRoute": "Ruta abierta",
+      "closedShort": "Cerrado",
+      "openShort": "Abierto",
+      "laps": "Vueltas",
+      "decreaseLaps": "Reducir vueltas",
+      "increaseLaps": "Aumentar vueltas",
+      "hazardSummary": "{{worms}} gusanos · {{nebulae}} nebulosas · {{chokes}} embudos · {{crates}} cajas",
+      "musicTitle": "Banda sonora Hyper-Chiptune (10 temas locales)",
+      "musicIdle": "Pulsa un tema para escucharlo",
+      "nowPlaying": "Sonando: {{title}}",
+      "musicVolume": "Volumen de prueba musical"
     }
   },
   "giveaway": {
