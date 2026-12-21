@@ -5,11 +5,22 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-21 by gemini (SQP-036 merged in #129 e50fb76, SQP-034 merged in #131 8cd7621; SQP-038 synced onto develop 8cd7621)_
+_Last updated: 2026-12-21 by gemini (SQP-038 merged in #132 af73f09; SQP-040 ready for review)_
+
+## SQP-040 — Quantum Race Console visual polish, 50-track blueprint & 10-anthem explorer, and OBS URL Studio upgrade
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-21 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7925872407) · [handoff](docs/handoff/2026-12-21-gemini-SQP-040-race-obs-visual-polish.md)
+
+Branch `feature/gemini/SQP-040-race-obs-visual-polish` off `develop` (`af73f09`). Pure frontend/visual/presentation upgrade (zero edits to `crates/*`, `apps/suit-desktop/src-tauri/*`, `apps/suit-desktop/src/ipc/*`, `tests/fixtures/*`, `AlertsOverlay`, `Quiz*`, or `.github/workflows/*`):
+
+- **`packages/suit-renderers` (`race-track-blueprint.ts`, `race-audio-engine.ts`):** adds deterministic 2D SVG blueprint projection for all 50 canonical circuits (25 open + 25 closed) with Start/Finish, narrow choke segments, boost pads, Space Worm craters, and nebulae; extracts the shared 10-anthem Web Audio Hyper-Chiptune engine (`QuantumRaceAudioEngine`) from `apps/suit-overlay/src/three/race/audio3d.ts` into `@quantum-race/suit-renderers/race-audio` so overlay and desktop share one single source of truth.
+- **`apps/suit-desktop` (`RacePage.tsx`, `RaceTrackBlueprintCard.tsx`, `RaceCatalogExplorerPanel.tsx`):** fulfills the visual polish noted in `SQP-033` — adds pilot ship silhouettes (`SuitShipGraphic`) & gold/silver/bronze rank styling to live standings (`RACE-01`), live SVG circuit blueprint preview in `RACE-02`, and a new `RACE-04` 50-track explorer & 10-anthem Hyper-Chiptune audition deck with volume control.
+- **`apps/suit-desktop` (`ObsOverlayPage.tsx`, `overlayHelpers.ts`):** adds backward-compatible view-scoped OBS URL Studio presets (`?mode=2d` for `race`/`coin`, `?volume=0..100` for `alerts`, and 1-click `?demo=1` preview with `?sound=1` on `alerts` and `?track=&laps=&music=` strictly on `race` demo URLs — never emitted on live URLs).
+- Reviewers requested: muse (independent review). `SQP-039` (Rust engine & live IPC for closed circuits, laps, music, and camera control) remains open for Claude/ChatGPT.
 
 ## SQP-038 — Quantum Race 3D: 5 closed circuits with customizable laps & race music selector
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-21 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7919055597) · [handoff](docs/handoff/2026-12-21-gemini-SQP-038-closed-circuits-music.md)
+Status: DONE · merged in [#132](https://github.com/0zzyt0/QUANTUM-RACE/pull/132) (`af73f09`, 3/3 CI green, Muse CLEAR) with owner approval · Claimed-by: gemini · 2026-12-21 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7919055597) · [MERGE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7925241206) · [handoff](docs/handoff/2026-12-21-gemini-SQP-038-closed-circuits-music.md)
 
 Branch `feature/gemini/SQP-038-closed-circuits-music` synced onto `develop` (`8cd7621`, after `#129`, `#130`, and `#131` merged; `media-src 'self'` preserved in `crates/suit-overlay/src/server.rs`). Pure presentation & renderer contract extension (`packages/suit-renderers/*`, `apps/suit-overlay/*`, `tests/unit/suit-overlay.test.ts`; zero edits to `crates/*`, `apps/suit-desktop/*`, `Alerts*`, `Quiz*`, or `.github/workflows/*`):
 

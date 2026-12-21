@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_OBS_ALERT_VOLUME,
   DEFAULT_OBS_URL_OPTIONS,
   OVERLAY_VIEW_META,
   buildObsSourceUrl,
@@ -91,5 +92,97 @@ describe('SQP-018 OBS Overlay URL masking, presets & telemetry helpers', () => {
       badge: 'error',
       stateKey: 'obs.summary.stopped',
     });
+  });
+
+  it('scopes SQP-040 renderMode, alertVolume, and demo preview params strictly to matching views', () => {
+    const raceBase = 'http://127.0.0.1:8787/overlay/race?token=SECRET_RACE';
+    const coinBase = 'http://127.0.0.1:8787/overlay/coin?token=SECRET_COIN';
+    const alertsBase = 'http://127.0.0.1:8787/overlay/alerts?token=SECRET_ALERTS';
+    const quizBase = 'http://127.0.0.1:8787/overlay/quiz?token=SECRET_QUIZ';
+
+    // 2D mode only applies to race & coin, never to alerts or quiz
+    const opts2d = { ...DEFAULT_OBS_URL_OPTIONS, renderMode: '2d' as const, alertVolume: 75 };
+    expect(buildObsSourceUrl(raceBase, opts2d, 'race')).toContain('mode=2d');
+    expect(buildObsSourceUrl(raceBase, opts2d, 'race')).not.toContain('volume=');
+    expect(buildObsSourceUrl(coinBase, opts2d, 'coin')).toContain('mode=2d');
+    expect(buildObsSourceUrl(alertsBase, opts2d, 'alerts')).not.toContain('mode=');
+    expect(buildObsSourceUrl(alertsBase, opts2d, 'alerts')).toContain('volume=75');
+    expect(buildObsSourceUrl(quizBase, opts2d, 'quiz')).not.toContain('mode=');
+    expect(buildObsSourceUrl(quizBase, opts2d, 'quiz')).not.toContain('volume=');
+
+    // Default alertVolume (40%) is omitted to keep URLs clean
+    expect(
+      buildObsSourceUrl(
+        alertsBase,
+        { ...DEFAULT_OBS_URL_OPTIONS, alertVolume: DEFAULT_OBS_ALERT_VOLUME },
+        'alerts',
+      ),
+    ).not.toContain('volume=');
+
+    // Live Race URL NEVER emits demo/track/laps/music even if demo fields are populated
+    const liveWithDemoFields = buildObsSourceUrl(
+      raceBase,
+      {
+        ...DEFAULT_OBS_URL_OPTIONS,
+        demoPreview: false,
+        demoRaceTrack: 'arccorp',
+        demoRaceLaps: 5,
+        demoRaceMusic: 'hurston',
+      },
+      'race',
+    );
+    expect(liveWithDemoFields).not.toContain('demo=');
+    expect(liveWithDemoFields).not.toContain('track=');
+    expect(liveWithDemoFields).not.toContain('laps=');
+    expect(liveWithDemoFields).not.toContain('music=');
+
+    // Demo Race URL includes closed-circuit track, laps & music; omits laps for open routes
+    const demoClosedRace = buildObsSourceUrl(
+      raceBase,
+      {
+        ...DEFAULT_OBS_URL_OPTIONS,
+        demoPreview: true,
+        demoRaceTrack: 'arccorp',
+        demoRaceLaps: 5,
+        demoRaceMusic: 'hurston',
+      },
+      'race',
+    );
+    expect(demoClosedRace).toContain('demo=1');
+    expect(demoClosedRace).toContain('track=arccorp');
+    expect(demoClosedRace).toContain('laps=5');
+    expect(demoClosedRace).toContain('music=hurston');
+    expect(demoClosedRace).not.toContain('sound=');
+
+    const demoOpenRace = buildObsSourceUrl(
+      raceBase,
+      {
+        ...DEFAULT_OBS_URL_OPTIONS,
+        demoPreview: true,
+        demoRaceTrack: 'stanton',
+        demoRaceLaps: 5,
+        demoRaceMusic: 'auto',
+      },
+      'race',
+    );
+    expect(demoOpenRace).toContain('demo=1');
+    expect(demoOpenRace).toContain('track=stanton');
+    expect(demoOpenRace).not.toContain('laps=');
+    expect(demoOpenRace).not.toContain('music=');
+
+    // Alerts demo URL supports ?sound=1 and never gets Race params
+    const demoAlerts = buildObsSourceUrl(
+      alertsBase,
+      {
+        ...DEFAULT_OBS_URL_OPTIONS,
+        demoPreview: true,
+        demoAlertSound: true,
+        demoRaceTrack: 'arccorp',
+      },
+      'alerts',
+    );
+    expect(demoAlerts).toContain('demo=1');
+    expect(demoAlerts).toContain('sound=1');
+    expect(demoAlerts).not.toContain('track=');
   });
 });

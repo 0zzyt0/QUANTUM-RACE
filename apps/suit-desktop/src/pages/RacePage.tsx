@@ -31,9 +31,11 @@ import {
   type SegmentedOption,
   type SuitLocale,
 } from '@quantum-race/suit-ui';
-import { SUIT_SHIPS } from '@quantum-race/suit-renderers';
+import { SUIT_SHIPS, SuitShipGraphic, isSuitShipId } from '@quantum-race/suit-renderers';
 import { formatTimerSeconds } from '@quantum-race/suit-renderers/minigame-models';
 import { HangarPreviewPanel } from '../components/HangarPreviewPanel';
+import { RaceCatalogExplorerPanel } from '../components/RaceCatalogExplorerPanel';
+import { RaceTrackBlueprintCard } from '../components/RaceTrackBlueprintCard';
 import { arcadeBadgeKind } from '../components/arcadeGiveawayModels';
 import {
   DEFAULT_LIVE_RACE_DRAFT,
@@ -156,9 +158,11 @@ export function RacePage({ onOpenObs }: RacePageProps) {
     [raceState, tickNowMs, syncedAtMs],
   );
 
-  const shipNameById = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const s of SUIT_SHIPS) map.set(s.id, s.name[locale]);
+  const shipMetaById = useMemo(() => {
+    const map = new Map<string, { name: string; accent: string }>();
+    for (const s of SUIT_SHIPS) {
+      map.set(s.id, { name: s.name[locale], accent: s.palette.accent });
+    }
     return map;
   }, [locale]);
 
@@ -395,51 +399,76 @@ export function RacePage({ onOpenObs }: RacePageProps) {
             </div>
           ) : (
             <div className="suit-race-standings">
-              {standings.map((pilot) => (
-                <div key={pilot.place} className="suit-race-row">
-                  <div className="suit-race-row-head">
-                    <div className="suit-arcade-chips">
-                      <span className="suit-cmd-chip suit-num">#{pilot.place}</span>
-                      <span className="suit-title">{pilot.displayName}</span>
-                      <span className="suit-hint">
-                        {shipNameById.get(pilot.shipId) ?? pilot.shipId}
-                      </span>
-                    </div>
-                    <div className="suit-arcade-chips suit-num">
-                      {pilot.turbo && (
-                        <StatusBadge status="online" showLed pulse>
-                          !turbo
-                        </StatusBadge>
-                      )}
-                      {pilot.shield && (
-                        <span className="suit-hint">
-                          <ShieldCheck size={12} aria-hidden /> {t('race.shield')}
+              {standings.map((pilot) => {
+                const shipMeta = shipMetaById.get(pilot.shipId);
+                const rankClass =
+                  pilot.place === 1
+                    ? ' is-rank-1'
+                    : pilot.place === 2
+                      ? ' is-rank-2'
+                      : pilot.place === 3
+                        ? ' is-rank-3'
+                        : '';
+                return (
+                  <div
+                    key={pilot.place}
+                    className={`suit-race-row${rankClass}`}
+                    style={shipMeta ? { ['--ship-accent' as string]: shipMeta.accent } : undefined}
+                  >
+                    <div className="suit-race-row-head">
+                      <div className="suit-arcade-chips">
+                        <span className={`suit-cmd-chip suit-num suit-race-rank${rankClass}`}>
+                          #{pilot.place}
                         </span>
-                      )}
-                      {pilot.respawning && (
-                        <StatusBadge status="standby">{t('race.respawning')}</StatusBadge>
-                      )}
-                      {pilot.finishedRank !== null && (
-                        <StatusBadge status="online">
-                          {t('race.finishedRank', { rank: pilot.finishedRank })}
-                        </StatusBadge>
-                      )}
-                      <span className="suit-hint">
-                        {t('race.turbosLeft', { count: pilot.turbosLeft })}
-                      </span>
-                      <span className="suit-cmd-chip">
-                        {Math.floor(pilot.progressPermille / 10)}%
-                      </span>
+                        {isSuitShipId(pilot.shipId) && (
+                          <span className="suit-race-ship-thumb" aria-hidden>
+                            <SuitShipGraphic
+                              shipId={pilot.shipId}
+                              turbo={pilot.turbo}
+                              width={42}
+                              height={22}
+                            />
+                          </span>
+                        )}
+                        <span className="suit-title">{pilot.displayName}</span>
+                        <span className="suit-hint">{shipMeta?.name ?? pilot.shipId}</span>
+                      </div>
+                      <div className="suit-arcade-chips suit-num">
+                        {pilot.turbo && (
+                          <StatusBadge status="online" showLed pulse>
+                            !turbo
+                          </StatusBadge>
+                        )}
+                        {pilot.shield && (
+                          <span className="suit-hint">
+                            <ShieldCheck size={12} aria-hidden /> {t('race.shield')}
+                          </span>
+                        )}
+                        {pilot.respawning && (
+                          <StatusBadge status="standby">{t('race.respawning')}</StatusBadge>
+                        )}
+                        {pilot.finishedRank !== null && (
+                          <StatusBadge status="online">
+                            {t('race.finishedRank', { rank: pilot.finishedRank })}
+                          </StatusBadge>
+                        )}
+                        <span className="suit-hint">
+                          {t('race.turbosLeft', { count: pilot.turbosLeft })}
+                        </span>
+                        <span className="suit-cmd-chip">
+                          {Math.floor(pilot.progressPermille / 10)}%
+                        </span>
+                      </div>
+                    </div>
+                    <div className="suit-race-track" aria-hidden>
+                      <div
+                        className={`suit-race-fill${pilot.turbo ? ' is-turbo' : ''}`}
+                        style={{ width: `${pilot.progressPermille / 10}%` }}
+                      />
                     </div>
                   </div>
-                  <div className="suit-race-track" aria-hidden>
-                    <div
-                      className={`suit-race-fill${pilot.turbo ? ' is-turbo' : ''}`}
-                      style={{ width: `${pilot.progressPermille / 10}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
+                );
+              })}
 
               {race.phase === 'finished' ? (
                 <div className="suit-arcade-winners" role="status">
@@ -578,6 +607,12 @@ export function RacePage({ onOpenObs }: RacePageProps) {
               />
             </label>
           </div>
+          <RaceTrackBlueprintCard
+            system={draft.system}
+            variant={draft.variant}
+            locale={locale}
+            compact
+          />
           {formError && (
             <div className="suit-inline-alert is-error" role="alert">
               <AlertTriangle size={14} aria-hidden />
@@ -609,6 +644,8 @@ export function RacePage({ onOpenObs }: RacePageProps) {
           </div>
         </div>
       </SuitPanel>
+
+      <RaceCatalogExplorerPanel />
 
       <HangarPreviewPanel />
 

@@ -1798,3 +1798,219 @@ body {
   flex-direction: column;
   gap: 2px;
 }
+
+/* SQP-040: Race Console visual polish, 50-track blueprint & 10-anthem deck */
+.suit-race-row {
+  --ship-accent: var(--suit-cyan);
+}
+.suit-race-row.is-rank-1 {
+  border-color: color-mix(in oklab, var(--suit-amber) 55%, transparent);
+  background: color-mix(in oklab, var(--suit-amber) 8%, rgb(4 9 18 / 0.72));
+}
+.suit-race-row.is-rank-2 {
+  border-color: color-mix(in oklab, #cbd5e1 45%, transparent);
+}
+.suit-race-row.is-rank-3 {
+  border-color: color-mix(in oklab, #d97706 45%, transparent);
+}
+.suit-race-rank.is-rank-1 {
+  color: #fde68a;
+  border-color: color-mix(in oklab, var(--suit-amber) 65%, transparent);
+}
+.suit-race-rank.is-rank-2 {
+  color: #e2e8f0;
+  border-color: color-mix(in oklab, #cbd5e1 55%, transparent);
+}
+.suit-race-rank.is-rank-3 {
+  color: #fdba74;
+  border-color: color-mix(in oklab, #d97706 55%, transparent);
+}
+.suit-race-ship-thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--ship-accent) 12%, rgb(4 9 18 / 0.8));
+  border: 1px solid color-mix(in oklab, var(--ship-accent) 32%, transparent);
+}
+.suit-race-row .suit-race-fill {
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--ship-accent) 65%, #0284c7),
+    var(--ship-accent)
+  );
+}
+.suit-race-blueprint {
+  --track-accent: var(--suit-cyan);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in oklab, var(--track-accent) 34%, transparent);
+  background: color-mix(in oklab, var(--track-accent) 6%, rgb(4 9 18 / 0.82));
+}
+.suit-race-blueprint.is-compact {
+  padding: 10px;
+}
+.suit-race-blueprint-head,
+.suit-race-blueprint-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.suit-race-blueprint-canvas {
+  width: 100%;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgb(148 163 184 / 0.14);
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    color-mix(in oklab, var(--track-accent) 12%, rgb(6 12 24 / 0.96)),
+    rgb(3 7 15 / 0.98)
+  );
+}
+.suit-race-blueprint-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 210px;
+}
+.suit-race-blueprint.is-compact .suit-race-blueprint-svg {
+  max-height: 142px;
+}
+.suit-race-catalog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.suit-race-catalog-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.suit-race-lap-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.suit-race-music-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgb(148 163 184 / 0.14);
+}
+.suit-race-music-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.suit-race-music-vol {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.suit-race-music-vol input[type='range'],
+.suit-obs-volume-control input[type='range'] {
+  width: 104px;
+  accent-color: var(--suit-cyan);
+}
+.suit-race-music-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+.suit-race-music-tile {
+  --track-accent: var(--suit-cyan);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 6px;
+  border: 1px solid rgb(148 163 184 / 0.2);
+  background: rgb(6 12 24 / 0.72);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background 140ms ease,
+    transform 140ms ease;
+}
+.suit-race-music-tile:hover {
+  border-color: color-mix(in oklab, var(--track-accent) 60%, transparent);
+  background: color-mix(in oklab, var(--track-accent) 10%, rgb(6 12 24 / 0.85));
+}
+.suit-race-music-tile.is-playing {
+  border-color: var(--track-accent);
+  background: color-mix(in oklab, var(--track-accent) 18%, rgb(6 12 24 / 0.9));
+  box-shadow: 0 0 14px color-mix(in oklab, var(--track-accent) 28%, transparent);
+}
+.suit-race-music-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid color-mix(in oklab, var(--track-accent) 55%, transparent);
+  color: var(--track-accent);
+  background: color-mix(in oklab, var(--track-accent) 14%, transparent);
+}
+.suit-race-music-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.suit-race-music-name {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* SQP-040: OBS URL Studio extended preset controls */
+.suit-obs-volume-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid rgb(148 163 184 / 0.2);
+  background: rgb(6 12 24 / 0.65);
+  font-size: 12px;
+}
+.suit-obs-demo-bar {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px dashed color-mix(in oklab, var(--suit-cyan) 42%, transparent);
+  background: color-mix(in oklab, var(--suit-cyan) 6%, rgb(4 9 18 / 0.72));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.suit-obs-demo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.suit-obs-select-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.suit-obs-laps-input {
+  width: 72px;
+}
