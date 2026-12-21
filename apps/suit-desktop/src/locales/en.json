@@ -3,7 +3,8 @@
     "title": "SUIT // QUANTUM PLAY!",
     "demo": "DEMO",
     "production": "PRODUCTION",
-    "clock": "Madrid local time"
+    "clock": "Madrid local time",
+    "loadingView": "Loading console…"
   },
   "boot": {
     "systemTag": "ON-BOARD INTERFACE · POST",
@@ -543,6 +544,35 @@
     "consoleTitle": "Heads or Tails · UEE / Vanduul Coin",
     "emptyTitle": "No active coin flip",
     "emptyDesc": "Pick a scenario to preview UEE (!cara) vs Vanduul (!cruz) votes, safety lock, reveal, and tie handling.",
+    "emptyLiveDesc": "Open a round while the stream is live so followers can vote with !cara or !cruz.",
+    "liveStreamOn": "LIVE",
+    "liveStreamOff": "OFFLINE",
+    "liveNoticeOnline": "Rust engine live. Followers outside quarantine vote with !cara or !cruz while the round is open.",
+    "liveNoticeOffline": "Stream offline: rounds can only be opened while live. A stream drop during an open round cancels it with no payouts.",
+    "refresh": "Refresh",
+    "openRound": "Open round",
+    "openingRound": "Opening…",
+    "liveConfigTitle": "Open live round",
+    "noVotesNotice": "Round closed with no votes: nobody is paid.",
+    "awardedSummary": "{{count}} winners · +{{reward}} each",
+    "liveRulesDesc": "Only the first vote from followers outside quarantine counts while live. Majority wins the full configured reward (QC or Tickets); ties, zero votes, or a stream drop pay nobody.",
+    "liveCancelModalDesc": "You are cancelling the active Heads or Tails round in Rust. No rewards will be paid.",
+    "endReason": {
+      "owner": "Cancelled by the streamer. No rewards were paid.",
+      "paused": "Cancelled: rewards were paused when closing or settling the round.",
+      "payoutFailed": "Cancelled: payout failed and was safely rolled back.",
+      "offline": "Cancelled: the stream went offline before the round settled."
+    },
+    "errors": {
+      "invalidArgument": "Check limits: reward must be 1–1,000 and voting duration 10–180 s.",
+      "gameActive": "A round or minigame is already active. Wait for it to finish or cancel it first.",
+      "earningPaused": "That reward type is currently paused in Settings → Economy.",
+      "offline": "The stream must be live to open a Heads or Tails round.",
+      "walletNotActivated": "Activate the official wallet before awarding Tickets.",
+      "cancelFailed": "Could not cancel the round because it already ended or changed state.",
+      "loadFailed": "Could not fetch Heads or Tails state from the Rust backend.",
+      "unknown": "Could not complete the Heads or Tails action."
+    },
     "stats": {
       "rewardPerWinner": "Reward per winner",
       "ueeVotes": "UEE votes (!cara)",
@@ -718,7 +748,8 @@
       }
     },
     "discord": {
-      "securityHint": "The Discord webhook stays masked by default so secrets never leak on stream, and automatically re-masks after 10 s.",
+      "securityHint": "The saved webhook lives in the OS credential store and reaches the UI masked only. Reveal applies exclusively to the unsaved draft while typing.",
+      "vaultMaskedOnly": "Masked only (OS vault)",
       "scenarios": {
         "empty": "No webhook",
         "configured": "Configured",
@@ -769,6 +800,59 @@
         "profileMismatch": "Blocked: this snapshot belongs to another profile and cannot be restored into the active environment.",
         "unverifiedChecksum": "Blocked: this snapshot's SHA-256 checksum is not verified.",
         "engineNotConnected": "The Rust suit-backup service is not connected yet. No disk operation was performed."
+      }
+    }
+  },
+  "obsStudio": {
+    "panelTitle": "Visual Banner & Twitch Alerts Studio",
+    "previewBadge": "REHEARSAL MODE",
+    "previewNotice": "Local rehearsal studio: design giveaway/sponsor banners and inspect alert cadence without emitting live Twitch events or writing to SQLite.",
+    "tones": {
+      "cyan": "Cyan",
+      "amber": "Amber",
+      "violet": "Violet",
+      "emerald": "Emerald"
+    },
+    "banner": {
+      "heading": "OBS Banner Designer (/overlay/banner)",
+      "visible": "Visible",
+      "hidden": "Hidden",
+      "toneLabel": "Banner accent tone",
+      "showOnOverlay": "Show banner on overlay",
+      "applyPreview": "Apply to preview",
+      "appliedNotice": "Banner updated in local preview.",
+      "fields": {
+        "tag": "Top badge tag",
+        "title": "Headline",
+        "subtitle": "Supporting subtitle",
+        "cta": "Commands / CTA"
+      },
+      "defaults": {
+        "tag": "MONTHLY GIVEAWAY",
+        "title": "RSI Zeus Mk II CL · Enter with your Tickets",
+        "subtitle": "Earn QC while the stream is live and redeem permanent Tickets with !canjear.",
+        "cta": "!cartera · !canjear"
+      }
+    },
+    "alerts": {
+      "heading": "Twitch Alerts Queue (/overlay/alerts)",
+      "hint": "Trigger rehearsal alerts with event-ID deduplication (ADR-0023 §8) to verify visual pacing and readability.",
+      "clearQueue": "Clear queue",
+      "emptyQueue": "No active alerts in the rehearsal queue.",
+      "dismiss": "Dismiss alert",
+      "kinds": {
+        "follow": "New Follow",
+        "sub": "Subscription",
+        "gift_sub": "Gifted Subs",
+        "bits": "Cheer Bits",
+        "raid": "Incoming Raid"
+      },
+      "messages": {
+        "follow": "@{{actor}} joined the fleet.",
+        "sub": "@{{actor}} activated a Tier {{amount}} subscription.",
+        "gift_sub": "@{{actor}} gifted {{amount}} subscriptions to the squad.",
+        "bits": "@{{actor}} cheered {{amount}} Bits of quantum energy.",
+        "raid": "@{{actor}} raided with {{amount}} pilots."
       }
     }
   },

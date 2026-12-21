@@ -1,6 +1,133 @@
 import { DEFAULT_SUIT_SHIP, SUIT_SHIPS, suitShipFromName, type SuitShipId } from './ships';
 
 export type RacePhase = 'idle' | 'lobby' | 'countdown' | 'running' | 'safety_delay' | 'finished';
+export type RaceTrackId = 'stanton' | 'pyro' | 'nyx' | 'terra' | 'crusader';
+export type RaceTrackSize = 'small' | 'medium' | 'large' | 'xl';
+export type RacePrizeKind = 'qc' | 'tickets' | 'caja';
+
+export const RACE_TRACK_IDS: readonly RaceTrackId[] = [
+  'stanton',
+  'pyro',
+  'nyx',
+  'terra',
+  'crusader',
+];
+
+export const RACE_TRACK_SIZES: readonly RaceTrackSize[] = ['small', 'medium', 'large', 'xl'];
+
+export interface RaceTrackTheme {
+  id: RaceTrackId;
+  sectorCode: string;
+  name: { es: string; en: string };
+  subtitle: { es: string; en: string };
+  bgHex: number;
+  corridorHex: number;
+  borderTopHex: number;
+  borderBottomHex: number;
+  laneHex: number;
+  sectorHex: number;
+  starAccentHex: number;
+  finishGlowHex: number;
+  accentCss: string;
+}
+
+export const RACE_TRACK_THEMES: Record<RaceTrackId, RaceTrackTheme> = {
+  stanton: {
+    id: 'stanton',
+    sectorCode: 'STN-01',
+    name: { es: 'Corredor Stanton', en: 'Stanton Corridor' },
+    subtitle: { es: 'Autopista Cuántica Orbital', en: 'Orbital Quantum Highway' },
+    bgHex: 0x040912,
+    corridorHex: 0x081529,
+    borderTopHex: 0x00e0ff,
+    borderBottomHex: 0x9568ff,
+    laneHex: 0x00e0ff,
+    sectorHex: 0x9568ff,
+    starAccentHex: 0x00e0ff,
+    finishGlowHex: 0x00e5a0,
+    accentCss: '#00e0ff',
+  },
+  pyro: {
+    id: 'pyro',
+    sectorCode: 'PYR-02',
+    name: { es: 'Nebulosa de Pyro', en: 'Pyro Nebula' },
+    subtitle: { es: 'Tormenta Solar Inestable', en: 'Unstable Solar Flare' },
+    bgHex: 0x120608,
+    corridorHex: 0x260d12,
+    borderTopHex: 0xff7a2f,
+    borderBottomHex: 0xff3b5c,
+    laneHex: 0xff9b42,
+    sectorHex: 0xff3b5c,
+    starAccentHex: 0xffb020,
+    finishGlowHex: 0xffb020,
+    accentCss: '#ff7a2f',
+  },
+  nyx: {
+    id: 'nyx',
+    sectorCode: 'NYX-03',
+    name: { es: 'Cinturón de Nyx', en: 'Nyx Asteroid Belt' },
+    subtitle: { es: 'Desfiladero Glaciar de Delamar', en: 'Delamar Glacial Drift' },
+    bgHex: 0x050e10,
+    corridorHex: 0x0b2124,
+    borderTopHex: 0x00e5a0,
+    borderBottomHex: 0x5be3ff,
+    laneHex: 0x00e5a0,
+    sectorHex: 0x5be3ff,
+    starAccentHex: 0x6bffd1,
+    finishGlowHex: 0x00e5a0,
+    accentCss: '#00e5a0',
+  },
+  terra: {
+    id: 'terra',
+    sectorCode: 'TER-04',
+    name: { es: 'Órbita de Terra', en: 'Terra Orbital' },
+    subtitle: { es: 'Circuito Imperial Prime', en: 'Prime Imperial Circuit' },
+    bgHex: 0x060918,
+    corridorHex: 0x0f1938,
+    borderTopHex: 0xffc847,
+    borderBottomHex: 0x3ba7ff,
+    laneHex: 0x6ec3ff,
+    sectorHex: 0xffc847,
+    starAccentHex: 0xffd773,
+    finishGlowHex: 0xffc847,
+    accentCss: '#ffc847',
+  },
+  crusader: {
+    id: 'crusader',
+    sectorCode: 'CRU-05',
+    name: { es: 'Nubes de Crusader', en: 'Crusader Cloud Deck' },
+    subtitle: { es: 'Atmósfera Alta de Orison', en: 'Orison Upper Atmosphere' },
+    bgHex: 0x100818,
+    corridorHex: 0x221133,
+    borderTopHex: 0xff62b0,
+    borderBottomHex: 0x00d9ff,
+    laneHex: 0xd17bff,
+    sectorHex: 0xff62b0,
+    starAccentHex: 0xff9bd2,
+    finishGlowHex: 0x00e5a0,
+    accentCss: '#ff62b0',
+  },
+};
+
+export function normalizeRaceTrackId(trackId?: string | null): RaceTrackId {
+  if (!trackId) return 'stanton';
+  const key = trackId.trim().toLowerCase();
+  if (key in RACE_TRACK_THEMES) return key as RaceTrackId;
+  return 'stanton';
+}
+
+export function resolveRaceTrackTheme(trackId?: string | null): RaceTrackTheme {
+  return RACE_TRACK_THEMES[normalizeRaceTrackId(trackId)];
+}
+
+export function normalizeRaceTrackSize(size?: string | null): RaceTrackSize {
+  if (!size) return 'medium';
+  const key = size.trim().toLowerCase();
+  if (key === 'small' || key === 's') return 'small';
+  if (key === 'large' || key === 'l') return 'large';
+  if (key === 'xl' || key === 'xlarge') return 'xl';
+  return 'medium';
+}
 
 export interface RacePilotTelemetry {
   /** Stable public pilot identifier (never private viewer PII). */
@@ -26,14 +153,21 @@ export interface RacePodiumEntry {
   displayName: string;
   shipId: SuitShipId | string;
   prizeQc?: number;
+  /** Confirmed ADR-0023 §9 podium prize kind (`qc`, `tickets`, or `caja`). */
+  prizeKind?: RacePrizeKind;
+  prizeAmount?: number;
+  prizeLabel?: string;
 }
 
 export interface RaceOverlayPayload {
   phase: RacePhase;
+  trackId?: RaceTrackId | string;
+  trackSize?: RaceTrackSize | string;
   trackLength: number;
   elapsedMs: number;
   countdownSec?: number | null;
   entryFeeQc?: number;
+  prizeKind?: RacePrizeKind;
   prizeLabel?: string;
   cosmeticSeed?: number;
   headline?: string;
@@ -52,8 +186,10 @@ export interface SanitizedRacePodiumEntry extends Omit<RacePodiumEntry, 'shipId'
 
 export interface SanitizedRacePayload extends Omit<
   RaceOverlayPayload,
-  'pilots' | 'podium' | 'trackLength'
+  'trackId' | 'trackSize' | 'pilots' | 'podium' | 'trackLength'
 > {
+  trackId: RaceTrackId;
+  trackSize: RaceTrackSize;
   trackLength: number;
   pilots: readonly SanitizedRacePilot[];
   podium: readonly SanitizedRacePodiumEntry[];
@@ -92,24 +228,51 @@ export function sanitizeRacePayload(payload: RaceOverlayPayload): SanitizedRaceP
         : null,
   }));
 
+  const defaultPrizeKind: RacePrizeKind | undefined =
+    payload.prizeKind === 'qc' || payload.prizeKind === 'tickets' || payload.prizeKind === 'caja'
+      ? payload.prizeKind
+      : undefined;
+
   const podium: SanitizedRacePodiumEntry[] =
     payload.phase === 'finished' && Array.isArray(payload.podium)
-      ? payload.podium.slice(0, 3).map((entry) => ({
-          rank: entry.rank,
-          pilotId: entry.pilotId,
-          displayName: entry.displayName,
-          shipId: suitShipFromName(entry.shipId) ?? DEFAULT_SUIT_SHIP,
-          prizeQc:
-            typeof entry.prizeQc === 'number' && Number.isFinite(entry.prizeQc)
-              ? Math.max(0, Math.floor(entry.prizeQc))
-              : undefined,
-        }))
+      ? payload.podium.slice(0, 3).map((entry) => {
+          const explicitKind: RacePrizeKind | undefined =
+            entry.prizeKind === 'qc' || entry.prizeKind === 'tickets' || entry.prizeKind === 'caja'
+              ? entry.prizeKind
+              : undefined;
+          // ADR-0023 §9: La Caja is awarded exclusively to 1st place.
+          const inheritedKind: RacePrizeKind | undefined =
+            defaultPrizeKind === 'caja' && entry.rank !== 1 ? undefined : defaultPrizeKind;
+          const prizeKind: RacePrizeKind | undefined =
+            explicitKind === 'caja' && entry.rank !== 1
+              ? undefined
+              : (explicitKind ?? inheritedKind);
+          return {
+            rank: entry.rank,
+            pilotId: entry.pilotId,
+            displayName: entry.displayName,
+            shipId: suitShipFromName(entry.shipId) ?? DEFAULT_SUIT_SHIP,
+            prizeQc:
+              typeof entry.prizeQc === 'number' && Number.isFinite(entry.prizeQc)
+                ? Math.max(0, Math.floor(entry.prizeQc))
+                : undefined,
+            prizeKind,
+            prizeAmount:
+              typeof entry.prizeAmount === 'number' && Number.isFinite(entry.prizeAmount)
+                ? Math.max(0, Math.floor(entry.prizeAmount))
+                : undefined,
+            prizeLabel: typeof entry.prizeLabel === 'string' ? entry.prizeLabel.trim() : undefined,
+          };
+        })
       : [];
 
   return {
     ...payload,
+    trackId: normalizeRaceTrackId(payload.trackId),
+    trackSize: normalizeRaceTrackSize(payload.trackSize),
     trackLength,
     elapsedMs: Math.max(0, Number.isFinite(payload.elapsedMs) ? payload.elapsedMs : 0),
+    prizeKind: defaultPrizeKind,
     pilots,
     podium,
   };
@@ -291,6 +454,8 @@ export const RACE_DEMO_CYCLE_MS = 28_000;
 export function createRaceDemoSnapshot(elapsedMs: number, seed = 20261214): SanitizedRacePayload {
   const cycleMs = ((elapsedMs % RACE_DEMO_CYCLE_MS) + RACE_DEMO_CYCLE_MS) % RACE_DEMO_CYCLE_MS;
   const rng = createMulberry32(seed);
+  const trackId = RACE_TRACK_IDS[Math.abs(Math.floor(seed)) % RACE_TRACK_IDS.length] ?? 'stanton';
+  const trackSize: RaceTrackSize = 'medium';
 
   const shipCurves = SUIT_SHIPS.map((ship, idx) => {
     const baseRate = 0.044 + rng() * 0.011;
@@ -313,10 +478,13 @@ export function createRaceDemoSnapshot(elapsedMs: number, seed = 20261214): Sani
     const countdownSec = Math.max(1, Math.ceil((3_000 - cycleMs) / 1000));
     return {
       phase: 'countdown',
+      trackId,
+      trackSize,
       trackLength: 1000,
       elapsedMs: cycleMs,
       countdownSec,
       entryFeeQc: 100,
+      prizeKind: 'qc',
       prizeLabel: '2.500 QC',
       cosmeticSeed: seed,
       pilots: shipCurves.map((c, lane) => ({
@@ -389,7 +557,8 @@ export function createRaceDemoSnapshot(elapsedMs: number, seed = 20261214): Sani
   });
 
   const finalRanked = rankRacePilots(pilots);
-  const prizes = [1500, 700, 300] as const;
+  // ADR-0023 §9: QC podium split 55% / 30% / 15% of 2,500 QC
+  const prizes = [1375, 750, 375] as const;
   const podium: SanitizedRacePodiumEntry[] = isFinished
     ? finalRanked.slice(0, 3).map((p, idx) => ({
         rank: (idx + 1) as 1 | 2 | 3,
@@ -397,15 +566,20 @@ export function createRaceDemoSnapshot(elapsedMs: number, seed = 20261214): Sani
         displayName: p.displayName,
         shipId: p.shipId,
         prizeQc: prizes[idx],
+        prizeKind: 'qc' as const,
+        prizeAmount: prizes[idx],
       }))
     : [];
 
   return {
     phase: isFinished ? 'finished' : 'running',
+    trackId,
+    trackSize,
     trackLength: 1000,
     elapsedMs: cycleMs,
     countdownSec: null,
     entryFeeQc: 100,
+    prizeKind: 'qc',
     prizeLabel: '2.500 QC',
     cosmeticSeed: seed,
     pilots,

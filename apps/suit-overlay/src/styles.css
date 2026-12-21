@@ -657,6 +657,46 @@ body,
   border-color: rgb(255 59 92 / 0.72);
   box-shadow: 0 0 32px rgb(255 59 92 / 0.25);
 }
+.ov-coin-medallion.is-tie {
+  border-color: rgb(255 176 32 / 0.78);
+  box-shadow: 0 0 30px rgb(255 176 32 / 0.24);
+}
+.ov-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid rgb(0 224 255 / 0.35);
+  background: rgb(0 224 255 / 0.08);
+  color: var(--ov-ink);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+}
+.ov-meta-chip.is-danger {
+  border-color: rgb(255 59 92 / 0.55);
+  background: rgb(255 59 92 / 0.14);
+  color: var(--ov-crimson);
+}
+.ov-meta-chip.is-warn {
+  border-color: rgb(255 176 32 / 0.55);
+  background: rgb(255 176 32 / 0.14);
+  color: var(--ov-amber);
+}
+.ov-meta-chip.is-ready {
+  border-color: rgb(0 229 160 / 0.55);
+  background: rgb(0 229 160 / 0.14);
+  color: var(--ov-emerald);
+}
+.ov-winner-chip.is-consolation {
+  border-color: rgb(0 224 255 / 0.45);
+  background: rgb(0 224 255 / 0.12);
+}
+.ov-giveaway-sponsor {
+  height: 22px;
+  max-width: 96px;
+  object-fit: contain;
+  border-radius: 3px;
+}
 .ov-coin-svg {
   width: 112px;
   height: 112px;
@@ -1020,4 +1060,260 @@ body,
   100% {
     transform: rotateY(360deg);
   }
+}
+
+/* ---- SQP-030: Pure-Transparent 3D PBR Cara o Cruz OBS Overlay ----------- */
+.ov-coin-3d {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 20px 28px;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.ov-coin3d-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 20px;
+  border-radius: 999px;
+  background: rgb(6 14 28 / 0.8);
+  border: 1.5px solid rgb(250 204 21 / 0.6);
+  box-shadow: 0 8px 26px rgb(0 0 0 / 0.55);
+  font-family: var(--ov-font-display);
+  font-size: clamp(12px, 1.35vw, 17px);
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: #fef3c7;
+  text-shadow: 0 2px 8px rgb(0 0 0 / 0.8);
+  backdrop-filter: blur(6px);
+}
+.ov-coin3d-pill.is-open {
+  border-color: rgb(56 189 248 / 0.82);
+  color: #e0f2fe;
+}
+.ov-coin3d-pill.is-uee {
+  background: linear-gradient(135deg, rgb(12 74 168 / 0.92), rgb(14 116 214 / 0.88));
+  border-color: #7dd3fc;
+  color: #ffffff;
+  box-shadow: 0 0 28px rgb(56 189 248 / 0.65);
+}
+.ov-coin3d-pill.is-vanduul {
+  background: linear-gradient(135deg, rgb(127 29 29 / 0.92), rgb(190 18 60 / 0.88));
+  border-color: #fda4af;
+  color: #ffffff;
+  box-shadow: 0 0 28px rgb(244 63 94 / 0.65);
+}
+.ov-coin3d-pill.is-cancelled {
+  border-color: var(--ov-amber);
+  color: #fde68a;
+}
+
+.ov-coin3d-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #facc15;
+  box-shadow: 0 0 10px #facc15;
+}
+.ov-coin3d-pill.is-open .ov-coin3d-dot {
+  background: var(--ov-emerald);
+  box-shadow: 0 0 10px var(--ov-emerald);
+}
+
+.ov-coin3d-stage {
+  width: 100%;
+  max-width: 1220px;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(170px, 0.92fr) minmax(220px, 1.42fr) minmax(170px, 0.92fr);
+  align-items: center;
+  gap: clamp(12px, 2vw, 32px);
+}
+
+.ov-coin3d-slot {
+  width: 100%;
+  height: 100%;
+  min-height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+}
+
+.ov-coin3d-canvas {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+}
+
+.ov-coin3d-card {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1 / 1;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(12px, 1.6vw, 22px);
+  border-radius: 18px;
+  box-shadow: 0 14px 36px rgb(0 0 0 / 0.62);
+  transition:
+    transform 0.35s ease,
+    box-shadow 0.35s ease,
+    opacity 0.35s ease;
+}
+
+.ov-coin3d-card-bg {
+  position: absolute;
+  inset: 0;
+  background-image: var(--ov-coin-emblem);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  z-index: 0;
+}
+
+.ov-coin3d-card.is-vanduul {
+  background: #c8142f;
+  border: 2.5px solid rgb(254 164 175 / 0.85);
+  text-align: left;
+}
+.ov-coin3d-card.is-vanduul .ov-coin3d-card-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgb(120 8 26 / 0.68) 0%,
+    rgb(160 14 36 / 0.24) 46%,
+    rgb(88 6 20 / 0.84) 100%
+  );
+}
+
+.ov-coin3d-card.is-uee {
+  background: #00a8ec;
+  border: 2.5px solid rgb(186 230 253 / 0.9);
+  text-align: right;
+}
+.ov-coin3d-card.is-uee .ov-coin3d-card-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgb(2 72 138 / 0.65) 0%,
+    rgb(0 132 212 / 0.2) 46%,
+    rgb(4 42 98 / 0.84) 100%
+  );
+}
+
+.ov-coin3d-card.is-winner {
+  transform: scale(1.06);
+  border-color: #facc15;
+  box-shadow:
+    0 0 36px rgb(250 204 21 / 0.6),
+    0 14px 36px rgb(0 0 0 / 0.65);
+}
+.ov-coin3d-card.is-dimmed {
+  opacity: 0.55;
+  transform: scale(0.96);
+}
+
+.ov-coin3d-card-body {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ov-coin3d-faction-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ov-coin3d-faction {
+  font-size: clamp(14px, 1.7vw, 22px);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #ffffff;
+  text-shadow: 0 2px 10px rgb(0 0 0 / 0.65);
+}
+
+.ov-coin3d-cmd {
+  font-size: clamp(11px, 1.05vw, 14px);
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 6px;
+}
+.ov-coin3d-cmd.is-vanduul {
+  background: rgb(255 59 92 / 0.3);
+  border: 1px solid rgb(253 164 175 / 0.65);
+  color: #ffe4e6;
+}
+.ov-coin3d-cmd.is-uee {
+  background: rgb(56 189 248 / 0.28);
+  border: 1px solid rgb(186 230 253 / 0.75);
+  color: #e0f2fe;
+}
+
+.ov-coin3d-pct {
+  font-size: clamp(30px, 4.2vw, 58px);
+  font-weight: 900;
+  line-height: 1;
+  color: #ffffff;
+  text-shadow:
+    0 3px 10px rgb(0 0 0 / 0.95),
+    0 0 20px rgb(0 0 0 / 0.85),
+    0 0 4px rgb(0 0 0 / 0.95);
+}
+
+.ov-coin3d-bar {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgb(2 6 23 / 0.55);
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.18);
+}
+.ov-coin3d-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ov-coin3d-bar-fill.is-vanduul {
+  background: linear-gradient(90deg, #ff3b5c 0%, #fb7185 60%, #fde047 100%);
+  box-shadow: 0 0 12px rgb(255 59 92 / 0.75);
+}
+.ov-coin3d-bar-fill.is-uee {
+  margin-left: auto;
+  background: linear-gradient(90deg, #fde047 0%, #38bdf8 40%, #60a5fa 100%);
+  box-shadow: 0 0 12px rgb(56 189 248 / 0.85);
+}
+
+.ov-coin3d-votes {
+  font-size: clamp(12px, 1.15vw, 15px);
+  font-weight: 600;
+  color: rgb(241 245 249 / 0.95);
+  text-shadow: 0 2px 8px rgb(0 0 0 / 0.85);
+}
+
+.ov-coin3d-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   StatusBadge,
@@ -9,17 +9,25 @@ import {
 import './i18n';
 import { BootScreen } from './components/BootScreen';
 import { Dock } from './components/Dock';
-import { CoinPage } from './pages/CoinPage';
-import { DataHackPage } from './pages/DataHackPage';
 import { Home } from './pages/Home';
-import { MiningPage } from './pages/MiningPage';
-import { ObsOverlayPage } from './pages/ObsOverlayPage';
-import { Placeholder } from './pages/Placeholder';
-import { QuizPage } from './pages/QuizPage';
-import { RacePage } from './pages/RacePage';
-import { SettingsPage } from './pages/SettingsPage';
 import { appIpc, isIpcError, type AppStatus, type IpcError } from './ipc';
 import { NAV, loadDockPosition, saveDockPosition, type DockPosition, type Route } from './nav';
+
+const CoinPage = lazy(() => import('./pages/CoinPage').then((m) => ({ default: m.CoinPage })));
+const QuizPage = lazy(() => import('./pages/QuizPage').then((m) => ({ default: m.QuizPage })));
+const RacePage = lazy(() => import('./pages/RacePage').then((m) => ({ default: m.RacePage })));
+const MiningPage = lazy(() =>
+  import('./pages/MiningPage').then((m) => ({ default: m.MiningPage })),
+);
+const DataHackPage = lazy(() =>
+  import('./pages/DataHackPage').then((m) => ({ default: m.DataHackPage })),
+);
+const ObsOverlayPage = lazy(() =>
+  import('./pages/ObsOverlayPage').then((m) => ({ default: m.ObsOverlayPage })),
+);
+const SettingsPage = lazy(() =>
+  import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+);
 
 const MIN_BOOT_MS = 1600;
 
@@ -138,25 +146,31 @@ export function App() {
       </header>
       <main className="suit-main">
         <ViewTransition viewKey={route}>
-          {route === 'home' ? (
-            <Home onOpenSettings={() => setRoute('settings')} onOpenObs={() => setRoute('obs')} />
-          ) : route === 'coin' ? (
-            <CoinPage onOpenObs={() => setRoute('obs')} />
-          ) : route === 'quiz' ? (
-            <QuizPage onOpenObs={() => setRoute('obs')} />
-          ) : route === 'race' ? (
-            <RacePage onOpenObs={() => setRoute('obs')} />
-          ) : route === 'mining' ? (
-            <MiningPage onOpenObs={() => setRoute('obs')} />
-          ) : route === 'datahack' ? (
-            <DataHackPage onOpenObs={() => setRoute('obs')} />
-          ) : route === 'obs' ? (
-            <ObsOverlayPage />
-          ) : route === 'settings' ? (
-            <SettingsPage dock={dock} onDock={changeDock} status={status} />
-          ) : (
-            <Placeholder route={route} />
-          )}
+          <Suspense
+            fallback={
+              <div className="suit-route-loading" role="status">
+                {t('app.loadingView')}
+              </div>
+            }
+          >
+            {route === 'home' ? (
+              <Home onOpenSettings={() => setRoute('settings')} onOpenObs={() => setRoute('obs')} />
+            ) : route === 'coin' ? (
+              <CoinPage onOpenObs={() => setRoute('obs')} />
+            ) : route === 'quiz' ? (
+              <QuizPage onOpenObs={() => setRoute('obs')} />
+            ) : route === 'race' ? (
+              <RacePage onOpenObs={() => setRoute('obs')} />
+            ) : route === 'mining' ? (
+              <MiningPage onOpenObs={() => setRoute('obs')} />
+            ) : route === 'datahack' ? (
+              <DataHackPage onOpenObs={() => setRoute('obs')} />
+            ) : route === 'obs' ? (
+              <ObsOverlayPage />
+            ) : (
+              <SettingsPage dock={dock} onDock={changeDock} status={status} />
+            )}
+          </Suspense>
         </ViewTransition>
       </main>
       <Dock route={route} position={dock} onNavigate={setRoute} />

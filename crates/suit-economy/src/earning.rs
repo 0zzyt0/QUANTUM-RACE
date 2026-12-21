@@ -186,6 +186,34 @@ async fn latest(conn: &mut SqliteConnection) -> Result<(i64, Value, Millis, Stri
     Ok((version, value, created_at, created_by))
 }
 
+/// The settings in force at `at` (v1 `getActiveConfig`: the newest rules
+/// saved at or before `at`, else the first version) and that version.
+pub async fn earning_settings_at(
+    conn: &mut SqliteConnection,
+    at: Millis,
+) -> Result<(i64, EarningSettings)> {
+    ensure_rules(conn, at).await?;
+    let row: Option<(i64, String)> = sqlx::query_as(
+        "SELECT version, config_json FROM reward_rules WHERE created_at <= ? ORDER BY version DESC LIMIT 1",
+    )
+    .bind(at)
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    let (version, json) = match row {
+        Some(r) => r,
+        None => sqlx::query_as(
+            "SELECT version, config_json FROM reward_rules ORDER BY version ASC LIMIT 1",
+        )
+        .fetch_one(&mut *conn)
+        .await
+        .map_err(db_err)?,
+    };
+    let value =
+        serde_json::from_str(&json).map_err(|_| Error::integrity("invalid reward rules"))?;
+    Ok((version, parse_settings(&value)?))
+}
+
 /// The settings being edited (the newest version) and that version.
 pub async fn earning_settings(
     conn: &mut SqliteConnection,

@@ -481,3 +481,231 @@ async fn canjear_waits_for_another_writer_then_spends_while_live() {
     assert!(again.is_none(), "a duplicate delivery is answered once");
     assert_eq!(e.wallet(id).await, (2_000, 1));
 }
+
+/// SQP-028: opens a Cara o Cruz round at T0 for 30 s.
+async fn open_coin_round(e: &Env) {
+    let mut c = e.pool.acquire().await.unwrap();
+    suit_economy::ensure_rules(&mut c, T0 - 120_000)
+        .await
+        .unwrap();
+    suit_games::open_coin(&mut c, suit_games::RewardKind::Qc, 100, 30, T0)
+        .await
+        .unwrap();
+}
+
+async fn coin_counts(e: &Env) -> (i64, i64) {
+    let mut c = e.pool.acquire().await.unwrap();
+    let v = suit_games::coin_info(&mut c).await.unwrap().unwrap();
+    (v.heads, v.tails)
+}
+
+#[tokio::test]
+async fn cara_and_cruz_vote_once_silently_while_live() {
+    let mut e = env(DataEnvironment::Demo).await;
+    e.follower("801", 0).await;
+    e.follower("802", 0).await;
+    open_coin_round(&e).await;
+    assert_eq!(
+        e.say("801", "!cara", T0 + 1_000).await,
+        None,
+        "no chat reply"
+    );
+    assert_eq!(e.say("801", "!cruz", T0 + 2_000).await, None);
+    assert_eq!(e.say("802", "!CRUZ vamos", T0 + 3_000).await, None);
+    // A non-follower who only chats now: not counted.
+    assert_eq!(e.say("803", "!cara", T0 + 4_000).await, None);
+    assert_eq!(
+        coin_counts(&e).await,
+        (1, 1),
+        "first vote only, followers only"
+    );
+    assert!(e.receipts().await.is_empty(), "votes write no receipts");
+}
+
+#[tokio::test]
+async fn votes_count_only_inside_the_live_observation() {
+    let mut e = env(DataEnvironment::Demo).await;
+    e.follower("811", 0).await;
+    e.follower("812", 0).await;
+    e.follower("813", 0).await;
+    open_coin_round(&e).await;
+    e.gate.close();
+    assert_eq!(e.say("811", "!cara", T0 + 1_000).await, None);
+    // Sent before the new observation was verified.
+    let queued = e.msg("812", "!cara", T0 + 2_000);
+    e.gate.open(T0 + 2_001);
+    assert_eq!(e.router.handle(&e.pool, &queued).await.unwrap(), None);
+    // A late message (sent 31 s before it arrived) is ignored.
+    let mut late = e.msg("813", "!cara", T0 + 3_000);
+    late.received_at = T0 + 34_000;
+    assert_eq!(e.router.handle(&e.pool, &late).await.unwrap(), None);
+    assert_eq!(coin_counts(&e).await, (0, 0));
+    assert_eq!(e.say("811", "!cruz", T0 + 4_000).await, None);
+    assert_eq!(coin_counts(&e).await, (0, 1));
+}
+
+#[tokio::test]
+async fn a_vote_is_dropped_if_the_observation_changes_before_commit() {
+    for reopen in [false, true] {
+        let mut e = env(DataEnvironment::Demo).await;
+        e.follower("821", 0).await;
+        open_coin_round(&e).await;
+        let m = e.msg("821", "!cara", T0 + 1_000);
+        let held = hold_pool(&e.pool).await;
+        let pool = e.pool.clone();
+        let mut router = std::mem::take(&mut e.router);
+        let task = tokio::spawn(async move {
+            let r = router.handle(&pool, &m).await;
+            (router, r)
+        });
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        e.gate.close();
+        if reopen {
+            e.gate.open(T0);
+        }
+        drop(held);
+        let (router, r) = task.await.unwrap();
+        e.router = router;
+        assert_eq!(r.unwrap(), None);
+        assert_eq!(coin_counts(&e).await, (0, 0), "reopen={reopen}");
+    }
+}
+
+// SQP-032: !unirse pays the entry fee once; !turbo reaches the race host.
+
+async fn open_race(e: &Env, fee: i64) -> String {
+    use suit_games::race::proto::{PrizeKind, TrackSize};
+    use suit_games::race::round::RaceConfig;
+    let mut c = e.pool.acquire().await.unwrap();
+    suit_economy::ensure_rules(&mut c, T0 - 120_000)
+        .await
+        .unwrap();
+    let cfg = RaceConfig {
+        system: "stanton".into(),
+        variant: 0,
+        size: TrackSize::Small,
+        prize_kind: PrizeKind::Qc,
+        prize_amount: 1_000,
+        caja_label: None,
+        entry_fee_qc: fee,
+        lobby_seconds: 60,
+    };
+    suit_games::race::round::open_race(&mut c, cfg, T0)
+        .await
+        .unwrap()
+        .id
+}
+
+#[tokio::test]
+async fn unirse_pays_the_fee_once_and_answers() {
+    let mut e = env(DataEnvironment::Demo).await;
+    let a = e.follower("901", 500).await;
+    let poor = e.follower("902", 50).await;
+    open_race(&e, 100).await;
+    let t = e.text("901", "!unirse", T0 + 1_000).await.unwrap();
+    assert!(t.contains("parrilla") && t.contains("100 QC"), "{t}");
+    assert_eq!(e.wallet(a).await.0, 400);
+    // A second !unirse: nothing more is charged, nothing said.
+    assert_eq!(e.say("901", "!unirse", T0 + 2_000).await, None);
+    assert_eq!(e.wallet(a).await.0, 400);
+    let t = e.text("902", "!unirse", T0 + 3_000).await.unwrap();
+    assert!(t.contains("100 QC") && t.contains("50 QC"), "{t}");
+    assert_eq!(e.wallet(poor).await.0, 50);
+    // A non-follower is told why.
+    let t = e.text("903", "!unirse", T0 + 4_000).await.unwrap();
+    assert!(t.contains("seguidor"), "{t}");
+    let outcomes: Vec<_> = e.receipts().await.into_iter().map(|r| r.1).collect();
+    assert_eq!(outcomes, ["applied", "ignored", "ignored", "ignored"]);
+    // The same message twice (a replay) is handled once.
+    let m = e.msg("904", "!unirse", T0 + 5_000);
+    e.follower("904", 500).await;
+    e.router.handle(&e.pool, &m).await.unwrap();
+    e.router.handle(&e.pool, &m).await.unwrap();
+    let u = e.user("904").await;
+    assert_eq!(e.wallet(u).await.0, 400);
+}
+
+#[tokio::test]
+async fn unirse_needs_the_live_observation() {
+    let mut e = env(DataEnvironment::Demo).await;
+    let a = e.follower("911", 500).await;
+    open_race(&e, 100).await;
+    e.gate.close();
+    assert_eq!(e.say("911", "!unirse", T0 + 1_000).await, None);
+    assert_eq!(e.wallet(a).await.0, 500);
+    let mut c = e.pool.acquire().await.unwrap();
+    let info = suit_games::race::round::race_info(&mut c)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(info.pilots.is_empty());
+}
+
+#[tokio::test]
+async fn turbo_reaches_the_host_only_for_a_running_pilot() {
+    let mut e = env(DataEnvironment::Demo).await;
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    e.router = Router::default()
+        .with_live(e.gate.subscribe())
+        .with_turbo(tx);
+    e.follower("921", 500).await;
+    e.follower("922", 500).await;
+    let id = open_race(&e, 0).await;
+    e.say("921", "!unirse", T0 + 1_000).await;
+    // Not running yet: nothing is sent.
+    assert_eq!(e.say("921", "!turbo", T0 + 2_000).await, None);
+    assert!(rx.try_recv().is_err());
+    {
+        let mut c = e.pool.acquire().await.unwrap();
+        suit_games::race::round::start_countdown(&mut c, &id, T0 + 3_000)
+            .await
+            .unwrap();
+        suit_games::race::round::mark_running(&mut c, &id, T0 + 13_000)
+            .await
+            .unwrap();
+    }
+    assert_eq!(e.say("921", "!turbo", T0 + 14_000).await, None, "silent");
+    assert_eq!(
+        rx.try_recv().unwrap(),
+        suit_commands::TurboRequest {
+            race_id: id.clone(),
+            pilot_id: "p1".into()
+        }
+    );
+    // The same IRC message delivered again does not spend another use.
+    let replay = ChatMessage {
+        message_id: format!("m{}", e.seq),
+        ..e.msg("921", "!turbo", T0 + 14_000)
+    };
+    assert_eq!(e.router.handle(&e.pool, &replay).await.unwrap(), None);
+    assert!(rx.try_recv().is_err(), "a replay is not sent twice");
+    // Not a pilot of this race.
+    e.say("922", "!turbo", T0 + 15_000).await;
+    assert!(rx.try_recv().is_err());
+    // Quarantined pilots cannot use it.
+    let u = e.user("921").await;
+    let mut c = e.pool.acquire().await.unwrap();
+    set_quarantine(
+        &mut c,
+        u,
+        true,
+        "q",
+        "test quarantine",
+        "owner",
+        T0 + 15_000,
+    )
+    .await
+    .unwrap();
+    drop(c);
+    e.say("921", "!turbo", T0 + 16_000).await;
+    assert!(rx.try_recv().is_err());
+    // One receipt per `!turbo` message: only the running pilot's is applied.
+    let turbo: Vec<_> = e
+        .receipts()
+        .await
+        .into_iter()
+        .skip(1)
+        .map(|r| r.1)
+        .collect();
+    assert_eq!(turbo, ["ignored", "applied", "ignored", "ignored"]);
+}

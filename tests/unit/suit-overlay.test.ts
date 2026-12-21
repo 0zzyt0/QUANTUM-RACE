@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import {
+  adaptCoinWirePayload,
+  sanitizeCoinPayload,
+  sanitizeDataHackPayload,
+  sanitizeMiningPayload,
+} from '../../packages/suit-renderers/src/minigame-models';
+import { sanitizeRacePayload } from '../../packages/suit-renderers/src/race-model';
 import { FpsWatchdog } from '../../apps/suit-overlay/src/fps-watchdog';
 import { readOverlayParams } from '../../apps/suit-overlay/src/params';
 import {
@@ -10,6 +17,14 @@ import {
   parseOverlayEnvelope,
   sanitizeGiveawayPayload,
 } from '../../apps/suit-overlay/src/protocol';
+import {
+  buildCoinPresentation,
+  buildDataHackPresentation,
+  buildGiveawayPresentation,
+  buildMiningPresentation,
+  formatRacePodiumPrize,
+  formatRaceTrackBadge,
+} from '../../apps/suit-overlay/src/views/viewHelpers';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 
@@ -164,5 +179,449 @@ describe('SQP-012 PixiJS CSP safety & v1 isolation', () => {
     expect(pkg.dependencies?.['@quantum-race/suit-renderers']).toBe('workspace:*');
     expect(pkg.dependencies?.['@quantum-race/ui']).toBeUndefined();
     expect(pkg.dependencies?.['@quantum-race/race-renderer']).toBeUndefined();
+  });
+});
+
+describe('SQP-026 OBS overlays ADR-0023 §9–§10 parity & 5 Quantum Race tracks', () => {
+  it('formats Coin presentation for tie (pays nobody) and full reward per winner without pot split', () => {
+    const tie = buildCoinPresentation(
+      sanitizeCoinPayload({
+        phase: 'reveal',
+        ueeCount: 6,
+        vanduulCount: 6,
+        rewardKind: 'tickets',
+        rewardAmount: 2,
+        outcome: 'tie',
+        winners: [{ displayName: 'MustNotRender', payoutQc: 500 }],
+      }),
+      'es',
+    );
+    expect(tie.isTie).toBe(true);
+    expect(tie.medallionLabel).toBe('EMPATE · NADIE COBRA');
+    expect(tie.rewardBadge).toBe('2 Tickets / ganador');
+    expect(tie.split).toEqual({ ueePct: 50, vanduulPct: 50 });
+    expect(tie.winners).toEqual([]);
+
+    const win = buildCoinPresentation(
+      sanitizeCoinPayload({
+        phase: 'reveal',
+        ueeCount: 8,
+        vanduulCount: 4,
+        rewardKind: 'tickets',
+        rewardAmount: 2,
+        outcome: 'uee',
+        winners: [
+          { displayName: 'Cometa_Ace', payoutQc: 0, payoutAmount: 2, payoutKind: 'tickets' },
+        ],
+      }),
+      'en',
+    );
+    expect(win.isTie).toBe(false);
+    expect(win.medallionLabel).toBe('UEE · HEADS');
+    expect(win.split).toEqual({ ueePct: 67, vanduulPct: 33 });
+    expect(win.winners).toEqual([{ displayName: 'Cometa_Ace', payoutText: '2 Tickets' }]);
+  });
+
+  it('formats Mining presentation with !1…!6 commands, Quantanium penalty, and Tickets/consolation winners', () => {
+    const running = buildMiningPresentation(
+      sanitizeMiningPayload({
+        phase: 'running',
+        round: 1,
+        totalRounds: 3,
+        participantCount: 14,
+        prizeKind: 'tickets',
+        prizeLabel: '2 Tickets',
+        consolationLabel: '200 QC',
+        penaltyQc: 150,
+        asteroids: [{ slot: 1, minersCount: 4, instabilityPct: 50, content: 'gold' }],
+        roundWinners: [
+          { displayName: 'LeakyMiner', rewardQc: 0, rewardAmount: 2, rewardKind: 'tickets' },
+        ],
+      }),
+      'es',
+    );
+    expect(running.commandHint).toContain('!1 … !6');
+    expect(running.commandHint).not.toContain('!picar');
+    expect(running.penaltyBadge).toBe('-150 QC');
+    expect(running.consolationText).toBe('Consolación: 200 QC');
+    expect(running.winners).toEqual([]);
+
+    const reveal = buildMiningPresentation(
+      sanitizeMiningPayload({
+        phase: 'reveal',
+        round: 3,
+        totalRounds: 3,
+        participantCount: 14,
+        prizeKind: 'tickets',
+        asteroids: [],
+        roundWinners: [
+          { displayName: 'Ace', rewardQc: 0, rewardAmount: 2, rewardKind: 'tickets' },
+          {
+            displayName: 'Survivor',
+            rewardQc: 200,
+            rewardAmount: 200,
+            rewardKind: 'qc',
+            isConsolation: true,
+          },
+        ],
+      }),
+      'es',
+    );
+    expect(reveal.winners[0]).toMatchObject({
+      displayName: 'Ace',
+      rewardText: '2 Tickets',
+      isConsolation: false,
+    });
+    expect(reveal.winners[1]).toMatchObject({
+      displayName: 'Survivor',
+      rewardText: '200 QC',
+      isConsolation: true,
+      suffix: ' · CONSOLACIÓN',
+    });
+  });
+
+  it('formats DataHack presentation with entry cost, followers-only badge, and 90 s !letra timers', () => {
+    const locked = buildDataHackPresentation(
+      sanitizeDataHackPayload({
+        phase: 'running',
+        participantCount: 11,
+        entryCostQc: 50,
+        followerOnly: true,
+        maskedPattern: '_ U _ _ T U M',
+        wildcardsUsed: 0,
+        wildcardLockRemainingMs: 90_000,
+      }),
+      'es',
+    );
+    expect(locked.entryCostBadge).toBe('Entrada: 50 QC');
+    expect(locked.followerBadge).toBe('SOLO SEGUIDORES');
+    expect(locked.wildcardStatus).toEqual({ tone: 'warn', label: 'BLOQUEO 01:30' });
+
+    const ready = buildDataHackPresentation(
+      sanitizeDataHackPayload({
+        phase: 'running',
+        participantCount: 11,
+        entryCostQc: 50,
+        maskedPattern: '_ U _ _ T U M',
+        wildcardsUsed: 1,
+      }),
+      'en',
+    );
+    expect(ready.wildcardStatus).toEqual({ tone: 'ready', label: 'READY' });
+
+    const cooldown = buildDataHackPresentation(
+      sanitizeDataHackPayload({
+        phase: 'running',
+        participantCount: 11,
+        maskedPattern: '_ U _ _ T U M',
+        wildcardsUsed: 1,
+        wildcardCooldownRemainingMs: 45_000,
+      }),
+      'es',
+    );
+    expect(cooldown.wildcardStatus).toEqual({ tone: 'warn', label: 'ESPERA 00:45' });
+
+    const exhausted = buildDataHackPresentation(
+      sanitizeDataHackPayload({
+        phase: 'running',
+        participantCount: 11,
+        maskedPattern: 'Q U _ _ T U M',
+        wildcardsUsed: 3,
+        wildcardsTotal: 3,
+      }),
+      'es',
+    );
+    expect(exhausted.wildcardStatus).toBeNull();
+
+    // Non-running phases must never show !letra READY/LISTO availability
+    const nonRunningPhases = ['idle', 'lobby', 'safety_delay', 'reveal', 'finished'] as const;
+    for (const phase of nonRunningPhases) {
+      const inactive = buildDataHackPresentation(
+        sanitizeDataHackPayload({
+          phase,
+          participantCount: 11,
+          maskedPattern: '_ U _ _ T U M',
+          wildcardsUsed: 0,
+          wildcardsTotal: 3,
+        }),
+        'es',
+      );
+      expect(inactive.wildcardStatus).toBeNull();
+    }
+  });
+
+  it('formats Race track theme badges and restricts La Caja strictly to 1st place', () => {
+    const singleKindCaja = sanitizeRacePayload({
+      phase: 'finished',
+      trackId: 'pyro',
+      trackSize: 'xl',
+      trackLength: 1600,
+      elapsedMs: 24_000,
+      prizeKind: 'caja',
+      pilots: [],
+      podium: [
+        { rank: 1, pilotId: 'p1', displayName: 'Valkiria_01', shipId: 'cometa' },
+        { rank: 2, pilotId: 'p2', displayName: 'Orion_K', shipId: 'espectro' },
+        { rank: 3, pilotId: 'p3', displayName: 'Draco_Zero', shipId: 'halcon' },
+      ],
+    });
+    expect(formatRaceTrackBadge(singleKindCaja, 'es')).toBe('PYR-02 · Nebulosa de Pyro · XL');
+    expect(
+      singleKindCaja.podium.map((entry) =>
+        formatRacePodiumPrize(entry, singleKindCaja.prizeKind, 'es'),
+      ),
+    ).toEqual(['LA CAJA', null, null]);
+    expect(
+      singleKindCaja.podium.map((entry) =>
+        formatRacePodiumPrize(entry, singleKindCaja.prizeKind, 'en'),
+      ),
+    ).toEqual(['THE BOX', null, null]);
+
+    // Direct formatter defense even if an unsanitized rank-2 entry passes prizeKind: 'caja'
+    expect(
+      formatRacePodiumPrize(
+        { rank: 2, pilotId: 'p2', displayName: 'Orion_K', shipId: 'specter', prizeKind: 'caja' },
+        'caja',
+        'es',
+      ),
+    ).toBeNull();
+
+    const mixedFinished = sanitizeRacePayload({
+      phase: 'finished',
+      trackId: 'stanton',
+      trackSize: 'medium',
+      trackLength: 1000,
+      elapsedMs: 24_000,
+      prizeKind: 'qc',
+      pilots: [],
+      podium: [
+        {
+          rank: 1,
+          pilotId: 'p1',
+          displayName: 'Valkiria_01',
+          shipId: 'cometa',
+          prizeKind: 'tickets',
+          prizeAmount: 2,
+        },
+        {
+          rank: 2,
+          pilotId: 'p2',
+          displayName: 'Orion_K',
+          shipId: 'espectro',
+          prizeKind: 'qc',
+          prizeQc: 750,
+        },
+      ],
+    });
+    expect(formatRacePodiumPrize(mixedFinished.podium[0]!, mixedFinished.prizeKind, 'es')).toBe(
+      '+2 Tickets',
+    );
+    expect(formatRacePodiumPrize(mixedFinished.podium[1]!, mixedFinished.prizeKind, 'es')).toBe(
+      '+750 QC',
+    );
+  });
+
+  it('formats Giveaway presentation for public free non-refunded cancel, allowlisted sponsor logo, and secrecy', () => {
+    const publicCancel = buildGiveawayPresentation(
+      {
+        name: 'Sorteo Comunitario',
+        state: 'cancelled',
+        isPublic: true,
+        prizeLabel: 'Nave Starter',
+        sponsorLogoUrl: '/media/0123456789abcdef0123456789abcdef.png',
+        participantCount: 30,
+        totalWeight: 30,
+        winnerDisplayName: 'MustNotLeak',
+      },
+      'es',
+    );
+    expect(publicCancel.eyebrow).toBe('SORTEO PÚBLICO · GRATIS (PESO 1)');
+    expect(publicCancel.stateLabel).toBe('CANCELADO');
+    expect(publicCancel.freeWeightBadge).toBe('Peso 1 · 0 Tickets');
+    expect(publicCancel.safeSponsorLogoUrl).toBe('/media/0123456789abcdef0123456789abcdef.png');
+    expect(publicCancel.safe.winnerDisplayName).toBeNull();
+
+    const unsafeMonthly = buildGiveawayPresentation(
+      {
+        name: 'Monthly Draw',
+        state: 'cancelled',
+        isPublic: false,
+        prizeLabel: 'Ship',
+        sponsorLogoUrl: 'https://evil.example/logo.png',
+        participantCount: 12,
+        totalWeight: 40,
+        winnerDisplayName: 'LeakyWinner',
+      },
+      'en',
+    );
+    expect(unsafeMonthly.eyebrow).toBe('MONTHLY GIVEAWAY · SUIT');
+    expect(unsafeMonthly.stateLabel).toBe('CANCELLED · REFUNDED');
+    expect(unsafeMonthly.freeWeightBadge).toBeNull();
+    expect(unsafeMonthly.safeSponsorLogoUrl).toBeNull();
+    expect(unsafeMonthly.safe.winnerDisplayName).toBeNull();
+  });
+
+  it('adapts live Rust CoinView | null wire payloads (SQP-028/029) with pre-reveal secrecy and offline cancel copy', () => {
+    const empty = adaptCoinWirePayload(null, 1_700_000_000_000);
+    expect(empty.phase).toBe('idle');
+    expect(empty.winningSide).toBeNull();
+
+    // Open round with hostile smuggled winner/awarded must strip them completely.
+    const openHostile = adaptCoinWirePayload(
+      {
+        id: 'coin-42',
+        state: 'open',
+        kind: 'qc',
+        amount: 350,
+        opensAt: 1_700_000_000_000,
+        closesAt: 1_700_000_020_000,
+        heads: 11,
+        tails: 8,
+        winner: 'heads',
+        awarded: 11,
+        endedAt: null,
+        endReason: null,
+      },
+      1_700_000_005_000,
+    );
+    expect(openHostile.phase).toBe('lobby');
+    expect(openHostile.remainingMs).toBe(15_000);
+    expect(openHostile.winningSide).toBeNull();
+    expect(openHostile.outcome).toBeNull();
+    expect(openHostile.awardedCount).toBe(0);
+
+    // Final 3 seconds switch visual spin phase to running without revealing outcome.
+    const openFinal = adaptCoinWirePayload(
+      {
+        id: 'coin-42',
+        state: 'open',
+        kind: 'qc',
+        amount: 350,
+        opensAt: 1_700_000_000_000,
+        closesAt: 1_700_000_020_000,
+        heads: 11,
+        tails: 8,
+        winner: null,
+        awarded: 0,
+        endedAt: null,
+        endReason: null,
+      },
+      1_700_000_018_000,
+    );
+    expect(openFinal.phase).toBe('running');
+    expect(openFinal.remainingMs).toBe(2_000);
+    expect(openFinal.winningSide).toBeNull();
+
+    // Settled heads round: counts-only awardedSummary (no voter identities).
+    const settledHeads = adaptCoinWirePayload(
+      {
+        id: 'coin-42',
+        state: 'settled',
+        kind: 'tickets',
+        amount: 2,
+        opensAt: 1_700_000_000_000,
+        closesAt: 1_700_000_020_000,
+        heads: 12,
+        tails: 6,
+        winner: 'heads',
+        awarded: 12,
+        endedAt: 1_700_000_020_100,
+        endReason: null,
+      },
+      1_700_000_025_000,
+    );
+    const settledEs = buildCoinPresentation(settledHeads, 'es');
+    expect(settledEs.isTie).toBe(false);
+    expect(settledEs.isCancelled).toBe(false);
+    expect(settledEs.medallionLabel).toBe('UEE · CARA');
+    expect(settledEs.awardedSummary).toBe('12 ganadores · +2 Tickets c/u');
+    expect(settledEs.winners).toEqual([]);
+
+    // Settled no-votes round: dedicated no-votes copy, 0 payouts.
+    const noVotes = adaptCoinWirePayload(
+      {
+        id: 'coin-43',
+        state: 'settled',
+        kind: 'qc',
+        amount: 200,
+        opensAt: 1_700_000_000_000,
+        closesAt: 1_700_000_020_000,
+        heads: 0,
+        tails: 0,
+        winner: null,
+        awarded: 0,
+        endedAt: 1_700_000_020_100,
+        endReason: null,
+      },
+      1_700_000_025_000,
+    );
+    expect(buildCoinPresentation(noVotes, 'es').medallionLabel).toBe('SIN VOTOS · NADIE COBRA');
+    expect(buildCoinPresentation(noVotes, 'en').medallionLabel).toBe('NO VOTES · NO PAYOUT');
+
+    // Cancelled due to stream drop (`offline`): dedicated ES & EN copy.
+    const cancelledOffline = adaptCoinWirePayload(
+      {
+        id: 'coin-44',
+        state: 'cancelled',
+        kind: 'qc',
+        amount: 250,
+        opensAt: 1_700_000_000_000,
+        closesAt: 1_700_000_020_000,
+        heads: 4,
+        tails: 2,
+        winner: null,
+        awarded: 0,
+        endedAt: 1_700_000_010_000,
+        endReason: 'offline',
+      },
+      1_700_000_012_000,
+    );
+    const cancelEs = buildCoinPresentation(cancelledOffline, 'es');
+    const cancelEn = buildCoinPresentation(cancelledOffline, 'en');
+    expect(cancelEs.isCancelled).toBe(true);
+    expect(cancelEs.medallionLabel).toBe('RONDA CANCELADA');
+    expect(cancelEs.cancelledBanner).toBe('Cancelada: la emisión se cortó · 0 pagos');
+    expect(cancelEn.cancelledBanner).toBe('Cancelled: stream went offline · 0 payouts');
+    expect(cancelEs.awardedSummary).toBeNull();
+  });
+});
+
+describe('SQP-030 Cara o Cruz 3D PBR minted gold coin OBS overlay', () => {
+  it('defaults overlay mode to 3d and supports ?mode=2d lightweight fallback', () => {
+    const def = readOverlayParams({ pathname: '/overlay/coin', search: '?token=t1' });
+    expect(def.mode).toBe('3d');
+    const fallback = readOverlayParams({
+      pathname: '/overlay/coin',
+      search: '?token=t1&mode=2d',
+    });
+    expect(fallback.mode).toBe('2d');
+  });
+
+  it('keeps Three.js 3D coin lazy-loaded, transparent for OBS, deterministic, and CDN-free', () => {
+    const sceneSrc = readFileSync(
+      resolve(ROOT, 'apps/suit-overlay/src/three/Coin3DScene.tsx'),
+      'utf8',
+    );
+    const audioSrc = readFileSync(
+      resolve(ROOT, 'apps/suit-overlay/src/audio/coinAudio.ts'),
+      'utf8',
+    );
+    const overlaySrc = readFileSync(
+      resolve(ROOT, 'apps/suit-overlay/src/views/CoinOverlay.tsx'),
+      'utf8',
+    );
+
+    expect(sceneSrc).not.toMatch(/Math\.random/);
+    expect(audioSrc).not.toMatch(/Math\.random/);
+    expect(sceneSrc).not.toMatch(/https?:\/\//);
+    expect(audioSrc).not.toMatch(/https?:\/\//);
+    expect(sceneSrc).toContain('alpha: true');
+    expect(sceneSrc).toContain('scene.background = null');
+    expect(overlaySrc).toContain("import('../three/Coin3DScene')");
+    expect(overlaySrc).toContain("params.mode === '2d'");
+    const stage3d = overlaySrc.slice(overlaySrc.indexOf('ov-coin3d-stage'));
+    expect(stage3d.indexOf('is-vanduul')).toBeGreaterThan(-1);
+    expect(stage3d.indexOf('is-vanduul')).toBeLessThan(stage3d.indexOf('ov-coin3d-slot'));
+    expect(stage3d.indexOf('ov-coin3d-slot')).toBeLessThan(stage3d.indexOf('is-uee'));
   });
 });

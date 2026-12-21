@@ -277,3 +277,100 @@ pub async fn publish_balances(app: tauri::AppHandle) {
         }
     }
 }
+
+/// Cara o Cruz (SQP-028): the open round, or the last one that ended.
+#[tauri::command]
+pub async fn coin_get_state(state: State<'_, AppState>) -> Result<crate::coin::CoinStatus, Error> {
+    let db = open_db(&state)?;
+    state
+        .coin
+        .status(
+            &db.pool,
+            &|| state.twitch.live_now(),
+            suit_core::now_millis(),
+        )
+        .await
+}
+
+/// Opens a round while the stream is live. Errors: `INVALID_ARGUMENT`,
+/// `GAME_ACTIVE`, `EARNING_PAUSED`, `INVALID_STATE_TRANSITION` (Tickets
+/// without the wallet, or `details.reason = "offline"`).
+#[tauri::command]
+pub async fn coin_open(
+    state: State<'_, AppState>,
+    kind: suit_games::RewardKind,
+    amount: i64,
+    seconds: i64,
+) -> Result<suit_games::CoinView, Error> {
+    let db = open_db(&state)?;
+    state
+        .coin
+        .open(
+            &db.pool,
+            &|| state.twitch.live_now(),
+            kind,
+            amount,
+            seconds,
+            suit_core::now_millis(),
+        )
+        .await
+}
+
+/// Cancels the round `id`; a stale id never cancels a newer round.
+#[tauri::command]
+pub async fn coin_cancel(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<suit_games::CoinView, Error> {
+    let db = open_db(&state)?;
+    state
+        .coin
+        .cancel(&db.pool, &id, suit_core::now_millis())
+        .await
+}
+
+/// The race page: the live race (or the last one) and whether one may open.
+#[tauri::command]
+pub async fn race_get_state(state: State<'_, AppState>) -> Result<crate::race::RaceStatus, Error> {
+    let db = open_db(&state)?;
+    state
+        .race
+        .status(
+            &db.pool,
+            &|| state.twitch.live_now(),
+            suit_core::now_millis(),
+        )
+        .await
+}
+
+/// Opens a race lobby; only while the stream is live.
+#[tauri::command]
+pub async fn race_open(
+    state: State<'_, AppState>,
+    config: suit_games::race::round::RaceConfig,
+) -> Result<suit_games::race::round::RaceView, Error> {
+    let db = open_db(&state)?;
+    state
+        .race
+        .open(
+            &db.pool,
+            &|| state.twitch.live_now(),
+            config,
+            suit_core::now_millis(),
+        )
+        .await
+}
+
+/// Cancels the race `id` and refunds every fee; a stale id never cancels a
+/// newer race.
+#[tauri::command]
+pub async fn race_cancel(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<suit_games::race::round::RaceView, Error> {
+    let db = open_db(&state)?;
+    state
+        .race
+        .cancel(&db.pool, &id, suit_core::now_millis())
+        .await
+}

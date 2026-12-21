@@ -27,6 +27,7 @@ import {
   type OverlayStatus,
   type OverlayView,
 } from '../ipc';
+import { ObsStudioPanel } from '../components/ObsStudioPanel';
 import {
   DEFAULT_OBS_URL_OPTIONS,
   OVERLAY_VIEW_META,
@@ -394,6 +395,15 @@ export function ObsOverlayPage() {
 
       <SuitPanel title={t('obs.groupGames')} code="OBS-04" tone="amber" className="suit-span-2">
         {renderGroup(gameViews)}
+      </SuitPanel>
+
+      <SuitPanel
+        title={t('obsStudio.panelTitle')}
+        code="OBS-05"
+        tone="emerald"
+        className="suit-span-2"
+      >
+        <ObsStudioPanel />
       </SuitPanel>
 
       <SuitModal

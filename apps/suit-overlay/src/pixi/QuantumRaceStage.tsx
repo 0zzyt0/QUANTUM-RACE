@@ -7,6 +7,7 @@ import {
   getTrackMetrics,
   interpolatePilotProgress,
   projectPilotToTrack,
+  resolveRaceTrackTheme,
   shipSpriteToRgba,
   type SanitizedRacePayload,
   type SuitShipId,
@@ -98,12 +99,14 @@ export function QuantumRaceStage({
   }, [quality]);
 
   const seed = payload.cosmeticSeed ?? 20261214;
+  const trackId = payload.trackId;
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
 
     configureSuitPixiDefaults();
+    const theme = resolveRaceTrackTheme(trackId);
 
     let cancelled = false;
     let initialized = false;
@@ -117,7 +120,7 @@ export function QuantumRaceStage({
         const dpr = Math.min(2, (window.devicePixelRatio || 1) * scale);
         await app.init({
           resizeTo: host,
-          backgroundColor: 0x040912,
+          backgroundColor: theme.bgHex,
           backgroundAlpha: transparent ? 0 : 1,
           antialias: false,
           roundPixels: true,
@@ -162,15 +165,15 @@ export function QuantumRaceStage({
           const backdrop = new Graphics();
           backdrop
             .rect(0, Math.round(initH * 0.14), initW, Math.round(initH * 0.72))
-            .fill({ color: 0x081529, alpha: 0.45 });
+            .fill({ color: theme.corridorHex, alpha: 0.48 });
           backdrop
             .moveTo(0, Math.round(initH * 0.14))
             .lineTo(initW, Math.round(initH * 0.14))
-            .stroke({ width: 1, color: 0x00e0ff, alpha: 0.22 });
+            .stroke({ width: 1, color: theme.borderTopHex, alpha: 0.28 });
           backdrop
             .moveTo(0, Math.round(initH * 0.86))
             .lineTo(initW, Math.round(initH * 0.86))
-            .stroke({ width: 1, color: 0x9568ff, alpha: 0.22 });
+            .stroke({ width: 1, color: theme.borderBottomHex, alpha: 0.28 });
           backdropLayer.addChild(backdrop);
         }
 
@@ -180,7 +183,7 @@ export function QuantumRaceStage({
         for (let i = 0; i < STAR_BUDGET[activeQuality]; i++) {
           const depth = rng();
           const size = depth > 0.86 ? 3 : depth > 0.48 ? 2 : 1;
-          const color = depth > 0.9 ? 0x00e0ff : depth > 0.7 ? 0xdbeeff : 0x7ea4c8;
+          const color = depth > 0.9 ? theme.starAccentHex : depth > 0.7 ? 0xdbeeff : 0x7ea4c8;
           const baseAlpha = 0.24 + depth * 0.64;
           const gfx = new Graphics().rect(0, 0, size, size).fill({ color, alpha: 1 });
           gfx.position.set(Math.floor(rng() * initW), Math.floor(rng() * initH));
@@ -355,7 +358,7 @@ export function QuantumRaceStage({
             trackGfx
               .moveTo(0, ly)
               .lineTo(sw, ly)
-              .stroke({ width: 1, color: 0x00e0ff, alpha: 0.07 + t * 0.06 });
+              .stroke({ width: 1, color: theme.laneHex, alpha: 0.07 + t * 0.06 });
           }
 
           // Sector distance lines (25%, 50%, 75%)
@@ -365,7 +368,7 @@ export function QuantumRaceStage({
               trackGfx
                 .moveTo(sx, corridorTop - 14)
                 .lineTo(sx, corridorBottom + 14)
-                .stroke({ width: 1, color: 0x9568ff, alpha: 0.35 });
+                .stroke({ width: 1, color: theme.sectorHex, alpha: 0.35 });
             }
           }
 
@@ -374,11 +377,11 @@ export function QuantumRaceStage({
           if (startScreenX >= -20 && startScreenX <= sw + 20) {
             trackGfx
               .rect(startScreenX - 3, corridorTop - 16, 6, corridorSpan + 32)
-              .fill({ color: 0x00e0ff, alpha: 0.25 });
+              .fill({ color: theme.borderTopHex, alpha: 0.25 });
             trackGfx
               .moveTo(startScreenX, corridorTop - 18)
               .lineTo(startScreenX, corridorBottom + 18)
-              .stroke({ width: 2, color: 0x00e0ff, alpha: 0.85 });
+              .stroke({ width: 2, color: theme.borderTopHex, alpha: 0.85 });
           }
 
           // Quantum finish gate (checkered laser bar)
@@ -387,7 +390,7 @@ export function QuantumRaceStage({
             const pulse = reducedMotion ? 0.8 : 0.65 + 0.35 * Math.sin(elapsedSec * 7);
             trackGfx
               .rect(finishScreenX - 8, corridorTop - 22, 16, corridorSpan + 44)
-              .fill({ color: 0x00e5a0, alpha: 0.16 * pulse });
+              .fill({ color: theme.finishGlowHex, alpha: 0.16 * pulse });
             const checkerStep = 12;
             for (
               let y = corridorTop - 18, idx = 0;
@@ -489,10 +492,12 @@ export function QuantumRaceStage({
         app.destroy({ removeView: true }, { children: true, texture: true, textureSource: true });
       }
     };
-  }, [activeQuality, quality, reducedMotion, scale, seed, targetFps, transparent]);
+  }, [activeQuality, quality, reducedMotion, scale, seed, targetFps, trackId, transparent]);
 
   if (fallback) {
-    return <div className={`suit-pixi-fallback ${className}`.trim()} aria-hidden />;
+    return (
+      <div className={`suit-pixi-fallback ${className}`.trim()} data-track={trackId} aria-hidden />
+    );
   }
 
   return (
@@ -500,6 +505,7 @@ export function QuantumRaceStage({
       ref={hostRef}
       className={`suit-pixi-host ${className}`.trim()}
       data-quality={activeQuality}
+      data-track={trackId}
       aria-hidden
     />
   );

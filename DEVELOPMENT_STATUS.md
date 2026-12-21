@@ -1,19 +1,51 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated on 2026-12-15 by ChatGPT for SQP-007b_
+_Last updated on 2026-12-16 by Claude for SQP-028_
 
 ## SUIT - QUANTUM PLAY! (Rust/Tauri 2) — started 2026-12-14
 
-[ADR-0023](docs/adr/0023-suit-rust-architecture.md) (Accepted) defines the architecture and the split between Claude, ChatGPT and Gemini.
+[ADR-0023](docs/adr/0023-suit-rust-architecture.md) (Accepted) defines the architecture and the split between the agents: Claude, ChatGPT and Gemini, with Muse as independent reviewer since 2026-12-16. ChatGPT's areas are frozen until 2026-12-19.
 
-- **In develop:** SQP-001/002 (#84): the workspace, the v1-compatible SQLite layer (schema parity with v1 verified) and the Tauri shell. See the [handoff](docs/handoff/2026-12-14-claude-SQP-001-002.md).
-- **Merged (#85):** SQP-003 `suit-economy`: wallet API, eligibility gate, quarantine and `!canjear` (1 Ticket = 1000 QC). Files it writes pass the v1 audit and balance checks. See the [handoff](docs/handoff/2026-12-14-claude-SQP-003-economy.md).
-- **Twitch integration** — OAuth #83 and whispers #87 are in develop. Helix reads, EventSub and explicit bot replacement merged in #92.
-- **Not released:** nothing in SUIT is released yet. v1.0.1 below remains the shipped product.
+**In `develop` (2026-12-16):**
 
-## SQP-007b — Stream state and chatters awaiting integration
+- **Foundation:**
+  - SQP-001/002 (#84): the workspace, the v1-compatible SQLite layer and the Tauri shell;
+  - SQP-003 (#85): `suit-economy`, with the wallet, eligibility, quarantine and `!canjear`.
+- **Chat:** SQP-004 `suit-commands`, with `!cartera` and `!canjear`, receipts and the live-only gate.
+- **Twitch:**
+  - OAuth (#83) and whispers (#87);
+  - Helix, EventSub and bot switching (#92, #98);
+  - stream state and chatters (#100);
+  - the live gate from EventSub (#106).
+- **Economy:**
+  - earning settings, editable in Settings, earned only while live (#97, #104);
+  - presence QC from chatters, SQP-009 (#111).
+- **Overlay:** the OBS server (#99) and the overlay views and renderers (Gemini: #90, #96, #101, #113).
+- **Giveaways:** the draw engine SQP-023 (#109). Persistence, wallet operations and the host are not done yet.
+- **Games:**
+  - ADR-0023 §9 rules and the `suit-games` Coin engine, SQP-025 (#112);
+  - the desktop consoles (Gemini: #105, #107, #108, #110), in rehearsal mode until each backend lands.
 
-[Host contract and tests](docs/handoff/2026-12-15-chatgpt-SQP-007b-stream-state-chatters.md). The Twitch backend restores committed stream ends from profile receipts, checks Helix on startup, reconnect and every two minutes while live, and reads the chat roster. [PR #100](https://github.com/0zzyt0/QUANTUM-RACE/pull/100) now tracks verified streams awaiting offline notices across restarts. Claude confirmed the delayed-end fixes, including both event orderings at 5 and 150 seconds. #97 and #98 are in develop. The desktop still needs to connect verified observations to the live gate. A [separate router issue](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730016486) can suppress a redemption refusal during a concurrent write. Presence credits are separate work.
+**In review:**
+
+- SQP-028: Coin desktop wiring (IPC, live host, `!cara` / `!cruz`, overlay).
+- [#114](https://github.com/0zzyt0/QUANTUM-RACE/pull/114): QR-065 test-fixture speed-up, synced with develop adbdcb2 for review.
+
+**Owner rules recorded 2026-12-16:**
+
+- Coin is a majority vote.
+- A stream drop cancels a game and refunds its entries.
+- An ineligible monthly-giveaway entrant forfeits their Tickets.
+
+**Not released:** nothing in SUIT is released yet. v1.0.1 below remains the shipped product.
+
+## SQP-023 — Giveaway draw engine (merged in #109)
+
+[#109](https://github.com/0zzyt0/QUANTUM-RACE/pull/109) implements free public and Ticket-weighted monthly selection in Rust. [Format and validation](docs/handoff/2026-12-15-chatgpt-SQP-023-giveaway-draw.md). Claude reviewed the engine. All six independent cases match Rust. Merged with owner approval on 2026-12-16. The desktop still uses rehearsal data. Database guarantees, wallet operations and host integration are separate work.
+
+## SQP-007b — Stream state and chatters in develop
+
+[Host contract and tests](docs/handoff/2026-12-15-chatgpt-SQP-007b-stream-state-chatters.md). The Twitch backend restores stream receipts, checks Helix on startup, reconnect and every two minutes while live, and reads the chat roster. #100 handles delayed offline notices across restarts. #104 addresses concurrent SQLite writes and #106 connects desktop EventSub observations to the live gate. Presence credits and a controlled live check remain separate.
 
 ## SQP-007 and SQP-006c — Twitch backend
 

@@ -10,9 +10,23 @@
  */
 
 export type MinigamePhase = 'idle' | 'lobby' | 'running' | 'safety_delay' | 'reveal' | 'finished';
+export type RewardKind = 'qc' | 'tickets';
 
 export function isRevealPhase(phase: MinigamePhase): boolean {
   return phase === 'reveal' || phase === 'finished';
+}
+
+export function formatRewardValue(
+  amount: number,
+  kind: RewardKind,
+  lang: 'es' | 'en' = 'es',
+): string {
+  const safe = nonNegInt(amount);
+  if (kind === 'tickets') {
+    const unit = safe === 1 ? 'Ticket' : 'Tickets';
+    return `${safe.toLocaleString(lang)} ${unit}`;
+  }
+  return `${safe.toLocaleString(lang)} QC`;
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -40,49 +54,265 @@ export function formatTimerSeconds(remainingMs: number | null | undefined): stri
 /* ========================================================================== */
 
 export type CoinSide = 'uee' | 'vanduul';
+export type CoinOutcome = CoinSide | 'tie';
+export type CoinEndReason = 'owner' | 'paused' | 'payoutFailed' | 'offline';
+
+/**
+ * Authoritative live Rust `CoinView` DTO published on `/ws?view=coin` (SQP-028).
+ * Counts only — never voter identities.
+ */
+export interface CoinLiveWirePayload {
+  id: string;
+  state: 'open' | 'settled' | 'cancelled';
+  kind: RewardKind;
+  amount: number;
+  opensAt: number;
+  closesAt: number;
+  heads: number;
+  tails: number;
+  winner: 'heads' | 'tails' | null;
+  awarded: number;
+  endedAt: number | null;
+  endReason: CoinEndReason | null;
+}
 
 export interface CoinWinnerEntry {
   displayName: string;
   payoutQc: number;
+  /** Confirmed ADR-0023 §9 full reward amount per winner (QC or Tickets). */
+  payoutAmount?: number;
+  payoutKind?: RewardKind;
+  rewardLabel?: string;
 }
 
 export interface CoinOverlayPayload {
   phase: MinigamePhase;
   round?: number;
   totalRounds?: number;
+  /** Legacy/optional — ADR-0023 §9 Coin has no entry fee or pot split. */
   entryFeeQc?: number;
-  potQc: number;
+  potQc?: number;
   ueeCount: number;
   vanduulCount: number;
-  ueePoolQc: number;
-  vanduulPoolQc: number;
+  ueePoolQc?: number;
+  vanduulPoolQc?: number;
+  /** Confirmed ADR-0023 §9 full reward per winner (`qc` or `tickets`). */
+  rewardKind?: RewardKind;
+  rewardAmount?: number;
+  rewardLabel?: string;
   remainingMs?: number | null;
   cosmeticSeed?: number;
   headline?: string;
   /** Revealed ONLY on `phase === 'reveal' || phase === 'finished'`. */
+  outcome?: CoinOutcome | null;
+  /** Revealed ONLY on `phase === 'reveal' || phase === 'finished'` (null on tie). */
   winningSide?: CoinSide | null;
-  /** Revealed ONLY on `phase === 'reveal' || phase === 'finished'`. */
+  /** Revealed ONLY on `phase === 'reveal' || phase === 'finished'` (empty on tie). */
   winners?: readonly CoinWinnerEntry[];
 }
 
-export interface SanitizedCoinPayload extends Omit<CoinOverlayPayload, 'winningSide' | 'winners'> {
+export interface SanitizedCoinPayload extends Omit<
+  CoinOverlayPayload,
+  | 'potQc'
+  | 'ueePoolQc'
+  | 'vanduulPoolQc'
+  | 'rewardKind'
+  | 'rewardAmount'
+  | 'outcome'
+  | 'winningSide'
+  | 'winners'
+> {
+  potQc: number;
+  ueePoolQc: number;
+  vanduulPoolQc: number;
+  rewardKind: RewardKind;
+  rewardAmount: number;
+  outcome: CoinOutcome | null;
   winningSide: CoinSide | null;
   winners: readonly CoinWinnerEntry[];
+  /** Live Rust round id (SQP-028/029). */
+  roundId?: string;
+  /** Live Rust counts-only winner count (never voter identities). */
+  awardedCount?: number;
+  /** True when the live round ended in `state === 'cancelled'`. */
+  cancelled?: boolean;
+  /** Authoritative cancellation reason (`owner` | `paused` | `payoutFailed` | `offline`). */
+  endReason?: CoinEndReason | null;
+}
+
+const VALID_COIN_END_REASONS = new Set<CoinEndReason>([
+  'owner',
+  'paused',
+  'payoutFailed',
+  'offline',
+]);
+
+function normalizeCoinEndReason(raw: unknown): CoinEndReason | null {
+  return typeof raw === 'string' && VALID_COIN_END_REASONS.has(raw as CoinEndReason)
+    ? (raw as CoinEndReason)
+    : null;
+}
+
+function isLiveCoinWire(raw: unknown): raw is CoinLiveWirePayload {
+  if (typeof raw !== 'object' || raw === null) return false;
+  const r = raw as Record<string, unknown>;
+  return (
+    (r.state === 'open' || r.state === 'settled' || r.state === 'cancelled') &&
+    typeof r.heads === 'number' &&
+    typeof r.tails === 'number'
+  );
+}
+
+/**
+ * Adapts either the live Rust `CoinView | null` DTO from `suit-overlay` (SQP-028)
+ * or a rehearsal `CoinOverlayPayload` into a secrecy-safe `SanitizedCoinPayload`.
+ * Never reveals `winner` or `awarded` while `state === 'open'`.
+ */
+export function adaptCoinWirePayload(
+  raw: CoinLiveWirePayload | CoinOverlayPayload | null | undefined,
+  nowMs: number,
+): SanitizedCoinPayload {
+  if (!raw) {
+    return {
+      phase: 'idle',
+      potQc: 0,
+      ueeCount: 0,
+      vanduulCount: 0,
+      ueePoolQc: 0,
+      vanduulPoolQc: 0,
+      rewardKind: 'qc',
+      rewardAmount: 0,
+      outcome: null,
+      winningSide: null,
+      winners: [],
+      awardedCount: 0,
+      cancelled: false,
+      endReason: null,
+    };
+  }
+
+  if (!isLiveCoinWire(raw)) {
+    return sanitizeCoinPayload(raw);
+  }
+
+  const rewardKind: RewardKind = raw.kind === 'tickets' ? 'tickets' : 'qc';
+  const rewardAmount = nonNegInt(raw.amount);
+  const ueeCount = nonNegInt(raw.heads);
+  const vanduulCount = nonNegInt(raw.tails);
+  const roundId = typeof raw.id === 'string' ? raw.id : undefined;
+
+  if (raw.state === 'open') {
+    const safeNow = Number.isFinite(nowMs) ? nowMs : 0;
+    const remainingMs =
+      typeof raw.closesAt === 'number' && Number.isFinite(raw.closesAt)
+        ? Math.max(0, raw.closesAt - safeNow)
+        : 0;
+    const phase: MinigamePhase = remainingMs > 0 && remainingMs <= 3_000 ? 'running' : 'lobby';
+    // Strict secrecy guard: strip any smuggled winner/awarded while round is still open.
+    return {
+      phase,
+      roundId,
+      entryFeeQc: 0,
+      potQc: 0,
+      ueeCount,
+      vanduulCount,
+      ueePoolQc: 0,
+      vanduulPoolQc: 0,
+      rewardKind,
+      rewardAmount,
+      remainingMs,
+      outcome: null,
+      winningSide: null,
+      winners: [],
+      awardedCount: 0,
+      cancelled: false,
+      endReason: null,
+    };
+  }
+
+  if (raw.state === 'cancelled') {
+    return {
+      phase: 'idle',
+      roundId,
+      entryFeeQc: 0,
+      potQc: 0,
+      ueeCount,
+      vanduulCount,
+      ueePoolQc: 0,
+      vanduulPoolQc: 0,
+      rewardKind,
+      rewardAmount,
+      remainingMs: 0,
+      outcome: null,
+      winningSide: null,
+      winners: [],
+      awardedCount: 0,
+      cancelled: true,
+      endReason: normalizeCoinEndReason(raw.endReason) ?? 'owner',
+    };
+  }
+
+  // state === 'settled'
+  const winningSide: CoinSide | null =
+    raw.winner === 'heads' ? 'uee' : raw.winner === 'tails' ? 'vanduul' : null;
+  const outcome: CoinOutcome = winningSide ?? 'tie';
+  const awardedCount = winningSide ? nonNegInt(raw.awarded) : 0;
+
+  return {
+    phase: 'reveal',
+    roundId,
+    entryFeeQc: 0,
+    potQc: 0,
+    ueeCount,
+    vanduulCount,
+    ueePoolQc: 0,
+    vanduulPoolQc: 0,
+    rewardKind,
+    rewardAmount,
+    remainingMs: 0,
+    outcome,
+    winningSide,
+    winners: [],
+    awardedCount,
+    cancelled: false,
+    endReason: null,
+  };
 }
 
 export function sanitizeCoinPayload(payload: CoinOverlayPayload): SanitizedCoinPayload {
   const revealed = isRevealPhase(payload.phase);
-  const winningSide: CoinSide | null =
-    revealed && (payload.winningSide === 'uee' || payload.winningSide === 'vanduul')
-      ? payload.winningSide
-      : null;
+  const rewardKind: RewardKind = payload.rewardKind === 'tickets' ? 'tickets' : 'qc';
+  const rewardAmount = nonNegInt(payload.rewardAmount);
 
+  const rawOutcome: CoinOutcome | null =
+    payload.outcome === 'uee' || payload.outcome === 'vanduul' || payload.outcome === 'tie'
+      ? payload.outcome
+      : payload.winningSide === 'uee' || payload.winningSide === 'vanduul'
+        ? payload.winningSide
+        : null;
+
+  const outcome: CoinOutcome | null = revealed ? rawOutcome : null;
+  const winningSide: CoinSide | null = outcome === 'uee' || outcome === 'vanduul' ? outcome : null;
+
+  // ADR-0023 §9: tie pays nobody, and winners are never exposed before reveal/finished.
   const winners: CoinWinnerEntry[] =
-    revealed && Array.isArray(payload.winners)
-      ? payload.winners.slice(0, 6).map((w) => ({
-          displayName: w.displayName,
-          payoutQc: nonNegInt(w.payoutQc),
-        }))
+    revealed && outcome !== 'tie' && Array.isArray(payload.winners)
+      ? payload.winners.slice(0, 6).map((w) => {
+          const entryKind: RewardKind = w.payoutKind === 'tickets' ? 'tickets' : rewardKind;
+          const entryAmount =
+            typeof w.payoutAmount === 'number'
+              ? nonNegInt(w.payoutAmount)
+              : entryKind === 'qc'
+                ? nonNegInt(w.payoutQc) || rewardAmount
+                : rewardAmount;
+          return {
+            displayName: w.displayName,
+            payoutQc: nonNegInt(w.payoutQc),
+            payoutAmount: entryAmount,
+            payoutKind: entryKind,
+            rewardLabel: w.rewardLabel,
+          };
+        })
       : [];
 
   return {
@@ -92,6 +322,9 @@ export function sanitizeCoinPayload(payload: CoinOverlayPayload): SanitizedCoinP
     vanduulCount: nonNegInt(payload.vanduulCount),
     ueePoolQc: nonNegInt(payload.ueePoolQc),
     vanduulPoolQc: nonNegInt(payload.vanduulPoolQc),
+    rewardKind,
+    rewardAmount,
+    outcome,
     winningSide,
     winners,
   };
@@ -109,30 +342,47 @@ export function computeCoinPotSplit(
   return { ueePct, vanduulPct: 100 - ueePct };
 }
 
+/** Percentage split of viewers picking UEE (!cara) vs Vanduul (!cruz). */
+export function computeCoinCountSplit(
+  ueeCount: number,
+  vanduulCount: number,
+): { ueePct: number; vanduulPct: number } {
+  return computeCoinPotSplit(ueeCount, vanduulCount);
+}
+
 export const COIN_DEMO_CYCLE_MS = 16_000;
 
 export function createCoinDemoSnapshot(elapsedMs: number, seed = 20261214): SanitizedCoinPayload {
   const t = ((elapsedMs % COIN_DEMO_CYCLE_MS) + COIN_DEMO_CYCLE_MS) % COIN_DEMO_CYCLE_MS;
   const side: CoinSide = (seed & 1) === 0 ? 'uee' : 'vanduul';
+  // ADR-0023 §9 majority-vote consistency: the winning side holds the vote majority for both parities.
+  const finalUee = side === 'uee' ? 9 : 7;
+  const finalVanduul = side === 'vanduul' ? 9 : 7;
+  const rewardAmount = 300;
+  const base = {
+    round: 1,
+    totalRounds: 1,
+    entryFeeQc: 0,
+    potQc: 0,
+    ueePoolQc: 0,
+    vanduulPoolQc: 0,
+    rewardKind: 'qc' as const,
+    rewardAmount,
+    rewardLabel: '300 QC',
+    cosmeticSeed: seed,
+  };
 
   if (t < 6_000) {
     const progress = t / 6_000;
-    const ueeCount = Math.max(1, Math.round(9 * progress));
-    const vanduulCount = Math.max(1, Math.round(7 * progress));
-    const ueePoolQc = ueeCount * 150;
-    const vanduulPoolQc = vanduulCount * 150;
+    const ueeCount = Math.max(1, Math.round(finalUee * progress));
+    const vanduulCount = Math.max(1, Math.round(finalVanduul * progress));
     return {
+      ...base,
       phase: 'lobby',
-      round: 1,
-      totalRounds: 1,
-      entryFeeQc: 150,
-      potQc: ueePoolQc + vanduulPoolQc,
       ueeCount,
       vanduulCount,
-      ueePoolQc,
-      vanduulPoolQc,
       remainingMs: 6_000 - t,
-      cosmeticSeed: seed,
+      outcome: null,
       winningSide: null,
       winners: [],
     };
@@ -140,17 +390,12 @@ export function createCoinDemoSnapshot(elapsedMs: number, seed = 20261214): Sani
 
   if (t < 9_000) {
     return {
+      ...base,
       phase: 'running',
-      round: 1,
-      totalRounds: 1,
-      entryFeeQc: 150,
-      potQc: 2400,
-      ueeCount: 9,
-      vanduulCount: 7,
-      ueePoolQc: 1350,
-      vanduulPoolQc: 1050,
+      ueeCount: finalUee,
+      vanduulCount: finalVanduul,
       remainingMs: 9_000 - t,
-      cosmeticSeed: seed,
+      outcome: null,
       winningSide: null,
       winners: [],
     };
@@ -158,39 +403,44 @@ export function createCoinDemoSnapshot(elapsedMs: number, seed = 20261214): Sani
 
   if (t < 10_500) {
     return {
+      ...base,
       phase: 'safety_delay',
-      round: 1,
-      totalRounds: 1,
-      entryFeeQc: 150,
-      potQc: 2400,
-      ueeCount: 9,
-      vanduulCount: 7,
-      ueePoolQc: 1350,
-      vanduulPoolQc: 1050,
+      ueeCount: finalUee,
+      vanduulCount: finalVanduul,
       remainingMs: 10_500 - t,
-      cosmeticSeed: seed,
+      outcome: null,
       winningSide: null,
       winners: [],
     };
   }
 
   return {
+    ...base,
     phase: 'reveal',
-    round: 1,
-    totalRounds: 1,
-    entryFeeQc: 150,
-    potQc: 2400,
-    ueeCount: 9,
-    vanduulCount: 7,
-    ueePoolQc: 1350,
-    vanduulPoolQc: 1050,
+    ueeCount: finalUee,
+    vanduulCount: finalVanduul,
     remainingMs: 0,
-    cosmeticSeed: seed,
+    outcome: side,
     winningSide: side,
     winners: [
-      { displayName: 'Valkiria_01', payoutQc: 266 },
-      { displayName: 'Orion_K', payoutQc: 266 },
-      { displayName: 'Cometa_Ace', payoutQc: 266 },
+      {
+        displayName: 'Valkiria_01',
+        payoutQc: rewardAmount,
+        payoutAmount: rewardAmount,
+        payoutKind: 'qc',
+      },
+      {
+        displayName: 'Orion_K',
+        payoutQc: rewardAmount,
+        payoutAmount: rewardAmount,
+        payoutKind: 'qc',
+      },
+      {
+        displayName: 'Cometa_Ace',
+        payoutQc: rewardAmount,
+        payoutAmount: rewardAmount,
+        payoutKind: 'qc',
+      },
     ],
   };
 }
@@ -338,6 +588,12 @@ export interface MiningAsteroid {
 export interface MiningWinnerEntry {
   displayName: string;
   rewardQc: number;
+  /** Confirmed ADR-0023 §9 reward amount & unit (`qc` or `tickets`). */
+  rewardAmount?: number;
+  rewardKind?: RewardKind;
+  rewardLabel?: string;
+  /** True when awarded to a 3-round survivor with no nugget. */
+  isConsolation?: boolean;
 }
 
 export interface MiningOverlayPayload {
@@ -347,7 +603,13 @@ export interface MiningOverlayPayload {
   participantCount: number;
   remainingMs?: number | null;
   potQc?: number;
+  prizeKind?: RewardKind;
+  prizeAmount?: number;
   prizeLabel?: string;
+  consolationLabel?: string;
+  penaltyQc?: number;
+  survivorCount?: number;
+  eliminatedCount?: number;
   cosmeticSeed?: number;
   headline?: string;
   asteroids: readonly MiningAsteroid[];
@@ -388,12 +650,27 @@ export function sanitizeMiningPayload(payload: MiningOverlayPayload): SanitizedM
     };
   });
 
+  const defaultPrizeKind: RewardKind = payload.prizeKind === 'tickets' ? 'tickets' : 'qc';
   const roundWinners: MiningWinnerEntry[] =
     revealed && Array.isArray(payload.roundWinners)
-      ? payload.roundWinners.slice(0, 6).map((w) => ({
-          displayName: w.displayName,
-          rewardQc: nonNegInt(w.rewardQc),
-        }))
+      ? payload.roundWinners.slice(0, 6).map((w) => {
+          const rewardKind: RewardKind =
+            w.rewardKind === 'tickets' || w.rewardKind === 'qc' ? w.rewardKind : defaultPrizeKind;
+          const rewardAmount =
+            typeof w.rewardAmount === 'number'
+              ? nonNegInt(w.rewardAmount)
+              : rewardKind === 'qc'
+                ? nonNegInt(w.rewardQc)
+                : nonNegInt(payload.prizeAmount);
+          return {
+            displayName: w.displayName,
+            rewardQc: nonNegInt(w.rewardQc),
+            rewardAmount,
+            rewardKind,
+            rewardLabel: w.rewardLabel,
+            isConsolation: Boolean(w.isConsolation),
+          };
+        })
       : [];
 
   return {
@@ -402,6 +679,16 @@ export function sanitizeMiningPayload(payload: MiningOverlayPayload): SanitizedM
     totalRounds: Math.max(1, nonNegInt(payload.totalRounds) || 3),
     participantCount: nonNegInt(payload.participantCount),
     potQc: payload.potQc !== undefined ? nonNegInt(payload.potQc) : undefined,
+    prizeAmount: payload.prizeAmount !== undefined ? nonNegInt(payload.prizeAmount) : undefined,
+    penaltyQc: payload.penaltyQc !== undefined ? nonNegInt(payload.penaltyQc) : undefined,
+    survivorCount:
+      revealed && payload.survivorCount !== undefined
+        ? nonNegInt(payload.survivorCount)
+        : undefined,
+    eliminatedCount:
+      revealed && payload.eliminatedCount !== undefined
+        ? nonNegInt(payload.eliminatedCount)
+        : undefined,
     asteroids,
     roundWinners,
   };
@@ -432,14 +719,19 @@ export function createMiningDemoSnapshot(
     totalRounds: 3,
     participantCount: 21,
     remainingMs: t < 8_000 ? 8_000 - t : t < 10_500 ? 10_500 - t : 0,
-    potQc: 2100,
-    prizeLabel: '2.100 QC',
+    prizeKind: 'tickets',
+    prizeAmount: 2,
+    prizeLabel: '2 Tickets',
+    consolationLabel: '250 QC',
+    penaltyQc: 150,
+    survivorCount: 12,
+    eliminatedCount: 9,
     cosmeticSeed: seed,
     asteroids: rawAsteroids,
     roundWinners: [
-      { displayName: 'Valkiria_01', rewardQc: 350 },
-      { displayName: 'Draco_Zero', rewardQc: 350 },
-      { displayName: 'Lyra_Star', rewardQc: 350 },
+      { displayName: 'Valkiria_01', rewardQc: 0, rewardAmount: 2, rewardKind: 'tickets' },
+      { displayName: 'Draco_Zero', rewardQc: 0, rewardAmount: 2, rewardKind: 'tickets' },
+      { displayName: 'Lyra_Star', rewardQc: 0, rewardAmount: 2, rewardKind: 'tickets' },
     ],
   });
 }
@@ -460,6 +752,10 @@ export interface DataHackOverlayPayload {
   totalRounds?: number;
   participantCount: number;
   remainingMs?: number | null;
+  /** Paid entry fee in QC (< prize, confirmed ADR-0023 §9 rule). */
+  entryCostQc?: number;
+  /** Strictly follower-only minigame (confirmed ADR-0023 §9 rule). */
+  followerOnly?: boolean;
   prizeLabel?: string;
   category?: string;
   /** Masked pattern safe for OBS (e.g. `_ U _ _ T U M`). */
@@ -482,8 +778,14 @@ export interface DataHackOverlayPayload {
 
 export interface SanitizedDataHackPayload extends Omit<
   DataHackOverlayPayload,
-  'wildcardsTotal' | 'revealedLetters' | 'recentAttempts' | 'revealedWord' | 'winnerDisplayName'
+  | 'wildcardsTotal'
+  | 'revealedLetters'
+  | 'recentAttempts'
+  | 'revealedWord'
+  | 'winnerDisplayName'
+  | 'followerOnly'
 > {
+  followerOnly: boolean;
   wildcardsTotal: number;
   revealedLetters: readonly string[];
   recentAttempts: readonly DataHackAttempt[];
@@ -514,9 +816,20 @@ export function sanitizeDataHackPayload(payload: DataHackOverlayPayload): Saniti
   return {
     ...payload,
     participantCount: nonNegInt(payload.participantCount),
+    entryCostQc: payload.entryCostQc !== undefined ? nonNegInt(payload.entryCostQc) : undefined,
+    followerOnly: payload.followerOnly !== false,
     maskedPattern: payload.maskedPattern.trim(),
     wildcardsUsed,
     wildcardsTotal,
+    wildcardLockRemainingMs:
+      typeof payload.wildcardLockRemainingMs === 'number' && payload.wildcardLockRemainingMs > 0
+        ? nonNegInt(payload.wildcardLockRemainingMs)
+        : null,
+    wildcardCooldownRemainingMs:
+      typeof payload.wildcardCooldownRemainingMs === 'number' &&
+      payload.wildcardCooldownRemainingMs > 0
+        ? nonNegInt(payload.wildcardCooldownRemainingMs)
+        : null,
     revealedLetters,
     recentAttempts,
     revealedWord:
@@ -568,11 +881,15 @@ export function createDataHackDemoSnapshot(
     totalRounds: 1,
     participantCount: 18,
     remainingMs: t < 9_000 ? 9_000 - t : t < 11_000 ? 11_000 - t : 0,
+    entryCostQc: 50,
+    followerOnly: true,
     prizeLabel: '1.200 QC',
     category: 'PROPULSIÓN / DRIVE',
     maskedPattern,
     wildcardsUsed,
     wildcardsTotal: 3,
+    wildcardLockRemainingMs: t < 2_000 ? (2_000 - t) * 15 : null,
+    wildcardCooldownRemainingMs: t >= 3_500 && t < 5_500 ? (5_500 - t) * 15 : null,
     revealedLetters,
     recentAttempts: [
       { displayName: 'Kestrel_9', guess: 'QUASAR', matched: false },

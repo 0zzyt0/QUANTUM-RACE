@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   RACE_DEMO_CYCLE_MS,
+  RACE_TRACK_IDS,
+  RACE_TRACK_SIZES,
+  RACE_TRACK_THEMES,
   computeRaceCamera,
   createRaceDemoSnapshot,
   getTrackMetrics,
   interpolatePilotProgress,
+  normalizeRaceTrackId,
+  normalizeRaceTrackSize,
   projectPilotToTrack,
   rankRacePilots,
+  resolveRaceTrackTheme,
   sanitizeRacePayload,
   type RaceOverlayPayload,
 } from './race-model';
@@ -196,5 +202,74 @@ describe('SQP-015 Quantum Race view-model, camera & 2.5D projection', () => {
     expect(end.phase).toBe('finished');
     expect(end.podium).toHaveLength(3);
     expect(end.podium.map((p) => p.rank)).toEqual([1, 2, 3]);
+    expect(end.podium.map((p) => p.prizeQc)).toEqual([1375, 750, 375]);
+  });
+
+  it('resolves all 5 Quantum Race visual track themes, 4 sizes, and QC/Tickets/La Caja podiums', () => {
+    expect(RACE_TRACK_IDS).toHaveLength(5);
+    expect(RACE_TRACK_SIZES).toEqual(['small', 'medium', 'large', 'xl']);
+    const sectorCodes = new Set(RACE_TRACK_IDS.map((id) => RACE_TRACK_THEMES[id].sectorCode));
+    expect(sectorCodes.size).toBe(5);
+
+    expect(normalizeRaceTrackId('PYRO')).toBe('pyro');
+    expect(normalizeRaceTrackId('unknown-sector')).toBe('stanton');
+    expect(resolveRaceTrackTheme('crusader').sectorCode).toBe('CRU-05');
+
+    expect(normalizeRaceTrackSize('s')).toBe('small');
+    expect(normalizeRaceTrackSize('L')).toBe('large');
+    expect(normalizeRaceTrackSize('xlarge')).toBe('xl');
+    expect(normalizeRaceTrackSize('other')).toBe('medium');
+
+    const cajaFinished = sanitizeRacePayload({
+      phase: 'finished',
+      trackId: 'nyx',
+      trackSize: 'xl',
+      trackLength: 1600,
+      elapsedMs: 25_000,
+      prizeKind: 'caja',
+      pilots: [],
+      podium: [
+        {
+          rank: 1,
+          pilotId: 'p1',
+          displayName: 'Cometa_Ace',
+          shipId: 'cometa',
+          prizeKind: 'caja',
+          prizeLabel: 'La Caja — Pack Estelar',
+        },
+        {
+          rank: 2,
+          pilotId: 'p2',
+          displayName: 'Orion_K',
+          shipId: 'espectro',
+          prizeKind: 'tickets',
+          prizeAmount: 2,
+        },
+      ],
+    });
+    expect(cajaFinished.trackId).toBe('nyx');
+    expect(cajaFinished.trackSize).toBe('xl');
+    expect(cajaFinished.podium[0]?.prizeKind).toBe('caja');
+    expect(cajaFinished.podium[0]?.prizeLabel).toBe('La Caja — Pack Estelar');
+    expect(cajaFinished.podium[1]?.prizeKind).toBe('tickets');
+    expect(cajaFinished.podium[1]?.prizeAmount).toBe(2);
+
+    // Ordinary single-kind La Caja payload across ranks 1-3 with no per-entry overrides:
+    // ADR-0023 §9 restricts La Caja exclusively to 1st place.
+    const singleKindCaja = sanitizeRacePayload({
+      phase: 'finished',
+      trackId: 'terra',
+      trackSize: 'medium',
+      trackLength: 1000,
+      elapsedMs: 22_000,
+      prizeKind: 'caja',
+      pilots: [],
+      podium: [
+        { rank: 1, pilotId: 'p1', displayName: 'First', shipId: 'cometa' },
+        { rank: 2, pilotId: 'p2', displayName: 'Second', shipId: 'espectro' },
+        { rank: 3, pilotId: 'p3', displayName: 'Third', shipId: 'halcon' },
+      ],
+    });
+    expect(singleKindCaja.podium.map((p) => p.prizeKind)).toEqual(['caja', undefined, undefined]);
   });
 });

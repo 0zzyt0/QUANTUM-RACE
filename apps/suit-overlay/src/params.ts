@@ -4,6 +4,7 @@ export type OverlayQuality = 'high' | 'medium' | 'low';
 export type OverlayLayout = 'landscape' | 'portrait' | 'auto';
 export type OverlayMotion = 'auto' | 'reduced' | 'full';
 export type AlertVisualStyle = 'cyber-deck' | 'quantum-surge' | 'minimal-hud';
+export type OverlayRenderMode = '3d' | '2d';
 
 export interface SuitOverlayParams {
   view: SuitOverlayView | null;
@@ -16,6 +17,8 @@ export interface SuitOverlayParams {
   scale: number;
   motion: OverlayMotion;
   style: AlertVisualStyle;
+  /** Render mode for 3D-capable overlays (`coin` defaults to `'3d'`, `?mode=2d` selects lightweight 2D fallback). */
+  mode: OverlayRenderMode;
   /** Offline preview mode (`?demo=1`) for local visual verification without backend WS. */
   demo: boolean;
 }
@@ -52,6 +55,7 @@ export function readOverlayParams(loc: { pathname: string; search: string }): Su
     scale: clampNum(q.get('scale'), 1, 0.5, 1),
     motion: motion === 'reduced' || motion === 'full' ? motion : 'auto',
     style: style === 'quantum-surge' || style === 'minimal-hud' ? style : 'cyber-deck',
+    mode: q.get('mode') === '2d' ? '2d' : '3d',
     demo: q.get('demo') === '1',
   };
 }

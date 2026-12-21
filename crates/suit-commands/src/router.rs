@@ -69,6 +69,14 @@ impl Outcome {
     }
 }
 
+/// A `!turbo` the router accepted: the sender is an eligible pilot of the
+/// running race, inside the live observation. The race host applies it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TurboRequest {
+    pub race_id: String,
+    pub pilot_id: String,
+}
+
 enum Answer {
     None,
     Chat(Text),
@@ -82,6 +90,8 @@ pub struct Router {
     pub lang: Lang,
     /// The live gate for redemptions (see [`crate::live`]). Closed by default.
     live: tokio::sync::watch::Receiver<LiveWindow>,
+    /// Where accepted `!turbo` go; none without a race host.
+    turbo: Option<tokio::sync::mpsc::UnboundedSender<TurboRequest>>,
 }
 
 impl Default for Router {
@@ -107,7 +117,18 @@ impl Router {
             lang,
             // No host: closed for good, the safe default.
             live: tokio::sync::watch::channel(LiveWindow::Closed).1,
+            turbo: None,
         }
+    }
+
+    /// Sends accepted `!turbo` to the race host.
+    pub fn with_turbo(mut self, tx: tokio::sync::mpsc::UnboundedSender<TurboRequest>) -> Self {
+        self.turbo = Some(tx);
+        self
+    }
+
+    pub(crate) fn set_turbo(&mut self, tx: tokio::sync::mpsc::UnboundedSender<TurboRequest>) {
+        self.turbo = Some(tx);
     }
 
     /// Follows the host's live observations (from EventSub / Helix).
@@ -158,8 +179,14 @@ impl Router {
         // The observation that covers the Twitch send time; re-checked under
         // the write lock right before commit.
         let window = self.live_now().covering(msg.sent_at);
-        // Set when a redemption was applied inside `window`.
-        let mut spent_in: Option<u64> = None;
+        // Set when QC may have been spent inside `window` (a redemption or a
+        // race entry fee), with the receipt type and the offline answer.
+        let mut spent_in: Option<(u64, &'static str, Option<Text>)> = None;
+        // Set when a Cara o Cruz vote was attempted inside `window` (stored
+        // or not): such a vote is re-checked against the live generation.
+        let mut voted_in: Option<u64> = None;
+        // An accepted `!turbo`, handed to the host once the receipt commits.
+        let mut turbo: Option<TurboRequest> = None;
 
         // Reserve the write lock before the first read: a deferred
         // transaction cannot upgrade while another writer holds the lock
@@ -197,7 +224,8 @@ impl Router {
                         (Outcome::Ignored, Answer::None)
                     } else if let Some(generation) = window {
                         let result = redeem(&mut tx, user, &parsed, msg).await?;
-                        spent_in = Some(generation);
+                        spent_in =
+                            Some((generation, "chat.wallet.redeem", Some(Text::OfflineOnly)));
                         result
                     } else {
                         // The v1 receipt schema (frozen) allows applied, paused,
@@ -208,24 +236,88 @@ impl Router {
                     answer
                 }
             }
+            // Votes are silent (one per viewer, the first counts) and only
+            // count inside the live observation that covers the send time.
+            // Ineligible voters and closed rounds change nothing.
+            Command::Heads | Command::Tails => {
+                if let (false, Some(generation)) = (delayed, window) {
+                    let side = if parsed.command == Command::Heads {
+                        suit_games::CoinSide::Heads
+                    } else {
+                        suit_games::CoinSide::Tails
+                    };
+                    suit_games::vote_coin(&mut tx, user, side, msg.sent_at).await?;
+                    voted_in = Some(generation);
+                }
+                Answer::None
+            }
+            // `!unirse` pays the entry fee: a receipt makes it once per
+            // message, and like a redemption it needs the live observation.
+            Command::Join => {
+                if receipt_exists(&mut tx, &msg.message_id).await? {
+                    Answer::None
+                } else {
+                    let (outcome, answer) = match (delayed, window) {
+                        (false, Some(generation)) => {
+                            let result = join(&mut tx, user, msg).await?;
+                            spent_in = Some((generation, "chat.race.join", None));
+                            result
+                        }
+                        _ => (Outcome::Ignored, Answer::None),
+                    };
+                    write_receipt(&mut tx, msg, "chat.race.join", outcome).await?;
+                    answer
+                }
+            }
+            // Silent: the host applies it to the running simulation. A
+            // receipt makes it once per message (a replayed message must
+            // not spend another of the three uses); it is sent after commit.
+            Command::Turbo => {
+                if !receipt_exists(&mut tx, &msg.message_id).await? {
+                    if let (false, Some(_), Some(_)) = (delayed, window, &self.turbo)
+                        && eligibility(&mut tx, user, Purpose::Minigame).await? == Verdict::Allowed
+                        && let Some((race_id, pilot_id)) =
+                            suit_games::race::round::pilot_of(&mut tx, user).await?
+                    {
+                        turbo = Some(TurboRequest { race_id, pilot_id });
+                    }
+                    let outcome = if turbo.is_some() {
+                        Outcome::Applied
+                    } else {
+                        Outcome::Ignored
+                    };
+                    write_receipt(&mut tx, msg, "chat.race.turbo", outcome).await?;
+                }
+                Answer::None
+            }
         };
+        // A vote whose observation ended or changed before commit does not count.
+        if voted_in.is_some_and(|g| self.live_generation() != Some(g)) {
+            tx.rollback().await.map_err(db_err)?;
+            return Ok(None);
+        }
         // The writes above hold SQLite's write lock: the decision is taken
         // now. If the observation ended or changed meanwhile, nothing is
         // spent and the message is recorded as an offline refusal.
         let answer = match spent_in {
-            Some(generation) if self.live_generation() != Some(generation) => {
+            Some((generation, event_type, offline))
+                if self.live_generation() != Some(generation) =>
+            {
                 tx.rollback().await.map_err(db_err)?;
                 let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(db_err)?;
                 if receipt_exists(&mut tx, &msg.message_id).await? {
                     Answer::None
                 } else {
-                    write_receipt(&mut tx, msg, "chat.wallet.redeem", Outcome::Ignored).await?;
+                    write_receipt(&mut tx, msg, event_type, Outcome::Ignored).await?;
                     tx.commit().await.map_err(db_err)?;
-                    Answer::Chat(Text::OfflineOnly)
+                    offline.map_or(Answer::None, Answer::Chat)
                 }
             }
             _ => {
                 tx.commit().await.map_err(db_err)?;
+                if let (Some(request), Some(sink)) = (turbo, &self.turbo) {
+                    let _ = sink.send(request);
+                }
                 answer
             }
         };
@@ -304,6 +396,30 @@ async fn wallet(conn: &mut SqliteConnection, user: UserId, at: Millis) -> Result
                 quarantined: is_quarantined(conn, user).await?,
             })
         }
+    })
+}
+
+async fn join(
+    conn: &mut SqliteConnection,
+    user: UserId,
+    msg: &ChatMessage,
+) -> Result<(Outcome, Answer)> {
+    use suit_games::race::round::{JoinOutcome, join_race, race_info};
+    let out = join_race(conn, user, &msg.display_name, None, msg.sent_at).await?;
+    let fee = race_info(conn).await?.map_or(0, |r| r.config.entry_fee_qc);
+    Ok(match out {
+        JoinOutcome::Joined => (Outcome::Applied, Answer::Chat(Text::RaceJoined { fee })),
+        JoinOutcome::NotEnoughQc => {
+            let qc = balances(conn, user).await?.qc;
+            (Outcome::Ignored, Answer::Chat(Text::RaceNoQc { fee, qc }))
+        }
+        JoinOutcome::NotEligible(Verdict::Quarantined) => {
+            (Outcome::Ignored, Answer::QuarantineNotice)
+        }
+        JoinOutcome::NotEligible(Verdict::NotFollower) => {
+            (Outcome::Ignored, Answer::Chat(Text::NotFollower))
+        }
+        _ => (Outcome::Ignored, Answer::None),
     })
 }
 

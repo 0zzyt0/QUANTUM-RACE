@@ -40,10 +40,13 @@ export function SuitOverlayApp({ initialParams }: { initialParams?: SuitOverlayP
     return null;
   }
 
+  const effectiveTransparent =
+    params.transparent || (params.view === 'coin' && params.mode !== '2d');
+
   return (
     <OverlayFrame
       layout={params.layout}
-      transparent={params.transparent}
+      transparent={effectiveTransparent}
       reducedMotion={reducedMotion}
     >
       {params.view === 'balance' ? (

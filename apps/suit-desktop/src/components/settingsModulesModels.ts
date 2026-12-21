@@ -146,12 +146,18 @@ export interface DiscordAnnouncementFlags {
 export interface DiscordState {
   status: DiscordScenarioId;
   previewMode: true;
-  /** Stored only inside rehearsal state; rendered masked by default via `maskDiscordWebhookUrl`. */
-  webhookUrl: string | null;
+  /** True when a valid webhook has been configured in the OS vault (or rehearsal). */
+  configured: boolean;
+  /** Strictly masked display representation — never holds raw secret tokens in renderer state. */
+  maskedWebhook: string | null;
   flags: DiscordAnnouncementFlags;
   lastReceiptId: string | null;
   errorKey: string | null;
 }
+
+export type DiscordWebhookSaveResult =
+  | { ok: true; nextState: DiscordState }
+  | { ok: false; errorKey: 'settingsModules.discord.errors.invalidWebhook' };
 
 /** Validates HTTPS Discord webhook URLs strictly before any preview save or test send. */
 export function isValidDiscordWebhookUrl(raw: string): boolean {
@@ -185,8 +191,32 @@ export function maskDiscordWebhookUrl(raw: string | null | undefined): string {
   return '••••••••';
 }
 
-const SAMPLE_PREVIEW_WEBHOOK =
-  'https://discord.com/api/webhooks/123456789012345678/preview_placeholder_token_not_real_0001';
+/**
+ * Validates and applies a local rehearsal webhook save while discarding the raw
+ * secret token immediately so no unmasked credential ever enters renderer state.
+ */
+export function applyDiscordWebhookPreviewSave(
+  prev: DiscordState,
+  rawInput: string,
+): DiscordWebhookSaveResult {
+  const trimmed = rawInput.trim();
+  if (!isValidDiscordWebhookUrl(trimmed)) {
+    return { ok: false, errorKey: 'settingsModules.discord.errors.invalidWebhook' };
+  }
+  return {
+    ok: true,
+    nextState: {
+      ...prev,
+      status: 'configured',
+      configured: true,
+      maskedWebhook: maskDiscordWebhookUrl(trimmed),
+      errorKey: null,
+    },
+  };
+}
+
+const SAMPLE_MASKED_PREVIEW_WEBHOOK =
+  'https://discord.com/api/webhooks/123456789012345678/••••••••';
 
 export function createDiscordPreviewState(scenario: DiscordScenarioId): DiscordState {
   const defaultFlags: DiscordAnnouncementFlags = {
@@ -200,7 +230,8 @@ export function createDiscordPreviewState(scenario: DiscordScenarioId): DiscordS
       return {
         status: 'empty',
         previewMode: true,
-        webhookUrl: null,
+        configured: false,
+        maskedWebhook: null,
         flags: defaultFlags,
         lastReceiptId: null,
         errorKey: null,
@@ -209,7 +240,8 @@ export function createDiscordPreviewState(scenario: DiscordScenarioId): DiscordS
       return {
         status: 'configured',
         previewMode: true,
-        webhookUrl: SAMPLE_PREVIEW_WEBHOOK,
+        configured: true,
+        maskedWebhook: SAMPLE_MASKED_PREVIEW_WEBHOOK,
         flags: defaultFlags,
         lastReceiptId: null,
         errorKey: null,
@@ -218,7 +250,8 @@ export function createDiscordPreviewState(scenario: DiscordScenarioId): DiscordS
       return {
         status: 'sending',
         previewMode: true,
-        webhookUrl: SAMPLE_PREVIEW_WEBHOOK,
+        configured: true,
+        maskedWebhook: SAMPLE_MASKED_PREVIEW_WEBHOOK,
         flags: defaultFlags,
         lastReceiptId: null,
         errorKey: null,
@@ -227,7 +260,8 @@ export function createDiscordPreviewState(scenario: DiscordScenarioId): DiscordS
       return {
         status: 'sent',
         previewMode: true,
-        webhookUrl: SAMPLE_PREVIEW_WEBHOOK,
+        configured: true,
+        maskedWebhook: SAMPLE_MASKED_PREVIEW_WEBHOOK,
         flags: defaultFlags,
         lastReceiptId: 'preview-msg-8841',
         errorKey: null,
@@ -236,7 +270,8 @@ export function createDiscordPreviewState(scenario: DiscordScenarioId): DiscordS
       return {
         status: 'error',
         previewMode: true,
-        webhookUrl: SAMPLE_PREVIEW_WEBHOOK,
+        configured: true,
+        maskedWebhook: SAMPLE_MASKED_PREVIEW_WEBHOOK,
         flags: defaultFlags,
         lastReceiptId: null,
         errorKey: 'settingsModules.discord.errors.engineNotConnected',
