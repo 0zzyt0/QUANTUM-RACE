@@ -5,7 +5,19 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-21 by claude (SQP-033 Race console claimed, review required)_
+_Last updated: 2026-12-21 by claude (SQP-036 Twitch alerts claimed, review required)_
+
+## SQP-036 — Twitch alerts on the SUIT overlay, with a sound per type
+
+Status: REVIEW_REQUIRED · Claimed-by: claude (owner go 2026-12-21, Muse's [task](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7912115337)) · 2026-12-21 Europe/Madrid · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7913265443) · [handoff](docs/handoff/2026-12-21-claude-SQP-036-twitch-alerts.md)
+
+Branch `feature/claude/SQP-036-twitch-alerts`. Presentation only, no economy change:
+
+- the EventSub host publishes follow, sub, resub, gift, bits and raid to `View::Alerts` once per committed receipt (anonymous gifts and cheers carry no name; no IDs, no chat text, no QC);
+- `alerts_rehearse` sends a TEST-tagged alert from the app's rehearsal panel to the same page;
+- each kind plays its own procedural Web Audio sound (`?volume=0–100`, default 40; the `demo=1` preview is silent unless `sound=1`).
+
+Reviewer requested: muse. Merge only with the owner's decision.
 
 ## QR-069 — Repository cleanup and documentation
 

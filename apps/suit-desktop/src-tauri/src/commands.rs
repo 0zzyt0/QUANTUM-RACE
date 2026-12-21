@@ -374,3 +374,25 @@ pub async fn race_cancel(
         .cancel(&db.pool, &id, suit_core::now_millis())
         .await
 }
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AlertRehearsal {
+    /// Whether the overlay server is up; if not, no OBS page can show it.
+    overlay_running: bool,
+}
+
+/// Sends a test alert of `kind` to the OBS alerts page (SQP-036). It carries
+/// made-up names and a TEST tag, so it never passes for a real alert, and it
+/// touches no data.
+#[tauri::command]
+pub async fn alerts_rehearse(
+    state: State<'_, AppState>,
+    kind: crate::alerts::AlertKind,
+) -> Result<AlertRehearsal, Error> {
+    let item = crate::alerts::rehearsal(kind);
+    crate::alerts::AlertPublisher::new(state.overlay.hub.clone()).publish(&item);
+    Ok(AlertRehearsal {
+        overlay_running: state.overlay.status().await.running,
+    })
+}

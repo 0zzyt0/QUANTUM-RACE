@@ -66,6 +66,8 @@ export interface AlertEventItem {
   qcAwarded?: number;
   message?: string;
   durationMs?: number;
+  /** A rehearsal sent from the app (SQP-036): shown with a TEST tag. */
+  test?: boolean;
 }
 
 export interface AlertsPayload {

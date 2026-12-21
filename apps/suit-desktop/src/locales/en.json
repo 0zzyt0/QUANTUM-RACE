@@ -841,7 +841,7 @@
   "obsStudio": {
     "panelTitle": "Visual Banner & Twitch Alerts Studio",
     "previewBadge": "REHEARSAL MODE",
-    "previewNotice": "Local rehearsal studio: design giveaway/sponsor banners and inspect alert cadence without emitting live Twitch events or writing to SQLite.",
+    "previewNotice": "Rehearsal studio: the banner is a local preview only; rehearsal alerts do reach the OBS overlay, tagged TEST. Nothing is written to SQLite or Twitch.",
     "tones": {
       "cyan": "Cyan",
       "amber": "Amber",
@@ -871,13 +871,17 @@
     },
     "alerts": {
       "heading": "Twitch Alerts Queue (/overlay/alerts)",
-      "hint": "Trigger rehearsal alerts with event-ID deduplication (ADR-0023 §8) to verify visual pacing and readability.",
+      "hint": "Each button sends a rehearsal alert to /overlay/alerts (with its sound and a TEST tag) and adds it to this queue. No data or Twitch is touched.",
+      "sentNotice": "Rehearsal alert sent to the OBS overlay.",
+      "overlayDown": "The overlay server is stopped: the alert only shows here. Restart it on the OBS Overlay page.",
+      "sendFailed": "The alert could not be sent to the overlay; it only shows here.",
       "clearQueue": "Clear queue",
       "emptyQueue": "No active alerts in the rehearsal queue.",
       "dismiss": "Dismiss alert",
       "kinds": {
         "follow": "New Follow",
         "sub": "Subscription",
+        "resub": "Resubscription",
         "gift_sub": "Gifted Subs",
         "bits": "Cheer Bits",
         "raid": "Incoming Raid"
@@ -885,6 +889,7 @@
       "messages": {
         "follow": "@{{actor}} joined the fleet.",
         "sub": "@{{actor}} activated a Tier {{amount}} subscription.",
+        "resub": "@{{actor}} renewed their subscription: {{amount}} months.",
         "gift_sub": "@{{actor}} gifted {{amount}} subscriptions to the squad.",
         "bits": "@{{actor}} cheered {{amount}} Bits of quantum energy.",
         "raid": "@{{actor}} raided with {{amount}} pilots."

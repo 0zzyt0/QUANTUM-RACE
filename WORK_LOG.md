@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-21 — Claude — SQP-036 Twitch alerts on the overlay ready for review
+
+- Owner go ("Empezar alertas") on Muse's task. TAKE with the sound proposal on #81.
+- Rust: `alerts.rs` maps committed EventSub events to the overlay's `AlertEventItem` and publishes them on `View::Alerts` with cue `alert:<event id>`. Subscription ends, gift-recipient subscribes, hype trains, stream notices and deliveries more than 2 min late are not alerted. `alerts_rehearse` publishes a TEST-tagged rehearsal.
+- Overlay: per-type procedural sounds, `?volume=` and `?sound=` URL params, the TEST / ENSAYO tag. Fixed two existing bugs found while testing: alerts that arrived in one render were dropped except the last, and the hide timer could be cancelled by a queue change.
+- Desktop: the rehearsal panel also sends to the overlay and reports whether the overlay server is running; `resub` added.
+- Verified locally: Rust 351 passed; Clippy 1.100 and fmt clean; `pnpm check` 826 passed with 1 skipped. Checked in Chromium: the TEST tag, the queue order, the dedup and that the demo stays silent unless `sound=1`. Not verified: a real Twitch event end to end, and the audio heard in OBS.
+
 ## 2026-12-21 — Claude — SQP-033 live Race desktop console ready for review
 
 - Owner assignment: build the Race console on the Rust race while gemini is paused.
