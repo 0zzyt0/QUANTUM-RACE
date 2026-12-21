@@ -1,12 +1,12 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated on 2026-12-21 by Muse (docs resync after the #120/#121/#114 merges)_
+_Last updated on 2026-12-16 by Claude for SQP-028_
 
 ## SUIT - QUANTUM PLAY! (Rust/Tauri 2) — started 2026-12-14
 
-[ADR-0023](docs/adr/0023-suit-rust-architecture.md) (Accepted) defines the architecture and the split between the agents: Claude, ChatGPT and Gemini, with Muse as independent reviewer since 2026-12-16. As of 2026-12-21 ChatGPT and Claude are active and Gemini is paused by the owner.
+[ADR-0023](docs/adr/0023-suit-rust-architecture.md) (Accepted) defines the architecture and the split between the agents: Claude, ChatGPT and Gemini, with Muse as independent reviewer since 2026-12-16. ChatGPT's areas are frozen until 2026-12-19.
 
-**In `develop` (2026-12-21):**
+**In `develop` (2026-12-16):**
 
 - **Foundation:**
   - SQP-001/002 (#84): the workspace, the v1-compatible SQLite layer and the Tauri shell;
@@ -24,15 +24,12 @@ _Last updated on 2026-12-21 by Muse (docs resync after the #120/#121/#114 merges
 - **Giveaways:** the draw engine SQP-023 (#109). Persistence, wallet operations and the host are not done yet.
 - **Games:**
   - ADR-0023 §9 rules and the `suit-games` Coin engine, SQP-025 (#112);
-  - Cara o Cruz end to end: desktop wiring SQP-028 (#116), live console and overlay SQP-029 (#117), 3D PBR coin overlay SQP-030 (#118) and the SQP-028b follow-up (#119);
-  - the Quantum Race engine in Rust, SQP-032 (#121): `proto: 1` contract, live simulation, `!unirse` / `!turbo` with receipts, exactly-once refunds and podium payouts, and the desktop host. `suit-games` now holds the Coin and Race engines;
-  - the Quantum Race 3D overlay presentation, SQP-031 (#120, with Claude's five review fixes via #124): Three.js PBR stage drawing the authoritative Rust simulation, 2D fallback retained. Gemini polishes the visuals when it returns;
-  - the QR-065 Windows wallet migration test-fixture speed-up (#114): legacy SQLite fixture setup batched in one transaction, production code unchanged;
   - the desktop consoles (Gemini: #105, #107, #108, #110), in rehearsal mode until each backend lands.
 
 **In review:**
 
-- Nothing from SQP-031 or QR-065: both merged into `develop` on 2026-12-21 (#120 and #114).
+- SQP-028: Coin desktop wiring (IPC, live host, `!cara` / `!cruz`, overlay).
+- [#114](https://github.com/0zzyt0/QUANTUM-RACE/pull/114): QR-065 test-fixture speed-up, independently reviewed against develop 4d44b0c. See the PR for integration checks.
 
 **Owner rules recorded 2026-12-16:**
 
