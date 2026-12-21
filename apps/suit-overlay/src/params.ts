@@ -1,3 +1,13 @@
+import {
+  normalizeRaceMusicTrack,
+  type RaceMusicTrackId,
+} from '@quantum-race/suit-renderers/race-3d-contract';
+import {
+  RACE_MAX_LAPS,
+  RACE_MIN_LAPS,
+  RACE_TRACK_IDS,
+  type RaceTrackId,
+} from '@quantum-race/suit-renderers/race-model';
 import { SUIT_OVERLAY_VIEWS, type SuitOverlayView } from './protocol';
 
 export type OverlayQuality = 'high' | 'medium' | 'low';
@@ -19,6 +29,12 @@ export interface SuitOverlayParams {
   style: AlertVisualStyle;
   /** Render mode for 3D-capable overlays (`coin` defaults to `'3d'`, `?mode=2d` selects lightweight 2D fallback). */
   mode: OverlayRenderMode;
+  /** Optional Race soundtrack selection (`?music=auto|off|<trackId>`). */
+  music?: RaceMusicTrackId;
+  /** Optional Race demo/preview circuit (`?track=<trackId>`). */
+  track?: RaceTrackId;
+  /** Optional Race closed-circuit lap count (`?laps=1..10`). */
+  laps?: number;
   /** Offline preview mode (`?demo=1`) for local visual verification without backend WS. */
   demo: boolean;
   /** Alert sound volume, 0–100 (`?volume=`, default 40); 0 mutes (SQP-036). */
@@ -51,6 +67,14 @@ export function readOverlayParams(loc: { pathname: string; search: string }): Su
   const motion = q.get('motion');
   const style = q.get('style');
 
+  const rawMusic = q.get('music');
+  const rawTrack = q.get('track')?.trim().toLowerCase() ?? '';
+  const rawLaps = q.get('laps');
+  const parsedLaps =
+    rawLaps !== null && rawLaps.trim() !== ''
+      ? Math.floor(clampNum(rawLaps, 3, RACE_MIN_LAPS, RACE_MAX_LAPS))
+      : undefined;
+
   return {
     view: isView(rawView) ? rawView : null,
     token: q.get('token') ?? '',
@@ -63,6 +87,11 @@ export function readOverlayParams(loc: { pathname: string; search: string }): Su
     motion: motion === 'reduced' || motion === 'full' ? motion : 'auto',
     style: style === 'quantum-surge' || style === 'minimal-hud' ? style : 'cyber-deck',
     mode: q.get('mode') === '2d' ? '2d' : '3d',
+    ...(rawMusic !== null ? { music: normalizeRaceMusicTrack(rawMusic) } : {}),
+    ...((RACE_TRACK_IDS as readonly string[]).includes(rawTrack)
+      ? { track: rawTrack as RaceTrackId }
+      : {}),
+    ...(parsedLaps !== undefined ? { laps: parsedLaps } : {}),
     demo: q.get('demo') === '1',
     volume: Math.round(clampNum(q.get('volume'), DEFAULT_ALERT_VOLUME, 0, 100)),
     sound: q.get('sound') === '1',

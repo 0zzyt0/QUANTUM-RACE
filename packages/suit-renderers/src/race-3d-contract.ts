@@ -1,5 +1,8 @@
 import { DEFAULT_SUIT_SHIP, suitShipFromName } from './ships';
 import {
+  RACE_TRACK_IDS,
+  clampRaceLaps,
+  isClosedRaceTrack,
   normalizeRaceTrackId,
   normalizeRaceTrackSize,
   type RacePhase,
@@ -38,6 +41,59 @@ export const RACE_CAMERA_MODES: readonly RaceCameraMode[] = [
   'free',
 ] as const;
 
+export type RaceMusicTrackId = 'auto' | 'off' | RaceTrackId;
+
+export const RACE_MUSIC_TRACK_IDS: readonly RaceMusicTrackId[] = [
+  'auto',
+  ...RACE_TRACK_IDS,
+  'off',
+] as const;
+
+export interface RaceMusicCatalogEntry {
+  id: RaceTrackId;
+  title: string;
+  bpm: number;
+}
+
+export const RACE_MUSIC_CATALOG: readonly RaceMusicCatalogEntry[] = [
+  { id: 'stanton', title: 'Stanton Hyperdrive', bpm: 158 },
+  { id: 'pyro', title: 'Pyro Volcanic Overdrive', bpm: 164 },
+  { id: 'nyx', title: 'Nyx Neon Velocity', bpm: 150 },
+  { id: 'terra', title: 'Terra Grand Prix', bpm: 160 },
+  { id: 'crusader', title: 'Crusader Starlight Rush', bpm: 154 },
+  { id: 'arccorp', title: 'ArcCorp Neon Pulse', bpm: 162 },
+  { id: 'microtech', title: 'MicroTech Aurora Sprint', bpm: 156 },
+  { id: 'hurston', title: 'Hurston Foundry Turbo', bpm: 168 },
+  { id: 'grimhex', title: 'Grim HEX Outlaw Run', bpm: 166 },
+  { id: 'orison', title: 'Orison Skyway Anthem', bpm: 154 },
+] as const;
+
+export function normalizeRaceMusicTrack(raw: unknown): RaceMusicTrackId {
+  if (typeof raw === 'string') {
+    const key = raw.trim().toLowerCase();
+    if ((RACE_MUSIC_TRACK_IDS as readonly string[]).includes(key)) {
+      return key as RaceMusicTrackId;
+    }
+  }
+  return 'auto';
+}
+
+/** Resolves the effective built-in anthem id (`null` when muted/off). */
+export function resolveEffectiveMusicTrack(
+  selected: RaceMusicTrackId,
+  trackSystem: RaceTrackId,
+): RaceTrackId | null {
+  if (selected === 'off') return null;
+  if (selected === 'auto') return trackSystem;
+  return selected;
+}
+
+/** Validates safe loopback local audio served by `suit-overlay` (`/media/<hash>.(mp3|ogg|wav)`). */
+export function isSafeLoopbackAudioUrl(url: string | null | undefined): url is string {
+  if (!url || typeof url !== 'string') return false;
+  return /^\/media\/[a-f0-9]{16,64}\.(mp3|ogg|wav)$/i.test(url);
+}
+
 export type RaceCrateKind = 'shield' | 'missile' | 'phase';
 
 /** Compact integer tuple per pilot in 10 Hz `race.frame`. */
@@ -63,6 +119,18 @@ export interface RaceTrackHeader {
   size: RaceTrackSize;
   lengthMm: number;
   geometryRev: string;
+  /** True for the 5 closed-loop lap circuits (`arccorp`, `microtech`, `hurston`, `grimhex`, `orison`). */
+  closed?: boolean;
+  /** Configured lap count (`1` for open routes, `1..10` for closed circuits). */
+  laps?: number;
+  /** Single-lap length in mm for closed circuits (`lengthMm = lapLengthMm * laps`). */
+  lapLengthMm?: number;
+}
+
+export interface SanitizedRaceTrackHeader extends RaceTrackHeader {
+  closed: boolean;
+  laps: number;
+  lapLengthMm: number;
 }
 
 export interface RaceGridEntry {
@@ -172,6 +240,10 @@ export interface RaceLiveSnapshot {
   chokes?: readonly RaceChokeState[];
   crates?: readonly RaceCrateState[];
   cameraMode?: RaceCameraMode;
+  /** Selected race soundtrack (`'auto'` follows track, `'off'` silences BGM, or any of the 10 built-in anthems). */
+  musicTrack?: RaceMusicTrackId;
+  /** Optional local loopback `/media/<hash>.(mp3|ogg|wav)` track served by SUIT (zero external URLs). */
+  customAudioUrl?: string | null;
   cosmeticSeed: number;
   prizeLabel?: string;
   prizeKind?: RacePrizeKind;
@@ -183,7 +255,7 @@ export interface SanitizedRaceLiveSnapshot {
   proto: typeof RACE_LIVE_PROTO;
   raceId: string;
   phase: RacePhase;
-  track: RaceTrackHeader;
+  track: SanitizedRaceTrackHeader;
   grid: readonly RaceGridEntry[];
   tick: number;
   simMs: number;
@@ -192,6 +264,8 @@ export interface SanitizedRaceLiveSnapshot {
   chokes: readonly RaceChokeState[];
   crates: readonly RaceCrateState[];
   cameraMode: RaceCameraMode;
+  musicTrack: RaceMusicTrackId;
+  customAudioUrl: string | null;
   cosmeticSeed: number;
   prizeLabel?: string;
   prizeKind?: RacePrizeKind;
@@ -203,8 +277,12 @@ export interface InterpolatedPilotState {
   pilotId: string;
   displayName: string;
   shipId: string;
-  /** Normalized centerline progress [0..1] derived strictly from interpolated `sMm / lengthMm`. */
+  /** Normalized total race progress [0..1] derived strictly from interpolated `sMm / lengthMm`. */
   progress: number;
+  /** Normalized position [0..1] around the 3D track geometry (wraps per lap on closed circuits). */
+  lapT: number;
+  /** Authoritative 1-based current lap (`1..laps`, always `1` on open routes). */
+  currentLap: number;
   /** Lateral offset in meters derived from `latMm / 1000`. */
   laneMeters: number;
   speedMS: number;
@@ -286,7 +364,13 @@ export function sanitizeRaceLiveSnapshot(raw: unknown): SanitizedRaceLiveSnapsho
     'cancelled',
   ];
   const phase: RacePhase = validPhases.includes(s.phase) ? s.phase : 'idle';
+  const system = normalizeRaceTrackId(s.track?.system);
+  // Always derive `closed` from the canonical circuit and enforce `lapLengthMm = round(lengthMm / laps)`
+  // so inconsistent wire hints can never cause a misleading lap counter (Muse #132 review).
+  const closed = isClosedRaceTrack(system);
+  const laps = clampRaceLaps(s.track?.laps, closed);
   const lengthMm = Math.max(100_000, Math.round(Number(s.track?.lengthMm) || 2_200_000));
+  const lapLengthMm = Math.max(50_000, Math.round(lengthMm / laps));
   const variant = ((Math.floor(Number(s.track?.variant) || 0) % 5) + 5) % 5;
 
   const podium: SanitizedRacePodiumEntry[] =
@@ -324,11 +408,14 @@ export function sanitizeRaceLiveSnapshot(raw: unknown): SanitizedRaceLiveSnapsho
     raceId: String(s.raceId ?? 'race-0').slice(0, 48),
     phase,
     track: {
-      system: normalizeRaceTrackId(s.track?.system),
+      system,
       variant,
       size: normalizeRaceTrackSize(s.track?.size),
       lengthMm,
       geometryRev: String(s.track?.geometryRev ?? '').slice(0, 64),
+      closed,
+      laps,
+      lapLengthMm,
     },
     grid: Array.isArray(s.grid)
       ? s.grid.slice(0, 32).map((g, idx) => ({
@@ -346,6 +433,8 @@ export function sanitizeRaceLiveSnapshot(raw: unknown): SanitizedRaceLiveSnapsho
     chokes: Array.isArray(s.chokes) ? s.chokes : [],
     crates: Array.isArray(s.crates) ? s.crates : [],
     cameraMode: normalizeRaceCameraMode(s.cameraMode),
+    musicTrack: normalizeRaceMusicTrack(s.musicTrack),
+    customAudioUrl: isSafeLoopbackAudioUrl(s.customAudioUrl) ? s.customAudioUrl : null,
     cosmeticSeed: (Number(s.cosmeticSeed) || 20261218) >>> 0,
     prizeLabel: typeof s.prizeLabel === 'string' ? s.prizeLabel.slice(0, 40) : undefined,
     prizeKind: s.prizeKind,
@@ -365,8 +454,14 @@ export function interpolateRaceFrames(
   nextFrame: RaceLiveFrame | null,
   renderSimMs: number,
   finishRankBySlot: ReadonlyMap<number, number>,
+  trackMeta?: { closed?: boolean; laps?: number; lapLengthMm?: number },
 ): InterpolatedPilotState[] {
   const safeLen = Math.max(1, lengthMm);
+  const closed = Boolean(trackMeta?.closed);
+  const laps = closed ? Math.max(1, Math.min(10, Math.floor(trackMeta?.laps ?? 1))) : 1;
+  const lapLen = closed
+    ? Math.max(1, Math.round(trackMeta?.lapLengthMm ?? safeLen / laps))
+    : safeLen;
   const frameA = prevFrame ?? nextFrame;
   const frameB = nextFrame ?? prevFrame;
   if (!frameA || !frameB) {
@@ -376,6 +471,8 @@ export function interpolateRaceFrames(
       displayName: g.displayName,
       shipId: g.shipId,
       progress: 0.015,
+      lapT: 0.015,
+      currentLap: 1,
       laneMeters: 0,
       speedMS: 0,
       flags: g.shielded ? RACE_PILOT_FLAG.SHIELD : 0,
@@ -407,13 +504,29 @@ export function interpolateRaceFrames(
     const speedMmS = a && b ? a[3] + (b[3] - a[3]) * alpha : 0;
     const flags = b ? b[4] : a ? a[4] : 0;
     const finishRank = finishRankBySlot.get(g.slot) ?? null;
+    const progress = Math.max(0, Math.min(1, sMm / safeLen));
+
+    let lapT = progress;
+    let currentLap = 1;
+    if (closed) {
+      const clampedS = Math.max(0, sMm);
+      if (clampedS >= safeLen) {
+        currentLap = laps;
+        lapT = 0.012;
+      } else {
+        currentLap = Math.min(laps, Math.floor(clampedS / lapLen) + 1);
+        lapT = (clampedS % lapLen) / lapLen;
+      }
+    }
 
     return {
       slot: g.slot,
       pilotId: g.pilotId,
       displayName: g.displayName,
       shipId: g.shipId,
-      progress: Math.max(0, Math.min(1, sMm / safeLen)),
+      progress,
+      lapT,
+      currentLap,
       laneMeters: latMm / 1000,
       speedMS: speedMmS / 1000,
       flags,

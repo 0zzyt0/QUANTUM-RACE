@@ -7,8 +7,9 @@ import {
   type RaceLiveEvent,
   type RaceLiveFrame,
   type RaceLiveSnapshot,
+  type RaceMusicTrackId,
 } from './race-3d-contract';
-import type { RacePodiumEntry, RaceTrackId } from './race-model';
+import { clampRaceLaps, type RacePodiumEntry, type RaceTrackId } from './race-model';
 import { buildCanonicalTrackJson } from './race-tracks-data';
 
 export interface Race3DDemoPlayback {
@@ -39,6 +40,9 @@ const DEMO_GRID: readonly RaceGridEntry[] = [
 ] as const;
 
 interface RecordedTrackFixture {
+  closed: boolean;
+  laps: number;
+  lapLengthMm: number;
   trackLengthMm: number;
   geometryRev: string;
   frames: readonly RaceLiveFrame[];
@@ -53,13 +57,19 @@ const fixtureCache = new Map<string, RecordedTrackFixture>();
  * events for `?demo=1` preview (strictly recorded playback data — the Three.js renderer
  * never runs race physics, per ADR-0024 §5).
  */
-function getOrCreateRecordedFixture(system: RaceTrackId, variant: number): RecordedTrackFixture {
-  const key = `${system}-${variant}`;
+function getOrCreateRecordedFixture(
+  system: RaceTrackId,
+  variant: number,
+  requestedLaps?: number,
+): RecordedTrackFixture {
+  const track = buildCanonicalTrackJson(system, variant);
+  const laps = clampRaceLaps(requestedLaps, track.closed);
+  const key = `${system}-${variant}-L${laps}`;
   const cached = fixtureCache.get(key);
   if (cached) return cached;
 
-  const track = buildCanonicalTrackJson(system, variant);
-  const len = track.lengthMm;
+  const lapLen = track.lengthMm;
+  const len = track.closed ? lapLen * laps : lapLen;
   const totalTicks = Math.floor((RACE_ACTIVE_END_MS - COUNTDOWN_MS) / TICK_MS);
   const frames: RaceLiveFrame[] = [];
   const events: RaceLiveEvent[] = [];
@@ -68,7 +78,7 @@ function getOrCreateRecordedFixture(system: RaceTrackId, variant: number): Recor
   const pilotS = DEMO_GRID.map((_, i) => {
     const row = Math.floor(i / 4);
     const col = i % 4;
-    return Math.round((0.021 - row * 0.005 - (col % 2) * 0.0014) * len);
+    return Math.round((0.021 - row * 0.005 - (col % 2) * 0.0014) * lapLen);
   });
   const pilotLat = DEMO_GRID.map((_, i) => {
     const col = i % 4;
@@ -77,22 +87,26 @@ function getOrCreateRecordedFixture(system: RaceTrackId, variant: number): Recor
   const pilotShield = DEMO_GRID.map((g) => g.shielded);
   const finishRanks = new Map<number, number>();
   let nextRank = 1;
-  let blackHoleS = Math.round(0.36 * len);
+  let blackHoleS = Math.round(0.36 * lapLen);
 
   const narrowHalfWidthAt = (t: number): number => {
     if ((t > 0.395 && t < 0.475) || (t > 0.765 && t < 0.845)) return 1900;
-    if (t < 0.065) return 15_000;
+    if (t < 0.065 || t > 0.94) return 15_000;
     return 7_800;
   };
+
+  // Pace closed multi-lap demo so all `laps` laps complete cleanly within the 40 s active window
+  const targetDurationSec = (RACE_ACTIVE_END_MS - COUNTDOWN_MS) / 1000;
+  const paceSpeedMmS = track.closed ? (len * 1.05) / targetDurationSec : 54_500;
 
   for (let tick = 0; tick <= totalTicks; tick++) {
     const simMs = tick * TICK_MS;
     const sec = simMs / 1000;
 
-    // 3-second Black Hole teleport schedule
+    // 3-second Black Hole teleport schedule (coordinates along lap centerline)
     if (tick > 0 && tick % 30 === 0) {
       const stops = [0.36, 0.52, 0.64, 0.74, 0.88, 0.17];
-      blackHoleS = Math.round((stops[(tick / 30) % stops.length] ?? 0.48) * len);
+      blackHoleS = Math.round((stops[(tick / 30) % stops.length] ?? 0.48) * lapLen);
       events.push({
         kind: 'blackHole',
         tick,
@@ -165,15 +179,19 @@ function getOrCreateRecordedFixture(system: RaceTrackId, variant: number): Recor
     const tuples: RaceFrameTuple[] = [];
     for (let i = 0; i < DEMO_GRID.length; i++) {
       const curS = pilotS[i] ?? 0;
-      const t = curS / len;
+      const lapS = track.closed ? curS % lapLen : curS;
+      const t = lapS / lapLen;
       const inWorm = (i === 3 || i === 5) && tick >= 115 && tick < 135;
       const inRespawn = i === 1 && tick >= 252 && tick < 262;
       const inTurbo =
         (i === 0 && tick >= 45 && tick < 60) || (i === 2 && tick >= 210 && tick < 225);
       const inNebula = track.nebulaeT.some((nt) => Math.abs(t - nt) < 0.015);
-      const inBh = Math.abs(curS - blackHoleS) < 26_000;
+      const inBh = Math.abs(lapS - blackHoleS) < 26_000;
 
-      const baseSpeedMmS = 54_500 + ((i * 7) % 5) * 1_150 + Math.sin(sec * 0.7 + i * 1.1) * 3_800;
+      const baseSpeedMmS =
+        paceSpeedMmS +
+        ((i * 7) % 5) * (paceSpeedMmS * 0.021) +
+        Math.sin(sec * 0.7 + i * 1.1) * (paceSpeedMmS * 0.07);
       const slowMul =
         (inRespawn ? 0 : 1) *
         (inWorm ? 0.38 : 1) *
@@ -185,7 +203,8 @@ function getOrCreateRecordedFixture(system: RaceTrackId, variant: number): Recor
       if (tick > 0 && !finishRanks.has(i)) {
         const nextS = Math.min(len, curS + Math.round((speedMmS * TICK_MS) / 1000));
         pilotS[i] = nextS;
-        const maxLat = narrowHalfWidthAt(nextS / len);
+        const nextLapT = track.closed ? (nextS % lapLen) / lapLen : nextS / lapLen;
+        const maxLat = narrowHalfWidthAt(nextLapT);
         const targetLat = Math.sin(sec * 0.65 + i * 1.45) * Math.min(6_500, maxLat * 0.85);
         pilotLat[i] = Math.round(
           Math.max(
@@ -193,7 +212,8 @@ function getOrCreateRecordedFixture(system: RaceTrackId, variant: number): Recor
             Math.min(maxLat, (pilotLat[i] ?? 0) + (targetLat - (pilotLat[i] ?? 0)) * 0.28),
           ),
         );
-        if (nextS >= Math.round(len * 0.982)) {
+        const finishThreshold = track.closed ? len : Math.round(len * 0.982);
+        if (nextS >= finishThreshold) {
           const rank = nextRank++;
           finishRanks.set(i, rank);
           events.push({ kind: 'finish', tick, slot: i, rank, simMs, cue: `fin:${i}` });
@@ -240,6 +260,9 @@ function getOrCreateRecordedFixture(system: RaceTrackId, variant: number): Recor
   });
 
   const recorded: RecordedTrackFixture = {
+    closed: track.closed,
+    laps,
+    lapLengthMm: lapLen,
     trackLengthMm: len,
     geometryRev: track.geometryRev,
     frames,
@@ -258,8 +281,10 @@ export function sampleRace3DDemoPlayback(
   system: RaceTrackId = 'stanton',
   variant = 0,
   cameraMode: RaceCameraMode = 'auto_tv',
+  laps?: number,
+  musicTrack: RaceMusicTrackId = 'auto',
 ): Race3DDemoPlayback {
-  const fixture = getOrCreateRecordedFixture(system, variant);
+  const fixture = getOrCreateRecordedFixture(system, variant, laps);
   const loopMs =
     ((elapsedMs % RACE_3D_DEMO_CYCLE_MS) + RACE_3D_DEMO_CYCLE_MS) % RACE_3D_DEMO_CYCLE_MS;
 
@@ -268,7 +293,7 @@ export function sampleRace3DDemoPlayback(
     return {
       snapshot: {
         proto: RACE_LIVE_PROTO,
-        raceId: `demo-${system}-v${variant}`,
+        raceId: `demo-${system}-v${variant}-L${fixture.laps}`,
         phase: 'countdown',
         track: {
           system,
@@ -276,6 +301,9 @@ export function sampleRace3DDemoPlayback(
           size: 'large',
           lengthMm: fixture.trackLengthMm,
           geometryRev: fixture.geometryRev,
+          closed: fixture.closed,
+          laps: fixture.laps,
+          lapLengthMm: fixture.lapLengthMm,
         },
         grid: DEMO_GRID,
         tick: 0,
@@ -283,6 +311,7 @@ export function sampleRace3DDemoPlayback(
         countdownEndsAt: Date.now() + (COUNTDOWN_MS - loopMs),
         lastFrame: first,
         cameraMode,
+        musicTrack,
         cosmeticSeed: 20261218,
         prizeLabel: '1,000 QC (55/30/15)',
         prizeKind: 'qc',
@@ -304,7 +333,7 @@ export function sampleRace3DDemoPlayback(
   return {
     snapshot: {
       proto: RACE_LIVE_PROTO,
-      raceId: `demo-${system}-v${variant}`,
+      raceId: `demo-${system}-v${variant}-L${fixture.laps}`,
       phase: finished ? 'finished' : 'running',
       track: {
         system,
@@ -312,6 +341,9 @@ export function sampleRace3DDemoPlayback(
         size: 'large',
         lengthMm: fixture.trackLengthMm,
         geometryRev: fixture.geometryRev,
+        closed: fixture.closed,
+        laps: fixture.laps,
+        lapLengthMm: fixture.lapLengthMm,
       },
       grid: DEMO_GRID,
       tick: curTick,
@@ -319,6 +351,7 @@ export function sampleRace3DDemoPlayback(
       countdownEndsAt: null,
       lastFrame: nextFrame,
       cameraMode,
+      musicTrack,
       cosmeticSeed: 20261218,
       prizeLabel: '1,000 QC (55/30/15)',
       prizeKind: 'qc',

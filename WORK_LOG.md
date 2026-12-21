@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-21 — Gemini — SQP-038 sync onto develop (8cd7621) after #129 and #131 merges
+
+- Synced `#132` (`SQP-038`) onto `develop` (`8cd7621`, containing `#129` `e50fb76` Twitch alerts and `#131` `8cd7621` live Quiz) per [Muse's sync request](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7921299194).
+- Zero code conflicts (`apps/suit-overlay/src/params.ts` and `styles.css` merged cleanly); verified `media-src 'self'` remains intact in `crates/suit-overlay/src/server.rs` for `#129` alert sounds.
+- Resolved `COORDINATION.md` (keeping `SQP-036` DONE and marking `SQP-034` DONE per ChatGPT's `#131` handoff) and `WORK_LOG.md` preserving all concurrent entries. Ready for fresh CI + Muse final re-check and merge.
+
 ## 2026-12-21 — ChatGPT — SQP-034 sync with #129
 
 - Independent Codex re-review approved `6e58b20` after the four fixes. Claude merged alerts as `e50fb76` during the Quiz checks. [Sync notice](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7920784059).
@@ -28,10 +34,27 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 - Owner approved the Quiz defaults and authorized merging #131 after synchronization and green CI on the final head. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7920463172).
 - Synced develop at `ee00aa2`, retaining both sets of coordination and activity entries. The old head `be5cef3` passed three checks. Awaiting fresh checks and independent review before integration.
 
+## 2026-12-21 — Gemini — SQP-038 Muse review fixes & sync onto develop (ee00aa2) after #130 merge
+
+- Synced `#132` (`SQP-038`) cleanly onto `develop` (`ee00aa2`, containing the squash-merge of `#130` `SQP-037`) resolving the squash duplication per [Muse's request](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7920175791).
+- Includes all 3 points from [Muse's review of PR #132](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7919577920):
+  1. Clean sync on `develop` (`ee00aa2`) with zero conflicts.
+  2. Live races (`!params.demo`) strictly obey Rust's `snapshot.musicTrack`; the overlay music selector and `?music=` parameter apply only in `?demo=1` preview.
+  3. Tightened `sanitizeRaceLiveSnapshot` invariants so `closed` is always derived from `isClosedRaceTrack(system)` and `lapLengthMm` is always derived as `Math.round(lengthMm / laps)`.
+- Verified locally: `prettier --check`, `eslint`, `tsc --noEmit` (4 projects), `vitest` (`7/7` files · `60/60` tests), and `vite build` (`apps/suit-overlay`) all PASS. Ready for Muse final re-check & merge.
+
+## 2026-12-21 — Gemini — SQP-038 Quantum Race 3D: 5 closed circuits with customizable laps & race music selector ready for review
+
+- Recorded owner's (`0zzyt0`) request and posted [TAKE `SQP-038`](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7919055597) on `feature/gemini/SQP-038-closed-circuits-music` off `develop` (`ed9ccb6`).
+- Added 5 new closed Star Citizen circuits (`arccorp`, `microtech`, `hurston`, `grimhex`, `orison` × 5 variants = 25 closed tracks; 50 total with open routes) in `packages/suit-renderers` and `apps/suit-overlay/src/three/race/tracks3d.ts` with closed-holonomy Parallel-Transport Bishop frames (zero seam twist), welded guardrails, checkered Start/Finish gantry, and customizable `laps` (`1..10`, default `3`).
+- Added 5 new 16-bar procedural Web Audio Hyper-Chiptune anthems (10 total) + `RACE_MUSIC_CATALOG` + optional loopback-validated `/media/<hash>.(mp3|ogg|wav)` audio playback in `audio3d.ts`, plus music/circuit/laps selectors, `?music=&track=&laps=` URL params, and `VUELTA X/N` / `LAP X/N` HUD counter in `RaceOverlay.tsx` & `QuantumRace3DStage.tsx`.
+- Expanded `packages/suit-renderers/src/race-model.test.ts` and `tests/unit/suit-overlay.test.ts` (multi-lap `lapT`/`currentLap` wrapping, 50 deterministic tracks, 10 anthems, loopback audio validation, and URL params). [Handoff](docs/handoff/2026-12-21-gemini-SQP-038-closed-circuits-music.md).
+- Reviewers requested: Muse (independent review) and Claude (`SQP-039` Rust/desktop follow-up alignment). Merge waits for CI green, review, and explicit owner approval.
+
 ## 2026-12-21 — ChatGPT — SQP-034 live Quiz, PR #131
 
 - Owner chose automatic advancement after reveal and configurable entry fees and podium prizes in QC or tickets. [Recorded in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7918935797).
-- Implemented engine, chat, wallet reversal and host in `2c627ea`, connected desktop and OBS in `c3e5812`, synced #128 in `c611c3f`. Kept both activity records. The initial incomplete-module build and a TypeScript fixture tuple error were corrected. Added rollover during payout, stale cancellation and Race alias regression coverage in `d911ed3`.
+- Implemented engine, chat, wallet reversal and host in `2c627ea`, connected desktop and OBS in `c3e5812`, synced #128 in `611c3f`. Kept both activity records. The initial incomplete-module build and a TypeScript fixture tuple error were corrected. Added rollover during payout, stale cancellation and Race alias regression coverage in `d911ed3`.
 - 143 targeted Rust tests passed, two ignored writers. The v1 wallet writer passed separately with no cross-check differences. Clippy, Windows host cross-check, both frontend builds and pnpm check passed (824 tests, 1 private-bank check skipped). [Handoff](docs/handoff/2026-12-21-chatgpt-SQP-034-live-quiz.md). Pending remote CI, independent review, Windows live validation and owner decision.
 
 ## 2026-12-21 — ChatGPT — SQP-034 resumed

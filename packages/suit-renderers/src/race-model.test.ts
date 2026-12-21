@@ -205,15 +205,19 @@ describe('SQP-015 Quantum Race view-model, camera & 2.5D projection', () => {
     expect(end.podium.map((p) => p.prizeQc)).toEqual([1375, 750, 375]);
   });
 
-  it('resolves all 5 Quantum Race visual track themes, 4 sizes, and QC/Tickets/La Caja podiums', () => {
-    expect(RACE_TRACK_IDS).toHaveLength(5);
+  it('resolves all 10 Quantum Race visual track themes (5 open + 5 closed), 4 sizes, and QC/Tickets/La Caja podiums', () => {
+    expect(RACE_TRACK_IDS).toHaveLength(10);
     expect(RACE_TRACK_SIZES).toEqual(['small', 'medium', 'large', 'xl']);
     const sectorCodes = new Set(RACE_TRACK_IDS.map((id) => RACE_TRACK_THEMES[id].sectorCode));
-    expect(sectorCodes.size).toBe(5);
+    expect(sectorCodes.size).toBe(10);
 
     expect(normalizeRaceTrackId('PYRO')).toBe('pyro');
+    expect(normalizeRaceTrackId('ARCCORP')).toBe('arccorp');
     expect(normalizeRaceTrackId('unknown-sector')).toBe('stanton');
     expect(resolveRaceTrackTheme('crusader').sectorCode).toBe('CRU-05');
+    expect(resolveRaceTrackTheme('crusader').closed).toBe(false);
+    expect(resolveRaceTrackTheme('arccorp').sectorCode).toBe('ARC-06');
+    expect(resolveRaceTrackTheme('arccorp').closed).toBe(true);
 
     expect(normalizeRaceTrackSize('s')).toBe('small');
     expect(normalizeRaceTrackSize('L')).toBe('large');

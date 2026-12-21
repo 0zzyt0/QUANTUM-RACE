@@ -1,16 +1,23 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   RACE_CAMERA_MODES,
-  RACE_TRACK_IDS,
+  RACE_CLOSED_TRACK_IDS,
+  RACE_DEFAULT_CLOSED_LAPS,
+  RACE_MAX_LAPS,
+  RACE_MIN_LAPS,
+  RACE_OPEN_TRACK_IDS,
+  RACE_TRACK_THEMES,
   SuitShipPixelArt,
   createRaceDemoSnapshot,
   describeRaceEvent,
   getRaceDegradationProfile,
   getSuitShip,
   interpolateRaceFrames,
+  isClosedRaceTrack,
   isRaceLiveSnapshotCandidate,
   isSupportedRaceProto,
   normalizeRaceCameraMode,
+  normalizeRaceMusicTrack,
   pushRaceEventFeedItem,
   takeNewRaceEvents,
   rankRacePilots,
@@ -26,6 +33,7 @@ import {
   type RaceLiveEvent,
   type RaceLiveFrame,
   type RaceLiveSnapshot,
+  type RaceMusicTrackId,
   type RaceOverlayPayload,
   type RacePhase,
   type RaceTrackId,
@@ -169,9 +177,11 @@ function adaptLiveSnapshotToLegacy2D(
  */
 export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlayProps) {
   const [demoElapsedMs, setDemoElapsedMs] = useState(0);
-  const [demoSystem, setDemoSystem] = useState<RaceTrackId>('stanton');
+  const [demoSystem, setDemoSystem] = useState<RaceTrackId>(params.track ?? 'stanton');
   const [demoVariant, setDemoVariant] = useState(0);
+  const [demoLaps, setDemoLaps] = useState<number>(params.laps ?? RACE_DEFAULT_CLOSED_LAPS);
   const [cameraMode, setCameraMode] = useState<RaceCameraMode>('auto_tv');
+  const [demoMusicTrack, setDemoMusicTrack] = useState<RaceMusicTrackId>(params.music ?? 'auto');
   const [degradationLevel, setDegradationLevel] = useState<number>(0);
   const [audioMuted, setAudioMuted] = useState(false);
   const [musicMuted, setMusicMuted] = useState(false);
@@ -209,14 +219,31 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
       setDemoElapsedMs(Date.now() - startedAt);
     }, 100);
     return () => window.clearInterval(id);
-  }, [params.demo, testSnapshot, demoSystem, demoVariant]);
+  }, [params.demo, testSnapshot, demoSystem, demoVariant, demoLaps]);
 
   const demo3D = useMemo(
     () =>
       params.demo && want3D && testSnapshot === undefined
-        ? sampleRace3DDemoPlayback(demoElapsedMs, demoSystem, demoVariant, cameraMode)
+        ? sampleRace3DDemoPlayback(
+            demoElapsedMs,
+            demoSystem,
+            demoVariant,
+            cameraMode,
+            demoLaps,
+            demoMusicTrack,
+          )
         : null,
-    [params.demo, want3D, testSnapshot, demoElapsedMs, demoSystem, demoVariant, cameraMode],
+    [
+      params.demo,
+      want3D,
+      testSnapshot,
+      demoElapsedMs,
+      demoSystem,
+      demoVariant,
+      cameraMode,
+      demoLaps,
+      demoMusicTrack,
+    ],
   );
 
   const demoLegacy2D = useMemo(
@@ -408,6 +435,7 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
         activeNextFrame,
         latestSimMs,
         activeFinishRanks,
+        liveSnapshot.track,
       ),
     );
   }, [liveSnapshot, activePrevFrame, activeNextFrame, activeFinishRanks]);
@@ -449,6 +477,9 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
   if (liveSnapshot) {
     const use2DFallback = !want3D || degradation.fallback2d;
     const trackTheme = resolveRaceTrackTheme(liveSnapshot.track.system);
+    const isClosed = liveSnapshot.track.closed;
+    const totalLaps = liveSnapshot.track.laps;
+    const leaderLap = hudPilots[0]?.currentLap ?? 1;
     const leaderProgressPct = Math.round((hudPilots[0]?.progress ?? 0) * 100);
     const visibleBoard = hudPilots.slice(0, Math.min(8, degradation.labelLimit));
     const cdRemainingSec =
@@ -494,6 +525,7 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
               eventsTotal={activeEventsTotal}
               finishRankBySlot={activeFinishRanks}
               cameraMode={cameraMode}
+              musicTrack={params.demo ? demoMusicTrack : liveSnapshot.musicTrack}
               transparent={params.transparent}
               targetFps={params.fps}
               reducedMotion={reducedMotion}
@@ -527,6 +559,13 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
                 {trackTheme.sectorCode} · {trackTheme.name[lang]} · V
                 {liveSnapshot.track.variant + 1}
               </span>
+              {isClosed && (
+                <span className="ov-meta-chip ov-num ov-race3d-lap-chip">
+                  {lang === 'en'
+                    ? `LAP ${leaderLap}/${totalLaps}`
+                    : `VUELTA ${leaderLap}/${totalLaps}`}
+                </span>
+              )}
               {params.demo && <span className="ov-chip-demo">DEMO</span>}
               {degradation.level > 0 && (
                 <span className="ov-meta-chip ov-num">LOD-{degradation.level}</span>
@@ -568,6 +607,11 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
                         />
                         <span className="ov-race-name">{pilot.displayName}</span>
                         <span className="ov-race3d-badges" aria-hidden>
+                          {isClosed && (
+                            <span className="ov-race3d-badge is-lap">
+                              {lang === 'en' ? `L${pilot.currentLap}` : `V${pilot.currentLap}`}
+                            </span>
+                          )}
                           {pilot.shielded && <span className="ov-race3d-badge is-shield">SHD</span>}
                           {pilot.wormLatched && (
                             <span className="ov-race3d-badge is-worm">WORM</span>
@@ -697,19 +741,34 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
                 </div>
 
                 {params.demo && (
-                  <div className="ov-race3d-cam-group" role="group" aria-label="Demo track">
-                    <button
-                      type="button"
-                      className="ov-race3d-btn"
-                      onClick={() => {
-                        const idx =
-                          (RACE_TRACK_IDS.indexOf(demoSystem) + 1) % RACE_TRACK_IDS.length;
-                        setDemoSystem(RACE_TRACK_IDS[idx] ?? 'stanton');
+                  <div className="ov-race3d-cam-group" role="group" aria-label="Demo circuit">
+                    <select
+                      className="ov-race3d-select"
+                      aria-label={lang === 'en' ? 'Circuit' : 'Circuito'}
+                      value={demoSystem}
+                      onChange={(e) => {
+                        setDemoSystem(e.target.value as RaceTrackId);
                         setDemoElapsedMs(0);
+                        setAudioUnlockNonce((n) => n + 1);
                       }}
                     >
-                      {demoSystem.toUpperCase()}
-                    </button>
+                      <optgroup label={lang === 'en' ? 'Open Routes' : 'Abiertos (Inicio → Meta)'}>
+                        {RACE_OPEN_TRACK_IDS.map((id) => (
+                          <option key={id} value={id}>
+                            {RACE_TRACK_THEMES[id].sectorCode} · {RACE_TRACK_THEMES[id].name[lang]}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup
+                        label={lang === 'en' ? 'Closed Circuits (Laps)' : 'Cerrados (Vueltas)'}
+                      >
+                        {RACE_CLOSED_TRACK_IDS.map((id) => (
+                          <option key={id} value={id}>
+                            {RACE_TRACK_THEMES[id].sectorCode} · {RACE_TRACK_THEMES[id].name[lang]}
+                          </option>
+                        ))}
+                      </optgroup>
+                    </select>
                     <button
                       type="button"
                       className="ov-race3d-btn"
@@ -720,6 +779,67 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
                     >
                       V{demoVariant + 1}
                     </button>
+                    {isClosedRaceTrack(demoSystem) && (
+                      <>
+                        <button
+                          type="button"
+                          className="ov-race3d-btn"
+                          aria-label={lang === 'en' ? 'Fewer laps' : 'Menos vueltas'}
+                          onClick={() => {
+                            setDemoLaps((l) => Math.max(RACE_MIN_LAPS, l - 1));
+                            setDemoElapsedMs(0);
+                          }}
+                        >
+                          -
+                        </button>
+                        <span className="ov-race3d-btn is-active" aria-live="polite">
+                          {demoLaps}
+                          {lang === 'en' ? 'L' : 'V'}
+                        </span>
+                        <button
+                          type="button"
+                          className="ov-race3d-btn"
+                          aria-label={lang === 'en' ? 'More laps' : 'Más vueltas'}
+                          onClick={() => {
+                            setDemoLaps((l) => Math.min(RACE_MAX_LAPS, l + 1));
+                            setDemoElapsedMs(0);
+                          }}
+                        >
+                          +
+                        </button>
+                      </>
+                    )}
+
+                    <select
+                      className="ov-race3d-select"
+                      aria-label={lang === 'en' ? 'Demo race music' : 'Música demo de carrera'}
+                      value={demoMusicTrack}
+                      onChange={(e) => {
+                        setDemoMusicTrack(normalizeRaceMusicTrack(e.target.value));
+                        setAudioUnlockNonce((n) => n + 1);
+                      }}
+                    >
+                      <option value="auto">
+                        {lang === 'en' ? '♪ Music: Auto (Track)' : '♪ Música: Auto (Circuito)'}
+                      </option>
+                      <optgroup label={lang === 'en' ? 'Open Anthems' : 'Himnos Abiertos'}>
+                        {RACE_OPEN_TRACK_IDS.map((id) => (
+                          <option key={id} value={id}>
+                            ♪ {RACE_TRACK_THEMES[id].name[lang]}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label={lang === 'en' ? 'Closed Anthems' : 'Himnos Cerrados'}>
+                        {RACE_CLOSED_TRACK_IDS.map((id) => (
+                          <option key={id} value={id}>
+                            ♪ {RACE_TRACK_THEMES[id].name[lang]}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <option value="off">
+                        {lang === 'en' ? '♪ Music: Off' : '♪ Música: Silencio'}
+                      </option>
+                    </select>
                   </div>
                 )}
 

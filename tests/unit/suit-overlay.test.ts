@@ -10,11 +10,16 @@ import {
 import {
   RACE_DEGRADATION_LADDER,
   RACE_LIVE_PROTO,
+  RACE_MUSIC_CATALOG,
+  RACE_MUSIC_TRACK_IDS,
   RACE_PILOT_FLAG,
   getRaceDegradationProfile,
   interpolateRaceFrames,
   isRaceLiveSnapshotCandidate,
+  isSafeLoopbackAudioUrl,
   isSupportedRaceProto,
+  normalizeRaceMusicTrack,
+  resolveEffectiveMusicTrack,
   sanitizeRaceLiveSnapshot,
   sortInterpolatedStandings,
   type RaceLiveEvent,
@@ -24,7 +29,14 @@ import {
 import { describeRaceEvent } from '../../packages/suit-renderers/src/race-event-feed';
 import { sampleRace3DDemoPlayback } from '../../packages/suit-renderers/src/race-3d-demo-fixture';
 import { buildCanonicalTrackJson } from '../../packages/suit-renderers/src/race-tracks-data';
-import { RACE_TRACK_IDS, sanitizeRacePayload } from '../../packages/suit-renderers/src/race-model';
+import {
+  RACE_CLOSED_TRACK_IDS,
+  RACE_OPEN_TRACK_IDS,
+  RACE_TRACK_IDS,
+  clampRaceLaps,
+  isClosedRaceTrack,
+  sanitizeRacePayload,
+} from '../../packages/suit-renderers/src/race-model';
 import { FpsWatchdog } from '../../apps/suit-overlay/src/fps-watchdog';
 import { readOverlayParams } from '../../apps/suit-overlay/src/params';
 import {
@@ -746,7 +758,7 @@ describe('SQP-031 Quantum Race 3D PBR OBS overlay (ADR-0024 / proto: 1)', () => 
     expect(getRaceDegradationProfile(99).level).toBe(5);
   });
 
-  it('builds all 5x5=25 deterministic canonical open-route track JSONs with v9 geometry features', () => {
+  it('builds all 10x5=50 deterministic canonical track JSONs (25 open + 25 closed) with geometry features', () => {
     const revs = new Set<string>();
     for (const system of RACE_TRACK_IDS) {
       for (let variant = 0; variant < 5; variant++) {
@@ -754,6 +766,7 @@ describe('SQP-031 Quantum Race 3D PBR OBS overlay (ADR-0024 / proto: 1)', () => 
         const b = buildCanonicalTrackJson(system, variant);
         expect(a.geometryRev).toBe(b.geometryRev);
         expect(a.geometryRev.length).toBeGreaterThan(8);
+        expect(a.closed).toBe(isClosedRaceTrack(system));
         revs.add(a.geometryRev);
         expect(a.startHalfWidthMm).toBe(18_500);
         expect(a.narrowZones).toHaveLength(2);
@@ -764,7 +777,9 @@ describe('SQP-031 Quantum Race 3D PBR OBS overlay (ADR-0024 / proto: 1)', () => 
         expect(a.crates).toHaveLength(12);
       }
     }
-    expect(revs.size).toBe(25);
+    expect(RACE_OPEN_TRACK_IDS).toHaveLength(5);
+    expect(RACE_CLOSED_TRACK_IDS).toHaveLength(5);
+    expect(revs.size).toBe(50);
   });
 
   it('replays recorded 10 Hz demo fixture across countdown, running (with worm/shield/finish), and podium', () => {
@@ -886,5 +901,162 @@ describe('SQP-031 Quantum Race 3D PBR OBS overlay (ADR-0024 / proto: 1)', () => 
     for (const ev of fixture.events) {
       expect(() => describeRaceEvent(ev, top!.grid, 'es')).not.toThrow();
     }
+  });
+});
+
+describe('SQP-038 Quantum Race 5 closed circuits, customizable laps, and music selection', () => {
+  it('wraps lapT and tracks currentLap cleanly across multi-lap closed circuits', () => {
+    expect(clampRaceLaps(5, false)).toBe(1);
+    expect(clampRaceLaps(undefined, true)).toBe(3);
+    expect(clampRaceLaps(0, true)).toBe(3);
+    expect(clampRaceLaps(10, true)).toBe(10);
+    expect(clampRaceLaps(99, true)).toBe(10);
+
+    const grid = [
+      { pilotId: 'p0', displayName: 'Alpha', shipId: 'falcon', slot: 0, shielded: true },
+    ] as const;
+    const lapLengthMm = 1_000_000;
+    const totalLengthMm = lapLengthMm * 3;
+    const prev: RaceLiveFrame = {
+      tick: 10,
+      simMs: 1000,
+      p: [[0, 950_000, 0, 100_000, 0]],
+    };
+    const next: RaceLiveFrame = {
+      tick: 11,
+      simMs: 1100,
+      p: [[0, 1_050_000, 0, 100_000, 0]],
+    };
+
+    // At alpha=0.25 -> sMm = 975_000 -> still Lap 1, lapT = 0.975
+    const lap1 = interpolateRaceFrames(grid, totalLengthMm, prev, next, 1025, new Map(), {
+      closed: true,
+      laps: 3,
+      lapLengthMm,
+    });
+    expect(lap1[0]?.currentLap).toBe(1);
+    expect(lap1[0]?.lapT).toBeCloseTo(0.975, 5);
+    expect(lap1[0]?.progress).toBeCloseTo(975_000 / 3_000_000, 5);
+
+    // At alpha=0.75 -> sMm = 1_025_000 -> crossed into Lap 2, lapT = 0.025
+    const lap2 = interpolateRaceFrames(grid, totalLengthMm, prev, next, 1075, new Map(), {
+      closed: true,
+      laps: 3,
+      lapLengthMm,
+    });
+    expect(lap2[0]?.currentLap).toBe(2);
+    expect(lap2[0]?.lapT).toBeCloseTo(0.025, 5);
+    expect(lap2[0]?.progress).toBeCloseTo(1_025_000 / 3_000_000, 5);
+
+    // Recorded multi-lap closed demo fixture scales total length to lapLengthMm * laps
+    const demoClosed = sampleRace3DDemoPlayback(20_000, 'arccorp', 2, 'auto_tv', 5, 'hurston');
+    expect(demoClosed.snapshot.track.closed).toBe(true);
+    expect(demoClosed.snapshot.track.laps).toBe(5);
+    expect(demoClosed.snapshot.track.lengthMm).toBe(
+      (demoClosed.snapshot.track.lapLengthMm ?? 0) * 5,
+    );
+    expect(demoClosed.snapshot.musicTrack).toBe('hurston');
+  });
+
+  it('supports selectable built-in anthems (10 tracks), loopback audio validation, and URL params', () => {
+    expect(RACE_MUSIC_TRACK_IDS).toHaveLength(12); // auto + 10 anthems + off
+    expect(RACE_MUSIC_CATALOG).toHaveLength(10);
+    expect(new Set(RACE_MUSIC_CATALOG.map((m) => m.title)).size).toBe(10);
+
+    const audioSrc = readFileSync(
+      resolve(ROOT, 'apps/suit-overlay/src/three/race/audio3d.ts'),
+      'utf8',
+    );
+    for (const entry of RACE_MUSIC_CATALOG) {
+      expect(audioSrc).toContain(entry.title);
+    }
+
+    expect(normalizeRaceMusicTrack('ARCCORP')).toBe('arccorp');
+    expect(normalizeRaceMusicTrack('off')).toBe('off');
+    expect(normalizeRaceMusicTrack('unknown')).toBe('auto');
+
+    expect(resolveEffectiveMusicTrack('auto', 'microtech')).toBe('microtech');
+    expect(resolveEffectiveMusicTrack('grimhex', 'stanton')).toBe('grimhex');
+    expect(resolveEffectiveMusicTrack('off', 'stanton')).toBeNull();
+
+    // Loopback-only custom audio validation (never external URLs or path traversal)
+    expect(isSafeLoopbackAudioUrl('/media/0123456789abcdef0123.mp3')).toBe(true);
+    expect(isSafeLoopbackAudioUrl('/media/abcdef0123456789.ogg')).toBe(true);
+    expect(isSafeLoopbackAudioUrl('/media/abcdef0123456789.wav')).toBe(true);
+    expect(isSafeLoopbackAudioUrl('https://evil.example/song.mp3')).toBe(false);
+    expect(isSafeLoopbackAudioUrl('/media/../secret.mp3')).toBe(false);
+    expect(isSafeLoopbackAudioUrl('/media/0123456789abcdef.exe')).toBe(false);
+
+    const parsed = readOverlayParams({
+      pathname: '/overlay/race',
+      search: '?demo=1&track=orison&laps=7&music=hurston',
+    });
+    expect(parsed.track).toBe('orison');
+    expect(parsed.laps).toBe(7);
+    expect(parsed.music).toBe('hurston');
+
+    const clamped = readOverlayParams({
+      pathname: '/overlay/race',
+      search: '?demo=1&track=hurston&laps=42',
+    });
+    expect(clamped.laps).toBe(10);
+
+    // Muse #132 review invariants: sanitizer derives `closed` from canonical track and enforces `lapLengthMm = round(lengthMm / laps)`
+    const mismatchedClosed = sanitizeRaceLiveSnapshot({
+      proto: 1,
+      raceId: 'inv-1',
+      phase: 'running',
+      track: {
+        system: 'stanton',
+        variant: 0,
+        size: 'large',
+        lengthMm: 2_400_000,
+        geometryRev: 'rev',
+        closed: true,
+        laps: 4,
+        lapLengthMm: 100_000,
+      },
+      grid: [],
+      tick: 1,
+      simMs: 100,
+      lastFrame: null,
+      cosmeticSeed: 1,
+    });
+    expect(mismatchedClosed?.track.closed).toBe(false);
+    expect(mismatchedClosed?.track.laps).toBe(1);
+    expect(mismatchedClosed?.track.lapLengthMm).toBe(2_400_000);
+
+    const mismatchedLapLen = sanitizeRaceLiveSnapshot({
+      proto: 1,
+      raceId: 'inv-2',
+      phase: 'running',
+      track: {
+        system: 'arccorp',
+        variant: 0,
+        size: 'large',
+        lengthMm: 3_000_000,
+        geometryRev: 'rev',
+        closed: false,
+        laps: 3,
+        lapLengthMm: 999_999_999,
+      },
+      grid: [],
+      tick: 1,
+      simMs: 100,
+      lastFrame: null,
+      cosmeticSeed: 1,
+    });
+    expect(mismatchedLapLen?.track.closed).toBe(true);
+    expect(mismatchedLapLen?.track.laps).toBe(3);
+    expect(mismatchedLapLen?.track.lapLengthMm).toBe(1_000_000);
+
+    // Live races strictly obey Rust's `liveSnapshot.musicTrack` (demo selector & `?music=` are demo-only)
+    const overlaySrc = readFileSync(
+      resolve(ROOT, 'apps/suit-overlay/src/views/RaceOverlay.tsx'),
+      'utf8',
+    );
+    expect(overlaySrc).toContain(
+      'musicTrack={params.demo ? demoMusicTrack : liveSnapshot.musicTrack}',
+    );
   });
 });
