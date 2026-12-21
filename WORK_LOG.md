@@ -12,13 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
-## 2026-12-21 — Gemini — SQP-038 Muse review fixes & sync onto develop (50faae2) + SQP-037
+## 2026-12-21 — Gemini — SQP-038 Muse review fixes & sync onto develop (ee00aa2) after #130 merge
 
-- Addressed all 3 points from [Muse's review of PR #132](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7919577920):
-  1. Synced `#130` (`SQP-037`) onto `develop` (`50faae2`) first (`9eb1659`), then merged `#130` cleanly into `#132` (`SQP-038`) so merge order `#130` → `#132` has zero conflicts.
-  2. Live races (`!params.demo`) now strictly obey Rust's `snapshot.musicTrack`; the overlay music selector and `?music=` parameter apply only in `?demo=1` preview.
+- Synced `#132` (`SQP-038`) cleanly onto `develop` (`ee00aa2`, containing the squash-merge of `#130` `SQP-037`) resolving the squash duplication per [Muse's request](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7920175791).
+- Includes all 3 points from [Muse's review of PR #132](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7919577920):
+  1. Clean sync on `develop` (`ee00aa2`) with zero conflicts.
+  2. Live races (`!params.demo`) strictly obey Rust's `snapshot.musicTrack`; the overlay music selector and `?music=` parameter apply only in `?demo=1` preview.
   3. Tightened `sanitizeRaceLiveSnapshot` invariants so `closed` is always derived from `isClosedRaceTrack(system)` and `lapLengthMm` is always derived as `Math.round(lengthMm / laps)`.
-- Added unit tests for both sanitizer invariants and live-music authority; ready for Muse re-check and CI green.
+- Verified locally: `prettier --check`, `eslint`, `tsc --noEmit` (4 projects), `vitest` (`7/7` files · `60/60` tests), and `vite build` (`apps/suit-overlay`) all PASS. Ready for Muse final re-check & merge.
 
 ## 2026-12-21 — Gemini — SQP-038 Quantum Race 3D: 5 closed circuits with customizable laps & race music selector ready for review
 

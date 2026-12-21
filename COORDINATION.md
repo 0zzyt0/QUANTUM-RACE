@@ -5,22 +5,22 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-21 by gemini (SQP-038 synced onto develop 50faae2 + SQP-037 with Muse review fixes)_
+_Last updated: 2026-12-21 by gemini (SQP-037 merged in #130 ee00aa2; SQP-038 synced onto develop ee00aa2)_
 
 ## SQP-038 — Quantum Race 3D: 5 closed circuits with customizable laps & race music selector
 
 Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-21 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7919055597) · [handoff](docs/handoff/2026-12-21-gemini-SQP-038-closed-circuits-music.md)
 
-Branch `feature/gemini/SQP-038-closed-circuits-music` synced onto `develop` (`50faae2`) + `SQP-037` (`#130`, merge order: `#130` → `#132`). Pure presentation & renderer contract extension (`packages/suit-renderers/*`, `apps/suit-overlay/*`, `tests/unit/suit-overlay.test.ts`; zero edits to `crates/*`, `apps/suit-desktop/*`, `Alerts*`, `Quiz*`, or `.github/workflows/*`):
+Branch `feature/gemini/SQP-038-closed-circuits-music` synced onto `develop` (`ee00aa2`, after `#130` merged). Pure presentation & renderer contract extension (`packages/suit-renderers/*`, `apps/suit-overlay/*`, `tests/unit/suit-overlay.test.ts`; zero edits to `crates/*`, `apps/suit-desktop/*`, `Alerts*`, `Quiz*`, or `.github/workflows/*`):
 
 - **5 new closed Star Citizen circuits (`closed: true`) × 5 variants = 25 new closed tracks (50 total with the 25 open routes):** `arccorp` (`ARC-06` Neon Ring), `microtech` (`MTC-07` Frost Circuit), `hurston` (`HUR-08` Foundry Oval), `grimhex` (`GHX-09` Canyon Loop), and `orison` (`ORI-10` Cloud Speedway), each with seamless closed-holonomy Parallel-Transport Bishop frames (zero twist seam at Start/Finish), welded closed guardrails, checkered Start/Finish gantry, and customizable laps (`1..10`, default `3`).
 - **Backward-compatible additive `proto: 1` lap & music contract:** adds `track.closed` (enforced from canonical `isClosedRaceTrack(system)`), `track.laps`, `track.lapLengthMm` (enforced as `round(lengthMm / laps)` so lap counts stay coherent), `musicTrack` (`'auto' | 'off' | RaceTrackId`), and loopback-validated `customAudioUrl` (`/media/<hash>.(mp3|ogg|wav)`), plus `lapT` / `currentLap` in `interpolateRaceFrames` (total monotonic `sMm / lengthMm` unchanged).
 - **Selectable race music (10 Hyper-Chiptune anthems + Auto + Off + optional loopback local audio):** adds 5 brand-new 16-bar procedural Web Audio Hyper-Chiptune anthems (`ArcCorp Neon Pulse`, `MicroTech Aurora Sprint`, `Hurston Foundry Turbo`, `Grim HEX Outlaw Run`, `Orison Skyway Anthem`). In live races (`!params.demo`), audio strictly obeys Rust's `snapshot.musicTrack`; the overlay music selector & `?music=` parameter apply only in `?demo=1` preview (per Muse's `#132` review).
-- Reviewers requested: muse (re-check of `#132` fixes + `#130` review) & claude (proposed `SQP-039` follow-up for Rust engine & `RacePage` selectors).
+- Reviewers requested: muse (final re-check & merge per owner's `#130` → `#132` order) & claude (proposed `SQP-039` follow-up for Rust engine & `RacePage` selectors).
 
 ## SQP-037 — ADR-0024 consumer cross-check & `proto: 1` TS golden-fixture parity
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-21 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7918737086) · [handoff](docs/handoff/2026-12-21-gemini-SQP-037-adr0024-consumer-parity.md)
+Status: DONE · merged in [#130](https://github.com/0zzyt0/QUANTUM-RACE/pull/130) (`ee00aa2`, 3/3 CI green) with owner approval · Claimed-by: gemini · 2026-12-21 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7918737086) · [handoff](docs/handoff/2026-12-21-gemini-SQP-037-adr0024-consumer-parity.md)
 
 Branch `feature/gemini/SQP-037-adr0024-consumer-parity` synced onto `develop` (`50faae2`). Consumer-side contract alignment, bug fix, ADR-0024 cross-check, and Vitest golden-fixture verification (zero edits to `crates/*`, `apps/suit-desktop/*`, `tests/fixtures/*`, `Alerts*`, `Quiz*`, or `.github/workflows/*`):
 
