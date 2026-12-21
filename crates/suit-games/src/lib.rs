@@ -7,6 +7,7 @@
 //! trust the renderer. The host owns the live gate and the chat.
 
 pub mod coin;
+pub mod race;
 
 pub use coin::{
     CoinEnd, CoinSide, CoinState, CoinView, RewardKind, VoteOutcome, cancel_coin, coin_info,

@@ -1,0 +1,85 @@
+/** `race_*` commands. Owner: Claude (SQP-032, ADR-0023 §9, ADR-0024). */
+import { invoke } from './core';
+
+export type RaceSystem = 'stanton' | 'pyro' | 'nyx' | 'terra' | 'crusader';
+export type RaceSize = 'small' | 'medium' | 'large' | 'xl';
+export type RacePrizeKind = 'qc' | 'tickets' | 'caja';
+export type RacePhase = 'lobby' | 'countdown' | 'running' | 'finished' | 'cancelled';
+/**
+ * Why a race ended without a podium (every entry fee was refunded):
+ * - `owner`: the streamer cancelled it;
+ * - `offline`: the stream dropped or reconnected, or the app restarted mid-race;
+ * - `paused`: the prize's earning was paused at the finish;
+ * - `failed`: the race could not be run or paid;
+ * - `noPilots`: nobody joined before the countdown.
+ */
+export type RaceEndReason = 'owner' | 'offline' | 'paused' | 'failed' | 'noPilots';
+
+/** What the streamer sets. */
+export interface RaceConfig {
+  system: RaceSystem;
+  /** Route variant, 0–4. */
+  variant: number;
+  /** Target length: small 60 s, medium 90 s, large 120 s, xl 150 s. */
+  size: RaceSize;
+  prizeKind: RacePrizeKind;
+  /** Split 55/30/15 (QC 1–100000, Tickets 1–1000); 0 for La Caja. */
+  prizeAmount: number;
+  /** La Caja only: what it is (1–60 characters). `null` otherwise. */
+  cajaLabel: string | null;
+  /** 0–10000 QC per pilot, charged on `!unirse`; lower than a QC prize. */
+  entryFeeQc: number;
+  /** 15–600 s of `!unirse` before the 10 s countdown. */
+  lobbySeconds: number;
+}
+
+export interface RacePlaced {
+  rank: number;
+  pilotId: string;
+  displayName: string;
+  /** QC or Tickets paid; `null` for La Caja. */
+  amount: number | null;
+  /** `false`: the winner could no longer earn (quarantined…) and was skipped. */
+  paid: boolean;
+}
+
+/** One race as the console sees it. No viewer ids. */
+export interface RaceView {
+  id: string;
+  phase: RacePhase;
+  config: RaceConfig;
+  opensAt: number;
+  /** `!unirse` closes here and the countdown starts. */
+  lobbyClosesAt: number;
+  countdownAt: number | null;
+  startedAt: number | null;
+  endedAt: number | null;
+  endReason: RaceEndReason | null;
+  /** Display names, in joining order. */
+  pilots: string[];
+  /** Up to 3 places once `finished`; La Caja: 1st only. */
+  podium: RacePlaced[];
+  /** Fees refunded by a cancel. */
+  refunded: number;
+}
+
+export interface RaceState {
+  /** The live race, or the last one that ended (`null` before the first). */
+  race: RaceView | null;
+  /** A race may be opened only while the stream is live. */
+  live: boolean;
+  serverNow: number;
+}
+
+/** Poll `getState` about once a second while the page is visible. */
+export const raceIpc = {
+  getState: () => invoke<RaceState>('race_get_state'),
+  /**
+   * Errors: `INVALID_ARGUMENT`, `GAME_ACTIVE`, `EARNING_PAUSED`,
+   * `INVALID_STATE_TRANSITION` (Tickets without the activated wallet, or
+   * `details.reason === 'offline'` while the stream is not live).
+   */
+  open: (config: RaceConfig) => invoke<RaceView>('race_open', { config }),
+  /** Cancels race `id` only and refunds every fee. Errors: `INVALID_ARGUMENT`. */
+  cancel: (id: string) => invoke<RaceView>('race_cancel', { id }),
+};
