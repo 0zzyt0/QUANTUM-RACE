@@ -19,4 +19,6 @@ In `tests/integration/production-wallet.test.ts`, create the temporary pre-0025 
 
 ## Follow-up
 
-Check the Windows job for #114. GitHub runner load varies, and the original failure log did not time individual steps. The local measurements isolate a source of overhead without establishing the cause of every Windows timeout. No production files or real wallets were used.
+[CI on 13c30a4](https://github.com/0zzyt0/QUANTUM-RACE/actions/runs/50765513539) passed on both platforms. On Windows the ten wallet tests completed in 2.427 s and the original timeout case took 584 ms. After #120 merged, the second sync with 4d44b0c retained the identical test. Independent static review checked the scope and the ten local tests passed again. See [PR #114](https://github.com/0zzyt0/QUANTUM-RACE/pull/114) for the updated run.
+
+GitHub runner load varies, and the original failure log did not time individual steps. The local measurements isolate a source of overhead without establishing the cause of every Windows timeout. No production files or real wallets were used.

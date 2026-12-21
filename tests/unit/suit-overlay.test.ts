@@ -7,7 +7,22 @@ import {
   sanitizeDataHackPayload,
   sanitizeMiningPayload,
 } from '../../packages/suit-renderers/src/minigame-models';
-import { sanitizeRacePayload } from '../../packages/suit-renderers/src/race-model';
+import {
+  RACE_DEGRADATION_LADDER,
+  RACE_LIVE_PROTO,
+  RACE_PILOT_FLAG,
+  getRaceDegradationProfile,
+  interpolateRaceFrames,
+  isRaceLiveSnapshotCandidate,
+  isSupportedRaceProto,
+  sanitizeRaceLiveSnapshot,
+  sortInterpolatedStandings,
+  type RaceLiveFrame,
+  type RaceLiveSnapshot,
+} from '../../packages/suit-renderers/src/race-3d-contract';
+import { sampleRace3DDemoPlayback } from '../../packages/suit-renderers/src/race-3d-demo-fixture';
+import { buildCanonicalTrackJson } from '../../packages/suit-renderers/src/race-tracks-data';
+import { RACE_TRACK_IDS, sanitizeRacePayload } from '../../packages/suit-renderers/src/race-model';
 import { FpsWatchdog } from '../../apps/suit-overlay/src/fps-watchdog';
 import { readOverlayParams } from '../../apps/suit-overlay/src/params';
 import {
@@ -623,5 +638,198 @@ describe('SQP-030 Cara o Cruz 3D PBR minted gold coin OBS overlay', () => {
     expect(stage3d.indexOf('is-vanduul')).toBeGreaterThan(-1);
     expect(stage3d.indexOf('is-vanduul')).toBeLessThan(stage3d.indexOf('ov-coin3d-slot'));
     expect(stage3d.indexOf('ov-coin3d-slot')).toBeLessThan(stage3d.indexOf('is-uee'));
+  });
+});
+
+describe('SQP-031 Quantum Race 3D PBR OBS overlay (ADR-0024 / proto: 1)', () => {
+  it('rejects unknown proto versions and enforces podium secrecy prior to finished', () => {
+    const unknown = { proto: 99, raceId: 'future-1', phase: 'running' };
+    expect(isRaceLiveSnapshotCandidate(unknown)).toBe(true);
+    expect(isSupportedRaceProto(unknown)).toBe(false);
+    expect(sanitizeRaceLiveSnapshot(unknown)).toBeNull();
+
+    const runningWithLeakyPodium: RaceLiveSnapshot = {
+      proto: RACE_LIVE_PROTO,
+      raceId: 'r-101',
+      phase: 'running',
+      track: {
+        system: 'stanton',
+        variant: 2,
+        size: 'large',
+        lengthMm: 2_200_000,
+        geometryRev: 'rev-test',
+      },
+      grid: [
+        { pilotId: 'p1', displayName: 'Valkiria', shipId: 'falcon', slot: 0, shielded: true },
+        { pilotId: 'p2', displayName: 'Orion', shipId: 'phoenix', slot: 1, shielded: false },
+      ],
+      tick: 50,
+      simMs: 5000,
+      lastFrame: null,
+      cosmeticSeed: 42,
+      podium: [{ rank: 1, pilotId: 'p1', displayName: 'Valkiria', shipId: 'falcon', prizeQc: 550 }],
+    };
+
+    const sanitizedRunning = sanitizeRaceLiveSnapshot(runningWithLeakyPodium);
+    expect(sanitizedRunning).not.toBeNull();
+    expect(sanitizedRunning?.podium).toEqual([]);
+
+    const finished = sanitizeRaceLiveSnapshot({
+      ...runningWithLeakyPodium,
+      phase: 'finished',
+      podium: [
+        { rank: 1, pilotId: 'p1', displayName: 'Valkiria', shipId: 'falcon', prizeKind: 'caja' },
+        { rank: 2, pilotId: 'p2', displayName: 'Orion', shipId: 'phoenix', prizeKind: 'caja' },
+      ],
+    });
+    expect(finished?.podium).toHaveLength(2);
+    expect(finished?.podium[0]?.prizeKind).toBe('caja');
+    expect(finished?.podium[1]?.prizeKind).toBeUndefined();
+  });
+
+  it('interpolates 10 Hz frames strictly within [0, 1] and ranks finish events above progress', () => {
+    const grid = [
+      { pilotId: 'p0', displayName: 'Alpha', shipId: 'falcon', slot: 0, shielded: true },
+      { pilotId: 'p1', displayName: 'Beta', shipId: 'manta', slot: 1, shielded: false },
+    ] as const;
+    const prev: RaceLiveFrame = {
+      tick: 10,
+      simMs: 1000,
+      p: [
+        [0, 1_000_000, -2000, 50_000, RACE_PILOT_FLAG.SHIELD],
+        [1, 1_020_000, 2000, 48_000, RACE_PILOT_FLAG.TURBO],
+      ],
+    };
+    const next: RaceLiveFrame = {
+      tick: 11,
+      simMs: 1100,
+      p: [
+        [0, 1_050_000, -1000, 50_000, RACE_PILOT_FLAG.SHIELD],
+        [1, 1_060_000, 1000, 48_000, RACE_PILOT_FLAG.TURBO | RACE_PILOT_FLAG.IN_NEBULA],
+      ],
+    };
+
+    // Midpoint interpolation (alpha = 0.5)
+    const mid = interpolateRaceFrames(grid, 2_000_000, prev, next, 1050, new Map());
+    expect(mid[0]?.progress).toBeCloseTo(1_025_000 / 2_000_000, 6);
+    expect(mid[0]?.laneMeters).toBeCloseTo(-1.5, 6);
+    expect(mid[1]?.inNebula).toBe(true);
+
+    // Strictly clamped — NEVER extrapolates past nextFrame even if renderSimMs > next.simMs
+    const clamped = interpolateRaceFrames(grid, 2_000_000, prev, next, 1600, new Map());
+    expect(clamped[0]?.progress).toBeCloseTo(1_050_000 / 2_000_000, 6);
+
+    // Authoritative `finish` rank strictly wins over slightly higher interpolated progress
+    const withFinish = interpolateRaceFrames(grid, 2_000_000, prev, next, 1100, new Map([[0, 1]]));
+    const ordered = sortInterpolatedStandings(withFinish);
+    expect(ordered[0]?.slot).toBe(0);
+    expect(ordered[0]?.finishRank).toBe(1);
+    expect(ordered[1]?.slot).toBe(1);
+  });
+
+  it('implements the exact 5-step non-oscillating GPU degradation ladder before 2D fallback', () => {
+    expect(RACE_DEGRADATION_LADDER).toHaveLength(6);
+    expect(getRaceDegradationProfile(0)).toMatchObject({
+      dprCap: 1.5,
+      shadows: true,
+      labelLimit: 24,
+      particleScale: 1.0,
+      fallback2d: false,
+    });
+    expect(getRaceDegradationProfile(1).dprCap).toBe(1.0);
+    expect(getRaceDegradationProfile(2).shadows).toBe(false);
+    expect(getRaceDegradationProfile(3).labelLimit).toBe(8);
+    expect(getRaceDegradationProfile(4).particleScale).toBeLessThan(0.5);
+    expect(getRaceDegradationProfile(5).fallback2d).toBe(true);
+    expect(getRaceDegradationProfile(99).level).toBe(5);
+  });
+
+  it('builds all 5x5=25 deterministic canonical open-route track JSONs with v9 geometry features', () => {
+    const revs = new Set<string>();
+    for (const system of RACE_TRACK_IDS) {
+      for (let variant = 0; variant < 5; variant++) {
+        const a = buildCanonicalTrackJson(system, variant);
+        const b = buildCanonicalTrackJson(system, variant);
+        expect(a.geometryRev).toBe(b.geometryRev);
+        expect(a.geometryRev.length).toBeGreaterThan(8);
+        revs.add(a.geometryRev);
+        expect(a.startHalfWidthMm).toBe(18_500);
+        expect(a.narrowZones).toHaveLength(2);
+        expect(a.narrowZones[0]?.halfWidthMm).toBe(3_150);
+        expect(a.wormCraters).toHaveLength(4);
+        expect(a.asteroidAnchorsT).toHaveLength(7);
+        expect(a.nebulaeT).toHaveLength(3);
+        expect(a.crates).toHaveLength(12);
+      }
+    }
+    expect(revs.size).toBe(25);
+  });
+
+  it('replays recorded 10 Hz demo fixture across countdown, running (with worm/shield/finish), and podium', () => {
+    const cd = sampleRace3DDemoPlayback(2_000, 'stanton', 0);
+    expect(cd.snapshot.proto).toBe(RACE_LIVE_PROTO);
+    expect(cd.snapshot.phase).toBe('countdown');
+    expect(cd.snapshot.podium).toBeUndefined();
+
+    const running = sampleRace3DDemoPlayback(30_000, 'pyro', 2);
+    expect(running.snapshot.phase).toBe('running');
+    expect(running.snapshot.podium).toBeUndefined();
+    expect(running.events.some((e) => e.kind === 'worm')).toBe(true);
+    expect(running.events.some((e) => e.kind === 'shield' && e.blocked === 'worm')).toBe(true);
+
+    const finished = sampleRace3DDemoPlayback(52_000, 'stanton', 0);
+    expect(finished.snapshot.phase).toBe('finished');
+    expect(finished.snapshot.podium).toHaveLength(3);
+    expect(finished.events.some((e) => e.kind === 'finish')).toBe(true);
+  });
+
+  it('keeps all SQP-031 Three.js & renderer modules deterministic, CDN-free, lazy-loaded, and fixed-horizon', () => {
+    const files = [
+      'packages/suit-renderers/src/race-3d-contract.ts',
+      'packages/suit-renderers/src/race-event-feed.ts',
+      'packages/suit-renderers/src/race-tracks-data.ts',
+      'packages/suit-renderers/src/race-3d-demo-fixture.ts',
+      'apps/suit-overlay/src/three/race/ships3d.ts',
+      'apps/suit-overlay/src/three/race/tracks3d.ts',
+      'apps/suit-overlay/src/three/race/audio3d.ts',
+      'apps/suit-overlay/src/three/race/QuantumRace3DStage.tsx',
+    ];
+    for (const rel of files) {
+      const src = readFileSync(resolve(ROOT, rel), 'utf8');
+      expect(src, `${rel} must never call Math.random`).not.toMatch(/Math\.random/);
+      expect(src, `${rel} must never embed external URLs`).not.toMatch(/https?:\/\//);
+    }
+
+    const overlaySrc = readFileSync(
+      resolve(ROOT, 'apps/suit-overlay/src/views/RaceOverlay.tsx'),
+      'utf8',
+    );
+    const stageSrc = readFileSync(
+      resolve(ROOT, 'apps/suit-overlay/src/three/race/QuantumRace3DStage.tsx'),
+      'utf8',
+    );
+    expect(overlaySrc).toContain("import('../three/race/QuantumRace3DStage')");
+    expect(overlaySrc).toContain('unsupportedProto');
+    expect(overlaySrc).toContain('degradation.fallback2d');
+    expect(stageSrc).toContain('WORLD_UP');
+    expect(stageSrc).toContain("cur.reducedMotion ? 'global'");
+    // Re-emissions share the cue on the envelope (or the payload), not the `seq`.
+    expect(overlaySrc).toContain('env.cue ?? ev.cue');
+    // VFX/audio read events by absolute serial, so the capped buffer never stalls them.
+    expect(stageSrc).toContain('takeNewRaceEvents(');
+    expect(overlaySrc).toContain('eventsTotal={activeEventsTotal}');
+  });
+
+  it('reads every snapshot of the Rust golden fixture (cancelled kept, null prizes dropped)', () => {
+    const fixture = JSON.parse(
+      readFileSync(resolve(ROOT, 'tests/fixtures/suit-race-proto1.json'), 'utf8'),
+    ) as { snapshots: { phase: string }[] };
+    expect(fixture.snapshots.map((s) => s.phase)).toContain('cancelled');
+    for (const raw of fixture.snapshots) {
+      const s = sanitizeRaceLiveSnapshot(raw);
+      expect(s).not.toBeNull();
+      expect(s?.phase).toBe(raw.phase);
+      for (const p of s?.podium ?? []) expect(p.prizeAmount).not.toBe(0);
+    }
   });
 });

@@ -29,7 +29,7 @@ _Last updated on 2026-12-16 by Claude for SQP-028_
 **In review:**
 
 - SQP-028: Coin desktop wiring (IPC, live host, `!cara` / `!cruz`, overlay).
-- [#114](https://github.com/0zzyt0/QUANTUM-RACE/pull/114): QR-065 test-fixture speed-up, synced with develop adbdcb2 for review.
+- [#114](https://github.com/0zzyt0/QUANTUM-RACE/pull/114): QR-065 test-fixture speed-up, independently reviewed against develop 4d44b0c. See the PR for integration checks.
 
 **Owner rules recorded 2026-12-16:**
 
