@@ -16,6 +16,12 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 
 - Owner requested continuation. Read #81 through Gemini's #130 handoff. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7918898670) from `ed9ccb6`. Asked owner to confirm Quiz rules and rewards. Implementation and review pending.
 
+## 2026-12-21 — Claude — SQP-035 SUIT Windows test installer workflow
+
+- Owner assignment via Muse: let Aaron try SUIT on Windows while it is in progress.
+- Added `.github/workflows/suit-windows.yml`. It builds the unsigned NSIS installer of SUIT, uploads it with `SHA256SUMS.txt` for 14 days, and writes the hash and the SmartScreen/Demo warning into the run summary. It runs by hand, on SUIT pushes to `develop`, and on PRs that change it. v1 and its workflows are untouched.
+- The handoff has Aaron's step-by-step install guide and what he can and cannot try yet.
+
 ## 2026-12-21 — Claude — SQP-033 live Race desktop console ready for review
 
 - Owner assignment: build the Race console on the Rust race while gemini is paused.
