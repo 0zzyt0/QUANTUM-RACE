@@ -545,6 +545,12 @@ body {
   border: 1px solid rgb(0 224 255 / 0.25);
   background: rgb(0 224 255 / 0.07);
 }
+/* An icon inside a chip or a race-row hint stays on the text line. */
+.suit-cmd-chip svg,
+.suit-race-row .suit-hint svg {
+  display: inline-block;
+  vertical-align: -2px;
+}
 .suit-dl {
   display: grid;
   grid-template-columns: minmax(180px, auto) 1fr;

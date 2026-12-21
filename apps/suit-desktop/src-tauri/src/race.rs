@@ -48,6 +48,50 @@ pub struct RaceStatus {
     /// Whether a race may be opened now.
     pub live: bool,
     pub server_now: Millis,
+    /// The grid in race order while it runs (from the countdown on);
+    /// empty in the lobby and once the race has ended. Information only:
+    /// the paid places are `race.podium`.
+    pub standings: Vec<RaceStanding>,
+}
+
+/// One pilot in [`RaceStatus::standings`]. No viewer ids.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RaceStanding {
+    /// 1-based place right now.
+    pub place: u8,
+    pub display_name: String,
+    pub ship_id: String,
+    /// 0–1000 of the track; 1000 once finished.
+    pub progress_permille: u16,
+    pub turbos_left: u8,
+    pub turbo: bool,
+    pub shield: bool,
+    pub respawning: bool,
+    /// Rank at the finish line, once crossed.
+    pub finished_rank: Option<u8>,
+}
+
+fn standings(sim: &Race) -> Vec<RaceStanding> {
+    let grid = sim.grid();
+    sim.standings()
+        .into_iter()
+        .enumerate()
+        .map(|(i, st)| {
+            let g = grid.iter().find(|g| g.slot == st.slot);
+            RaceStanding {
+                place: u8::try_from(i + 1).unwrap_or(u8::MAX),
+                display_name: g.map(|g| g.display_name.clone()).unwrap_or_default(),
+                ship_id: g.map(|g| g.ship_id.clone()).unwrap_or_default(),
+                progress_permille: st.progress_permille,
+                turbos_left: st.turbos_left,
+                turbo: st.turbo,
+                shield: st.shield,
+                respawning: st.respawning,
+                finished_rank: st.finished_rank,
+            }
+        })
+        .collect()
 }
 
 /// What one step produced, for the overlay.
@@ -129,11 +173,21 @@ impl RaceHost {
         live: &(dyn Fn() -> LiveWindow + Sync),
         now: Millis,
     ) -> Result<RaceStatus> {
+        let bound = self.bound.lock().await;
         let mut c = pool.acquire().await.map_err(storage)?;
+        let race = round::race_info(&mut c).await?;
+        let standings = race
+            .as_ref()
+            .filter(|v| is_live(v.phase))
+            .and_then(|v| bound.as_ref().filter(|b| b.race_id == v.id))
+            .and_then(|b| b.sim.as_ref())
+            .map(standings)
+            .unwrap_or_default();
         Ok(RaceStatus {
-            race: round::race_info(&mut c).await?,
+            race,
             live: live().is_open(),
             server_now: now,
+            standings,
         })
     }
 
@@ -601,6 +655,8 @@ mod tests {
         // Lobby: nothing changes before it closes.
         let out = host.step(&pool, &|| live(4), T0 + 29_000).await.unwrap();
         assert!(out.frames.is_empty() && out.events.is_empty());
+        let status = host.status(&pool, &|| live(4), T0 + 29_000).await.unwrap();
+        assert!(status.standings.is_empty(), "no grid in the lobby");
         // Entries close; the grid forms and the countdown starts.
         let out = host.step(&pool, &|| live(4), T0 + 30_000).await.unwrap();
         let snap = out.snapshot.unwrap();
@@ -611,6 +667,15 @@ mod tests {
             snap.grid
                 .iter()
                 .all(|g| SHIPS.contains(&g.ship_id.as_str()))
+        );
+        let status = host.status(&pool, &|| live(4), T0 + 30_000).await.unwrap();
+        let places: Vec<u8> = status.standings.iter().map(|s| s.place).collect();
+        assert_eq!(places, [1, 2, 3], "the grid shows from the countdown");
+        assert!(
+            status
+                .standings
+                .iter()
+                .all(|s| s.turbos_left == 3 && s.progress_permille < 1_000)
         );
         // Go.
         let out = host.step(&pool, &|| live(4), T0 + 40_000).await.unwrap();
@@ -647,6 +712,11 @@ mod tests {
         }
         let last = last.unwrap();
         assert_eq!(last.phase, Phase::Finished);
+        let status = host.status(&pool, &|| live(4), now).await.unwrap();
+        assert!(
+            status.standings.is_empty(),
+            "the podium replaces the standings"
+        );
         assert_eq!(last.podium.len(), 3);
         assert!(frames > 100, "10 Hz frames: {frames}");
         assert!(
@@ -833,6 +903,18 @@ mod tests {
             }),
             live: true,
             server_now: T0 + 102_000,
+            // Shape only: the host sends standings while the race runs.
+            standings: vec![RaceStanding {
+                place: 1,
+                display_name: "Pilot0".into(),
+                ship_id: "falcon".into(),
+                progress_permille: 1_000,
+                turbos_left: 2,
+                turbo: false,
+                shield: true,
+                respawning: false,
+                finished_rank: Some(1),
+            }],
         }
     }
 
