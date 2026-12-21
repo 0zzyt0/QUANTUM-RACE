@@ -136,3 +136,31 @@ describe('SQP-031 cancelled phase', () => {
     expect(s?.podium).toEqual([]);
   });
 });
+
+describe('SQP-031 podium prize from the Rust golden fixture', () => {
+  it('drops a null prizeAmount instead of showing +0', () => {
+    const s = sanitizeRaceLiveSnapshot({
+      proto: 1,
+      raceId: 'r-2',
+      phase: 'finished',
+      track: { system: 'stanton', variant: 0, size: 'small', lengthMm: 1_000_000, geometryRev: '' },
+      grid,
+      tick: 0,
+      simMs: 0,
+      lastFrame: null,
+      cosmeticSeed: 1,
+      podium: [
+        { rank: 1, pilotId: 'p0', displayName: 'Valkiria', shipId: 'falcon', prizeAmount: 550 },
+        {
+          rank: 2,
+          pilotId: 'p1',
+          displayName: 'Orion',
+          shipId: 'manta',
+          prizeAmount: null as unknown as number,
+        },
+      ],
+    });
+    expect(s?.podium[0]?.prizeAmount).toBe(550);
+    expect(s?.podium[1]?.prizeAmount).toBeUndefined();
+  });
+});

@@ -294,8 +294,9 @@ export function sanitizeRaceLiveSnapshot(raw: unknown): SanitizedRaceLiveSnapsho
               e.prizeQc !== undefined ? Math.max(0, Math.round(Number(e.prizeQc) || 0)) : undefined,
             prizeKind: e.prizeKind === 'caja' && e.rank !== 1 ? undefined : e.prizeKind,
             prizeAmount:
-              e.prizeAmount !== undefined
-                ? Math.max(0, Math.round(Number(e.prizeAmount) || 0))
+              // Rust sends `null` for La Caja and for a skipped place: never show "+0".
+              typeof e.prizeAmount === 'number' && Number.isFinite(e.prizeAmount)
+                ? Math.max(0, Math.round(e.prizeAmount))
                 : undefined,
             prizeLabel: typeof e.prizeLabel === 'string' ? e.prizeLabel.slice(0, 40) : undefined,
           }))

@@ -819,4 +819,17 @@ describe('SQP-031 Quantum Race 3D PBR OBS overlay (ADR-0024 / proto: 1)', () => 
     expect(stageSrc).toContain('takeNewRaceEvents(');
     expect(overlaySrc).toContain('eventsTotal={activeEventsTotal}');
   });
+
+  it('reads every snapshot of the Rust golden fixture (cancelled kept, null prizes dropped)', () => {
+    const fixture = JSON.parse(
+      readFileSync(resolve(ROOT, 'tests/fixtures/suit-race-proto1.json'), 'utf8'),
+    ) as { snapshots: { phase: string }[] };
+    expect(fixture.snapshots.map((s) => s.phase)).toContain('cancelled');
+    for (const raw of fixture.snapshots) {
+      const s = sanitizeRaceLiveSnapshot(raw);
+      expect(s).not.toBeNull();
+      expect(s?.phase).toBe(raw.phase);
+      for (const p of s?.podium ?? []) expect(p.prizeAmount).not.toBe(0);
+    }
+  });
 });
