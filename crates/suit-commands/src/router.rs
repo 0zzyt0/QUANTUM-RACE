@@ -162,9 +162,16 @@ impl Router {
         pool: &SqlitePool,
         msg: &ChatMessage,
     ) -> Result<Option<Response>> {
-        let Some(parsed) = self.aliases.parse(&msg.text) else {
-            return Ok(None);
+        let text = msg.text.trim();
+        let choice = text.strip_prefix('!').unwrap_or(text);
+        let letter = match choice.as_bytes() {
+            [k @ (b'A'..=b'D' | b'a'..=b'd')] => Some(char::from(k.to_ascii_uppercase())),
+            _ => None,
         };
+        let parsed = self.aliases.parse(&msg.text);
+        if parsed.is_none() && letter.is_none() {
+            return Ok(None);
+        }
         let times_ok = [msg.sent_at, msg.received_at]
             .iter()
             .all(|t| (0..=MAX_EXACT).contains(t));
@@ -192,6 +199,35 @@ impl Router {
         // transaction cannot upgrade while another writer holds the lock
         // and would fail with BUSY instead of waiting (SQP-008b).
         let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(db_err)?;
+        // A single letter is also ordinary conversation. Never create a
+        // viewer from it, or store chat outside a live Quiz question.
+        if let Some(key) = letter {
+            let (false, Some(generation)) = (delayed, window) else {
+                return Ok(None);
+            };
+            if receipt_exists(&mut tx, &msg.message_id).await? {
+                return Ok(None);
+            }
+            let user: Option<i64> =
+                sqlx::query_scalar("SELECT id FROM users WHERE twitch_user_id=?")
+                    .bind(&msg.twitch_user_id)
+                    .fetch_optional(&mut *tx)
+                    .await
+                    .map_err(db_err)?;
+            if let Some(user) = user
+                && suit_games::quiz::answer(&mut tx, user, key, msg.sent_at, msg.received_at)
+                    .await?
+            {
+                write_receipt(&mut tx, msg, "chat.quiz.answer", Outcome::Applied).await?;
+                if self.live_generation() == Some(generation) {
+                    tx.commit().await.map_err(db_err)?;
+                }
+            }
+            return Ok(None);
+        }
+        let Some(parsed) = parsed else {
+            return Ok(None);
+        };
         let viewer = ViewerInput {
             twitch_user_id: &msg.twitch_user_id,
             login: &msg.login,
@@ -257,15 +293,35 @@ impl Router {
                 if receipt_exists(&mut tx, &msg.message_id).await? {
                     Answer::None
                 } else {
+                    let mut event_type = "chat.race.join";
                     let (outcome, answer) = match (delayed, window) {
                         (false, Some(generation)) => {
-                            let result = join(&mut tx, user, msg).await?;
-                            spent_in = Some((generation, "chat.race.join", None));
+                            use suit_games::quiz::{self, Join};
+                            let result =
+                                match quiz::join(&mut tx, user, &msg.display_name, msg.sent_at)
+                                    .await?
+                                {
+                                    Join::NoQuiz => join(&mut tx, user, msg).await?,
+                                    status => {
+                                        event_type = "chat.quiz.join";
+                                        match status {
+                                            Join::Joined => {
+                                                (Outcome::Applied, Answer::Chat(Text::QuizJoined))
+                                            }
+                                            Join::Insufficient => (
+                                                Outcome::Ignored,
+                                                Answer::Chat(Text::QuizInsufficient),
+                                            ),
+                                            _ => (Outcome::Ignored, Answer::None),
+                                        }
+                                    }
+                                };
+                            spent_in = Some((generation, event_type, None));
                             result
                         }
                         _ => (Outcome::Ignored, Answer::None),
                     };
-                    write_receipt(&mut tx, msg, "chat.race.join", outcome).await?;
+                    write_receipt(&mut tx, msg, event_type, outcome).await?;
                     answer
                 }
             }

@@ -374,3 +374,34 @@ pub async fn race_cancel(
         .cancel(&db.pool, &id, suit_core::now_millis())
         .await
 }
+
+#[tauri::command]
+pub async fn quiz_get_state(state: State<'_, AppState>) -> Result<crate::quiz::Status, Error> {
+    let db = open_db(&state)?;
+    state
+        .quiz
+        .status(&db.pool, &|| state.twitch.live_now())
+        .await
+}
+
+#[tauri::command]
+pub async fn quiz_open(
+    state: State<'_, AppState>,
+    config: suit_games::quiz::Config,
+    bank: String,
+) -> Result<suit_games::quiz::View, Error> {
+    let db = open_db(&state)?;
+    state
+        .quiz
+        .open(&db.pool, &|| state.twitch.live_now(), config, &bank)
+        .await
+}
+
+#[tauri::command]
+pub async fn quiz_cancel(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<suit_games::quiz::View, Error> {
+    let db = open_db(&state)?;
+    state.quiz.cancel(&db.pool, &id).await
+}

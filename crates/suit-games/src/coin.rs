@@ -57,7 +57,7 @@ pub enum RewardKind {
 }
 
 impl RewardKind {
-    fn earning(self) -> EarningKind {
+    pub(crate) fn earning(self) -> EarningKind {
         match self {
             RewardKind::Qc => EarningKind::Qc,
             RewardKind::Tickets => EarningKind::Tickets,
@@ -241,6 +241,7 @@ pub async fn open_coin(
         return Err(invalid("invalid time"));
     }
     let mut tx = conn.begin().await.map_err(db_err)?;
+    crate::quiz::ensure_idle(&mut tx).await?;
     if read(&mut tx)
         .await?
         .is_some_and(|r| r.state == CoinState::Open)

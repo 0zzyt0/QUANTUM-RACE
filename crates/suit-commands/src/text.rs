@@ -61,6 +61,8 @@ pub enum Text {
     WalletOff,
     QuarantineNotice,
     Failed,
+    QuizJoined,
+    QuizInsufficient,
     /// `!unirse` accepted.
     RaceJoined {
         fee: i64,
@@ -196,6 +198,14 @@ impl Text {
             }
             (Text::OfflineOnly, Lang::En) => {
                 format!("{who} redemptions are only available during the live stream.")
+            }
+            (Text::QuizJoined, Lang::Es) => format!("{who} ¡estás en el Quiz!"),
+            (Text::QuizJoined, Lang::En) => format!("{who} you joined the Quiz!"),
+            (Text::QuizInsufficient, Lang::Es) => {
+                format!("{who} saldo insuficiente para entrar al Quiz.")
+            }
+            (Text::QuizInsufficient, Lang::En) => {
+                format!("{who} insufficient balance to join the Quiz.")
             }
             (Text::RaceJoined { fee: 0 }, Lang::Es) => {
                 format!("{who} ¡estás en la parrilla de Quantum Race!")

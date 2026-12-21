@@ -14,7 +14,7 @@ pub enum Command {
     Heads,
     /// `!cruz`: a tails vote in the open Cara o Cruz round.
     Tails,
-    /// `!unirse`: join the Quantum Race lobby (pays the entry fee).
+    /// `!unirse`: join the active game lobby (pays the entry fee).
     Join,
     /// `!turbo`: one of the 3 boosts of a running race.
     Turbo,
@@ -37,7 +37,7 @@ impl Command {
             Command::Redeem => &["canjear", "reclamar"],
             Command::Heads => &["cara"],
             Command::Tails => &["cruz"],
-            Command::Join => &["unirse"],
+            Command::Join => &["unirse", "join"],
             Command::Turbo => &["turbo"],
         }
     }

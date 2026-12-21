@@ -709,3 +709,65 @@ async fn turbo_reaches_the_host_only_for_a_running_pilot() {
         .collect();
     assert_eq!(turbo, ["ignored", "applied", "ignored", "ignored"]);
 }
+
+#[tokio::test]
+async fn quiz_receipts_deduplicate_fees_and_answers_across_questions() {
+    use suit_games::{
+        RewardKind,
+        quiz::{self, Config},
+    };
+    let mut e = env(DataEnvironment::Demo).await;
+    let mut c = e.pool.acquire().await.unwrap();
+    suit_economy::ensure_rules(&mut c, T0 - 120000)
+        .await
+        .unwrap();
+    let cfg = Config {
+        fee: 10,
+        fee_kind: RewardKind::Qc,
+        prizes: [50, 30, 10],
+        prize_kind: RewardKind::Qc,
+        lobby_seconds: 15,
+        question_seconds: 20,
+        safety_seconds: 0,
+        reveal_seconds: 5,
+        rounds: 2,
+        shields: false,
+        acknowledge_advantage: false,
+    };
+    let id = quiz::open(
+        &mut c,
+        cfg,
+        include_str!("../../../tests/fixtures/suit-quiz-bank.json"),
+        T0,
+    )
+    .await
+    .unwrap()
+    .id;
+    for name in ["101", "102", "103"] {
+        let user = e.follower(name, 100).await;
+        let m = e.msg(name, "!unirse", T0 + 1000);
+        assert!(e.router.handle(&e.pool, &m).await.unwrap().is_some());
+        assert!(e.router.handle(&e.pool, &m).await.unwrap().is_none());
+        assert_eq!(e.wallet(user).await.0, 90);
+    }
+    quiz::step(&mut c, Some(&id), T0 + 15000).await.unwrap();
+    let mut m = e.msg("101", "!b", T0 + 15100);
+    e.router.handle(&e.pool, &m).await.unwrap();
+    e.say("101", "D", T0 + 15200).await;
+    e.say("102", "b", T0 + 15200).await;
+    e.say("103", "B", T0 + 15300).await;
+    quiz::step(&mut c, Some(&id), T0 + 35000).await.unwrap();
+    quiz::step(&mut c, Some(&id), T0 + 40000).await.unwrap();
+    m.sent_at = T0 + 41000;
+    m.received_at = m.sent_at + 10;
+    e.router.handle(&e.pool, &m).await.unwrap();
+    e.say("101", "A", T0 + 42000).await;
+    let types: Vec<String> =
+        sqlx::query_scalar("SELECT event_type FROM twitch_event_receipts ORDER BY rowid")
+            .fetch_all(&mut *c)
+            .await
+            .unwrap();
+    assert_eq!(types.iter().filter(|s| *s == "chat.quiz.join").count(), 3);
+    assert_eq!(types.iter().filter(|s| *s == "chat.quiz.answer").count(), 4);
+    assert!(e.receipts().await.iter().all(|(_, v)| v == "applied"));
+}

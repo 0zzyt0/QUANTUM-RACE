@@ -19,7 +19,8 @@ pub struct AppState {
     pub overlay: crate::overlay::OverlayRuntime,
     /// Cara o Cruz rounds (SQP-028).
     pub coin: crate::coin::CoinHost,
-    /// Quantum Race (SQP-032).
+    /// Live Quiz (SQP-034).
+    pub quiz: crate::quiz::QuizHost,
     pub race: crate::race::RaceHost,
 }
 
@@ -32,6 +33,7 @@ impl AppState {
                 .with_turbo(turbo_tx),
             overlay: crate::overlay::OverlayRuntime::new(&data_dir, environment, overlay_dir),
             coin: crate::coin::CoinHost::default(),
+            quiz: crate::quiz::QuizHost::default(),
             race: crate::race::RaceHost::new(turbo_rx),
             data_dir,
             environment,
