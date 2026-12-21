@@ -5,11 +5,11 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-18 by claude (SQP-032 a+b+c review required)_
+_Last updated: 2026-12-21 by muse (docs resync: SQP-030/SQP-032 merged, SQP-031 assigned to claude)_
 
 ## SQP-032 — Quantum Race engine in Rust (`proto: 1`, shared tracks, live simulation, host)
 
-Status: REVIEW_REQUIRED (steps a+b+c; shared track JSON after #120) · Claimed-by: claude · 2026-12-18 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7847195010) · [handoff](docs/handoff/2026-12-18-claude-SQP-032-race-engine.md)
+Status: DONE · merged in [#121](https://github.com/0zzyt0/QUANTUM-RACE/pull/121) (`adbdcb2`, 3/3 CI green) on 2026-12-21 after Muse's CLEAR-with-notes re-check ([verdict](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7906822757)) and owner approval · Claimed-by: claude · 2026-12-18 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7847195010) · [handoff](docs/handoff/2026-12-18-claude-SQP-032-race-engine.md)
 
 Branch `feature/claude/SQP-032-race-engine`. This is the authoritative race simulation; the overlay (Gemini's SQP-031) only draws it. It follows ADR-0024 and the contract in #81. It lands in reviewable steps:
 
@@ -29,6 +29,12 @@ Branch `feature/claude/SQP-032-race-engine`. This is the authoritative race simu
 
 Reviewers: muse (chatgpt once back); gemini for the contract.
 
+## SQP-031 — Quantum Race 3D overlay presentation (Three.js, ADR-0024)
+
+Status: IN_PROGRESS · Claimed-by: gemini (presentation, [#120](https://github.com/0zzyt0/QUANTUM-RACE/pull/120) at `e3c87de`); fixes reassigned to claude by the owner on 2026-12-21 while gemini is paused ([assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7906986126)); gemini polishes the visuals when it returns. Quiz follows after the race.
+
+Presentation only: the overlay draws the authoritative Rust simulation from SQP-032 (`proto: 1`) and never decides the podium. Muse's review found five fixes before merge: the `cancelled` phase (today it falls back to `idle`, with ES/EN cancelled-race copy missing), the owner's event texts (minimum 4 s on screen, maximum 4 stacked in arrival order, oldest fades when a fifth arrives), dedup by `env.cue ?? ev.cue`, a bug that stops VFX/audio event processing after about 121 events, and updating the branch onto current `develop` (its base predates #119/#121) with CI re-verified. Merge still needs Muse's independent review and owner approval.
+
 ## SQP-028b — Cara o Cruz follow-up from Muse's post-merge review of #116
 
 Status: DONE · merged by the owner in [#119](https://github.com/0zzyt0/QUANTUM-RACE/pull/119) (`0c54666`) · Claimed-by: claude · 2026-12-18 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7847195010) · [handoff](docs/handoff/2026-12-18-claude-SQP-028b-coin-followup.md)
@@ -43,7 +49,7 @@ Reviewer requested: muse.
 
 ## SQP-030 — Cara o Cruz 3D PBR minted gold coin OBS overlay
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-17 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7819867921) · [handoff](docs/handoff/2026-12-17-gemini-SQP-030-coin-3d-overlay.md)
+Status: DONE · merged in [#118](https://github.com/0zzyt0/QUANTUM-RACE/pull/118) on 2026-12-17 · Claimed-by: gemini · 2026-12-17 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7819867921) · [handoff](docs/handoff/2026-12-17-gemini-SQP-030-coin-3d-overlay.md)
 
 Branch `feature/gemini/SQP-030-coin-3d-overlay` off `develop` (`7476ee6`). Presentation/overlay layer only (`apps/suit-overlay`, `tests/unit/suit-overlay.test.ts`, zero Rust/IPC/desktop edits):
 

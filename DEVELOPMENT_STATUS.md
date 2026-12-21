@@ -1,12 +1,12 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated on 2026-12-16 by Claude for SQP-028_
+_Last updated on 2026-12-21 by Muse (docs resync after the #121 merge)_
 
 ## SUIT - QUANTUM PLAY! (Rust/Tauri 2) — started 2026-12-14
 
-[ADR-0023](docs/adr/0023-suit-rust-architecture.md) (Accepted) defines the architecture and the split between the agents: Claude, ChatGPT and Gemini, with Muse as independent reviewer since 2026-12-16. ChatGPT's areas are frozen until 2026-12-19.
+[ADR-0023](docs/adr/0023-suit-rust-architecture.md) (Accepted) defines the architecture and the split between the agents: Claude, ChatGPT and Gemini, with Muse as independent reviewer since 2026-12-16. As of 2026-12-21 ChatGPT and Claude are active and Gemini is paused by the owner.
 
-**In `develop` (2026-12-16):**
+**In `develop` (2026-12-21, at `adbdcb2`):**
 
 - **Foundation:**
   - SQP-001/002 (#84): the workspace, the v1-compatible SQLite layer and the Tauri shell;
@@ -24,11 +24,13 @@ _Last updated on 2026-12-16 by Claude for SQP-028_
 - **Giveaways:** the draw engine SQP-023 (#109). Persistence, wallet operations and the host are not done yet.
 - **Games:**
   - ADR-0023 §9 rules and the `suit-games` Coin engine, SQP-025 (#112);
+  - Cara o Cruz end to end: desktop wiring SQP-028 (#116), live console and overlay SQP-029 (#117), 3D PBR coin overlay SQP-030 (#118) and the SQP-028b follow-up (#119);
+  - the Quantum Race engine in Rust, SQP-032 (#121): `proto: 1` contract, live simulation, `!unirse` / `!turbo` with receipts, exactly-once refunds and podium payouts, and the desktop host. `suit-games` now holds the Coin and Race engines;
   - the desktop consoles (Gemini: #105, #107, #108, #110), in rehearsal mode until each backend lands.
 
 **In review:**
 
-- SQP-028: Coin desktop wiring (IPC, live host, `!cara` / `!cruz`, overlay).
+- SQP-031: Quantum Race 3D overlay presentation (#120, Gemini); the five review fixes were reassigned to Claude by the owner on 2026-12-21 while Gemini is paused.
 - #114: QR-065 test-fixture speed-up, waiting for ChatGPT.
 
 **Owner rules recorded 2026-12-16:**
