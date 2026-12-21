@@ -1,0 +1,86 @@
+name: SUIT Windows test installer
+
+# SUIT - QUANTUM PLAY! (Rust/Tauri, ADR-0023) unsigned NSIS test build for the
+# owner to try the work in progress on Windows. It never touches the v1
+# Electron installer (ci.yml `windows-build`, release-windows.yml) and
+# publishes nothing: the installer is a 14-day Actions artifact.
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+    paths:
+      [
+        'Cargo.*',
+        'crates/**',
+        'apps/suit-desktop/**',
+        'apps/suit-overlay/**',
+        'packages/suit-ui/**',
+        'packages/suit-renderers/**',
+        'pnpm-lock.yaml',
+        '.github/workflows/suit-windows.yml',
+      ]
+  pull_request:
+    branches: [develop]
+    paths: ['.github/workflows/suit-windows.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: suit-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+      # Builds the UI and the overlay pages first (tauri.conf.json
+      # `beforeBuildCommand`), then the release binary and the NSIS installer.
+      - name: Build the unsigned NSIS installer
+        run: pnpm --filter @quantum-race/suit-desktop tauri build --bundles nsis
+      - name: Checksum and summary
+        shell: pwsh
+        run: |
+          $exe = @(Get-ChildItem target/release/bundle/nsis/*.exe)
+          if ($exe.Count -ne 1) { throw "expected one installer, found $($exe.Count)" }
+          New-Item -ItemType Directory -Force suit-installer | Out-Null
+          Copy-Item $exe[0].FullName suit-installer/
+          $name = $exe[0].Name
+          $hash = (Get-FileHash $exe[0].FullName -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name" | Out-File -Encoding ascii suit-installer/SHA256SUMS.txt
+          $mb = [math]::Round($exe[0].Length / 1MB, 1)
+          @(
+            "## SUIT - QUANTUM PLAY! · Windows test installer",
+            "",
+            "| File | Size | SHA256 |",
+            "| --- | --- | --- |",
+            "| ``$name`` | $mb MB | ``$hash`` |",
+            "",
+            "Download the **suit-windows-test-installer** artifact below (kept 14 days).",
+            "",
+            "> [!WARNING]",
+            "> **Unsigned test build, work in progress.** Windows SmartScreen will warn",
+            "> (_More info → Run anyway_). It starts in **Demo** mode with its own",
+            "> data, apart from QUANTUM PLAY v1. It does **not** replace v1 on stream:",
+            "> no real economy and no real giveaways with it.",
+            "",
+            "Commit: ``${{ github.sha }}``"
+          ) | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          Get-Content suit-installer/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: suit-windows-test-installer
+          path: suit-installer/
+          retention-days: 14
+          if-no-files-found: error
