@@ -18,6 +18,14 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 - Added `.github/workflows/suit-windows.yml`. It builds the unsigned NSIS installer of SUIT, uploads it with `SHA256SUMS.txt` for 14 days, and writes the hash and the SmartScreen/Demo warning into the run summary. It runs by hand, on SUIT pushes to `develop`, and on PRs that change it. v1 and its workflows are untouched.
 - The handoff has Aaron's step-by-step install guide and what he can and cannot try yet.
 
+## 2026-12-21 — Claude — SQP-033 live Race desktop console ready for review
+
+- Owner assignment: build the Race console on the Rust race while gemini is paused.
+- `race_get_state` now also returns the live `standings` (`Race::standings` in `suit-games`). Tests cover the countdown, the race and the finish; the shared IPC fixture is updated in Rust and Vitest.
+- `RacePage` drives `raceIpc`: it opens a race only while live, shows the lobby pilots, the countdown timer, the live standings and the paid podium (a skipped winner shows "no prize"), and cancels with a refund. The rehearsal scenarios are gone from this page.
+- `raceLiveModels.ts` checks the form with Rust's `check_config` bounds and maps errors and end reasons. It has 8 Vitest tests. The texts are in Spanish and English.
+- Verified locally: Rust 344 passed; Clippy 1.100 and fmt clean; `pnpm check` 822 passed with 1 skipped. Checked in a browser with a mocked backend (lobby, running, finished, cancelled).
+
 ## 2026-12-21 — ChatGPT — QR-069 verification and handoff
 
 Documentation commit `e906c99` and [inventory](docs/handoff/2026-12-21-chatgpt-QR-069-repository-cleanup.md) for [draft #125](https://github.com/0zzyt0/QUANTUM-RACE/pull/125). `pnpm check` passed with 79 files, 814 tests passed and one skipped (owner's private quiz bank unavailable). The focused overlay and Race feed run passed all 30 cases. `pnpm format:check` passed. The fixture field comparison covers the snapshot and all 11 event types. Rust, Windows and live OBS checks were not run locally for this documentation change. Review remains open for the draft protocol and guides. No merge, release or change to the nine retained issues' status.

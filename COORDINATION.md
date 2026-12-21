@@ -19,6 +19,18 @@ Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-21 · [Draft PR #125](
 
 Completed [Muse’s cleanup scope](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7909492477) for 39 v1 issue mirrors, 54 verified merged branches and the agent labels. Preserved all exceptions. The draft reconciles both application guides and records the existing Race contract. Independent review is pending. No runtime work claimed.
 
+## SQP-033 — Quantum Race live desktop console
+
+Status: DONE · merged by the owner in [#127](https://github.com/0zzyt0/QUANTUM-RACE/pull/127) (`ed9ccb6`) after Muse's CLEAR with notes (fixed) · Claimed-by: claude (owner assignment 2026-12-21, while gemini is paused) · 2026-12-21 Europe/Madrid · [handoff](docs/handoff/2026-12-21-claude-SQP-033-race-console.md)
+
+Branch `feature/claude/SQP-033-race-console`. The Race page stops being a preview and drives the Rust race (SQP-032):
+
+- `race_get_state` also returns live `standings` (place, progress, turbos, shield, respawn, finish rank); there is no change to money or rules;
+- `RacePage` polls `raceIpc` every second, opens a race (track, length, prize, fee, entry time), shows the lobby, the countdown, the standings and the paid podium, and cancels with a refund;
+- `raceLiveModels.ts` holds the form check (Rust's bounds), the error and end-reason texts and the timers, with Vitest tests; ES/EN texts.
+
+Reviewer requested: muse. Gemini can polish the visuals on return.
+
 ## SQP-031 — Quantum Race 3D PBR OBS Overlay Presentation (`ADR-0024` / `proto: 1`)
 
 Status: DONE · merged in [#120](https://github.com/0zzyt0/QUANTUM-RACE/pull/120) (`4d44b0c`, 3/3 CI green) on 2026-12-21 after Muse's CLEAR-with-notes final review and owner approval; the five review fixes were done by claude via [#124](https://github.com/0zzyt0/QUANTUM-RACE/pull/124) while gemini is paused (gemini polishes the visuals when it returns; Quiz follows after the race) · Claimed-by: gemini · 2026-12-18 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7847180536) · [handoff](docs/handoff/2026-12-18-gemini-SQP-031-race-3d-overlay.md)

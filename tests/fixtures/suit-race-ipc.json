@@ -31,5 +31,18 @@
     "refunded": 0
   },
   "live": true,
-  "serverNow": 1765700102000
+  "serverNow": 1765700102000,
+  "standings": [
+    {
+      "place": 1,
+      "displayName": "Pilot0",
+      "shipId": "falcon",
+      "progressPermille": 1000,
+      "turbosLeft": 2,
+      "turbo": false,
+      "shield": true,
+      "respawning": false,
+      "finishedRank": 1
+    }
+  ]
 }

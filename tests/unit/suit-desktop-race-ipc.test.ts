@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type {
   RaceConfig,
   RacePlaced,
+  RaceStanding,
   RaceState,
   RaceView,
 } from '../../apps/suit-desktop/src/ipc/race';
@@ -9,7 +10,23 @@ import fixture from '../fixtures/suit-race-ipc.json';
 
 // SQP-032: the Rust test `the_ipc_json_matches_the_shared_fixture` pins the
 // same file, so `race.ts` and serde cannot drift apart unnoticed.
-const stateKeys: Record<keyof RaceState, true> = { race: true, live: true, serverNow: true };
+const stateKeys: Record<keyof RaceState, true> = {
+  race: true,
+  live: true,
+  serverNow: true,
+  standings: true,
+};
+const standingKeys: Record<keyof RaceStanding, true> = {
+  place: true,
+  displayName: true,
+  shipId: true,
+  progressPermille: true,
+  turbosLeft: true,
+  turbo: true,
+  shield: true,
+  respawning: true,
+  finishedRank: true,
+};
 const viewKeys: Record<keyof RaceView, true> = {
   id: true,
   phase: true,
@@ -52,6 +69,7 @@ describe('race IPC contract', () => {
     expect(sorted(race)).toEqual(sorted(viewKeys));
     expect(sorted(race.config)).toEqual(sorted(configKeys));
     expect(sorted(race.podium[0] as RacePlaced)).toEqual(sorted(placedKeys));
+    expect(sorted(state.standings[0] as RaceStanding)).toEqual(sorted(standingKeys));
   });
 
   it('uses the declared enum spellings', () => {

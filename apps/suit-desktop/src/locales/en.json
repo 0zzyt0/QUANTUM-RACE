@@ -638,40 +638,75 @@
     }
   },
   "race": {
-    "consoleTitle": "Quantum Race · 2.5D track control",
-    "emptyTitle": "No active race on track",
-    "emptyDesc": "Pick a scenario to inspect grid lineup, countdown, !turbo charges, and podium alongside the 10-ship Hangar.",
+    "consoleTitle": "Quantum Race · Race control",
+    "emptyTitle": "No race on track",
+    "emptyDesc": "Open a race while the stream is live. Followers join with !unirse, and when entries close the 10 s countdown starts.",
+    "liveStreamOn": "LIVE",
+    "liveStreamOff": "OFFLINE",
+    "liveNoticeOnline": "Rust engine connected. Followers who are not quarantined join with !unirse and use !turbo during the race.",
+    "liveNoticeOffline": "Stream offline: races open only while live. If the stream drops, the race is cancelled and entries are refunded.",
+    "refresh": "Refresh",
+    "entriesClose": "Entries close in",
+    "startsIn": "Start in",
     "stats": {
       "prize": "Prize pool",
-      "pilots": "Pilots on track",
-      "turbosMax": "!turbo per pilot"
+      "pilots": "Pilots joined",
+      "entryFee": "Entry fee"
     },
+    "lobbyHint": "Entries open: followers type !unirse. Anyone without a ship gets a random one.",
+    "lobbyEmpty": "Nobody has joined yet.",
     "turbosLeft": "{{count}} !turbo",
-    "hiddenPodiumNotice": "Official podium appears only once the backend commits the Finished state.",
+    "shield": "Shield",
+    "respawning": "Respawning",
+    "finishedRank": "Finish · #{{rank}}",
+    "hiddenPodiumNotice": "The official podium appears only once the Rust engine confirms the finish and the payout.",
     "podiumTitle": "Official Quantum Race podium",
+    "podiumUnpaid": "no prize (cannot earn right now)",
+    "refundedNotice": "Entries refunded: {{count}}.",
     "prizeKind": {
       "caja": "La Caja"
     },
-    "configTitle": "Parameters (preview)",
-    "configHint": "Adjust entry fee and podium prize (QC 55/30/15, Tickets, or streamer-defined La Caja).",
+    "sizes": {
+      "label": "{{size}} · {{seconds}} s",
+      "small": "Short",
+      "medium": "Medium",
+      "large": "Long",
+      "xl": "Extra"
+    },
+    "liveConfigTitle": "Open a live race",
+    "liveConfigHint": "Pick the track and the prize. The podium pays 55/30/15 (QC or Tickets) or La Caja to 1st. The entry fee is charged on !unirse and refunded if the race is cancelled.",
+    "openRace": "Open race",
+    "openingRace": "Opening…",
     "fields": {
+      "system": "System",
+      "variant": "Route",
+      "size": "Length",
       "entryFeeQc": "Entry fee (QC)",
       "prizeKind": "Prize type",
-      "prizeAmount": "Total prize",
-      "cajaLabel": "La Caja gift label"
+      "prizeAmount": "Prize pool",
+      "cajaLabel": "La Caja gift",
+      "lobbySeconds": "Entries open for"
     },
-    "rulesTitle": "Commands & OBS link",
-    "rulesDesc": "10 original ship models (including Comet and Specter), 3 !turbo charges per pilot, and podium prizes in QC (55/30/15), Tickets, or La Caja.",
-    "cancelModalDesc": "You are cancelling the current Quantum Race preview session.",
-    "scenarios": {
-      "idle": "Idle",
-      "lobby": "Grid",
-      "countdown": "Countdown",
-      "running": "Racing",
-      "safety_delay": "Photo finish",
-      "finished": "Podium",
-      "cancelled": "Cancelled",
-      "error": "Error"
+    "rulesTitle": "Commands and OBS link",
+    "liveRulesDesc": "Followers who are not quarantined only. !unirse pays the entry fee once; !turbo gives a 1.5 s boost, up to 3 per race. Exploded ships respawn; nobody is knocked out. The Rust engine decides and pays the podium.",
+    "liveCancelModalDesc": "You will cancel the race in Rust. Nobody gets a prize and every entry fee is refunded.",
+    "endReason": {
+      "owner": "Cancelled by the streamer.",
+      "offline": "Cancelled: the stream dropped or the app restarted.",
+      "paused": "Cancelled: the prize was paused at the finish.",
+      "failed": "Cancelled: the race could not be run or paid.",
+      "noPilots": "Cancelled: nobody joined before the start."
+    },
+    "errors": {
+      "invalidArgument": "Check the values: QC prize 1–100,000, Tickets 1–1,000, entry fee 0–10,000 and entries open 15–600 s.",
+      "feeNotBelowPrize": "The entry fee must be lower than the QC prize.",
+      "gameActive": "A race or minigame is already active. Wait for it to end or cancel it first.",
+      "earningPaused": "That reward type is paused in Settings → Economy.",
+      "offline": "The stream must be live to open a race.",
+      "walletNotActivated": "Activate the official wallet before giving Tickets.",
+      "cancelFailed": "Could not cancel: the race had already ended or changed state.",
+      "loadFailed": "Could not read the race state from the Rust backend.",
+      "unknown": "The race operation could not be completed."
     }
   },
   "giveaway": {
@@ -856,5 +891,7 @@
       }
     }
   },
-  "error": { "retry": "Retry" }
+  "error": {
+    "retry": "Retry"
+  }
 }

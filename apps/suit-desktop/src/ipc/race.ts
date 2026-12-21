@@ -63,12 +63,31 @@ export interface RaceView {
   refunded: number;
 }
 
+/** One pilot in the live order. Information only: the paid places are `podium`. */
+export interface RaceStanding {
+  /** 1-based place right now. */
+  place: number;
+  displayName: string;
+  shipId: string;
+  /** 0–1000 of the track; 1000 once finished. */
+  progressPermille: number;
+  turbosLeft: number;
+  turbo: boolean;
+  shield: boolean;
+  /** Exploded and respawning (never out of the race). */
+  respawning: boolean;
+  /** Rank at the finish line, once crossed. */
+  finishedRank: number | null;
+}
+
 export interface RaceState {
   /** The live race, or the last one that ended (`null` before the first). */
   race: RaceView | null;
   /** A race may be opened only while the stream is live. */
   live: boolean;
   serverNow: number;
+  /** The grid in race order from the countdown on; empty in the lobby and after the end. */
+  standings: RaceStanding[];
 }
 
 /** Poll `getState` about once a second while the page is visible. */
