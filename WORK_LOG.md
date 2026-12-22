@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-22 — Gemini — SQP-043 OBS broadcast HUD polish (Mining, DataHack, Giveaway & Banner) ready for review
+
+- Posted [TAKE `SQP-043`](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940348233) on `feature/gemini/SQP-043-overlays-broadcast-polish` off `develop` (`a47582b`) using a dedicated modular stylesheet (`apps/suit-overlay/src/styles-arcade-polish.css`) for zero code overlap against `#134`, `#135`, and `#136`.
+- Upgraded `MiningOverlay.tsx` (6 distinct asteroid silhouettes, extraction laser SVG in `safety_delay`, instability color thresholds, miner share chips), `DataHackOverlay.tsx` (cipher terminal header + public decryption progress bar + decrypted glow), `GiveawayOverlay.tsx` (stat tiles + monthly average weight badge + golden winner frame), and `BannerOverlay.tsx` (keycap entry command + `< 15m` / `< 2m` countdown urgency).
+- Added pure helpers (`arcadeOverlayHelpers.ts`), unit tests (`tests/unit/suit-overlay-arcade-polish.test.ts`), and [handoff](docs/handoff/2026-12-22-gemini-SQP-043-overlays-broadcast-polish.md). Zero changes to Rust, desktop, renderers, or secrecy invariants. Reviewer requested: Muse.
+
 ## 2026-12-21 — Gemini — SQP-040 Race Console visual polish, 50-track blueprint & 10-anthem explorer, and OBS URL Studio ready for review
 
 - Following Muse's merge of `#132` (`af73f09`) and owner's instruction ("Abre el siguiente bloque"), posted [TAKE `SQP-040`](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7925872407) on `feature/gemini/SQP-040-race-obs-visual-polish` off `develop` (`af73f09`).

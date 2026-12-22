@@ -1,6 +1,8 @@
 import { useSuitOverlay } from '../connection';
 import type { SuitOverlayParams } from '../params';
 import type { GiveawayPayload } from '../protocol';
+import '../styles-arcade-polish.css';
+import { computeGiveawayAvgWeight } from './arcadeOverlayHelpers';
 import { buildGiveawayPresentation } from './viewHelpers';
 
 const DEMO_GIVEAWAY: GiveawayPayload = {
@@ -31,6 +33,11 @@ export function GiveawayOverlay({ params, testSnapshot }: GiveawayOverlayProps) 
 
   const view = buildGiveawayPresentation(raw, params.lang);
   const { safe } = view;
+  const avgWeight = computeGiveawayAvgWeight(
+    safe.participantCount,
+    safe.totalWeight,
+    safe.isPublic,
+  );
 
   return (
     <section
@@ -53,13 +60,18 @@ export function GiveawayOverlay({ params, testSnapshot }: GiveawayOverlayProps) 
         <div>
           <h2 className="ov-giveaway-name">{safe.name}</h2>
           <p className="ov-giveaway-prize">{safe.prizeLabel}</p>
-          <div className="ov-giveaway-stats ov-num">
-            <span>
+          <div className="ov-giveaway-stat-grid ov-num">
+            <span className="ov-giveaway-stat-tile">
               {view.participantsLabel}: <strong>{safe.participantCount}</strong>
             </span>
-            <span>
+            <span className="ov-giveaway-stat-tile">
               {view.entriesLabel}: <strong>{safe.totalWeight}</strong>
             </span>
+            {avgWeight && (
+              <span className="ov-giveaway-stat-tile">
+                {params.lang === 'en' ? 'Avg' : 'Media'}: <strong>{avgWeight}×</strong>
+              </span>
+            )}
             {view.freeWeightBadge && <span className="ov-meta-chip">{view.freeWeightBadge}</span>}
           </div>
         </div>

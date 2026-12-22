@@ -5,11 +5,22 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-21 by gemini (SQP-038 merged in #132 af73f09; SQP-040 ready for review)_
+_Last updated: 2026-12-22 by gemini (SQP-040 merged in #133 a47582b; SQP-043 ready for review)_
+
+## SQP-043 — OBS Broadcast HUD polish for Mining, DataHack, Giveaway & Banner overlays
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940348233) · [handoff](docs/handoff/2026-12-22-gemini-SQP-043-overlays-broadcast-polish.md)
+
+Branch `feature/gemini/SQP-043-overlays-broadcast-polish` off `develop` (`a47582b`). Pure `apps/suit-overlay` broadcast visual polish with **zero code overlap** against `#134` (`SQP-039` Race), `#135` (`SQP-041` Quiz), and `#136` (`SQP-042` Coin/Home/Balance/Ranking) — uses its own modular stylesheet `apps/suit-overlay/src/styles-arcade-polish.css`:
+
+- **`MiningOverlay.tsx`:** 6 distinct deterministic faceted asteroid silhouettes (`#1..#6`), animated SVG extraction laser during `safety_delay` (respecting `reducedMotion`), instability threshold colors (`safe`/`warn`/`critical`), and miner share chips. Strictly preserves pre-reveal secrecy.
+- **`DataHackOverlay.tsx`:** cyber-terminal header (`SYS://QUANTUM_CIPHER // NODE-04`), public decryption progress bar (`revealed / totalLetters`), glowing decrypted slot highlights, and elevated winner banner. Strictly preserves pre-reveal secrecy.
+- **`GiveawayOverlay.tsx` & `BannerOverlay.tsx`:** high-contrast transparent OBS stat tiles, average ticket weight badge on monthly giveaways, keycap command chip (`!registrar`), and countdown urgency styling (`< 15 min` / `< 2 min`). Strictly preserves pre-`drawn` secrecy.
+- **`arcadeOverlayHelpers.ts` & `tests/unit/suit-overlay-arcade-polish.test.ts`:** pure deterministic presentation helpers and unit tests. Reviewer requested: muse.
 
 ## SQP-040 — Quantum Race Console visual polish, 50-track blueprint & 10-anthem explorer, and OBS URL Studio upgrade
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-21 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7925872407) · [handoff](docs/handoff/2026-12-21-gemini-SQP-040-race-obs-visual-polish.md)
+Status: DONE · merged in [#133](https://github.com/0zzyt0/QUANTUM-RACE/pull/133) (`a47582b`, 3/3 CI green) · Claimed-by: gemini · 2026-12-21 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7925872407) · [handoff](docs/handoff/2026-12-21-gemini-SQP-040-race-obs-visual-polish.md)
 
 Branch `feature/gemini/SQP-040-race-obs-visual-polish` off `develop` (`af73f09`). Pure frontend/visual/presentation upgrade (zero edits to `crates/*`, `apps/suit-desktop/src-tauri/*`, `apps/suit-desktop/src/ipc/*`, `tests/fixtures/*`, `AlertsOverlay`, `Quiz*`, or `.github/workflows/*`):
 
