@@ -11,6 +11,8 @@ import {
 import { useSuitOverlay } from '../connection';
 import type { SuitOverlayParams } from '../params';
 import { PixelSceneView } from '../pixi/PixelSceneView';
+import '../styles-arcade-polish.css';
+import { computeDataHackProgress } from './arcadeOverlayHelpers';
 import { buildDataHackPresentation } from './viewHelpers';
 
 const PHASE_LABELS: Record<'es' | 'en', Record<MinigamePhase, string>> = {
@@ -86,6 +88,7 @@ export function DataHackOverlay({ params, reducedMotion, testSnapshot }: DataHac
 
   const displayPattern = active.revealedWord ?? active.maskedPattern;
   const cells = useMemo(() => parseMaskedSlots(displayPattern), [displayPattern]);
+  const progress = useMemo(() => computeDataHackProgress(cells), [cells]);
   const lang = params.lang;
   const view = buildDataHackPresentation(active, lang);
   const wildcardSlots = Array.from({ length: active.wildcardsTotal }, (_, i) => i);
@@ -123,6 +126,20 @@ export function DataHackOverlay({ params, reducedMotion, testSnapshot }: DataHac
         </header>
 
         <div className="ov-hack-terminal">
+          <div className="ov-hack-sysline ov-num">
+            <span>SYS://QUANTUM_CIPHER // NODE-04</span>
+            <span>
+              {lang === 'en' ? 'DECRYPTION' : 'DESCIFRADO'} {progress.pct}% ({progress.revealed}/
+              {progress.totalLetters})
+            </span>
+          </div>
+          {progress.totalLetters > 0 && (
+            <div className="ov-hack-progress-wrap" aria-hidden>
+              <div className="ov-hack-progress-track">
+                <div className="ov-hack-progress-fill" style={{ width: `${progress.pct}%` }} />
+              </div>
+            </div>
+          )}
           <div className="ov-hack-top">
             <span className="ov-title ov-hack-cat">
               {active.category ?? (lang === 'en' ? 'ENCRYPTED PAYLOAD' : 'CARGA CIFRADA')}

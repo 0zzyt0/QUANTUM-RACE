@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useSuitOverlay } from '../connection';
 import type { SuitOverlayParams } from '../params';
 import { isSafeMediaUrl, type BannerPayload } from '../protocol';
+import '../styles-arcade-polish.css';
+import { computeBannerUrgency } from './arcadeOverlayHelpers';
 
 const DEMO_BANNER: BannerPayload = {
   visible: true,
@@ -53,6 +55,7 @@ export function BannerOverlay({ params }: { params: SuitOverlayParams }) {
     typeof snapshot.closesAtMs === 'number'
       ? Math.max(0, snapshot.closesAtMs - (nowMs + clockOffsetMs))
       : null;
+  const urgency = computeBannerUrgency(remainingMs);
 
   return (
     <aside className="ov-card ov-banner" aria-label={snapshot.title}>
@@ -68,11 +71,11 @@ export function BannerOverlay({ params }: { params: SuitOverlayParams }) {
         <div className="ov-banner-foot ov-num">
           {snapshot.entryCommand && (
             <span>
-              {copy.join} <code>{snapshot.entryCommand}</code>
+              {copy.join} <code className="ov-banner-cmd-key">{snapshot.entryCommand}</code>
             </span>
           )}
           {remainingMs !== null && (
-            <span className="ov-banner-timer">{formatCountdown(remainingMs)}</span>
+            <span className={`ov-banner-timer is-${urgency}`}>{formatCountdown(remainingMs)}</span>
           )}
         </div>
       </div>

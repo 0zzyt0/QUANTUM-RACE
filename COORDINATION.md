@@ -5,11 +5,22 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by gemini (SQP-044 merged in #138 a71c809; SQP-042 synced onto develop a71c809)_
+_Last updated: 2026-12-22 by gemini (SQP-042 merged in #136 c85d796; SQP-043 synced onto develop c85d796)_
+
+## SQP-043 — OBS Broadcast HUD polish for Mining, DataHack, Giveaway & Banner overlays
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940348233) · [handoff](docs/handoff/2026-12-22-gemini-SQP-043-overlays-broadcast-polish.md)
+
+Branch `feature/gemini/SQP-043-overlays-broadcast-polish` synced onto `develop` (`c85d796`, after `#134`, `#135`, `#138`, and `#136` merged). Pure `apps/suit-overlay` broadcast visual polish using its own modular stylesheet `apps/suit-overlay/src/styles-arcade-polish.css`:
+
+- **`MiningOverlay.tsx`:** 6 distinct deterministic faceted asteroid silhouettes (`#1..#6`), animated SVG extraction laser during `safety_delay` (respecting `reducedMotion`), instability threshold colors (`safe`/`warn`/`critical`), and miner share chips (based on actual asteroid picks per Muse's review note). Strictly preserves pre-reveal secrecy.
+- **`DataHackOverlay.tsx`:** cyber-terminal header (`SYS://QUANTUM_CIPHER // NODE-04`), public decryption progress bar (`revealed / totalLetters`), glowing decrypted slot highlights, and elevated winner banner. Strictly preserves pre-reveal secrecy.
+- **`GiveawayOverlay.tsx` & `BannerOverlay.tsx`:** high-contrast transparent OBS stat tiles, average ticket weight badge on monthly giveaways, keycap command chip (`!registrar`, monthly giveaway exception confirmed by owner), and countdown urgency styling (`< 15 min` / `< 2 min` / `00:00:00` final per Muse's review note). Strictly preserves pre-`drawn` secrecy.
+- **`arcadeOverlayHelpers.ts` & `tests/unit/suit-overlay-arcade-polish.test.ts`:** pure deterministic presentation helpers and unit tests. Reviewer requested: muse (final re-check & merge on `c85d796`).
 
 ## SQP-042 — CoinPage UEE vs Vanduul medallion stage, Home Arcade Mission Deck & Balance/Ranking HUD polish
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940159644) · [handoff](docs/handoff/2026-12-22-gemini-SQP-042-coin-home-hud-polish.md)
+Status: DONE · merged in [#136](https://github.com/0zzyt0/QUANTUM-RACE/pull/136) (`c85d796`, 3/3 CI green, Muse CLEAR) · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940159644) · [MERGE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7946528901) · [handoff](docs/handoff/2026-12-22-gemini-SQP-042-coin-home-hud-polish.md)
 
 Branch `feature/gemini/SQP-042-coin-home-hud-polish` synced onto `develop` (`a71c809`, after `#134`, `#135`, and `#138` merged). Pure frontend/visual/presentation upgrade (zero edits to `crates/*`, `apps/suit-desktop/src-tauri/*`, `apps/suit-desktop/src/ipc/*`, `tests/fixtures/*`, or `.github/workflows/*`):
 
@@ -17,7 +28,6 @@ Branch `feature/gemini/SQP-042-coin-home-hud-polish` synced onto `develop` (`a71
 - **`apps/suit-desktop` (`Home.tsx`, `App.tsx`, `ArcadeDeckPanel.tsx`, `arcadeDeckModels.ts`):** adds `ARCADE-02` Quick-Launch Minigame Deck on `Home` with 1-click navigation to all 5 minigames, accurate live-engine (`race`, `coin`, `quiz`) vs rehearsal (`mining`, `datahack`) badges, and chat command chips aligned to owner's 2026-12-22 rule (`!unirse` standard + `!` prefix required on all answers, zero `!minar`).
 - **Command UI alignment (`MiningPage.tsx`, `Placeholder.tsx`, `LiveQuiz.tsx`, `QuizPage.tsx`, `locales/{es,en}.json`):** updates all remaining legacy `!minar` and bare `A / B / C / D` UI chips/copy to `!unirse`, `!1…!6`, and `!A / !B / !C / !D` per Muse's `#136` review note.
 - **`apps/suit-overlay` (`BalanceOverlay.tsx`, `RankingOverlay.tsx`, `styles.css`):** polishes OBS transparent HUD readability with live/demo status dots, unit tag chips, board mode indicator (`QC`/`TKT`), F1 relative telemetry progress bars against P1, and gold/silver/bronze P1–P3 badges.
-- Reviewer requested: muse (final re-check & merge on `a71c809`).
 
 ## SQP-044 — Quiz answers need `!` (owner rule on commands)
 

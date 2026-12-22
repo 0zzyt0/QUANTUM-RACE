@@ -11,6 +11,8 @@ import {
 import { useSuitOverlay } from '../connection';
 import type { SuitOverlayParams } from '../params';
 import { PixelSceneView } from '../pixi/PixelSceneView';
+import '../styles-arcade-polish.css';
+import { getAsteroidSilhouette, getInstabilityTone } from './arcadeOverlayHelpers';
 import { buildMiningPresentation } from './viewHelpers';
 
 const PHASE_LABELS: Record<'es' | 'en', Record<MinigamePhase, string>> = {
@@ -97,7 +99,10 @@ export function MiningOverlay({ params, reducedMotion, testSnapshot }: MiningOve
   const firing = active.phase === 'safety_delay';
 
   return (
-    <section className="ov-stage ov-mining" aria-label="Minería Loca">
+    <section
+      className={`ov-stage ov-mining${reducedMotion ? ' is-reduced-motion' : ''}`}
+      aria-label="Minería Loca"
+    >
       <PixelSceneView
         seed={active.cosmeticSeed ?? 20261214}
         transparent={params.transparent}
@@ -135,6 +140,11 @@ export function MiningOverlay({ params, reducedMotion, testSnapshot }: MiningOve
         <div className="ov-mining-grid">
           {active.asteroids.map((ast) => {
             const content = ast.content;
+            const shape = getAsteroidSilhouette(ast.slot);
+            const tone = getInstabilityTone(ast.instabilityPct);
+            const totalMiners = active.asteroids.reduce((sum, item) => sum + item.minersCount, 0);
+            const sharePct =
+              totalMiners > 0 ? Math.round((ast.minersCount / totalMiners) * 100) : 0;
             return (
               <article
                 key={ast.slot}
@@ -142,15 +152,18 @@ export function MiningOverlay({ params, reducedMotion, testSnapshot }: MiningOve
               >
                 <div className="ov-asteroid-head">
                   <span className="ov-title ov-asteroid-slot">#{ast.slot}</span>
-                  <span className="ov-num ov-subtle">
-                    {ast.minersCount} {lang === 'en' ? 'miners' : 'mineros'}
-                  </span>
+                  <div className="ov-race-meta ov-num">
+                    <span className="ov-subtle">
+                      {ast.minersCount} {lang === 'en' ? 'miners' : 'mineros'}
+                    </span>
+                    {ast.minersCount > 0 && <span className="ov-asteroid-share">{sharePct}%</span>}
+                  </div>
                 </div>
 
                 <div className="ov-asteroid-visual" aria-hidden>
                   <svg viewBox="0 0 96 64" className="ov-asteroid-svg">
                     <polygon
-                      points="18,46 10,28 26,10 58,8 84,22 86,44 64,58 32,56"
+                      points={shape.polygon}
                       fill={
                         content === 'gold'
                           ? '#3a2b0d'
@@ -169,24 +182,38 @@ export function MiningOverlay({ params, reducedMotion, testSnapshot }: MiningOve
                       }
                       strokeWidth="2.5"
                     />
-                    {content === 'gold' && (
-                      <>
-                        <polygon points="36,24 48,18 54,30 42,36" fill="#ffb020" />
-                        <polygon points="56,34 68,28 70,40 58,44" fill="#ffd86b" />
-                      </>
-                    )}
-                    {content === 'quantanium' && (
-                      <>
-                        <polygon points="34,20 46,34 38,44 26,30" fill="#ff3b5c" />
-                        <polygon points="56,18 70,32 60,46 48,30" fill="#ff7aa2" />
-                      </>
-                    )}
+                    {content === 'gold' &&
+                      shape.veins.map((pts, idx) => (
+                        <polygon
+                          key={`g-${idx}`}
+                          points={pts}
+                          fill={idx === 0 ? '#ffb020' : '#ffd86b'}
+                        />
+                      ))}
+                    {content === 'quantanium' &&
+                      shape.veins.map((pts, idx) => (
+                        <polygon
+                          key={`q-${idx}`}
+                          points={pts}
+                          fill={idx === 0 ? '#ff3b5c' : '#ff7aa2'}
+                        />
+                      ))}
                     {content === 'hidden' && (
-                      <path
-                        d="M30 30 L44 22 M54 28 L68 38 M38 42 L52 44"
-                        stroke="#2d4c6e"
-                        strokeWidth="2"
-                      />
+                      <path d={shape.cracks} stroke="#2d4c6e" strokeWidth="2" />
+                    )}
+                    {firing && ast.minersCount > 0 && (
+                      <>
+                        <line
+                          x1="48"
+                          y1="0"
+                          x2="48"
+                          y2="32"
+                          stroke="#22d3ee"
+                          strokeWidth="3"
+                          className="ov-asteroid-laser"
+                        />
+                        <circle cx="48" cy="32" r="5" fill="#67e8f9" opacity="0.85" />
+                      </>
                     )}
                   </svg>
                 </div>
@@ -195,7 +222,7 @@ export function MiningOverlay({ params, reducedMotion, testSnapshot }: MiningOve
 
                 <div className="ov-asteroid-meter" aria-hidden>
                   <span
-                    className="ov-asteroid-meter-fill"
+                    className={`ov-asteroid-meter-fill is-${tone}`}
                     style={{ width: `${ast.instabilityPct}%` }}
                   />
                 </div>
