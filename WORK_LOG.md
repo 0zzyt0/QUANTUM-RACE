@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-21 — Claude — SQP-039 live Race on closed circuits, ready for review
+
+- Owner go ("Empezar SQP-039"). Branch `feature/claude/SQP-039-closed-circuits-rust`, rebased on `develop` `a47582b` after `#133` merged.
+- One track source: 50 JSON files in `crates/suit-games/tracks` from `buildCanonicalTrackJson`; `tests/unit/race-tracks-shared.test.ts` guards parity (`UPDATE_RACE_TRACKS=1` regenerates). Rust embeds them and sends their `geometryRev`.
+- Rust laps: `Track::with_laps`/`local`/`crossing`; lap-aware asteroids, worms (one latch per crater per lap) and crates; `race_ms_for` (3 laps = size target, 30 s–5 min, approved by the owner on 2026-12-22). `RaceConfig.laps`/`musicTrack`; `TrackRef.closed/laps/lapLengthMm`; `Snapshot.musicTrack`. Fixtures regenerated; ADR-0024 updated.
+- Console: `RacePage` open/closed group, 10 systems, laps stepper, music select; `raceLiveModels` mirrors `check_config`.
+- Verified locally: Rust 367 passed, clippy and fmt clean; `pnpm check` 85 files, 842 passed, 1 skipped; form checked in the browser (sends `laps` and `musicTrack`).
+
 ## 2026-12-21 — Gemini — SQP-040 Race Console visual polish, 50-track blueprint & 10-anthem explorer, and OBS URL Studio ready for review
 
 - Following Muse's merge of `#132` (`af73f09`) and owner's instruction ("Abre el siguiente bloque"), posted [TAKE `SQP-040`](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7925872407) on `feature/gemini/SQP-040-race-obs-visual-polish` off `develop` (`af73f09`).

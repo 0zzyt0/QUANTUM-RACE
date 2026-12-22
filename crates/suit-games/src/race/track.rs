@@ -2,15 +2,28 @@
 //! centreline distance `s`, in millimetres.
 //!
 //! The source is the shared track JSON (`RaceTrackJson` in
-//! `packages/suit-renderers`). Anchors there are a fraction `t` of the
-//! track, so `s = round(t × lengthMm)`; the overlay places a ship at
-//! `progress = s / lengthMm` on the same parameter. `lat` is the offset from
-//! the centreline. The 3D shape (loop, crossing) does not matter here: the
-//! two branches of the crossing have different `s` and never meet.
+//! `packages/suit-renderers`), exported once per route to
+//! `crates/suit-games/tracks/<system>-<variant>.json` (SQP-039): the overlay
+//! draws the same file and Rust reads its `geometryRev`, so the two can no
+//! longer drift. A Vitest test fails if the generator and the files differ.
+//!
+//! Anchors are a fraction `t` of one lap, so `s = round(t × lengthMm)`; the
+//! overlay places a ship at `progress = s / lengthMm` on the same parameter.
+//! `lat` is the offset from the centreline. The 3D shape (loop, crossing)
+//! does not matter here: the two branches of the crossing have different
+//! `s` and never meet.
+//!
+//! A closed circuit is raced for 1–10 laps: `s` runs over the whole race
+//! (`length_mm = lap_mm × laps`) and every feature repeats each lap.
 
 use serde::Deserialize;
 
 use super::proto::CrateKind;
+
+/// Most laps a closed circuit can be raced for (owner, 2026-12-21).
+pub const MAX_LAPS: u8 = 10;
+/// Laps of a closed circuit when the streamer does not say.
+pub const DEFAULT_CLOSED_LAPS: u8 = 3;
 
 /// The start platform keeps its wide half-width over this distance.
 pub const START_ZONE_MM: i64 = 112_000;
@@ -51,6 +64,10 @@ struct CrateJson {
 struct TrackJson {
     system: String,
     variant: u8,
+    #[serde(default)]
+    closed: bool,
+    #[serde(default)]
+    geometry_rev: String,
     length_mm: i64,
     base_half_width_mm: i64,
     start_half_width_mm: i64,
@@ -87,6 +104,15 @@ pub struct CrateSpot {
 pub struct Track {
     pub system: String,
     pub variant: u8,
+    /// A lap circuit (`arccorp`, `microtech`, `hurston`, `grimhex`, `orison`).
+    pub closed: bool,
+    /// The file's content revision, sent to the overlay as `geometryRev`.
+    pub geometry_rev: String,
+    /// One lap (the whole route on an open track).
+    pub lap_mm: i64,
+    /// 1 on open routes; 1–10 on closed circuits.
+    pub laps: u8,
+    /// The whole race: `lap_mm × laps`.
     pub length_mm: i64,
     pub base_half_width_mm: i64,
     pub start_half_width_mm: i64,
@@ -222,9 +248,16 @@ impl Track {
         if crates.len() > 64 {
             return Err(TrackError("more than 64 crates".into()));
         }
+        if j.geometry_rev.len() > 64 {
+            return Err(TrackError("geometryRev".into()));
+        }
         Ok(Track {
             system: j.system,
             variant: j.variant,
+            closed: j.closed,
+            geometry_rev: j.geometry_rev,
+            lap_mm: len,
+            laps: 1,
             length_mm: len,
             base_half_width_mm: j.base_half_width_mm,
             start_half_width_mm: j.start_half_width_mm,
@@ -236,9 +269,45 @@ impl Track {
         })
     }
 
+    /// The same circuit raced for `laps` laps. Only closed circuits have
+    /// more than one; every feature repeats each lap.
+    pub fn with_laps(mut self, laps: u8) -> Result<Track, TrackError> {
+        if !(1..=MAX_LAPS).contains(&laps) || (!self.closed && laps != 1) {
+            return Err(TrackError(format!("{laps} laps")));
+        }
+        // Worm latches are one bit per crater and lap.
+        if self.craters.len() * usize::from(laps) > 64 {
+            return Err(TrackError("too many craters for the laps".into()));
+        }
+        self.laps = laps;
+        self.length_mm = self.lap_mm * i64::from(laps);
+        Ok(self)
+    }
+
+    /// Where `s` falls within its lap.
+    pub fn local(&self, s: i64) -> i64 {
+        s.rem_euclid(self.lap_mm)
+    }
+
+    /// The lap `s` is on, from 0 (the finish line counts as the last lap).
+    pub fn lap_of(&self, s: i64) -> u8 {
+        let lap = (s / self.lap_mm).clamp(0, i64::from(self.laps) - 1);
+        u8::try_from(lap).unwrap_or(0)
+    }
+
+    /// Where a ship moving from `from` to `to` passes `anchor` (a position
+    /// within one lap), on the first lap it does: `(lap, s)`.
+    pub fn crossing(&self, from: i64, to: i64, anchor: i64) -> Option<(u8, i64)> {
+        (0..self.laps).find_map(|lap| {
+            let at = anchor + self.lap_mm * i64::from(lap);
+            (from < at && at <= to).then_some((lap, at))
+        })
+    }
+
     /// The usable half-width at `s`, tapering into and out of the start
-    /// platform and the chokes.
+    /// platform and the chokes (of `s`'s lap).
     pub fn half_width_at(&self, s: i64) -> i64 {
+        let s = self.local(s);
         let base = self.base_half_width_mm;
         let mut w = if s <= START_ZONE_MM {
             self.start_half_width_mm
@@ -262,22 +331,24 @@ impl Track {
         w
     }
 
-    /// The choke `s` is in, if any.
+    /// The choke `s` is in, if any (the same choke on every lap).
     pub fn choke_at(&self, s: i64) -> Option<usize> {
+        let s = self.local(s);
         self.chokes
             .iter()
             .position(|c| (c.from_mm..=c.to_mm).contains(&s))
     }
 
     pub fn in_nebula(&self, s: i64) -> bool {
+        let s = self.local(s);
         self.nebulae_mm.iter().any(|&(a, b)| (a..=b).contains(&s))
     }
 }
 
-/// The provisional track of a system and variant, until the 25 shared JSON
-/// files land (after #120): the v9 layout Gemini's generator uses for every
-/// route (2 chokes, 4 craters, 7 asteroids, 3 nebulae, 12 crates) on a
-/// 2.2 km course. Its `geometryRev` is [`BUILTIN_REV`].
+/// A fixed v9-layout test track (2 chokes, 4 craters, 7 asteroids,
+/// 3 nebulae, 12 crates) on a 2.2 km course, with round numbers the
+/// simulation tests rely on. The app races the shared files of [`shared_json`].
+#[cfg(test)]
 pub fn builtin_json(system: &str, variant: u8) -> String {
     let crates: Vec<_> = [
         (0.075, "shield"),
@@ -321,8 +392,72 @@ pub fn builtin_json(system: &str, variant: u8) -> String {
     .to_string()
 }
 
-/// `geometryRev` of a [`builtin_json`] track.
-pub const BUILTIN_REV: &str = "builtin-v9";
+/// The routes, as `RACE_TRACK_IDS` in `packages/suit-renderers`: 5 open
+/// routes, then the 5 closed circuits.
+pub const SYSTEMS: [&str; 10] = [
+    "stanton",
+    "pyro",
+    "nyx",
+    "terra",
+    "crusader",
+    "arccorp",
+    "microtech",
+    "hurston",
+    "grimhex",
+    "orison",
+];
+
+/// Whether `system` is one of the 5 closed lap circuits.
+pub fn is_closed(system: &str) -> bool {
+    SYSTEMS[5..].contains(&system)
+}
+
+macro_rules! shared_tracks {
+    ($($system:literal),*) => {
+        &[$(
+            ($system, [
+                include_str!(concat!("../../tracks/", $system, "-0.json")),
+                include_str!(concat!("../../tracks/", $system, "-1.json")),
+                include_str!(concat!("../../tracks/", $system, "-2.json")),
+                include_str!(concat!("../../tracks/", $system, "-3.json")),
+                include_str!(concat!("../../tracks/", $system, "-4.json")),
+            ]),
+        )*]
+    };
+}
+
+/// The 50 shared track files, embedded in the binary.
+const SHARED: &[(&str, [&str; 5])] = shared_tracks!(
+    "stanton",
+    "pyro",
+    "nyx",
+    "terra",
+    "crusader",
+    "arccorp",
+    "microtech",
+    "hurston",
+    "grimhex",
+    "orison"
+);
+
+/// The shared track JSON of a route (variant 0–4), as the overlay draws it.
+pub fn shared_json(system: &str, variant: u8) -> Option<&'static str> {
+    SHARED
+        .iter()
+        .find(|(s, _)| *s == system)
+        .and_then(|(_, v)| v.get(usize::from(variant)).copied())
+}
+
+/// The track a race runs on: the shared file of the route, for `laps` laps.
+pub fn load(system: &str, variant: u8, laps: u8) -> Result<Track, TrackError> {
+    let json = shared_json(system, variant)
+        .ok_or_else(|| TrackError(format!("unknown route {system}-{variant}")))?;
+    let track = Track::from_json(json)?;
+    if track.system != system || track.variant != variant || track.closed != is_closed(system) {
+        return Err(TrackError("the file does not match its route".into()));
+    }
+    track.with_laps(laps)
+}
 
 fn lerp(a: i64, b: i64, num: i64, den: i64) -> i64 {
     a + (b - a) * num / den
@@ -381,6 +516,64 @@ pub(crate) mod tests {
         let mut v: serde_json::Value = serde_json::from_str(&sample_json()).unwrap();
         v["nebulaeT"][0] = serde_json::json!(-0.1);
         assert!(Track::from_json(&v.to_string()).is_err());
+    }
+
+    #[test]
+    fn all_50_shared_tracks_load_with_their_revision() {
+        for system in SYSTEMS {
+            for variant in 0..5 {
+                let laps = if is_closed(system) {
+                    DEFAULT_CLOSED_LAPS
+                } else {
+                    1
+                };
+                let t = load(system, variant, laps).unwrap();
+                assert_eq!(t.closed, is_closed(system), "{system}-{variant}");
+                let prefix = if t.closed { "v10c-" } else { "v9-" };
+                assert!(t.geometry_rev.starts_with(prefix), "{}", t.geometry_rev);
+                assert_eq!(t.length_mm, t.lap_mm * i64::from(laps));
+                assert_eq!(
+                    (t.chokes.len(), t.craters.len(), t.crates.len()),
+                    (2, 4, 12)
+                );
+            }
+        }
+        assert!(load("stanton", 5, 1).is_err());
+        assert!(load("sol", 0, 1).is_err());
+        assert!(shared_json("orison", 4).is_some());
+    }
+
+    #[test]
+    fn laps_only_on_closed_circuits_and_features_repeat() {
+        assert!(load("stanton", 0, 3).is_err(), "open routes run once");
+        assert!(load("arccorp", 0, 0).is_err());
+        assert!(load("arccorp", 0, 11).is_err());
+        let t = load("arccorp", 0, 10).unwrap();
+        assert_eq!(t.laps, 10);
+        let lap = t.lap_mm;
+        let choke = t.chokes[0].from_mm + 10;
+        assert_eq!(t.choke_at(choke), Some(0));
+        assert_eq!(
+            t.choke_at(choke + 3 * lap),
+            Some(0),
+            "the same choke on lap 4"
+        );
+        assert_eq!(
+            t.half_width_at(lap + 10),
+            t.start_half_width_mm,
+            "start gate each lap"
+        );
+        assert_eq!(t.lap_of(0), 0);
+        assert_eq!(t.lap_of(lap * 2 + 1), 2);
+        assert_eq!(
+            t.lap_of(t.length_mm),
+            9,
+            "the finish line is on the last lap"
+        );
+        let a = t.crates[0].s_mm;
+        assert_eq!(t.crossing(a - 5, a + 5, a), Some((0, a)));
+        assert_eq!(t.crossing(lap + a - 5, lap + a, a), Some((1, lap + a)));
+        assert_eq!(t.crossing(a, a + 5, a), None, "already past it");
     }
 
     #[test]

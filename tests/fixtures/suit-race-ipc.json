@@ -10,7 +10,9 @@
       "prizeAmount": 1000,
       "cajaLabel": null,
       "entryFeeQc": 100,
-      "lobbySeconds": 30
+      "lobbySeconds": 30,
+      "laps": 1,
+      "musicTrack": "auto"
     },
     "opensAt": 1765700000000,
     "lobbyClosesAt": 1765700030000,
