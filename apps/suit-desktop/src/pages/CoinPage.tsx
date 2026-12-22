@@ -49,6 +49,7 @@ import {
   isCoinRoundOpen,
   mapCoinIpcError,
 } from '../components/coinLiveModels';
+import { CoinMedallionStage } from '../components/CoinMedallionPreview';
 
 interface CoinPageProps {
   onOpenObs?: () => void;
@@ -304,37 +305,37 @@ export function CoinPage({ onOpenObs }: CoinPageProps) {
           </div>
 
           {!round ? (
-            <EmptyState
-              icon={Coins}
-              title={t('coin.emptyTitle')}
-              description={t('coin.emptyLiveDesc')}
-            />
+            <div className="suit-coin-split-card">
+              <CoinMedallionStage
+                phase="idle"
+                settledSide={null}
+                ueePct={50}
+                vanduulPct={50}
+                ueeVotes={0}
+                vanduulVotes={0}
+              />
+              <EmptyState
+                icon={Coins}
+                title={t('coin.emptyTitle')}
+                description={t('coin.emptyLiveDesc')}
+              />
+            </div>
           ) : (
             <div className="suit-coin-split-card">
-              <div className="suit-coin-sides">
-                <div
-                  className={`suit-coin-side is-uee${settledSide === 'heads' ? ' is-winner' : ''}`}
-                >
-                  <span className="suit-title">UEE (!cara)</span>
-                  <span className="suit-num suit-coin-pct">{split.ueePct}%</span>
-                  <span className="suit-hint suit-num">
-                    {t('coin.votesCount', { count: round.heads })}
-                  </span>
-                </div>
-                <div
-                  className={`suit-coin-side is-vanduul${settledSide === 'tails' ? ' is-winner' : ''}`}
-                >
-                  <span className="suit-title">VANDUUL (!cruz)</span>
-                  <span className="suit-num suit-coin-pct">{split.vanduulPct}%</span>
-                  <span className="suit-hint suit-num">
-                    {t('coin.votesCount', { count: round.tails })}
-                  </span>
-                </div>
-              </div>
-
-              <div className="suit-coin-bar" aria-hidden>
-                <div className="suit-coin-bar-uee" style={{ width: `${split.ueePct}%` }} />
-              </div>
+              <CoinMedallionStage
+                phase={
+                  round.state === 'open'
+                    ? 'open'
+                    : round.state === 'settled'
+                      ? 'settled'
+                      : 'cancelled'
+                }
+                settledSide={settledSide}
+                ueePct={split.ueePct}
+                vanduulPct={split.vanduulPct}
+                ueeVotes={round.heads}
+                vanduulVotes={round.tails}
+              />
 
               {round.state === 'open' ? (
                 <div className="suit-arcade-secret-row">

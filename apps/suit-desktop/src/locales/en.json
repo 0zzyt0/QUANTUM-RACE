@@ -50,7 +50,20 @@
     "giveawayStandby": "When you open a monthly or public giveaway, its prize, status and entries will appear here.",
     "viewers": "Viewer control and quarantine",
     "viewersTitle": "Fleet and economy module",
-    "viewersPending": "Inspect real wallets and manage audited viewer quarantine by Twitch login."
+    "viewersPending": "Inspect real wallets and manage audited viewer quarantine by Twitch login.",
+    "deck": {
+      "title": "Minigame command deck · Quick launch",
+      "hintOnline": "Stream live: live-wired minigames (Quantum Race, Heads or Tails & SC Quiz!) are ready to open.",
+      "hintOffline": "Stream offline: prepare settings and rehearsals; live rounds unlock as soon as the stream goes live.",
+      "modeLiveReady": "READY",
+      "modeLiveWait": "LIVE ENGINE",
+      "modeRehearsal": "REHEARSAL",
+      "raceDesc": "3D PBR space racing across 50 tracks with turbos, hazards & Chiptune music.",
+      "coinDesc": "3D UEE vs Vanduul coin flip by chat majority with zero entry fee.",
+      "quizDesc": "Star Citizen trivia with automatic rounds and configurable rewards.",
+      "miningDesc": "6 asteroids across 3 rounds with gold & unstable Quantanium (rehearsal).",
+      "datahackDesc": "Hidden word decryption with 3 global !letra wildcards (rehearsal)."
+    }
   },
   "viewers": {
     "searchLabel": "Search pilot by Twitch login",
@@ -593,6 +606,11 @@
     "hiddenSideNotice": "Winning side stays hidden on desktop and OBS until the Rust backend commits the reveal phase.",
     "tieNotice": "Round ended in a tie: nobody is paid (ADR-0023 §9).",
     "winningSide": "Official result: {{side}} · Full reward to every winner",
+    "stageStandby": "Standby · UEE / Vanduul",
+    "stageSpinning": "Voting open",
+    "stageWonUee": "UEE Victory",
+    "stageWonVanduul": "Vanduul Victory",
+    "stageTie": "Tie · No payout",
     "configTitle": "Parameters (preview)",
     "configHint": "No entry fee or pot split: configure the full reward per winner (QC or Tickets) and voting duration.",
     "fields": {

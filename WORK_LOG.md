@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-22 — Gemini — SQP-042 CoinPage UEE/Vanduul medallion stage, Home Arcade Deck & Balance/Ranking HUD polish ready for review
+
+- Following merge of `#133` (`a47582b`) and owner go ("Vamos a la opción B"), posted [TAKE `SQP-042`](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940159644) on `feature/gemini/SQP-042-coin-home-hud-polish` off `develop` (`a47582b`), avoiding any overlap with open `#134` (`SQP-039` Race) and `#135` (`SQP-041` Quiz).
+- Upgraded `CoinPage.tsx` with `CoinMedallionPreview.tsx` (UEE vs Vanduul crest cards using bundled local PNG emblems, embossed CSS-3D gold coin medallion respecting `prefers-reduced-motion`, glowing tug-of-war split bar) without altering `coinIpc` or pre-reveal secrecy.
+- Added `ARCADE-02` quick-launch deck on `Home.tsx` (`ArcadeDeckPanel.tsx`, `arcadeDeckModels.ts`, wired in `App.tsx`) with accurate live vs rehearsal engine status badges and 1-click navigation to all 5 minigames.
+- Polished `apps/suit-overlay/src/views/BalanceOverlay.tsx` and `RankingOverlay.tsx` (+ `styles.css`) for crisp OBS transparent HUD legibility (live/demo telemetry dot, F1 relative ratio bars against P1, P1–P3 podium styling).
+- Added unit tests (`tests/unit/suit-desktop-home-coin.test.ts`), ES/EN locale parity, and [handoff](docs/handoff/2026-12-22-gemini-SQP-042-coin-home-hud-polish.md). Zero Rust/Tauri/IPC/fixture/workflow changes. Reviewer requested: Muse.
+
 ## 2026-12-21 — Gemini — SQP-040 Race Console visual polish, 50-track blueprint & 10-anthem explorer, and OBS URL Studio ready for review
 
 - Following Muse's merge of `#132` (`af73f09`) and owner's instruction ("Abre el siguiente bloque"), posted [TAKE `SQP-040`](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7925872407) on `feature/gemini/SQP-040-race-obs-visual-polish` off `develop` (`af73f09`).

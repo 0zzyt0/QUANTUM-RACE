@@ -5,11 +5,22 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-21 by gemini (SQP-038 merged in #132 af73f09; SQP-040 ready for review)_
+_Last updated: 2026-12-22 by gemini (SQP-040 merged in #133 a47582b; SQP-042 ready for review)_
+
+## SQP-042 — CoinPage UEE vs Vanduul medallion stage, Home Arcade Mission Deck & Balance/Ranking HUD polish
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940159644) · [handoff](docs/handoff/2026-12-22-gemini-SQP-042-coin-home-hud-polish.md)
+
+Branch `feature/gemini/SQP-042-coin-home-hud-polish` off `develop` (`a47582b`). Pure frontend/visual/presentation upgrade with zero overlap against `#134` (`SQP-039` Race) or `#135` (`SQP-041` Quiz), and zero edits to `crates/*`, `apps/suit-desktop/src-tauri/*`, `apps/suit-desktop/src/ipc/*`, `tests/fixtures/*`, or `.github/workflows/*`:
+
+- **`apps/suit-desktop` (`CoinPage.tsx`, `CoinMedallionPreview.tsx`):** replaces the plain text split card in `COIN-01` with a tactical UEE vs Vanduul Clash Stage featuring the local emblem artwork (`uee-emblem.png`, `vanduul-emblem.png`), an embossed CSS-3D gold coin medallion (spins while open, locks onto the winning face once settled, respects `prefers-reduced-motion`), and a glowing tug-of-war vote bar with a 50 % equilibrium notch. Strictly preserves Rust `coinIpc` authority and hidden outcome before settlement.
+- **`apps/suit-desktop` (`Home.tsx`, `App.tsx`, `ArcadeDeckPanel.tsx`, `arcadeDeckModels.ts`):** adds `ARCADE-02` Quick-Launch Minigame Deck on `Home` with 1-click navigation to all 5 minigames, accurate live-engine (`race`, `coin`, `quiz`) vs rehearsal (`mining`, `datahack`) badges, and chat command chips.
+- **`apps/suit-overlay` (`BalanceOverlay.tsx`, `RankingOverlay.tsx`, `styles.css`):** polishes OBS transparent HUD readability with live/demo status dots, unit tag chips, board mode indicator (`QC`/`TKT`), F1 relative telemetry progress bars against P1, and gold/silver/bronze P1–P3 badges.
+- Reviewer requested: muse (independent review).
 
 ## SQP-040 — Quantum Race Console visual polish, 50-track blueprint & 10-anthem explorer, and OBS URL Studio upgrade
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-21 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7925872407) · [handoff](docs/handoff/2026-12-21-gemini-SQP-040-race-obs-visual-polish.md)
+Status: DONE · merged in [#133](https://github.com/0zzyt0/QUANTUM-RACE/pull/133) (`a47582b`, 3/3 CI green) · Claimed-by: gemini · 2026-12-21 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7925872407) · [handoff](docs/handoff/2026-12-21-gemini-SQP-040-race-obs-visual-polish.md)
 
 Branch `feature/gemini/SQP-040-race-obs-visual-polish` off `develop` (`af73f09`). Pure frontend/visual/presentation upgrade (zero edits to `crates/*`, `apps/suit-desktop/src-tauri/*`, `apps/suit-desktop/src/ipc/*`, `tests/fixtures/*`, `AlertsOverlay`, `Quiz*`, or `.github/workflows/*`):
 

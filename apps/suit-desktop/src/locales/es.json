@@ -50,7 +50,20 @@
     "giveawayStandby": "Cuando abras un sorteo mensual o público aparecerán aquí el premio, el estado y las participaciones.",
     "viewers": "Control de espectadores y cuarentena",
     "viewersTitle": "Módulo de flota y economía",
-    "viewersPending": "Consulta carteras reales y gestiona la cuarentena auditada por login de Twitch."
+    "viewersPending": "Consulta carteras reales y gestiona la cuarentena auditada por login de Twitch.",
+    "deck": {
+      "title": "Centro de minijuegos · Lanzador rápido",
+      "hintOnline": "Directo activo: los minijuegos en vivo (Quantum Race, Cara o Cruz y SC Quiz!) están listos para abrir ronda.",
+      "hintOffline": "Emisión offline: puedes preparar configuraciones y ensayos; las rondas en vivo se desbloquean al detectar el directo.",
+      "modeLiveReady": "LISTO",
+      "modeLiveWait": "MOTOR VIVO",
+      "modeRehearsal": "ENSAYO",
+      "raceDesc": "Carreras 3D PBR en 50 circuitos con turbos, trampas y banda sonora Chiptune.",
+      "coinDesc": "Moneda 3D UEE vs Vanduul por mayoría de chat sin coste de entrada.",
+      "quizDesc": "Preguntas de Star Citizen con rondas automáticas y premios configurables.",
+      "miningDesc": "6 asteroides en 3 rondas con oro y Quantanium inestable (consola de ensayo).",
+      "datahackDesc": "Palabra oculta colaborativa con 3 comodines !letra (consola de ensayo)."
+    }
   },
   "viewers": {
     "searchLabel": "Buscar piloto por login de Twitch",
@@ -593,6 +606,11 @@
     "hiddenSideNotice": "Cara ganadora oculta en escritorio y OBS hasta que el backend Rust confirme la fase de revelación.",
     "tieNotice": "Empate en la ronda: nadie recibe premio (ADR-0023 §9).",
     "winningSide": "Resultado oficial: {{side}} · Premio íntegro a cada ganador",
+    "stageStandby": "Listo · UEE / Vanduul",
+    "stageSpinning": "Votación abierta",
+    "stageWonUee": "Victoria UEE",
+    "stageWonVanduul": "Victoria Vanduul",
+    "stageTie": "Empate · Sin pago",
     "configTitle": "Parámetros (ensayo)",
     "configHint": "Sin cuota de entrada ni bote: elige el premio íntegro por ganador (QC o Tickets) y la duración de votación.",
     "fields": {
