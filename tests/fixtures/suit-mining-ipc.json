@@ -1,0 +1,75 @@
+{
+  "live": true,
+  "mining": {
+    "asteroids": [
+      {
+        "content": "hidden",
+        "instabilityPct": 0,
+        "label": "AST-01",
+        "minersCount": 0,
+        "slot": 1
+      },
+      {
+        "content": "hidden",
+        "instabilityPct": 50,
+        "label": "AST-02",
+        "minersCount": 1,
+        "slot": 2
+      },
+      {
+        "content": "hidden",
+        "instabilityPct": 0,
+        "label": "AST-03",
+        "minersCount": 0,
+        "slot": 3
+      },
+      {
+        "content": "hidden",
+        "instabilityPct": 0,
+        "label": "AST-04",
+        "minersCount": 0,
+        "slot": 4
+      },
+      {
+        "content": "hidden",
+        "instabilityPct": 0,
+        "label": "AST-05",
+        "minersCount": 0,
+        "slot": 5
+      },
+      {
+        "content": "hidden",
+        "instabilityPct": 0,
+        "label": "AST-06",
+        "minersCount": 0,
+        "slot": 6
+      }
+    ],
+    "config": {
+      "consolation": {
+        "amount": 150,
+        "kind": "qc"
+      },
+      "entryFeeQc": 100,
+      "lobbySeconds": 60,
+      "penaltyQc": 50,
+      "prize": {
+        "amount": 1000,
+        "kind": "qc"
+      },
+      "roundSeconds": 45
+    },
+    "end": null,
+    "id": "00000000-0000-4000-8000-000000000000",
+    "participantCount": 2,
+    "penaltyQc": 50,
+    "phase": "running",
+    "potQc": 200,
+    "prizeAmount": 1000,
+    "prizeKind": "qc",
+    "remainingMs": 30000,
+    "round": 1,
+    "roundWinners": [],
+    "totalRounds": 3
+  }
+}

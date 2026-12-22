@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-22 — ChatGPT — SQP-048 live integration resumed
+
+[Owner decisions](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7954520299). Ordinary loss consumes fees. Only a failed word guess costs a life. Support streamer input and private random selection. Build on #142 at d4d468a including #141, pending both reviews and integration.
+
 ## 2026-12-22 — ChatGPT — SQP-048 rules and rehearsal
 
 [Progress note](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md) for `7fdbfea`. The two-life Rust round returns a single QC or ticket award, no winner or cancellation. The rehearsal now supports either prize currency and a finish without a winner. Rust formatting, scoped Clippy and 78 game tests passed. One fixture writer stayed ignored. The desktop web build and Chromium rehearsal passed. `pnpm check` passed with 852 tests and one skipped private-bank check. No real chat, OBS or wallet operations. Retaining SQP-048 for live integration with the shared lobby and receipts in #141. Pending owner decisions cover normal fees without a winner, letter misses and the word source.
@@ -19,6 +23,27 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 ## 2026-12-22 — ChatGPT — SQP-048 DataHack claim
 
 [Owner decisions and scope](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950338229). Two lives per player and a full QC or ticket prize set by the streamer. End without an award when nobody solves the word. Natural expiry and cancellation are separate outcomes. Claim only, no implementation tests yet.
+
+## 2026-12-22 — Claude — SQP-047b Minería Loca engine, host and live console
+
+- `suit_games::mining` on top of SQP-047a. It follows ADR-0023 §9 and Aaron's decisions of 2026-12-15 and 2026-12-22.
+- Router: `!1`…`!6` picks and the Mining `!unirse`. Desktop: host, IPC and the OBS snapshot. Console: `LiveMining`.
+- Fixture `tests/fixtures/suit-mining-ipc.json` is pinned by Rust and read by Vitest.
+- Verified locally:
+  - Rust: 399 passed. Clippy and fmt: clean.
+  - `pnpm check` passed; Vitest 853 passed, 1 skipped.
+  - Browser check of the console with mock IPC.
+- Not verified: a real game in a live stream.
+
+## 2026-12-22 — Claude — SQP-047a shared minigame lobby and entry fees
+
+- Muse assigned the Minería Loca engine (SQP-047; Gemini kept SQP-046). Aaron settled the open Mining details in chat (relayed in #81, written into ADR-0023 §9).
+- Shared pieces first, so ChatGPT's DataHack (SQP-048) can build on them:
+  - `suit_games::lobby` (`Game`, `active_games`, `ensure_can_open`, `open_lobby`);
+  - `suit_games::entry` (`charge_fee`, `refund_fee`, `fee_event`, `refund_event`);
+  - router `join_open_lobby`.
+  - Race, Coin and Quiz now use them, and the Race's ledger ids are unchanged.
+- Verified locally: Rust 388 passed (2 new), clippy and fmt clean.
 
 ## 2026-12-22 — Claude — SQP-045 the streamer's own Race music
 

@@ -26,18 +26,18 @@ use suit_economy::settings::{
     EarningKind, earning_enabled_at, earning_enabled_now, wallet_enabled,
 };
 use suit_economy::{
-    Applied, MINIGAME_REFUND, Op, Purpose, UserId, Verdict, credit_qc, credit_tickets, debit_qc,
-    eligibility, is_subscriber, refund_qc,
+    Op, Purpose, UserId, Verdict, credit_qc, credit_tickets, eligibility, is_subscriber,
 };
 
 use super::proto::{Phase, PrizeKind, TrackSize};
 use super::sim::{Entrant, MAX_PILOTS, split_prize};
 use super::track::{MAX_LAPS, is_closed};
+use crate::entry::{Charge, charge_fee, refund_fee};
 
 /// Storage key of the current race.
 pub const KEY: &str = "suit_race_round_v1";
 /// Ledger source of entry fees.
-pub const FEE_SOURCE: &str = "minigame_fee";
+pub use crate::entry::FEE_SOURCE;
 /// Ledger source of podium prizes (as Coin rewards).
 pub const PRIZE_SOURCE: &str = "community_event";
 pub const MAX_QC_PRIZE: i64 = 100_000;
@@ -47,6 +47,8 @@ pub const MIN_LOBBY_SECONDS: i64 = 15;
 pub const MAX_LOBBY_SECONDS: i64 = 600;
 pub const MAX_CAJA_LABEL: usize = 60;
 pub use super::track::SYSTEMS;
+/// The game name in the ledger ids of fees and refunds (`race:<id>:fee:<user>`).
+const GAME: &str = "race";
 /// The music choices besides a system's own theme (`auto`, the default).
 pub const MUSIC_AUTO: &str = "auto";
 pub const MUSIC_OFF: &str = "off";
@@ -353,10 +355,10 @@ pub async fn open_race(
         return Err(invalid("invalid time"));
     }
     let mut tx = conn.begin().await.map_err(db_err)?;
-    crate::quiz::ensure_idle(&mut tx).await?;
     if read(&mut tx).await?.is_some_and(|r| r.live()) {
         return Err(Error::new(ErrorCode::GameActive, "a race is already on"));
     }
+    crate::lobby::ensure_can_open(&mut tx, crate::lobby::Game::Race).await?;
     if let Some(kind) = earning(config.prize_kind)
         && !earning_enabled_at(&mut tx, kind, at).await?
     {
@@ -430,22 +432,12 @@ pub async fn join_race(
         return Ok(JoinOutcome::NotEligible(verdict));
     }
     let fee = round.config.entry_fee_qc;
-    let fee_event = (fee > 0).then(|| format!("race:{}:fee:{user}", round.id));
-    if let Some(event_id) = &fee_event {
-        let op = Op {
-            event_id,
-            actor: "system",
-            source: FEE_SOURCE,
-            reason: None,
-            at: sent_at,
-        };
-        match debit_qc(&mut tx, user, fee, op).await {
-            // A replay means this fee is already charged: the entry stands.
-            Ok(Applied::Applied | Applied::Duplicate) => {}
-            Err(e) if e.code == ErrorCode::InsufficientQp => return Ok(JoinOutcome::NotEnoughQc),
-            Err(e) => return Err(e),
-        }
-    }
+    // A replay finds this fee already charged: the entry stands.
+    let fee_event = match charge_fee(&mut tx, GAME, &round.id, user, fee, sent_at).await? {
+        Charge::Free => None,
+        Charge::Charged(event_id) => Some(event_id),
+        Charge::NotEnoughQc => return Ok(JoinOutcome::NotEnoughQc),
+    };
     let subscriber = is_subscriber(&mut tx, user).await?;
     let name: String = display_name
         .chars()
@@ -552,17 +544,9 @@ async fn cancel_in(
         .ok_or_else(|| invalid("race not live"))?;
     for e in &mut round.entries {
         let Some(charge) = &e.fee_event else { continue };
-        let event_id = format!("race:{id}:refund:{}", e.user);
-        let op = Op {
-            event_id: &event_id,
-            actor: "system",
-            source: MINIGAME_REFUND,
-            reason: None,
-            at,
-        };
-        // `Duplicate`: this very refund was already written. Another
-        // refund of the charge is a Conflict and still fails.
-        refund_qc(conn, e.user, charge, op).await?;
+        // A second run writes nothing new. Another refund of the charge is
+        // a Conflict and still fails.
+        refund_fee(conn, GAME, id, e.user, charge, at).await?;
         e.refunded = true;
     }
     round.phase = Phase::Cancelled;

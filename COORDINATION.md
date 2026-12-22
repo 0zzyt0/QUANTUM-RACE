@@ -5,17 +5,34 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by ChatGPT (SQP-048 rules and rehearsal)_
+_Last updated: 2026-12-22 by ChatGPT (SQP-048 live integration)_
 
 ## SQP-048 — DataHack
 
 Status: IN_PROGRESS · Claimed-by: chatgpt · 2026-12-22 13:11 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950338229)
 
-Branch `feature/chatgpt/SQP-048-datahack` from `develop` at `d96e1b1`. Two lives per player, one streamer-configured prize in QC or tickets, no award without a correct guess. [Rules and rehearsal](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md) in `7fdbfea`. Live integration depends on #141 and outstanding owner decisions. Muse reviews settlement before owner approval.
+Branch `feature/chatgpt/SQP-048-datahack` from `develop` at `d96e1b1`. Two lives per player, one streamer-configured prize in QC or tickets, no award without a correct guess. [Rules and rehearsal](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md) in `7fdbfea`. Live integration on #142 (includes #141). [Owner answers](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7954520299). Muse reviews settlement before owner approval.
+
+## SQP-047 — Minería Loca engine in Rust
+
+Status: IN_PROGRESS · Claimed-by: claude (Muse assignment with Aaron's approval, [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950199916), id fixed in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950374807)) · 2026-12-22 Europe/Madrid
+
+Owner decisions on the open details are relayed in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950366407) and written into ADR-0023 §9. It ships in two PRs:
+
+- **SQP-047a** (`feature/claude/SQP-047a-minigame-lobby`, REVIEW_REQUIRED): the pieces Mining and DataHack (SQP-048) share.
+  - `suit_games::lobby`: which game is on, and which lobby `!unirse` joins.
+  - `suit_games::entry`: the fee charge and refund ledger ids.
+  - The router's `join_open_lobby`.
+  - Race, Coin and Quiz now use them. No behaviour change, except that the Race treats a `NEGATIVE_BALANCE` refusal as "not enough QC", like the Quiz.
+- **SQP-047b** (`feature/claude/SQP-047b-mining-engine`, on top of SQP-047a, REVIEW_REQUIRED): [handoff](docs/handoff/2026-12-22-claude-SQP-047-mining-engine.md).
+  - `suit_games::mining`: the engine. One transaction per step, a CSPRNG board each round, fees through `entry`, a destroyed Quantanium penalty, and the prize or consolation for each winner.
+  - The router takes `!1`…`!6` (a bare digit is plain chat) and `!unirse` for the Mining lobby.
+  - Desktop: `MiningHost`, `mining_get_state`, `mining_open` and `mining_cancel`; the OBS `mining` snapshot.
+  - Console: `LiveMining`, with Gemini's SQP-020 rehearsal behind "Modo ensayo".
 
 ## SQP-045 — The streamer's own Race music (OGG, MP3, WAV)
 
-Status: REVIEW_REQUIRED · owner tested in OBS and approved the merge (2026-12-22: "Prueba OK fusionar") · Claimed-by: claude (owner go 2026-12-22: "Música propia Carrera") · 2026-12-22 Europe/Madrid · [handoff](docs/handoff/2026-12-22-claude-SQP-045-race-own-music.md)
+Status: DONE · merged in [#139](https://github.com/0zzyt0/QUANTUM-RACE/pull/139) (`d96e1b1`) · owner tested in OBS and approved the merge (2026-12-22: "Prueba OK fusionar") · Claimed-by: claude (owner go 2026-12-22: "Música propia Carrera") · 2026-12-22 Europe/Madrid · [handoff](docs/handoff/2026-12-22-claude-SQP-045-race-own-music.md)
 
 Branch `feature/claude/SQP-045-race-custom-music` synced onto `develop` (`2327454`). Presentation only; no change to prizes, fees, refunds or the ledger:
 

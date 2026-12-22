@@ -8,6 +8,9 @@
 
 pub mod coin;
 pub mod datahack;
+pub mod entry;
+pub mod lobby;
+pub mod mining;
 pub mod quiz;
 pub mod race;
 

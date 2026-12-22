@@ -72,6 +72,15 @@ pub enum Text {
         fee: i64,
         qc: i64,
     },
+    /// `!unirse` accepted into Minería Loca (SQP-047b).
+    MiningJoined {
+        fee: i64,
+    },
+    /// `!unirse` without enough QC for the Mining fee.
+    MiningNoQc {
+        fee: i64,
+        qc: i64,
+    },
 }
 
 impl Text {
@@ -220,6 +229,30 @@ impl Text {
             (Text::RaceJoined { fee }, Lang::En) => format!(
                 "{who} you are on the Quantum Race grid! Entry: {} QC.",
                 n(*fee)
+            ),
+            (Text::MiningJoined { fee: 0 }, Lang::Es) => {
+                format!("{who} ¡estás en Minería Loca! Elige asteroide con !1 a !6.")
+            }
+            (Text::MiningJoined { fee: 0 }, Lang::En) => {
+                format!("{who} you joined Minería Loca! Pick an asteroid with !1 to !6.")
+            }
+            (Text::MiningJoined { fee }, Lang::Es) => format!(
+                "{who} ¡estás en Minería Loca! Entrada: {} QC. Elige asteroide con !1 a !6.",
+                n(*fee)
+            ),
+            (Text::MiningJoined { fee }, Lang::En) => format!(
+                "{who} you joined Minería Loca! Entry: {} QC. Pick an asteroid with !1 to !6.",
+                n(*fee)
+            ),
+            (Text::MiningNoQc { fee, qc }, Lang::Es) => format!(
+                "{who} no tienes QC suficientes para Minería Loca: la entrada cuesta {} QC y tienes {} QC.",
+                n(*fee),
+                n(*qc)
+            ),
+            (Text::MiningNoQc { fee, qc }, Lang::En) => format!(
+                "{who} not enough QC for Minería Loca: the entry costs {} QC and you have {} QC.",
+                n(*fee),
+                n(*qc)
             ),
             (Text::RaceNoQc { fee, qc }, Lang::Es) => format!(
                 "{who} no tienes QC suficientes para la carrera: la entrada cuesta {} QC y tienes {} QC.",
