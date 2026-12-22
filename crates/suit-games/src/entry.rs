@@ -16,9 +16,13 @@
 //!
 //! Call these inside the transaction that records the entry or the
 //! cancellation, so the money and the game never disagree.
+//!
+//! After a refund, charging the same player in the same game again finds
+//! the old charge and returns it without charging: check "already joined"
+//! before charging, and give every game its own id.
 
 use sqlx::SqliteConnection;
-use suit_core::{ErrorCode, Millis, Result};
+use suit_core::{Error, ErrorCode, Millis, Result};
 use suit_economy::{Applied, MINIGAME_REFUND, Op, UserId, debit_qc, refund_qc};
 
 /// Ledger source of entry fees.
@@ -83,7 +87,8 @@ pub async fn charge_fee(
 }
 
 /// Refunds the fee `charge` (as [`Charge::Charged`] returned it) to `user`.
-/// Refunding it again is a no-op.
+/// Refunding it again is a no-op. A `charge` that is not this game's fee
+/// of this player is refused with `INVALID_ARGUMENT`, and nothing moves.
 pub async fn refund_fee(
     conn: &mut SqliteConnection,
     game: &str,
@@ -92,6 +97,12 @@ pub async fn refund_fee(
     charge: &str,
     at: Millis,
 ) -> Result<()> {
+    if charge != fee_event(game, game_id, user) {
+        return Err(Error::new(
+            ErrorCode::InvalidArgument,
+            "not this game's fee of this player",
+        ));
+    }
     let event_id = refund_event(game, game_id, user);
     let op = Op {
         event_id: &event_id,

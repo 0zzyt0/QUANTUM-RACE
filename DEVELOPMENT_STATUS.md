@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated on 2026-12-22 by ChatGPT (SQP-041 Quiz settlement review)_
+_Last updated on 2026-12-22 by Claude (SQP-047 Minería Loca in review)_
 
 [QR-069 handoff and branch inventory](docs/handoff/2026-12-21-chatgpt-QR-069-repository-cleanup.md) records the v1 issue and branch cleanup. [ADR-0024](docs/adr/0024-quantum-race-protocol.md) documents the existing SUIT Race protocol in draft for review. The cleanup leaves both application versions unchanged.
 
@@ -35,6 +35,11 @@ _Last updated on 2026-12-22 by ChatGPT (SQP-041 Quiz settlement review)_
   - [Live Quiz, SQP-034, #131](https://github.com/0zzyt0/QUANTUM-RACE/pull/131) connects Rust, Twitch chat, desktop and OBS with automatic progression.
 
 **In review:**
+
+- [SQP-047](docs/handoff/2026-12-22-claude-SQP-047a-minigame-lobby.md), Minería Loca in Rust. Muse's economy review is CLEAR, and Aaron approved the merge after it.
+  - [#141](https://github.com/0zzyt0/QUANTUM-RACE/pull/141), SQP-047a: the shared minigame lobby and entry fees (`suit_games::lobby`, `suit_games::entry`). DataHack (SQP-048) builds on it.
+  - [#142](https://github.com/0zzyt0/QUANTUM-RACE/pull/142), SQP-047b: the engine, the chat (`!unirse`, `!1`…`!6`), the desktop host and IPC, the live console and the OBS snapshot.
+  - Not yet verified in a live stream.
 
 - [SQP-041](docs/handoff/2026-12-22-chatgpt-SQP-041-quiz-winner.md) updates Quiz to one full prize for the first eligible survivor and free or QC entry. The console can reuse a deferred prize. Independent review and live Twitch/OBS verification remain open.
 
