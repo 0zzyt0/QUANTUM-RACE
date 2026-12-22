@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   createMiningDemoSnapshot,
   formatTimerSeconds,
@@ -12,8 +12,14 @@ import { useSuitOverlay } from '../connection';
 import type { SuitOverlayParams } from '../params';
 import { PixelSceneView } from '../pixi/PixelSceneView';
 import '../styles-arcade-polish.css';
+import '../styles-mining-3d.css';
 import { getAsteroidSilhouette, getInstabilityTone } from './arcadeOverlayHelpers';
 import { buildMiningPresentation } from './viewHelpers';
+
+// Lazy-load Three.js PBR 3D Mining stage so non-Mining OBS views stay ultra-lightweight.
+const Mining3DScene = lazy(() =>
+  import('../three/mining/Mining3DScene').then((m) => ({ default: m.Mining3DScene })),
+);
 
 const PHASE_LABELS: Record<'es' | 'en', Record<MinigamePhase, string>> = {
   es: {
@@ -69,6 +75,11 @@ export interface MiningOverlayProps {
  */
 export function MiningOverlay({ params, reducedMotion, testSnapshot }: MiningOverlayProps) {
   const [demoElapsedMs, setDemoElapsedMs] = useState(0);
+  const [fallback2d, setFallback2d] = useState(false);
+  const [audioMuted, setAudioMuted] = useState(() => params.demo && !params.sound);
+  const [audioUnlockNonce, setAudioUnlockNonce] = useState(0);
+
+  const handleFallback2D = useCallback(() => setFallback2d(true), []);
 
   useEffect(() => {
     if (!params.demo || testSnapshot) return;
@@ -97,10 +108,138 @@ export function MiningOverlay({ params, reducedMotion, testSnapshot }: MiningOve
   const lang = params.lang;
   const view = buildMiningPresentation(active, lang);
   const firing = active.phase === 'safety_delay';
+  const use3D = params.mode !== '2d' && !fallback2d;
+  const totalMiners = active.asteroids.reduce((sum, item) => sum + item.minersCount, 0);
+
+  if (use3D) {
+    return (
+      <section
+        className={`ov-stage ov-mining ov-mining-3d${reducedMotion ? ' is-reduced-motion' : ''}`}
+        data-mining-mode="3d"
+        aria-label="Minería Loca 3D"
+      >
+        <Suspense fallback={null}>
+          <Mining3DScene
+            payload={active}
+            transparent={params.transparent}
+            targetFps={params.fps}
+            reducedMotion={reducedMotion}
+            audioMuted={audioMuted}
+            audioUnlockNonce={audioUnlockNonce}
+            onFallback2D={handleFallback2D}
+          />
+        </Suspense>
+
+        <div className="ov-stage-hud">
+          <header className="ov-stage-bar">
+            <div className="ov-race-brand">
+              <span className="ov-title">MINERÍA LOCA 3D</span>
+              <span className="ov-num ov-subtle">
+                R{active.round}/{active.totalRounds}
+              </span>
+              {params.demo && <span className="ov-chip-demo">DEMO</span>}
+            </div>
+            <span className="ov-stage-phase ov-num">{PHASE_LABELS[lang][active.phase]}</span>
+            <div className="ov-race-meta ov-num">
+              {active.remainingMs ? (
+                <span className="ov-stage-count">{formatTimerSeconds(active.remainingMs)}</span>
+              ) : null}
+              <span>
+                {active.participantCount} {lang === 'en' ? 'MINERS' : 'MINEROS'}
+              </span>
+              {active.prizeLabel && <strong className="ov-race-prize">{active.prizeLabel}</strong>}
+              {view.penaltyBadge && (
+                <span className="ov-meta-chip is-danger">{view.penaltyBadge}</span>
+              )}
+              <button
+                type="button"
+                className={`ov-mining3d-sfx-btn ov-num${audioMuted ? ' is-muted' : ''}`}
+                onClick={() => {
+                  setAudioUnlockNonce((n) => n + 1);
+                  setAudioMuted((m) => !m);
+                }}
+              >
+                {audioMuted ? 'SFX OFF' : 'SFX ON'}
+              </button>
+            </div>
+          </header>
+
+          <div className="ov-mining3d-grid">
+            {active.asteroids.map((ast) => {
+              const content = ast.content;
+              const tone = getInstabilityTone(ast.instabilityPct);
+              const sharePct =
+                totalMiners > 0 ? Math.round((ast.minersCount / totalMiners) * 100) : 0;
+              return (
+                <article
+                  key={ast.slot}
+                  className={`ov-mining3d-cell is-${content}${firing && ast.minersCount > 0 ? ' is-firing' : ''}`}
+                >
+                  <div className="ov-asteroid-head">
+                    <span className="ov-title ov-asteroid-slot">#{ast.slot}</span>
+                    <div className="ov-race-meta ov-num">
+                      <span className="ov-subtle">
+                        {ast.minersCount} {lang === 'en' ? 'miners' : 'mineros'}
+                      </span>
+                      {ast.minersCount > 0 && (
+                        <span className="ov-asteroid-share">{sharePct}%</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="ov-mining3d-cell-foot">
+                    <div className="ov-mining3d-cell-status-row">
+                      <p className="ov-title ov-mining3d-status-tag">
+                        {CONTENT_LABELS[lang][content]}
+                      </p>
+                      <span className="ov-num ov-subtle">{Math.round(ast.instabilityPct)}%</span>
+                    </div>
+                    <div className="ov-asteroid-meter" aria-hidden>
+                      <span
+                        className={`ov-asteroid-meter-fill is-${tone}`}
+                        style={{ width: `${ast.instabilityPct}%` }}
+                      />
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          <footer className="ov-stage-foot">
+            {view.winners.length > 0 ? (
+              <div className="ov-coin-winners">
+                {view.winners.map((w) => (
+                  <span
+                    key={w.key}
+                    className={`ov-winner-chip ov-num${w.isConsolation ? ' is-consolation' : ''}`}
+                  >
+                    {w.displayName} <strong>+{w.rewardText}</strong>
+                    {w.suffix}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <span className="ov-subtle">{view.commandHint}</span>
+            )}
+            <div className="ov-race-meta ov-num">
+              {view.consolationText && <span className="ov-subtle">{view.consolationText}</span>}
+              {active.survivorCount !== undefined && (
+                <span className="ov-meta-chip">
+                  {lang === 'en' ? 'Alive' : 'Vivos'}: {active.survivorCount}
+                </span>
+              )}
+            </div>
+          </footer>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section
       className={`ov-stage ov-mining${reducedMotion ? ' is-reduced-motion' : ''}`}
+      data-mining-mode="2d"
       aria-label="Minería Loca"
     >
       <PixelSceneView
