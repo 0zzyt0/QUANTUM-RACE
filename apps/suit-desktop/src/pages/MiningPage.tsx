@@ -41,6 +41,7 @@ import {
   type MiningScenarioId,
   type RewardKind,
 } from '../components/minigameConsoleModels';
+import { LiveMining } from './LiveMining';
 
 interface MiningPageProps {
   onOpenObs?: () => void;
@@ -59,13 +60,27 @@ const SCENARIO_ORDER: readonly MiningScenarioId[] = [
 ];
 
 /**
- * Minería Loca desktop operator console (SQP-020).
- *
- * Runs strictly in deterministic rehearsal/preview mode until Claude's
- * authoritative `suit-games` Rust engine & IPC land. Never computes outcomes,
- * never modifies wallets, and enforces strict secrecy before reveal.
+ * Minería Loca: the live console on the Rust engine (SQP-047b), with the
+ * SQP-020 rehearsal one step away.
  */
-export function MiningPage({ onOpenObs }: MiningPageProps) {
+export function MiningPage(props: MiningPageProps) {
+  const [demo, setDemo] = useState(false);
+  const { t } = useTranslation();
+  if (!demo) return <LiveMining {...props} onDemo={() => setDemo(true)} />;
+  return (
+    <>
+      <SuitButton onClick={() => setDemo(false)}>{t('mining.live.back')}</SuitButton>
+      <MiningPreview {...props} />
+    </>
+  );
+}
+
+/**
+ * Minería Loca rehearsal console (SQP-020). Deterministic preview only:
+ * never computes outcomes, never modifies wallets, and enforces strict
+ * secrecy before reveal.
+ */
+function MiningPreview({ onOpenObs }: MiningPageProps) {
   const { t, i18n } = useTranslation();
   const locale: SuitLocale = i18n.language === 'en' ? 'en' : 'es';
 

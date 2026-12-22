@@ -169,8 +169,13 @@ impl Router {
             Some([k @ (b'A'..=b'D' | b'a'..=b'd')]) => Some(char::from(k.to_ascii_uppercase())),
             _ => None,
         };
+        // A Mining pick is `!1`…`!6`; a bare digit is plain chat (same rule).
+        let slot = match text.strip_prefix('!').map(str::as_bytes) {
+            Some([d @ b'1'..=b'6']) => Some(d - b'0'),
+            _ => None,
+        };
         let parsed = self.aliases.parse(&msg.text);
-        if parsed.is_none() && letter.is_none() {
+        if parsed.is_none() && letter.is_none() && slot.is_none() {
             return Ok(None);
         }
         let times_ok = [msg.sent_at, msg.received_at]
@@ -242,6 +247,52 @@ impl Router {
             }
             tx.commit().await.map_err(db_err)?;
             return Ok(if result == AnswerOutcome::Quarantined {
+                self.quarantine_notice(msg)
+            } else {
+                None
+            });
+        }
+        // Like a Quiz answer: never create a viewer from it, and store a
+        // receipt only for a player of the current Mining round.
+        if let Some(slot) = slot {
+            use suit_games::mining::Pick;
+            if receipt_exists(&mut tx, &msg.message_id).await? {
+                return Ok(None);
+            }
+            let user: Option<i64> =
+                sqlx::query_scalar("SELECT id FROM users WHERE twitch_user_id=?")
+                    .bind(&msg.twitch_user_id)
+                    .fetch_optional(&mut *tx)
+                    .await
+                    .map_err(db_err)?;
+            let Some(user) = user else { return Ok(None) };
+            let observation = live.quiz_observation().filter(|_| !delayed);
+            let result = suit_games::mining::pick(
+                &mut tx,
+                user,
+                slot,
+                msg.sent_at,
+                msg.received_at,
+                observation,
+            )
+            .await?;
+            let outcome = match result {
+                Pick::NotPlaying => return Ok(None),
+                Pick::Applied => Outcome::Applied,
+                Pick::Ignored | Pick::Quarantined => Outcome::Ignored,
+            };
+            write_receipt(&mut tx, msg, "chat.mining.pick", outcome).await?;
+            if self.live_now() != live {
+                tx.rollback().await.map_err(db_err)?;
+                let mut retry = pool.begin_with("BEGIN IMMEDIATE").await.map_err(db_err)?;
+                if !receipt_exists(&mut retry, &msg.message_id).await? {
+                    write_receipt(&mut retry, msg, "chat.mining.pick", Outcome::Ignored).await?;
+                }
+                retry.commit().await.map_err(db_err)?;
+                return Ok(None);
+            }
+            tx.commit().await.map_err(db_err)?;
+            return Ok(if result == Pick::Quarantined {
                 self.quarantine_notice(msg)
             } else {
                 None
@@ -342,7 +393,11 @@ impl Router {
                             let result = match entry {
                                 // Never charge a Race fee for the Quiz-only English alias.
                                 Join::NoQuiz if parsed.alias != "join" => {
-                                    join_open_lobby(&mut tx, user, msg).await?
+                                    let lobby = join_open_lobby(&mut tx, user, msg, live).await?;
+                                    if let Some(kind) = lobby.0 {
+                                        event_type = kind;
+                                    }
+                                    (lobby.1, lobby.2)
                                 }
                                 Join::Quarantined => (Outcome::Ignored, Answer::QuarantineNotice),
                                 Join::Joined => (Outcome::Applied, Answer::Chat(Text::QuizJoined)),
@@ -493,17 +548,54 @@ async fn wallet(conn: &mut SqliteConnection, user: UserId, at: Millis) -> Result
 
 /// `!unirse` outside a Quiz: joins the game whose lobby is open (SQP-047a).
 /// A new game with a lobby adds its arm here and in `suit_games::lobby`.
+/// Returns the receipt type when it is not the Race's.
 async fn join_open_lobby(
     conn: &mut SqliteConnection,
     user: UserId,
     msg: &ChatMessage,
-) -> Result<(Outcome, Answer)> {
+    live: LiveWindow,
+) -> Result<(Option<&'static str>, Outcome, Answer)> {
     use suit_games::lobby::{Game, open_lobby};
-    match open_lobby(conn).await? {
-        Some(Game::Race) => join_race(conn, user, msg).await,
+    Ok(match open_lobby(conn).await? {
+        Some(Game::Race) => {
+            let (o, a) = join_race(conn, user, msg).await?;
+            (None, o, a)
+        }
+        Some(Game::Mining) => {
+            let (o, a) = join_mining(conn, user, msg, live).await?;
+            (Some("chat.mining.join"), o, a)
+        }
         // The Quiz is joined above; Coin has no lobby.
-        Some(Game::Quiz | Game::Coin) | None => Ok((Outcome::Ignored, Answer::None)),
-    }
+        Some(Game::Quiz | Game::Coin) | None => (None, Outcome::Ignored, Answer::None),
+    })
+}
+
+async fn join_mining(
+    conn: &mut SqliteConnection,
+    user: UserId,
+    msg: &ChatMessage,
+    live: LiveWindow,
+) -> Result<(Outcome, Answer)> {
+    use suit_games::mining::{self, Join};
+    let Some(observation) = live.quiz_observation() else {
+        return Ok((Outcome::Ignored, Answer::None));
+    };
+    let out = mining::join(conn, user, &msg.display_name, observation, msg.sent_at).await?;
+    let fee = mining::info(conn, msg.sent_at)
+        .await?
+        .map_or(0, |v| v.config.entry_fee_qc);
+    Ok(match out {
+        Join::Joined => (Outcome::Applied, Answer::Chat(Text::MiningJoined { fee })),
+        Join::NotEnoughQc => {
+            let qc = balances(conn, user).await?.qc;
+            (Outcome::Ignored, Answer::Chat(Text::MiningNoQc { fee, qc }))
+        }
+        Join::NotEligible(Verdict::Quarantined) => (Outcome::Ignored, Answer::QuarantineNotice),
+        Join::NotEligible(Verdict::NotFollower) => {
+            (Outcome::Ignored, Answer::Chat(Text::NotFollower))
+        }
+        _ => (Outcome::Ignored, Answer::None),
+    })
 }
 
 async fn join_race(

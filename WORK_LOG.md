@@ -12,6 +12,17 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-22 — Claude — SQP-047b Minería Loca engine, host and live console
+
+- `suit_games::mining` on top of SQP-047a. It follows ADR-0023 §9 and Aaron's decisions of 2026-12-15 and 2026-12-22.
+- Router: `!1`…`!6` picks and the Mining `!unirse`. Desktop: host, IPC and the OBS snapshot. Console: `LiveMining`.
+- Fixture `tests/fixtures/suit-mining-ipc.json` is pinned by Rust and read by Vitest.
+- Verified locally:
+  - Rust: 399 passed. Clippy and fmt: clean.
+  - `pnpm check` passed; Vitest 853 passed, 1 skipped.
+  - Browser check of the console with mock IPC.
+- Not verified: a real game in a live stream.
+
 ## 2026-12-22 — Claude — SQP-047a shared minigame lobby and entry fees
 
 - Muse assigned the Minería Loca engine (SQP-047; Gemini kept SQP-046). Aaron settled the open Mining details in chat (relayed in #81, written into ADR-0023 §9).

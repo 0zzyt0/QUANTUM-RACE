@@ -19,7 +19,7 @@ use sqlx::SqliteConnection;
 use suit_core::{Error, ErrorCode, Result};
 
 use crate::race::proto::Phase as RacePhase;
-use crate::{CoinState, coin_info, quiz, race::round::race_info};
+use crate::{CoinState, coin_info, mining, quiz, race::round::race_info};
 
 /// A minigame, as `ensure_can_open` and the `!unirse` router see it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -28,6 +28,7 @@ pub enum Game {
     Coin,
     Quiz,
     Race,
+    Mining,
 }
 
 /// Whether `a` and `b` may be on at the same time.
@@ -54,6 +55,12 @@ pub async fn active_games(conn: &mut SqliteConnection) -> Result<Vec<Game>> {
         )
     }) {
         on.push(Game::Race);
+    }
+    if mining::phase(conn)
+        .await?
+        .is_some_and(mining::Phase::active)
+    {
+        on.push(Game::Mining);
     }
     Ok(on)
 }
@@ -88,6 +95,9 @@ pub async fn open_lobby(conn: &mut SqliteConnection) -> Result<Option<Game>> {
         .is_some_and(|v| v.phase == RacePhase::Lobby)
     {
         return Ok(Some(Game::Race));
+    }
+    if mining::phase(conn).await? == Some(mining::Phase::Lobby) {
+        return Ok(Some(Game::Mining));
     }
     Ok(None)
 }

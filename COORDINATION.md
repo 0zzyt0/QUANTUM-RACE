@@ -5,11 +5,11 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by claude (SQP-047a synced onto develop ec21c3c; Aaron approved merging #141 and #142 after Muse's review)_
+_Last updated: 2026-12-22 by claude (SQP-047a/b synced onto develop ec21c3c; Aaron approved merging #141 and #142 after Muse's review)_
 
 ## SQP-047 — Minería Loca engine in Rust
 
-Status: IN_PROGRESS · Claimed-by: claude (Muse assignment with Aaron's approval, [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950199916), id fixed in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950374807)) · 2026-12-22 Europe/Madrid
+Status: REVIEW_REQUIRED · Aaron approved merging #141 then #142 after Muse's economy review (2026-12-22: "Fusionar tras Muse") · Claimed-by: claude (Muse assignment with Aaron's approval, [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950199916), id fixed in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950374807)) · 2026-12-22 Europe/Madrid
 
 Owner decisions on the open details are relayed in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950366407) and written into ADR-0023 §9. It ships in two PRs:
 
@@ -18,7 +18,11 @@ Owner decisions on the open details are relayed in [#81](https://github.com/0zzy
   - `suit_games::entry`: the fee charge and refund ledger ids.
   - The router's `join_open_lobby`.
   - Race, Coin and Quiz now use them. No behaviour change, except that the Race treats a `NEGATIVE_BALANCE` refusal as "not enough QC", like the Quiz.
-- **SQP-047b** (later): the Mining engine, host/IPC, the live console and the live overlay.
+- **SQP-047b** (`feature/claude/SQP-047b-mining-engine`, on top of SQP-047a, REVIEW_REQUIRED): [handoff](docs/handoff/2026-12-22-claude-SQP-047-mining-engine.md).
+  - `suit_games::mining`: the engine. One transaction per step, a CSPRNG board each round, fees through `entry`, a destroyed Quantanium penalty, and the prize or consolation for each winner.
+  - The router takes `!1`…`!6` (a bare digit is plain chat) and `!unirse` for the Mining lobby.
+  - Desktop: `MiningHost`, `mining_get_state`, `mining_open` and `mining_cancel`; the OBS `mining` snapshot.
+  - Console: `LiveMining`, with Gemini's SQP-020 rehearsal behind "Modo ensayo".
 
 ## SQP-046 — Quantum Race 3D live idle standby, 2.5D label cleanup & visible OBS navigation
 

@@ -7,3 +7,4 @@ export * from './coin';
 export * from './race';
 export * from './alerts';
 export * from './quiz';
+export * from './mining';
