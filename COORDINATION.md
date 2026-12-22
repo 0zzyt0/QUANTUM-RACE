@@ -5,18 +5,29 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by gemini (SQP-053 merged in #148 d430c1a; SQP-055 OBS giveaway winner roulette ready for review)_
+_Last updated: 2026-12-22 by gemini (SQP-055 merged in #150 5c35e5b; SQP-056 Star Citizen MobiGlas animated Twitch alerts synced onto develop 5c35e5b)_
+
+## SQP-056 — Star Citizen MobiGlas animated Twitch Alerts (`AlertsOverlay`)
+
+Status: APPROVED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7969854033) · [Muse CLEAR](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7970640910) · [handoff](docs/handoff/2026-12-22-gemini-SQP-056-starcitizen-alerts-fx.md)
+
+Branch `feature/gemini/SQP-056-starcitizen-alerts-fx` synced onto `develop` (`5c35e5b`, after `#150` merged). Pure OBS overlay presentation upgrade requested by owner (zero edits to `crates/*`, `apps/suit-desktop/*`, `tests/fixtures/*`, or `.github/workflows/*`, zero code overlap with `#149` `SQP-054` or `#150` `SQP-055`):
+
+- **`apps/suit-overlay/src/views/alertThemeModels.ts`:** 6 bespoke Star Citizen visual profiles (`follow`, `sub`, `resub`, `gift_sub`, `bits`, `raid`), MobiGlas telemetry headers (`COMMS://`, `FLEET://`, `POWER://`, `ALERT://`), deterministic quantum star-streak burst generator, duration clamping, and a full 6-event `?demo=1` showcase cycle.
+- **`apps/suit-overlay/src/views/AlertStarCitizenEmblem.tsx`:** 6 animated holographic vector emblems (UEE interceptor + radar lock, fleet commission wings, veteran hexagonal shield, 3-ship warp squadron, faceted Quantanium energy crystal, and swirling Jump-Point raid portal).
+- **`apps/suit-overlay/src/views/AlertsOverlay.tsx` + `styles-alerts-sc.css`:** chamfered MobiGlas transparent chassis, Quantum Travel arrival flash, corner targeting brackets, scanlines + sheen sweep, laser duration bar, smooth warp-out exit, all 3 style presets (`cyber-deck`, `quantum-surge`, `minimal-hud`), `reducedMotion` compliance, and 100 % preservation of Claude's `SQP-036` sound/dedup pipeline.
+- **Tests:** `tests/unit/suit-overlay-alerts-fx.test.ts`. Reviewer: muse (CLEAR).
 
 ## SQP-055 — OBS Giveaway Winner Roulette animation & procedural tick/fanfare SFX
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7969231130) · [handoff](docs/handoff/2026-12-22-gemini-SQP-055-giveaway-winner-roulette.md)
+Status: DONE · merged in [#150](https://github.com/0zzyt0/QUANTUM-RACE/pull/150) (`5c35e5b`) · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7969231130) · [handoff](docs/handoff/2026-12-22-gemini-SQP-055-giveaway-winner-roulette.md)
 
 Branch `feature/gemini/SQP-055-giveaway-winner-roulette` off `develop` (`d430c1a`, after `#148` merged). Pure OBS overlay presentation upgrade requested by owner (zero edits to `crates/*`, `apps/suit-desktop/*`, `tests/fixtures/*`, or `.github/workflows/*`, zero overlap with `#149` `SQP-054`):
 
 - **`apps/suit-overlay/src/views/giveawayRouletteModels.ts`:** deterministic slice builder (`buildGiveawayRouletteSlices`, weighted by Tickets for monthly or equal for public, always including Rust's authoritative `winnerDisplayName`), quintic ease-out spin sampler (`sampleRouletteSpin`), exact pointer-landing angle solver, deterministic confetti burst, and `?demo=1` full showcase cycle (`open → closed → drawn`).
 - **`apps/suit-overlay/src/audio/giveawayRouletteAudio.ts`:** zero-asset procedural Web Audio SFX (speed-responsive peg tick + golden winner fanfare chord) with `SFX ON/OFF` control.
 - **`apps/suit-overlay/src/views/GiveawayRouletteWheel.tsx`, `GiveawayOverlay.tsx`, `protocol.ts`, `App.tsx`, `styles-giveaway-roulette.css`:** transparent-safe animated OBS roulette wheel with LED rim, bouncing golden pointer peg, live slice ticker, golden confetti lock reveal, and strict secrecy gating (mounts ONLY once `state === 'drawn'` with authoritative `winnerDisplayName`; respects `reducedMotion`). Works immediately with or without `entrants` in Rust's snapshot and automatically displays real chat usernames if `entrants` (`displayName` + `weight`, no user IDs) is mirrored to OBS.
-- **Tests:** `tests/unit/suit-giveaway-roulette.test.ts`. Reviewer requested: muse.
+- **Tests:** `tests/unit/suit-giveaway-roulette.test.ts`. Reviewer: muse (CLEAR).
 
 ## SQP-053 — Minería Loca 3D PBR: sculpted asteroids, volumetric lasers, Quantanium detonations & 24K Gold core
 
