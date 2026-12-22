@@ -5,13 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by ChatGPT (SQP-048 DataHack claim)_
+_Last updated: 2026-12-22 by ChatGPT (SQP-048 rules and rehearsal)_
 
 ## SQP-048 — DataHack
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-22 13:11 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950338229)
+Status: IN_PROGRESS · Claimed-by: chatgpt · 2026-12-22 13:11 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950338229)
 
-Branch `feature/chatgpt/SQP-048-datahack` from `develop` at `d96e1b1`. Two lives per player, one streamer-configured prize in QC or tickets, no award without a correct guess. Coordinate shared join, refund and stream-loss handling with Claude. Muse reviews settlement before owner approval.
+Branch `feature/chatgpt/SQP-048-datahack` from `develop` at `d96e1b1`. Two lives per player, one streamer-configured prize in QC or tickets, no award without a correct guess. [Rules and rehearsal](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md) in `7fdbfea`. Live integration depends on #141 and outstanding owner decisions. Muse reviews settlement before owner approval.
 
 ## SQP-045 — The streamer's own Race music (OGG, MP3, WAV)
 

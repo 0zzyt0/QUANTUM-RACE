@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-22 — ChatGPT — SQP-048 rules and rehearsal
+
+[Progress note](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md) for `7fdbfea`. The two-life Rust round returns a single QC or ticket award, no winner or cancellation. The rehearsal now supports either prize currency and a finish without a winner. Rust formatting, scoped Clippy and 78 game tests passed. One fixture writer stayed ignored. The desktop web build and Chromium rehearsal passed. `pnpm check` passed with 852 tests and one skipped private-bank check. No real chat, OBS or wallet operations. Retaining SQP-048 for live integration with the shared lobby and receipts in #141. Pending owner decisions cover normal fees without a winner, letter misses and the word source.
+
 ## 2026-12-22 — ChatGPT — SQP-048 DataHack claim
 
 [Owner decisions and scope](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950338229). Two lives per player and a full QC or ticket prize set by the streamer. End without an award when nobody solves the word. Natural expiry and cancellation are separate outcomes. Claim only, no implementation tests yet.

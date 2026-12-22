@@ -336,7 +336,11 @@ pub enum Effect { Payout{..}, Penalty{..}, Eliminate{..}, Announce{..}, Reveal{.
     - **Empty:** an empty asteroid keeps the player in the game for the next round.
     - **No nugget:** if nobody finds it after 3 rounds, the game ends, and every surviving player gets the consolation.
     - **Everyone eliminated:** if all players are eliminated, the game ends with no prize.
-  - **DataHack** (owner decision, 2026-12-15): `!hack <word>`; 5-minute rounds; 3 global `!letra` that reveal every position, with a 90 s initial lock and a 90 s cooldown. It is **not free**: there is an entry fee in QC, lower than the prize. Followers only ("Sin Follow no hay Vicio").
+  - **DataHack** (owner decisions of 2026-12-15 and [2026-12-22](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950338229))
+    - Followers enter with `!unirse` and pay a positive QC fee. The streamer sets the full prize in QC or tickets. A QC prize must exceed the QC fee.
+    - Each participant has two lives. The first player to solve the word with `!hack <word>` wins the full prize. If time runs out or everyone runs out of lives without a correct guess, the game ends with no winner and no prize.
+    - A round lasts five minutes. Players share three `!letra X` hints. Each reveals all occurrences of the letter. The first unlocks after 90 seconds and subsequent uses require a 90-second wait.
+    - The cancellation and stream-loss refund rule above applies independently of an ordinary finish without a winner.
 
 ## 10. Giveaways (`suit-giveaway`, ChatGPT) — draft table shapes for 0026+
 
