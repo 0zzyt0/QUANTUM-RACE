@@ -32,10 +32,10 @@ export const MINING_DISTRIBUTION = {
 } as const;
 
 export const MINING_CONFIG_BOUNDS = {
-  entryCostQc: { min: 0, max: 100_000 },
-  prizeQc: { min: 1, max: 10_000_000 },
+  entryCostQc: { min: 0, max: 10_000 },
+  prizeQc: { min: 1, max: 100_000 },
   prizeTickets: { min: 1, max: 1_000 },
-  consolationQc: { min: 0, max: 10_000_000 },
+  consolationQc: { min: 0, max: 100_000 },
   consolationTickets: { min: 0, max: 1_000 },
   penaltyQc: { min: 0, max: 100_000 },
   roundDurationSec: { min: 15, max: 180 },

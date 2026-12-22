@@ -1,6 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Ban, Dices, Gift, Lock, Ticket, Timer, Trophy, Users } from 'lucide-react';
+import {
+  AlertTriangle,
+  Ban,
+  CheckCircle2,
+  Dices,
+  Gift,
+  Lock,
+  Sparkles,
+  Terminal,
+  Ticket,
+  Timer,
+  Trophy,
+  Users,
+} from 'lucide-react';
 import {
   EmptyState,
   StatusBadge,
@@ -11,6 +24,13 @@ import {
 } from '@quantum-race/suit-ui';
 import { giveawayIpc, isIpcError, type GiveawayStatus, type GiveawayView } from '../ipc';
 import { GiveawayControlPanel } from './GiveawayControlPanel';
+import {
+  classifyGiveawayUrgency,
+  computeGiveawaySharePct,
+  computeGiveawayWindowProgressPct,
+  deriveGiveawayStepStates,
+  formatGiveawayCountdown,
+} from './giveawayPresentationModels';
 
 const DAY = 86_400_000;
 
@@ -147,17 +167,21 @@ export function LiveGiveaway({ onDemo }: { onDemo: () => void }) {
   }
 
   const left = g && g.state === 'open' ? Math.max(0, g.closesAtMs - now) : 0;
-  const countdown = (() => {
-    const s = Math.floor(left / 1000);
-    const d = Math.floor(s / 86_400);
-    const hms = [Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60]
-      .map((v) => String(v).padStart(2, '0'))
-      .join(':');
-    return d > 0 ? `${d}d ${hms}` : hms;
-  })();
+  const countdown = formatGiveawayCountdown(left);
+  const urgency = g?.state === 'open' ? classifyGiveawayUrgency(left) : 'normal';
+  const windowPct =
+    g && g.state === 'open'
+      ? computeGiveawayWindowProgressPct(g.opensAtMs, g.closesAtMs, now)
+      : null;
+  const steps = deriveGiveawayStepStates(g?.state ?? null);
+  const winnerShare =
+    g?.state === 'drawn' && !g.isPublic
+      ? computeGiveawaySharePct(g.winnerWeight ?? 0, g.totalWeight)
+      : null;
+  const commandDisplay = g ? (g.isPublic ? g.entryCommand : `${g.entryCommand} N`) : '!registrar';
 
   return (
-    <div className="suit-arcade-console">
+    <div className="suit-arcade-console suit-gway-console">
       <div className="suit-giveaway-head">
         <div className="suit-comms-badges">
           {lost ? (
@@ -200,6 +224,19 @@ export function LiveGiveaway({ onDemo }: { onDemo: () => void }) {
         </div>
       </div>
 
+      {g && (
+        <ol className="suit-gway-stepper suit-num" aria-label={t('giveaway.live.lifecycleLabel')}>
+          {steps.map((step, idx) => (
+            <li key={step.key} className={`suit-gway-step is-${step.status}`}>
+              <span className="suit-gway-step-num" aria-hidden>
+                {step.status === 'done' ? <CheckCircle2 size={12} /> : idx + 1}
+              </span>
+              <span>{t(`giveaway.live.steps.${step.key}`)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+
       {error && (
         <div className="suit-inline-alert is-error" role="alert">
           <span>{t(`giveaway.live.error.${error}`)}</span>
@@ -207,10 +244,60 @@ export function LiveGiveaway({ onDemo }: { onDemo: () => void }) {
       )}
 
       {g && (
-        <>
-          <p className="suit-title suit-giveaway-prize">
-            {g.name} · {g.prizeLabel}
-          </p>
+        <div className={`suit-gway-hero is-state-${g.state}${g.isPublic ? ' is-public' : ''}`}>
+          <div className="suit-gway-hero-top">
+            <div className="suit-gway-hero-titles">
+              <span className="suit-gway-eyebrow suit-num">
+                <Sparkles size={12} aria-hidden />
+                {t(`giveaway.kind.${g.isPublic ? 'public' : 'monthly'}`)}
+              </span>
+              <h3 className="suit-title suit-gway-name">{g.name}</h3>
+              <p className="suit-gway-prize-label">
+                <Gift size={14} aria-hidden />
+                <span>{g.prizeLabel}</span>
+              </p>
+            </div>
+            <div className={`suit-gway-timer-pill suit-num is-${urgency}`}>
+              <Timer size={13} aria-hidden />
+              <span>
+                {g.state === 'open'
+                  ? `${t('giveaway.live.closesIn')} ${countdown}`
+                  : `${t('giveaway.live.closedAt')} ${date(g.closesAtMs)}`}
+              </span>
+            </div>
+          </div>
+
+          <div className="suit-gway-cmd-banner">
+            <div className="suit-gway-cmd-keycap suit-num">
+              <Terminal size={13} aria-hidden />
+              <strong>{commandDisplay}</strong>
+            </div>
+            <div className="suit-gway-cmd-copy">
+              <span className="suit-gway-cmd-tag">
+                {t(g.isPublic ? 'giveaway.live.commandPublic' : 'giveaway.live.commandException')}
+              </span>
+              <span className="suit-hint">
+                {g.state === 'open'
+                  ? t(g.isPublic ? 'giveaway.live.hintPublic' : 'giveaway.live.hintMonthly')
+                  : g.state === 'closed'
+                    ? t('giveaway.live.hintClosed')
+                    : t(g.isPublic ? 'giveaway.policyPublic' : 'giveaway.policyMonthly')}
+              </span>
+            </div>
+          </div>
+
+          {windowPct !== null && (
+            <div
+              className="suit-gway-progress-wrap"
+              aria-label={t('giveaway.live.windowProgress', { pct: windowPct })}
+            >
+              <div className="suit-gway-progress-track">
+                <span className="suit-gway-progress-fill" style={{ width: `${windowPct}%` }} />
+              </div>
+              <span className="suit-hint suit-num">{windowPct}%</span>
+            </div>
+          )}
+
           <div className="suit-stats">
             <TelemetryStat
               label={t('giveaway.stats.participants')}
@@ -229,29 +316,13 @@ export function LiveGiveaway({ onDemo }: { onDemo: () => void }) {
               />
             )}
           </div>
-          <div className="suit-arcade-chips">
-            <span className="suit-cmd-chip">
-              <Timer size={12} aria-hidden />{' '}
-              {g.state === 'open'
-                ? `${t('giveaway.live.closesIn')} ${countdown}`
-                : `${t('giveaway.live.closedAt')} ${date(g.closesAtMs)}`}
-            </span>
-            <span className="suit-cmd-chip">{g.entryCommand}</span>
-          </div>
-          <p className="suit-hint suit-giveaway-policy">
-            {g.state === 'open'
-              ? t(g.isPublic ? 'giveaway.live.hintPublic' : 'giveaway.live.hintMonthly')
-              : g.state === 'closed'
-                ? t('giveaway.live.hintClosed')
-                : null}
-          </p>
-        </>
+        </div>
       )}
 
       {g?.state === 'drawn' && g.winnerDisplayName && (
-        <div className="suit-arcade-winners" role="status">
+        <div className="suit-arcade-winners suit-gway-winner-card" role="status">
           <div className="suit-arcade-winners-head">
-            <Trophy size={16} aria-hidden />
+            <Trophy size={18} aria-hidden />
             <span className="suit-title">
               {t('giveaway.live.winner', {
                 name: g.winnerDisplayName,
@@ -259,6 +330,7 @@ export function LiveGiveaway({ onDemo }: { onDemo: () => void }) {
                 total: num(g.totalWeight),
               })}
             </span>
+            {winnerShare && <span className="suit-cmd-chip suit-num">{winnerShare}</span>}
           </div>
         </div>
       )}
@@ -273,19 +345,29 @@ export function LiveGiveaway({ onDemo }: { onDemo: () => void }) {
         </div>
       )}
       {g && (g.excludedCount ?? 0) > 0 && (
-        <p className="suit-hint suit-giveaway-policy">
-          {t('giveaway.live.excluded', { count: g.excludedCount ?? 0 })}
-        </p>
+        <div className="suit-gway-excluded-pill" role="status">
+          <AlertTriangle size={14} aria-hidden />
+          <span>{t('giveaway.live.excluded', { count: g.excludedCount ?? 0 })}</span>
+        </div>
       )}
 
       {g && g.entrants.length > 0 && (
-        <div className="suit-arcade-chips" aria-label={t('giveaway.live.entrants')}>
-          {g.entrants.map((e, i) => (
-            <span key={`${e.displayName}-${i}`} className="suit-cmd-chip suit-num">
-              {e.displayName}
-              {!g.isPublic && ` · ×${num(e.weight)}`}
-            </span>
-          ))}
+        <div className="suit-gway-entrants">
+          <span className="suit-field-label">
+            {t('giveaway.live.topEntrants', { count: g.entrants.length })}
+          </span>
+          <div className="suit-arcade-chips" aria-label={t('giveaway.live.entrants')}>
+            {g.entrants.map((e, i) => {
+              const share = !g.isPublic ? computeGiveawaySharePct(e.weight, g.totalWeight) : null;
+              return (
+                <span key={`${e.displayName}-${i}`} className="suit-cmd-chip suit-num">
+                  {e.displayName}
+                  {!g.isPublic && ` · ×${num(e.weight)}`}
+                  {share ? ` (${share})` : ''}
+                </span>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -297,32 +379,39 @@ export function LiveGiveaway({ onDemo }: { onDemo: () => void }) {
         />
       )}
       {!active && !lost && status && (
-        <form className="suit-modal-form" onSubmit={submit}>
-          <label className="suit-field">
-            <span className="suit-field-label">{t('giveaway.live.form.name')}</span>
-            <input className="suit-input" name="name" maxLength={80} required />
-          </label>
-          <label className="suit-field">
-            <span className="suit-field-label">{t('giveaway.live.form.kind')}</span>
-            <select className="suit-input" name="kind" defaultValue="monthly">
-              <option value="monthly">{t('giveaway.kind.monthly')}</option>
-              <option value="public">{t('giveaway.kind.public')}</option>
-            </select>
-          </label>
-          <label className="suit-field">
-            <span className="suit-field-label">{t('giveaway.live.form.prize')}</span>
-            <input className="suit-input" name="prizeLabel" maxLength={120} required />
-          </label>
-          <label className="suit-field">
-            <span className="suit-field-label">{t('giveaway.live.form.closesAt')}</span>
-            <input
-              className="suit-input"
-              name="closesAt"
-              type="datetime-local"
-              required
-              defaultValue={localInput(Date.now() + 7 * DAY)}
-            />
-          </label>
+        <form className="suit-modal-form suit-gway-form" onSubmit={submit}>
+          <div className="suit-gway-form-head">
+            <span className="suit-title">{t('giveaway.live.formTitle')}</span>
+            <span className="suit-cmd-chip suit-num">!registrar</span>
+          </div>
+          <p className="suit-hint suit-giveaway-policy">{t('giveaway.live.formHint')}</p>
+          <div className="suit-gway-form-grid">
+            <label className="suit-field">
+              <span className="suit-field-label">{t('giveaway.live.form.name')}</span>
+              <input className="suit-input" name="name" maxLength={80} required />
+            </label>
+            <label className="suit-field">
+              <span className="suit-field-label">{t('giveaway.live.form.kind')}</span>
+              <select className="suit-input" name="kind" defaultValue="monthly">
+                <option value="monthly">{t('giveaway.kind.monthly')}</option>
+                <option value="public">{t('giveaway.kind.public')}</option>
+              </select>
+            </label>
+            <label className="suit-field">
+              <span className="suit-field-label">{t('giveaway.live.form.prize')}</span>
+              <input className="suit-input" name="prizeLabel" maxLength={120} required />
+            </label>
+            <label className="suit-field">
+              <span className="suit-field-label">{t('giveaway.live.form.closesAt')}</span>
+              <input
+                className="suit-input"
+                name="closesAt"
+                type="datetime-local"
+                required
+                defaultValue={localInput(Date.now() + 7 * DAY)}
+              />
+            </label>
+          </div>
           <SuitButton type="submit" variant="primary" disabled={busy}>
             <Gift size={13} aria-hidden />
             {t('giveaway.live.form.open')}

@@ -5,11 +5,23 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by claude (SQP-049 synced onto develop caad72c after #143; SQP-048 merged in #143)_
+_Last updated: 2026-12-22 by gemini (SQP-049 marked DONE in #144 1d09cea; SQP-051 giveaway presentation upgrade & final Option A polish ready for review)_
+
+## SQP-051 — Giveaway presentation (`GWAY-03` + `GiveawayOverlay`), Mining bounds alignment, Home live badges & Muse `#140` polish
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961624587) · [handoff](docs/handoff/2026-12-22-gemini-SQP-051-giveaway-presentation-polish.md)
+
+Branch `feature/gemini/SQP-051-giveaway-presentation-polish` off `develop` (`1d09cea`, after `#143` and `#144` merged). Pure frontend/overlay presentation & UX upgrade (zero edits to `crates/*`, `apps/suit-desktop/src-tauri/*`, `apps/suit-desktop/src/ipc/*`, `tests/fixtures/*`, or `.github/workflows/*`):
+
+- **Giveaway presentation (`LiveGiveaway.tsx`, `giveawayPresentationModels.ts`, `GiveawayOverlay.tsx`, `protocol.ts`, `viewHelpers.ts`, `styles-arcade-polish.css`, `styles.css`):** adds a 4-stage lifecycle stepper (_Registro → Cierre → Sorteo → Ganador_, plus terminal `cancelled`/`no_winner` styling), Hero Prize card, prominent `!registrar` exception callout (`!registrar N` monthly / `!registrar` public), live countdown with urgency tiers + open-window progress bar, golden winner banner with Ticket share (`winnerWeight / totalWeight`), audited `excludedCount` notice, and defense-in-depth secrecy stripping of both `winnerDisplayName` and `winnerWeight` before `drawn`.
+- **Mining rehearsal bounds (`minigameConsoleModels.ts`):** aligns `MINING_CONFIG_BOUNDS` (`entryCostQc <= 10,000`, `prizeQc <= 100,000`, `consolationQc <= 100,000`) with Rust `suit-games::mining` per Claude's `#142` note.
+- **Home `ARCADE-02` (`arcadeDeckModels.ts`, `locales/{es,en}.json`):** promotes `mining` and `datahack` cards to `mode: 'live'` now that all 5 minigame Rust engines are merged on `develop`.
+- **Muse `#140` minor notes (`RaceOverlay.tsx`, `styles-race-idle.css`, `styles.css`):** binds `Quantum Race 3D Standby` status badge to real WebSocket link state (`connected` vs `connecting`) and keeps the bottom Dock strictly single-row (`flex-wrap: nowrap` + horizontal scroll fallback & compact media query) on narrow windows.
+- **Tests:** `tests/unit/suit-giveaway-presentation.test.ts` + updated `tests/unit/suit-desktop-home-coin.test.ts`. Reviewer requested: muse.
 
 ## SQP-049 — Giveaways in Rust: persistence, `!registrar`, host, console and OBS
 
-Status: REVIEW_REQUIRED · Claimed-by: claude ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7957067389); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7958300522)) · 2026-12-22 Europe/Madrid · [handoff](docs/handoff/2026-12-22-claude-SQP-049-giveaways.md)
+Status: DONE · merged in [#144](https://github.com/0zzyt0/QUANTUM-RACE/pull/144) (`1d09cea`) · Claimed-by: claude ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7957067389); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7958300522)) · 2026-12-22 Europe/Madrid · [handoff](docs/handoff/2026-12-22-claude-SQP-049-giveaways.md)
 
 Branch `feature/claude/SQP-049-giveaways` on `develop` (`caad72c`, after #143). **Economy area:** it needs Muse's economy review and Aaron's approval.
 

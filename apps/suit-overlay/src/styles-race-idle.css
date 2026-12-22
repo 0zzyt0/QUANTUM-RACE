@@ -69,6 +69,13 @@
   letter-spacing: 0.14em;
   color: #34d399;
 }
+.ov-race3d-standby-eyebrow.is-reconnecting {
+  color: #fbbf24;
+}
+.ov-race3d-standby-eyebrow.is-reconnecting .ov-race3d-standby-pulse {
+  background: #f59e0b;
+  box-shadow: 0 0 12px rgb(245 158 11 / 0.9);
+}
 .ov-race3d-standby.is-portrait .ov-race3d-standby-eyebrow,
 .ov-race3d-standby.is-portrait .ov-race3d-standby-cmds {
   justify-content: center;
