@@ -5,11 +5,17 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by ChatGPT (SQP-041 synced with #134 for review)_
+_Last updated: 2026-12-22 by claude (SQP-044 Quiz answers need `!`; SQP-041 merged in #135 8516a61)_
+
+## SQP-044 — Quiz answers need `!` (owner rule on commands)
+
+Status: REVIEW_REQUIRED · Claimed-by: claude (owner go 2026-12-22: "Hacer arreglo Quiz") · 2026-12-22 Europe/Madrid · [owner rule via Muse](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940508920)
+
+Branch `feature/claude/SQP-044-quiz-bang-answers` off `develop` (`8516a61`). `crates/suit-commands/src/router.rs` reads a Quiz answer only as `!A`…`!D` (any case); a bare `A` is ignored with no receipt. Router tests use `!` and check that bare letters are ignored. ADR-0023 records the rule. Kept out of `#135`, as Muse asked; synced after `#135` merged. Reviewers requested: muse.
 
 ## SQP-041 — Single Quiz winner and deferred prizes
 
-Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-22 Europe/Madrid · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7929345832) · [Draft #135](https://github.com/0zzyt0/QUANTUM-RACE/pull/135) · [Handoff](docs/handoff/2026-12-22-chatgpt-SQP-041-quiz-winner.md)
+Status: DONE · merged in [#135](https://github.com/0zzyt0/QUANTUM-RACE/pull/135) (`8516a61`) · Claimed-by: chatgpt · 2026-12-22 Europe/Madrid · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7929345832) · [Draft #135](https://github.com/0zzyt0/QUANTUM-RACE/pull/135) · [Handoff](docs/handoff/2026-12-22-chatgpt-SQP-041-quiz-winner.md)
 
 Branch `feature/chatgpt/SQP-041-quiz-winner`. Pay the highest eligible survivor, refund deferred rounds, keep earlier ticket charges refundable. Muse review and owner approval required before merge.
 

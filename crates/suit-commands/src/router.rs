@@ -163,9 +163,10 @@ impl Router {
         msg: &ChatMessage,
     ) -> Result<Option<Response>> {
         let text = msg.text.trim();
-        let choice = text.strip_prefix('!').unwrap_or(text);
-        let letter = match choice.as_bytes() {
-            [k @ (b'A'..=b'D' | b'a'..=b'd')] => Some(char::from(k.to_ascii_uppercase())),
+        // A Quiz answer is `!A`…`!D` (any case). Without `!` it is plain
+        // chat and is ignored (owner decision, 2026-12-22).
+        let letter = match text.strip_prefix('!').map(str::as_bytes) {
+            Some([k @ (b'A'..=b'D' | b'a'..=b'd')]) => Some(char::from(k.to_ascii_uppercase())),
             _ => None,
         };
         let parsed = self.aliases.parse(&msg.text);
