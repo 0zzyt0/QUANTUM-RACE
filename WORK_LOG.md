@@ -16,6 +16,12 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 
 [Review request](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7957749854) · [draft #143](https://github.com/0zzyt0/QUANTUM-RACE/pull/143) · [handoff](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md). `4e23377` incorporates `develop 2157230`, preserving #142's fee validation. `1707e8f` tests paused QC and ticket payouts, resumption and loss of eligibility. The initial assertion missed the QC bucket suffix. After checking refunds against the original charge and bucket, all 17 DataHack and lobby tests passed. No change to DataHack payment logic. Pending final checks, Muse re-review, owner approval and live Twitch/OBS acceptance.
 
+## 2026-12-22 — ChatGPT — SQP-050 production profiles and v1 import design
+
+[Muse verified the SQP-048 merge](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7959669550) in #143 (`caad72c`). Real DataHack Twitch/OBS acceptance remains open. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7960723772) · [SQP-050 handoff](docs/handoff/2026-12-22-chatgpt-SQP-050-v1-import-design.md) · `70fb7c0` and `11cdb5e`.
+
+Owner chose import or fresh production, replacement only with a verified backup and explicit confirmation, and diagnosis without cutover for unresolved v1 games, giveaways or prizes. Three synthetic tests passed locally, including v1 wallet activation, WAL snapshot isolation, preserved balances, audit and receipts, and restoration of a disposable SUIT backup. Pending independent review of ADR-0025 and later implementation. No production data was accessed.
+
 ## 2026-12-22 — ChatGPT — SQP-048 DataHack live integration for review
 
 [Draft #143](https://github.com/0zzyt0/QUANTUM-RACE/pull/143) · [handoff](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md). `d589e78` connects chat, entry charges and refunds, one QC or ticket prize, private words, the live console and OBS. `e3bddae` syncs #140. The updated #142 (`db15d25`) carries the same shared code and the revised SQP-046 and SQP-047 board entries. Local checks included 210 passing Rust tests and simulated desktop and overlay flows. No real stream or payments. Wait for #141, #142, economic review and owner approval.

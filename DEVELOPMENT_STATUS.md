@@ -41,8 +41,9 @@ _Last updated on 2026-12-22 by ChatGPT (SQP-048 sync after #142)_
 
 **In review:**
 
-- [DataHack, SQP-048](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md) connects private manual or random words, two lives, Twitch receipts, the wallet, desktop and OBS in [draft #143](https://github.com/0zzyt0/QUANTUM-RACE/pull/143). The branch includes the merged lobby and Mining changes. Muse requested a final review of the sync and settlement tests. A real stream test and owner approval remain open.
+- [DataHack, SQP-048](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md) connects private manual or random words, two lives, Twitch receipts, the wallet, desktop and OBS, **merged** in [#143](https://github.com/0zzyt0/QUANTUM-RACE/pull/143) (`caad72c`). A real stream test remains open.
 - [SQP-041](docs/handoff/2026-12-22-chatgpt-SQP-041-quiz-winner.md) updates Quiz to one full prize for the first eligible survivor and free or QC entry. The console can reuse a deferred prize. Independent review and live Twitch/OBS verification remain open.
+- [SQP-050](docs/handoff/2026-12-22-chatgpt-SQP-050-v1-import-design.md) proposes profile switching, v1 import and recovery. Disposable database tests cover snapshot consistency and wallet continuity. The operator controls and Rust importer are pending.
 
 **Owner rules recorded 2026-12-16:**
 
