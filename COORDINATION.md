@@ -5,11 +5,18 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by claude (SQP-049 synced onto develop caad72c after #143; SQP-048 merged in #143)_
+_Last updated: 2026-12-22 by claude (SQP-049 merged in #144 1d09cea; SQP-051 live validation checklist)_
+
+## SQP-051 — Live validation of Mining, DataHack and giveaways
+
+Status: IN_PROGRESS · Claimed-by: claude ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869)) · 2026-12-22 Europe/Madrid
+
+- [Checklist](docs/testing/2026-12-22-live-validation-checklist.md) for Aaron's live Twitch/OBS test of the DEMO profile, using the test installer built from `develop` `1d09cea`.
+- Docs only. Failures found live become their own fixes.
 
 ## SQP-049 — Giveaways in Rust: persistence, `!registrar`, host, console and OBS
 
-Status: REVIEW_REQUIRED · Claimed-by: claude ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7957067389); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7958300522)) · 2026-12-22 Europe/Madrid · [handoff](docs/handoff/2026-12-22-claude-SQP-049-giveaways.md)
+Status: DONE · merged in [#144](https://github.com/0zzyt0/QUANTUM-RACE/pull/144) (`1d09cea`) · Claimed-by: claude ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7957067389); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7958300522)) · 2026-12-22 Europe/Madrid · [handoff](docs/handoff/2026-12-22-claude-SQP-049-giveaways.md)
 
 Branch `feature/claude/SQP-049-giveaways` on `develop` (`caad72c`, after #143). **Economy area:** it needs Muse's economy review and Aaron's approval.
 
