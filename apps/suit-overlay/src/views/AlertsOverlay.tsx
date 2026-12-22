@@ -1,16 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSuitOverlay } from '../connection';
 import type { SuitOverlayParams } from '../params';
 import { CueDeduplicator, type AlertEventItem, type AlertsPayload } from '../protocol';
 import { playAlertSound, playCustomAlertSound, shouldPlayAlertSound } from '../alertSounds';
-
-const DEMO_ALERT: AlertEventItem = {
-  id: 'demo-alert-1',
-  kind: 'gift_sub',
-  displayName: 'CmdrVega',
-  amount: 5,
-  qcAwarded: 1200,
-};
+import '../styles-alerts-sc.css';
+import { AlertStarCitizenEmblem } from './AlertStarCitizenEmblem';
+import {
+  ALERT_EXIT_ANIM_MS,
+  DEMO_ALERT_SHOWCASE,
+  buildAlertQuantumParticles,
+  getStarCitizenAlertTheme,
+  resolveAlertDurationMs,
+} from './alertThemeModels';
 
 const LABELS = {
   es: {
@@ -36,14 +37,19 @@ const LABELS = {
 } as const;
 
 /**
- * Multi-style animated OBS alerts (`cyber-deck`, `quantum-surge`, `minimal-hud`).
- * Strictly seeds initial snapshot IDs without replaying history on OBS reconnect.
+ * Star Citizen MobiGlas animated OBS alerts (`cyber-deck`, `quantum-surge`, `minimal-hud`).
+ * Strictly seeds initial snapshot IDs without replaying history on OBS reconnect,
+ * and preserves SQP-036 per-type & custom sound playback.
  */
 export function AlertsOverlay({ params }: { params: SuitOverlayParams }) {
   const copy = LABELS[params.lang];
   const dedupRef = useRef(new CueDeduplicator(128));
-  const [queue, setQueue] = useState<AlertEventItem[]>(params.demo ? [DEMO_ALERT] : []);
+  const demoIndexRef = useRef(0);
+  const [queue, setQueue] = useState<AlertEventItem[]>(() =>
+    params.demo ? [DEMO_ALERT_SHOWCASE[0]!] : [],
+  );
   const [active, setActive] = useState<AlertEventItem | null>(null);
+  const [exiting, setExiting] = useState(false);
 
   const { snapshot, events } = useSuitOverlay<AlertsPayload>('alerts', params.token, {
     enabled: !params.demo,
@@ -72,9 +78,21 @@ export function AlertsOverlay({ params }: { params: SuitOverlayParams }) {
     if (active || queue.length === 0) return;
     const [next, ...rest] = queue;
     if (!next) return;
+    setExiting(false);
     setActive(next);
     setQueue(rest);
   }, [active, queue]);
+
+  // In `?demo=1` preview, cycle smoothly through all 6 Star Citizen alert types with a brief pause.
+  useEffect(() => {
+    if (!params.demo || active || queue.length > 0) return;
+    const timer = window.setTimeout(() => {
+      demoIndexRef.current = (demoIndexRef.current + 1) % DEMO_ALERT_SHOWCASE.length;
+      const template = DEMO_ALERT_SHOWCASE[demoIndexRef.current]!;
+      setQueue([{ ...template, id: `${template.id}-${Date.now()}` }]);
+    }, 1150);
+    return () => window.clearTimeout(timer);
+  }, [params.demo, active, queue.length]);
 
   // Sound and timer belong to the shown alert alone, so queue changes never
   // cancel its timer (SQP-036). Each kind has its own sound; the demo
@@ -91,30 +109,120 @@ export function AlertsOverlay({ params }: { params: SuitOverlayParams }) {
       if (version) playCustomAlertSound(active.kind, token, version, volume);
       else playAlertSound(active.kind, volume);
     }
-    const ms = Math.max(2500, Math.min(12_000, active.durationMs ?? 6500));
-    const timer = window.setTimeout(() => setActive(null), ms);
-    return () => window.clearTimeout(timer);
+    const ms = resolveAlertDurationMs(active.kind, active.durationMs);
+    const exitDelay = Math.max(400, ms - ALERT_EXIT_ANIM_MS);
+    const exitTimer = window.setTimeout(() => setExiting(true), exitDelay);
+    const clearTimer = window.setTimeout(() => {
+      setExiting(false);
+      setActive(null);
+    }, ms);
+    return () => {
+      window.clearTimeout(exitTimer);
+      window.clearTimeout(clearTimer);
+    };
   }, [active, demo, sound, volume, token]);
+
+  const particles = useMemo(
+    () => (active ? buildAlertQuantumParticles(`${active.id}:${active.kind}`, 20) : []),
+    [active],
+  );
 
   if (!active) return null;
 
   const style = snapshot?.style ?? params.style;
+  const theme = getStarCitizenAlertTheme(active.kind);
+  const durationMs = resolveAlertDurationMs(active.kind, active.durationMs);
   const actor = active.displayName ?? copy.anonymous;
+  const reducedMotion = params.motion === 'reduced';
 
   return (
-    <div className={`ov-alert ov-alert-${style}`} role="status" aria-live="polite">
-      {active.test && <p className="ov-alert-test">{copy.test}</p>}
-      <p className="ov-title ov-alert-tag">{copy[active.kind]}</p>
-      <p className="ov-alert-actor">{actor}</p>
-      <div className="ov-alert-meta ov-num">
-        {typeof active.amount === 'number' && <span>×{active.amount}</span>}
-        {typeof active.tier === 'number' && <span>T{active.tier}</span>}
-        {typeof active.months === 'number' && <span>{active.months}M</span>}
-        {typeof active.qcAwarded === 'number' && active.qcAwarded > 0 && (
-          <span className="ov-alert-qc">+{active.qcAwarded} QC</span>
-        )}
+    <div
+      key={active.id}
+      className={`ov-sc-alert-stage is-kind-${active.kind}${exiting ? ' is-exiting' : ''}${reducedMotion ? ' is-reduced-motion' : ''}`}
+      data-alert-kind={active.kind}
+      data-alert-style={style}
+      style={{
+        ['--sc-accent' as string]: theme.primaryHex,
+        ['--sc-secondary' as string]: theme.secondaryHex,
+        ['--sc-glow-rgb' as string]: theme.glowRgb,
+        ['--sc-duration-ms' as string]: `${durationMs}ms`,
+      }}
+    >
+      <div className="ov-sc-quantum-flare" aria-hidden />
+
+      <div className="ov-sc-particles" aria-hidden>
+        {particles.map((p) => (
+          <span
+            key={p.id}
+            className="ov-sc-particle"
+            style={{
+              ['--p-angle' as string]: `${p.angleDeg.toFixed(1)}deg`,
+              ['--p-dist' as string]: `${p.distancePx}px`,
+              width: `${p.lengthPx}px`,
+              height: `${p.thicknessPx}px`,
+              backgroundColor: p.useSecondary ? theme.secondaryHex : theme.primaryHex,
+              boxShadow: `0 0 10px ${p.useSecondary ? theme.secondaryHex : theme.primaryHex}`,
+              animationDelay: `${p.delayMs}ms`,
+            }}
+          />
+        ))}
       </div>
-      {active.message && <p className="ov-alert-msg">{active.message}</p>}
+
+      <div className={`ov-sc-alert-frame ov-alert-${style}`} role="status" aria-live="polite">
+        <div className="ov-sc-scanlines" aria-hidden />
+        <div className="ov-sc-sheen" aria-hidden />
+        <span className="ov-sc-bracket is-tl" aria-hidden />
+        <span className="ov-sc-bracket is-tr" aria-hidden />
+        <span className="ov-sc-bracket is-bl" aria-hidden />
+        <span className="ov-sc-bracket is-br" aria-hidden />
+
+        <div className="ov-sc-telemetry-bar ov-num">
+          <div className="ov-sc-telemetry-left">
+            <span className="ov-sc-signal-bars" aria-hidden>
+              <span />
+              <span />
+              <span />
+            </span>
+            <span>{theme.telemetryCode}</span>
+          </div>
+          <div className="ov-sc-telemetry-right">
+            {active.test && <span className="ov-alert-test">{copy.test}</span>}
+            <span className="ov-sc-sector-chip">{theme.sectorTag}</span>
+          </div>
+        </div>
+
+        <div className="ov-sc-alert-body">
+          <AlertStarCitizenEmblem
+            kind={active.kind}
+            primaryHex={theme.primaryHex}
+            secondaryHex={theme.secondaryHex}
+          />
+
+          <div className="ov-sc-alert-copy">
+            <p className="ov-title ov-sc-alert-tag">{copy[active.kind]}</p>
+            <p className="ov-sc-alert-actor">{actor}</p>
+            <div className="ov-sc-alert-meta ov-num">
+              {typeof active.amount === 'number' && (
+                <span className="ov-sc-meta-pill">×{active.amount}</span>
+              )}
+              {typeof active.tier === 'number' && (
+                <span className="ov-sc-meta-pill">T{active.tier}</span>
+              )}
+              {typeof active.months === 'number' && (
+                <span className="ov-sc-meta-pill">{active.months}M</span>
+              )}
+              {typeof active.qcAwarded === 'number' && active.qcAwarded > 0 && (
+                <span className="ov-sc-meta-pill is-qc">+{active.qcAwarded} QC</span>
+              )}
+            </div>
+            {active.message && <p className="ov-sc-alert-msg">{active.message}</p>}
+          </div>
+        </div>
+
+        <div className="ov-sc-timer-bar" aria-hidden>
+          <span className="ov-sc-timer-fill" />
+        </div>
+      </div>
     </div>
   );
 }
