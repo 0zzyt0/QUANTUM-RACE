@@ -1,6 +1,6 @@
 # SQP-054 — Read-only diagnosis of a v1 source
 
-ChatGPT · 2026-12-22 · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966510681) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966649767) · [Design](../adr/0025-suit-profiles-and-v1-import.md) · [Pull request](https://github.com/0zzyt0/QUANTUM-RACE/pulls?q=is%3Apr+head%3Afeature%2Fchatgpt%2FSQP-054-v1-inspector)
+ChatGPT · 2026-12-22 · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966510681) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966649767) · [Design](../adr/0025-suit-profiles-and-v1-import.md) · [#149](https://github.com/0zzyt0/QUANTUM-RACE/pull/149)
 
 ## Scope and review
 
@@ -12,9 +12,15 @@ ChatGPT · 2026-12-22 · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/iss
 - [Pending obligations](../../crates/suit-import/src/obligations.rs) include coin, live Quiz, recreational and draw races, seasons and prize claims. A forfeited chain with a season still in PRIZE_PENDING remains blocked. Only v1 may resolve these items.
 - A typed error means no trustworthy report. A valid report includes aggregate counts and all business blockers, including a legacy production wallet. An empty blocker list does not authorize cutover. No identity, chat, source path or raw driver error is included.
 
+## Follow-up after #148
+
+[Muse's review](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7967638613) cleared `f3c2ea0` with two notes. Commit `6ce22cf` incorporates `develop d430c1a`. Commit `82a2313` checks the SQLite WAL header checksum, rolling frame checksums, page numbers and salts on the private copy. If a valid prefix is followed by corruption or an older WAL generation, the inspector requests a standalone v1 backup. This deliberately conservative check may also reject a healthy reused WAL. It never repairs or checkpoints the original.
+
+On Windows the inspector also compares local path components independently of case before checking file identity. This covers protected paths that have yet to be created, including verbatim drive prefixes. Device paths, network shares, alternate streams and ambiguous trailing spaces or periods are refused. Windows-specific tests cover case variants, non-ASCII names, reserved staging paths and an exclusively locked source. This does not exercise replacement or recovery.
+
 ## Local verification
 
-Linux, Rust 1.100.1. All 13 inspector tests passed. The three crates below passed 65 tests in total, plus the separate v1 compatibility test. The TypeScript cross-check verified the six-entry audit chain and found no balance mismatches.
+Linux, Rust 1.100.1. All 14 Linux inspector tests passed. The three crates below passed 66 tests in total, plus the separate v1 compatibility test. The TypeScript cross-check verified the six-entry audit chain and found no balance mismatches.
 
 ```sh
 cargo fmt --all -- --check

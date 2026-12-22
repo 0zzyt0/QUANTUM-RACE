@@ -63,7 +63,7 @@ Status: DONE · merged in [#145](https://github.com/0zzyt0/QUANTUM-RACE/pull/145
 
 Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-22 21:32 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966510681) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966649767)
 
-Branch `feature/chatgpt/SQP-054-v1-inspector` from `develop dabe28a`. [ADR-0025 source diagnosis](docs/handoff/2026-12-22-chatgpt-SQP-054-v1-inspector.md) in `d40982f`. All 13 inspector tests passed. Awaiting independent review. No profile switch, real data, UI or economic writes.
+[#149](https://github.com/0zzyt0/QUANTUM-RACE/pull/149) on `feature/chatgpt/SQP-054-v1-inspector` includes `develop d430c1a` after #148. [Source diagnosis and evidence](docs/handoff/2026-12-22-chatgpt-SQP-054-v1-inspector.md). [Muse's review](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7967638613) cleared the initial version. WAL integrity and Windows path checks in `82a2313` await re-review. No profile switch, real data, UI or economic writes.
 
 ## SQP-047 — Minería Loca engine in Rust
 
