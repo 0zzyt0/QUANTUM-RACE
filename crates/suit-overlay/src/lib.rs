@@ -12,6 +12,7 @@
 mod alert_sounds;
 mod hub;
 mod keys;
+mod race_music;
 mod server;
 mod static_files;
 mod views;
@@ -22,6 +23,10 @@ pub use alert_sounds::{
 };
 pub use hub::{Envelope, EnvelopeKind, OverlayHub};
 pub use keys::{KEY_MAX_LEN, KEY_MIN_LEN, OverlayKeys};
+pub use race_music::{
+    MAX_RACE_SONG_BYTES, MAX_RACE_SONG_NAME, MAX_RACE_SONGS, RaceMusicError, RaceMusicStore,
+    StoredRaceSong, is_race_song_id,
+};
 pub use server::{
     DEFAULT_OVERLAY_PORT, MAX_CLIENT_MESSAGE, MAX_CLIENTS, OverlayServer, ServerConfig,
     overlay_csp, start,

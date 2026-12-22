@@ -101,6 +101,7 @@
         "sMm": 500000
       }
     ],
+    "customAudioUrl": "/media/0123456789abcdef0123456789abcdef.ogg",
     "grid": [
       {
         "displayName": "Pilot1",
@@ -170,6 +171,7 @@
           "sMm": 500000
         }
       ],
+      "customAudioUrl": null,
       "grid": [
         {
           "displayName": "Pilot1",
@@ -222,6 +224,7 @@
           "sMm": 500000
         }
       ],
+      "customAudioUrl": null,
       "grid": [
         {
           "displayName": "Pilot1",
@@ -274,6 +277,7 @@
           "sMm": 500000
         }
       ],
+      "customAudioUrl": "/media/0123456789abcdef0123456789abcdef.ogg",
       "grid": [
         {
           "displayName": "Pilot1",

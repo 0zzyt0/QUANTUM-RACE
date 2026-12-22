@@ -13,8 +13,11 @@ export type RaceSystem =
   | 'hurston'
   | 'grimhex'
   | 'orison';
-/** `auto` plays the system's own theme; `off` is silent. Presentation only. */
-export type RaceMusicTrack = 'auto' | 'off' | RaceSystem;
+/**
+ * `auto` plays the system's theme; `off` is silent; `custom:<id>` plays one
+ * of the streamer's own songs (SQP-045). Presentation only.
+ */
+export type RaceMusicTrack = 'auto' | 'off' | RaceSystem | `custom:${string}`;
 export type RaceSize = 'small' | 'medium' | 'large' | 'xl';
 export type RacePrizeKind = 'qc' | 'tickets' | 'caja';
 export type RacePhase = 'lobby' | 'countdown' | 'running' | 'finished' | 'cancelled';
@@ -120,4 +123,47 @@ export const raceIpc = {
   open: (config: RaceConfig) => invoke<RaceView>('race_open', { config }),
   /** Cancels race `id` only and refunds every fee. Errors: `INVALID_ARGUMENT`. */
   cancel: (id: string) => invoke<RaceView>('race_cancel', { id }),
+};
+
+export type RaceSongFormat = 'ogg' | 'mp3' | 'wav';
+
+/** A song of the streamer's own, kept by Rust (SQP-045). */
+export interface StoredRaceSong {
+  /** 32 hex digits; a race plays it with `musicTrack: "custom:<id>"`. */
+  id: string;
+  name: string;
+  format: RaceSongFormat;
+  bytes: number;
+}
+
+export interface RaceMusicStatus {
+  songs: StoredRaceSong[];
+  /** Largest accepted file, in bytes. */
+  maxBytes: number;
+  maxSongs: number;
+  /** Longest display name, in characters. */
+  maxName: number;
+}
+
+/**
+ * Why a song was refused: `INVALID_ARGUMENT` with `details.raceMusic` =
+ * `UNSUPPORTED_FORMAT` (not OGG, MP3 or WAV, judged by the content),
+ * `TOO_LARGE`, `FULL` or `UNKNOWN_SONG`; `INVALID_STATE_TRANSITION` with
+ * `IN_USE` when the live race plays it. `race_open` answers `UNKNOWN_SONG`
+ * for a `custom:` song that is not stored.
+ */
+export type RaceMusicRefusal =
+  'UNSUPPORTED_FORMAT' | 'TOO_LARGE' | 'FULL' | 'UNKNOWN_SONG' | 'IN_USE';
+
+export const raceMusicIpc = {
+  list: () => invoke<RaceMusicStatus>('race_music_list'),
+  /**
+   * Adds the picked file's bytes as a song named `name`. Only the bytes are
+   * sent, never a path; Rust checks the format from the content.
+   */
+  add: (name: string, bytes: Uint8Array) =>
+    invoke<RaceMusicStatus>('race_music_add', bytes, {
+      headers: { 'x-race-song-name': encodeURIComponent(name) },
+    }),
+  remove: (id: string) => invoke<RaceMusicStatus>('race_music_remove', { id }),
 };

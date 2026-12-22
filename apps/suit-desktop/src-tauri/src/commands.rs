@@ -375,6 +375,52 @@ pub async fn race_cancel(
         .await
 }
 
+/// The streamer's own Race songs (SQP-045).
+#[tauri::command]
+pub async fn race_music_list(
+    state: State<'_, AppState>,
+) -> Result<crate::race_music::RaceMusicStatus, Error> {
+    Ok(crate::race_music::status(&state.overlay.music))
+}
+
+/// Adds a song from a file the streamer picked. The file's bytes are the
+/// raw request body (the renderer never sends a path); its display name is
+/// the percent-encoded `x-race-song-name` header. Only OGG, MP3 and WAV are
+/// kept, recognized by their content.
+#[tauri::command]
+pub async fn race_music_add(
+    state: State<'_, AppState>,
+    request: tauri::ipc::Request<'_>,
+) -> Result<crate::race_music::RaceMusicStatus, Error> {
+    let name = request
+        .headers()
+        .get("x-race-song-name")
+        .and_then(|v| v.to_str().ok())
+        .map(crate::race_music::decode_name)
+        .unwrap_or_default();
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(Error::new(
+            ErrorCode::InvalidArgument,
+            "the song must be sent as raw bytes",
+        ));
+    };
+    let bytes = bytes.clone();
+    let store = state.overlay.music.clone();
+    tokio::task::spawn_blocking(move || crate::race_music::add(&store, &name, &bytes))
+        .await
+        .map_err(|_| Error::internal("the song could not be stored"))?
+}
+
+/// Removes a song, unless the race in progress plays it.
+#[tauri::command]
+pub async fn race_music_remove(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<crate::race_music::RaceMusicStatus, Error> {
+    let playing = state.race.playing_song().await;
+    crate::race_music::remove(&state.overlay.music, &id, playing.as_deref())
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AlertRehearsal {

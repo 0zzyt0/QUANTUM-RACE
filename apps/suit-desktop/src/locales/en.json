@@ -775,7 +775,8 @@
       "walletNotActivated": "Activate the official wallet before giving Tickets.",
       "cancelFailed": "Could not cancel: the race had already ended or changed state.",
       "loadFailed": "Could not read the race state from the Rust backend.",
-      "unknown": "The race operation could not be completed."
+      "unknown": "The race operation could not be completed.",
+      "songMissing": "The chosen song no longer exists. Pick other music."
     },
     "catalog": {
       "title": "Circuit catalog (50 tracks) & Hyper-Chiptune music",
@@ -799,7 +800,26 @@
     },
     "music": {
       "auto": "Automatic (system theme)",
-      "off": "No music"
+      "off": "No music",
+      "title": "My music",
+      "count": "{{count}} / {{max}} songs",
+      "hint": "Add your own songs as OGG, MP3 or WAV (up to {{max}} MB each, {{songs}} at most). Then pick one under “Music” when you open a race; it plays on the Race OBS page.",
+      "empty": "You haven't added any songs yet.",
+      "saved": "“{{name}}” added. You can now pick it under “Music”.",
+      "add": "Add song",
+      "adding": "Adding…",
+      "remove": "Remove “{{name}}”",
+      "builtinGroup": "SUIT themes",
+      "customGroup": "My songs",
+      "errors": {
+        "tooLarge": "The file is over {{max}} MB.",
+        "unsupported": "The file is not an OGG, MP3 or WAV sound.",
+        "full": "You already have {{songs}} songs. Remove one to add another.",
+        "inUse": "The race in progress is playing this song. Remove it when the race ends.",
+        "unknown": "That song no longer exists.",
+        "failed": "The song could not be saved.",
+        "loadFailed": "Your song list could not be read."
+      }
     },
     "lapsDuration": "{{laps}} laps · ~{{seconds}} s",
     "openDuration": "Open route · ~{{seconds}} s",

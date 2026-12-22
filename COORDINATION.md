@@ -5,11 +5,22 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by gemini (SQP-042 merged in #136 c85d796; SQP-043 synced onto develop c85d796)_
+_Last updated: 2026-12-22 by claude (SQP-045 synced onto develop 2327454; owner tested it in OBS: "Prueba OK fusionar")_
+
+## SQP-045 — The streamer's own Race music (OGG, MP3, WAV)
+
+Status: REVIEW_REQUIRED · owner tested in OBS and approved the merge (2026-12-22: "Prueba OK fusionar") · Claimed-by: claude (owner go 2026-12-22: "Música propia Carrera") · 2026-12-22 Europe/Madrid · [handoff](docs/handoff/2026-12-22-claude-SQP-045-race-own-music.md)
+
+Branch `feature/claude/SQP-045-race-custom-music` synced onto `develop` (`2327454`). Presentation only; no change to prizes, fees, refunds or the ledger:
+
+- `suit-overlay`: `RaceMusicStore` keeps up to 10 songs of up to 25 MB, recognized by content, named by a 128-bit SHA-256 prefix. The new route `/media/<id>.<ext>` serves only those exact files.
+- Desktop: `race_music_list`, `race_music_add` (raw bytes; name in a percent-encoded header) and `race_music_remove` (refused while the live race plays it). `musicTrack: "custom:<id>"` opens a race only if the song is stored; the snapshot then sends `customAudioUrl` and `musicTrack: "auto"` as fallback.
+- Console: `RACE-05` "Mi música" panel and a "Mis canciones" group in the music menu.
+- Reviewers requested: muse (the `/media` route has no key, by the shared contract; see the handoff).
 
 ## SQP-043 — OBS Broadcast HUD polish for Mining, DataHack, Giveaway & Banner overlays
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940348233) · [handoff](docs/handoff/2026-12-22-gemini-SQP-043-overlays-broadcast-polish.md)
+Status: DONE · merged in [#137](https://github.com/0zzyt0/QUANTUM-RACE/pull/137) (`2327454`) · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940348233) · [handoff](docs/handoff/2026-12-22-gemini-SQP-043-overlays-broadcast-polish.md)
 
 Branch `feature/gemini/SQP-043-overlays-broadcast-polish` synced onto `develop` (`c85d796`, after `#134`, `#135`, `#138`, and `#136` merged). Pure `apps/suit-overlay` broadcast visual polish using its own modular stylesheet `apps/suit-overlay/src/styles-arcade-polish.css`:
 

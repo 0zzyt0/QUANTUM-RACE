@@ -10,6 +10,7 @@ mod overlay;
 mod presence;
 mod quiz;
 mod race;
+mod race_music;
 mod state;
 mod twitch;
 
@@ -80,6 +81,9 @@ pub fn run() {
             commands::race_get_state,
             commands::race_open,
             commands::race_cancel,
+            commands::race_music_list,
+            commands::race_music_add,
+            commands::race_music_remove,
             commands::alerts_rehearse,
             commands::alerts_get_sounds,
             commands::alerts_set_sound,

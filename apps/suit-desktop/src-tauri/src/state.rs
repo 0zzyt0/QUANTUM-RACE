@@ -32,13 +32,14 @@ impl AppState {
         let overlay = crate::overlay::OverlayRuntime::new(&data_dir, environment, overlay_dir);
         // Twitch alerts go to the OBS alerts page (SQP-036).
         let alerts = crate::alerts::AlertPublisher::new(overlay.hub.clone());
+        let music = overlay.music.clone();
         Self {
             twitch: crate::twitch::TwitchHub::with_alerts(data_dir.clone(), environment, alerts)
                 .with_turbo(turbo_tx),
             overlay,
             coin: crate::coin::CoinHost::default(),
             quiz: crate::quiz::QuizHost::default(),
-            race: crate::race::RaceHost::new(turbo_rx),
+            race: crate::race::RaceHost::new(turbo_rx).with_music(music),
             data_dir,
             environment,
             db: OnceCell::new(),

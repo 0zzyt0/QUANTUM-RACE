@@ -24,6 +24,7 @@ use crate::OverlayError;
 use crate::alert_sounds::AlertSoundStore;
 use crate::hub::OverlayHub;
 use crate::keys::OverlayKeys;
+use crate::race_music::RaceMusicStore;
 use crate::static_files::StaticFiles;
 use crate::views::View;
 
@@ -45,6 +46,8 @@ pub struct ServerConfig {
     pub keys: OverlayKeys,
     /// The streamer's alert sounds, served to the `alerts` page (SQP-036).
     pub alert_sounds: Option<AlertSoundStore>,
+    /// The streamer's Race songs, served at `/media/<id>.<ext>` (SQP-045).
+    pub race_music: Option<RaceMusicStore>,
 }
 
 /// The v1 page CSP, for the bound port.
@@ -61,6 +64,7 @@ struct Shared {
     keys: OverlayKeys,
     files: StaticFiles,
     alert_sounds: Option<AlertSoundStore>,
+    race_music: Option<RaceMusicStore>,
     port: u16,
     clients: AtomicUsize,
     shutdown: watch::Receiver<bool>,
@@ -115,6 +119,7 @@ pub async fn start(config: ServerConfig, hub: OverlayHub) -> Result<OverlayServe
         keys: config.keys,
         files,
         alert_sounds: config.alert_sounds,
+        race_music: config.race_music,
         port,
         clients: AtomicUsize::new(0),
         shutdown: shutdown.clone(),
@@ -124,6 +129,7 @@ pub async fn start(config: ServerConfig, hub: OverlayHub) -> Result<OverlayServe
         .route("/assets/{*path}", get(asset))
         .route("/health", get(health))
         .route("/alert-sounds/{kind}", get(alert_sound))
+        .route("/media/{file}", get(race_song))
         .route("/ws", get(ws))
         .fallback(not_found)
         .layer(middleware::from_fn_with_state(shared.clone(), guard))
@@ -276,6 +282,22 @@ async fn alert_sound(
     };
     let read = tokio::task::spawn_blocking(move || store.read(&kind, q.v.as_deref())).await;
     match read {
+        Ok(Some((format, bytes))) => {
+            no_store(([(header::CONTENT_TYPE, format.content_type())], bytes).into_response())
+        }
+        _ => status(StatusCode::NOT_FOUND),
+    }
+}
+
+/// A Race song (SQP-045). The shared Race contract only accepts
+/// `/media/<hex>.<ext>` with no key, so the address itself is the
+/// capability: a 128-bit digest of the song, sent only inside the `race`
+/// snapshot. Anything that is not a stored song's exact file name is 404.
+async fn race_song(State(s): State<Arc<Shared>>, Path(file): Path<String>) -> Response {
+    let Some(store) = s.race_music.clone() else {
+        return status(StatusCode::NOT_FOUND);
+    };
+    match tokio::task::spawn_blocking(move || store.read(&file)).await {
         Ok(Some((format, bytes))) => {
             no_store(([(header::CONTENT_TYPE, format.content_type())], bytes).into_response())
         }

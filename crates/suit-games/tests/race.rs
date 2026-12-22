@@ -306,6 +306,14 @@ async fn config_bounds() {
             ..config(PrizeKind::Qc, 100, 0)
         },
         RaceConfig {
+            music_track: "custom:0123".into(),
+            ..config(PrizeKind::Qc, 100, 0)
+        },
+        RaceConfig {
+            music_track: "custom:0123456789ABCDEF0123456789ABCDEF".into(),
+            ..config(PrizeKind::Qc, 100, 0)
+        },
+        RaceConfig {
             variant: 5,
             ..config(PrizeKind::Qc, 100, 0)
         },
@@ -335,7 +343,7 @@ async fn a_closed_circuit_opens_with_laps_and_music() {
     let cfg = RaceConfig {
         system: "microtech".into(),
         laps: 10,
-        music_track: "pyro".into(),
+        music_track: "custom:0123456789abcdef0123456789abcdef".into(),
         ..config(PrizeKind::Qc, 100, 0)
     };
     let race = open_race(&mut c, cfg.clone(), T0).await.unwrap();
