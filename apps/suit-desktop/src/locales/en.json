@@ -129,7 +129,7 @@
     "interface": "Commands / routes",
     "coin": "UEE / Vanduul coin. Bet with !cara or !cruz.",
     "quiz": "Star Citizen trivia with shields by subscription tier.",
-    "race": "2.5D pixel-art race with 3 !turbo per pilot.",
+    "race": "3D PBR space race across 50 circuits with 3 !turbo per pilot.",
     "mining": "6 asteroids, 3 rounds: gold nugget, unstable Quantanium or empty.",
     "datahack": "Guess the hidden word with !hack. 3 global !letra wildcards."
   },
@@ -389,7 +389,7 @@
       "musicOff": "Muted (Off)"
     },
     "groupCore": "Global HUD, giveaways, alerts & banners",
-    "groupGames": "2.5D minigames & Fleet Hangar",
+    "groupGames": "3D / 2.5D minigames & Fleet Hangar",
     "copyUrl": "Copy URL",
     "copied": "Copied",
     "copyFailed": "Could not copy automatically. Click \"Reveal\" and copy the URL manually.",
@@ -402,7 +402,7 @@
       "giveaway": "Active giveaway",
       "alerts": "Twitch alerts",
       "banner": "Giveaway / sponsor banner",
-      "race": "Quantum Race 2.5D",
+      "race": "Quantum Race 3D",
       "hangar": "Fleet Hangar (!hangar)",
       "coin": "Heads or Tails (UEE / Vanduul)",
       "quiz": "SC Quiz!",

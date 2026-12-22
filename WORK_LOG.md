@@ -45,6 +45,13 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
   - Race, Coin and Quiz now use them, and the Race's ledger ids are unchanged.
 - Verified locally: Rust 388 passed (2 new), clippy and fmt clean.
 
+## 2026-12-22 — Gemini — SQP-046 Quantum Race 3D live idle standby, 2.5D label cleanup & visible OBS navigation ready for review
+
+- Claimed `SQP-046` per [Muse's assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685) ([TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950209740)) on branch `feature/gemini/SQP-046-race-idle-3d-obs-nav` off `develop` (`d96e1b1`, after `#139` merged).
+- `apps/suit-overlay`: added `raceIdleHelpers.ts` (`resolveRaceOverlayRenderPath`) + `styles-race-idle.css` and wired `RaceOverlay.tsx` so opening `/overlay/race?token=...` while idle (without `?mode=2d`) renders a transparent-safe **Quantum Race 3D Standby** card (SVG blueprint, `PBR · 50 CIRCUITOS`, `!unirse` / `!turbo` / `!nave` chips, zero wasted GPU frames) instead of the legacy 2.5D stage. Seamless switch to `QuantumRace3DStage` when a live race opens; `?mode=2d` and legacy non-idle snapshots preserved.
+- `apps/suit-desktop`: renamed outdated `Quantum Race 2.5D` strings (`obs.views.race`, `obs.groupGames`, `game.race`) to 3D in ES/EN locales (keeping `hangar.artPixel` `2.5D`); added always-visible text labels on `Dock.tsx` buttons (bottom/left/right layouts, OBS entry highlighted), a 1-click **Overlay OBS** shortcut button in `App.tsx` Topbar, and a 1-click **Overlay OBS** button in `RacePage.tsx` `RACE-01` header bar.
+- Added `tests/unit/suit-race-idle-ux.test.ts` and [handoff](docs/handoff/2026-12-22-gemini-SQP-046-race-idle-3d-obs-nav.md). Zero changes to `crates/*`, `src-tauri/*`, `src/ipc/*`, `Mining*`, `DataHack*`, `Quiz*`, `Alerts*`, `tests/fixtures/*`, or `.github/workflows/*`. Reviewer requested: Muse.
+
 ## 2026-12-22 — Claude — SQP-045 the streamer's own Race music
 
 - Owner go ("Música propia Carrera"). Branch `feature/claude/SQP-045-race-custom-music`, synced onto `develop` `2327454`; SQP-044 marked DONE (#138).
