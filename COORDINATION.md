@@ -5,11 +5,22 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by gemini (SQP-051 merged in #147 dabe28a; SQP-053 Minería Loca 3D PBR synced onto develop dabe28a)_
+_Last updated: 2026-12-22 by gemini (SQP-053 merged in #148 d430c1a; SQP-056 Star Citizen MobiGlas animated Twitch alerts ready for review)_
+
+## SQP-056 — Star Citizen MobiGlas animated Twitch Alerts (`AlertsOverlay`)
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7969854033) · [handoff](docs/handoff/2026-12-22-gemini-SQP-056-starcitizen-alerts-fx.md)
+
+Branch `feature/gemini/SQP-056-starcitizen-alerts-fx` off `develop` (`d430c1a`). Pure OBS overlay presentation upgrade requested by owner (zero edits to `crates/*`, `apps/suit-desktop/*`, `tests/fixtures/*`, or `.github/workflows/*`, zero code overlap with `#149` `SQP-054` or `#150` `SQP-055`):
+
+- **`apps/suit-overlay/src/views/alertThemeModels.ts`:** 6 bespoke Star Citizen visual profiles (`follow`, `sub`, `resub`, `gift_sub`, `bits`, `raid`), MobiGlas telemetry headers (`COMMS://`, `FLEET://`, `POWER://`, `ALERT://`), deterministic quantum star-streak burst generator, duration clamping, and a full 6-event `?demo=1` showcase cycle.
+- **`apps/suit-overlay/src/views/AlertStarCitizenEmblem.tsx`:** 6 animated holographic vector emblems (UEE interceptor + radar lock, fleet commission wings, veteran hexagonal shield, 3-ship warp squadron, faceted Quantanium energy crystal, and swirling Jump-Point raid portal).
+- **`apps/suit-overlay/src/views/AlertsOverlay.tsx` + `styles-alerts-sc.css`:** chamfered MobiGlas transparent chassis, Quantum Travel arrival flash, corner targeting brackets, scanlines + sheen sweep, laser duration bar, smooth warp-out exit, all 3 style presets (`cyber-deck`, `quantum-surge`, `minimal-hud`), `reducedMotion` compliance, and 100 % preservation of Claude's `SQP-036` sound/dedup pipeline.
+- **Tests:** `tests/unit/suit-overlay-alerts-fx.test.ts`. Reviewer requested: muse.
 
 ## SQP-053 — Minería Loca 3D PBR: sculpted asteroids, volumetric lasers, Quantanium detonations & 24K Gold core
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966468835) · [handoff](docs/handoff/2026-12-22-gemini-SQP-053-mining-3d-pbr.md)
+Status: DONE · merged in [#148](https://github.com/0zzyt0/QUANTUM-RACE/pull/148) (`d430c1a`) · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966468835) · [handoff](docs/handoff/2026-12-22-gemini-SQP-053-mining-3d-pbr.md)
 
 Branch `feature/gemini/SQP-053-mining-3d-pbr` synced onto `develop` (`dabe28a`, after `#147` merged). Pure OBS overlay presentation upgrade requested by owner (zero edits to `crates/*`, `apps/suit-desktop/*`, `tests/fixtures/*`, or `.github/workflows/*`):
 
