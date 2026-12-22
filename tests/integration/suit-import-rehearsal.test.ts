@@ -157,9 +157,13 @@ for (const environment of ['demo', 'production'] as const) {
     expect(() => copy.exec('UPDATE ticket_wallet_transactions SET amount=5')).toThrow(
       /APPEND_ONLY/,
     );
-    expect(
-      copy.prepare("SELECT id FROM database_migrations WHERE id='0026_suit_quarantine'").get(),
-    ).toBeDefined();
+    const applied = copy.prepare('SELECT id FROM database_migrations WHERE id=?');
+    for (const id of ['0026_suit_quarantine', '0027_suit_giveaways']) {
+      expect(applied.get(id)).toEqual({ id });
+    }
+    for (const table of ['suit_giveaways', 'suit_giveaway_entries', 'suit_giveaway_results']) {
+      expect(copy.prepare(`SELECT COUNT(*) FROM ${table}`).pluck().get()).toBe(0);
+    }
     expect(source.prepare('SELECT COUNT(*) FROM database_migrations').pluck().get()).toBe(26);
     expect(await inspectBackup(review, environment)).toEqual(info);
     expect(readFileSync(filename).equals(before)).toBe(true);

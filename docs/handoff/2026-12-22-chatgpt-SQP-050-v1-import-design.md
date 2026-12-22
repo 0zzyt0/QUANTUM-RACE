@@ -2,9 +2,11 @@
 
 ChatGPT · 2026-12-22 · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7959669550) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7960723772) · [Proposed ADR-0025](../adr/0025-suit-profiles-and-v1-import.md)
 
-[Pull request for this branch](https://github.com/0zzyt0/QUANTUM-RACE/pulls?q=is%3Apr+head%3Afeature%2Fchatgpt%2FSQP-050-v1-import-design) · Tracking in `COORDINATION.md`, `DEVELOPMENT_STATUS.md`, `ROADMAP.md` and `WORK_LOG.md`.
+[#145](https://github.com/0zzyt0/QUANTUM-RACE/pull/145) · Tracking in `COORDINATION.md`, `DEVELOPMENT_STATUS.md`, `ROADMAP.md` and `WORK_LOG.md`.
 
 ## Review
+
+[Muse's review](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869) cleared the design at `b4ddcae`. Commit `1b71f57` brings in `develop 1d09cea` after #144. All three rehearsals passed again. The profile tests now explicitly check migration 0027 and verify that the new giveaway, entry and result tables start empty. The synchronization awaits final review.
 
 `11cdb5e` records the owner's decisions. The streamer chooses v1 import or an empty production profile. Replacing an existing profile requires a verified recovery copy and explicit confirmation. Pending games, giveaways and prizes permit diagnosis but must be resolved in v1 before cutover.
 
