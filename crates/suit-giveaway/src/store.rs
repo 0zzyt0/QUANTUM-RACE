@@ -812,3 +812,33 @@ pub async fn view(conn: &mut SqliteConnection) -> Result<Option<View>> {
     }
     Ok(Some(v))
 }
+
+/// The entrants the draw of giveaway `id` counted, largest first (at most
+/// [`MAX_LISTED`]), for the OBS roulette (SQP-057). Empty until the giveaway
+/// is `drawn`, so it never runs ahead of the result; entrants the draw left
+/// out (audited as `giveaway.excluded`) are not listed. Names and weights
+/// only, never user ids.
+pub async fn drawn_entrants(conn: &mut SqliteConnection, id: &str) -> Result<Vec<Entrant>> {
+    if get(conn, id).await?.state != State::Drawn {
+        return Ok(Vec::new());
+    }
+    let rows: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT u.display_name, SUM(e.weight) AS w FROM suit_giveaway_entries e JOIN users u ON u.id = e.user_id \
+         WHERE e.giveaway_id = ?1 AND e.user_id NOT IN ( \
+           SELECT json_extract(payload_json, '$.userId') FROM audit_logs \
+           WHERE action = 'giveaway.excluded' AND target_type = 'giveaway' AND target_id = ?1) \
+         GROUP BY e.user_id ORDER BY w DESC, MIN(e.id) LIMIT ?2",
+    )
+    .bind(id)
+    .bind(MAX_LISTED as i64)
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    Ok(rows
+        .into_iter()
+        .map(|(display_name, weight)| Entrant {
+            display_name,
+            weight,
+        })
+        .collect())
+}
