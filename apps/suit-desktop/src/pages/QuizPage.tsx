@@ -127,12 +127,15 @@ function QuizStage({ overlay }: { overlay: SanitizedQuizPayload }) {
               {overlay.leaderboard.map((entry) => (
                 <span key={entry.rank} className="suit-cmd-chip suit-num">
                   #{entry.rank} {entry.displayName} ({entry.score})
-                  {overlay.phase === 'finished' && overlay.config && entry.rank <= 3 && (
-                    <>
-                      {' '}
-                      · {entry.paid ?? 0} {overlay.config.prizeKind === 'qc' ? 'QC' : 'Tickets'}
-                    </>
-                  )}
+                  {overlay.phase === 'finished' &&
+                    overlay.config &&
+                    !overlay.winner &&
+                    (entry.paid ?? 0) > 0 && (
+                      <>
+                        {' '}
+                        · {entry.paid ?? 0} {overlay.config.prizeKind === 'qc' ? 'QC' : 'Tickets'}
+                      </>
+                    )}
                 </span>
               ))}
             </div>

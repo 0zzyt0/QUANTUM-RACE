@@ -10,6 +10,8 @@ import {
 } from '@quantum-race/suit-renderers';
 import { useSuitOverlay } from '../connection';
 import type { SuitOverlayParams } from '../params';
+import en from '../locales/quiz.en.json';
+import es from '../locales/quiz.es.json';
 import { PixelSceneView } from '../pixi/PixelSceneView';
 
 const PHASE_LABELS: Record<'es' | 'en', Record<MinigamePhase, string>> = {
@@ -82,11 +84,16 @@ export function QuizOverlay({ params, reducedMotion, testSnapshot }: QuizOverlay
   const lang = params.lang;
   const rules = active.config;
   const cancelled = Boolean(active.end);
-  const title = cancelled
-    ? lang === 'en'
-      ? 'CANCELLED · FEES REFUNDED'
-      : 'CANCELADA · ENTRADAS DEVUELTAS'
-    : PHASE_LABELS[lang][active.phase];
+  const copy = lang === 'en' ? en : es;
+  const deferred =
+    active.end === 'noCorrectAnswers' || active.end === 'noEligibleSurvivor'
+      ? copy[active.end]
+      : undefined;
+  const title = deferred
+    ? copy.deferred
+    : cancelled
+      ? copy.cancelled
+      : PHASE_LABELS[lang][active.phase];
 
   return (
     <section className="ov-stage ov-quiz" aria-label="SC Quiz!">
@@ -126,10 +133,8 @@ export function QuizOverlay({ params, reducedMotion, testSnapshot }: QuizOverlay
             <div className="ov-quiz-meta">
               {rules && !cancelled && (
                 <span className="ov-num">
-                  {lang === 'en' ? 'Entry' : 'Entrada'} ·{' '}
-                  {formatRewardValue(rules.fee, rules.feeKind, lang)} ·{' '}
-                  {lang === 'en' ? 'Podium' : 'Podio'} · {rules.prizes.join(' / ')}{' '}
-                  {rules.prizeKind === 'qc' ? 'QC' : 'Tickets'}
+                  {copy.entry} · {formatRewardValue(rules.fee, rules.feeKind, lang)} · {copy.prize}{' '}
+                  · {formatRewardValue(rules.prizes[0] ?? 0, rules.prizeKind, lang)}
                 </span>
               )}
               {active.category && <span className="ov-title ov-quiz-cat">{active.category}</span>}
@@ -145,13 +150,14 @@ export function QuizOverlay({ params, reducedMotion, testSnapshot }: QuizOverlay
               )}
             </div>
 
+            {active.winner && rules && (
+              <strong className="ov-race-prize">
+                {copy.winner} · #{active.winner.rank} {active.winner.displayName} ·{' '}
+                {formatRewardValue(active.winner.paid, rules.prizeKind, lang)}
+              </strong>
+            )}
             <p className="ov-quiz-question">
-              {cancelled
-                ? title
-                : active.question ||
-                  (lang === 'en'
-                    ? 'Waiting for next Star Citizen question…'
-                    : 'Esperando la siguiente pregunta de Star Citizen…')}
+              {deferred ?? (cancelled ? title : active.question || copy.waiting)}
             </p>
 
             <div className="ov-quiz-options">
@@ -181,9 +187,12 @@ export function QuizOverlay({ params, reducedMotion, testSnapshot }: QuizOverlay
             {active.leaderboard.map((entry) => (
               <span key={`${entry.rank}-${entry.displayName}`} className="ov-leader-pill">
                 <strong>#{entry.rank}</strong> {entry.displayName} · {entry.score}
-                {active.phase === 'finished' && rules && entry.rank <= 3 && (
-                  <strong> · {formatRewardValue(entry.paid ?? 0, rules.prizeKind, lang)}</strong>
-                )}
+                {active.phase === 'finished' &&
+                  rules &&
+                  !active.winner &&
+                  (entry.paid ?? 0) > 0 && (
+                    <strong> · {formatRewardValue(entry.paid ?? 0, rules.prizeKind, lang)}</strong>
+                  )}
                 {entry.shieldTier ? ` [T${entry.shieldTier}]` : ''}
               </span>
             ))}

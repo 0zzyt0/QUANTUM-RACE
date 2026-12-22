@@ -472,6 +472,8 @@ export interface QuizLeaderEntry {
 }
 
 export interface QuizOverlayPayload {
+  /** Authoritative paid survivor. May be outside the visible top five. */
+  winner?: QuizLeaderEntry & { paid: number };
   config?: {
     fee: number;
     feeKind: RewardKind;
@@ -529,6 +531,10 @@ export function sanitizeQuizPayload(payload: QuizOverlayPayload): SanitizedQuizP
     totalRounds: Math.max(1, nonNegInt(payload.totalRounds)),
     participantCount: nonNegInt(payload.participantCount),
     options,
+    winner:
+      payload.phase === 'finished' && !payload.end && payload.winner && payload.winner.paid > 0
+        ? payload.winner
+        : undefined,
     correctOptionKey,
     explanation: revealed ? payload.explanation : undefined,
     survivorCount: revealed ? nonNegInt(payload.survivorCount) : undefined,

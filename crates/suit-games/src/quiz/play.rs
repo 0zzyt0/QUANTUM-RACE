@@ -67,14 +67,24 @@ impl Round {
         } else {
             "system"
         };
-        let payload = json!({
-            "reason":reason, "entries":self.pilots.len(),
-            "fee":self.config.fee, "kind":self.config.fee_kind
+        let mut payload = json!({
+            "reason": reason, "entries": self.pilots.len(),
+            "fee": self.config.fee, "kind": self.config.fee_kind
         });
+        if matches!(reason, End::NoCorrectAnswers | End::NoEligibleSurvivor) {
+            payload["deferredPrize"] = json!({
+                "amount": self.config.prizes[0],
+                "kind": self.config.prize_kind
+            });
+        }
         self.audit(c, "quiz.cancelled", actor, at, payload).await
     }
 
     async fn finish(&mut self, c: &mut SqliteConnection, at: Millis) -> Result<()> {
+        // A collective miss never breaks ties in favour of the first joiner.
+        if self.pilots.iter().all(|p| p.score == 0) {
+            return self.refund(c, End::NoCorrectAnswers, at).await;
+        }
         let kind = self.config.prize_kind.earning();
         if !earning_enabled_at(c, kind, self.deadline).await?
             || !earning_enabled_now(c, kind).await?
@@ -82,16 +92,20 @@ impl Round {
         {
             return self.refund(c, End::Paused, at).await;
         }
-        for (rank, i) in self.order().into_iter().take(3).enumerate() {
+        // Recheck the full survivor list inside the same writer transaction as
+        // the credit. Rank stays factual even if the award passes down.
+        let amount = self.config.prizes[0];
+        let key = format!("quiz:{}:place:1", self.id);
+        for (rank, i) in self.order().into_iter().enumerate() {
             let p = &mut self.pilots[i];
-            let amount = self.config.prizes[rank];
-            if amount == 0
-                || eligibility(c, p.user, Purpose::Minigame).await? != Verdict::Allowed
+            if p.eliminated.is_some() {
+                break;
+            }
+            if eligibility(c, p.user, Purpose::Minigame).await? != Verdict::Allowed
                 || eligibility(c, p.user, Purpose::Earn).await? != Verdict::Allowed
             {
                 continue;
             }
-            let key = format!("quiz:{}:place:{}", self.id, rank + 1);
             let op = Op {
                 event_id: &key,
                 source: "community_event",
@@ -104,16 +118,16 @@ impl Round {
                 RewardKind::Tickets => credit_tickets(c, p.user, amount, op).await?,
             };
             p.paid = amount;
+            self.phase = Phase::Finished;
+            let payload = json!({
+                "winningRank": rank + 1,
+                "prize": amount,
+                "kind": self.config.prize_kind,
+                "eventId": key
+            });
+            return self.audit(c, "quiz.finished", "system", at, payload).await;
         }
-        self.phase = Phase::Finished;
-        self.audit(
-            c,
-            "quiz.finished",
-            "system",
-            at,
-            json!({"podium":self.view(at).leaderboard}),
-        )
-        .await
+        self.refund(c, End::NoEligibleSurvivor, at).await
     }
 }
 
@@ -146,7 +160,7 @@ pub async fn step(
     if !r.phase.active() {
         return Ok(Some(r.view(at)));
     }
-    if bound != Some(&r.id) {
+    if bound != Some(&r.id) || !r.config.single_prize() {
         r.refund(&mut tx, End::Offline, at).await?;
     } else if at < r.deadline {
         return Ok(Some(r.view(at)));
@@ -188,8 +202,8 @@ pub async fn step(
 }
 
 /// Called with the host mutex held. Check the generation after acquiring
-/// the writer lock and once more after staging the podium. A changed
-/// generation undoes all places before refunding the original fees.
+/// the writer lock and once more after staging the prize. A changed
+/// generation undoes the award before refunding the original fees.
 pub async fn guarded_step(
     pool: &sqlx::SqlitePool,
     binding: Option<(&str, u64)>,

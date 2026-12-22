@@ -8,7 +8,7 @@
       "feeKind": "qc",
       "fee": 10,
       "prizeKind": "tickets",
-      "prizes": [6, 4, 2],
+      "prizes": [6, 0, 0],
       "lobbySeconds": 15,
       "questionSeconds": 20,
       "revealSeconds": 5,

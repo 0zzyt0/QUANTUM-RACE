@@ -5,11 +5,17 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-21 by claude (SQP-039 ready for review; SQP-040 merged in #133 a47582b)_
+_Last updated: 2026-12-22 by ChatGPT (SQP-041 synced with #134 for review)_
+
+## SQP-041 — Single Quiz winner and deferred prizes
+
+Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-22 Europe/Madrid · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7929345832) · [Draft #135](https://github.com/0zzyt0/QUANTUM-RACE/pull/135) · [Handoff](docs/handoff/2026-12-22-chatgpt-SQP-041-quiz-winner.md)
+
+Branch `feature/chatgpt/SQP-041-quiz-winner`. Pay the highest eligible survivor, refund deferred rounds, keep earlier ticket charges refundable. Muse review and owner approval required before merge.
 
 ## SQP-039 — Live Race on the closed circuits: laps, music and one track source
 
-Status: REVIEW_REQUIRED · Claimed-by: claude (owner go 2026-12-21: "Empezar SQP-039") · 2026-12-21 Europe/Madrid · [handoff](docs/handoff/2026-12-21-claude-SQP-039-closed-circuits.md)
+Status: DONE · merged in [#134](https://github.com/0zzyt0/QUANTUM-RACE/pull/134) (`d15fda3`) · Claimed-by: claude (owner go 2026-12-21: "Empezar SQP-039") · 2026-12-21 Europe/Madrid · [handoff](docs/handoff/2026-12-21-claude-SQP-039-closed-circuits.md)
 
 Branch `feature/claude/SQP-039-closed-circuits-rust` off `develop` (`a47582b`). Race engine, IPC and console; no change to prizes, fees or refunds:
 

@@ -12,6 +12,24 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-22 — ChatGPT — SQP-041 sync after #134
+
+[Sync notice](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940764318) for [#135](https://github.com/0zzyt0/QUANTUM-RACE/pull/135). Merged `develop` at `d15fda3` into the Quiz branch. Kept both histories and task records. Verified both sets of ES and EN keys and the Race and Quiz test configurations. Rust formatting passed, 157 tests passed across the three affected crates and both fixture writers stayed ignored. All five focused Quiz IPC and track parity tests passed. No parser changes. Independent review and owner approval remain pending.
+
+## 2026-12-22 — ChatGPT — SQP-041 verification and review request
+
+[Implementation c157bd9](https://github.com/0zzyt0/QUANTUM-RACE/commit/c157bd99978739dcf96e40942592b6859a8148ea) and [handoff](docs/handoff/2026-12-22-chatgpt-SQP-041-quiz-winner.md). Rust formatting, scoped Clippy, targeted tests and both SUIT builds passed. Rebuilt and retested the desktop control in Chromium. Reusing the last deferred prize updated both fields without reopening the game. Spanish and English OBS checks passed with simulated messages. A transient 503 on the Git fetch cleared on retry. Full suite and CI results belong on [#135](https://github.com/0zzyt0/QUANTUM-RACE/pull/135). Independent review and owner approval pending.
+
+## 2026-12-21 — ChatGPT — SQP-041 settlement and presentation
+
+- Under the existing live guard, pay one prize to the highest eligible survivor. Collective misses across the game or no eligible survivor now return fees once and record the deferred amount and currency. New openings reject ticket entry and multiple prizes. Old ticket debits remain refundable.
+- Added a public winner separate from the five-row leaderboard. Updated the console, OBS, English and Spanish messages and the shared fixture. The reuse control copies the last deferred amount and currency into the form without a wallet operation.
+- On the first integration run, 152 tests passed across suit-games, suit-economy and suit-commands. Two fixture writers were ignored. The repeat run also passed with the audit assertion. Three targeted TypeScript tests passed. Both SUIT web builds passed and a local Chromium check with mock IPC and OBS frames verified rank six, the form and both deferrals. Full checks and independent review remain pending.
+
+## 2026-12-21 — ChatGPT — SQP-041 owner decisions
+
+Resumed after #131 had already delivered SQP-034. New [scope](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7929345832) on a47582b. Owner confirmed automatic progression, optional shields, free or QC entry, one full QC or ticket award, next eligible survivor if needed and refunds with a deferred prize when nobody qualifies or scores.
+
 ## 2026-12-21 — Claude — SQP-039 live Race on closed circuits, ready for review
 
 - Owner go ("Empezar SQP-039"). Branch `feature/claude/SQP-039-closed-circuits-rust`, rebased on `develop` `a47582b` after `#133` merged.

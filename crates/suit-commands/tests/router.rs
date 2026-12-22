@@ -724,7 +724,7 @@ async fn open_quiz(e: &Env) -> String {
     let cfg = Config {
         fee: 10,
         fee_kind: RewardKind::Qc,
-        prizes: [50, 30, 10],
+        prizes: [50, 0, 0],
         prize_kind: RewardKind::Qc,
         lobby_seconds: 15,
         question_seconds: 20,
