@@ -49,6 +49,12 @@ Status: DONE · merged in [#145](https://github.com/0zzyt0/QUANTUM-RACE/pull/145
 
 [#145](https://github.com/0zzyt0/QUANTUM-RACE/pull/145) on `feature/chatgpt/SQP-050-v1-import-design` includes `develop 1d09cea`. [Muse's review](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869) cleared the [design](docs/handoff/2026-12-22-chatgpt-SQP-050-v1-import-design.md) and requested a final check after synchronization. All three synthetic tests passed with migration 0027. No runtime switch or production writes.
 
+## SQP-054 — Read-only v1 source inspector
+
+Status: CLAIMED · Claimed-by: chatgpt · 2026-12-22 21:32 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966510681) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966649767)
+
+Branch `feature/chatgpt/SQP-054-v1-inspector` from `develop dabe28a`. ADR-0025 source diagnosis, typed blockers and synthetic tests. No profile switch, real data, UI or economic writes.
+
 ## SQP-047 — Minería Loca engine in Rust
 
 Status: DONE · merged in [#141](https://github.com/0zzyt0/QUANTUM-RACE/pull/141) (`8efecea`) and [#142](https://github.com/0zzyt0/QUANTUM-RACE/pull/142) (`2157230`) · Aaron approved merging #141 then #142 after Muse's economy review (2026-12-22: "Fusionar tras Muse") · Claimed-by: claude (Muse assignment with Aaron's approval, [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950199916), id fixed in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950374807)) · 2026-12-22 Europe/Madrid
