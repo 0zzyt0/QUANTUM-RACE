@@ -591,3 +591,53 @@ pub async fn datahack_cancel(
     let db = open_db(&state)?;
     state.datahack.cancel(&db.pool, &id).await
 }
+
+/// Giveaways (SQP-049): the open giveaway, or else the last one.
+#[tauri::command]
+pub async fn giveaway_get_state(
+    state: State<'_, AppState>,
+) -> Result<crate::giveaway::Status, Error> {
+    let db = open_db(&state)?;
+    crate::giveaway::status(&db.pool).await
+}
+
+/// Opens a giveaway (monthly or public). Refused while another one is open.
+#[tauri::command]
+pub async fn giveaway_open(
+    state: State<'_, AppState>,
+    input: suit_giveaway::store::NewGiveaway,
+) -> Result<suit_giveaway::store::View, Error> {
+    let db = open_db(&state)?;
+    crate::giveaway::open(&db.pool, input).await
+}
+
+/// Closes entries of the named giveaway now.
+#[tauri::command]
+pub async fn giveaway_close(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<suit_giveaway::store::View, Error> {
+    let db = open_db(&state)?;
+    crate::giveaway::close(&db.pool, &id).await
+}
+
+/// Cancels the named giveaway and refunds every Ticket entry.
+#[tauri::command]
+pub async fn giveaway_cancel(
+    state: State<'_, AppState>,
+    id: String,
+    reason: String,
+) -> Result<suit_giveaway::store::View, Error> {
+    let db = open_db(&state)?;
+    crate::giveaway::cancel(&db.pool, &id, &reason).await
+}
+
+/// Draws the winner of the named closed giveaway, once.
+#[tauri::command]
+pub async fn giveaway_draw(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<suit_giveaway::store::View, Error> {
+    let db = open_db(&state)?;
+    crate::giveaway::draw(&db.pool, &id).await
+}

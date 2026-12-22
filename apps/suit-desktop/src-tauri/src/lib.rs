@@ -7,6 +7,7 @@ mod alerts;
 mod coin;
 mod commands;
 mod datahack;
+mod giveaway;
 mod mining;
 mod overlay;
 mod presence;
@@ -54,6 +55,7 @@ pub fn run() {
             tauri::async_runtime::spawn(quiz::run(app.handle().clone()));
             tauri::async_runtime::spawn(mining::run(app.handle().clone()));
             tauri::async_runtime::spawn(datahack::run(app.handle().clone()));
+            tauri::async_runtime::spawn(giveaway::run(app.handle().clone()));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -88,6 +90,11 @@ pub fn run() {
             commands::datahack_open,
             commands::mining_cancel,
             commands::datahack_cancel,
+            commands::giveaway_get_state,
+            commands::giveaway_open,
+            commands::giveaway_close,
+            commands::giveaway_cancel,
+            commands::giveaway_draw,
             commands::race_get_state,
             commands::race_open,
             commands::race_cancel,

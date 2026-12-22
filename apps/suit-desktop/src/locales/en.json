@@ -940,6 +940,50 @@
       "revealed": "Winner",
       "cancelled": "Cancelled",
       "error": "Error"
+    },
+    "live": {
+      "backToLive": "Back to the live console",
+      "lost": "Engine unreachable",
+      "none": "No giveaway",
+      "demo": "Rehearsal mode",
+      "state": {
+        "open": "Entries open",
+        "closed": "Entries closed",
+        "drawn": "Drawn",
+        "cancelled": "Cancelled",
+        "no_winner": "No winner"
+      },
+      "closeNow": "Close entries",
+      "draw": "Draw winner",
+      "cancel": "Cancel giveaway",
+      "back": "Back",
+      "error": {
+        "invalid": "Check the form: a name, a prize and a closing time 1 minute to 62 days away.",
+        "occupied": "Another giveaway is still open: draw or cancel it first.",
+        "unavailable": "That step is no longer possible: the giveaway changed state.",
+        "failed": "It could not be completed. Try again."
+      },
+      "closesIn": "Closes in",
+      "closedAt": "Closed on",
+      "hintMonthly": "Followers enter with !registrar N (N Tickets from their wallet, live only). They can add more, but not take them back.",
+      "hintPublic": "Anyone enters free with !registrar, once (live only).",
+      "hintClosed": "Entries are closed. Draw the winner whenever you like.",
+      "winner": "Winner: {{name}} ({{weight}} of {{total}})",
+      "noWinner": "No eligible entrant: no winner. Spent Tickets are not returned.",
+      "cancelled": "Cancelled: {{reason}}. Every Ticket was returned.",
+      "entrants": "Entrants",
+      "drawTitle": "Draw the winner",
+      "drawDesc": "Rust picks the winner with the system's random generator, weighted by Tickets. Entrants who are no longer eligible are left out. The result is final.",
+      "reason": "Reason (kept in the audit log)",
+      "form": {
+        "name": "Giveaway name",
+        "kind": "Type",
+        "prize": "Prize",
+        "closesAt": "Entries close",
+        "open": "Open giveaway"
+      },
+      "excluded_other": "{{count}} entrants were left out as no longer eligible at the draw (their Tickets are forfeited).",
+      "excluded_one": "1 entrant was left out as no longer eligible at the draw (their Tickets are forfeited)."
     }
   },
   "settingsModules": {
