@@ -51,9 +51,9 @@ Status: DONE · merged in [#145](https://github.com/0zzyt0/QUANTUM-RACE/pull/145
 
 ## SQP-054 — Read-only v1 source inspector
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-22 21:32 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966510681) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966649767)
+Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-22 21:32 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966510681) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966649767)
 
-Branch `feature/chatgpt/SQP-054-v1-inspector` from `develop dabe28a`. ADR-0025 source diagnosis, typed blockers and synthetic tests. No profile switch, real data, UI or economic writes.
+Branch `feature/chatgpt/SQP-054-v1-inspector` from `develop dabe28a`. [ADR-0025 source diagnosis](docs/handoff/2026-12-22-chatgpt-SQP-054-v1-inspector.md) in `d40982f`. All 13 inspector tests passed. Awaiting independent review. No profile switch, real data, UI or economic writes.
 
 ## SQP-047 — Minería Loca engine in Rust
 

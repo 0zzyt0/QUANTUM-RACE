@@ -47,7 +47,8 @@ _Last updated on 2026-12-22 by Claude (SQP-049 merged; SQP-052 live validation c
 
 - [DataHack, SQP-048](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md) connects private manual or random words, two lives, Twitch receipts, the wallet, desktop and OBS, **merged** in [#143](https://github.com/0zzyt0/QUANTUM-RACE/pull/143) (`caad72c`). A real stream test remains open.
 - [SQP-041](docs/handoff/2026-12-22-chatgpt-SQP-041-quiz-winner.md) updates Quiz to one full prize for the first eligible survivor and free or QC entry. The console can reuse a deferred prize. Independent review and live Twitch/OBS verification remain open.
-- [SQP-050](docs/handoff/2026-12-22-chatgpt-SQP-050-v1-import-design.md) proposes profile switching, v1 import and recovery in [#145](https://github.com/0zzyt0/QUANTUM-RACE/pull/145). Disposable database tests cover snapshot consistency, wallet continuity and the new giveaway tables. The operator controls and Rust importer are pending.
+- [SQP-050](docs/handoff/2026-12-22-chatgpt-SQP-050-v1-import-design.md) proposes profile switching, v1 import and recovery in [#145](https://github.com/0zzyt0/QUANTUM-RACE/pull/145). Disposable database tests cover snapshot consistency, wallet continuity and the new giveaway tables. The design merged in #145.
+- [SQP-054](docs/handoff/2026-12-22-chatgpt-SQP-054-v1-inspector.md) adds a read-only Rust library for v1 source checks. It reports outstanding games, giveaways and prizes without modifying the source. Destination checks, recovery, actual import and operator controls remain pending.
 
 **Owner rules recorded 2026-12-16:**
 
