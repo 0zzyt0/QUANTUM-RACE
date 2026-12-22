@@ -5,11 +5,22 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by gemini (SQP-051 merged in #147 dabe28a; SQP-053 Minería Loca 3D PBR synced onto develop dabe28a)_
+_Last updated: 2026-12-22 by gemini (SQP-053 merged in #148 d430c1a; SQP-055 OBS giveaway winner roulette ready for review)_
+
+## SQP-055 — OBS Giveaway Winner Roulette animation & procedural tick/fanfare SFX
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7969231130) · [handoff](docs/handoff/2026-12-22-gemini-SQP-055-giveaway-winner-roulette.md)
+
+Branch `feature/gemini/SQP-055-giveaway-winner-roulette` off `develop` (`d430c1a`, after `#148` merged). Pure OBS overlay presentation upgrade requested by owner (zero edits to `crates/*`, `apps/suit-desktop/*`, `tests/fixtures/*`, or `.github/workflows/*`, zero overlap with `#149` `SQP-054`):
+
+- **`apps/suit-overlay/src/views/giveawayRouletteModels.ts`:** deterministic slice builder (`buildGiveawayRouletteSlices`, weighted by Tickets for monthly or equal for public, always including Rust's authoritative `winnerDisplayName`), quintic ease-out spin sampler (`sampleRouletteSpin`), exact pointer-landing angle solver, deterministic confetti burst, and `?demo=1` full showcase cycle (`open → closed → drawn`).
+- **`apps/suit-overlay/src/audio/giveawayRouletteAudio.ts`:** zero-asset procedural Web Audio SFX (speed-responsive peg tick + golden winner fanfare chord) with `SFX ON/OFF` control.
+- **`apps/suit-overlay/src/views/GiveawayRouletteWheel.tsx`, `GiveawayOverlay.tsx`, `protocol.ts`, `App.tsx`, `styles-giveaway-roulette.css`:** transparent-safe animated OBS roulette wheel with LED rim, bouncing golden pointer peg, live slice ticker, golden confetti lock reveal, and strict secrecy gating (mounts ONLY once `state === 'drawn'` with authoritative `winnerDisplayName`; respects `reducedMotion`). Works immediately with or without `entrants` in Rust's snapshot and automatically displays real chat usernames if `entrants` (`displayName` + `weight`, no user IDs) is mirrored to OBS.
+- **Tests:** `tests/unit/suit-giveaway-roulette.test.ts`. Reviewer requested: muse.
 
 ## SQP-053 — Minería Loca 3D PBR: sculpted asteroids, volumetric lasers, Quantanium detonations & 24K Gold core
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966468835) · [handoff](docs/handoff/2026-12-22-gemini-SQP-053-mining-3d-pbr.md)
+Status: DONE · merged in [#148](https://github.com/0zzyt0/QUANTUM-RACE/pull/148) (`d430c1a`) · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966468835) · [handoff](docs/handoff/2026-12-22-gemini-SQP-053-mining-3d-pbr.md)
 
 Branch `feature/gemini/SQP-053-mining-3d-pbr` synced onto `develop` (`dabe28a`, after `#147` merged). Pure OBS overlay presentation upgrade requested by owner (zero edits to `crates/*`, `apps/suit-desktop/*`, `tests/fixtures/*`, or `.github/workflows/*`):
 
