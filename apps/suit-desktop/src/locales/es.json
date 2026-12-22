@@ -218,6 +218,43 @@
       "round3_consolation": "R3 · Consolación",
       "cancelled": "Cancelada",
       "error": "Error"
+    },
+    "live": {
+      "back": "Volver a la partida en directo",
+      "online": "Motor Rust conectado. Los seguidores fuera de cuarentena se apuntan con !unirse y eligen asteroide con !1 a !6.",
+      "offline": "El directo no está activo: abre la partida cuando estés en directo.",
+      "lost": "No hay conexión con el motor de Minería.",
+      "players": "Mineros",
+      "fee": "Entrada",
+      "setup": "Abrir partida en directo",
+      "prizeKind": "Premio de la pepita: tipo",
+      "prize": "Premio por cada ganador",
+      "consolationKind": "Consolación: tipo",
+      "consolation": "Consolación por superviviente (0 = sin consolación)",
+      "entryFeeQc": "Entrada (QC)",
+      "penaltyQc": "Multa del Quantanium (QC)",
+      "lobbySeconds": "Inscripción (s)",
+      "roundSeconds": "Tiempo por ronda (s)",
+      "open": "Abrir Minería Loca",
+      "rules": "Cada ronda hay 1 pepita, 2 Quantanium y 3 vacíos, colocados de nuevo al azar. Vale el primer !1 a !6 de cada jugador; quien no elige queda fuera sin multa. Quien encuentra la pepita gana el premio completo y la partida acaba. Tras 3 rondas sin pepita, los supervivientes cobran la consolación.",
+      "money": "La entrada se cobra con !unirse. Si cancelas la partida o se corta el directo, se devuelven todas las entradas. El Quantanium elimina y quita la multa (como mucho lo que tenga el jugador); esa multa no la recibe nadie.",
+      "cancel": "Vas a cancelar la partida: se devolverán todas las entradas. Las multas ya reveladas no se devuelven.",
+      "errors": {
+        "invalid": "Revisa los valores: fuera de rango, o la entrada no es menor que el premio en QC.",
+        "occupied": "Ya hay otro juego en marcha.",
+        "paused": "Ese tipo de premio está en pausa.",
+        "unavailable": "Hace falta el directo activo (y la cartera de Tickets para premios en Tickets).",
+        "failed": "No se pudo completar la operación."
+      },
+      "end": {
+        "nugget": "¡Pepita encontrada! Los descubridores cobraron el premio completo.",
+        "consolation": "3 rondas sin pepita: los supervivientes cobraron la consolación.",
+        "allEliminated": "Todos los mineros quedaron fuera: no hay premio.",
+        "owner": "Partida cancelada: entradas devueltas.",
+        "offline": "Se cortó el directo: partida cancelada y entradas devueltas.",
+        "noPlayers": "Nadie se apuntó: partida cancelada.",
+        "paused": "El premio estaba en pausa al terminar: partida cancelada y entradas devueltas."
+      }
     }
   },
   "datahack": {

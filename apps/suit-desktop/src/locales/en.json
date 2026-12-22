@@ -218,6 +218,43 @@
       "round3_consolation": "R3 · Consolation",
       "cancelled": "Cancelled",
       "error": "Error"
+    },
+    "live": {
+      "back": "Back to the live game",
+      "online": "Rust engine connected. Followers outside quarantine join with !unirse and pick an asteroid with !1 to !6.",
+      "offline": "The stream is not live: open the game once you are live.",
+      "lost": "No connection to the Mining engine.",
+      "players": "Miners",
+      "fee": "Entry",
+      "setup": "Open a live game",
+      "prizeKind": "Nugget prize: kind",
+      "prize": "Prize for each winner",
+      "consolationKind": "Consolation: kind",
+      "consolation": "Consolation per survivor (0 = none)",
+      "entryFeeQc": "Entry (QC)",
+      "penaltyQc": "Quantanium penalty (QC)",
+      "lobbySeconds": "Lobby (s)",
+      "roundSeconds": "Round time (s)",
+      "open": "Open Minería Loca",
+      "rules": "Each round has 1 nugget, 2 Quantanium and 3 empty rocks, placed anew at random. A player's first !1 to !6 counts; whoever doesn't pick is out with no penalty. Whoever finds the nugget gets the full prize and the game ends. After 3 rounds without it, the survivors get the consolation.",
+      "money": "The entry is charged on !unirse. If you cancel the game or the stream drops, every entry is refunded. Quantanium eliminates the player and takes the penalty (at most what they hold); nobody receives it.",
+      "cancel": "You are cancelling the game: every entry will be refunded. Penalties already revealed are not returned.",
+      "errors": {
+        "invalid": "Check the values: out of range, or the entry is not below the QC prize.",
+        "occupied": "Another game is already on.",
+        "paused": "That kind of prize is paused.",
+        "unavailable": "It needs the live stream (and the Tickets wallet for Ticket prizes).",
+        "failed": "The operation could not be completed."
+      },
+      "end": {
+        "nugget": "Nugget found! The finders got the full prize.",
+        "consolation": "3 rounds without the nugget: the survivors got the consolation.",
+        "allEliminated": "Every miner is out: no prize.",
+        "owner": "Game cancelled: entries refunded.",
+        "offline": "The stream dropped: game cancelled and entries refunded.",
+        "noPlayers": "Nobody joined: game cancelled.",
+        "paused": "The prize was paused at the end: game cancelled and entries refunded."
+      }
     }
   },
   "datahack": {

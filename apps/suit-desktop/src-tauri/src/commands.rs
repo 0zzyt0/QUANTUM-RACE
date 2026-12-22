@@ -518,3 +518,38 @@ pub async fn quiz_cancel(
     let db = open_db(&state)?;
     state.quiz.cancel(&db.pool, &id).await
 }
+
+/// Minería Loca (SQP-047b): the current or last game and whether the
+/// stream is live.
+#[tauri::command]
+pub async fn mining_get_state(state: State<'_, AppState>) -> Result<crate::mining::Status, Error> {
+    let db = open_db(&state)?;
+    state
+        .mining
+        .status(&db.pool, &|| state.twitch.live_now())
+        .await
+}
+
+/// Opens a Mining lobby. Needs the live stream; refused while another game
+/// takes entries.
+#[tauri::command]
+pub async fn mining_open(
+    state: State<'_, AppState>,
+    config: suit_games::mining::Config,
+) -> Result<suit_games::mining::View, Error> {
+    let db = open_db(&state)?;
+    state
+        .mining
+        .open(&db.pool, &|| state.twitch.live_now(), config)
+        .await
+}
+
+/// Cancels the named game and refunds every fee.
+#[tauri::command]
+pub async fn mining_cancel(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<suit_games::mining::View, Error> {
+    let db = open_db(&state)?;
+    state.mining.cancel(&db.pool, &id).await
+}
