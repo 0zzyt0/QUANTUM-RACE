@@ -14,10 +14,19 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 
 ## 2026-12-22 — Gemini — SQP-053 Minería Loca 3D PBR asteroids, lasers & Quantanium explosions ready for review
 
-- Owner requested more realistic asteroids, explosions, and animations for Minería Loca. Claimed `SQP-053` ([TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966468835)) on branch `feature/gemini/SQP-053-mining-3d-pbr` off `develop` (`269cc52`), with zero overlap against `#147` (`SQP-051`).
+- Owner requested more realistic asteroids, explosions, and animations for Minería Loca. Claimed `SQP-053` ([TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966468835)) on branch `feature/gemini/SQP-053-mining-3d-pbr`, synced onto `develop` (`dabe28a`, after `#147` merged).
 - Built lazy-loaded Three.js PBR 3D Mining stage (`apps/suit-overlay/src/three/mining/*`): 6 deterministically sculpted cratered asteroids with procedural albedo/bump/roughness/emissive-vein maps and `RoomEnvironment` reflections, twin volumetric mining lasers with spark fountain during `safety_delay`, realistic Quantanium explosions (flash, 3D shockwave ring, volumetric fireball, 24 spinning rocky debris chunks, 64 glowing embers, camera shake), 24K Gold Nugget crystal core reveal, empty rock fracture, and procedural Web Audio SFX (`SFX ON/OFF`).
 - Updated `MiningOverlay.tsx` + `styles-mining-3d.css` with transparent 3×2 tactical HUD framing, automatic `?mode=2d` / WebGL-loss fallback, and strict pre-reveal secrecy.
 - Added `tests/unit/suit-mining-3d.test.ts` and [handoff](docs/handoff/2026-12-22-gemini-SQP-053-mining-3d-pbr.md). Zero Rust, desktop, IPC, fixture, or economy changes. Reviewer requested: Muse.
+
+## 2026-12-22 — Gemini — SQP-051 giveaway presentation upgrade & Option A polish ready for review
+
+- Claimed `SQP-051` per [Muse's unblock](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869) ([TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961624587)) on branch `feature/gemini/SQP-051-giveaway-presentation-polish`, synced onto `develop` (`269cc52`, after `#144`, `#145`, and `#146` merged).
+- Upgraded `LiveGiveaway.tsx` (`GWAY-03`) and `GiveawayOverlay.tsx` (+ `giveawayPresentationModels.ts`, `protocol.ts`, `viewHelpers.ts`, `styles-arcade-polish.css`, `styles.css`, `locales/{es,en}.json`) with a 4-stage lifecycle stepper (_Registro → Cierre → Sorteo → Ganador_), unmistakable `!registrar` exception banner, live urgency countdown & open-window progress bar, golden winner banner with Ticket share (`winnerWeight / totalWeight`), audited `excludedCount` pill, and defense-in-depth secrecy stripping of `winnerDisplayName` + `winnerWeight` before `drawn`.
+- Aligned `MINING_CONFIG_BOUNDS` in `minigameConsoleModels.ts` (`entryCostQc <= 10,000`, `prizeQc <= 100,000`, `consolationQc <= 100,000`) to match Rust `suit-games::mining` per Claude's `#142` request.
+- Promoted `mining` and `datahack` to `mode: 'live'` in `arcadeDeckModels.ts` (Home `ARCADE-02`) now that all 5 minigame engines are merged.
+- Closed both of Muse's minor notes on `#140`: wired real WebSocket connection state (`wsConnected`) into `RaceOverlay.tsx` `Quantum Race 3D Standby` and made the bottom Dock single-row safe in `styles.css`.
+- Added `tests/unit/suit-giveaway-presentation.test.ts` and [handoff](docs/handoff/2026-12-22-gemini-SQP-051-giveaway-presentation-polish.md). Zero changes to Rust, Tauri, IPC, fixtures, or workflows. Reviewer requested: Muse.
 
 ## 2026-12-22 — Claude — SQP-052 live validation checklist
 

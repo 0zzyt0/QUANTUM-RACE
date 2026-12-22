@@ -53,7 +53,7 @@
     "viewersPending": "Consulta carteras reales y gestiona la cuarentena auditada por login de Twitch.",
     "deck": {
       "title": "Centro de minijuegos · Lanzador rápido",
-      "hintOnline": "Directo activo: los minijuegos en vivo (Quantum Race, Cara o Cruz y SC Quiz!) están listos para abrir ronda.",
+      "hintOnline": "Directo activo: los 5 minijuegos (Quantum Race, Cara o Cruz, SC Quiz!, Minería Loca y DataHack) están listos para abrir ronda en vivo.",
       "hintOffline": "Emisión offline: puedes preparar configuraciones y ensayos; las rondas en vivo se desbloquean al detectar el directo.",
       "modeLiveReady": "LISTO",
       "modeLiveWait": "MOTOR VIVO",
@@ -61,7 +61,7 @@
       "raceDesc": "Carreras 3D PBR en 50 circuitos con turbos, trampas y banda sonora Chiptune.",
       "coinDesc": "Moneda 3D UEE vs Vanduul por mayoría de chat sin coste de entrada.",
       "quizDesc": "Preguntas de Star Citizen con rondas automáticas y premios configurables.",
-      "miningDesc": "6 asteroides en 3 rondas con oro y Quantanium inestable (consola de ensayo).",
+      "miningDesc": "6 asteroides en 3 rondas con pepita de oro y Quantanium inestable.",
       "datahackDesc": "Descifra la palabra con !hack. Tienes 2 vidas y 3 comodines !letra compartidos."
     }
   },
@@ -983,7 +983,20 @@
         "open": "Abrir sorteo"
       },
       "excluded_other": "{{count}} participantes quedaron fuera por no ser elegibles al sortear (sus Tickets se pierden).",
-      "excluded_one": "1 participante quedó fuera por no ser elegible al sortear (sus Tickets se pierden)."
+      "excluded_one": "1 participante quedó fuera por no ser elegible al sortear (sus Tickets se pierden).",
+      "lifecycleLabel": "Fases del sorteo",
+      "steps": {
+        "open": "Registro",
+        "closed": "Cierre",
+        "draw": "Sorteo",
+        "drawn": "Ganador"
+      },
+      "commandException": "Excepción de sorteos (los minijuegos usan !unirse)",
+      "commandPublic": "Entrada pública gratuita en directo",
+      "windowProgress": "Ventana de registro transcurrida: {{pct}}%",
+      "topEntrants": "Participantes destacados ({{count}})",
+      "formTitle": "Abrir nuevo sorteo",
+      "formHint": "Los sorteos (mensuales y públicos) usan !registrar como excepción oficial. El sorteo mensual nunca se cancela si cae el directo."
     }
   },
   "settingsModules": {
