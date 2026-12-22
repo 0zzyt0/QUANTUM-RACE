@@ -88,5 +88,12 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm --filter @quantum-race/suit-desktop build
           pnpm --filter @quantum-race/suit-overlay build
+      - name: Import standalone snapshots from the v1 wallet writer
+        run: |
+          $env:SUIT_V1_IMPORT_CROSSCHECK = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString())
+          New-Item -ItemType Directory -Path $env:SUIT_V1_IMPORT_CROSSCHECK | Out-Null
+          pnpm exec vitest run tests/integration/suit-import-rehearsal.test.ts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --locked -p suit-import --test v1_writer -- --ignored
       - name: Check native Windows profile dialogs
         run: cargo check --locked -p suit-desktop

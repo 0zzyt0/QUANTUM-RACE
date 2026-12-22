@@ -121,6 +121,35 @@ fn ready(report: &Report) -> Result<()> {
     }
 }
 
+/// Bind the selected generation, delay boundary and audit record together.
+/// Existing SUIT installations have neither a generation nor an install event.
+pub async fn check_binding(
+    conn: &mut sqlx::SqliteConnection,
+    generation: Option<&str>,
+) -> Result<()> {
+    let setting: Option<(String, i64)> = sqlx::query_as(
+        "SELECT value_json,updated_at FROM application_settings WHERE key='suit_profile_installed'",
+    )
+    .fetch_optional(&mut *conn)
+    .await?;
+    let records: Vec<(Option<String>, i64)> = sqlx::query_as(
+        "SELECT target_id,created_at FROM audit_logs WHERE action='suit.profile.installed' LIMIT 2",
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+    match (generation, setting, records.as_slice()) {
+        (None, None, []) => Ok(()),
+        (Some(id), Some((value, at)), [(Some(event), time)])
+            if id == event
+                && at == *time
+                && serde_json::from_str::<String>(&value).is_ok_and(|stored| stored == id) =>
+        {
+            Ok(())
+        }
+        _ => Err(Blocker::RecoveryRequired),
+    }
+}
+
 impl Maintenance {
     pub fn start(root: &Path) -> Result<Self> {
         fs::create_dir_all(root)?;
@@ -256,7 +285,7 @@ impl Maintenance {
         }
         let path = database(&self.root, env);
         let hash = files::hash(&path)?;
-        let report = candidate::inspect(&path, env).await?;
+        let report = candidate::inspect(&path, env, self.state.selected.generation(env)).await?;
         if report.blockers.contains(&Blocker::LegacyWallet) {
             return Err(Blocker::LegacyWallet);
         }
@@ -304,10 +333,13 @@ impl Maintenance {
         let base = self.root.join("profile-recovery");
         fs::create_dir_all(&base)?;
         files::directory(&base)?;
-        let dir = tempfile::Builder::new()
-            .prefix(&id)
-            .rand_bytes(0)
-            .tempdir_in(&base)?;
+        let mut builder = tempfile::Builder::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            builder.permissions(fs::Permissions::from_mode(0o700));
+        }
+        let dir = builder.prefix(&id).rand_bytes(0).tempdir_in(&base)?;
         let work = dir.path();
         let mut source = None;
         let mut original = None;
@@ -330,12 +362,14 @@ impl Maintenance {
         if exists {
             let backup = work.join("before.sqlite");
             let hash = files::copy(&database(&self.root, env), &backup, &[])?;
-            let report = candidate::inspect(&backup, env).await?;
+            let report =
+                candidate::inspect(&backup, env, self.state.selected.generation(env)).await?;
             ready(&report)?;
             let scratch = tempfile::tempdir_in(work)?;
             let rehearsal = scratch.path().join("restore.sqlite");
             if files::copy(&backup, &rehearsal, &[])? != hash
-                || candidate::inspect(&rehearsal, env).await? != report
+                || candidate::inspect(&rehearsal, env, self.state.selected.generation(env)).await?
+                    != report
             {
                 return Err(Blocker::RecoveryRequired);
             }
@@ -415,7 +449,7 @@ impl Maintenance {
             plan.old,
         )
         .await?;
-        if candidate::inspect(&candidate, env).await? != plan.review.candidate {
+        if candidate::inspect(&candidate, env, Some(&id)).await? != plan.review.candidate {
             return Err(Blocker::InvalidData);
         }
         let intent = Intent {
@@ -477,7 +511,7 @@ impl Maintenance {
         let _backup = op.guard_backup(&dir)?;
         match choice {
             Recovery::Finish => {
-                ready(&candidate::inspect(&path, op.env).await?)?;
+                ready(&candidate::inspect(&path, op.env, Some(&op.id)).await?)?;
                 next.selected.install(op.env, op.id);
             }
             Recovery::Revert => {
@@ -487,7 +521,14 @@ impl Maintenance {
                     if files::copy(&dir.join("before.sqlite"), &restored, &[])? != old {
                         return Err(Blocker::RecoveryRequired);
                     }
-                    ready(&candidate::inspect(&restored, op.env).await?)?;
+                    ready(
+                        &candidate::inspect(
+                            &restored,
+                            op.env,
+                            self.state.selected.generation(op.env),
+                        )
+                        .await?,
+                    )?;
                     if files::hash(&path)? != op.new {
                         return Err(Blocker::SourceChanged);
                     }

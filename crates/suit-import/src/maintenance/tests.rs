@@ -330,3 +330,22 @@ async fn refuses_v1_injection_and_unwritable_staging() {
         Err(Blocker::UnexpectedSchema)
     );
 }
+
+#[tokio::test]
+async fn switch_and_replacement_refuse_a_different_generation() {
+    let f = Fixture::new();
+    let mut m = f.seed().await;
+    m.start_empty(|_| true).await.unwrap();
+    let other = Fixture::new();
+    drop(other.seed().await);
+    fs::copy(&other.target, &f.target).unwrap();
+    assert_eq!(
+        m.switch(Demo, |_| panic!()).await,
+        Err(Blocker::RecoveryRequired)
+    );
+    assert_eq!(
+        m.import(&f.src, Demo, |_| panic!()).await,
+        Err(Blocker::RecoveryRequired)
+    );
+    assert_eq!(m.selected(), Ok(Production));
+}

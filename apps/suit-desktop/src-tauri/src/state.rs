@@ -99,13 +99,16 @@ impl AppState {
         }
         match open_database(OpenOptions::new(self.db_path(), self.environment)).await {
             Ok(db) => {
-                let binding=sqlx::query_scalar::<_,String>(
-                    "SELECT value_json FROM application_settings WHERE key='suit_profile_installed'"
-                ).fetch_optional(&db.pool).await;
-                let expected = self
-                    .generation
-                    .map(|id| serde_json::json!(id.to_string()).to_string());
-                if !matches!(binding,Ok(value) if value==expected) {
+                let expected = self.generation.map(|id| id.to_string());
+                let bound = match db.pool.acquire().await {
+                    Ok(mut conn) => {
+                        suit_import::maintenance::check_binding(&mut conn, expected.as_deref())
+                            .await
+                            .is_ok()
+                    }
+                    Err(_) => false,
+                };
+                if !bound {
                     db.pool.close().await;
                     *self.open_error.write().await =
                         Some(Error::integrity("profile binding mismatch"));

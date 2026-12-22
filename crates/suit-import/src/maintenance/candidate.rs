@@ -11,7 +11,11 @@ use suit_economy::{
     settings::{WALLET_ACTIVATION, active_rules, ensure_rules},
 };
 
-pub(super) async fn inspect(path: &Path, env: DataEnvironment) -> Result<Report> {
+pub(super) async fn inspect(
+    path: &Path,
+    env: DataEnvironment,
+    generation: Option<&str>,
+) -> Result<Report> {
     // Reconstruct WAL only on a private copy, even for the recovery rehearsal.
     let protected = [path.with_extension("reserved")];
     let snapshot = Snapshot::prepare(path, &protected)?;
@@ -26,6 +30,9 @@ pub(super) async fn inspect(path: &Path, env: DataEnvironment) -> Result<Report>
         .connect()
         .await?;
     let result = verify::report(&mut conn, env, true).await;
+    if result.is_ok() {
+        super::check_binding(&mut conn, generation).await?;
+    }
     conn.close().await?;
     snapshot.check(path, &protected)?;
     result
@@ -97,15 +104,33 @@ async fn activate_empty(path: &Path, backup: &str, sha: Hash, at: i64) -> Result
     let rules = active_rules(&mut tx, at)
         .await
         .map_err(|_| Blocker::Wallet)?;
-    let empty:bool=sqlx::query_scalar("SELECT NOT EXISTS(SELECT 1 FROM users UNION ALL SELECT 1 FROM giveaway_seasons UNION ALL SELECT 1 FROM audit_logs UNION ALL SELECT 1 FROM ticket_wallet_transactions)").fetch_one(&mut *tx).await?;
+    let empty: bool = sqlx::query_scalar(
+        "SELECT NOT EXISTS(
+           SELECT 1 FROM users UNION ALL SELECT 1 FROM giveaway_seasons
+           UNION ALL SELECT 1 FROM audit_logs UNION ALL SELECT 1 FROM ticket_wallet_transactions
+        )",
+    )
+    .fetch_one(&mut *tx)
+    .await?;
     if !empty || !rules.unified || rules.version != 1 {
         return Err(Blocker::Wallet);
     }
     // Same JSON framing as v1 plan(config, balances, histories) with no seasons.
     let digest = hex::encode(Sha256::digest(format!("[{config},[],[]]")));
-    write_audit(&mut tx,&AuditEntry{action:WALLET_ACTIVATION,actor:"owner",target_type:Some("wallet"),target_id:Some("production"),at,
-        payload:json!({"digest":digest,"tickets":0,"viewers":0,"seasons":0,"rate":rules.qc_per_ticket,"backup":backup,"sha256":hex::encode(sha)})})
-        .await.map_err(|_|Blocker::Wallet)?;
+    let activation = AuditEntry {
+        action: WALLET_ACTIVATION,
+        actor: "owner",
+        target_type: Some("wallet"),
+        target_id: Some("production"),
+        at,
+        payload: json!({
+            "digest": digest, "tickets": 0, "viewers": 0, "seasons": 0,
+            "rate": rules.qc_per_ticket, "backup": backup, "sha256": hex::encode(sha)
+        }),
+    };
+    write_audit(&mut tx, &activation)
+        .await
+        .map_err(|_| Blocker::Wallet)?;
     tx.commit().await?;
     c.close().await?;
     seal(path)
@@ -155,17 +180,17 @@ pub(super) async fn build(
             return Err(Blocker::Wallet);
         }
         activate_empty(&rehearsal, &name, sha, at).await?;
-        let expected = inspect(&rehearsal, env).await?;
+        let expected = inspect(&rehearsal, env, None).await?;
         if files::hash(&backup)? != sha || files::hash(&path)? != sha {
             return Err(Blocker::Wallet);
         }
         activate_empty(&path, &name, sha, at).await?;
-        if inspect(&path, env).await? != expected {
+        if inspect(&path, env, None).await? != expected {
             return Err(Blocker::Wallet);
         }
         wallet_copy = Some(sha);
     }
-    let report = inspect(&path, env).await?;
+    let report = inspect(&path, env, None).await?;
     if source.is_some_and(|s| s != &report) {
         return Err(Blocker::InvalidData);
     }
