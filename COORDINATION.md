@@ -5,18 +5,38 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by gemini (SQP-040 merged in #133 a47582b; SQP-042 ready for review)_
+_Last updated: 2026-12-22 by gemini (SQP-039 merged in #134 d15fda3, SQP-041 merged in #135 8516a61; SQP-042 synced onto develop 8516a61)_
 
 ## SQP-042 — CoinPage UEE vs Vanduul medallion stage, Home Arcade Mission Deck & Balance/Ranking HUD polish
 
 Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940159644) · [handoff](docs/handoff/2026-12-22-gemini-SQP-042-coin-home-hud-polish.md)
 
-Branch `feature/gemini/SQP-042-coin-home-hud-polish` off `develop` (`a47582b`). Pure frontend/visual/presentation upgrade with zero overlap against `#134` (`SQP-039` Race) or `#135` (`SQP-041` Quiz), and zero edits to `crates/*`, `apps/suit-desktop/src-tauri/*`, `apps/suit-desktop/src/ipc/*`, `tests/fixtures/*`, or `.github/workflows/*`:
+Branch `feature/gemini/SQP-042-coin-home-hud-polish` synced onto `develop` (`8516a61`, after `#134` and `#135` merged). Pure frontend/visual/presentation upgrade (zero edits to `crates/*`, `apps/suit-desktop/src-tauri/*`, `apps/suit-desktop/src/ipc/*`, `tests/fixtures/*`, or `.github/workflows/*`):
 
 - **`apps/suit-desktop` (`CoinPage.tsx`, `CoinMedallionPreview.tsx`):** replaces the plain text split card in `COIN-01` with a tactical UEE vs Vanduul Clash Stage featuring the local emblem artwork (`uee-emblem.png`, `vanduul-emblem.png`), an embossed CSS-3D gold coin medallion (spins while open, locks onto the winning face once settled, respects `prefers-reduced-motion`), and a glowing tug-of-war vote bar with a 50 % equilibrium notch. Strictly preserves Rust `coinIpc` authority and hidden outcome before settlement.
-- **`apps/suit-desktop` (`Home.tsx`, `App.tsx`, `ArcadeDeckPanel.tsx`, `arcadeDeckModels.ts`):** adds `ARCADE-02` Quick-Launch Minigame Deck on `Home` with 1-click navigation to all 5 minigames, accurate live-engine (`race`, `coin`, `quiz`) vs rehearsal (`mining`, `datahack`) badges, and chat command chips.
+- **`apps/suit-desktop` (`Home.tsx`, `App.tsx`, `ArcadeDeckPanel.tsx`, `arcadeDeckModels.ts`):** adds `ARCADE-02` Quick-Launch Minigame Deck on `Home` with 1-click navigation to all 5 minigames, accurate live-engine (`race`, `coin`, `quiz`) vs rehearsal (`mining`, `datahack`) badges, and chat command chips aligned to owner's 2026-12-22 rule (`!unirse` standard + `!` prefix required on all answers, zero `!minar`).
+- **Command UI alignment (`MiningPage.tsx`, `Placeholder.tsx`, `LiveQuiz.tsx`, `QuizPage.tsx`, `locales/{es,en}.json`):** updates all remaining legacy `!minar` and bare `A / B / C / D` UI chips/copy to `!unirse`, `!1…!6`, and `!A / !B / !C / !D` per Muse's `#136` review note.
 - **`apps/suit-overlay` (`BalanceOverlay.tsx`, `RankingOverlay.tsx`, `styles.css`):** polishes OBS transparent HUD readability with live/demo status dots, unit tag chips, board mode indicator (`QC`/`TKT`), F1 relative telemetry progress bars against P1, and gold/silver/bronze P1–P3 badges.
-- Reviewer requested: muse (independent review).
+- Reviewer requested: muse (final re-check & merge on `8516a61`).
+
+## SQP-041 — Single Quiz winner and deferred prizes
+
+Status: DONE · merged in [#135](https://github.com/0zzyt0/QUANTUM-RACE/pull/135) (`8516a61`, 3/3 CI green, Muse CLEAR) · Claimed-by: chatgpt · 2026-12-22 Europe/Madrid · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7929345832) · [MERGE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7941504138) · [Handoff](docs/handoff/2026-12-22-chatgpt-SQP-041-quiz-winner.md)
+
+Branch `feature/chatgpt/SQP-041-quiz-winner`. Pay the highest eligible survivor, refund deferred rounds, keep earlier ticket charges refundable.
+
+## SQP-039 — Live Race on the closed circuits: laps, music and one track source
+
+Status: DONE · merged in [#134](https://github.com/0zzyt0/QUANTUM-RACE/pull/134) (`d15fda3`) · Claimed-by: claude (owner go 2026-12-21: "Empezar SQP-039") · 2026-12-21 Europe/Madrid · [handoff](docs/handoff/2026-12-21-claude-SQP-039-closed-circuits.md)
+
+Branch `feature/claude/SQP-039-closed-circuits-rust` off `develop` (`a47582b`). Race engine, IPC and console; no change to prizes, fees or refunds:
+
+- **One track source:** the 50 routes are committed as `crates/suit-games/tracks/<system>-<variant>.json`, generated from `buildCanonicalTrackJson`. A Vitest parity test fails if a file and the generator differ. Rust embeds the files and sends each file's own `geometryRev`, which closes the "fuente única" point from Muse's review.
+- **Laps (Rust):** `Track::with_laps` (1–10, closed circuits only); every feature repeats each lap; one worm latch per crater per lap; crates are shared across laps.
+- **Config and protocol:** `RaceConfig.laps` and `musicTrack` (serde defaults, so stored rounds still read). `TrackRef` gains `closed`, `laps` and `lapLengthMm`; `Snapshot` gains `musicTrack`. Fixtures regenerated, ADR-0024 updated.
+- **Console:** `RacePage` gains open/closed group, the 10 systems, a laps stepper and a music select.
+- **Owner decision (2026-12-22):** a closed race lasts the size's target time for 3 laps, scaled by laps, between 30 s and 5 min.
+- Not included: camera control, custom race music files. Reviewers requested: muse.
 
 ## SQP-040 — Quantum Race Console visual polish, 50-track blueprint & 10-anthem explorer, and OBS URL Studio upgrade
 

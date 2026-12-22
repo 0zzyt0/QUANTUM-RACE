@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated on 2026-12-21 by ChatGPT (QR-069 repository cleanup)_
+_Last updated on 2026-12-22 by ChatGPT (SQP-041 Quiz settlement review)_
 
 [QR-069 handoff and branch inventory](docs/handoff/2026-12-21-chatgpt-QR-069-repository-cleanup.md) records the v1 issue and branch cleanup. [ADR-0024](docs/adr/0024-quantum-race-protocol.md) documents the existing SUIT Race protocol in draft for review. The cleanup leaves both application versions unchanged.
 
@@ -32,11 +32,11 @@ _Last updated on 2026-12-21 by ChatGPT (QR-069 repository cleanup)_
   - the QR-065 Windows wallet migration test-fixture speed-up (#114): legacy SQLite fixture setup batched in one transaction, production code unchanged;
   - the desktop consoles (Gemini: #105, #107, #108, #110), in rehearsal mode until each backend lands.
 
+  - [Live Quiz, SQP-034, #131](https://github.com/0zzyt0/QUANTUM-RACE/pull/131) connects Rust, Twitch chat, desktop and OBS with automatic progression.
+
 **In review:**
 
-- [SQP-034 live Quiz, #131](https://github.com/0zzyt0/QUANTUM-RACE/pull/131) connects the Rust engine to Twitch chat, desktop and OBS. Automatic progression and configurable QC or Ticket entries and prizes. [Defaults, verification and remaining checks](docs/handoff/2026-12-21-chatgpt-SQP-034-live-quiz.md).
-
-- Nothing from SQP-031 or QR-065: both merged into `develop` on 2026-12-21 (#120 and #114).
+- [SQP-041](docs/handoff/2026-12-22-chatgpt-SQP-041-quiz-winner.md) updates Quiz to one full prize for the first eligible survivor and free or QC entry. The console can reuse a deferred prize. Independent review and live Twitch/OBS verification remain open.
 
 **Owner rules recorded 2026-12-16:**
 

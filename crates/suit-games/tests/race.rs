@@ -67,6 +67,8 @@ fn config(kind: PrizeKind, amount: i64, fee: i64) -> RaceConfig {
         caja_label: (kind == PrizeKind::Caja).then(|| "Una nave".into()),
         entry_fee_qc: fee,
         lobby_seconds: 60,
+        laps: 1,
+        music_track: "auto".into(),
     }
 }
 
@@ -281,7 +283,26 @@ async fn config_bounds() {
         },
         config(PrizeKind::Caja, 5, 0),
         RaceConfig {
+            system: "orbit".into(),
+            ..config(PrizeKind::Qc, 100, 0)
+        },
+        // SQP-039: laps only on closed circuits, at most 10; known music.
+        RaceConfig {
+            laps: 3,
+            ..config(PrizeKind::Qc, 100, 0)
+        },
+        RaceConfig {
             system: "hurston".into(),
+            laps: 0,
+            ..config(PrizeKind::Qc, 100, 0)
+        },
+        RaceConfig {
+            system: "hurston".into(),
+            laps: 11,
+            ..config(PrizeKind::Qc, 100, 0)
+        },
+        RaceConfig {
+            music_track: "jazz".into(),
             ..config(PrizeKind::Qc, 100, 0)
         },
         RaceConfig {
@@ -305,6 +326,26 @@ async fn config_bounds() {
     open_race(&mut c, config(PrizeKind::Tickets, 10, 500), T0)
         .await
         .unwrap();
+}
+
+#[tokio::test]
+async fn a_closed_circuit_opens_with_laps_and_music() {
+    let (_d, pool) = pool().await;
+    let mut c = pool.acquire().await.unwrap();
+    let cfg = RaceConfig {
+        system: "microtech".into(),
+        laps: 10,
+        music_track: "pyro".into(),
+        ..config(PrizeKind::Qc, 100, 0)
+    };
+    let race = open_race(&mut c, cfg.clone(), T0).await.unwrap();
+    assert_eq!(race.config, cfg);
+    // Rounds stored before SQP-039 read as one lap with the system's theme.
+    let mut old = serde_json::to_value(config(PrizeKind::Qc, 100, 0)).unwrap();
+    old.as_object_mut().unwrap().remove("laps");
+    old.as_object_mut().unwrap().remove("musicTrack");
+    let old: RaceConfig = serde_json::from_value(old).unwrap();
+    assert_eq!((old.laps, old.music_track.as_str()), (1, "auto"));
 }
 
 #[tokio::test]

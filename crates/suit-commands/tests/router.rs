@@ -589,6 +589,8 @@ async fn open_race(e: &Env, fee: i64) -> String {
         caja_label: None,
         entry_fee_qc: fee,
         lobby_seconds: 60,
+        laps: 1,
+        music_track: "auto".into(),
     };
     suit_games::race::round::open_race(&mut c, cfg, T0)
         .await
@@ -722,7 +724,7 @@ async fn open_quiz(e: &Env) -> String {
     let cfg = Config {
         fee: 10,
         fee_kind: RewardKind::Qc,
-        prizes: [50, 30, 10],
+        prizes: [50, 0, 0],
         prize_kind: RewardKind::Qc,
         lobby_seconds: 15,
         question_seconds: 20,

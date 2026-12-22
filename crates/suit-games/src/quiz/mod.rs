@@ -17,9 +17,7 @@ use std::collections::BTreeSet;
 use suit_core::{Error, ErrorCode, MAX_EXACT, Millis, Result};
 use suit_economy::audit::{AuditEntry, write_audit};
 use suit_economy::settings::earning_enabled_at;
-use suit_economy::{
-    Op, Purpose, UserId, Verdict, debit_qc, debit_tickets, eligibility, sub_tier, wallet_enabled,
-};
+use suit_economy::{Op, Purpose, UserId, Verdict, debit_qc, eligibility, sub_tier, wallet_enabled};
 pub use view::{View, info};
 
 const KEY: &str = "suit_quiz_v1";
@@ -41,6 +39,12 @@ pub struct Config {
 }
 
 impl Config {
+    // Retain the v1 storage shape so an interrupted legacy lobby (including
+    // ticket fees) can still be read and refunded after an upgrade.
+    fn single_prize(&self) -> bool {
+        self.fee_kind == RewardKind::Qc && matches!(self.prizes, [_, 0, 0])
+    }
+
     fn check(&self) -> Result<()> {
         let cap = |k| if k == RewardKind::Qc { 100_000 } else { 1_000 };
         if !(0..=cap(self.fee_kind).min(10_000)).contains(&self.fee)
@@ -93,6 +97,8 @@ pub enum End {
     Offline,
     TooFew,
     Paused,
+    NoCorrectAnswers,
+    NoEligibleSurvivor,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -228,6 +234,9 @@ pub async fn open(
 ) -> Result<View> {
     check_time(at)?;
     config.check()?;
+    if !config.single_prize() {
+        return Err(invalid("Quiz requires a QC entry and one prize"));
+    }
     let mut tx = c.begin().await.map_err(db)?;
     let previous = read(&mut tx).await?;
     if previous.as_ref().is_some_and(|r| r.phase.active())
@@ -302,7 +311,8 @@ pub async fn join(
     let Some(mut r) = read(&mut tx).await?.filter(|r| r.phase.active()) else {
         return Ok(Join::NoQuiz);
     };
-    if r.observation != Some(observation)
+    if !r.config.single_prize()
+        || r.observation != Some(observation)
         || sent < observation.since
         || r.phase != Phase::Lobby
         || sent < r.started
@@ -336,11 +346,7 @@ pub async fn join(
             reason: None,
             at: sent,
         };
-        let result = match r.config.fee_kind {
-            RewardKind::Qc => debit_qc(&mut tx, user, r.config.fee, op).await,
-            RewardKind::Tickets => debit_tickets(&mut tx, user, r.config.fee, op).await,
-        };
-        match result {
+        match debit_qc(&mut tx, user, r.config.fee, op).await {
             Err(e)
                 if matches!(
                     e.code,

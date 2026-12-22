@@ -127,12 +127,15 @@ function QuizStage({ overlay }: { overlay: SanitizedQuizPayload }) {
               {overlay.leaderboard.map((entry) => (
                 <span key={entry.rank} className="suit-cmd-chip suit-num">
                   #{entry.rank} {entry.displayName} ({entry.score})
-                  {overlay.phase === 'finished' && overlay.config && entry.rank <= 3 && (
-                    <>
-                      {' '}
-                      · {entry.paid ?? 0} {overlay.config.prizeKind === 'qc' ? 'QC' : 'Tickets'}
-                    </>
-                  )}
+                  {overlay.phase === 'finished' &&
+                    overlay.config &&
+                    !overlay.winner &&
+                    (entry.paid ?? 0) > 0 && (
+                      <>
+                        {' '}
+                        · {entry.paid ?? 0} {overlay.config.prizeKind === 'qc' ? 'QC' : 'Tickets'}
+                      </>
+                    )}
                 </span>
               ))}
             </div>
@@ -375,7 +378,7 @@ function Preview({ onOpenObs }: QuizPageProps) {
           <p className="suit-panel-desc">{t('quiz.rulesDesc')}</p>
           <div className="suit-placeholder-cmds">
             <span className="suit-cmd-chip suit-num">!unirse</span>
-            <span className="suit-cmd-chip suit-num">A / B / C / D</span>
+            <span className="suit-cmd-chip suit-num">!A / !B / !C / !D</span>
             <span className="suit-cmd-chip suit-num">/overlay/quiz</span>
             {onOpenObs && (
               <SuitButton onClick={onOpenObs}>

@@ -8,7 +8,7 @@ import {
   formatTimerSeconds,
   type SanitizedQuizPayload,
 } from '@quantum-race/suit-renderers/minigame-models';
-import { isIpcError, quizIpc, type LiveQuizConfig, type QuizStatus } from '../ipc';
+import { isIpcError, quizIpc, type QuizOpenConfig, type QuizStatus } from '../ipc';
 import { arcadeBadgeKind } from '../components/arcadeGiveawayModels';
 
 const times = [
@@ -34,8 +34,8 @@ export function LiveQuiz({ onDemo, onOpenObs, stage }: Props) {
   const [error, setError] = useState('');
   const [cancel, setCancel] = useState<string | null>(null);
   const [shields, setShields] = useState(false);
-  const [feeKind, setFeeKind] = useState<LiveQuizConfig['feeKind']>('qc');
-  const [prizeKind, setPrizeKind] = useState<LiveQuizConfig['prizeKind']>('tickets');
+  const [prizeKind, setPrizeKind] = useState<QuizOpenConfig['prizeKind']>('tickets');
+  const prizeInput = useRef<HTMLInputElement>(null);
   const request = useRef(0);
 
   useEffect(() => {
@@ -66,6 +66,7 @@ export function LiveQuiz({ onDemo, onOpenObs, stage }: Props) {
   const active = phase !== 'idle' && phase !== 'finished' && phase !== 'cancelled';
   const canOpen = !lost && status?.live && !active && !busy;
   const rules = quiz?.config;
+  const deferred = quiz?.end === 'noCorrectAnswers' || quiz?.end === 'noEligibleSurvivor';
 
   async function act(action: () => ReturnType<typeof quizIpc.open>) {
     setError('');
@@ -104,11 +105,11 @@ export function LiveQuiz({ onDemo, onOpenObs, stage }: Props) {
       return;
     }
     const n = (name: string) => Number(data.get(name));
-    const config: LiveQuizConfig = {
-      feeKind,
+    const config: QuizOpenConfig = {
+      feeKind: 'qc',
       fee: n('fee'),
       prizeKind,
-      prizes: [n('p1'), n('p2'), n('p3')],
+      prizes: [n('prize'), 0, 0],
       lobbySeconds: n('lobbySeconds'),
       rounds: n('rounds'),
       questionSeconds: n('questionSeconds'),
@@ -117,11 +118,7 @@ export function LiveQuiz({ onDemo, onOpenObs, stage }: Props) {
       shields,
       acknowledgeAdvantage: shields && data.has('ack'),
     };
-    if (
-      config.prizes[0] < config.prizes[1] ||
-      config.prizes[1] < config.prizes[2] ||
-      (feeKind === prizeKind && config.fee >= config.prizes[0])
-    ) {
+    if (prizeKind === 'qc' && config.fee >= config.prizes[0]) {
       setError('invalid');
       return;
     }
@@ -178,8 +175,7 @@ export function LiveQuiz({ onDemo, onOpenObs, stage }: Props) {
                 {t('quiz.live.fee')} · {formatRewardValue(rules.fee, rules.feeKind, lang)}
               </span>
               <span className="suit-cmd-chip">
-                {t('quiz.live.podium')} · {rules.prizes.join(' / ')}{' '}
-                {rules.prizeKind === 'qc' ? 'QC' : 'Tickets'}
+                {t('quiz.live.prize')} · {formatRewardValue(rules.prizes[0], rules.prizeKind, lang)}
               </span>
               {active && (
                 <span className="suit-cmd-chip">
@@ -191,6 +187,15 @@ export function LiveQuiz({ onDemo, onOpenObs, stage }: Props) {
                   {t('quiz.roundChip', { round: quiz.round, total: quiz.totalRounds })}
                 </span>
               )}
+            </div>
+          )}
+          {phase === 'finished' && quiz?.winner && (
+            <div className="suit-earning-banner" role="status">
+              {t('quiz.live.winner', {
+                name: quiz.winner.displayName,
+                rank: quiz.winner.rank,
+                amount: formatRewardValue(quiz.winner.paid, quiz.config.prizeKind, lang),
+              })}
             </div>
           )}
           {quiz?.end && (
@@ -222,39 +227,50 @@ export function LiveQuiz({ onDemo, onOpenObs, stage }: Props) {
               disabled={active || busy}
             />
           </label>
+          {deferred && rules && (
+            <SuitButton
+              type="button"
+              disabled={busy || active || lost}
+              onClick={() => {
+                setPrizeKind(rules.prizeKind);
+                if (prizeInput.current) {
+                  prizeInput.current.value = String(rules.prizes[0]);
+                  prizeInput.current.focus();
+                }
+              }}
+            >
+              {t('quiz.live.reusePrize', {
+                amount: formatRewardValue(rules.prizes[0], rules.prizeKind, lang),
+              })}
+            </SuitButton>
+          )}
           <div className="suit-earning-grid">
-            {(['feeKind', 'prizeKind'] as const).map((field) => (
-              <label key={field} className="suit-field">
-                <span className="suit-field-label">{t(`quiz.live.${field}`)}</span>
-                <select
-                  className="suit-input"
-                  disabled={active || busy}
-                  value={field === 'feeKind' ? feeKind : prizeKind}
-                  onChange={(e) =>
-                    (field === 'feeKind' ? setFeeKind : setPrizeKind)(
-                      e.target.value === 'qc' ? 'qc' : 'tickets',
-                    )
-                  }
-                >
-                  <option value="qc">QC</option>
-                  <option value="tickets">Tickets</option>
-                </select>
-              </label>
-            ))}
+            <label className="suit-field">
+              <span className="suit-field-label">{t('quiz.live.prizeKind')}</span>
+              <select
+                className="suit-input"
+                disabled={active || busy}
+                value={prizeKind}
+                onChange={(e) => setPrizeKind(e.target.value === 'qc' ? 'qc' : 'tickets')}
+              >
+                <option value="qc">QC</option>
+                <option value="tickets">Tickets</option>
+              </select>
+            </label>
             {(
               [
-                ['fee', 0, feeKind === 'qc' ? 10000 : 1000, 0],
-                ['p1', 1, prizeKind === 'qc' ? 100000 : 1000, 6],
-                ['p2', 0, prizeKind === 'qc' ? 100000 : 1000, 4],
-                ['p3', 0, prizeKind === 'qc' ? 100000 : 1000, 2],
+                ['fee', 0, 10000, 0],
+                ['prize', 1, prizeKind === 'qc' ? 100000 : 1000, 6],
                 ...times,
               ] as const
             ).map(([field, min, max, initial]) => (
               <label key={field} className="suit-field">
                 <span className="suit-field-label">
-                  {t(`quiz.live.${field}`)} ({min}–{max})
+                  {t(`quiz.live.${field}`)}
+                  {field === 'fee' ? ' QC' : ''} ({min}–{max})
                 </span>
                 <input
+                  ref={field === 'prize' ? prizeInput : undefined}
                   name={field}
                   type="number"
                   className="suit-input suit-num suit-input-plain"
@@ -296,7 +312,7 @@ export function LiveQuiz({ onDemo, onOpenObs, stage }: Props) {
           <p className="suit-panel-desc">{t('quiz.live.rules')}</p>
           <p className="suit-panel-desc">{t('quiz.live.money')}</p>
           <div className="suit-placeholder-cmds">
-            {['!unirse', 'A / B / C / D', '/overlay/quiz'].map((cmd) => (
+            {['!unirse', '!A / !B / !C / !D', '/overlay/quiz'].map((cmd) => (
               <span key={cmd} className="suit-cmd-chip suit-num">
                 {cmd}
               </span>

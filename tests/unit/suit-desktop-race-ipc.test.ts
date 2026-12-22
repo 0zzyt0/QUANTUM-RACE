@@ -50,6 +50,8 @@ const configKeys: Record<keyof RaceConfig, true> = {
   cajaLabel: true,
   entryFeeQc: true,
   lobbySeconds: true,
+  laps: true,
+  musicTrack: true,
 };
 const placedKeys: Record<keyof RacePlaced, true> = {
   rank: true,
