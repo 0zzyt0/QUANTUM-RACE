@@ -71,8 +71,20 @@ async fn sees_committed_wal_only_without_touching_source_or_disclosing_identity(
     f.exec(VIEWER);
     f.exec(MONEY);
     f.exec("BEGIN; UPDATE quantum_balances SET giveaway_qp=100;");
-    let files =
-        || ["", "-wal", "-shm"].map(|s| fs::read(format!("{}{s}", f.path.display())).unwrap());
+    let files = || {
+        let main = fs::read(&f.path).unwrap();
+        let wal = fs::read(f.path.with_extension("sqlite-wal")).unwrap();
+        let shm = f.path.with_extension("sqlite-shm");
+        // SQLite holds byte-range locks on the live SHM file on Windows.
+        #[cfg(windows)]
+        let index = {
+            let metadata = fs::metadata(shm).unwrap();
+            (metadata.len(), metadata.modified().unwrap())
+        };
+        #[cfg(not(windows))]
+        let index = fs::read(shm).unwrap();
+        (main, wal, index)
+    };
     let before = files();
     let report = f.inspect(Demo).await.unwrap();
     assert_eq!(files(), before);
@@ -337,5 +349,86 @@ async fn refuses_a_torn_wal_instead_of_reporting_stale_balances() {
     assert_eq!(
         inspect_v1(&copy, Demo, &f.protected).await,
         Err(Blocker::NeedsBackup)
+    );
+}
+
+#[tokio::test]
+async fn refuses_full_length_wal_corruption_even_if_earlier_commits_survive() {
+    let f = Fixture::new(Demo);
+    f.exec("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;");
+    f.exec(VIEWER);
+    f.exec(MONEY);
+    let copy = f.path.with_extension("copy");
+    fs::copy(&f.path, &copy).unwrap();
+    let wal = fs::read(f.path.with_extension("sqlite-wal")).unwrap();
+    let size = u32::from_be_bytes(wal[8..12].try_into().unwrap()) as usize;
+    let second = 32 + 24 + size;
+    assert!(wal.len() >= second + 24 + size);
+    let sidecar = f.path.with_extension("copy-wal");
+    fs::write(&sidecar, &wal).unwrap();
+    assert_eq!(
+        inspect_v1(&copy, Demo, &f.protected)
+            .await
+            .unwrap()
+            .wallet_tickets,
+        3
+    );
+    // Header checksum, frame salt, frame checksum, payload and final byte.
+    for offset in [24, second + 8, second + 16, second + 24, wal.len() - 1] {
+        let mut damaged = wal.clone();
+        damaged[offset] ^= 1;
+        fs::write(&sidecar, &damaged).unwrap();
+        assert_eq!(
+            inspect_v1(&copy, Demo, &f.protected).await,
+            Err(Blocker::NeedsBackup)
+        );
+        assert_eq!(fs::read(&sidecar).unwrap(), damaged);
+    }
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn windows_refuses_case_aliases_and_handles_unicode_in_paths() {
+    let f = Fixture::new(Demo);
+    let path = f.path.with_file_name("sesión v1.sqlite");
+    fs::copy(&f.path, &path).unwrap();
+    assert!(
+        inspect_v1(&path, Demo, &f.protected)
+            .await
+            .unwrap()
+            .blockers
+            .is_empty()
+    );
+    assert_eq!(
+        inspect_v1(&path, Demo, &[path.with_file_name("SESIÓN V1.SQLITE")]).await,
+        Err(Blocker::UnsafePath)
+    );
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn windows_locked_source_requires_backup_and_remains_unchanged() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let f = Fixture::new(Demo);
+    let path = f.path.with_file_name("locked.sqlite");
+    fs::copy(&f.path, &path).unwrap();
+    let before = fs::read(&path).unwrap();
+    let lock = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(&path)
+        .unwrap();
+    assert_eq!(
+        inspect_v1(&path, Demo, &f.protected).await,
+        Err(Blocker::NeedsBackup)
+    );
+    drop(lock);
+    assert_eq!(fs::read(&path).unwrap(), before);
+    assert!(
+        inspect_v1(&path, Demo, &f.protected)
+            .await
+            .unwrap()
+            .blockers
+            .is_empty()
     );
 }

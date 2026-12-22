@@ -28,6 +28,34 @@ fn sibling(path: &Path, suffix: &str) -> PathBuf {
     name.into()
 }
 
+// Reserve even future staging paths. Do not rely on canonicalize(), which
+// requires an existing entry and can return a verbatim Windows path.
+#[cfg(windows)]
+fn windows_key(path: &Path) -> Result<PathBuf> {
+    let mut key = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::Prefix(prefix) => match prefix.kind() {
+                std::path::Prefix::Disk(drive) | std::path::Prefix::VerbatimDisk(drive) => {
+                    key.push(format!("{}:", char::from(drive.to_ascii_uppercase())));
+                }
+                // Refuse device namespaces and network shares during local inspection.
+                _ => return Err(Blocker::UnsafePath),
+            },
+            Component::Normal(name) => {
+                let name = name.to_str().ok_or(Blocker::UnsafePath)?;
+                if name.contains(':') || name.ends_with([' ', '.']) {
+                    return Err(Blocker::UnsafePath);
+                }
+                key.push(name.to_uppercase());
+            }
+            Component::RootDir => key.push(std::path::MAIN_SEPARATOR_STR),
+            _ => return Err(Blocker::UnsafePath),
+        }
+    }
+    Ok(key)
+}
+
 fn validate(path: &Path, protected: &[PathBuf]) -> Result<()> {
     if !path.is_absolute()
         || protected.is_empty()
@@ -35,7 +63,13 @@ fn validate(path: &Path, protected: &[PathBuf]) -> Result<()> {
     {
         return Err(Blocker::UnsafePath);
     }
+    #[cfg(windows)]
+    let key = windows_key(path)?;
     for part in path.ancestors() {
+        #[cfg(windows)]
+        if !part.has_root() {
+            continue; // C: is a drive-relative location, not the parent of C:\.
+        }
         let meta = fs::symlink_metadata(part)?;
         if meta.is_symlink() {
             return Err(Blocker::UnsafePath);
@@ -60,6 +94,10 @@ fn validate(path: &Path, protected: &[PathBuf]) -> Result<()> {
     let canonical = path.canonicalize()?;
     for reserved in protected {
         if !reserved.is_absolute() || path.starts_with(reserved) {
+            return Err(Blocker::UnsafePath);
+        }
+        #[cfg(windows)]
+        if key.starts_with(windows_key(reserved)?) {
             return Err(Blocker::UnsafePath);
         }
         if reserved.try_exists()?
@@ -108,35 +146,73 @@ fn present(path: &Path) -> Result<bool> {
     }
 }
 
-// SQLite can silently ignore an unrelated or torn WAL. Require a complete
-// header and integral frames before asking SQLite to recover the private copy.
+// SQLite stops at the first invalid frame and may still return a healthy,
+// older database. Check the entire private WAL before SQLite sees the copy.
+// Non-cryptographic rolling checksum from sqlite.org/fileformat2.html#walformat.
+// The magic selects input word order. Stored sums are always big endian.
+fn wal_sum(bytes: &[u8], big_endian: bool, sum: &mut [u32; 2]) {
+    let word = if big_endian {
+        u32::from_be_bytes
+    } else {
+        u32::from_le_bytes
+    };
+    for pair in bytes.as_chunks::<8>().0 {
+        let a = word(pair[..4].try_into().unwrap());
+        let b = word(pair[4..].try_into().unwrap());
+        sum[0] = sum[0].wrapping_add(a).wrapping_add(sum[1]);
+        sum[1] = sum[1].wrapping_add(b).wrapping_add(sum[0]);
+    }
+}
+
 fn check_wal(staged: &Path) -> Result<()> {
-    let mut wal = File::open(sibling(staged, "-wal"))?;
-    let len = wal.metadata()?.len();
+    let mut wal = io::BufReader::new(File::open(sibling(staged, "-wal"))?);
+    let len = wal.get_ref().metadata()?.len();
     if len == 0 {
         return Ok(());
     }
-    let mut header = [0; 20];
-    File::open(staged)?.read_exact(&mut header)?;
-    let mut magic = [0; 4];
-    wal.read_exact(&mut magic)?;
-    let mut version = [0; 4];
-    wal.read_exact(&mut version)?;
-    let mut page = [0; 4];
-    wal.read_exact(&mut page)?;
-    let size = u32::from_be_bytes(page);
-    let main_size = match u16::from_be_bytes([header[16], header[17]]) {
+    let mut db = [0; 20];
+    File::open(staged)?.read_exact(&mut db)?;
+    let mut header = [0; 32];
+    wal.read_exact(&mut header)?;
+    let big_endian = match u32::from_be_bytes(header[..4].try_into().unwrap()) {
+        0x377f0682 => false,
+        0x377f0683 => true,
+        _ => return Err(Blocker::NeedsBackup),
+    };
+    let size = u32::from_be_bytes(header[8..12].try_into().unwrap());
+    let main_size = match u16::from_be_bytes([db[16], db[17]]) {
         1 => 65536,
         n => u32::from(n),
     };
-    if header[18..] != [2, 2]
-        || !matches!(u32::from_be_bytes(magic), 0x377f0682 | 0x377f0683)
-        || u32::from_be_bytes(version) != 3007000
+    let frame_len = u64::from(size) + 24;
+    let mut sum = [0; 2];
+    wal_sum(&header[..24], big_endian, &mut sum);
+    if db[18..] != [2, 2]
+        || header[4..8] != 3007000_u32.to_be_bytes()
         || size != main_size
-        || len < 32
-        || !(len - 32).is_multiple_of(u64::from(size) + 24)
+        || size < 512
+        || !size.is_power_of_two()
+        || !(len - 32).is_multiple_of(frame_len)
+        || header[24..28] != sum[0].to_be_bytes()
+        || header[28..] != sum[1].to_be_bytes()
     {
         return Err(Blocker::NeedsBackup);
+    }
+    let mut frame = [0; 24];
+    let mut page = vec![0; size as usize];
+    for _ in 0..(len - 32) / frame_len {
+        wal.read_exact(&mut frame)?;
+        wal.read_exact(&mut page)?;
+        // A reused WAL may retain frames from an older generation. Require a
+        // standalone backup rather than guessing which tail is safe to omit.
+        if frame[..4] == [0; 4] || frame[8..16] != header[16..24] {
+            return Err(Blocker::NeedsBackup);
+        }
+        wal_sum(&frame[..8], big_endian, &mut sum);
+        wal_sum(&page, big_endian, &mut sum);
+        if frame[16..20] != sum[0].to_be_bytes() || frame[20..] != sum[1].to_be_bytes() {
+            return Err(Blocker::NeedsBackup);
+        }
     }
     Ok(())
 }
@@ -221,6 +297,20 @@ impl Snapshot {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_reserves_future_staging_paths_by_component() {
+        let root = windows_key(Path::new(r"C:\SUIT\Staging")).unwrap();
+        let child = windows_key(Path::new(r"\\?\c:\suit\STAGING\copy.sqlite")).unwrap();
+        assert!(child.starts_with(&root));
+        assert!(
+            !windows_key(Path::new(r"C:\SUIT\staging2\db"))
+                .unwrap()
+                .starts_with(&root)
+        );
+        assert!(windows_key(Path::new(r"C:\SUIT\db:stream")).is_err());
+    }
 
     #[test]
     fn new_receipt_alone_invalidates_both_rollback_and_wal_reviews() {
