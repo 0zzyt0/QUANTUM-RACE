@@ -4054,6 +4054,7 @@ dependencies = [
  "suit-db",
  "suit-economy",
  "suit-games",
+ "suit-giveaway",
  "suit-twitch",
  "tempfile",
  "tokio",
@@ -4093,6 +4094,7 @@ dependencies = [
  "suit-db",
  "suit-economy",
  "suit-games",
+ "suit-giveaway",
  "suit-overlay",
  "suit-twitch",
  "tauri",
@@ -4141,9 +4143,16 @@ version = "0.1.0"
 dependencies = [
  "getrandom 0.3.4",
  "hex",
+ "serde",
+ "serde_json",
  "sha2",
+ "sqlx",
  "suit-core",
+ "suit-db",
  "suit-economy",
+ "tempfile",
+ "tokio",
+ "uuid",
 ]
 
 [[package]]

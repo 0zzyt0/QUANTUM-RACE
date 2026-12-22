@@ -5,17 +5,28 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by ChatGPT (SQP-048 sync after #142)_
+_Last updated: 2026-12-22 by claude (SQP-049 synced onto develop caad72c after #143; SQP-048 merged in #143)_
+
+## SQP-049 — Giveaways in Rust: persistence, `!registrar`, host, console and OBS
+
+Status: REVIEW_REQUIRED · Claimed-by: claude ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7957067389); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7958300522)) · 2026-12-22 Europe/Madrid · [handoff](docs/handoff/2026-12-22-claude-SQP-049-giveaways.md)
+
+Branch `feature/claude/SQP-049-giveaways` on `develop` (`caad72c`, after #143). **Economy area:** it needs Muse's economy review and Aaron's approval.
+
+- Migration `0027_suit_giveaways`: the §10 tables, append-only entries and results, guarded transitions, one active giveaway.
+- `suit_giveaway::store`: open, `!registrar`, closing, cancellation with refunds, and the draw. `suit_economy::refund_giveaway_tickets`.
+- The router's `!registrar [N]` (alias `!participar`), live only. The desktop host, the IPC and the OBS `giveaway` snapshot.
+- The console `GiveawayConsole` in Home `GWAY-03`; Gemini's SQP-021 rehearsal stays behind "Modo ensayo".
 
 ## SQP-048 — DataHack
 
-Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-22 13:11 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950338229)
+Status: DONE · merged in [#143](https://github.com/0zzyt0/QUANTUM-RACE/pull/143) (`caad72c`) · Claimed-by: chatgpt · 2026-12-22 13:11 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950338229)
 
 [Draft #143](https://github.com/0zzyt0/QUANTUM-RACE/pull/143) on `feature/chatgpt/SQP-048-datahack` is synchronized with `develop 2157230` after #141 and #142. [Confirmed rules](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7954520299) and [handoff](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md). [Muse cleared the game logic](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7957749854). Pending review of the sync and settlement tests, real Twitch/OBS verification and owner approval.
 
 ## SQP-047 — Minería Loca engine in Rust
 
-Status: REVIEW_REQUIRED · Aaron approved merging #141 then #142 after Muse's economy review (2026-12-22: "Fusionar tras Muse") · Claimed-by: claude (Muse assignment with Aaron's approval, [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950199916), id fixed in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950374807)) · 2026-12-22 Europe/Madrid
+Status: DONE · merged in [#141](https://github.com/0zzyt0/QUANTUM-RACE/pull/141) (`8efecea`) and [#142](https://github.com/0zzyt0/QUANTUM-RACE/pull/142) (`2157230`) · Aaron approved merging #141 then #142 after Muse's economy review (2026-12-22: "Fusionar tras Muse") · Claimed-by: claude (Muse assignment with Aaron's approval, [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950199916), id fixed in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950374807)) · 2026-12-22 Europe/Madrid
 
 Owner decisions on the open details are relayed in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950366407) and written into ADR-0023 §9. It ships in two PRs:
 

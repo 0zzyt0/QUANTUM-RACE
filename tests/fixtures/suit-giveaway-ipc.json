@@ -1,0 +1,58 @@
+{
+  "drawn": {
+    "giveaway": {
+      "cancelReason": null,
+      "closesAtMs": 1765700000100,
+      "entrants": [
+        {
+          "displayName": "Viewer1",
+          "weight": 25
+        },
+        {
+          "displayName": "Viewer2",
+          "weight": 5
+        }
+      ],
+      "entryCommand": "!registrar",
+      "excludedCount": 0,
+      "id": "00000000-0000-4000-8000-000000000000",
+      "isPublic": false,
+      "name": "Sorteo de diciembre",
+      "opensAtMs": 1765700000000,
+      "participantCount": 2,
+      "prizeLabel": "Teclado mecánico",
+      "state": "drawn",
+      "totalWeight": 30,
+      "winnerDisplayName": "Viewer1",
+      "winnerWeight": 25
+    }
+  },
+  "open": {
+    "giveaway": {
+      "cancelReason": null,
+      "closesAtMs": 1765786400000,
+      "entrants": [
+        {
+          "displayName": "Viewer1",
+          "weight": 25
+        },
+        {
+          "displayName": "Viewer2",
+          "weight": 5
+        }
+      ],
+      "entryCommand": "!registrar",
+      "excludedCount": null,
+      "id": "00000000-0000-4000-8000-000000000000",
+      "isPublic": false,
+      "name": "Sorteo de diciembre",
+      "opensAtMs": 1765700000000,
+      "participantCount": 2,
+      "prizeLabel": "Teclado mecánico",
+      "state": "open",
+      "totalWeight": 30,
+      "winnerDisplayName": null,
+      "winnerWeight": null
+    }
+  }
+}

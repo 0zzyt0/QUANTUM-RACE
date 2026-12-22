@@ -6,6 +6,8 @@
 //! a unique giveaway key before announcing a winner. This crate has no I/O
 //! beyond OS entropy and cannot enforce once-only execution across restarts.
 
+pub mod store;
+
 use std::collections::BTreeSet;
 
 use sha2::{Digest, Sha256};
