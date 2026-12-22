@@ -67,3 +67,14 @@ jobs:
         run: |
           SUIT_V1_CROSSCHECK="$RUNNER_TEMP/crosscheck.sqlite" cargo test -p suit-economy --locked --test economy -- --ignored
           pnpm exec tsx tools/suit-schema-fixture/v1-crosscheck.mts "$RUNNER_TEMP/crosscheck.sqlite"
+
+  windows-inspector:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test v1 diagnosis on disposable Windows databases
+        run: cargo test --locked -p suit-import
