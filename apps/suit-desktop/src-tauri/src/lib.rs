@@ -6,6 +6,7 @@
 mod alerts;
 mod coin;
 mod commands;
+mod mining;
 mod overlay;
 mod presence;
 mod quiz;
@@ -50,6 +51,7 @@ pub fn run() {
                 race::run(handle).await;
             });
             tauri::async_runtime::spawn(quiz::run(app.handle().clone()));
+            tauri::async_runtime::spawn(mining::run(app.handle().clone()));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -78,6 +80,9 @@ pub fn run() {
             commands::quiz_get_state,
             commands::quiz_open,
             commands::quiz_cancel,
+            commands::mining_get_state,
+            commands::mining_open,
+            commands::mining_cancel,
             commands::race_get_state,
             commands::race_open,
             commands::race_cancel,
