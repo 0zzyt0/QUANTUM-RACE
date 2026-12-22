@@ -342,7 +342,7 @@ impl Router {
                             let result = match entry {
                                 // Never charge a Race fee for the Quiz-only English alias.
                                 Join::NoQuiz if parsed.alias != "join" => {
-                                    join(&mut tx, user, msg).await?
+                                    join_open_lobby(&mut tx, user, msg).await?
                                 }
                                 Join::Quarantined => (Outcome::Ignored, Answer::QuarantineNotice),
                                 Join::Joined => (Outcome::Applied, Answer::Chat(Text::QuizJoined)),
@@ -491,7 +491,22 @@ async fn wallet(conn: &mut SqliteConnection, user: UserId, at: Millis) -> Result
     })
 }
 
-async fn join(
+/// `!unirse` outside a Quiz: joins the game whose lobby is open (SQP-047a).
+/// A new game with a lobby adds its arm here and in `suit_games::lobby`.
+async fn join_open_lobby(
+    conn: &mut SqliteConnection,
+    user: UserId,
+    msg: &ChatMessage,
+) -> Result<(Outcome, Answer)> {
+    use suit_games::lobby::{Game, open_lobby};
+    match open_lobby(conn).await? {
+        Some(Game::Race) => join_race(conn, user, msg).await,
+        // The Quiz is joined above; Coin has no lobby.
+        Some(Game::Quiz | Game::Coin) | None => Ok((Outcome::Ignored, Answer::None)),
+    }
+}
+
+async fn join_race(
     conn: &mut SqliteConnection,
     user: UserId,
     msg: &ChatMessage,

@@ -5,11 +5,24 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by claude (SQP-045 synced onto develop 2327454; owner tested it in OBS: "Prueba OK fusionar")_
+_Last updated: 2026-12-22 by claude (SQP-047a shared minigame lobby and fees ready for review; SQP-045 merged in #139 d96e1b1)_
+
+## SQP-047 — Minería Loca engine in Rust
+
+Status: IN_PROGRESS · Claimed-by: claude (Muse assignment with Aaron's approval, [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950199916), id fixed in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950374807)) · 2026-12-22 Europe/Madrid
+
+Owner decisions on the open details are relayed in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950366407) and written into ADR-0023 §9. It ships in two PRs:
+
+- **SQP-047a** (`feature/claude/SQP-047a-minigame-lobby`, REVIEW_REQUIRED): the pieces Mining and DataHack (SQP-048) share.
+  - `suit_games::lobby`: which game is on, and which lobby `!unirse` joins.
+  - `suit_games::entry`: the fee charge and refund ledger ids.
+  - The router's `join_open_lobby`.
+  - Race, Coin and Quiz now use them. No behaviour change, except that the Race treats a `NEGATIVE_BALANCE` refusal as "not enough QC", like the Quiz.
+- **SQP-047b** (later): the Mining engine, host/IPC, the live console and the live overlay.
 
 ## SQP-045 — The streamer's own Race music (OGG, MP3, WAV)
 
-Status: REVIEW_REQUIRED · owner tested in OBS and approved the merge (2026-12-22: "Prueba OK fusionar") · Claimed-by: claude (owner go 2026-12-22: "Música propia Carrera") · 2026-12-22 Europe/Madrid · [handoff](docs/handoff/2026-12-22-claude-SQP-045-race-own-music.md)
+Status: DONE · merged in [#139](https://github.com/0zzyt0/QUANTUM-RACE/pull/139) (`d96e1b1`) · owner tested in OBS and approved the merge (2026-12-22: "Prueba OK fusionar") · Claimed-by: claude (owner go 2026-12-22: "Música propia Carrera") · 2026-12-22 Europe/Madrid · [handoff](docs/handoff/2026-12-22-claude-SQP-045-race-own-music.md)
 
 Branch `feature/claude/SQP-045-race-custom-music` synced onto `develop` (`2327454`). Presentation only; no change to prizes, fees, refunds or the ledger:
 

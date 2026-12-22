@@ -12,6 +12,16 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-22 — Claude — SQP-047a shared minigame lobby and entry fees
+
+- Muse assigned the Minería Loca engine (SQP-047; Gemini kept SQP-046). Aaron settled the open Mining details in chat (relayed in #81, written into ADR-0023 §9).
+- Shared pieces first, so ChatGPT's DataHack (SQP-048) can build on them:
+  - `suit_games::lobby` (`Game`, `active_games`, `ensure_can_open`, `open_lobby`);
+  - `suit_games::entry` (`charge_fee`, `refund_fee`, `fee_event`, `refund_event`);
+  - router `join_open_lobby`.
+  - Race, Coin and Quiz now use them, and the Race's ledger ids are unchanged.
+- Verified locally: Rust 388 passed (2 new), clippy and fmt clean.
+
 ## 2026-12-22 — Claude — SQP-045 the streamer's own Race music
 
 - Owner go ("Música propia Carrera"). Branch `feature/claude/SQP-045-race-custom-music`, synced onto `develop` `2327454`; SQP-044 marked DONE (#138).
