@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-23 — Claude — SQP-057 real names on the giveaway roulette ready for review
+
+- Muse assigned the follow-up to #150 in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971404104); Owner confirmed Claude takes it. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971488138) on `claude/project-thread-v7ps44` off `develop` (`5c35e5b`).
+- The OBS `giveaway` snapshot now carries `entrants` (`displayName` + `weight`, no ids) once drawn: the entrants the draw counted, without the excluded ones. Nothing before the draw; the overlay hub also drops the list until `drawn`. No economy, draw, IPC or overlay-app change.
+- Verified locally: `cargo fmt --check`, `cargo clippy --workspace --all-targets -D warnings`, `cargo test --workspace` all green; `pnpm check` 882 passed, 1 skipped. Not verified live in OBS.
+- [Handoff](docs/handoff/2026-12-23-claude-SQP-057-roulette-entrants.md). Pending: Muse review, Owner approval to merge; Gemini may reduce the `Piloto #N` padding now that names arrive.
+
 ## 2026-12-22 — Gemini — SQP-055 OBS Giveaway Winner Roulette ready for review
 
 - Owner requested an animated OBS roulette wheel showing participant names when a giveaway winner is drawn. Claimed `SQP-055` ([TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7969231130)) on branch `feature/gemini/SQP-055-giveaway-winner-roulette` off `develop` (`d430c1a`, after `#148` merged).
