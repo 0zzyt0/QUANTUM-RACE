@@ -344,6 +344,7 @@ pub enum Effect { Payout{..}, Penalty{..}, Eliminate{..}, Announce{..}, Reveal{.
       - The Quantanium penalty is destroyed: it is debited and nobody receives it.
       - The streamer sets the lobby (15 s–10 min, 60 s by default) and the round time (15–180 s, 45 s by default). The reveal pause between rounds is a fixed 8 s.
       - A winner who is no longer eligible at settlement (quarantined, or no longer following) is not paid and is audited; every other winner gets the full prize.
+      - A Quantanium penalty already revealed is kept if the game is later cancelled or the stream drops; only entry fees are refunded (owner decision, 2026-12-22, on Muse's question).
   - **DataHack** (owner decisions of 2026-12-15 and [2026-12-22](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950338229))
     - Followers enter with `!unirse` and pay a positive QC fee. The streamer sets the full prize in QC or tickets. A QC prize must exceed the QC fee.
     - The streamer enters a private word or supplies a local bank for random selection. [Owner clarification](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7954520299).
