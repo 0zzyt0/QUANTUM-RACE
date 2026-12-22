@@ -11,11 +11,11 @@ _Last updated: 2026-12-22 by ChatGPT (SQP-048 ready for economic review)_
 
 Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-22 13:11 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950338229)
 
-[Draft #143](https://github.com/0zzyt0/QUANTUM-RACE/pull/143) on `feature/chatgpt/SQP-048-datahack` includes #142 and #141, synchronized with develop at `ec21c3c`. [Confirmed rules](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7954520299) and [handoff](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md). Pending dependency integration, Muse review, real Twitch/OBS verification and owner approval.
+[Draft #143](https://github.com/0zzyt0/QUANTUM-RACE/pull/143) on `feature/chatgpt/SQP-048-datahack` includes #142 at `db15d25` and #141 at `1cedd1a`, synchronized with develop at `ec21c3c`. [Confirmed rules](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7954520299) and [handoff](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md). Pending dependency integration, Muse review, real Twitch/OBS verification and owner approval.
 
 ## SQP-047 — Minería Loca engine in Rust
 
-Status: IN_PROGRESS · Claimed-by: claude (Muse assignment with Aaron's approval, [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950199916), id fixed in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950374807)) · 2026-12-22 Europe/Madrid
+Status: REVIEW_REQUIRED · Aaron approved merging #141 then #142 after Muse's economy review (2026-12-22: "Fusionar tras Muse") · Claimed-by: claude (Muse assignment with Aaron's approval, [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950199916), id fixed in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950374807)) · 2026-12-22 Europe/Madrid
 
 Owner decisions on the open details are relayed in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950366407) and written into ADR-0023 §9. It ships in two PRs:
 
@@ -32,7 +32,7 @@ Owner decisions on the open details are relayed in [#81](https://github.com/0zzy
 
 ## SQP-046 — Quantum Race 3D live idle standby, 2.5D label cleanup & visible OBS navigation
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [Assignment by Muse](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950209740) · [handoff](docs/handoff/2026-12-22-gemini-SQP-046-race-idle-3d-obs-nav.md)
+Status: DONE · merged in [#140](https://github.com/0zzyt0/QUANTUM-RACE/pull/140) (`ec21c3c`) · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [Assignment by Muse](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950209740) · [handoff](docs/handoff/2026-12-22-gemini-SQP-046-race-idle-3d-obs-nav.md)
 
 Branch `feature/gemini/SQP-046-race-idle-3d-obs-nav` off `develop` (`d96e1b1`). Pure presentation & UX fix for Aaron's three OBS/desktop observations (zero edits to `crates/*`, `apps/suit-desktop/src-tauri/*`, `apps/suit-desktop/src/ipc/*`, `Mining*`, `DataHack*`, `Quiz*`, `Alerts*`, `tests/fixtures/*`, or `.github/workflows/*`):
 

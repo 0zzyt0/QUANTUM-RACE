@@ -5,7 +5,7 @@ ChatGPT · 2026-12-22 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QU
 ## Review scope
 
 - `7fdbfea` adds the two-life round and operator rehearsal. `d589e78` connects the game to chat, SQLite, Tauri and OBS. `e3bddae` synchronizes with develop after #140.
-- The branch includes #142 at `d4d468a` with the #141 shared lobby and entry helpers. Review the DataHack commits separately until both dependencies land. Synchronize and repeat the checks before requesting integration.
+- The branch includes #142 at `db15d25` (originally `d4d468a`) with the #141 shared lobby and entry helpers. Review the DataHack commits separately until both dependencies land. Synchronize and repeat the checks before requesting integration.
 - No migration, release, giveaway change or live payment. Muse reviews settlement and the owner approves integration.
 
 ## Implementation and defaults
