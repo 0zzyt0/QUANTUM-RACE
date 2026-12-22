@@ -252,18 +252,40 @@ describe('SQP-020 DataHack desktop console, wildcard gating & secrecy invariants
         revealedWord: 'SECRET',
         winnerDisplayName: 'Pilot',
       },
-      { sessionId: 'h1', entryCostQc: 50, prizeQc: 1200, durationSec: 300 },
+      { sessionId: 'h1', entryCostQc: 50, prize: { kind: 'qc', amount: 1200 }, durationSec: 300 },
     );
     expect(hostile.overlay.revealedWord).toBeNull();
     expect(hostile.overlay.winnerDisplayName).toBeNull();
     expect(hostile.overlay.recentAttempts[0]?.matched).toBeUndefined();
   });
 
+  it('keeps QC fees independent of ticket counts and ends unsolved games without a winner', () => {
+    const draft = {
+      entryCostQc: '50',
+      prizeKind: 'tickets' as const,
+      prizeAmount: '2',
+      durationSec: '300',
+      category: 'DRIVE',
+    };
+    const result = validateDataHackConfig(draft);
+    if (!result.ok) throw new Error(result.reason);
+    const solved = createDataHackPreviewScenario('finished', result.config);
+    expect(solved.prize).toEqual({ kind: 'tickets', amount: 2 });
+    expect(solved.overlay.prizeLabel).toBe('2 Tickets');
+    const missed = createDataHackPreviewScenario('no_winner', result.config);
+    expect(missed.overlay.winnerDisplayName).toBeNull();
+    expect(missed.overlay.recentAttempts.some((a) => a.matched)).toBe(false);
+    expect(missed.overlay.revealedWord).toBe('QUANTUM');
+    for (const prizeAmount of ['0', '1001', '1.2'])
+      expect(validateDataHackConfig({ ...draft, prizeAmount }).ok).toBe(false);
+  });
+
   it('validates DataHack paid entry, entry < prize, duration, category and lifecycle badges', () => {
     expect(
       validateDataHackConfig({
         entryCostQc: '50',
-        prizeQc: '1500',
+        prizeKind: 'qc',
+        prizeAmount: '1500',
         durationSec: '300',
         category: 'DRIVE',
       }),
@@ -271,7 +293,7 @@ describe('SQP-020 DataHack desktop console, wildcard gating & secrecy invariants
       ok: true,
       config: {
         entryCostQc: 50,
-        prizeQc: 1500,
+        prize: { kind: 'qc', amount: 1500 },
         durationSec: 300,
         category: 'DRIVE',
         followerOnly: true,
@@ -282,7 +304,8 @@ describe('SQP-020 DataHack desktop console, wildcard gating & secrecy invariants
     expect(
       validateDataHackConfig({
         entryCostQc: '0',
-        prizeQc: '1500',
+        prizeKind: 'qc',
+        prizeAmount: '1500',
         durationSec: '300',
         category: 'DRIVE',
       }),
@@ -292,7 +315,8 @@ describe('SQP-020 DataHack desktop console, wildcard gating & secrecy invariants
     expect(
       validateDataHackConfig({
         entryCostQc: '1500',
-        prizeQc: '1500',
+        prizeKind: 'qc',
+        prizeAmount: '1500',
         durationSec: '300',
         category: 'DRIVE',
       }),
@@ -301,7 +325,8 @@ describe('SQP-020 DataHack desktop console, wildcard gating & secrecy invariants
     expect(
       validateDataHackConfig({
         entryCostQc: '50',
-        prizeQc: '1500',
+        prizeKind: 'qc',
+        prizeAmount: '1500',
         durationSec: '30',
         category: 'DRIVE',
       }),
@@ -310,7 +335,8 @@ describe('SQP-020 DataHack desktop console, wildcard gating & secrecy invariants
     expect(
       validateDataHackConfig({
         entryCostQc: '50',
-        prizeQc: '1500',
+        prizeKind: 'qc',
+        prizeAmount: '1500',
         durationSec: '300',
         category: 'X'.repeat(45),
       }),

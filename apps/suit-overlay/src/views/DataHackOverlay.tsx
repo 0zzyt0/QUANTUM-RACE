@@ -86,6 +86,7 @@ export function DataHackOverlay({ params, reducedMotion, testSnapshot }: DataHac
     return EMPTY_DATAHACK;
   }, [testSnapshot, params.demo, demoPayload, snapshot]);
 
+  const noWinner = active.phase === 'finished' && !active.winnerDisplayName;
   const displayPattern = active.revealedWord ?? active.maskedPattern;
   const cells = useMemo(() => parseMaskedSlots(displayPattern), [displayPattern]);
   const progress = useMemo(() => computeDataHackProgress(cells), [cells]);
@@ -121,7 +122,9 @@ export function DataHackOverlay({ params, reducedMotion, testSnapshot }: DataHac
             </span>
             {view.entryCostBadge && <span className="ov-meta-chip">{view.entryCostBadge}</span>}
             {view.followerBadge && <span className="ov-meta-chip">{view.followerBadge}</span>}
-            {active.prizeLabel && <strong className="ov-race-prize">{active.prizeLabel}</strong>}
+            {!noWinner && active.phase !== 'idle' && active.prizeLabel && (
+              <strong className="ov-race-prize">{active.prizeLabel}</strong>
+            )}
           </div>
         </header>
 
@@ -142,7 +145,7 @@ export function DataHackOverlay({ params, reducedMotion, testSnapshot }: DataHac
           )}
           <div className="ov-hack-top">
             <span className="ov-title ov-hack-cat">
-              {active.category ?? (lang === 'en' ? 'ENCRYPTED PAYLOAD' : 'CARGA CIFRADA')}
+              {active.category || (lang === 'en' ? 'ENCRYPTED PAYLOAD' : 'CARGA CIFRADA')}
             </span>
             <div className="ov-hack-wildcards ov-num">
               <span className="ov-subtle">!letra</span>
@@ -181,6 +184,13 @@ export function DataHackOverlay({ params, reducedMotion, testSnapshot }: DataHac
             )}
           </div>
 
+          {noWinner && (
+            <div role="status" className="ov-subtle">
+              {lang === 'en'
+                ? 'NO WINNER · NO PRIZE OR REFUNDS'
+                : 'SIN GANADOR · SIN PREMIO NI DEVOLUCIÓN'}
+            </div>
+          )}
           {active.winnerDisplayName && (
             <div className="ov-hack-winner ov-num">
               {lang === 'en' ? 'DECRYPTED BY' : 'DESCIFRADO POR'}:{' '}
@@ -206,8 +216,8 @@ export function DataHackOverlay({ params, reducedMotion, testSnapshot }: DataHac
         <footer className="ov-stage-foot">
           <span className="ov-subtle">
             {lang === 'en'
-              ? 'Use !hack <word> to decrypt · 3 global !letra wildcards per round.'
-              : 'Usa !hack <palabra> para descifrar · 3 comodines globales !letra por ronda.'}
+              ? '2 lives · !hack <word> · 3 shared !letra X hints · Hints cost no lives.'
+              : '2 vidas · !hack <palabra> · 3 comodines globales !letra X · Las letras no gastan vidas.'}
           </span>
         </footer>
       </div>

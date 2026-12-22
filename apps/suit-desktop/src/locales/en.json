@@ -62,7 +62,7 @@
       "coinDesc": "3D UEE vs Vanduul coin flip by chat majority with zero entry fee.",
       "quizDesc": "Star Citizen trivia with automatic rounds and configurable rewards.",
       "miningDesc": "6 asteroids across 3 rounds with gold & unstable Quantanium (rehearsal).",
-      "datahackDesc": "Hidden word decryption with 3 global !letra wildcards (rehearsal)."
+      "datahackDesc": "Solve the word with !hack. You have 2 lives and 3 shared !letra hints."
     }
   },
   "viewers": {
@@ -258,6 +258,46 @@
     }
   },
   "datahack": {
+    "live": {
+      "back": "Back to the live game",
+      "offline": "The stream is not live: open the game once you are live.",
+      "setup": "Open a live game",
+      "lobbySeconds": "Lobby (s)",
+      "errors": {
+        "invalid": "Check the word, bank and amounts. A QC prize must exceed the entry fee.",
+        "occupied": "Another game is already on.",
+        "paused": "That kind of prize is paused.",
+        "unavailable": "It needs the live stream (and the Tickets wallet for Ticket prizes).",
+        "failed": "The operation could not be completed."
+      },
+      "end": {
+        "owner": "Game cancelled: entries refunded.",
+        "offline": "The stream dropped: game cancelled and entries refunded.",
+        "noPlayers": "Nobody joined: game cancelled.",
+        "paused": "The prize was paused at the end: game cancelled and entries refunded.",
+        "solved": "Word solved. Prize paid.",
+        "noWinner": "No winner. No prize or refunds.",
+        "ineligible": "Winner no longer eligible. Entries refunded."
+      },
+      "online": "Verified live stream · Followers join with !unirse",
+      "lost": "Lost connection to DataHack.",
+      "players": "Still playing",
+      "source": "Word source",
+      "manual": "Private word",
+      "bank": "Local bank (.txt)",
+      "prizeKind": "Prize type",
+      "prize": "Full prize",
+      "entryCostQc": "Entry (QC)",
+      "safetySeconds": "Chat delivery grace (s)",
+      "category": "Optional public clue",
+      "open": "Open DataHack",
+      "wordRules": "Use 4–32 letters with at least 4 distinct letters. The bank takes one word per line in UTF-8 (up to 1 MB). One is selected at random.",
+      "rules": "Each player gets 2 lives and 5 minutes. Only an incorrect !hack costs a life. The first correct guess wins the full prize.",
+      "hints": "Players share 3 hints. Every 90 s, !letra X reveals each occurrence of X. A missing letter uses the hint and keeps your lives intact.",
+      "money": "!unirse charges the entry fee. If nobody solves the word, all entry fees are lost and nobody gets a prize. Cancellation or stream loss refunds all fees.",
+      "guess": "!hack <word>",
+      "cancel": "This will cancel the game and refund all entry fees."
+    },
     "consoleTitle": "DataHack · Decryption terminal",
     "emptyTitle": "No active DataHack intrusion",
     "emptyDesc": "Pick a rehearsal scenario to inspect the 5-minute timer, 90 s initial !letra lock, 90 s cooldown, attempts feed, and final reveal.",
@@ -282,17 +322,18 @@
     "configHint": "Adjust the follower-only entry fee, full prize pool, round duration (5 min default), and public category.",
     "fields": {
       "entryCostQc": "Entry cost (QC)",
-      "prizeQc": "Total prize (QC)",
       "durationSec": "Round duration",
-      "category": "Public category"
+      "category": "Public category",
+      "prizeKind": "Prize currency",
+      "prizeAmount": "Full prize"
     },
     "rulesTitle": "Authoritative rules & OBS link",
     "rulesDesc": "The hidden word stays strictly inside the Rust backend and never reaches desktop or OBS before reveal.",
     "rules": {
-      "eligibility": "Paid QC entry strictly for followers and above (\"No Follow, no entry\"); entry cost is always lower than the prize.",
-      "roundDuration": "5-minute rounds with live chat guesses via !hack <word>.",
+      "eligibility": "Followers only. Entry costs QC and must be lower than a QC prize.",
+      "roundDuration": "Each player has two lives. Guess with !hack <word>. If nobody solves the word, the game ends without a prize.",
       "wildcards": "3 global !letra wildcards revealing positions, with a 90 s initial lock and 90 s cooldown.",
-      "secrecy": "Public state exposes only blanks and unlocked letters; the winner takes the full prize."
+      "secrecy": "The first correct guess wins the full QC or ticket prize set by the streamer."
     },
     "cancelModalDesc": "You are cancelling the current DataHack preview session. In production, the hidden word stays undisclosed.",
     "scenarios": {
@@ -305,8 +346,11 @@
       "reveal": "Reveal",
       "finished": "Finished",
       "cancelled": "Cancelled",
-      "error": "Error"
-    }
+      "error": "Error",
+      "no_winner": "No winner"
+    },
+    "noWinner": "Game over. No correct guesses and no prize awarded.",
+    "guessCommand": "!hack <word>"
   },
   "obs": {
     "pending": "OBS connection, overlays, alerts and banner generator.",

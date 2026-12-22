@@ -553,3 +553,41 @@ pub async fn mining_cancel(
     let db = open_db(&state)?;
     state.mining.cancel(&db.pool, &id).await
 }
+
+/// DataHack (SQP-048): the current or last game and whether the
+/// stream is live.
+#[tauri::command]
+pub async fn datahack_get_state(
+    state: State<'_, AppState>,
+) -> Result<crate::datahack::Status, Error> {
+    let db = open_db(&state)?;
+    state
+        .datahack
+        .status(&db.pool, &|| state.twitch.live_now())
+        .await
+}
+
+/// Opens a DataHack lobby. Needs the live stream; refused while another game
+/// takes entries.
+#[tauri::command]
+pub async fn datahack_open(
+    state: State<'_, AppState>,
+    config: suit_games::datahack::Config,
+    source: suit_games::datahack::Source,
+) -> Result<suit_games::datahack::View, Error> {
+    let db = open_db(&state)?;
+    state
+        .datahack
+        .open(&db.pool, &|| state.twitch.live_now(), config, source)
+        .await
+}
+
+/// Cancels the named game and refunds every fee.
+#[tauri::command]
+pub async fn datahack_cancel(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<suit_games::datahack::View, Error> {
+    let db = open_db(&state)?;
+    state.datahack.cancel(&db.pool, &id).await
+}

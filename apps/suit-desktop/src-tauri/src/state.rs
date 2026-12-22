@@ -22,6 +22,7 @@ pub struct AppState {
     /// Live Quiz (SQP-034).
     pub quiz: crate::quiz::QuizHost,
     pub mining: crate::mining::MiningHost,
+    pub datahack: crate::datahack::DataHackHost,
     /// Quantum Race (SQP-032).
     pub race: crate::race::RaceHost,
 }
@@ -41,6 +42,7 @@ impl AppState {
             coin: crate::coin::CoinHost::default(),
             quiz: crate::quiz::QuizHost::default(),
             mining: crate::mining::MiningHost::default(),
+            datahack: crate::datahack::DataHackHost::default(),
             race: crate::race::RaceHost::new(turbo_rx).with_music(music),
             data_dir,
             environment,
