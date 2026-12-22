@@ -1,0 +1,10 @@
+{
+  "entry": "Entrada",
+  "prize": "Premio",
+  "winner": "Ganador",
+  "deferred": "PREMIO APLAZADO",
+  "cancelled": "CANCELADA · ENTRADAS DEVUELTAS",
+  "noCorrectAnswers": "Nadie acertó. Entradas devueltas.",
+  "noEligibleSurvivor": "Sin supervivientes elegibles. Entradas devueltas.",
+  "waiting": "Esperando la siguiente pregunta de Star Citizen…"
+}

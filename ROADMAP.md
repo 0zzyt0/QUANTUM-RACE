@@ -5,7 +5,8 @@
 The Rust/Tauri 2 app has Twitch integration, a wallet, OBS sources, a playable coin game and a Rust race simulation with a 3D overlay. The desktop Race console still shows a preview. The [status report](DEVELOPMENT_STATUS.md) tracks completed work.
 
 - Connect the Race console to the host and share track geometry between simulation and rendering.
-- Implement the Quiz, Mining and DataHack engines behind their previews.
+- Verify the live Quiz with Twitch and OBS, including the winner announcement and deferred prizes.
+- Implement the Mining and DataHack engines behind their previews.
 - Connect the giveaway engine to storage, wallet operations and the operator UI.
 - Validate v1 data import and build and test a SUIT Windows installer before migration.
 

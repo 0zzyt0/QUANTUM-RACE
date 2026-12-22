@@ -50,7 +50,20 @@
     "giveawayStandby": "When you open a monthly or public giveaway, its prize, status and entries will appear here.",
     "viewers": "Viewer control and quarantine",
     "viewersTitle": "Fleet and economy module",
-    "viewersPending": "Inspect real wallets and manage audited viewer quarantine by Twitch login."
+    "viewersPending": "Inspect real wallets and manage audited viewer quarantine by Twitch login.",
+    "deck": {
+      "title": "Minigame command deck · Quick launch",
+      "hintOnline": "Stream live: live-wired minigames (Quantum Race, Heads or Tails & SC Quiz!) are ready to open.",
+      "hintOffline": "Stream offline: prepare settings and rehearsals; live rounds unlock as soon as the stream goes live.",
+      "modeLiveReady": "READY",
+      "modeLiveWait": "LIVE ENGINE",
+      "modeRehearsal": "REHEARSAL",
+      "raceDesc": "3D PBR space racing across 50 tracks with turbos, hazards & Chiptune music.",
+      "coinDesc": "3D UEE vs Vanduul coin flip by chat majority with zero entry fee.",
+      "quizDesc": "Star Citizen trivia with automatic rounds and configurable rewards.",
+      "miningDesc": "6 asteroids across 3 rounds with gold & unstable Quantanium (rehearsal).",
+      "datahackDesc": "Hidden word decryption with 3 global !letra wildcards (rehearsal)."
+    }
   },
   "viewers": {
     "searchLabel": "Search pilot by Twitch login",
@@ -157,7 +170,7 @@
     "consoleTitle": "Minería Loca · Tactical scan console",
     "roundChip": "Round {{round}} / {{total}}",
     "emptyTitle": "No active mining run",
-    "emptyDesc": "Pick a rehearsal scenario above to preview the lobby, !minar selections, safety lock, asteroid reveal, and final settlement.",
+    "emptyDesc": "Pick a rehearsal scenario above to preview the lobby, !unirse / !1…!6 selections, safety lock, asteroid reveal, and final settlement.",
     "stats": {
       "prize": "Nugget prize",
       "consolation": "Consolation (3 rounds)",
@@ -593,6 +606,11 @@
     "hiddenSideNotice": "Winning side stays hidden on desktop and OBS until the Rust backend commits the reveal phase.",
     "tieNotice": "Round ended in a tie: nobody is paid (ADR-0023 §9).",
     "winningSide": "Official result: {{side}} · Full reward to every winner",
+    "stageStandby": "Standby · UEE / Vanduul",
+    "stageSpinning": "Voting open",
+    "stageWonUee": "UEE Victory",
+    "stageWonVanduul": "Vanduul Victory",
+    "stageTie": "Tie · No payout",
     "configTitle": "Parameters (preview)",
     "configHint": "No entry fee or pot split: configure the full reward per winner (QC or Tickets) and voting duration.",
     "fields": {
@@ -620,20 +638,15 @@
       "online": "Stream live · Join with !unirse · 3 pilots minimum",
       "offline": "Go live to open the Quiz.",
       "lost": "Engine disconnected. Retrying…",
-      "invalid": "Check the v2 bank (max 4 MiB), timers and descending prizes. A fee in the prize currency must be below the first prize.",
+      "invalid": "Check the v2 bank (max 4 MiB), timers and prize. A QC prize must exceed the entry fee.",
       "occupied": "Another game is active.",
       "paused": "Rewards are paused.",
       "unavailable": "Check the stream and ticket wallet activation.",
       "failed": "Action failed. Check the game state before retrying.",
       "fee": "Entry fee",
-      "podium": "Podium",
       "setup": "Set up Quiz",
       "bank": "Private question bank · JSON v2.0",
-      "feeKind": "Entry currency",
       "prizeKind": "Prize currency",
-      "p1": "First prize",
-      "p2": "Second prize",
-      "p3": "Third prize",
       "lobbySeconds": "Lobby (s)",
       "rounds": "Question limit",
       "questionSeconds": "Answer time (s)",
@@ -643,14 +656,19 @@
       "ack": "I acknowledge that shields give a paid advantage and can increase the chance of winning.",
       "open": "Open lobby",
       "rules": "Followers only. The first A–D answer counts. A miss or no answer costs a shield or eliminates the pilot. If everyone misses, all survive. Play advances automatically after each reveal.",
-      "money": "Entry is charged on joining. Cancellation or a stream drop returns the fee in the same currency. Podium prizes are paid at the end.",
-      "cancel": "All fees will be refunded and no prizes paid. Cancel this Quiz?",
+      "money": "Players pay QC on joining. Set the fee to 0 for free entry. The highest eligible survivor wins by score, response time and join order. If nobody answers correctly or no survivor qualifies, the prize is deferred. Fees are refunded in either case, on cancellation or if the stream drops.",
+      "cancel": "All fees will be refunded and no prize paid. Cancel this Quiz?",
       "end": {
         "tooFew": "Fewer than 3 pilots joined. Fees refunded.",
         "owner": "Quiz cancelled. Fees refunded.",
         "offline": "Stream interrupted or app restarted. Fees refunded.",
-        "paused": "Rewards paused or wallet disabled. Fees refunded."
-      }
+        "paused": "Rewards paused or wallet disabled. Fees refunded.",
+        "noCorrectAnswers": "No correct answers. Fees refunded and prize deferred.",
+        "noEligibleSurvivor": "No eligible survivors. Fees refunded and prize deferred."
+      },
+      "prize": "Full prize",
+      "reusePrize": "Reuse deferred prize · {{amount}}",
+      "winner": "Winner · {{name}} (rank {{rank}}) · {{amount}}"
     },
     "consoleTitle": "SC Quiz! · Trivia & shields console",
     "roundChip": "Question {{round}} / {{total}}",
@@ -733,7 +751,10 @@
       "prizeKind": "Prize type",
       "prizeAmount": "Prize pool",
       "cajaLabel": "La Caja gift",
-      "lobbySeconds": "Entries open for"
+      "lobbySeconds": "Entries open for",
+      "laps": "Laps",
+      "musicTrack": "Music",
+      "group": "Track type"
     },
     "rulesTitle": "Commands and OBS link",
     "liveRulesDesc": "Followers who are not quarantined only. !unirse pays the entry fee once; !turbo gives a 1.5 s boost, up to 3 per race. Exploded ships respawn; nobody is knocked out. The Rust engine decides and pays the podium.",
@@ -759,7 +780,7 @@
     "catalog": {
       "title": "Circuit catalog (50 tracks) & Hyper-Chiptune music",
       "badge": "{{tracks}} tracks · {{anthems}} anthems",
-      "desc": "Browse all 5 closed circuits with customizable laps, all 5 open routes, and audition all 10 local DMCA-free Hyper-Chiptune anthems. Available now in OBS ?demo=1 preview; live Rust race selection arrives in SQP-039.",
+      "desc": "Browse all 5 closed circuits with customizable laps, all 5 open routes, and audition all 10 local DMCA-free Hyper-Chiptune anthems. For a live race, pick the system, laps and music in the form above.",
       "groupLabel": "Circuit type",
       "groupClosed": "5 Closed circuits",
       "groupOpen": "5 Open routes",
@@ -775,7 +796,14 @@
       "musicIdle": "Click any anthem to audition",
       "nowPlaying": "Playing: {{title}}",
       "musicVolume": "Music audition volume"
-    }
+    },
+    "music": {
+      "auto": "Automatic (system theme)",
+      "off": "No music"
+    },
+    "lapsDuration": "{{laps}} laps · ~{{seconds}} s",
+    "openDuration": "Open route · ~{{seconds}} s",
+    "statusLaps": "{{laps}} laps"
   },
   "giveaway": {
     "status": {

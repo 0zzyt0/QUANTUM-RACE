@@ -589,6 +589,8 @@ async fn open_race(e: &Env, fee: i64) -> String {
         caja_label: None,
         entry_fee_qc: fee,
         lobby_seconds: 60,
+        laps: 1,
+        music_track: "auto".into(),
     };
     suit_games::race::round::open_race(&mut c, cfg, T0)
         .await
@@ -722,7 +724,7 @@ async fn open_quiz(e: &Env) -> String {
     let cfg = Config {
         fee: 10,
         fee_kind: RewardKind::Qc,
-        prizes: [50, 30, 10],
+        prizes: [50, 0, 0],
         prize_kind: RewardKind::Qc,
         lobby_seconds: 15,
         question_seconds: 20,
@@ -760,15 +762,18 @@ async fn quiz_receipts_deduplicate_fees_and_answers_across_questions() {
     quiz::step(&mut c, Some(&id), T0 + 15000).await.unwrap();
     let mut m = e.msg("101", "!b", T0 + 15100);
     e.router.handle(&e.pool, &m).await.unwrap();
-    e.say("101", "D", T0 + 15200).await;
-    e.say("102", "b", T0 + 15200).await;
-    e.say("103", "B", T0 + 15300).await;
+    e.say("101", "!D", T0 + 15200).await;
+    e.say("102", "!b", T0 + 15200).await;
+    e.say("103", "!B", T0 + 15300).await;
+    // Without `!` a letter is plain chat: no receipt, no answer.
+    assert!(e.say("103", "C", T0 + 15350).await.is_none());
+    assert!(e.say("102", " a ", T0 + 15360).await.is_none());
     quiz::step(&mut c, Some(&id), T0 + 35000).await.unwrap();
     quiz::step(&mut c, Some(&id), T0 + 40000).await.unwrap();
     m.sent_at = T0 + 41000;
     m.received_at = m.sent_at + 10;
     e.router.handle(&e.pool, &m).await.unwrap();
-    e.say("101", "A", T0 + 42000).await;
+    e.say("101", "!A", T0 + 42000).await;
     let types: Vec<String> =
         sqlx::query_scalar("SELECT event_type FROM twitch_event_receipts ORDER BY rowid")
             .fetch_all(&mut *c)
@@ -814,7 +819,7 @@ async fn quiz_ignores_replayed_answer_after_quarantine_is_lifted() {
     )
     .await
     .unwrap();
-    let mut m = e.msg("201", "A", T0 + 15200);
+    let mut m = e.msg("201", "!A", T0 + 15200);
     let response = e.router.handle(&e.pool, &m).await.unwrap().unwrap();
     assert!(matches!(response.delivery, Delivery::Whisper { .. }));
     set_quarantine(
@@ -830,8 +835,8 @@ async fn quiz_ignores_replayed_answer_after_quarantine_is_lifted() {
     .unwrap();
     m.received_at = T0 + 16100;
     assert!(e.router.handle(&e.pool, &m).await.unwrap().is_none());
-    e.say("201", "B", T0 + 16300).await;
-    e.say("999", "A", T0 + 16400).await;
+    e.say("201", "!B", T0 + 16300).await;
+    e.say("999", "!A", T0 + 16400).await;
     let events = e.receipts().await;
     assert_eq!(events.len(), 5);
     assert_eq!(

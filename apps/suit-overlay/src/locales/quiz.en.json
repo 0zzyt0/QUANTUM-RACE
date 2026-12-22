@@ -1,0 +1,10 @@
+{
+  "entry": "Entry",
+  "prize": "Prize",
+  "winner": "Winner",
+  "deferred": "PRIZE DEFERRED",
+  "cancelled": "CANCELLED · FEES REFUNDED",
+  "noCorrectAnswers": "No correct answers. Fees refunded.",
+  "noEligibleSurvivor": "No eligible survivors. Fees refunded.",
+  "waiting": "Waiting for next Star Citizen question…"
+}

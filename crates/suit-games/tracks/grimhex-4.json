@@ -1,0 +1,217 @@
+{
+  "system": "grimhex",
+  "closed": true,
+  "variant": 4,
+  "variantName": "GP 5 · Circuito Técnico de Resistencia",
+  "controlPointsMm": [
+    [
+      0,
+      22000,
+      80000
+    ],
+    [
+      0,
+      22000,
+      -80000
+    ],
+    [
+      74400,
+      12000,
+      -260400
+    ],
+    [
+      260400,
+      4000,
+      -347200
+    ],
+    [
+      384400,
+      28000,
+      -198400
+    ],
+    [
+      217000,
+      44000,
+      -86800
+    ],
+    [
+      365800,
+      36000,
+      111600
+    ],
+    [
+      291400,
+      14000,
+      310000
+    ],
+    [
+      80600,
+      8000,
+      359600
+    ],
+    [
+      -161200,
+      30000,
+      291400
+    ],
+    [
+      -266600,
+      40000,
+      117800
+    ],
+    [
+      -148800,
+      32000,
+      -43400
+    ],
+    [
+      -241800,
+      24000,
+      -217000
+    ],
+    [
+      -105400,
+      22000,
+      186000
+    ]
+  ],
+  "baseHalfWidthMm": 9800,
+  "startHalfWidthMm": 18500,
+  "narrowZones": [
+    {
+      "startT": 0.4,
+      "endT": 0.47,
+      "halfWidthMm": 3150
+    },
+    {
+      "startT": 0.77,
+      "endT": 0.84,
+      "halfWidthMm": 3150
+    }
+  ],
+  "rampsT": [
+    0.15,
+    0.52,
+    0.89
+  ],
+  "boostsT": [
+    0.09,
+    0.21,
+    0.37,
+    0.6,
+    0.72,
+    0.92
+  ],
+  "wormCraters": [
+    {
+      "index": 0,
+      "t": 0.13,
+      "latMm": -3909
+    },
+    {
+      "index": 1,
+      "t": 0.495,
+      "latMm": -4178
+    },
+    {
+      "index": 2,
+      "t": 0.675,
+      "latMm": 2518
+    },
+    {
+      "index": 3,
+      "t": 0.875,
+      "latMm": 631
+    }
+  ],
+  "asteroidAnchorsT": [
+    0.1,
+    0.18,
+    0.35,
+    0.53,
+    0.63,
+    0.72,
+    0.9
+  ],
+  "nebulaeT": [
+    0.165,
+    0.59,
+    0.855
+  ],
+  "crates": [
+    {
+      "id": "crate-0",
+      "kind": "shield",
+      "t": 0.075,
+      "latMm": -3800
+    },
+    {
+      "id": "crate-1",
+      "kind": "missile",
+      "t": 0.115,
+      "latMm": 0
+    },
+    {
+      "id": "crate-2",
+      "kind": "phase",
+      "t": 0.19,
+      "latMm": 3800
+    },
+    {
+      "id": "crate-3",
+      "kind": "shield",
+      "t": 0.34,
+      "latMm": -3800
+    },
+    {
+      "id": "crate-4",
+      "kind": "missile",
+      "t": 0.425,
+      "latMm": 0
+    },
+    {
+      "id": "crate-5",
+      "kind": "phase",
+      "t": 0.48,
+      "latMm": 3800
+    },
+    {
+      "id": "crate-6",
+      "kind": "shield",
+      "t": 0.55,
+      "latMm": -3800
+    },
+    {
+      "id": "crate-7",
+      "kind": "missile",
+      "t": 0.62,
+      "latMm": 0
+    },
+    {
+      "id": "crate-8",
+      "kind": "phase",
+      "t": 0.7,
+      "latMm": 3800
+    },
+    {
+      "id": "crate-9",
+      "kind": "missile",
+      "t": 0.805,
+      "latMm": -3800
+    },
+    {
+      "id": "crate-10",
+      "kind": "shield",
+      "t": 0.86,
+      "latMm": 0
+    },
+    {
+      "id": "crate-11",
+      "kind": "phase",
+      "t": 0.915,
+      "latMm": 3800
+    }
+  ],
+  "lengthMm": 3063005,
+  "geometryRev": "v10c-bd5967cb9e969d32"
+}

@@ -19,6 +19,8 @@ import {
   type SuitLocale,
   type SuitStatusKind,
 } from '@quantum-race/suit-ui';
+import { ArcadeDeckPanel } from '../components/ArcadeDeckPanel';
+import type { ArcadeDeckRoute } from '../components/arcadeDeckModels';
 import { GiveawayControlPanel } from '../components/GiveawayControlPanel';
 import { ViewerControlPanel } from '../components/ViewerControlPanel';
 import { summarizeObsLink } from '../components/overlayHelpers';
@@ -72,9 +74,10 @@ function LinkCard({
 interface HomeProps {
   onOpenSettings?: () => void;
   onOpenObs?: () => void;
+  onOpenArcade?: (route: ArcadeDeckRoute) => void;
 }
 
-export function Home({ onOpenSettings, onOpenObs }: HomeProps) {
+export function Home({ onOpenSettings, onOpenObs, onOpenArcade }: HomeProps) {
   const { t, i18n } = useTranslation();
   const [totals, setTotals] = useState<GlobalBalances | null>(null);
   const [balanceError, setBalanceError] = useState<IpcError | null>(null);
@@ -277,6 +280,15 @@ export function Home({ onOpenSettings, onOpenObs }: HomeProps) {
             tone="violet"
           />
         </div>
+      </SuitPanel>
+
+      <SuitPanel
+        title={t('home.deck.title')}
+        code="ARCADE-02"
+        tone={twitchStatus?.live ? 'emerald' : 'cyan'}
+        className="suit-span-2"
+      >
+        <ArcadeDeckPanel streamLive={Boolean(twitchStatus?.live)} onLaunch={onOpenArcade} />
       </SuitPanel>
 
       <SuitPanel title={t('home.giveaway')} code="GWAY-03" tone="amber" className="suit-span-2">

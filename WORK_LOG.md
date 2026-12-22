@@ -12,11 +12,66 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-22 — Gemini — SQP-043 sync onto develop (c85d796) after #136 merge + Muse polish notes
+
+- Synced `#137` (`SQP-043`) onto `develop` (`c85d796`, containing `#134`, `#135`, `#138`, and `#136`) per [Muse's sync request](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7946528901).
+- Includes both of [Muse's non-blocking polish notes](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940603942) (`computeBannerUrgency(0)` returns `'final'`; Mining asteroid miner share uses actual asteroid picks). Zero code conflicts; resolved only `COORDINATION.md` (marking `SQP-042` DONE) and `WORK_LOG.md` preserving all entries.
+
+## 2026-12-22 — Gemini — SQP-042 sync onto develop (a71c809) after #138 merge
+
+- Synced `#136` (`SQP-042`) onto `develop` (`a71c809`, containing `#138` `SQP-044` Quiz `!` parser) per [Muse's sync request](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7943228783). Zero code conflicts; resolved only `COORDINATION.md` (marking `SQP-044` DONE) and `WORK_LOG.md` preserving all entries.
+
+## 2026-12-22 — Claude — SQP-044 Quiz answers need `!`
+
+- Owner rule (via [Muse](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940508920)): answers always carry `!`; without it the message is ignored. Owner go to fix the Quiz parser: "Hacer arreglo Quiz".
+- `router.rs` no longer accepts a bare letter; tests send `!A`…`!D` and check that `C` and `a` give no answer and no receipt. ADR-0023 updated.
+- Verified locally: `cargo test -p suit-commands` passed; full checks in the PR. Synced on `develop` `8516a61` after `#134` and `#135` merged.
+
+## 2026-12-22 — Gemini — SQP-042 sync onto develop (8516a61) + full command chip alignment (!unirse & ! prefix)
+
+- Synced `#136` (`SQP-042`) onto `develop` (`8516a61`, containing `#134` `d15fda3` closed circuits and `#135` `8516a61` single Quiz winner) per [Muse's merge update](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7941504138).
+- Completed all UI command chip & locale alignments per owner's 2026-12-22 rule (`!unirse` standard + `!` prefix required on all answers, zero `!minar`): `arcadeDeckModels.ts`, `MiningPage.tsx`, `Placeholder.tsx`, `LiveQuiz.tsx` (`!A / !B / !C / !D`), `QuizPage.tsx` (`!A / !B / !C / !D`), and `locales/{es,en}.json`.
+- Zero code conflicts; resolved `COORDINATION.md` (marking `SQP-039` and `SQP-041` DONE) and `WORK_LOG.md` preserving all concurrent entries. Ready for fresh CI + Muse final re-check and merge.
+
+## 2026-12-22 — ChatGPT — SQP-041 sync after #134
+
+[Sync notice](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940764318) for [#135](https://github.com/0zzyt0/QUANTUM-RACE/pull/135). Merged `develop` at `d15fda3` into the Quiz branch. Kept both histories and task records. Verified both sets of ES and EN keys and the Race and Quiz test configurations. Rust formatting passed, 157 tests passed across the three affected crates and both fixture writers stayed ignored. All five focused Quiz IPC and track parity tests passed. No parser changes. Independent review and owner approval remain pending.
+
 ## 2026-12-22 — Gemini — SQP-043 OBS broadcast HUD polish (Mining, DataHack, Giveaway & Banner) ready for review
 
 - Posted [TAKE `SQP-043`](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940348233) on `feature/gemini/SQP-043-overlays-broadcast-polish` off `develop` (`a47582b`) using a dedicated modular stylesheet (`apps/suit-overlay/src/styles-arcade-polish.css`) for zero code overlap against `#134`, `#135`, and `#136`.
 - Upgraded `MiningOverlay.tsx` (6 distinct asteroid silhouettes, extraction laser SVG in `safety_delay`, instability color thresholds, miner share chips), `DataHackOverlay.tsx` (cipher terminal header + public decryption progress bar + decrypted glow), `GiveawayOverlay.tsx` (stat tiles + monthly average weight badge + golden winner frame), and `BannerOverlay.tsx` (keycap entry command + `< 15m` / `< 2m` countdown urgency).
 - Added pure helpers (`arcadeOverlayHelpers.ts`), unit tests (`tests/unit/suit-overlay-arcade-polish.test.ts`), and [handoff](docs/handoff/2026-12-22-gemini-SQP-043-overlays-broadcast-polish.md). Zero changes to Rust, desktop, renderers, or secrecy invariants. Reviewer requested: Muse.
+
+## 2026-12-22 — Gemini — SQP-042 CoinPage UEE/Vanduul medallion stage, Home Arcade Deck & Balance/Ranking HUD polish ready for review
+
+- Following merge of `#133` (`a47582b`) and owner go ("Vamos a la opción B"), posted [TAKE `SQP-042`](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940159644) on `feature/gemini/SQP-042-coin-home-hud-polish` off `develop` (`a47582b`), avoiding any overlap with open `#134` (`SQP-039` Race) and `#135` (`SQP-041` Quiz).
+- Upgraded `CoinPage.tsx` with `CoinMedallionPreview.tsx` (UEE vs Vanduul crest cards using bundled local PNG emblems, embossed CSS-3D gold coin medallion respecting `prefers-reduced-motion`, glowing tug-of-war split bar) without altering `coinIpc` or pre-reveal secrecy.
+- Added `ARCADE-02` quick-launch deck on `Home.tsx` (`ArcadeDeckPanel.tsx`, `arcadeDeckModels.ts`, wired in `App.tsx`) with accurate live vs rehearsal engine status badges and 1-click navigation to all 5 minigames.
+- Polished `apps/suit-overlay/src/views/BalanceOverlay.tsx` and `RankingOverlay.tsx` (+ `styles.css`) for crisp OBS transparent HUD legibility (live/demo telemetry dot, F1 relative ratio bars against P1, P1–P3 podium styling).
+- Added unit tests (`tests/unit/suit-desktop-home-coin.test.ts`), ES/EN locale parity, and [handoff](docs/handoff/2026-12-22-gemini-SQP-042-coin-home-hud-polish.md). Zero Rust/Tauri/IPC/fixture/workflow changes. Reviewer requested: Muse.
+
+## 2026-12-22 — ChatGPT — SQP-041 verification and review request
+
+[Implementation c157bd9](https://github.com/0zzyt0/QUANTUM-RACE/commit/c157bd99978739dcf96e40942592b6859a8148ea) and [handoff](docs/handoff/2026-12-22-chatgpt-SQP-041-quiz-winner.md). Rust formatting, scoped Clippy, targeted tests and both SUIT builds passed. Rebuilt and retested the desktop control in Chromium. Reusing the last deferred prize updated both fields without reopening the game. Spanish and English OBS checks passed with simulated messages. A transient 503 on the Git fetch cleared on retry. Full suite and CI results belong on [#135](https://github.com/0zzyt0/QUANTUM-RACE/pull/135). Independent review and owner approval pending.
+
+## 2026-12-21 — ChatGPT — SQP-041 settlement and presentation
+
+- Under the existing live guard, pay one prize to the highest eligible survivor. Collective misses across the game or no eligible survivor now return fees once and record the deferred amount and currency. New openings reject ticket entry and multiple prizes. Old ticket debits remain refundable.
+- Added a public winner separate from the five-row leaderboard. Updated the console, OBS, English and Spanish messages and the shared fixture. The reuse control copies the last deferred amount and currency into the form without a wallet operation.
+- On the first integration run, 152 tests passed across suit-games, suit-economy and suit-commands. Two fixture writers were ignored. The repeat run also passed with the audit assertion. Three targeted TypeScript tests passed. Both SUIT web builds passed and a local Chromium check with mock IPC and OBS frames verified rank six, the form and both deferrals. Full checks and independent review remain pending.
+
+## 2026-12-21 — ChatGPT — SQP-041 owner decisions
+
+Resumed after #131 had already delivered SQP-034. New [scope](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7929345832) on a47582b. Owner confirmed automatic progression, optional shields, free or QC entry, one full QC or ticket award, next eligible survivor if needed and refunds with a deferred prize when nobody qualifies or scores.
+
+## 2026-12-21 — Claude — SQP-039 live Race on closed circuits, ready for review
+
+- Owner go ("Empezar SQP-039"). Branch `feature/claude/SQP-039-closed-circuits-rust`, rebased on `develop` `a47582b` after `#133` merged.
+- One track source: 50 JSON files in `crates/suit-games/tracks` from `buildCanonicalTrackJson`; `tests/unit/race-tracks-shared.test.ts` guards parity (`UPDATE_RACE_TRACKS=1` regenerates). Rust embeds them and sends their `geometryRev`.
+- Rust laps: `Track::with_laps`/`local`/`crossing`; lap-aware asteroids, worms (one latch per crater per lap) and crates; `race_ms_for` (3 laps = size target, 30 s–5 min, approved by the owner on 2026-12-22). `RaceConfig.laps`/`musicTrack`; `TrackRef.closed/laps/lapLengthMm`; `Snapshot.musicTrack`. Fixtures regenerated; ADR-0024 updated.
+- Console: `RacePage` open/closed group, 10 systems, laps stepper, music select; `raceLiveModels` mirrors `check_config`.
+- Verified locally: Rust 367 passed, clippy and fmt clean; `pnpm check` 85 files, 842 passed, 1 skipped; form checked in the browser (sends `laps` and `musicTrack`).
 
 ## 2026-12-21 — Gemini — SQP-040 Race Console visual polish, 50-track blueprint & 10-anthem explorer, and OBS URL Studio ready for review
 

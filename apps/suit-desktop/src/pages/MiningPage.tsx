@@ -274,7 +274,7 @@ export function MiningPage({ onOpenObs }: MiningPageProps) {
                   <div key={ast.slot} className={`suit-asteroid-card ${cardClass}`}>
                     <div className="suit-asteroid-head">
                       <span className="suit-title suit-num">{ast.label ?? `AST-0${ast.slot}`}</span>
-                      <span className="suit-cmd-chip suit-num">!minar {ast.slot}</span>
+                      <span className="suit-cmd-chip suit-num">!{ast.slot}</span>
                     </div>
 
                     <div className="suit-asteroid-outcome">
@@ -504,7 +504,8 @@ export function MiningPage({ onOpenObs }: MiningPageProps) {
             <li>{t('mining.rules.secrecy')}</li>
           </ul>
           <div className="suit-placeholder-cmds">
-            <span className="suit-cmd-chip suit-num">!minar 1..6</span>
+            <span className="suit-cmd-chip suit-num">!unirse</span>
+            <span className="suit-cmd-chip suit-num">!1…!6</span>
             <span className="suit-cmd-chip suit-num">/overlay/mining</span>
             {onOpenObs && (
               <SuitButton onClick={onOpenObs}>

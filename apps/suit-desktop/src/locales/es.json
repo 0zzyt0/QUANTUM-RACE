@@ -50,7 +50,20 @@
     "giveawayStandby": "Cuando abras un sorteo mensual o público aparecerán aquí el premio, el estado y las participaciones.",
     "viewers": "Control de espectadores y cuarentena",
     "viewersTitle": "Módulo de flota y economía",
-    "viewersPending": "Consulta carteras reales y gestiona la cuarentena auditada por login de Twitch."
+    "viewersPending": "Consulta carteras reales y gestiona la cuarentena auditada por login de Twitch.",
+    "deck": {
+      "title": "Centro de minijuegos · Lanzador rápido",
+      "hintOnline": "Directo activo: los minijuegos en vivo (Quantum Race, Cara o Cruz y SC Quiz!) están listos para abrir ronda.",
+      "hintOffline": "Emisión offline: puedes preparar configuraciones y ensayos; las rondas en vivo se desbloquean al detectar el directo.",
+      "modeLiveReady": "LISTO",
+      "modeLiveWait": "MOTOR VIVO",
+      "modeRehearsal": "ENSAYO",
+      "raceDesc": "Carreras 3D PBR en 50 circuitos con turbos, trampas y banda sonora Chiptune.",
+      "coinDesc": "Moneda 3D UEE vs Vanduul por mayoría de chat sin coste de entrada.",
+      "quizDesc": "Preguntas de Star Citizen con rondas automáticas y premios configurables.",
+      "miningDesc": "6 asteroides en 3 rondas con oro y Quantanium inestable (consola de ensayo).",
+      "datahackDesc": "Palabra oculta colaborativa con 3 comodines !letra (consola de ensayo)."
+    }
   },
   "viewers": {
     "searchLabel": "Buscar piloto por login de Twitch",
@@ -157,7 +170,7 @@
     "consoleTitle": "Minería Loca · Consola táctica de escaneo",
     "roundChip": "Ronda {{round}} / {{total}}",
     "emptyTitle": "Sin expedición minera activa",
-    "emptyDesc": "Selecciona un escenario de ensayo arriba para revisar lobby, elecciones !minar, bloqueo de seguridad, revelación de asteroides y cierre de ronda.",
+    "emptyDesc": "Selecciona un escenario de ensayo arriba para revisar lobby, elecciones !unirse / !1…!6, bloqueo de seguridad, revelación de asteroides y cierre de ronda.",
     "stats": {
       "prize": "Premio pepita",
       "consolation": "Consolación (3 rondas)",
@@ -593,6 +606,11 @@
     "hiddenSideNotice": "Cara ganadora oculta en escritorio y OBS hasta que el backend Rust confirme la fase de revelación.",
     "tieNotice": "Empate en la ronda: nadie recibe premio (ADR-0023 §9).",
     "winningSide": "Resultado oficial: {{side}} · Premio íntegro a cada ganador",
+    "stageStandby": "Listo · UEE / Vanduul",
+    "stageSpinning": "Votación abierta",
+    "stageWonUee": "Victoria UEE",
+    "stageWonVanduul": "Victoria Vanduul",
+    "stageTie": "Empate · Sin pago",
     "configTitle": "Parámetros (ensayo)",
     "configHint": "Sin cuota de entrada ni bote: elige el premio íntegro por ganador (QC o Tickets) y la duración de votación.",
     "fields": {
@@ -620,20 +638,15 @@
       "online": "Directo activo · Inscripción con !unirse · Mínimo 3 pilotos",
       "offline": "Se necesita un directo activo para abrir el Quiz.",
       "lost": "Sin conexión con el motor. Reintentando…",
-      "invalid": "Revisa el banco v2 (máx. 4 MiB), los tiempos y el podio en orden descendente. Si usas la misma moneda, la entrada debe ser inferior al primer premio.",
+      "invalid": "Revisa el banco v2 (máx. 4 MiB), los tiempos y el premio. Si el premio es en QC, debe superar la entrada.",
       "occupied": "Ya hay un juego activo.",
       "paused": "La entrega de premios está pausada.",
       "unavailable": "Comprueba el directo y la activación de la cartera de tickets.",
       "failed": "No se pudo completar la operación. Comprueba el estado antes de reintentar.",
       "fee": "Entrada",
-      "podium": "Podio",
       "setup": "Configurar partida",
       "bank": "Banco privado · JSON v2.0",
-      "feeKind": "Moneda de entrada",
-      "prizeKind": "Moneda de premios",
-      "p1": "Primer premio",
-      "p2": "Segundo premio",
-      "p3": "Tercer premio",
+      "prizeKind": "Moneda del premio",
       "lobbySeconds": "Inscripción (s)",
       "rounds": "Máximo de preguntas",
       "questionSeconds": "Respuesta (s)",
@@ -643,14 +656,19 @@
       "ack": "Acepto que los escudos dan ventaja de pago y pueden aumentar las probabilidades de premio.",
       "open": "Abrir inscripción",
       "rules": "Solo seguidores. Cuenta la primera respuesta A–D. Un fallo o silencio elimina al piloto o consume un escudo. Si nadie acierta, todos siguen. Tras mostrar la solución, el Quiz avanza automáticamente.",
-      "money": "La entrada se cobra al unirse. Si se cancela la partida o cae el directo, se devuelve en la misma moneda. El podio se paga al finalizar.",
-      "cancel": "Se devolverán todas las entradas y nadie recibirá premios. ¿Cancelar esta partida?",
+      "money": "La entrada se cobra en QC al unirse. Con 0 QC es gratis. Gana el primer superviviente elegible por puntos, tiempo y orden de entrada. Si nadie acierta o no quedan supervivientes elegibles, se aplaza el premio. Se devuelven las entradas en esos casos, al cancelar y si cae el directo.",
+      "cancel": "Se devolverán las entradas y nadie cobrará el premio. ¿Cancelar el Quiz?",
       "end": {
         "tooFew": "No se alcanzó el mínimo de 3 pilotos. Entradas devueltas.",
         "owner": "Partida cancelada. Entradas devueltas.",
         "offline": "Directo interrumpido o aplicación reiniciada. Entradas devueltas.",
-        "paused": "Premios pausados o cartera desactivada. Entradas devueltas."
-      }
+        "paused": "Premios pausados o cartera desactivada. Entradas devueltas.",
+        "noCorrectAnswers": "Nadie acertó. Entradas devueltas y premio aplazado.",
+        "noEligibleSurvivor": "No quedan supervivientes elegibles. Entradas devueltas y premio aplazado."
+      },
+      "prize": "Premio íntegro",
+      "reusePrize": "Reutilizar premio aplazado · {{amount}}",
+      "winner": "Ganador · {{name}} (puesto {{rank}}) · {{amount}}"
     },
     "consoleTitle": "SC Quiz! · Consola de trivia y escudos",
     "roundChip": "Pregunta {{round}} / {{total}}",
@@ -733,7 +751,10 @@
       "prizeKind": "Tipo de premio",
       "prizeAmount": "Premio total",
       "cajaLabel": "Regalo de La Caja",
-      "lobbySeconds": "Inscripción abierta"
+      "lobbySeconds": "Inscripción abierta",
+      "laps": "Vueltas",
+      "musicTrack": "Música",
+      "group": "Tipo de trazado"
     },
     "rulesTitle": "Comandos y enlace OBS",
     "liveRulesDesc": "Solo seguidores fuera de cuarentena. !unirse paga la inscripción una vez; !turbo da 1,5 s de impulso, hasta 3 por carrera. Las naves que explotan reaparecen, nadie queda fuera. El podio lo decide y lo paga el motor Rust.",
@@ -759,7 +780,7 @@
     "catalog": {
       "title": "Catálogo de circuitos (50 trazados) y música Hyper-Chiptune",
       "badge": "{{tracks}} trazados · {{anthems}} temas",
-      "desc": "Explora los 5 circuitos cerrados con vueltas configurables, las 5 rutas abiertas y prueba los 10 temas Hyper-Chiptune locales sin copyright. Disponibles ya en OBS con ?demo=1; la selección en carreras en directo llegará con SQP-039 en Rust.",
+      "desc": "Explora los 5 circuitos cerrados con vueltas configurables, las 5 rutas abiertas y prueba los 10 temas Hyper-Chiptune locales sin copyright. Para una carrera en directo, elige sistema, vueltas y música en el formulario de arriba.",
       "groupLabel": "Tipo de trazado",
       "groupClosed": "5 Circuitos cerrados",
       "groupOpen": "5 Rutas abiertas",
@@ -775,7 +796,14 @@
       "musicIdle": "Pulsa un tema para escucharlo",
       "nowPlaying": "Sonando: {{title}}",
       "musicVolume": "Volumen de prueba musical"
-    }
+    },
+    "music": {
+      "auto": "Automática (tema del sistema)",
+      "off": "Sin música"
+    },
+    "lapsDuration": "{{laps}} vueltas · ~{{seconds}} s",
+    "openDuration": "Ruta abierta · ~{{seconds}} s",
+    "statusLaps": "{{laps}} vueltas"
   },
   "giveaway": {
     "status": {

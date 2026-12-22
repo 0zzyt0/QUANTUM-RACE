@@ -112,10 +112,11 @@
     ],
     "lastFrame": {
       "blackHoleSMm": 900000,
-      "p": [[0, 2200000, -1500, 0, 32]],
+      "p": [[0, 6600000, -1500, 0, 32]],
       "simMs": 120000,
       "tick": 1200
     },
+    "musicTrack": "auto",
     "phase": "finished",
     "podium": [
       {
@@ -135,10 +136,13 @@
     "simMs": 120000,
     "tick": 1200,
     "track": {
-      "geometryRev": "0000000000000000000000000000000000000000000000000000000000000000",
-      "lengthMm": 2200000,
+      "closed": true,
+      "geometryRev": "v10c-0123456789abcdef",
+      "lapLengthMm": 2200000,
+      "laps": 3,
+      "lengthMm": 6600000,
       "size": "medium",
-      "system": "stanton",
+      "system": "arccorp",
       "variant": 0
     }
   },
@@ -176,6 +180,7 @@
         }
       ],
       "lastFrame": null,
+      "musicTrack": "off",
       "phase": "countdown",
       "podium": [],
       "prizeKind": "qc",
@@ -184,11 +189,14 @@
       "simMs": 0,
       "tick": 0,
       "track": {
-        "geometryRev": "0000000000000000000000000000000000000000000000000000000000000000",
+        "closed": false,
+        "geometryRev": "v9-0123456789abcdef",
+        "lapLengthMm": 2200000,
+        "laps": 1,
         "lengthMm": 2200000,
-        "size": "medium",
+        "size": "small",
         "system": "stanton",
-        "variant": 0
+        "variant": 2
       }
     },
     {
@@ -224,6 +232,7 @@
         }
       ],
       "lastFrame": null,
+      "musicTrack": "off",
       "phase": "cancelled",
       "podium": [],
       "prizeKind": "qc",
@@ -232,11 +241,14 @@
       "simMs": 0,
       "tick": 0,
       "track": {
-        "geometryRev": "0000000000000000000000000000000000000000000000000000000000000000",
+        "closed": false,
+        "geometryRev": "v9-0123456789abcdef",
+        "lapLengthMm": 2200000,
+        "laps": 1,
         "lengthMm": 2200000,
-        "size": "medium",
+        "size": "small",
         "system": "stanton",
-        "variant": 0
+        "variant": 2
       }
     },
     {
@@ -273,10 +285,11 @@
       ],
       "lastFrame": {
         "blackHoleSMm": 900000,
-        "p": [[0, 2200000, -1500, 0, 32]],
+        "p": [[0, 6600000, -1500, 0, 32]],
         "simMs": 120000,
         "tick": 1200
       },
+      "musicTrack": "auto",
       "phase": "finished",
       "podium": [
         {
@@ -316,10 +329,13 @@
       "simMs": 120000,
       "tick": 1200,
       "track": {
-        "geometryRev": "0000000000000000000000000000000000000000000000000000000000000000",
-        "lengthMm": 2200000,
+        "closed": true,
+        "geometryRev": "v10c-0123456789abcdef",
+        "lapLengthMm": 2200000,
+        "laps": 3,
+        "lengthMm": 6600000,
         "size": "medium",
-        "system": "stanton",
+        "system": "arccorp",
         "variant": 0
       }
     }

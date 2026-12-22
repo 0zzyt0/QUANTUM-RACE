@@ -119,6 +119,20 @@ pub fn target_race_ms(size: TrackSize) -> i64 {
     }
 }
 
+/// Shortest and longest race on a closed circuit.
+pub const LAP_RACE_MS: (i64, i64) = (30_000, 300_000);
+
+/// The target duration of a race on `track`. Open routes use the size's
+/// target; on a closed circuit three laps take that long, so each lap is
+/// a third of it, between 30 s and 5 min (owner-approved 2026-12-22).
+pub fn race_ms_for(size: TrackSize, track: &Track) -> i64 {
+    let target = target_race_ms(size);
+    if !track.closed {
+        return target;
+    }
+    (target * i64::from(track.laps) / 3).clamp(LAP_RACE_MS.0, LAP_RACE_MS.1)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RngError;
 
@@ -696,8 +710,7 @@ impl Race {
             let (from, to) = (prev[i], self.ships[i].s);
             for k in 0..self.track.asteroids_mm.len() {
                 let a = self.track.asteroids_mm[k];
-                if from < a
-                    && a <= to
+                if self.track.crossing(from, to, a).is_some()
                     && (self.ships[i].lat - self.asteroid_lat(k)).abs() <= ASTEROID_HIT_MM
                     && !self.absorb(i, Hazard::Asteroid, out)
                 {
@@ -711,15 +724,20 @@ impl Race {
             for k in 0..self.track.craters.len() {
                 let c = &self.track.craters[k];
                 let (cs, clat, cidx) = (c.s_mm, c.lat_mm, c.index);
-                if !(from < cs && cs <= to)
-                    || (self.ships[i].lat - clat).abs() > CRATER_RADIUS_MM
+                // A ship latches once per crater per lap: one bit for each
+                // (crater, lap) pair (`Track::with_laps` keeps them ≤ 64).
+                let Some((lap, _)) = self.track.crossing(from, to, cs) else {
+                    continue;
+                };
+                let bit = 1u64 << (k + usize::from(lap) * self.track.craters.len());
+                if (self.ships[i].lat - clat).abs() > CRATER_RADIUS_MM
                     || self.crater_armed_at[k] > t
-                    || self.ships[i].latched_craters & (1 << k) != 0
+                    || self.ships[i].latched_craters & bit != 0
                 {
                     continue;
                 }
                 self.crater_armed_at[k] = t + CRATER_REARM_TICKS;
-                self.ships[i].latched_craters |= 1 << k;
+                self.ships[i].latched_craters |= bit;
                 if self.absorb(i, Hazard::Worm, out) {
                     continue;
                 }
@@ -731,13 +749,13 @@ impl Race {
                     .filter(|&j| {
                         j != i
                             && self.racing(j)
-                            && self.ships[j].latched_craters & (1 << k) == 0
+                            && self.ships[j].latched_craters & bit == 0
                             && (self.ships[j].s - self.ships[i].s).abs() <= WORM_B_DS_MM
                             && (self.ships[j].lat - self.ships[i].lat).abs() <= WORM_B_DLAT_MM
                     })
                     .min_by_key(|&j| ((self.ships[j].s - self.ships[i].s).abs(), j));
                 if let Some(j) = b {
-                    self.ships[j].latched_craters |= 1 << k;
+                    self.ships[j].latched_craters |= bit;
                     if !self.absorb(j, Hazard::Worm, out) {
                         self.ships[j].latched_until = until;
                         slots.push(slot(j));
@@ -775,15 +793,18 @@ impl Race {
                 continue;
             }
             let spot = self.track.crates[k].clone();
+            // The same crate sits on every lap: the first ship to reach it
+            // (on any lap) takes it.
             let picker = (0..self.ships.len())
                 .filter(|&i| {
-                    self.racing(i)
-                        && prev[i] < spot.s_mm
-                        && spot.s_mm <= self.ships[i].s
-                        && (self.ships[i].lat - spot.lat_mm).abs() <= CRATE_PICK_MM
+                    self.racing(i) && (self.ships[i].lat - spot.lat_mm).abs() <= CRATE_PICK_MM
                 })
-                .min_by_key(|&i| (prev[i] - spot.s_mm, i));
-            let Some(i) = picker else { continue };
+                .filter_map(|i| {
+                    let (_, at) = self.track.crossing(prev[i], self.ships[i].s, spot.s_mm)?;
+                    Some((prev[i] - at, i))
+                })
+                .min();
+            let Some((_, i)) = picker else { continue };
             self.crates[k] = CrateSlot {
                 active: false,
                 back_at: t + CRATE_RESPAWN_TICKS,
@@ -1417,6 +1438,87 @@ mod tests {
         }
         assert!(r.ships[1].s > cs, "ship 1 crossed after the rearm");
         assert!(ship2_latched);
+    }
+
+    /// A real closed circuit (ArcCorp GP 1) over three laps.
+    fn lap_race(n: usize, seed: u64) -> (Race, TestRng) {
+        let mut rng = TestRng(seed);
+        let track = super::super::track::load("arccorp", 0, 3).unwrap();
+        let r = Race::new(track, entrants(n), &["cometa", "nova"], 90_000, &mut rng).unwrap();
+        (r, rng)
+    }
+
+    #[test]
+    fn a_lap_race_places_everyone_after_all_laps() {
+        for seed in 1..=8 {
+            let (mut r, mut rng) = lap_race(10, seed);
+            let len = r.track().length_mm;
+            assert_eq!(len, r.track().lap_mm * 3);
+            let events = run(&mut r, &mut rng);
+            let finishes = events
+                .iter()
+                .filter(|e| matches!(e.kind, EventKind::Finish { .. }))
+                .count();
+            assert_eq!(finishes, 10, "seed {seed}");
+            // The winner really covered all three laps.
+            let winner = r.results()[0].1;
+            assert_eq!(r.frame().p[usize::from(winner)][1], len);
+            // Features repeat: crates are picked on more than one lap.
+            let picks = events
+                .iter()
+                .filter(|e| {
+                    matches!(
+                        e.kind,
+                        EventKind::Crate {
+                            by_slot: Some(_),
+                            ..
+                        }
+                    )
+                })
+                .count();
+            assert!(picks > r.track().crates.len(), "seed {seed}: {picks} picks");
+        }
+    }
+
+    #[test]
+    fn a_worm_latches_once_per_crater_on_each_lap() {
+        let (mut r, mut rng) = lap_race(1, 3);
+        r.track.asteroids_mm.clear();
+        r.track.crates.clear();
+        r.crates.clear();
+        r.go(&mut rng).unwrap();
+        r.hole = None;
+        r.ships[0].shield = false;
+        let (cs, clat) = crater(&r, 0);
+        let lap = r.track.lap_mm;
+        let mut worms = 0;
+        r.tick = 5;
+        for l in 0..3 {
+            for again in [false, true] {
+                // Crossing the same crater twice on one lap latches once.
+                place_at(&mut r, 0, cs + lap * l, clat);
+                r.ships[0].latched_until = 0;
+                r.crater_armed_at[0] = 0;
+                if again {
+                    r.ships[0].s -= 20_000;
+                    while r.ships[0].s <= cs + lap * l + 1_000 {
+                        r.ships[0].lat = clat;
+                        r.ships[0].target_lat = clat;
+                        r.crater_armed_at[0] = 0;
+                        worms += count_worms(&r.step(&mut rng).unwrap());
+                    }
+                } else {
+                    worms += count_worms(&r.step(&mut rng).unwrap());
+                }
+            }
+            assert_eq!(worms, l + 1, "lap {l}");
+        }
+    }
+
+    fn count_worms(ev: &Events) -> i64 {
+        ev.iter()
+            .filter(|e| matches!(e.kind, EventKind::Worm { .. }))
+            .count() as i64
     }
 
     #[test]
