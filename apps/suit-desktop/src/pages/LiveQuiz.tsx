@@ -312,7 +312,7 @@ export function LiveQuiz({ onDemo, onOpenObs, stage }: Props) {
           <p className="suit-panel-desc">{t('quiz.live.rules')}</p>
           <p className="suit-panel-desc">{t('quiz.live.money')}</p>
           <div className="suit-placeholder-cmds">
-            {['!unirse', 'A / B / C / D', '/overlay/quiz'].map((cmd) => (
+            {['!unirse', '!A / !B / !C / !D', '/overlay/quiz'].map((cmd) => (
               <span key={cmd} className="suit-cmd-chip suit-num">
                 {cmd}
               </span>

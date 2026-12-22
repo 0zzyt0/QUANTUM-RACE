@@ -154,7 +154,11 @@ export function App() {
             }
           >
             {route === 'home' ? (
-              <Home onOpenSettings={() => setRoute('settings')} onOpenObs={() => setRoute('obs')} />
+              <Home
+                onOpenSettings={() => setRoute('settings')}
+                onOpenObs={() => setRoute('obs')}
+                onOpenArcade={(nextRoute) => setRoute(nextRoute)}
+              />
             ) : route === 'coin' ? (
               <CoinPage onOpenObs={() => setRoute('obs')} />
             ) : route === 'quiz' ? (

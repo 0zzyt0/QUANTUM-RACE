@@ -378,7 +378,7 @@ function Preview({ onOpenObs }: QuizPageProps) {
           <p className="suit-panel-desc">{t('quiz.rulesDesc')}</p>
           <div className="suit-placeholder-cmds">
             <span className="suit-cmd-chip suit-num">!unirse</span>
-            <span className="suit-cmd-chip suit-num">A / B / C / D</span>
+            <span className="suit-cmd-chip suit-num">!A / !B / !C / !D</span>
             <span className="suit-cmd-chip suit-num">/overlay/quiz</span>
             {onOpenObs && (
               <SuitButton onClick={onOpenObs}>

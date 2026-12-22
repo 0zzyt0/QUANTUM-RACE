@@ -5,19 +5,31 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by claude (SQP-044 Quiz answers need `!`; SQP-041 merged in #135 8516a61)_
+_Last updated: 2026-12-22 by gemini (SQP-044 merged in #138 a71c809; SQP-042 synced onto develop a71c809)_
+
+## SQP-042 — CoinPage UEE vs Vanduul medallion stage, Home Arcade Mission Deck & Balance/Ranking HUD polish
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940159644) · [handoff](docs/handoff/2026-12-22-gemini-SQP-042-coin-home-hud-polish.md)
+
+Branch `feature/gemini/SQP-042-coin-home-hud-polish` synced onto `develop` (`a71c809`, after `#134`, `#135`, and `#138` merged). Pure frontend/visual/presentation upgrade (zero edits to `crates/*`, `apps/suit-desktop/src-tauri/*`, `apps/suit-desktop/src/ipc/*`, `tests/fixtures/*`, or `.github/workflows/*`):
+
+- **`apps/suit-desktop` (`CoinPage.tsx`, `CoinMedallionPreview.tsx`):** replaces the plain text split card in `COIN-01` with a tactical UEE vs Vanduul Clash Stage featuring the local emblem artwork (`uee-emblem.png`, `vanduul-emblem.png`), an embossed CSS-3D gold coin medallion (spins while open, locks onto the winning face once settled, respects `prefers-reduced-motion`), and a glowing tug-of-war vote bar with a 50 % equilibrium notch. Strictly preserves Rust `coinIpc` authority and hidden outcome before settlement.
+- **`apps/suit-desktop` (`Home.tsx`, `App.tsx`, `ArcadeDeckPanel.tsx`, `arcadeDeckModels.ts`):** adds `ARCADE-02` Quick-Launch Minigame Deck on `Home` with 1-click navigation to all 5 minigames, accurate live-engine (`race`, `coin`, `quiz`) vs rehearsal (`mining`, `datahack`) badges, and chat command chips aligned to owner's 2026-12-22 rule (`!unirse` standard + `!` prefix required on all answers, zero `!minar`).
+- **Command UI alignment (`MiningPage.tsx`, `Placeholder.tsx`, `LiveQuiz.tsx`, `QuizPage.tsx`, `locales/{es,en}.json`):** updates all remaining legacy `!minar` and bare `A / B / C / D` UI chips/copy to `!unirse`, `!1…!6`, and `!A / !B / !C / !D` per Muse's `#136` review note.
+- **`apps/suit-overlay` (`BalanceOverlay.tsx`, `RankingOverlay.tsx`, `styles.css`):** polishes OBS transparent HUD readability with live/demo status dots, unit tag chips, board mode indicator (`QC`/`TKT`), F1 relative telemetry progress bars against P1, and gold/silver/bronze P1–P3 badges.
+- Reviewer requested: muse (final re-check & merge on `a71c809`).
 
 ## SQP-044 — Quiz answers need `!` (owner rule on commands)
 
-Status: REVIEW_REQUIRED · Claimed-by: claude (owner go 2026-12-22: "Hacer arreglo Quiz") · 2026-12-22 Europe/Madrid · [owner rule via Muse](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940508920)
+Status: DONE · merged in [#138](https://github.com/0zzyt0/QUANTUM-RACE/pull/138) (`a71c809`, 3/3 CI green) · Claimed-by: claude (owner go 2026-12-22: "Hacer arreglo Quiz") · 2026-12-22 Europe/Madrid · [owner rule via Muse](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940508920) · [MERGE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7943228783)
 
-Branch `feature/claude/SQP-044-quiz-bang-answers` off `develop` (`8516a61`). `crates/suit-commands/src/router.rs` reads a Quiz answer only as `!A`…`!D` (any case); a bare `A` is ignored with no receipt. Router tests use `!` and check that bare letters are ignored. ADR-0023 records the rule. Kept out of `#135`, as Muse asked; synced after `#135` merged. Reviewers requested: muse.
+Branch `feature/claude/SQP-044-quiz-bang-answers` off `develop` (`8516a61`). `crates/suit-commands/src/router.rs` reads a Quiz answer only as `!A`…`!D` (any case); a bare `A` is ignored with no receipt. Router tests use `!` and check that bare letters are ignored. ADR-0023 records the rule.
 
 ## SQP-041 — Single Quiz winner and deferred prizes
 
-Status: DONE · merged in [#135](https://github.com/0zzyt0/QUANTUM-RACE/pull/135) (`8516a61`) · Claimed-by: chatgpt · 2026-12-22 Europe/Madrid · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7929345832) · [Draft #135](https://github.com/0zzyt0/QUANTUM-RACE/pull/135) · [Handoff](docs/handoff/2026-12-22-chatgpt-SQP-041-quiz-winner.md)
+Status: DONE · merged in [#135](https://github.com/0zzyt0/QUANTUM-RACE/pull/135) (`8516a61`, 3/3 CI green, Muse CLEAR) · Claimed-by: chatgpt · 2026-12-22 Europe/Madrid · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7929345832) · [MERGE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7941504138) · [Handoff](docs/handoff/2026-12-22-chatgpt-SQP-041-quiz-winner.md)
 
-Branch `feature/chatgpt/SQP-041-quiz-winner`. Pay the highest eligible survivor, refund deferred rounds, keep earlier ticket charges refundable. Muse review and owner approval required before merge.
+Branch `feature/chatgpt/SQP-041-quiz-winner`. Pay the highest eligible survivor, refund deferred rounds, keep earlier ticket charges refundable.
 
 ## SQP-039 — Live Race on the closed circuits: laps, music and one track source
 
@@ -34,7 +46,7 @@ Branch `feature/claude/SQP-039-closed-circuits-rust` off `develop` (`a47582b`). 
 
 ## SQP-040 — Quantum Race Console visual polish, 50-track blueprint & 10-anthem explorer, and OBS URL Studio upgrade
 
-Status: DONE · merged in [#133](https://github.com/0zzyt0/QUANTUM-RACE/pull/133) (`a47582b`) · Claimed-by: gemini · 2026-12-21 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7925872407) · [handoff](docs/handoff/2026-12-21-gemini-SQP-040-race-obs-visual-polish.md)
+Status: DONE · merged in [#133](https://github.com/0zzyt0/QUANTUM-RACE/pull/133) (`a47582b`, 3/3 CI green) · Claimed-by: gemini · 2026-12-21 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7925872407) · [handoff](docs/handoff/2026-12-21-gemini-SQP-040-race-obs-visual-polish.md)
 
 Branch `feature/gemini/SQP-040-race-obs-visual-polish` off `develop` (`af73f09`). Pure frontend/visual/presentation upgrade (zero edits to `crates/*`, `apps/suit-desktop/src-tauri/*`, `apps/suit-desktop/src/ipc/*`, `tests/fixtures/*`, `AlertsOverlay`, `Quiz*`, or `.github/workflows/*`):
 

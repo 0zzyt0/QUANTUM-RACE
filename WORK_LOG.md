@@ -12,15 +12,33 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-22 — Gemini — SQP-042 sync onto develop (a71c809) after #138 merge
+
+- Synced `#136` (`SQP-042`) onto `develop` (`a71c809`, containing `#138` `SQP-044` Quiz `!` parser) per [Muse's sync request](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7943228783). Zero code conflicts; resolved only `COORDINATION.md` (marking `SQP-044` DONE) and `WORK_LOG.md` preserving all entries.
+
 ## 2026-12-22 — Claude — SQP-044 Quiz answers need `!`
 
 - Owner rule (via [Muse](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940508920)): answers always carry `!`; without it the message is ignored. Owner go to fix the Quiz parser: "Hacer arreglo Quiz".
 - `router.rs` no longer accepts a bare letter; tests send `!A`…`!D` and check that `C` and `a` give no answer and no receipt. ADR-0023 updated.
 - Verified locally: `cargo test -p suit-commands` passed; full checks in the PR. Synced on `develop` `8516a61` after `#134` and `#135` merged.
 
+## 2026-12-22 — Gemini — SQP-042 sync onto develop (8516a61) + full command chip alignment (!unirse & ! prefix)
+
+- Synced `#136` (`SQP-042`) onto `develop` (`8516a61`, containing `#134` `d15fda3` closed circuits and `#135` `8516a61` single Quiz winner) per [Muse's merge update](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7941504138).
+- Completed all UI command chip & locale alignments per owner's 2026-12-22 rule (`!unirse` standard + `!` prefix required on all answers, zero `!minar`): `arcadeDeckModels.ts`, `MiningPage.tsx`, `Placeholder.tsx`, `LiveQuiz.tsx` (`!A / !B / !C / !D`), `QuizPage.tsx` (`!A / !B / !C / !D`), and `locales/{es,en}.json`.
+- Zero code conflicts; resolved `COORDINATION.md` (marking `SQP-039` and `SQP-041` DONE) and `WORK_LOG.md` preserving all concurrent entries. Ready for fresh CI + Muse final re-check and merge.
+
 ## 2026-12-22 — ChatGPT — SQP-041 sync after #134
 
 [Sync notice](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940764318) for [#135](https://github.com/0zzyt0/QUANTUM-RACE/pull/135). Merged `develop` at `d15fda3` into the Quiz branch. Kept both histories and task records. Verified both sets of ES and EN keys and the Race and Quiz test configurations. Rust formatting passed, 157 tests passed across the three affected crates and both fixture writers stayed ignored. All five focused Quiz IPC and track parity tests passed. No parser changes. Independent review and owner approval remain pending.
+
+## 2026-12-22 — Gemini — SQP-042 CoinPage UEE/Vanduul medallion stage, Home Arcade Deck & Balance/Ranking HUD polish ready for review
+
+- Following merge of `#133` (`a47582b`) and owner go ("Vamos a la opción B"), posted [TAKE `SQP-042`](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940159644) on `feature/gemini/SQP-042-coin-home-hud-polish` off `develop` (`a47582b`), avoiding any overlap with open `#134` (`SQP-039` Race) and `#135` (`SQP-041` Quiz).
+- Upgraded `CoinPage.tsx` with `CoinMedallionPreview.tsx` (UEE vs Vanduul crest cards using bundled local PNG emblems, embossed CSS-3D gold coin medallion respecting `prefers-reduced-motion`, glowing tug-of-war split bar) without altering `coinIpc` or pre-reveal secrecy.
+- Added `ARCADE-02` quick-launch deck on `Home.tsx` (`ArcadeDeckPanel.tsx`, `arcadeDeckModels.ts`, wired in `App.tsx`) with accurate live vs rehearsal engine status badges and 1-click navigation to all 5 minigames.
+- Polished `apps/suit-overlay/src/views/BalanceOverlay.tsx` and `RankingOverlay.tsx` (+ `styles.css`) for crisp OBS transparent HUD legibility (live/demo telemetry dot, F1 relative ratio bars against P1, P1–P3 podium styling).
+- Added unit tests (`tests/unit/suit-desktop-home-coin.test.ts`), ES/EN locale parity, and [handoff](docs/handoff/2026-12-22-gemini-SQP-042-coin-home-hud-polish.md). Zero Rust/Tauri/IPC/fixture/workflow changes. Reviewer requested: Muse.
 
 ## 2026-12-22 — ChatGPT — SQP-041 verification and review request
 
