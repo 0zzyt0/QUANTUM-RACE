@@ -17,7 +17,7 @@ export interface NavItem {
   icon: LucideIcon;
 }
 
-/** Icon-only tabs (owner brief): Home · one per minigame · OBS · Settings. Groups get a divider. */
+/** Labeled cockpit tabs: Home · one per minigame · OBS · Settings. Groups get a divider. */
 export const NAV: NavItem[][] = [
   [{ route: 'home', icon: House }],
   [

@@ -5,11 +5,22 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by claude (SQP-045 synced onto develop 2327454; owner tested it in OBS: "Prueba OK fusionar")_
+_Last updated: 2026-12-22 by gemini (SQP-045 marked DONE in #139 d96e1b1; SQP-046 Quantum Race 3D live idle standby, 2.5D label cleanup & visible OBS navigation ready for review)_
+
+## SQP-046 — Quantum Race 3D live idle standby, 2.5D label cleanup & visible OBS navigation
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [Assignment by Muse](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950209740) · [handoff](docs/handoff/2026-12-22-gemini-SQP-046-race-idle-3d-obs-nav.md)
+
+Branch `feature/gemini/SQP-046-race-idle-3d-obs-nav` off `develop` (`d96e1b1`). Pure presentation & UX fix for Aaron's three OBS/desktop observations (zero edits to `crates/*`, `apps/suit-desktop/src-tauri/*`, `apps/suit-desktop/src/ipc/*`, `Mining*`, `DataHack*`, `Quiz*`, `Alerts*`, `tests/fixtures/*`, or `.github/workflows/*`):
+
+- **Quantum Race 3D Live Idle Standby (`apps/suit-overlay/src/views/RaceOverlay.tsx`, `raceIdleHelpers.ts`, `styles-race-idle.css`):** opening `/overlay/race?token=...` with no active race (and without `?mode=2d`) now renders a modern, transparent-safe **Quantum Race 3D Standby** screen (SVG blueprint of ArcCorp, `QUANTUM RACE 3D`, `PBR · 50 CIRCUITOS`, `!unirse` / `!turbo` / `!nave` chips, zero wasted WebGL frames while idle) instead of falling back to the legacy flat 2.5D stage. Seamless switch to `QuantumRace3DStage` as soon as a live `proto: 1` race opens; `?mode=2d`, degradation fallback, and legacy non-idle snapshots preserve the 2D path.
+- **Rename outdated «Quantum Race 2.5D» labels (`apps/suit-desktop/src/locales/{es,en}.json`):** updates `obs.views.race` (`"Quantum Race 3D"`), `obs.groupGames` (`3D / 2.5D`), and `game.race` (`3D PBR` across 50 circuits) in strict ES/EN parity while leaving `hangar.artPixel` (`Pixel-Art 2.5D`) untouched.
+- **Unmistakable OBS Overlay navigation (`apps/suit-desktop/src/components/Dock.tsx`, `App.tsx`, `pages/RacePage.tsx`, `styles.css`, `nav.ts`):** adds always-visible text labels to every Dock button (horizontal & vertical layouts) with a subtle cyan highlight on the OBS tab, adds a permanent 1-click **«Overlay OBS»** button in the Topbar, and adds a 1-click **«Overlay OBS»** button in the `RACE-01` header action bar of `RacePage`.
+- **Tests:** `tests/unit/suit-race-idle-ux.test.ts` covers `resolveRaceOverlayRenderPath`, ES/EN 3D label updates, visible OBS navigation wiring, and zero `Math.random` / external URLs. Reviewer requested: muse.
 
 ## SQP-045 — The streamer's own Race music (OGG, MP3, WAV)
 
-Status: REVIEW_REQUIRED · owner tested in OBS and approved the merge (2026-12-22: "Prueba OK fusionar") · Claimed-by: claude (owner go 2026-12-22: "Música propia Carrera") · 2026-12-22 Europe/Madrid · [handoff](docs/handoff/2026-12-22-claude-SQP-045-race-own-music.md)
+Status: DONE · merged in [#139](https://github.com/0zzyt0/QUANTUM-RACE/pull/139) (`d96e1b1`) · Claimed-by: claude (owner go 2026-12-22: "Música propia Carrera") · 2026-12-22 Europe/Madrid · [handoff](docs/handoff/2026-12-22-claude-SQP-045-race-own-music.md)
 
 Branch `feature/claude/SQP-045-race-custom-music` synced onto `develop` (`2327454`). Presentation only; no change to prizes, fees, refunds or the ledger:
 

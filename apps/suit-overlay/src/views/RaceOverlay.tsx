@@ -8,6 +8,7 @@ import {
   RACE_OPEN_TRACK_IDS,
   RACE_TRACK_THEMES,
   SuitShipPixelArt,
+  buildRaceTrackBlueprint,
   createRaceDemoSnapshot,
   describeRaceEvent,
   getRaceDegradationProfile,
@@ -44,7 +45,15 @@ import { useSuitOverlay } from '../connection';
 import type { SuitOverlayParams } from '../params';
 import { QuantumRaceStage } from '../pixi/QuantumRaceStage';
 import { CueDeduplicator } from '../protocol';
+import '../styles-race-idle.css';
+import { resolveRaceOverlayRenderPath } from './raceIdleHelpers';
 import { formatRacePodiumPrize, formatRaceTrackBadge } from './viewHelpers';
+
+const STANDBY_BLUEPRINT = buildRaceTrackBlueprint('arccorp', 0, {
+  width: 180,
+  height: 112,
+  padding: 12,
+});
 
 // Lazy-load Three.js PBR 3D Race stage so non-Race OBS views stay ultra-lightweight.
 const QuantumRace3DStage = lazy(() =>
@@ -453,8 +462,26 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
 
   const rankedLegacy = useMemo(() => rankRacePilots(activeLegacy.pilots), [activeLegacy.pilots]);
 
+  const hasLegacyNonIdleSnapshot =
+    (testSnapshot !== undefined &&
+      !isRaceLiveSnapshotCandidate(testSnapshot) &&
+      activeLegacy.phase !== 'idle') ||
+    (wsSnapshot !== null &&
+      wsSnapshot !== undefined &&
+      !isRaceLiveSnapshotCandidate(wsSnapshot) &&
+      activeLegacy.phase !== 'idle');
+
+  const renderPath = resolveRaceOverlayRenderPath({
+    unsupportedProto,
+    hasLiveSnapshot: Boolean(liveSnapshot),
+    want3D,
+    degradationFallback2d: degradation.fallback2d,
+    isDemo: params.demo,
+    hasLegacyNonIdleSnapshot,
+  });
+
   // Unknown `proto` version -> render clean update banner and NEVER paint corrupt WebGL/2D state (ADR-0024 §4)
-  if (unsupportedProto) {
+  if (renderPath === 'unsupported') {
     return (
       <section
         className="ov-stage ov-race ov-race-proto-err"
@@ -474,7 +501,7 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
   }
 
   // `proto: 1` Live / Recorded-Demo 3D Path
-  if (liveSnapshot) {
+  if (renderPath === '3d_live' && liveSnapshot) {
     const use2DFallback = !want3D || degradation.fallback2d;
     const trackTheme = resolveRaceTrackTheme(liveSnapshot.track.system);
     const isClosed = liveSnapshot.track.closed;
@@ -866,6 +893,104 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
               </div>
             )}
           </footer>
+        </div>
+      </section>
+    );
+  }
+
+  // SQP-046: Live idle without an active race renders the modern Quantum Race 3D Standby view
+  // instead of falling back to the legacy flat 2.5D stage (zero wasted WebGL frames while idle).
+  if (renderPath === '3d_standby') {
+    const standbyTheme = resolveRaceTrackTheme('arccorp');
+    return (
+      <section
+        className={`ov-stage ov-race ov-race-3d ov-race3d-standby${params.transparent ? ' is-transparent' : ''}${params.layout === 'portrait' ? ' is-portrait' : ''}${reducedMotion ? ' is-reduced-motion' : ''}`}
+        data-track={standbyTheme.id}
+        data-race-mode="3d"
+        data-race-state="standby"
+        aria-label="Quantum Race 3D"
+      >
+        <header className="ov-stage-bar">
+          <div className="ov-race-brand">
+            <span className="ov-title">QUANTUM RACE 3D</span>
+            <span
+              className="ov-meta-chip ov-num"
+              style={{ borderColor: standbyTheme.accentCss, color: standbyTheme.accentCss }}
+            >
+              {lang === 'en' ? 'PBR · 50 CIRCUITS' : 'PBR · 50 CIRCUITOS'}
+            </span>
+          </div>
+          <span className="ov-stage-phase ov-num">{PHASE_LABELS[lang].idle}</span>
+        </header>
+
+        <div className="ov-race3d-standby-center">
+          <div className="ov-race3d-standby-card" role="status" aria-live="polite">
+            <div className="ov-race3d-standby-blueprint" aria-hidden>
+              <svg
+                viewBox={`0 0 ${STANDBY_BLUEPRINT.width} ${STANDBY_BLUEPRINT.height}`}
+                className="ov-race3d-standby-svg"
+              >
+                <path
+                  d={STANDBY_BLUEPRINT.pathD}
+                  fill="none"
+                  stroke={standbyTheme.accentCss}
+                  strokeOpacity="0.28"
+                  strokeWidth="8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d={STANDBY_BLUEPRINT.pathD}
+                  fill="none"
+                  stroke={standbyTheme.accentCss}
+                  strokeWidth="2.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <circle
+                  cx={STANDBY_BLUEPRINT.startPoint.x}
+                  cy={STANDBY_BLUEPRINT.startPoint.y}
+                  r="4.5"
+                  fill="#10b981"
+                />
+                {!STANDBY_BLUEPRINT.closed && (
+                  <circle
+                    cx={STANDBY_BLUEPRINT.finishPoint.x}
+                    cy={STANDBY_BLUEPRINT.finishPoint.y}
+                    r="4.5"
+                    fill="#f59e0b"
+                  />
+                )}
+              </svg>
+              <span className="ov-race3d-standby-tag ov-num">
+                {lang === 'en' ? '3D ENGINE READY' : 'MOTOR 3D LISTO'}
+              </span>
+            </div>
+
+            <div className="ov-race3d-standby-copy">
+              <span className="ov-race3d-standby-eyebrow ov-num">
+                <span className="ov-race3d-standby-pulse" aria-hidden />
+                {lang === 'en' ? '3D PBR OVERLAY CONNECTED' : 'OVERLAY 3D PBR CONECTADO'}
+              </span>
+              <h1 className="ov-title ov-race3d-standby-title">QUANTUM RACE 3D</h1>
+              <p className="ov-race3d-standby-desc">
+                {lang === 'en'
+                  ? 'Waiting for the streamer to open a race from SUIT Desktop. 50 open & closed circuits with 3D PBR ships ready.'
+                  : 'Esperando a que el streamer abra una carrera desde SUIT Desktop. 50 circuitos abiertos y cerrados con naves 3D PBR listos.'}
+              </p>
+              <div className="ov-race3d-standby-cmds ov-num">
+                <span className="ov-race3d-standby-cmd">
+                  <strong>!unirse</strong> {lang === 'en' ? 'Join lobby' : 'Unirse al lobby'}
+                </span>
+                <span className="ov-race3d-standby-cmd">
+                  <strong>!turbo</strong> {lang === 'en' ? 'Boost (×3)' : 'Impulso (×3)'}
+                </span>
+                <span className="ov-race3d-standby-cmd">
+                  <strong>!nave</strong> {lang === 'en' ? 'Pick ship' : 'Elegir nave'}
+                </span>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
     );

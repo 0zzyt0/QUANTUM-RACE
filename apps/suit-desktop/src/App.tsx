@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { MonitorPlay } from 'lucide-react';
 import {
   StatusBadge,
   ViewTransition,
@@ -131,6 +132,15 @@ export function App() {
           <span className="suit-title">{t(`nav.${route}`)}</span>
         </div>
         <div className="suit-topbar-right">
+          <button
+            type="button"
+            className={`suit-topbar-obs-btn${route === 'obs' ? ' is-active' : ''}`}
+            aria-current={route === 'obs' ? 'page' : undefined}
+            onClick={() => setRoute('obs')}
+          >
+            <MonitorPlay size={14} aria-hidden />
+            <span className="suit-title">{t('nav.obs')}</span>
+          </button>
           <span className="suit-topbar-clock suit-num" aria-label={t('app.clock')}>
             <span className="suit-topbar-tz" aria-hidden>
               MAD
