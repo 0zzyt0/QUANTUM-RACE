@@ -16,8 +16,8 @@ describe('SQP-042 Home Arcade Mission Deck & CoinPage/HUD visual polish', () => 
     expect(byRoute.get('race')?.mode).toBe('live');
     expect(byRoute.get('coin')?.mode).toBe('live');
     expect(byRoute.get('quiz')?.mode).toBe('live');
-    expect(byRoute.get('mining')?.mode).toBe('rehearsal');
-    expect(byRoute.get('datahack')?.mode).toBe('rehearsal');
+    expect(byRoute.get('mining')?.mode).toBe('live');
+    expect(byRoute.get('datahack')?.mode).toBe('live');
 
     for (const card of ARCADE_DECK_CARDS) {
       expect(card.commands.length).toBeGreaterThan(0);

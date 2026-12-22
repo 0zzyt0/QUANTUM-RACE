@@ -14,6 +14,7 @@ import {
   type SanitizedRacePodiumEntry,
 } from '@quantum-race/suit-renderers/race-model';
 import { isSafeMediaUrl, sanitizeGiveawayPayload, type GiveawayPayload } from '../protocol';
+import { computeBannerUrgency, type BannerUrgency } from './arcadeOverlayHelpers';
 
 export type OverlayLang = 'es' | 'en';
 
@@ -267,6 +268,23 @@ const GIVEAWAY_COPY = {
     entries: 'Participaciones',
     freeWeight: 'Peso 1 · 0 Tickets',
     winner: 'GANADOR CONFIRMADO',
+    commandLabelMonthly: 'Comando de registro (excepción sorteos)',
+    commandLabelPublic: 'Entrada gratuita en chat',
+    commandHintMonthly: 'N Tickets · solo en directo',
+    commandHintPublic: '1 entrada gratis · solo en directo',
+    closesIn: 'Cierra en',
+    closedCallout: 'Inscripciones cerradas · Sorteo listo en directo',
+    noWinnerCallout: 'Sin participantes elegibles · Sin ganador',
+    cancelledMonthlyCallout: 'Sorteo cancelado · Tickets devueltos una sola vez',
+    cancelledPublicCallout: 'Sorteo público cancelado',
+    excludedOne: '1 excluido no elegible',
+    excludedOther: (n: number) => `${n} excluidos no elegibles`,
+    steps: {
+      open: 'Registro',
+      closed: 'Cierre',
+      draw: 'Sorteo',
+      drawn: 'Ganador',
+    },
     states: {
       scheduled: 'PROGRAMADO',
       open: 'INSCRIPCIONES ABIERTAS',
@@ -284,6 +302,23 @@ const GIVEAWAY_COPY = {
     entries: 'Total weight',
     freeWeight: 'Weight 1 · 0 Tickets',
     winner: 'CONFIRMED WINNER',
+    commandLabelMonthly: 'Entry command (giveaway exception)',
+    commandLabelPublic: 'Free chat entry',
+    commandHintMonthly: 'N Tickets · live only',
+    commandHintPublic: '1 free entry · live only',
+    closesIn: 'Closes in',
+    closedCallout: 'Entries closed · Live draw ready',
+    noWinnerCallout: 'No eligible entrants · No winner',
+    cancelledMonthlyCallout: 'Giveaway cancelled · Tickets refunded once',
+    cancelledPublicCallout: 'Public giveaway cancelled',
+    excludedOne: '1 ineligible excluded',
+    excludedOther: (n: number) => `${n} ineligible excluded`,
+    steps: {
+      open: 'Open',
+      closed: 'Closed',
+      draw: 'Draw',
+      drawn: 'Winner',
+    },
     states: {
       scheduled: 'SCHEDULED',
       open: 'ENTRIES OPEN',
@@ -296,6 +331,14 @@ const GIVEAWAY_COPY = {
   },
 } as const;
 
+export type GiveawayStepTone = 'done' | 'active' | 'pending' | 'halted';
+
+export interface GiveawayOverlayStep {
+  key: 'open' | 'closed' | 'draw' | 'drawn';
+  label: string;
+  tone: GiveawayStepTone;
+}
+
 export interface GiveawayPresentation {
   safe: GiveawayPayload;
   eyebrow: string;
@@ -306,12 +349,57 @@ export interface GiveawayPresentation {
   winnerHeading: string;
   safePrizeImageUrl: string | null;
   safeSponsorLogoUrl: string | null;
+  entryCommand: string;
+  commandLabel: string;
+  commandHint: string;
+  closesInLabel: string;
+  remainingMs: number | null;
+  countdownText: string | null;
+  urgency: BannerUrgency;
+  winnerWeightSummary: string | null;
+  excludedNote: string | null;
+  statusBanner: string | null;
+  steps: readonly GiveawayOverlayStep[];
+}
+
+function formatOverlayCountdown(remainingMs: number): string {
+  const s = Math.max(0, Math.floor(remainingMs / 1000));
+  const d = Math.floor(s / 86_400);
+  const hms = [Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60]
+    .map((v) => String(v).padStart(2, '0'))
+    .join(':');
+  return d > 0 ? `${d}d ${hms}` : hms;
+}
+
+function buildGiveawayOverlaySteps(
+  state: GiveawayPayload['state'],
+  labels: (typeof GIVEAWAY_COPY)[OverlayLang]['steps'],
+): readonly GiveawayOverlayStep[] {
+  const tones: Record<GiveawayOverlayStep['key'], GiveawayStepTone> =
+    state === 'open'
+      ? { open: 'active', closed: 'pending', draw: 'pending', drawn: 'pending' }
+      : state === 'closed'
+        ? { open: 'done', closed: 'done', draw: 'active', drawn: 'pending' }
+        : state === 'drawn'
+          ? { open: 'done', closed: 'done', draw: 'done', drawn: 'active' }
+          : state === 'no_winner'
+            ? { open: 'done', closed: 'done', draw: 'done', drawn: 'halted' }
+            : state === 'cancelled'
+              ? { open: 'done', closed: 'halted', draw: 'pending', drawn: 'pending' }
+              : { open: 'pending', closed: 'pending', draw: 'pending', drawn: 'pending' };
+
+  return (['open', 'closed', 'draw', 'drawn'] as const).map((key) => ({
+    key,
+    label: labels[key],
+    tone: tones[key],
+  }));
 }
 
 /** Pure ADR-0023 §10 presentation model for Public (free, weight 1) vs Monthly giveaways. */
 export function buildGiveawayPresentation(
   raw: GiveawayPayload,
   lang: OverlayLang,
+  nowMs: number = Date.now(),
 ): GiveawayPresentation {
   const copy = GIVEAWAY_COPY[lang];
   const safe = sanitizeGiveawayPayload(raw);
@@ -319,6 +407,48 @@ export function buildGiveawayPresentation(
     safe.state === 'cancelled' && safe.isPublic
       ? copy.states.cancelledPublic
       : copy.states[safe.state];
+
+  const baseCmd = safe.entryCommand?.trim() || '!registrar';
+  const entryCommand = safe.isPublic ? baseCmd : `${baseCmd} N`;
+
+  const remainingMs =
+    safe.state === 'open' && typeof safe.closesAtMs === 'number' && Number.isFinite(safe.closesAtMs)
+      ? Math.max(0, safe.closesAtMs - nowMs)
+      : null;
+  const countdownText = remainingMs !== null ? formatOverlayCountdown(remainingMs) : null;
+  const urgency = computeBannerUrgency(remainingMs);
+
+  let winnerWeightSummary: string | null = null;
+  if (
+    safe.state === 'drawn' &&
+    !safe.isPublic &&
+    typeof safe.winnerWeight === 'number' &&
+    safe.winnerWeight > 0 &&
+    safe.totalWeight > 0
+  ) {
+    const pct = ((safe.winnerWeight / safe.totalWeight) * 100).toFixed(1);
+    winnerWeightSummary = `${safe.winnerWeight} / ${safe.totalWeight} Tickets (${pct}%)`;
+  }
+
+  const excludedCount =
+    typeof safe.excludedCount === 'number' && safe.excludedCount > 0 ? safe.excludedCount : 0;
+  const excludedNote =
+    excludedCount === 1
+      ? copy.excludedOne
+      : excludedCount > 1
+        ? copy.excludedOther(excludedCount)
+        : null;
+
+  const statusBanner =
+    safe.state === 'closed'
+      ? copy.closedCallout
+      : safe.state === 'no_winner'
+        ? copy.noWinnerCallout
+        : safe.state === 'cancelled'
+          ? safe.isPublic
+            ? copy.cancelledPublicCallout
+            : copy.cancelledMonthlyCallout
+          : null;
 
   return {
     safe,
@@ -330,5 +460,16 @@ export function buildGiveawayPresentation(
     winnerHeading: copy.winner,
     safePrizeImageUrl: isSafeMediaUrl(safe.prizeImageUrl) ? safe.prizeImageUrl : null,
     safeSponsorLogoUrl: isSafeMediaUrl(safe.sponsorLogoUrl) ? safe.sponsorLogoUrl : null,
+    entryCommand,
+    commandLabel: safe.isPublic ? copy.commandLabelPublic : copy.commandLabelMonthly,
+    commandHint: safe.isPublic ? copy.commandHintPublic : copy.commandHintMonthly,
+    closesInLabel: copy.closesIn,
+    remainingMs,
+    countdownText,
+    urgency,
+    winnerWeightSummary,
+    excludedNote,
+    statusBanner,
+    steps: buildGiveawayOverlaySteps(safe.state, copy.steps),
   };
 }

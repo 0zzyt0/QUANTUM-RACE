@@ -13,10 +13,9 @@ export interface ArcadeDeckCardSpec {
 }
 
 /**
- * Authoritative quick-launch mission deck for SUIT Home (`SQP-042`).
- * Distinguishes live Rust-wired consoles (`race`, `coin`, `quiz`) from
- * rehearsal-only consoles (`mining`, `datahack`) so operators never confuse
- * preview surfaces with live payout engines.
+ * Authoritative quick-launch mission deck for SUIT Home (`SQP-042` / `SQP-051`).
+ * All 5 SUIT minigames (`race`, `coin`, `quiz`, `mining`, `datahack`) are now
+ * live-wired to their Rust engines in `suit-games`.
  */
 export const ARCADE_DECK_CARDS: readonly ArcadeDeckCardSpec[] = [
   {
@@ -49,7 +48,7 @@ export const ARCADE_DECK_CARDS: readonly ArcadeDeckCardSpec[] = [
   {
     route: 'mining',
     code: 'MINE-06',
-    mode: 'rehearsal',
+    mode: 'live',
     tone: 'emerald',
     commands: ['!unirse', '!1…!6'],
     titleKey: 'nav.mining',
@@ -58,7 +57,7 @@ export const ARCADE_DECK_CARDS: readonly ArcadeDeckCardSpec[] = [
   {
     route: 'datahack',
     code: 'HACK-01',
-    mode: 'rehearsal',
+    mode: 'live',
     tone: 'violet',
     commands: ['!unirse', '!hack', '!letra'],
     titleKey: 'nav.datahack',

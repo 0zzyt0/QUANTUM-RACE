@@ -53,7 +53,7 @@
     "viewersPending": "Inspect real wallets and manage audited viewer quarantine by Twitch login.",
     "deck": {
       "title": "Minigame command deck · Quick launch",
-      "hintOnline": "Stream live: live-wired minigames (Quantum Race, Heads or Tails & SC Quiz!) are ready to open.",
+      "hintOnline": "Stream live: all 5 live-wired minigames (Quantum Race, Heads or Tails, SC Quiz!, Minería Loca & DataHack) are ready to open.",
       "hintOffline": "Stream offline: prepare settings and rehearsals; live rounds unlock as soon as the stream goes live.",
       "modeLiveReady": "READY",
       "modeLiveWait": "LIVE ENGINE",
@@ -61,7 +61,7 @@
       "raceDesc": "3D PBR space racing across 50 tracks with turbos, hazards & Chiptune music.",
       "coinDesc": "3D UEE vs Vanduul coin flip by chat majority with zero entry fee.",
       "quizDesc": "Star Citizen trivia with automatic rounds and configurable rewards.",
-      "miningDesc": "6 asteroids across 3 rounds with gold & unstable Quantanium (rehearsal).",
+      "miningDesc": "6 asteroids across 3 rounds with gold nugget & unstable Quantanium.",
       "datahackDesc": "Solve the word with !hack. You have 2 lives and 3 shared !letra hints."
     }
   },
@@ -983,7 +983,20 @@
         "open": "Open giveaway"
       },
       "excluded_other": "{{count}} entrants were left out as no longer eligible at the draw (their Tickets are forfeited).",
-      "excluded_one": "1 entrant was left out as no longer eligible at the draw (their Tickets are forfeited)."
+      "excluded_one": "1 entrant was left out as no longer eligible at the draw (their Tickets are forfeited).",
+      "lifecycleLabel": "Giveaway lifecycle",
+      "steps": {
+        "open": "Open",
+        "closed": "Closed",
+        "draw": "Draw",
+        "drawn": "Winner"
+      },
+      "commandException": "Giveaway command exception (minigames use !unirse)",
+      "commandPublic": "Free public live entry",
+      "windowProgress": "Registration window elapsed: {{pct}}%",
+      "topEntrants": "Top entrants ({{count}})",
+      "formTitle": "Open new giveaway",
+      "formHint": "Giveaways (monthly and public) use !registrar as the official exception. Monthly giveaways stay active even if the stream drops."
     }
   },
   "settingsModules": {

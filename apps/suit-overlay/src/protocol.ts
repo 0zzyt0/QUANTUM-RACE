@@ -103,10 +103,17 @@ export interface GiveawayPayload {
   prizeLabel: string;
   prizeImageUrl?: string | null;
   sponsorLogoUrl?: string | null;
+  opensAtMs?: number | null;
+  closesAtMs?: number | null;
+  entryCommand?: string;
   participantCount: number;
   totalWeight: number;
   /** Populated ONLY when `state === 'drawn'` (ADR-0023 §8 secrecy rule). */
   winnerDisplayName?: string | null;
+  /** Populated ONLY when `state === 'drawn'` (ADR-0023 §8 secrecy rule). */
+  winnerWeight?: number | null;
+  excludedCount?: number | null;
+  cancelReason?: string | null;
 }
 
 export type GamePhase = 'idle' | 'lobby' | 'running' | 'safety_delay' | 'reveal' | 'finished';
@@ -162,7 +169,7 @@ export function parseOverlayEnvelope(raw: unknown): SuitOverlayEnvelope | null {
  */
 export function sanitizeGiveawayPayload(payload: GiveawayPayload): GiveawayPayload {
   if (payload.state !== 'drawn') {
-    return { ...payload, winnerDisplayName: null };
+    return { ...payload, winnerDisplayName: null, winnerWeight: null };
   }
   return payload;
 }

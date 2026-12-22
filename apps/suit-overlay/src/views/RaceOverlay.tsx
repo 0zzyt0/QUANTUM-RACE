@@ -263,13 +263,13 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
     [params.demo, want3D, testSnapshot, demoElapsedMs],
   );
 
-  const { snapshot: wsSnapshot, events: wsEnvelopes } = useSuitOverlay<unknown>(
-    'race',
-    params.token,
-    {
-      enabled: !params.demo && testSnapshot === undefined,
-    },
-  );
+  const {
+    connected: wsConnected,
+    snapshot: wsSnapshot,
+    events: wsEnvelopes,
+  } = useSuitOverlay<unknown>('race', params.token, {
+    enabled: !params.demo && testSnapshot === undefined,
+  });
 
   const rawIncoming =
     testSnapshot !== undefined ? testSnapshot : params.demo ? demo3D?.snapshot : wsSnapshot;
@@ -902,12 +902,14 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
   // instead of falling back to the legacy flat 2.5D stage (zero wasted WebGL frames while idle).
   if (renderPath === '3d_standby') {
     const standbyTheme = resolveRaceTrackTheme('arccorp');
+    const wsState = wsConnected ? 'connected' : 'connecting';
     return (
       <section
         className={`ov-stage ov-race ov-race-3d ov-race3d-standby${params.transparent ? ' is-transparent' : ''}${params.layout === 'portrait' ? ' is-portrait' : ''}${reducedMotion ? ' is-reduced-motion' : ''}`}
         data-track={standbyTheme.id}
         data-race-mode="3d"
         data-race-state="standby"
+        data-ws-state={wsState}
         aria-label="Quantum Race 3D"
       >
         <header className="ov-stage-bar">
@@ -968,9 +970,17 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
             </div>
 
             <div className="ov-race3d-standby-copy">
-              <span className="ov-race3d-standby-eyebrow ov-num">
+              <span
+                className={`ov-race3d-standby-eyebrow ov-num${wsConnected ? '' : ' is-reconnecting'}`}
+              >
                 <span className="ov-race3d-standby-pulse" aria-hidden />
-                {lang === 'en' ? '3D PBR OVERLAY CONNECTED' : 'OVERLAY 3D PBR CONECTADO'}
+                {wsConnected
+                  ? lang === 'en'
+                    ? '3D PBR OVERLAY CONNECTED'
+                    : 'OVERLAY 3D PBR CONECTADO'
+                  : lang === 'en'
+                    ? 'CONNECTING TO SUIT…'
+                    : 'CONECTANDO CON SUIT…'}
               </span>
               <h1 className="ov-title ov-race3d-standby-title">QUANTUM RACE 3D</h1>
               <p className="ov-race3d-standby-desc">
