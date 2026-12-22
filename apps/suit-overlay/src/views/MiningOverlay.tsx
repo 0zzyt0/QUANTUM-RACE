@@ -142,10 +142,7 @@ export function MiningOverlay({ params, reducedMotion, testSnapshot }: MiningOve
             const content = ast.content;
             const shape = getAsteroidSilhouette(ast.slot);
             const tone = getInstabilityTone(ast.instabilityPct);
-            const totalMiners = Math.max(
-              active.participantCount,
-              active.asteroids.reduce((sum, item) => sum + item.minersCount, 0),
-            );
+            const totalMiners = active.asteroids.reduce((sum, item) => sum + item.minersCount, 0);
             const sharePct =
               totalMiners > 0 ? Math.round((ast.minersCount / totalMiners) * 100) : 0;
             return (

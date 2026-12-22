@@ -51,7 +51,7 @@ describe('SQP-043 OBS broadcast polish helpers (Mining, DataHack, Giveaway & Ban
 
   it('classifies Banner countdown urgency and Giveaway average ticket weight cleanly', () => {
     expect(computeBannerUrgency(null)).toBe('normal');
-    expect(computeBannerUrgency(0)).toBe('normal');
+    expect(computeBannerUrgency(0)).toBe('final');
     expect(computeBannerUrgency(3_600_000)).toBe('normal');
     expect(computeBannerUrgency(600_000)).toBe('soon');
     expect(computeBannerUrgency(90_000)).toBe('final');

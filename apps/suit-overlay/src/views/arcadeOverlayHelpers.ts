@@ -91,7 +91,7 @@ export type BannerUrgency = 'normal' | 'soon' | 'final';
 
 /** Classifies remaining giveaway banner countdown into visual urgency tiers. */
 export function computeBannerUrgency(remainingMs: number | null): BannerUrgency {
-  if (remainingMs === null || remainingMs <= 0) return 'normal';
+  if (remainingMs === null) return 'normal';
   if (remainingMs <= 120_000) return 'final';
   if (remainingMs <= 900_000) return 'soon';
   return 'normal';
