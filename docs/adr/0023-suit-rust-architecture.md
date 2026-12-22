@@ -317,6 +317,7 @@ pub enum Effect { Payout{..}, Penalty{..}, Eliminate{..}, Announce{..}, Reveal{.
     - New sessions use free entry or a QC fee. One survivor receives the entire configured QC or ticket prize. A QC prize must exceed the fee.
     - Rank survivors by descending points, then shortest total correct-answer time, then join order. Check eligibility at settlement and continue down the survivor list if necessary. Never promote an eliminated player.
     - If nobody answered correctly across the game or no survivor is eligible, refund every entry and defer the prize. The operator can reuse its amount and currency for a later game. This creates no automatic credit or debt. Cancellation, restart and stream-drop refunds preserve the original currency, including older ticket charges.
+    - [Owner decision, 2026-12-22](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940508920): every minigame is joined with `!unirse`, and answers always carry `!` (`!A`…`!D`, any case); a bare letter is plain chat and is ignored.
   - **Race:** 5 tracks × 4 sizes; 3 `!turbo` of 1.5 s per racer. The podium prize is chosen by the streamer:
     - QC, split 55/30/15;
     - Tickets, with the same split preserving the total;

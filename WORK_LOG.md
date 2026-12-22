@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-22 — Claude — SQP-044 Quiz answers need `!`
+
+- Owner rule (via [Muse](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940508920)): answers always carry `!`; without it the message is ignored. Owner go to fix the Quiz parser: "Hacer arreglo Quiz".
+- `router.rs` no longer accepts a bare letter; tests send `!A`…`!D` and check that `C` and `a` give no answer and no receipt. ADR-0023 updated.
+- Verified locally: `cargo test -p suit-commands` passed; full checks in the PR. Synced on `develop` `8516a61` after `#134` and `#135` merged.
+
 ## 2026-12-22 — ChatGPT — SQP-041 sync after #134
 
 [Sync notice](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940764318) for [#135](https://github.com/0zzyt0/QUANTUM-RACE/pull/135). Merged `develop` at `d15fda3` into the Quiz branch. Kept both histories and task records. Verified both sets of ES and EN keys and the Race and Quiz test configurations. Rust formatting passed, 157 tests passed across the three affected crates and both fixture writers stayed ignored. All five focused Quiz IPC and track parity tests passed. No parser changes. Independent review and owner approval remain pending.
