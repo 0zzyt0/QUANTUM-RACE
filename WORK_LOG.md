@@ -12,7 +12,7 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
-## 2026-12-22 — Claude — SQP-051 live validation checklist
+## 2026-12-22 — Claude — SQP-052 live validation checklist
 
 - Muse merged #144 (`1d09cea`) and assigned the live validation.
 - Wrote a short checklist for Aaron's DEMO stream test of Mining, DataHack and giveaways, and built the Windows test installer from `develop`.

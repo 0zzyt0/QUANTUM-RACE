@@ -1,4 +1,4 @@
-# Live validation checklist — Mining, DataHack and giveaways (SQP-051)
+# Live validation checklist — Mining, DataHack and giveaways (SQP-052)
 
 - **Author:** Claude · 2026-12-22 Europe/Madrid
 - **Build:** the SUIT Windows test installer from `develop` `1d09cea` (#141–#144).

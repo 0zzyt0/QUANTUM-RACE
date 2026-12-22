@@ -5,9 +5,9 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by claude (SQP-049 merged in #144 1d09cea; SQP-051 live validation checklist)_
+_Last updated: 2026-12-22 by claude (SQP-049 merged in #144 1d09cea; SQP-052 live validation checklist)_
 
-## SQP-051 — Live validation of Mining, DataHack and giveaways
+## SQP-052 — Live validation of Mining, DataHack and giveaways
 
 Status: IN_PROGRESS · Claimed-by: claude ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869)) · 2026-12-22 Europe/Madrid
 
