@@ -16,7 +16,7 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 
 - Owner go ("Empezar SQP-039"). Branch `feature/claude/SQP-039-closed-circuits-rust`, rebased on `develop` `a47582b` after `#133` merged.
 - One track source: 50 JSON files in `crates/suit-games/tracks` from `buildCanonicalTrackJson`; `tests/unit/race-tracks-shared.test.ts` guards parity (`UPDATE_RACE_TRACKS=1` regenerates). Rust embeds them and sends their `geometryRev`.
-- Rust laps: `Track::with_laps`/`local`/`crossing`; lap-aware asteroids, worms (one latch per crater per lap) and crates; `race_ms_for` (3 laps = size target, 30 s–5 min, to confirm with owner). `RaceConfig.laps`/`musicTrack`; `TrackRef.closed/laps/lapLengthMm`; `Snapshot.musicTrack`. Fixtures regenerated; ADR-0024 updated.
+- Rust laps: `Track::with_laps`/`local`/`crossing`; lap-aware asteroids, worms (one latch per crater per lap) and crates; `race_ms_for` (3 laps = size target, 30 s–5 min, approved by the owner on 2026-12-22). `RaceConfig.laps`/`musicTrack`; `TrackRef.closed/laps/lapLengthMm`; `Snapshot.musicTrack`. Fixtures regenerated; ADR-0024 updated.
 - Console: `RacePage` open/closed group, 10 systems, laps stepper, music select; `raceLiveModels` mirrors `check_config`.
 - Verified locally: Rust 367 passed, clippy and fmt clean; `pnpm check` 85 files, 842 passed, 1 skipped; form checked in the browser (sends `laps` and `musicTrack`).
 

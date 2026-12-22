@@ -12,9 +12,9 @@
 4. **Config and protocol.** `RaceConfig` gains `laps` (default 1) and `musicTrack` (default `auto`), so rounds stored before this still read. `check_config` accepts the 10 systems, laps 1 on open routes and 1–10 on circuits, and a known music track. `TrackRef` gains `closed`, `laps` and `lapLengthMm`; `Snapshot` gains `musicTrack`. Both fixtures were regenerated; ADR-0024 is updated.
 5. **Desktop.** `race.rs` loads the shared track and sends its `geometryRev`. `RacePage` has an open/closed group, the systems of that group, a laps stepper (closed only), a music select and the expected duration.
 
-## Owner question
+## Owner decision (2026-12-22)
 
-How long a race on a closed circuit lasts. Proposed: 3 laps take the size's target (60/90/120/150 s), scaled by laps, between 30 s and 5 min. Example: Medium, 5 laps = 150 s.
+How long a race on a closed circuit lasts. Approved by Aaron: 3 laps take the size's target (60/90/120/150 s), scaled by laps, between 30 s and 5 min. Example: Medium, 5 laps = 150 s.
 
 ## Tests
 

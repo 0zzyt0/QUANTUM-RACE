@@ -17,7 +17,7 @@ Branch `feature/claude/SQP-039-closed-circuits-rust` off `develop` (`a47582b`). 
 - **Laps (Rust):** `Track::with_laps` (1–10, closed circuits only); every feature repeats each lap; one worm latch per crater per lap; crates are shared across laps.
 - **Config and protocol:** `RaceConfig.laps` and `musicTrack` (serde defaults, so stored rounds still read). `TrackRef` gains `closed`, `laps` and `lapLengthMm`; `Snapshot` gains `musicTrack`. Fixtures regenerated, ADR-0024 updated.
 - **Console:** `RacePage` gains open/closed group, the 10 systems, a laps stepper and a music select.
-- **Owner question:** the duration of a closed race. Proposed: 3 laps take the size's target time, scaled by laps, 30 s–5 min.
+- **Owner decision (2026-12-22):** a closed race lasts the size's target time for 3 laps, scaled by laps, between 30 s and 5 min.
 - Not included: camera control, custom race music files. Reviewers requested: muse.
 
 ## SQP-040 — Quantum Race Console visual polish, 50-track blueprint & 10-anthem explorer, and OBS URL Studio upgrade

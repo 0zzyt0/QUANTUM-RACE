@@ -124,7 +124,7 @@ pub const LAP_RACE_MS: (i64, i64) = (30_000, 300_000);
 
 /// The target duration of a race on `track`. Open routes use the size's
 /// target; on a closed circuit three laps take that long, so each lap is
-/// a third of it (proposed for SQP-039, between 30 s and 5 min).
+/// a third of it, between 30 s and 5 min (owner-approved 2026-12-22).
 pub fn race_ms_for(size: TrackSize, track: &Track) -> i64 {
     let target = target_race_ms(size);
     if !track.closed {
