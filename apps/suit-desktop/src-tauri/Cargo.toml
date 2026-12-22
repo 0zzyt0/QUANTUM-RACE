@@ -18,6 +18,7 @@ suit-core.workspace = true
 suit-db.workspace = true
 suit-economy.workspace = true
 suit-games.workspace = true
+suit-giveaway.workspace = true
 suit-commands.workspace = true
 suit-twitch.workspace = true
 suit-overlay.workspace = true

@@ -21,7 +21,7 @@ import {
 } from '@quantum-race/suit-ui';
 import { ArcadeDeckPanel } from '../components/ArcadeDeckPanel';
 import type { ArcadeDeckRoute } from '../components/arcadeDeckModels';
-import { GiveawayControlPanel } from '../components/GiveawayControlPanel';
+import { GiveawayConsole } from '../components/LiveGiveaway';
 import { ViewerControlPanel } from '../components/ViewerControlPanel';
 import { summarizeObsLink } from '../components/overlayHelpers';
 import { streamLiveBadgeKind, summarizeTwitchLink } from '../components/twitchHelpers';
@@ -292,7 +292,7 @@ export function Home({ onOpenSettings, onOpenObs, onOpenArcade }: HomeProps) {
       </SuitPanel>
 
       <SuitPanel title={t('home.giveaway')} code="GWAY-03" tone="amber" className="suit-span-2">
-        <GiveawayControlPanel />
+        <GiveawayConsole />
       </SuitPanel>
 
       <SuitPanel title={t('home.viewers')} code="FLEET-04" tone="violet" className="suit-span-2">

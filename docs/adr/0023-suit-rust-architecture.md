@@ -369,6 +369,13 @@ Proposed by Claude for ChatGPT to refine. **No giveaway SQL goes into 0026**: th
   - A cancellation writes one compensating credit per previously debited ticket entry (source `suit_giveaway_refund`, exactly once). Free public entries move nothing, on entry or on cancellation.
   - "No winner" leaves the debits in place, so the tickets are burned.
   - **Monthly-giveaway eligibility (owner decision, 2026-12-16):** an entrant who becomes ineligible (quarantined, blacklisted, or unfollows) before the draw is excluded from the eligible snapshot and recorded in the audit log; their spent Tickets are **forfeited and not refunded**. This is distinct from cancellation, which refunds as above. Recorded in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763189398).
+- **Entering and drawing (owner decisions, 2026-12-22, SQP-049):**
+  - `!registrar N` enters N Tickets into a monthly giveaway (a bare `!registrar` enters 1). A viewer may add more later, but nothing is taken back: there is no `!retirar`.
+  - `!registrar` works only while the stream is live, like `!canjear`. A stream drop does not cancel the giveaway.
+  - Entries close by themselves at the closing time, or earlier when the streamer closes them. The streamer then presses "Lanzar sorteo"; there is no automatic draw.
+  - Public giveaways also use `!registrar`: one free entry, weight 1. `!unirse` stays for minigames.
+  - One giveaway (monthly or public) is open or closed at a time.
+  - Implemented in migration `0027_suit_giveaways` and `suit_giveaway::store`. Ledger ids: the entry debit is `giveaway:chat:<message id>` (source `suit_giveaway_entry`), and its refund is `refund:<that id>` (source `suit_giveaway_refund`).
 - `suit_giveaway_results` (append-only): giveaway_id UNIQUE, winner_user_id, total_weight, roll, entries_sha256, rng `os`, algorithm `weighted-v1` (integer rejection sampling), created_at. Also written to `audit_logs`.
 - Legacy season tables and triggers are untouched and only read for history. `wallet_no_legacy_credit` never fires, because SUIT writes no `ticket_transactions`.
 

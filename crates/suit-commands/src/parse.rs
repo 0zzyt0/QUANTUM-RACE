@@ -18,15 +18,19 @@ pub enum Command {
     Join,
     /// `!turbo`: one of the 3 boosts of a running race.
     Turbo,
+    /// `!registrar [n]` / `!participar [n]`: enter the open giveaway
+    /// (n Tickets in a monthly one; one free entry in a public one).
+    Register,
 }
 
-pub const COMMANDS: [Command; 6] = [
+pub const COMMANDS: [Command; 7] = [
     Command::Wallet,
     Command::Redeem,
     Command::Heads,
     Command::Tails,
     Command::Join,
     Command::Turbo,
+    Command::Register,
 ];
 
 impl Command {
@@ -39,6 +43,7 @@ impl Command {
             Command::Tails => &["cruz"],
             Command::Join => &["unirse", "join"],
             Command::Turbo => &["turbo"],
+            Command::Register => &["registrar", "participar"],
         }
     }
 }

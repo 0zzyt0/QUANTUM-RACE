@@ -18,6 +18,7 @@ suit-core = { path = "crates/suit-core" }
 suit-db = { path = "crates/suit-db" }
 suit-economy = { path = "crates/suit-economy" }
 suit-games = { path = "crates/suit-games" }
+suit-giveaway = { path = "crates/suit-giveaway" }
 suit-commands = { path = "crates/suit-commands" }
 suit-twitch = { path = "crates/suit-twitch" }
 suit-overlay = { path = "crates/suit-overlay" }

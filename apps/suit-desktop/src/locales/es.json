@@ -940,6 +940,50 @@
       "revealed": "Ganador",
       "cancelled": "Cancelado",
       "error": "Error"
+    },
+    "live": {
+      "backToLive": "Volver a la consola real",
+      "lost": "Sin conexión con el motor",
+      "none": "Sin sorteo",
+      "demo": "Modo ensayo",
+      "state": {
+        "open": "Inscripción abierta",
+        "closed": "Inscripción cerrada",
+        "drawn": "Sorteado",
+        "cancelled": "Cancelado",
+        "no_winner": "Sin ganador"
+      },
+      "closeNow": "Cerrar inscripción",
+      "draw": "Lanzar sorteo",
+      "cancel": "Cancelar sorteo",
+      "back": "Volver",
+      "error": {
+        "invalid": "Revisa los datos: nombre, premio y una fecha de cierre entre 1 minuto y 62 días.",
+        "occupied": "Ya hay otro sorteo abierto: sortéalo o cancélalo antes.",
+        "unavailable": "Ese paso ya no es posible: el sorteo cambió de estado.",
+        "failed": "No se pudo completar. Inténtalo de nuevo."
+      },
+      "closesIn": "Cierra en",
+      "closedAt": "Cerró el",
+      "hintMonthly": "Los seguidores entran con !registrar N (N Tickets de su cartera, solo en directo). Pueden añadir más, pero no sacarlos.",
+      "hintPublic": "Cualquiera entra gratis con !registrar, una vez (solo en directo).",
+      "hintClosed": "La inscripción está cerrada. Lanza el sorteo cuando quieras.",
+      "winner": "Ganador: {{name}} ({{weight}} de {{total}})",
+      "noWinner": "Nadie elegible participó: no hay ganador. Los Tickets gastados no se devuelven.",
+      "cancelled": "Cancelado: {{reason}}. Se devolvieron todos los Tickets.",
+      "entrants": "Participantes",
+      "drawTitle": "Lanzar sorteo",
+      "drawDesc": "Rust elige el ganador con el generador aleatorio del sistema, con más probabilidad para quien metió más Tickets. Quien ya no sea elegible queda fuera. El resultado es definitivo.",
+      "reason": "Motivo (se guarda en la auditoría)",
+      "form": {
+        "name": "Nombre del sorteo",
+        "kind": "Tipo",
+        "prize": "Premio",
+        "closesAt": "Cierre de la inscripción",
+        "open": "Abrir sorteo"
+      },
+      "excluded_other": "{{count}} participantes quedaron fuera por no ser elegibles al sortear (sus Tickets se pierden).",
+      "excluded_one": "1 participante quedó fuera por no ser elegible al sortear (sus Tickets se pierden)."
     }
   },
   "settingsModules": {

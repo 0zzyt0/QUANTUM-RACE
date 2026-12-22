@@ -441,6 +441,30 @@ impl Router {
                     answer
                 }
             }
+            // `!registrar` spends Tickets in a monthly giveaway, so like a
+            // redemption it needs the live observation (owner decision,
+            // 2026-12-22). A stream drop does not touch the giveaway itself.
+            Command::Register => {
+                if receipt_exists(&mut tx, &msg.message_id).await? {
+                    Answer::None
+                } else {
+                    let (outcome, answer) = if delayed {
+                        (Outcome::Ignored, Answer::None)
+                    } else if let Some(generation) = window {
+                        let result = register(&mut tx, user, &parsed, msg).await?;
+                        spent_in = Some((
+                            generation,
+                            "chat.giveaway.register",
+                            Some(Text::RegisterOffline),
+                        ));
+                        result
+                    } else {
+                        (Outcome::Ignored, Answer::Chat(Text::RegisterOffline))
+                    };
+                    write_receipt(&mut tx, msg, "chat.giveaway.register", outcome).await?;
+                    answer
+                }
+            }
             // Silent: the host applies it to the running simulation. A
             // receipt makes it once per message (a replayed message must
             // not spend another of the three uses); it is sent after commit.
@@ -672,6 +696,68 @@ async fn join_race(
             (Outcome::Ignored, Answer::Chat(Text::NotFollower))
         }
         _ => (Outcome::Ignored, Answer::None),
+    })
+}
+
+async fn register(
+    conn: &mut SqliteConnection,
+    user: UserId,
+    parsed: &Parsed,
+    msg: &ChatMessage,
+) -> Result<(Outcome, Answer)> {
+    use suit_economy::MAX_TICKETS_PER_REQUEST;
+    use suit_giveaway::store::{self, Register};
+    let public = store::active(conn).await?.is_some_and(|g| g.is_public);
+    let count = match parsed.arg {
+        Arg::None => None,
+        Arg::Count(n) => Some(i64::from(n)),
+        Arg::Invalid => {
+            return Ok((
+                Outcome::Ignored,
+                Answer::Chat(Text::RegisterBadCount {
+                    max: MAX_TICKETS_PER_REQUEST,
+                    public,
+                }),
+            ));
+        }
+    };
+    let event_id = format!("giveaway:{}", receipt_key(&msg.message_id));
+    let result = match store::register(conn, user, count, &event_id, msg.sent_at).await {
+        Ok(r) => r,
+        // The wallet is not active yet (production before activation).
+        Err(e) if e.code == ErrorCode::InvalidStateTransition => {
+            return Ok((Outcome::Ignored, Answer::Chat(Text::WalletOff)));
+        }
+        Err(e) => return Err(e),
+    };
+    Ok(match result {
+        Register::Entered { added, total } if !public => (
+            Outcome::Applied,
+            Answer::Chat(Text::Registered { added, total }),
+        ),
+        Register::Entered { .. } => (Outcome::Applied, Answer::Chat(Text::RegisteredPublic)),
+        Register::Duplicate => (Outcome::Applied, Answer::None),
+        Register::AlreadyIn => (Outcome::Ignored, Answer::Chat(Text::AlreadyRegistered)),
+        Register::BadCount => (
+            Outcome::Ignored,
+            Answer::Chat(Text::RegisterBadCount {
+                max: MAX_TICKETS_PER_REQUEST,
+                public,
+            }),
+        ),
+        Register::NotEnoughTickets { have } => (
+            Outcome::Ignored,
+            Answer::Chat(Text::RegisterNoTickets {
+                count: count.unwrap_or(1),
+                have,
+            }),
+        ),
+        Register::NoGiveaway => (Outcome::Ignored, Answer::Chat(Text::NoGiveaway)),
+        Register::NotEligible(Verdict::Quarantined) => (Outcome::Ignored, Answer::QuarantineNotice),
+        Register::NotEligible(Verdict::NotFollower) => {
+            (Outcome::Ignored, Answer::Chat(Text::NotFollower))
+        }
+        Register::NotEligible(_) => (Outcome::Ignored, Answer::None),
     })
 }
 

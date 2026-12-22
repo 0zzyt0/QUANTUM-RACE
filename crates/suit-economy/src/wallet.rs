@@ -33,6 +33,11 @@ pub const ADMIN_ADJUSTMENT: &str = "admin_adjustment";
 /// earning switch nor the eligibility gate, and it does not count as
 /// lifetime QC.
 pub const MINIGAME_REFUND: &str = "minigame_refund";
+/// Tickets entered into a monthly giveaway with `!registrar` (SQP-049).
+pub const GIVEAWAY_ENTRY: &str = "suit_giveaway_entry";
+/// Tickets returned when a monthly giveaway is cancelled. Written only by
+/// [`refund_giveaway_tickets`].
+pub const GIVEAWAY_REFUND: &str = "suit_giveaway_refund";
 
 /// One ledger operation. `event_id` is the idempotency key: the IRC message id,
 /// the EventSub message id, or a UUID for operator actions.
@@ -64,7 +69,7 @@ impl Op<'_> {
     }
 
     fn reject_refund_source(&self) -> Result<()> {
-        if self.source == MINIGAME_REFUND {
+        if self.source == MINIGAME_REFUND || self.source == GIVEAWAY_REFUND {
             return Err(invalid("use a dedicated refund operation"));
         }
         Ok(())
@@ -789,6 +794,43 @@ pub async fn refund_tickets(
         };
         Ok(record_movement(&mut tx, &movement).await?.0)
     }.await;
+    finish(tx, result).await
+}
+
+/// Return the Tickets of one monthly-giveaway entry when the giveaway is
+/// cancelled, even if the viewer is now blocked or earning is off. The
+/// original debit (`charge`, source [`GIVEAWAY_ENTRY`]) fixes the owner and
+/// the amount; the refund id is `refund:<charge>`, so it happens once.
+pub async fn refund_giveaway_tickets(
+    conn: &mut SqliteConnection,
+    user: UserId,
+    charge: &str,
+    at: Millis,
+) -> Result<Applied> {
+    let mut tx = savepoint(conn).await?;
+    let result = async {
+        let amount: i64 = sqlx::query_scalar(
+            "SELECT -amount FROM ticket_wallet_transactions WHERE event_id = ? AND user_id = ? AND source = ? AND amount < 0",
+        )
+        .bind(charge)
+        .bind(user)
+        .bind(GIVEAWAY_ENTRY)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(db_err)?
+        .ok_or_else(|| Error::new(ErrorCode::Conflict, "no matching giveaway ticket entry"))?;
+        let movement = Movement {
+            event_id: format!("refund:{charge}"),
+            user,
+            amount,
+            source: GIVEAWAY_REFUND,
+            reference: Some(charge),
+            actor: "system",
+            at,
+        };
+        Ok(record_movement(&mut tx, &movement).await?.0)
+    }
+    .await;
     finish(tx, result).await
 }
 

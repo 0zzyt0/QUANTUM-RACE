@@ -1018,3 +1018,89 @@ async fn datahack_deduplicates_both_entry_and_guesses() {
     assert_eq!(end.end, Some(End::Solved));
     assert_eq!(e.wallet(u).await.0, 1250);
 }
+
+/// SQP-049: `!registrar N` enters Tickets of a monthly giveaway, only
+/// while live; a public giveaway takes one free entry from anyone.
+#[tokio::test]
+async fn registrar_enters_giveaways_only_while_live() {
+    use suit_giveaway::store::{self, NewGiveaway};
+    let mut e = env(DataEnvironment::Demo).await;
+    let u = e.follower("81", 6_000).await;
+    assert!(e.text("81", "!canjear 5", T0).await.is_some());
+    assert_eq!(e.wallet(u).await, (1_000, 5));
+
+    assert_eq!(
+        e.text("81", "!registrar 2", T0 + 100).await.as_deref(),
+        Some("@pilot81 ahora mismo no hay ningún sorteo abierto.")
+    );
+    let mut c = e.pool.acquire().await.unwrap();
+    let monthly = NewGiveaway {
+        name: "Diciembre".into(),
+        is_public: false,
+        prize_label: "Teclado".into(),
+        closes_at: T0 + 86_400_000,
+    };
+    let g = store::open(&mut c, &monthly, "streamer", T0 + 200)
+        .await
+        .unwrap();
+    drop(c);
+
+    let r = e.text("81", "!registrar 2", T0 + 1_000).await.unwrap();
+    assert_eq!(
+        r,
+        "@pilot81 has metido 2 Tickets en el sorteo. Llevas 2 en total."
+    );
+    let r = e.text("81", "!participar", T0 + 2_000).await.unwrap();
+    assert!(r.contains("1 Ticket ") && r.contains("Llevas 3"), "{r}");
+    let r = e.text("81", "!registrar 9", T0 + 3_000).await.unwrap();
+    assert!(r.contains("pides 9 y tienes 2"), "{r}");
+    assert!(
+        e.text("81", "!registrar dos", T0 + 3_500)
+            .await
+            .unwrap()
+            .contains("entre 1 y")
+    );
+    assert_eq!(e.wallet(u).await.1, 2);
+
+    // Offline: refused, recorded, nothing spent, and the giveaway goes on.
+    e.gate.close();
+    let r = e.text("81", "!registrar 1", T0 + 4_000).await.unwrap();
+    assert_eq!(r, "@pilot81 !registrar solo funciona durante el directo.");
+    assert_eq!(e.wallet(u).await.1, 2);
+    let mut c = e.pool.acquire().await.unwrap();
+    assert_eq!(
+        store::get(&mut c, &g.id).await.unwrap().state,
+        store::State::Open
+    );
+    store::cancel(&mut c, &g.id, "prueba", "streamer", T0 + 5_000)
+        .await
+        .unwrap();
+    drop(c);
+    assert_eq!(e.wallet(u).await.1, 5, "cancel refunds");
+
+    // Public: a non-follower enters once, free.
+    e.gate.open(T0 + 5_500);
+    let mut c = e.pool.acquire().await.unwrap();
+    let public = NewGiveaway {
+        is_public: true,
+        ..monthly
+    };
+    store::open(&mut c, &public, "streamer", T0 + 6_000)
+        .await
+        .unwrap();
+    drop(c);
+    let r = e.text("82", "!registrar", T0 + 7_000).await.unwrap();
+    assert_eq!(r, "@pilot82 ¡ya estás en el sorteo!");
+    let r = e.text("82", "!registrar", T0 + 8_000).await.unwrap();
+    assert!(r.contains("ya estabas"), "{r}");
+    let r = e.text("81", "!registrar 3", T0 + 9_000).await.unwrap();
+    assert!(r.contains("sin número"), "{r}");
+    assert_eq!(e.wallet(u).await.1, 5);
+    let kinds: Vec<String> = sqlx::query_scalar(
+        "SELECT outcome FROM twitch_event_receipts WHERE event_type = 'chat.giveaway.register' ORDER BY rowid",
+    )
+    .fetch_all(&e.pool)
+    .await
+    .unwrap();
+    assert_eq!(kinds.iter().filter(|k| *k == "applied").count(), 3);
+}

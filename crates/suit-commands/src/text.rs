@@ -87,6 +87,29 @@ pub enum Text {
         fee: i64,
         qc: i64,
     },
+    /// `!registrar` accepted in a monthly giveaway (SQP-049).
+    Registered {
+        added: i64,
+        total: i64,
+    },
+    /// `!registrar` accepted in a public giveaway.
+    RegisteredPublic,
+    /// A second `!registrar` in a public giveaway.
+    AlreadyRegistered,
+    /// `!registrar N` with fewer than N Tickets.
+    RegisterNoTickets {
+        count: i64,
+        have: i64,
+    },
+    /// `!registrar` with a bad count (a public giveaway takes none).
+    RegisterBadCount {
+        max: i64,
+        public: bool,
+    },
+    /// No giveaway takes entries now.
+    NoGiveaway,
+    /// `!registrar` while the stream is offline.
+    RegisterOffline,
 }
 
 impl Text {
@@ -266,6 +289,58 @@ impl Text {
                 "{who} you joined Minería Loca! Entry: {} QC. Pick an asteroid with !1 to !6.",
                 n(*fee)
             ),
+            (Text::Registered { added, total }, Lang::Es) => format!(
+                "{who} has metido {} {} en el sorteo. Llevas {} en total.",
+                n(*added),
+                if *added == 1 { "Ticket" } else { "Tickets" },
+                n(*total)
+            ),
+            (Text::Registered { added, total }, Lang::En) => format!(
+                "{who} you entered {} {} into the giveaway. {} in total.",
+                n(*added),
+                if *added == 1 { "Ticket" } else { "Tickets" },
+                n(*total)
+            ),
+            (Text::RegisteredPublic, Lang::Es) => format!("{who} ¡ya estás en el sorteo!"),
+            (Text::RegisteredPublic, Lang::En) => format!("{who} you are in the giveaway!"),
+            (Text::AlreadyRegistered, Lang::Es) => {
+                format!("{who} ya estabas en el sorteo: en los sorteos públicos se entra una vez.")
+            }
+            (Text::AlreadyRegistered, Lang::En) => {
+                format!("{who} you were already in: public giveaways take one entry each.")
+            }
+            (Text::RegisterNoTickets { count, have }, Lang::Es) => format!(
+                "{who} no tienes Tickets suficientes: pides {} y tienes {}. Consigue más con !canjear.",
+                n(*count),
+                n(*have)
+            ),
+            (Text::RegisterNoTickets { count, have }, Lang::En) => format!(
+                "{who} not enough Tickets: you asked for {} and have {}. Get more with !canjear.",
+                n(*count),
+                n(*have)
+            ),
+            (Text::RegisterBadCount { public: true, .. }, Lang::Es) => {
+                format!("{who} en este sorteo basta con !registrar, sin número.")
+            }
+            (Text::RegisterBadCount { public: true, .. }, Lang::En) => {
+                format!("{who} in this giveaway just type !registrar, with no number.")
+            }
+            (Text::RegisterBadCount { max, .. }, Lang::Es) => {
+                format!("{who} usa !registrar N, con N entre 1 y {}.", n(*max))
+            }
+            (Text::RegisterBadCount { max, .. }, Lang::En) => {
+                format!("{who} use !registrar N, with N from 1 to {}.", n(*max))
+            }
+            (Text::NoGiveaway, Lang::Es) => {
+                format!("{who} ahora mismo no hay ningún sorteo abierto.")
+            }
+            (Text::NoGiveaway, Lang::En) => format!("{who} there is no open giveaway right now."),
+            (Text::RegisterOffline, Lang::Es) => {
+                format!("{who} !registrar solo funciona durante el directo.")
+            }
+            (Text::RegisterOffline, Lang::En) => {
+                format!("{who} !registrar only works during the live stream.")
+            }
             (Text::MiningNoQc { fee, qc }, Lang::Es) => format!(
                 "{who} no tienes QC suficientes para Minería Loca: la entrada cuesta {} QC y tienes {} QC.",
                 n(*fee),
