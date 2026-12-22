@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-22 — ChatGPT — SQP-048 DataHack claim
+
+[Owner decisions and scope](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950338229). Two lives per player and a full QC or ticket prize set by the streamer. End without an award when nobody solves the word. Natural expiry and cancellation are separate outcomes. Claim only, no implementation tests yet.
+
 ## 2026-12-22 — Claude — SQP-045 the streamer's own Race music
 
 - Owner go ("Música propia Carrera"). Branch `feature/claude/SQP-045-race-custom-music`, synced onto `develop` `2327454`; SQP-044 marked DONE (#138).
