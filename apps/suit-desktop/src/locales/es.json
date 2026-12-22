@@ -62,7 +62,7 @@
       "coinDesc": "Moneda 3D UEE vs Vanduul por mayoría de chat sin coste de entrada.",
       "quizDesc": "Preguntas de Star Citizen con rondas automáticas y premios configurables.",
       "miningDesc": "6 asteroides en 3 rondas con oro y Quantanium inestable (consola de ensayo).",
-      "datahackDesc": "Palabra oculta colaborativa con 3 comodines !letra (consola de ensayo)."
+      "datahackDesc": "Descifra la palabra con !hack. Tienes 2 vidas y 3 comodines !letra compartidos."
     }
   },
   "viewers": {
@@ -258,6 +258,46 @@
     }
   },
   "datahack": {
+    "live": {
+      "back": "Volver a la partida en directo",
+      "offline": "El directo no está activo: abre la partida cuando estés en directo.",
+      "setup": "Abrir partida en directo",
+      "lobbySeconds": "Inscripción (s)",
+      "errors": {
+        "invalid": "Revisa la palabra, el banco y los importes. El premio en QC debe superar la entrada.",
+        "occupied": "Ya hay otro juego en marcha.",
+        "paused": "Ese tipo de premio está en pausa.",
+        "unavailable": "Hace falta el directo activo (y la cartera de Tickets para premios en Tickets).",
+        "failed": "No se pudo completar la operación."
+      },
+      "end": {
+        "owner": "Partida cancelada: entradas devueltas.",
+        "offline": "Se cortó el directo: partida cancelada y entradas devueltas.",
+        "noPlayers": "Nadie se apuntó: partida cancelada.",
+        "paused": "El premio estaba en pausa al terminar: partida cancelada y entradas devueltas.",
+        "solved": "Palabra descifrada. Premio entregado.",
+        "noWinner": "Sin ganador. No se entrega premio ni se devuelven las entradas.",
+        "ineligible": "El ganador dejó de ser elegible. Entradas devueltas."
+      },
+      "online": "Directo verificado · Inscripción para seguidores con !unirse",
+      "lost": "Se ha perdido la conexión con DataHack.",
+      "players": "Con vidas",
+      "source": "Origen de la palabra",
+      "manual": "Palabra privada",
+      "bank": "Banco local (.txt)",
+      "prizeKind": "Tipo de premio",
+      "prize": "Premio íntegro",
+      "entryCostQc": "Entrada (QC)",
+      "safetySeconds": "Margen de entrega del chat (s)",
+      "category": "Pista pública opcional",
+      "open": "Abrir DataHack",
+      "wordRules": "De 4 a 32 letras, con al menos 4 distintas. El banco admite una palabra por línea en UTF-8 (máximo 1 MB). Se elige una al azar.",
+      "rules": "Cada jugador tiene 2 vidas y 5 minutos. Solo un !hack fallido consume una vida. El primero que acierte recibe el premio íntegro.",
+      "hints": "Hay 3 comodines compartidos. Cada 90 s, !letra X revela todas las apariciones de X. Si la letra no aparece, se gasta el comodín y conservas tus vidas.",
+      "money": "!unirse cobra la entrada. Si nadie acierta, se pierden las entradas y no se entrega premio. Al cancelar o perder el directo se devuelven las entradas.",
+      "guess": "!hack <palabra>",
+      "cancel": "Se cancelará la partida y se devolverán todas las entradas."
+    },
     "consoleTitle": "DataHack · Terminal de descifrado",
     "emptyTitle": "Sin intrusión DataHack activa",
     "emptyDesc": "Selecciona un escenario de ensayo para comprobar el contador de 5 minutos, el bloqueo inicial de 90 s de !letra, el enfriamiento y la revelación final.",

@@ -1,8 +1,12 @@
 //! DataHack (ADR-0023 §9). Only a public projection can leave the host.
 //! The caller verifies follower status and owns the wallet and chat receipts.
 
+mod session;
+pub use session::*;
+
 use crate::RewardKind;
 use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
 use suit_core::{Error, ErrorCode, MAX_EXACT, Millis, Result};
 use suit_economy::UserId;
 
@@ -26,10 +30,10 @@ pub struct Rules {
 impl Rules {
     pub fn check(&self) -> Result<()> {
         let cap = match self.prize_kind {
-            RewardKind::Qc => 10_000_000,
+            RewardKind::Qc => 100_000,
             RewardKind::Tickets => 1_000,
         };
-        if !(1..=100_000).contains(&self.entry_cost_qc)
+        if !(1..=10_000).contains(&self.entry_cost_qc)
             || !(1..=cap).contains(&self.prize_amount)
             || (self.prize_kind == RewardKind::Qc && self.entry_cost_qc >= self.prize_amount)
         {
@@ -77,11 +81,11 @@ impl<'a> Command<'a> {
     }
 }
 
-use std::collections::{BTreeMap, BTreeSet};
-
 /// Chat receipts must be checked by the host before forwarding a command.
 /// Processing order decides the first correct guess. The send time controls
 /// the answer window, and delivery grace never extends that window.
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "Self")]
 pub struct Round {
     rules: Rules,
     word: String,
@@ -92,7 +96,7 @@ pub struct Round {
     result: Option<Outcome>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Outcome {
     Solved {
         user: UserId,
@@ -127,6 +131,21 @@ pub struct PublicView<'a> {
     pub revealed_word: Option<&'a str>,
 }
 
+fn normalize(raw: &str) -> Result<String> {
+    let word: String = raw
+        .trim()
+        .chars()
+        .map(letter)
+        .collect::<Option<_>>()
+        .ok_or_else(invalid)?;
+    if !(4..=32).contains(&word.chars().count())
+        || word.chars().collect::<BTreeSet<_>>().len() <= WILDCARDS
+    {
+        return Err(invalid());
+    }
+    Ok(word)
+}
+
 impl Round {
     /// Start with the paid lobby roster. At least one position stays masked
     /// even if all three distinct global hints hit.
@@ -135,21 +154,19 @@ impl Round {
         if !(0..=MAX_EXACT - DURATION_MS - LETTER_DELAY_MS).contains(&started)
             || roster.is_empty()
             || roster.iter().any(|id| *id <= 0)
-            || !(4..=32).contains(&word.chars().count())
         {
             return Err(invalid());
         }
-        let word: String = word
-            .chars()
-            .map(letter)
-            .collect::<Option<_>>()
-            .ok_or_else(invalid)?;
+        let word = normalize(word)?;
         let players: BTreeMap<_, _> = roster.iter().map(|&id| (id, LIVES)).collect();
-        if players.len() != roster.len() || word.chars().collect::<BTreeSet<_>>().len() <= WILDCARDS
-        {
+        if players.len() != roster.len() {
             return Err(invalid());
         }
-        Ok(Self {
+        Ok(Self::new(rules, word, started, players))
+    }
+
+    fn new(rules: Rules, word: String, started: Millis, players: BTreeMap<UserId, u8>) -> Self {
+        Self {
             rules,
             word,
             started,
@@ -157,7 +174,7 @@ impl Round {
             letters: vec![],
             last_letter: None,
             result: None,
-        })
+        }
     }
 
     pub fn lives(&self, user: UserId) -> Option<u8> {

@@ -174,8 +174,10 @@ impl Router {
             Some([d @ b'1'..=b'6']) => Some(d - b'0'),
             _ => None,
         };
+        use suit_games::datahack::{Command as Hack, Play};
+        let hack = Hack::parse(text);
         let parsed = self.aliases.parse(&msg.text);
-        if parsed.is_none() && letter.is_none() && slot.is_none() {
+        if parsed.is_none() && letter.is_none() && slot.is_none() && hack.is_none() {
             return Ok(None);
         }
         let times_ok = [msg.sent_at, msg.received_at]
@@ -253,8 +255,8 @@ impl Router {
             });
         }
         // Like a Quiz answer: never create a viewer from it, and store a
-        // receipt only for a player of the current Mining round.
-        if let Some(slot) = slot {
+        // receipt only for a player of the current Mining or DataHack round.
+        if slot.is_some() || hack.is_some() {
             use suit_games::mining::Pick;
             if receipt_exists(&mut tx, &msg.message_id).await? {
                 return Ok(None);
@@ -267,32 +269,56 @@ impl Router {
                     .map_err(db_err)?;
             let Some(user) = user else { return Ok(None) };
             let observation = live.quiz_observation().filter(|_| !delayed);
-            let result = suit_games::mining::pick(
-                &mut tx,
-                user,
-                slot,
-                msg.sent_at,
-                msg.received_at,
-                observation,
-            )
-            .await?;
-            let outcome = match result {
-                Pick::NotPlaying => return Ok(None),
-                Pick::Applied => Outcome::Applied,
-                Pick::Ignored | Pick::Quarantined => Outcome::Ignored,
+            let (event, outcome, quarantine) = if let Some(slot) = slot {
+                let result = suit_games::mining::pick(
+                    &mut tx,
+                    user,
+                    slot,
+                    msg.sent_at,
+                    msg.received_at,
+                    observation,
+                )
+                .await?;
+                let outcome = match result {
+                    Pick::NotPlaying => return Ok(None),
+                    Pick::Applied => Outcome::Applied,
+                    Pick::Ignored | Pick::Quarantined => Outcome::Ignored,
+                };
+                ("chat.mining.pick", outcome, result == Pick::Quarantined)
+            } else {
+                let event = if matches!(hack, Some(Hack::Guess(_))) {
+                    "chat.datahack.guess"
+                } else {
+                    "chat.datahack.letter"
+                };
+                let result = suit_games::datahack::play(
+                    &mut tx,
+                    user,
+                    text,
+                    msg.sent_at,
+                    msg.received_at,
+                    observation,
+                )
+                .await?;
+                let outcome = match result {
+                    Play::NotPlaying => return Ok(None),
+                    Play::Applied => Outcome::Applied,
+                    Play::Ignored | Play::Quarantined => Outcome::Ignored,
+                };
+                (event, outcome, result == Play::Quarantined)
             };
-            write_receipt(&mut tx, msg, "chat.mining.pick", outcome).await?;
+            write_receipt(&mut tx, msg, event, outcome).await?;
             if self.live_now() != live {
                 tx.rollback().await.map_err(db_err)?;
                 let mut retry = pool.begin_with("BEGIN IMMEDIATE").await.map_err(db_err)?;
                 if !receipt_exists(&mut retry, &msg.message_id).await? {
-                    write_receipt(&mut retry, msg, "chat.mining.pick", Outcome::Ignored).await?;
+                    write_receipt(&mut retry, msg, event, Outcome::Ignored).await?;
                 }
                 retry.commit().await.map_err(db_err)?;
                 return Ok(None);
             }
             tx.commit().await.map_err(db_err)?;
-            return Ok(if result == Pick::Quarantined {
+            return Ok(if quarantine {
                 self.quarantine_notice(msg)
             } else {
                 None
@@ -564,6 +590,33 @@ async fn join_open_lobby(
         Some(Game::Mining) => {
             let (o, a) = join_mining(conn, user, msg, live).await?;
             (Some("chat.mining.join"), o, a)
+        }
+        Some(Game::DataHack) => {
+            use suit_games::datahack::{self, Join};
+            let ignored = (Some("chat.datahack.join"), Outcome::Ignored, Answer::None);
+            let Some(obs) = live
+                .quiz_observation()
+                .filter(|_| msg.text.trim().eq_ignore_ascii_case("!unirse"))
+            else {
+                return Ok(ignored);
+            };
+            let (outcome, answer) =
+                match datahack::join(conn, user, &msg.display_name, obs, msg.sent_at).await? {
+                    Join::Joined(fee) => {
+                        (Outcome::Applied, Answer::Chat(Text::DataHackJoined { fee }))
+                    }
+                    Join::NotEnoughQc(fee) => {
+                        (Outcome::Ignored, Answer::Chat(Text::DataHackNoQc { fee }))
+                    }
+                    Join::NotEligible(Verdict::Quarantined) => {
+                        (Outcome::Ignored, Answer::QuarantineNotice)
+                    }
+                    Join::NotEligible(Verdict::NotFollower) => {
+                        (Outcome::Ignored, Answer::Chat(Text::NotFollower))
+                    }
+                    _ => return Ok(ignored),
+                };
+            (Some("chat.datahack.join"), outcome, answer)
         }
         // The Quiz is joined above; Coin has no lobby.
         Some(Game::Quiz | Game::Coin) | None => (None, Outcome::Ignored, Answer::None),

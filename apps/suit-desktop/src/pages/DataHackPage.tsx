@@ -43,6 +43,8 @@ import {
   type DataHackScenarioId,
 } from '../components/minigameConsoleModels';
 
+import { LiveDataHack } from './LiveDataHack';
+
 interface DataHackPageProps {
   onOpenObs?: () => void;
 }
@@ -61,13 +63,19 @@ const SCENARIO_ORDER: readonly DataHackScenarioId[] = [
   'error',
 ];
 
-/**
- * DataHack desktop operator console (SQP-020).
- *
- * Runs in rehearsal mode until the live host is connected. Public state never holds
- * or renders the hidden word before `phase === 'reveal' || phase === 'finished'`.
- */
-export function DataHackPage({ onOpenObs }: DataHackPageProps) {
+export function DataHackPage(props: DataHackPageProps) {
+  const [demo, setDemo] = useState(false);
+  const { t } = useTranslation();
+  if (!demo) return <LiveDataHack {...props} onDemo={() => setDemo(true)} />;
+  return (
+    <>
+      <SuitButton onClick={() => setDemo(false)}>{t('datahack.live.back')}</SuitButton>
+      <DataHackRehearsal {...props} />
+    </>
+  );
+}
+
+function DataHackRehearsal({ onOpenObs }: DataHackPageProps) {
   const { t, i18n } = useTranslation();
   const locale: SuitLocale = i18n.language === 'en' ? 'en' : 'es';
 

@@ -8,3 +8,4 @@ export * from './race';
 export * from './alerts';
 export * from './quiz';
 export * from './mining';
+export * from './datahack';

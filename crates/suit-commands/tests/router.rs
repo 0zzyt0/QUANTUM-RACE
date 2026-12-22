@@ -956,3 +956,65 @@ async fn mining_joins_with_unirse_and_picks_with_bang_digits() {
     let v = mining::info(&mut c, T0 + 63_000).await.unwrap().unwrap();
     assert_eq!(v.phase, mining::Phase::Running);
 }
+
+#[tokio::test]
+async fn datahack_deduplicates_both_entry_and_guesses() {
+    use suit_games::{
+        RewardKind,
+        datahack::{self as dh, Config, End, Rules, Source},
+    };
+    let mut e = env(DataEnvironment::Demo).await;
+    let u = e.follower("71", 500).await;
+    let mut c = e.pool.acquire().await.unwrap();
+    let cfg = Config {
+        rules: Rules {
+            entry_cost_qc: 50,
+            prize_kind: RewardKind::Qc,
+            prize_amount: 800,
+        },
+        lobby_seconds: 15,
+        safety_seconds: 3,
+        category: String::new(),
+    };
+    let obs = e.gate.current().quiz_observation().unwrap();
+    let v = dh::open(&mut c, cfg, Source::Manual("orbita".into()), obs, T0)
+        .await
+        .unwrap();
+    drop(c);
+    let join = e.msg("71", "!unirse", T0 + 1000);
+    let text = e.router.handle(&e.pool, &join).await.unwrap().unwrap().text;
+    assert!(text.contains("DataHack") && text.contains("50 QC"));
+    assert!(e.router.handle(&e.pool, &join).await.unwrap().is_none());
+    assert_eq!(e.text("71", "!unirse", T0 + 2000).await, None);
+    assert_eq!(e.wallet(u).await.0, 450);
+    let tick = |at| {
+        dh::guarded_step(
+            &e.pool,
+            Some((&v.id, obs.generation)),
+            || Some(obs.generation),
+            move || at,
+        )
+    };
+    tick(T0 + 15_000).await.unwrap();
+    let before = e.receipts().await.len();
+    assert_eq!(e.text("71", "hack orbita", T0 + 20_000).await, None);
+    assert_eq!(e.receipts().await.len(), before);
+    assert_eq!(e.text("71", "!letra Z", T0 + 106_000).await, None);
+    let miss = e.msg("71", "!hack luna", T0 + 107_000);
+    for _ in 0..2 {
+        assert!(e.router.handle(&e.pool, &miss).await.unwrap().is_none());
+    }
+    assert_eq!(e.text("71", "!hack órbita", T0 + 108_000).await, None);
+    assert_eq!(e.receipts().await.len(), before + 3);
+    let end = dh::guarded_step(
+        &e.pool,
+        Some((&v.id, obs.generation)),
+        || Some(obs.generation),
+        || T0 + 109_000,
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(end.end, Some(End::Solved));
+    assert_eq!(e.wallet(u).await.0, 1250);
+}

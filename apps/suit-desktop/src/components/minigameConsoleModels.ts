@@ -47,8 +47,8 @@ export const DATAHACK_INITIAL_LOCK_MS = 90_000;
 export const DATAHACK_COOLDOWN_MS = 90_000;
 
 export const DATAHACK_CONFIG_BOUNDS = {
-  entryCostQc: { min: 1, max: 100_000 },
-  prizeQc: { min: 1, max: 10_000_000 },
+  entryCostQc: { min: 1, max: 10_000 },
+  prizeQc: { min: 1, max: 100_000 },
   prizeTickets: { min: 1, max: 1_000 },
   durationSec: { min: 60, max: 600 },
   categoryMaxLen: 40,

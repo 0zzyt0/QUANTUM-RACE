@@ -72,6 +72,12 @@ pub enum Text {
         fee: i64,
         qc: i64,
     },
+    DataHackJoined {
+        fee: i64,
+    },
+    DataHackNoQc {
+        fee: i64,
+    },
     /// `!unirse` accepted into Minería Loca (SQP-047b).
     MiningJoined {
         fee: i64,
@@ -228,6 +234,22 @@ impl Text {
             ),
             (Text::RaceJoined { fee }, Lang::En) => format!(
                 "{who} you are on the Quantum Race grid! Entry: {} QC.",
+                n(*fee)
+            ),
+            (Text::DataHackJoined { fee }, Lang::Es) => format!(
+                "{who} ¡estás en DataHack! Entrada de {} QC. 2 vidas. !hack <palabra> · !letra X",
+                n(*fee)
+            ),
+            (Text::DataHackJoined { fee }, Lang::En) => format!(
+                "{who} you joined DataHack for {} QC. 2 lives. !hack <word> · !letra X",
+                n(*fee)
+            ),
+            (Text::DataHackNoQc { fee }, Lang::Es) => format!(
+                "{who} saldo insuficiente para DataHack. Necesitas {} QC.",
+                n(*fee)
+            ),
+            (Text::DataHackNoQc { fee }, Lang::En) => format!(
+                "{who} insufficient balance for DataHack. You need {} QC.",
                 n(*fee)
             ),
             (Text::MiningJoined { fee: 0 }, Lang::Es) => {
