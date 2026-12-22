@@ -589,6 +589,8 @@ async fn open_race(e: &Env, fee: i64) -> String {
         caja_label: None,
         entry_fee_qc: fee,
         lobby_seconds: 60,
+        laps: 1,
+        music_track: "auto".into(),
     };
     suit_games::race::round::open_race(&mut c, cfg, T0)
         .await

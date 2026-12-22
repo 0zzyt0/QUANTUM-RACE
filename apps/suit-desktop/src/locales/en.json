@@ -733,7 +733,10 @@
       "prizeKind": "Prize type",
       "prizeAmount": "Prize pool",
       "cajaLabel": "La Caja gift",
-      "lobbySeconds": "Entries open for"
+      "lobbySeconds": "Entries open for",
+      "laps": "Laps",
+      "musicTrack": "Music",
+      "group": "Track type"
     },
     "rulesTitle": "Commands and OBS link",
     "liveRulesDesc": "Followers who are not quarantined only. !unirse pays the entry fee once; !turbo gives a 1.5 s boost, up to 3 per race. Exploded ships respawn; nobody is knocked out. The Rust engine decides and pays the podium.",
@@ -759,7 +762,7 @@
     "catalog": {
       "title": "Circuit catalog (50 tracks) & Hyper-Chiptune music",
       "badge": "{{tracks}} tracks · {{anthems}} anthems",
-      "desc": "Browse all 5 closed circuits with customizable laps, all 5 open routes, and audition all 10 local DMCA-free Hyper-Chiptune anthems. Available now in OBS ?demo=1 preview; live Rust race selection arrives in SQP-039.",
+      "desc": "Browse all 5 closed circuits with customizable laps, all 5 open routes, and audition all 10 local DMCA-free Hyper-Chiptune anthems. For a live race, pick the system, laps and music in the form above.",
       "groupLabel": "Circuit type",
       "groupClosed": "5 Closed circuits",
       "groupOpen": "5 Open routes",
@@ -775,7 +778,14 @@
       "musicIdle": "Click any anthem to audition",
       "nowPlaying": "Playing: {{title}}",
       "musicVolume": "Music audition volume"
-    }
+    },
+    "music": {
+      "auto": "Automatic (system theme)",
+      "off": "No music"
+    },
+    "lapsDuration": "{{laps}} laps · ~{{seconds}} s",
+    "openDuration": "Open route · ~{{seconds}} s",
+    "statusLaps": "{{laps}} laps"
   },
   "giveaway": {
     "status": {

@@ -7,6 +7,7 @@ import { isIpcError } from '../ipc/core';
 import type {
   RaceConfig,
   RaceEndReason,
+  RaceMusicTrack,
   RacePrizeKind,
   RaceSize,
   RaceSystem,
@@ -24,10 +25,33 @@ export const LIVE_RACE_BOUNDS = {
   prizeTickets: { min: 1, max: 1_000 },
   lobbySeconds: { min: 15, max: 600 },
   variant: { min: 0, max: 4 },
+  laps: { min: 1, max: 10 },
   cajaLabelMaxLen: 60,
 } as const;
 
-export const RACE_SYSTEMS: readonly RaceSystem[] = ['stanton', 'pyro', 'nyx', 'terra', 'crusader'];
+export const RACE_OPEN_SYSTEMS: readonly RaceSystem[] = [
+  'stanton',
+  'pyro',
+  'nyx',
+  'terra',
+  'crusader',
+];
+/** Raced over laps (SQP-039). */
+export const RACE_CLOSED_SYSTEMS: readonly RaceSystem[] = [
+  'arccorp',
+  'microtech',
+  'hurston',
+  'grimhex',
+  'orison',
+];
+export const RACE_SYSTEMS: readonly RaceSystem[] = [...RACE_OPEN_SYSTEMS, ...RACE_CLOSED_SYSTEMS];
+export const RACE_MUSIC_TRACKS: readonly RaceMusicTrack[] = ['auto', 'off', ...RACE_SYSTEMS];
+/** Laps a closed circuit starts with. */
+export const DEFAULT_CLOSED_LAPS = 3;
+
+export function isClosedRaceSystem(system: RaceSystem): boolean {
+  return RACE_CLOSED_SYSTEMS.includes(system);
+}
 export const RACE_SIZES: readonly RaceSize[] = ['small', 'medium', 'large', 'xl'];
 /** Target race length per size, in seconds. */
 export const RACE_SIZE_SECONDS: Record<RaceSize, number> = {
@@ -36,6 +60,20 @@ export const RACE_SIZE_SECONDS: Record<RaceSize, number> = {
   large: 120,
   xl: 150,
 };
+
+/** Same as Rust `race_ms_for`: 3 laps take the size's target, 30 s–5 min. */
+export function raceTargetSeconds(size: RaceSize, system: RaceSystem, laps: number): number {
+  const target = RACE_SIZE_SECONDS[size];
+  if (!isClosedRaceSystem(system)) return target;
+  return Math.min(300, Math.max(30, Math.floor((target * laps) / 3)));
+}
+
+/** Laps after a system change: open routes run once, circuits keep a valid count. */
+export function lapsForSystem(system: RaceSystem, laps: number): number {
+  if (!isClosedRaceSystem(system)) return 1;
+  const b = LIVE_RACE_BOUNDS.laps;
+  return laps > b.min && laps <= b.max ? laps : DEFAULT_CLOSED_LAPS;
+}
 
 export interface LiveRaceDraft {
   system: RaceSystem;
@@ -46,6 +84,8 @@ export interface LiveRaceDraft {
   cajaLabel: string;
   entryFeeQc: string;
   lobbySeconds: string;
+  laps: number;
+  musicTrack: RaceMusicTrack;
 }
 
 export const DEFAULT_LIVE_RACE_DRAFT: LiveRaceDraft = {
@@ -57,9 +97,12 @@ export const DEFAULT_LIVE_RACE_DRAFT: LiveRaceDraft = {
   cajaLabel: '',
   entryFeeQc: '100',
   lobbySeconds: '60',
+  laps: 1,
+  musicTrack: 'auto',
 };
 
-export type LiveRaceField = 'prizeAmount' | 'cajaLabel' | 'entryFeeQc' | 'lobbySeconds' | 'variant';
+export type LiveRaceField =
+  'prizeAmount' | 'cajaLabel' | 'entryFeeQc' | 'lobbySeconds' | 'variant' | 'laps' | 'musicTrack';
 
 export type LiveRaceValidation =
   | { ok: true; config: RaceConfig }
@@ -96,6 +139,13 @@ export function validateLiveRaceConfig(draft: LiveRaceDraft): LiveRaceValidation
   const v = LIVE_RACE_BOUNDS.variant;
   if (!Number.isInteger(draft.variant) || draft.variant < v.min || draft.variant > v.max) {
     return { ok: false, field: 'variant', reason: 'outOfRange', ...v };
+  }
+  const lapBounds = isClosedRaceSystem(draft.system) ? LIVE_RACE_BOUNDS.laps : { min: 1, max: 1 };
+  if (!Number.isInteger(draft.laps) || draft.laps < lapBounds.min || draft.laps > lapBounds.max) {
+    return { ok: false, field: 'laps', reason: 'outOfRange', ...lapBounds };
+  }
+  if (!RACE_MUSIC_TRACKS.includes(draft.musicTrack)) {
+    return { ok: false, field: 'musicTrack', reason: 'required' };
   }
   let prizeAmount = 0;
   let cajaLabel: string | null = null;
@@ -138,6 +188,8 @@ export function validateLiveRaceConfig(draft: LiveRaceDraft): LiveRaceValidation
       cajaLabel,
       entryFeeQc: fee.value,
       lobbySeconds: lobby.value,
+      laps: draft.laps,
+      musicTrack: draft.musicTrack,
     },
   };
 }

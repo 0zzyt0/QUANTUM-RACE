@@ -1,7 +1,20 @@
 /** `race_*` commands. Owner: Claude (SQP-032, ADR-0023 §9, ADR-0024). */
 import { invoke } from './core';
 
-export type RaceSystem = 'stanton' | 'pyro' | 'nyx' | 'terra' | 'crusader';
+/** The 5 open routes, then the 5 closed circuits (SQP-039). */
+export type RaceSystem =
+  | 'stanton'
+  | 'pyro'
+  | 'nyx'
+  | 'terra'
+  | 'crusader'
+  | 'arccorp'
+  | 'microtech'
+  | 'hurston'
+  | 'grimhex'
+  | 'orison';
+/** `auto` plays the system's own theme; `off` is silent. Presentation only. */
+export type RaceMusicTrack = 'auto' | 'off' | RaceSystem;
 export type RaceSize = 'small' | 'medium' | 'large' | 'xl';
 export type RacePrizeKind = 'qc' | 'tickets' | 'caja';
 export type RacePhase = 'lobby' | 'countdown' | 'running' | 'finished' | 'cancelled';
@@ -31,6 +44,12 @@ export interface RaceConfig {
   entryFeeQc: number;
   /** 15–600 s of `!unirse` before the 10 s countdown. */
   lobbySeconds: number;
+  /**
+   * 1 on open routes; 1–10 on closed circuits. A closed race lasts the
+   * size's target for 3 laps, scaled by laps (30 s–5 min).
+   */
+  laps: number;
+  musicTrack: RaceMusicTrack;
 }
 
 export interface RacePlaced {

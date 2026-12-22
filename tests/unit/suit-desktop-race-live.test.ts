@@ -5,9 +5,13 @@ import {
   RACE_COUNTDOWN_MS,
   computeRaceRemainingMs,
   deriveRaceBadge,
+  RACE_SYSTEMS,
+  isClosedRaceSystem,
   isRaceInProgress,
+  lapsForSystem,
   mapRaceIpcError,
   raceEndReasonKey,
+  raceTargetSeconds,
   validateLiveRaceConfig,
   type LiveRaceDraft,
 } from '../../apps/suit-desktop/src/components/raceLiveModels';
@@ -32,6 +36,7 @@ describe('SQP-033 live Race console helpers', () => {
       prizeTickets: { min: 1, max: 1_000 },
       lobbySeconds: { min: 15, max: 600 },
       variant: { min: 0, max: 4 },
+      laps: { min: 1, max: 10 },
       cajaLabelMaxLen: 60,
     });
   });
@@ -49,6 +54,8 @@ describe('SQP-033 live Race console helpers', () => {
         cajaLabel: null,
         entryFeeQc: 100,
         lobbySeconds: 60,
+        laps: 1,
+        musicTrack: 'auto',
       },
     });
     const keys = Object.keys((fixture as { race: RaceView }).race.config).sort();
@@ -72,10 +79,38 @@ describe('SQP-033 live Race console helpers', () => {
     expect(fail({ lobbySeconds: '14' })).toMatchObject({ field: 'lobbySeconds' });
     expect(fail({ lobbySeconds: '601' })).toMatchObject({ field: 'lobbySeconds' });
     expect(fail({ variant: 5 })).toMatchObject({ field: 'variant' });
+    // SQP-039: laps only on closed circuits (1–10), and a known music track.
+    expect(fail({ laps: 3 })).toMatchObject({ field: 'laps', max: 1 });
+    expect(fail({ system: 'hurston', laps: 0 })).toMatchObject({ field: 'laps' });
+    expect(fail({ system: 'hurston', laps: 11 })).toMatchObject({ field: 'laps', max: 10 });
+    expect(fail({ musicTrack: 'jazz' as never })).toMatchObject({ field: 'musicTrack' });
     expect(fail({ prizeKind: 'caja', cajaLabel: '  ' })).toMatchObject({ reason: 'required' });
     expect(fail({ prizeKind: 'caja', cajaLabel: 'x'.repeat(61) })).toMatchObject({
       reason: 'tooLong',
     });
+  });
+
+  it('opens closed circuits with laps and music (SQP-039)', () => {
+    expect(RACE_SYSTEMS).toHaveLength(10);
+    expect(RACE_SYSTEMS.filter(isClosedRaceSystem)).toEqual([
+      'arccorp',
+      'microtech',
+      'hurston',
+      'grimhex',
+      'orison',
+    ]);
+    expect(
+      validateLiveRaceConfig(draft({ system: 'orison', laps: 10, musicTrack: 'pyro' })),
+    ).toMatchObject({ ok: true, config: { system: 'orison', laps: 10, musicTrack: 'pyro' } });
+    // Switching keeps a circuit's laps, and an open route runs once.
+    expect(lapsForSystem('arccorp', 1)).toBe(3);
+    expect(lapsForSystem('arccorp', 7)).toBe(7);
+    expect(lapsForSystem('stanton', 7)).toBe(1);
+    // Rust race_ms_for: 3 laps take the size's target, 30 s–5 min.
+    expect(raceTargetSeconds('medium', 'stanton', 1)).toBe(90);
+    expect(raceTargetSeconds('medium', 'arccorp', 3)).toBe(90);
+    expect(raceTargetSeconds('small', 'arccorp', 1)).toBe(30);
+    expect(raceTargetSeconds('xl', 'arccorp', 10)).toBe(300);
   });
 
   it('sends La Caja with no amount and a trimmed label; a fee is fine with Tickets', () => {

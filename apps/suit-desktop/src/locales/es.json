@@ -733,7 +733,10 @@
       "prizeKind": "Tipo de premio",
       "prizeAmount": "Premio total",
       "cajaLabel": "Regalo de La Caja",
-      "lobbySeconds": "Inscripción abierta"
+      "lobbySeconds": "Inscripción abierta",
+      "laps": "Vueltas",
+      "musicTrack": "Música",
+      "group": "Tipo de trazado"
     },
     "rulesTitle": "Comandos y enlace OBS",
     "liveRulesDesc": "Solo seguidores fuera de cuarentena. !unirse paga la inscripción una vez; !turbo da 1,5 s de impulso, hasta 3 por carrera. Las naves que explotan reaparecen, nadie queda fuera. El podio lo decide y lo paga el motor Rust.",
@@ -759,7 +762,7 @@
     "catalog": {
       "title": "Catálogo de circuitos (50 trazados) y música Hyper-Chiptune",
       "badge": "{{tracks}} trazados · {{anthems}} temas",
-      "desc": "Explora los 5 circuitos cerrados con vueltas configurables, las 5 rutas abiertas y prueba los 10 temas Hyper-Chiptune locales sin copyright. Disponibles ya en OBS con ?demo=1; la selección en carreras en directo llegará con SQP-039 en Rust.",
+      "desc": "Explora los 5 circuitos cerrados con vueltas configurables, las 5 rutas abiertas y prueba los 10 temas Hyper-Chiptune locales sin copyright. Para una carrera en directo, elige sistema, vueltas y música en el formulario de arriba.",
       "groupLabel": "Tipo de trazado",
       "groupClosed": "5 Circuitos cerrados",
       "groupOpen": "5 Rutas abiertas",
@@ -775,7 +778,14 @@
       "musicIdle": "Pulsa un tema para escucharlo",
       "nowPlaying": "Sonando: {{title}}",
       "musicVolume": "Volumen de prueba musical"
-    }
+    },
+    "music": {
+      "auto": "Automática (tema del sistema)",
+      "off": "Sin música"
+    },
+    "lapsDuration": "{{laps}} vueltas · ~{{seconds}} s",
+    "openDuration": "Ruta abierta · ~{{seconds}} s",
+    "statusLaps": "{{laps}} vueltas"
   },
   "giveaway": {
     "status": {

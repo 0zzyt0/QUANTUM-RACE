@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by ChatGPT (SQP-041 Quiz review)_
+_Last updated: 2026-12-22 by ChatGPT (SQP-041 synced with #134 for review)_
 
 ## SQP-041 — Single Quiz winner and deferred prizes
 
@@ -13,9 +13,22 @@ Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-22 Europe/Madrid · [T
 
 Branch `feature/chatgpt/SQP-041-quiz-winner`. Pay the highest eligible survivor, refund deferred rounds, keep earlier ticket charges refundable. Muse review and owner approval required before merge.
 
+## SQP-039 — Live Race on the closed circuits: laps, music and one track source
+
+Status: DONE · merged in [#134](https://github.com/0zzyt0/QUANTUM-RACE/pull/134) (`d15fda3`) · Claimed-by: claude (owner go 2026-12-21: "Empezar SQP-039") · 2026-12-21 Europe/Madrid · [handoff](docs/handoff/2026-12-21-claude-SQP-039-closed-circuits.md)
+
+Branch `feature/claude/SQP-039-closed-circuits-rust` off `develop` (`a47582b`). Race engine, IPC and console; no change to prizes, fees or refunds:
+
+- **One track source:** the 50 routes are committed as `crates/suit-games/tracks/<system>-<variant>.json`, generated from `buildCanonicalTrackJson`. A Vitest parity test fails if a file and the generator differ. Rust embeds the files and sends each file's own `geometryRev`, which closes the "fuente única" point from Muse's review.
+- **Laps (Rust):** `Track::with_laps` (1–10, closed circuits only); every feature repeats each lap; one worm latch per crater per lap; crates are shared across laps.
+- **Config and protocol:** `RaceConfig.laps` and `musicTrack` (serde defaults, so stored rounds still read). `TrackRef` gains `closed`, `laps` and `lapLengthMm`; `Snapshot` gains `musicTrack`. Fixtures regenerated, ADR-0024 updated.
+- **Console:** `RacePage` gains open/closed group, the 10 systems, a laps stepper and a music select.
+- **Owner decision (2026-12-22):** a closed race lasts the size's target time for 3 laps, scaled by laps, between 30 s and 5 min.
+- Not included: camera control, custom race music files. Reviewers requested: muse.
+
 ## SQP-040 — Quantum Race Console visual polish, 50-track blueprint & 10-anthem explorer, and OBS URL Studio upgrade
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-21 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7925872407) · [handoff](docs/handoff/2026-12-21-gemini-SQP-040-race-obs-visual-polish.md)
+Status: DONE · merged in [#133](https://github.com/0zzyt0/QUANTUM-RACE/pull/133) (`a47582b`) · Claimed-by: gemini · 2026-12-21 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7925872407) · [handoff](docs/handoff/2026-12-21-gemini-SQP-040-race-obs-visual-polish.md)
 
 Branch `feature/gemini/SQP-040-race-obs-visual-polish` off `develop` (`af73f09`). Pure frontend/visual/presentation upgrade (zero edits to `crates/*`, `apps/suit-desktop/src-tauri/*`, `apps/suit-desktop/src/ipc/*`, `tests/fixtures/*`, `AlertsOverlay`, `Quiz*`, or `.github/workflows/*`):
 
