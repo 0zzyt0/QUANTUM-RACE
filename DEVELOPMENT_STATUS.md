@@ -49,6 +49,7 @@ _Last updated on 2026-12-22 by Claude (SQP-049 merged; SQP-052 live validation c
 - [SQP-041](docs/handoff/2026-12-22-chatgpt-SQP-041-quiz-winner.md) updates Quiz to one full prize for the first eligible survivor and free or QC entry. The console can reuse a deferred prize. Independent review and live Twitch/OBS verification remain open.
 - [SQP-050](docs/handoff/2026-12-22-chatgpt-SQP-050-v1-import-design.md) proposes profile switching, v1 import and recovery in [#145](https://github.com/0zzyt0/QUANTUM-RACE/pull/145). Disposable database tests cover snapshot consistency, wallet continuity and the new giveaway tables. The design merged in #145.
 - [SQP-054](docs/handoff/2026-12-22-chatgpt-SQP-054-v1-inspector.md) adds a read-only Rust library for v1 source checks. It reports outstanding games, giveaways and prizes without modifying the source. Destination checks, recovery, actual import and operator controls remain pending.
+- [SQP-058](docs/handoff/2026-12-23-chatgpt-SQP-058-v1-import.md) adds Windows profile controls, v1 import, empty production setup and recovery in [draft #153](https://github.com/0zzyt0/QUANTUM-RACE/pull/153). Depends on #149. Separate Muse review and owner approval required.
 
 **Owner rules recorded 2026-12-16:**
 

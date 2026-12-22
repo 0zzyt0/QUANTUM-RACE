@@ -78,9 +78,9 @@ Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-22 21:32 Europe/Madrid
 
 ## SQP-058 — SUIT v1 import, profile selection and recovery
 
-Status: CLAIMED · Claimed-by: chatgpt · 2026-12-23 00:19 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971404104) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971526786)
+Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-23 00:19 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971404104) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971526786)
 
-`feature/chatgpt/SQP-058-v1-import` depends on #149. Implement ADR-0025 with disposable fixtures, destination checks, recovery, native startup controls and Windows tests. Economic review and explicit owner approval required before merge.
+`feature/chatgpt/SQP-058-v1-import` depends on #149. [Draft #153](https://github.com/0zzyt0/QUANTUM-RACE/pull/153) implements offline profile selection, migration, recovery and Windows startup controls. [Evidence and limitations](docs/handoff/2026-12-23-chatgpt-SQP-058-v1-import.md). Economic review and explicit owner approval required before merge.
 
 ## SQP-047 — Minería Loca engine in Rust
 
