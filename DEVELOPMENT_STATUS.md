@@ -23,7 +23,7 @@ _Last updated on 2026-12-22 by Claude (SQP-049 merged; SQP-052 live validation c
   - earning settings, editable in Settings, earned only while live (#97, #104);
   - presence QC from chatters, SQP-009 (#111).
 - **Overlay:** the OBS server (#99) and the overlay views and renderers (Gemini: #90, #96, #101, #113).
-- **Giveaways:** the draw engine SQP-023 (#109). Persistence, wallet operations and the host are not done yet.
+- **Giveaways:** the draw engine SQP-023 (#109) and [SQP-049](https://github.com/0zzyt0/QUANTUM-RACE/pull/144) now include persistence, wallet operations, live `!registrar`, the desktop console and OBS.
 - **Games:**
   - ADR-0023 §9 rules and the `suit-games` Coin engine, SQP-025 (#112);
   - Cara o Cruz end to end: desktop wiring SQP-028 (#116), live console and overlay SQP-029 (#117), 3D PBR coin overlay SQP-030 (#118) and the SQP-028b follow-up (#119);
@@ -47,6 +47,7 @@ _Last updated on 2026-12-22 by Claude (SQP-049 merged; SQP-052 live validation c
 
 - [DataHack, SQP-048](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md) connects private manual or random words, two lives, Twitch receipts, the wallet, desktop and OBS, **merged** in [#143](https://github.com/0zzyt0/QUANTUM-RACE/pull/143) (`caad72c`). A real stream test remains open.
 - [SQP-041](docs/handoff/2026-12-22-chatgpt-SQP-041-quiz-winner.md) updates Quiz to one full prize for the first eligible survivor and free or QC entry. The console can reuse a deferred prize. Independent review and live Twitch/OBS verification remain open.
+- [SQP-050](docs/handoff/2026-12-22-chatgpt-SQP-050-v1-import-design.md) proposes profile switching, v1 import and recovery in [#145](https://github.com/0zzyt0/QUANTUM-RACE/pull/145). Disposable database tests cover snapshot consistency, wallet continuity and the new giveaway tables. The operator controls and Rust importer are pending.
 
 **Owner rules recorded 2026-12-16:**
 

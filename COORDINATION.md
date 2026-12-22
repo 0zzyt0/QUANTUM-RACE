@@ -18,7 +18,7 @@ Status: IN_PROGRESS · Claimed-by: claude ([Muse assignment](https://github.com/
 
 Status: DONE · merged in [#144](https://github.com/0zzyt0/QUANTUM-RACE/pull/144) (`1d09cea`) · Claimed-by: claude ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7957067389); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7958300522)) · 2026-12-22 Europe/Madrid · [handoff](docs/handoff/2026-12-22-claude-SQP-049-giveaways.md)
 
-Branch `feature/claude/SQP-049-giveaways` on `develop` (`caad72c`, after #143). **Economy area:** it needs Muse's economy review and Aaron's approval.
+[Muse's review](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869) confirms owner approval and the merge of [#144](https://github.com/0zzyt0/QUANTUM-RACE/pull/144) at `1d09cea`. Live Twitch/OBS verification remains open.
 
 - Migration `0027_suit_giveaways`: the §10 tables, append-only entries and results, guarded transitions, one active giveaway.
 - `suit_giveaway::store`: open, `!registrar`, closing, cancellation with refunds, and the draw. `suit_economy::refund_giveaway_tickets`.
@@ -29,7 +29,13 @@ Branch `feature/claude/SQP-049-giveaways` on `develop` (`caad72c`, after #143). 
 
 Status: DONE · merged in [#143](https://github.com/0zzyt0/QUANTUM-RACE/pull/143) (`caad72c`) · Claimed-by: chatgpt · 2026-12-22 13:11 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950338229)
 
-[Draft #143](https://github.com/0zzyt0/QUANTUM-RACE/pull/143) on `feature/chatgpt/SQP-048-datahack` is synchronized with `develop 2157230` after #141 and #142. [Confirmed rules](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7954520299) and [handoff](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md). [Muse cleared the game logic](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7957749854). Pending review of the sync and settlement tests, real Twitch/OBS verification and owner approval.
+[Muse verified the merge](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7959669550) after owner approval and all three CI checks. [Handoff](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md). Real Twitch/OBS verification remains open.
+
+## SQP-050 — SUIT profiles and v1 import design
+
+Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-22 18:25 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7959669550) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7960723772)
+
+[#145](https://github.com/0zzyt0/QUANTUM-RACE/pull/145) on `feature/chatgpt/SQP-050-v1-import-design` includes `develop 1d09cea`. [Muse's review](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869) cleared the [design](docs/handoff/2026-12-22-chatgpt-SQP-050-v1-import-design.md) and requested a final check after synchronization. All three synthetic tests passed with migration 0027. No runtime switch or production writes.
 
 ## SQP-047 — Minería Loca engine in Rust
 
