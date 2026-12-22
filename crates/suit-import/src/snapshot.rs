@@ -22,7 +22,7 @@ pub(crate) struct Snapshot {
     wal: Option<Hash>,
 }
 
-fn sibling(path: &Path, suffix: &str) -> PathBuf {
+pub(crate) fn sibling(path: &Path, suffix: &str) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push(suffix);
     name.into()
@@ -56,11 +56,8 @@ fn windows_key(path: &Path) -> Result<PathBuf> {
     Ok(key)
 }
 
-fn validate(path: &Path, protected: &[PathBuf]) -> Result<()> {
-    if !path.is_absolute()
-        || protected.is_empty()
-        || path.components().any(|c| c == Component::ParentDir)
-    {
+pub(crate) fn validate(path: &Path, protected: &[PathBuf]) -> Result<()> {
+    if !path.is_absolute() || path.components().any(|c| c == Component::ParentDir) {
         return Err(Blocker::UnsafePath);
     }
     #[cfg(windows)]
@@ -111,7 +108,7 @@ fn validate(path: &Path, protected: &[PathBuf]) -> Result<()> {
 }
 
 // Bound each pass to the initially observed length, even for an active writer.
-fn read_file(path: &Path, protected: &[PathBuf], mut out: impl Write) -> Result<Hash> {
+pub(crate) fn read_file(path: &Path, protected: &[PathBuf], mut out: impl Write) -> Result<Hash> {
     validate(path, protected)?;
     let file = File::open(path)?;
     let opened = same_file::Handle::from_file(file.try_clone()?)?;
@@ -137,7 +134,7 @@ fn read_file(path: &Path, protected: &[PathBuf], mut out: impl Write) -> Result<
 }
 
 // Reject broken links too. Path::try_exists follows the final link.
-fn present(path: &Path) -> Result<bool> {
+pub(crate) fn present(path: &Path) -> Result<bool> {
     match fs::symlink_metadata(path) {
         Ok(meta) if meta.is_symlink() => Err(Blocker::UnsafePath),
         Ok(_) => Ok(true),
@@ -235,6 +232,9 @@ impl Snapshot {
     }
 
     pub fn prepare(path: &Path, protected: &[PathBuf]) -> Result<Self> {
+        if protected.is_empty() {
+            return Err(Blocker::UnsafePath);
+        }
         check_journals(path, protected)?;
         let mut temp = tempfile::Builder::new();
         #[cfg(unix)]

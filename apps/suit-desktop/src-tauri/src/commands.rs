@@ -47,7 +47,12 @@ pub async fn app_retry_open(
     if state.reset_for_retry().await {
         tauri::async_runtime::spawn(async move {
             use tauri::Manager;
-            app.state::<AppState>().open().await;
+            let state = app.state::<AppState>();
+            state.open().await;
+            if state.database().is_some() {
+                state.overlay.start().await;
+                state.twitch.open().await;
+            }
         });
     }
     Ok(())

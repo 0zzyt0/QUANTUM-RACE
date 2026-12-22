@@ -1,6 +1,6 @@
 [package]
 name = "suit-import"
-description = "Read-only QUANTUM PLAY v1 source diagnosis (ADR-0025)"
+description = "QUANTUM PLAY v1 diagnosis and profile maintenance (ADR-0025)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,6 +9,10 @@ license.workspace = true
 [dependencies]
 suit-core.workspace = true
 suit-db.workspace = true
+suit-games.workspace = true
+uuid.workspace = true
+hex.workspace = true
+fs2 = "0.4"
 suit-economy.workspace = true
 sqlx.workspace = true
 tokio.workspace = true

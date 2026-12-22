@@ -163,14 +163,24 @@ pub struct OverlayRuntime {
 }
 
 impl OverlayRuntime {
+    #[cfg(test)]
     pub fn new(data_dir: &Path, environment: DataEnvironment, static_dir: PathBuf) -> Self {
+        Self::for_profile(data_dir, environment, static_dir, data_dir)
+    }
+
+    pub fn for_profile(
+        data_dir: &Path,
+        environment: DataEnvironment,
+        static_dir: PathBuf,
+        connection_dir: &Path,
+    ) -> Self {
         let hub = OverlayHub::new();
         let sounds = AlertSoundStore::new(data_dir.join("alert-sounds"));
         // The alerts page learns which kinds have a custom sound from its
         // snapshot (SQP-036).
         crate::alerts::publish_sounds(&hub, &sounds);
         OverlayRuntime {
-            path: file_path(data_dir, environment),
+            path: file_path(connection_dir, environment),
             static_dir,
             hub,
             sounds,

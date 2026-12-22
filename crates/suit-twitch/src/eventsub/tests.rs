@@ -290,6 +290,35 @@ async fn receipts_are_independent_and_reject_crossed_profiles() {
 }
 
 #[tokio::test]
+async fn installation_boundary_excludes_delayed_receipts() {
+    let (_dir, pool) = database(Production).await;
+    let mut policy = Policy::default();
+    let mut e = read(&notice(0, "s")).unwrap();
+    sqlx::query("INSERT INTO application_settings VALUES ('suit_profile_installed','null',?)")
+        .bind(e.sent_at)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(
+        !process(&pool, "456", Production, &e, &mut policy, None)
+            .await
+            .unwrap()
+    );
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM twitch_event_receipts")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
+    e.sent_at += 1;
+    e.received_at += 1;
+    assert!(
+        process(&pool, "456", Production, &e, &mut policy, None)
+            .await
+            .unwrap()
+    );
+}
+
+#[tokio::test]
 async fn receipt_failure_rolls_back_policy_and_membership() {
     let (_dir, pool) = database(Production).await;
     sqlx::query(

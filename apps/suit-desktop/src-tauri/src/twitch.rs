@@ -729,18 +729,29 @@ impl TwitchHub<TwitchAuth> {
     /// Without alerts (tests).
     #[cfg(test)]
     pub fn new(dir: PathBuf, environment: DataEnvironment) -> Self {
-        Self::with_alerts(dir, environment, AlertPublisher::default())
+        Self::with_alerts(dir, environment, AlertPublisher::default(), None)
     }
 
     /// The app's hub: EventSub alerts go to the overlay through `alerts`.
-    pub fn with_alerts(dir: PathBuf, environment: DataEnvironment, alerts: AlertPublisher) -> Self {
+    pub fn with_alerts(
+        dir: PathBuf,
+        environment: DataEnvironment,
+        alerts: AlertPublisher,
+        generation: Option<uuid::Uuid>,
+    ) -> Self {
         let hub = Self::with_opener(
             dir,
             environment,
-            Arc::new(|config: TwitchConfig, environment| {
+            Arc::new(move |config: TwitchConfig, environment| {
                 Box::pin(async move {
-                    TwitchAuth::open(&config.client_id, environment, CHANNEL, &config.bot_login)
-                        .await
+                    TwitchAuth::open_profile(
+                        &config.client_id,
+                        environment,
+                        CHANNEL,
+                        &config.bot_login,
+                        generation,
+                    )
+                    .await
                 })
             }),
         );

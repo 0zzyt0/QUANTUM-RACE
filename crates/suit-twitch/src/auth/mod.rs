@@ -159,16 +159,18 @@ impl Session {
         environment: DataEnvironment,
         broadcaster: &str,
         bot: &str,
+        generation: Option<uuid::Uuid>,
     ) -> Result<Self> {
         let profile = match environment {
             DataEnvironment::Demo => "demo",
             DataEnvironment::Production => "production",
         };
+        let suffix = generation.map(|id| format!(".{id}")).unwrap_or_default();
         Self::load(
             client_id,
             broadcaster,
             bot,
-            Vault::platform(format!("suit.twitch.v1.{profile}.{client_id}")),
+            Vault::platform(format!("suit.twitch.v1.{profile}.{client_id}{suffix}")),
         )
         .await
     }

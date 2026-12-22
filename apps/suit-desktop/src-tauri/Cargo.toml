@@ -15,6 +15,7 @@ tauri-build.workspace = true
 
 [dependencies]
 suit-core.workspace = true
+suit-import.workspace = true
 suit-db.workspace = true
 suit-economy.workspace = true
 suit-games.workspace = true
@@ -37,3 +38,6 @@ tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
 
 [lints]
 workspace = true
+
+[target.'cfg(windows)'.dependencies]
+rfd = { version = "0.15", default-features = false, features = ["common-controls-v6"] }

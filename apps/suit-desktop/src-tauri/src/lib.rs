@@ -11,6 +11,7 @@ mod giveaway;
 mod mining;
 mod overlay;
 mod presence;
+mod profiles;
 mod quiz;
 mod race;
 mod race_music;
@@ -30,15 +31,39 @@ pub fn run() {
         }))
         .setup(|app| {
             let data_dir = state::data_dir(app.handle())?;
-            let environment = state::environment_from_env();
+            let maintenance = profiles::startup(&data_dir)?;
+            let environment = maintenance.selected().map_err(profiles::failure)?;
+            let generation = maintenance
+                .generation()
+                .map_err(profiles::failure)?
+                .map(uuid::Uuid::parse_str)
+                .transpose()?;
+            let isolated = profiles::isolated()
+                && generation.is_none()
+                && !data_dir.join("profile.json").try_exists()?;
+            let environment = if isolated {
+                state::environment_from_env()
+            } else {
+                environment
+            };
+            let existing = maintenance.exists(environment).map_err(profiles::failure)?;
+            app.manage(maintenance);
             let overlay_dir = overlay::static_dir(app.path().resource_dir().ok());
-            app.manage(state::AppState::new(data_dir, environment, overlay_dir));
+            app.manage(state::AppState::for_profile(
+                data_dir,
+                environment,
+                overlay_dir,
+                generation,
+                existing,
+            ));
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 let state = handle.state::<state::AppState>();
-                state.overlay.start().await;
                 state.open().await;
-                state.twitch.open().await;
+                if state.database().is_some() {
+                    state.overlay.start().await;
+                    state.twitch.open().await;
+                }
             });
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
@@ -59,6 +84,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            profiles::app_profile,
             commands::app_get_status,
             commands::app_retry_open,
             commands::economy_get_global_balances,
