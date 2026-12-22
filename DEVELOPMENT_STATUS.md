@@ -37,7 +37,7 @@ _Last updated on 2026-12-22 by Claude (SQP-047 Minería Loca in review)_
 **In review:**
 
 - [SQP-047](docs/handoff/2026-12-22-claude-SQP-047a-minigame-lobby.md), Minería Loca in Rust. Muse's economy review is CLEAR, and Aaron approved the merge after it.
-  - [#141](https://github.com/0zzyt0/QUANTUM-RACE/pull/141), SQP-047a: the shared minigame lobby and entry fees (`suit_games::lobby`, `suit_games::entry`). DataHack (SQP-048) builds on it.
+  - [#141](https://github.com/0zzyt0/QUANTUM-RACE/pull/141), SQP-047a, **merged** (`8efecea`): the shared minigame lobby and entry fees (`suit_games::lobby`, `suit_games::entry`). DataHack (SQP-048) builds on it. Muse's notes on it (a charge check in `refund_fee`, and docs) ship in #142.
   - [#142](https://github.com/0zzyt0/QUANTUM-RACE/pull/142), SQP-047b: the engine, the chat (`!unirse`, `!1`…`!6`), the desktop host and IPC, the live console and the OBS snapshot.
   - Not yet verified in a live stream.
 

@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by claude (SQP-047a/b synced onto develop ec21c3c; Aaron approved merging #141 and #142 after Muse's review)_
+_Last updated: 2026-12-22 by claude (SQP-047a merged in #141 8efecea; SQP-047b synced onto it with Muse's #141 notes; Aaron approved merging #142 after Muse's re-check)_
 
 ## SQP-047 — Minería Loca engine in Rust
 
@@ -13,7 +13,7 @@ Status: REVIEW_REQUIRED · Aaron approved merging #141 then #142 after Muse's ec
 
 Owner decisions on the open details are relayed in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950366407) and written into ADR-0023 §9. It ships in two PRs:
 
-- **SQP-047a** (`feature/claude/SQP-047a-minigame-lobby`, REVIEW_REQUIRED): the pieces Mining and DataHack (SQP-048) share.
+- **SQP-047a** (DONE, merged in [#141](https://github.com/0zzyt0/QUANTUM-RACE/pull/141) as `8efecea`; Muse's follow-up notes ship in #142): the pieces Mining and DataHack (SQP-048) share.
   - `suit_games::lobby`: which game is on, and which lobby `!unirse` joins.
   - `suit_games::entry`: the fee charge and refund ledger ids.
   - The router's `join_open_lobby`.
