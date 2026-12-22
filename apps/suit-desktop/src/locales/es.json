@@ -129,7 +129,7 @@
     "interface": "Comandos / rutas",
     "coin": "Moneda UEE / Vanduul. Apuesta con !cara o !cruz.",
     "quiz": "Preguntas de Star Citizen con escudos por nivel de suscripción.",
-    "race": "Carrera 2.5D pixel art con 3 !turbo por piloto.",
+    "race": "Carrera espacial 3D PBR en 50 circuitos con 3 !turbo por piloto.",
     "mining": "6 asteroides, 3 rondas: pepita de oro, Quantanium inestable o vacío.",
     "datahack": "Adivina la palabra oculta con !hack. 3 comodines !letra globales."
   },
@@ -308,7 +308,7 @@
       "musicOff": "Silenciada (Off)"
     },
     "groupCore": "HUD global, sorteos, alertas y banners",
-    "groupGames": "Minijuegos 2.5D y Hangar de flota",
+    "groupGames": "Minijuegos 3D / 2.5D y Hangar de flota",
     "copyUrl": "Copiar URL",
     "copied": "Copiada",
     "copyFailed": "No se pudo copiar al portapapeles. Pulsa «Mostrar» y copia la URL manualmente.",
@@ -321,7 +321,7 @@
       "giveaway": "Sorteo activo",
       "alerts": "Alertas de Twitch",
       "banner": "Banner de sorteo / patrocinador",
-      "race": "Quantum Race 2.5D",
+      "race": "Quantum Race 3D",
       "hangar": "Hangar de flota (!hangar)",
       "coin": "Cara o Cruz (UEE / Vanduul)",
       "quiz": "SC Quiz!",

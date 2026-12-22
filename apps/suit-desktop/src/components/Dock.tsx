@@ -8,7 +8,7 @@ interface Props {
   onNavigate: (route: Route) => void;
 }
 
-/** Icon-only cockpit dock. Labels appear on hover or keyboard focus as floating HUD tooltips. */
+/** Cockpit dock with always-visible text labels so every module (including OBS) is scannable. */
 export function Dock({ route, position, onNavigate }: Props) {
   const { t } = useTranslation();
   const vertical = position !== 'bottom';
@@ -22,20 +22,20 @@ export function Dock({ route, position, onNavigate }: Props) {
           {group.map(({ route: r, icon: Icon }) => {
             const label = t(`nav.${r}`);
             const active = r === route;
+            const isObs = r === 'obs';
             return (
               <button
                 key={r}
                 type="button"
-                className={`suit-dock-btn${active ? ' is-active' : ''}`}
+                className={`suit-dock-btn${active ? ' is-active' : ''}${isObs ? ' is-obs-entry' : ''}`}
                 aria-label={label}
                 aria-current={active ? 'page' : undefined}
+                title={label}
                 onClick={() => onNavigate(r)}
               >
-                <Icon size={21} strokeWidth={1.65} aria-hidden />
+                <Icon size={19} strokeWidth={1.75} aria-hidden />
+                <span className="suit-dock-label">{label}</span>
                 <span className="suit-dock-indicator" aria-hidden />
-                <span className="suit-tip" role="tooltip">
-                  {label}
-                </span>
               </button>
             );
           })}

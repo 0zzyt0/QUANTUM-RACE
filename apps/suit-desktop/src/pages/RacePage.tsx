@@ -368,6 +368,12 @@ export function RacePage({ onOpenObs }: RacePageProps) {
                     ` · ${t('race.statusLaps', { laps: race.config.laps })}`}
                 </span>
               )}
+              {onOpenObs && (
+                <SuitButton onClick={onOpenObs}>
+                  <MonitorPlay size={14} aria-hidden />
+                  {t('nav.obs')}
+                </SuitButton>
+              )}
               <SuitButton onClick={() => void refreshState()} disabled={busy !== null}>
                 <RefreshCw size={14} aria-hidden />
                 {t('race.refresh')}
