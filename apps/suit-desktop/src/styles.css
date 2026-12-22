@@ -1893,6 +1893,11 @@ body {
   align-items: center;
   gap: 10px;
 }
+.suit-race-songs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
 .suit-race-lap-stepper {
   display: inline-flex;
   align-items: center;

@@ -50,6 +50,14 @@ pub use super::track::SYSTEMS;
 /// The music choices besides a system's own theme (`auto`, the default).
 pub const MUSIC_AUTO: &str = "auto";
 pub const MUSIC_OFF: &str = "off";
+/// A song of the streamer's own (SQP-045): `custom:` and its 32-hex id.
+pub const MUSIC_CUSTOM_PREFIX: &str = "custom:";
+
+/// The id of `custom:<id>`, if `music` names one of the streamer's songs.
+pub fn custom_song_id(music: &str) -> Option<&str> {
+    let id = music.strip_prefix(MUSIC_CUSTOM_PREFIX)?;
+    (id.len() == 32 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))).then_some(id)
+}
 
 fn one_lap() -> u8 {
     1
@@ -78,8 +86,9 @@ pub struct RaceConfig {
     /// before laps existed read as 1.
     #[serde(default = "one_lap")]
     pub laps: u8,
-    /// `auto` (the system's theme), `off`, or one of [`SYSTEMS`]' themes.
-    /// Presentation only: it never changes the race.
+    /// `auto` (the system's theme), `off`, one of [`SYSTEMS`]' themes, or
+    /// `custom:<id>`, a song of the streamer's own. Presentation only: it
+    /// never changes the race.
     #[serde(default = "auto_music")]
     pub music_track: String,
 }
@@ -286,7 +295,11 @@ fn check_config(c: &RaceConfig) -> Result<()> {
         ));
     }
     let music = c.music_track.as_str();
-    if music != MUSIC_AUTO && music != MUSIC_OFF && !SYSTEMS.contains(&music) {
+    if music != MUSIC_AUTO
+        && music != MUSIC_OFF
+        && !SYSTEMS.contains(&music)
+        && custom_song_id(music).is_none()
+    {
         return Err(invalid("unknown music track"));
     }
     match c.prize_kind {

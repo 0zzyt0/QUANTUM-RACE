@@ -775,7 +775,8 @@
       "walletNotActivated": "Activa la cartera oficial antes de dar Tickets.",
       "cancelFailed": "No se pudo cancelar: la carrera ya había terminado o cambió de estado.",
       "loadFailed": "No se pudo consultar el estado de la carrera en el backend Rust.",
-      "unknown": "No se pudo completar la operación de la carrera."
+      "unknown": "No se pudo completar la operación de la carrera.",
+      "songMissing": "La canción elegida ya no existe. Elige otra música."
     },
     "catalog": {
       "title": "Catálogo de circuitos (50 trazados) y música Hyper-Chiptune",
@@ -799,7 +800,26 @@
     },
     "music": {
       "auto": "Automática (tema del sistema)",
-      "off": "Sin música"
+      "off": "Sin música",
+      "title": "Mi música",
+      "count": "{{count}} / {{max}} canciones",
+      "hint": "Añade tus propias canciones en OGG, MP3 o WAV (hasta {{max}} MB cada una, {{songs}} como máximo). Luego elígelas en «Música» al abrir una carrera; suenan en la página de OBS de la Carrera.",
+      "empty": "Aún no has añadido ninguna canción.",
+      "saved": "«{{name}}» añadida. Ya puedes elegirla en «Música».",
+      "add": "Añadir canción",
+      "adding": "Añadiendo…",
+      "remove": "Quitar «{{name}}»",
+      "builtinGroup": "Temas de SUIT",
+      "customGroup": "Mis canciones",
+      "errors": {
+        "tooLarge": "El archivo pasa de {{max}} MB.",
+        "unsupported": "El archivo no es un sonido OGG, MP3 o WAV.",
+        "full": "Ya tienes {{songs}} canciones. Quita una para añadir otra.",
+        "inUse": "La carrera en curso está usando esta canción. Quítala cuando termine.",
+        "unknown": "Esa canción ya no existe.",
+        "failed": "No se pudo guardar la canción.",
+        "loadFailed": "No se pudo leer tu lista de canciones."
+      }
     },
     "lapsDuration": "{{laps}} vueltas · ~{{seconds}} s",
     "openDuration": "Ruta abierta · ~{{seconds}} s",

@@ -6,12 +6,17 @@ import {
   computeRaceRemainingMs,
   deriveRaceBadge,
   RACE_SYSTEMS,
+  customSongId,
+  customSongTrack,
   isClosedRaceSystem,
+  isRaceMusicTrack,
   isRaceInProgress,
   lapsForSystem,
   mapRaceIpcError,
   raceEndReasonKey,
+  raceSongErrorKey,
   raceTargetSeconds,
+  songNameFromFile,
   validateLiveRaceConfig,
   type LiveRaceDraft,
 } from '../../apps/suit-desktop/src/components/raceLiveModels';
@@ -111,6 +116,38 @@ describe('SQP-033 live Race console helpers', () => {
     expect(raceTargetSeconds('medium', 'arccorp', 3)).toBe(90);
     expect(raceTargetSeconds('small', 'arccorp', 1)).toBe(30);
     expect(raceTargetSeconds('xl', 'arccorp', 10)).toBe(300);
+  });
+
+  it("plays the streamer's own songs as custom:<id> (SQP-045)", () => {
+    const id = '0123456789abcdef0123456789abcdef';
+    expect(customSongTrack(id)).toBe(`custom:${id}`);
+    expect(customSongId(`custom:${id}`)).toBe(id);
+    for (const bad of ['custom:0123', `custom:${id.toUpperCase()}`, `custom:${id}0`, id, 'auto']) {
+      expect(customSongId(bad), bad).toBeNull();
+    }
+    expect(isRaceMusicTrack(`custom:${id}`)).toBe(true);
+    expect(isRaceMusicTrack('pyro')).toBe(true);
+    expect(isRaceMusicTrack('custom:nope')).toBe(false);
+    expect(validateLiveRaceConfig(draft({ musicTrack: `custom:${id}` }))).toMatchObject({
+      ok: true,
+      config: { musicTrack: `custom:${id}` },
+    });
+    expect(validateLiveRaceConfig(draft({ musicTrack: 'custom:nope' as never }))).toMatchObject({
+      field: 'musicTrack',
+    });
+    expect(songNameFromFile('Mi tema épico.mp3', 60)).toBe('Mi tema épico');
+    expect(songNameFromFile('x'.repeat(80) + '.ogg', 60)).toHaveLength(60);
+    const refusal = (raceMusic: string, code = 'INVALID_ARGUMENT') => ({
+      code,
+      message: 'race song refused',
+      details: { raceMusic },
+    });
+    expect(raceSongErrorKey(refusal('TOO_LARGE'))).toBe('tooLarge');
+    expect(raceSongErrorKey(refusal('UNSUPPORTED_FORMAT'))).toBe('unsupported');
+    expect(raceSongErrorKey(refusal('FULL'))).toBe('full');
+    expect(raceSongErrorKey(refusal('IN_USE', 'INVALID_STATE_TRANSITION'))).toBe('inUse');
+    expect(raceSongErrorKey(new Error('x'))).toBe('failed');
+    expect(mapRaceIpcError(refusal('UNKNOWN_SONG'), 'open')).toBe('race.errors.songMissing');
   });
 
   it('sends La Caja with no amount and a trimmed label; a fee is fine with Tickets', () => {

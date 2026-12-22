@@ -33,6 +33,9 @@ async fn fixture() -> Fixture {
             alert_sounds: Some(suit_overlay::AlertSoundStore::new(
                 dir.path().join("sounds"),
             )),
+            race_music: Some(suit_overlay::RaceMusicStore::new(
+                dir.path().join("race-music"),
+            )),
         },
         hub.clone(),
     )
@@ -344,6 +347,7 @@ async fn a_taken_port_is_reported() {
             static_dir: f._dir.path().to_path_buf(),
             keys: f.keys.clone(),
             alert_sounds: None,
+            race_music: None,
         },
         OverlayHub::new(),
     )
@@ -393,5 +397,37 @@ async fn alert_sounds_need_the_alerts_key_and_a_known_kind() {
     ] {
         assert_eq!(http(port, "GET", &path, &host).await.0, want, "{path}");
     }
+    f.server.close().await;
+}
+
+#[tokio::test]
+async fn race_songs_are_served_only_by_their_exact_stored_name() {
+    let f = fixture().await;
+    let port = f.server.port();
+    let host = format!("127.0.0.1:{port}");
+    let store = suit_overlay::RaceMusicStore::new(f._dir.path().join("race-music"));
+    let mut ogg = b"OggS".to_vec();
+    ogg.resize(512, 7);
+    let song = store.add("Tema", &ogg).unwrap();
+    let url = store.url_of(&song.id).unwrap();
+
+    let (code, head, body) = http(port, "GET", &url, &host).await;
+    assert_eq!(code, 200);
+    assert!(head.contains("content-type: audio/ogg"), "{head}");
+    assert_eq!(body.len(), 512);
+    // Same as every page: loopback Host only.
+    assert_eq!(http(port, "GET", &url, "evil.example").await.0, 421);
+
+    for path in [
+        format!("/media/{}.mp3", song.id),
+        "/media/names.json".to_owned(),
+        "/media/..%2Fsounds".to_owned(),
+        "/media/0123456789abcdef0123456789abcdef.ogg".to_owned(),
+        format!("/media/{}", song.id),
+    ] {
+        assert_eq!(http(port, "GET", &path, &host).await.0, 404, "{path}");
+    }
+    store.remove(&song.id).unwrap();
+    assert_eq!(http(port, "GET", &url, &host).await.0, 404, "removed");
     f.server.close().await;
 }

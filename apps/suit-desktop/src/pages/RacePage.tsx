@@ -40,6 +40,7 @@ import {
 import { formatTimerSeconds } from '@quantum-race/suit-renderers/minigame-models';
 import { HangarPreviewPanel } from '../components/HangarPreviewPanel';
 import { RaceCatalogExplorerPanel } from '../components/RaceCatalogExplorerPanel';
+import { RaceMusicPanel } from '../components/RaceMusicPanel';
 import { RaceTrackBlueprintCard } from '../components/RaceTrackBlueprintCard';
 import { arcadeBadgeKind } from '../components/arcadeGiveawayModels';
 import {
@@ -51,9 +52,12 @@ import {
   RACE_SIZES,
   RACE_SIZE_SECONDS,
   computeRaceRemainingMs,
+  customSongId,
+  customSongTrack,
   deriveRaceBadge,
   isClosedRaceSystem,
   isRaceInProgress,
+  isRaceMusicTrack,
   lapsForSystem,
   mapRaceIpcError,
   raceEndReasonKey,
@@ -63,6 +67,8 @@ import {
 } from '../components/raceLiveModels';
 import {
   raceIpc,
+  raceMusicIpc,
+  type RaceMusicStatus,
   type RaceMusicTrack,
   type RacePrizeKind,
   type RaceSize,
@@ -135,6 +141,29 @@ export function RacePage({ onOpenObs }: RacePageProps) {
       if (mountedRef.current) setLoading(false);
     }
   }, [t]);
+
+  // The streamer's own songs (SQP-045), read once.
+  const [music, setMusic] = useState<RaceMusicStatus | null>(null);
+  const [musicLoadFailed, setMusicLoadFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    raceMusicIpc
+      .list()
+      .then((s) => alive && setMusic(s))
+      .catch(() => alive && setMusicLoadFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const handleMusic = (next: RaceMusicStatus) => {
+    setMusic(next);
+    setMusicLoadFailed(false);
+    // A removed song is no longer a choice.
+    setDraft((p) => {
+      const id = customSongId(p.musicTrack);
+      return id && !next.songs.some((s) => s.id === id) ? { ...p, musicTrack: 'auto' } : p;
+    });
+  };
 
   // 1 s polling while the page is visible (SQP-032 contract).
   useEffect(() => {
@@ -209,7 +238,9 @@ export function RacePage({ onOpenObs }: RacePageProps) {
     label: SYSTEM_NAMES[s],
   }));
   const musicLabel = (m: RaceMusicTrack) =>
-    m === 'auto' || m === 'off' ? t(`race.music.${m}`) : (MUSIC_TITLES.get(m) ?? SYSTEM_NAMES[m]);
+    m === 'auto' || m === 'off'
+      ? t(`race.music.${m}`)
+      : (MUSIC_TITLES.get(m) ?? SYSTEM_NAMES[m as RaceSystem] ?? m);
   const variantOptions: SegmentedOption<string>[] = [0, 1, 2, 3, 4].map((v) => ({
     value: String(v),
     label: String(v + 1),
@@ -611,15 +642,26 @@ export function RacePage({ onOpenObs }: RacePageProps) {
                 value={draft.musicTrack}
                 disabled={busy !== null}
                 onChange={(e) => {
-                  const m = RACE_MUSIC_TRACKS.find((x) => x === e.target.value);
-                  if (m) edit({ musicTrack: m });
+                  const m = e.target.value;
+                  if (isRaceMusicTrack(m)) edit({ musicTrack: m });
                 }}
               >
-                {RACE_MUSIC_TRACKS.map((m) => (
-                  <option key={m} value={m}>
-                    {musicLabel(m)}
-                  </option>
-                ))}
+                <optgroup label={t('race.music.builtinGroup')}>
+                  {RACE_MUSIC_TRACKS.map((m) => (
+                    <option key={m} value={m}>
+                      {musicLabel(m)}
+                    </option>
+                  ))}
+                </optgroup>
+                {music && music.songs.length > 0 && (
+                  <optgroup label={t('race.music.customGroup')}>
+                    {music.songs.map((s) => (
+                      <option key={s.id} value={customSongTrack(s.id)}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
             </label>
             <div className="suit-field">
@@ -729,6 +771,8 @@ export function RacePage({ onOpenObs }: RacePageProps) {
           </div>
         </form>
       </SuitPanel>
+
+      <RaceMusicPanel status={music} loadFailed={musicLoadFailed} onChange={handleMusic} />
 
       <SuitPanel title={t('race.rulesTitle')} code="RACE-03" tone="amber">
         <div className="suit-arcade-rules">

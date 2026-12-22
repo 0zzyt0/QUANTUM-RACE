@@ -276,6 +276,10 @@ pub struct Snapshot {
     pub prize_kind: PrizeKind,
     /// `auto`, `off` or a system's theme. Presentation only.
     pub music_track: String,
+    /// The streamer's own song, as `/media/<id>.<ext>` on the overlay
+    /// server, when the race plays one (SQP-045); `musicTrack` is then
+    /// `auto`, the fallback if the song cannot be played.
+    pub custom_audio_url: Option<String>,
     /// Only when `phase == finished`; empty otherwise.
     pub podium: Vec<PodiumEntry>,
 }
@@ -337,6 +341,7 @@ mod tests {
             cosmetic_seed: 7,
             prize_kind: PrizeKind::Caja,
             music_track: "auto".into(),
+            custom_audio_url: Some("/media/0123456789abcdef0123456789abcdef.ogg".into()),
             podium: vec![PodiumEntry {
                 rank: 1,
                 slot: 0,
@@ -428,6 +433,7 @@ mod tests {
                 lap_length_mm: 2_200_000,
             },
             music_track: "off".into(),
+            custom_audio_url: None,
             phase: Phase::Countdown,
             tick: 0,
             sim_ms: 0,

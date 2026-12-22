@@ -46,6 +46,50 @@ export const RACE_CLOSED_SYSTEMS: readonly RaceSystem[] = [
 ];
 export const RACE_SYSTEMS: readonly RaceSystem[] = [...RACE_OPEN_SYSTEMS, ...RACE_CLOSED_SYSTEMS];
 export const RACE_MUSIC_TRACKS: readonly RaceMusicTrack[] = ['auto', 'off', ...RACE_SYSTEMS];
+
+const CUSTOM_SONG_RE = /^custom:([0-9a-f]{32})$/;
+
+/** `custom:<id>` for one of the streamer's songs (SQP-045). */
+export function customSongTrack(id: string): RaceMusicTrack {
+  return `custom:${id}`;
+}
+
+/** The song id of a `custom:<id>` choice, or `null`. */
+export function customSongId(track: string): string | null {
+  return CUSTOM_SONG_RE.exec(track)?.[1] ?? null;
+}
+
+/** A built-in choice or the streamer's song: what Rust `check_config` accepts. */
+export function isRaceMusicTrack(track: string): track is RaceMusicTrack {
+  return (RACE_MUSIC_TRACKS as readonly string[]).includes(track) || customSongId(track) !== null;
+}
+
+export type RaceSongErrorKey = 'tooLarge' | 'unsupported' | 'full' | 'inUse' | 'unknown' | 'failed';
+
+/** The locale key under `race.music.errors` for a refused song. */
+export function raceSongErrorKey(e: unknown): RaceSongErrorKey {
+  if (isIpcError(e) && typeof e.details === 'object' && e.details !== null) {
+    switch ((e.details as { raceMusic?: unknown }).raceMusic) {
+      case 'TOO_LARGE':
+        return 'tooLarge';
+      case 'UNSUPPORTED_FORMAT':
+        return 'unsupported';
+      case 'FULL':
+        return 'full';
+      case 'IN_USE':
+        return 'inUse';
+      case 'UNKNOWN_SONG':
+        return 'unknown';
+    }
+  }
+  return 'failed';
+}
+
+/** "Mi tema.mp3" → "Mi tema": the name a picked file starts with. */
+export function songNameFromFile(fileName: string, maxLen: number): string {
+  const base = fileName.replace(/\.[A-Za-z0-9]{1,5}$/, '').trim();
+  return [...base].slice(0, maxLen).join('');
+}
 /** Laps a closed circuit starts with. */
 export const DEFAULT_CLOSED_LAPS = 3;
 
@@ -144,7 +188,7 @@ export function validateLiveRaceConfig(draft: LiveRaceDraft): LiveRaceValidation
   if (!Number.isInteger(draft.laps) || draft.laps < lapBounds.min || draft.laps > lapBounds.max) {
     return { ok: false, field: 'laps', reason: 'outOfRange', ...lapBounds };
   }
-  if (!RACE_MUSIC_TRACKS.includes(draft.musicTrack)) {
+  if (!isRaceMusicTrack(draft.musicTrack)) {
     return { ok: false, field: 'musicTrack', reason: 'required' };
   }
   let prizeAmount = 0;
@@ -196,6 +240,7 @@ export function validateLiveRaceConfig(draft: LiveRaceDraft): LiveRaceValidation
 
 export type RaceErrorKey =
   | 'race.errors.invalidArgument'
+  | 'race.errors.songMissing'
   | 'race.errors.gameActive'
   | 'race.errors.earningPaused'
   | 'race.errors.offline'
@@ -223,7 +268,10 @@ export function mapRaceIpcError(
   if (!isIpcError(error)) return fallback;
   switch (error.code) {
     case 'INVALID_ARGUMENT':
-      return context === 'cancel' ? 'race.errors.cancelFailed' : 'race.errors.invalidArgument';
+      if (context === 'cancel') return 'race.errors.cancelFailed';
+      return raceSongErrorKey(error) === 'unknown'
+        ? 'race.errors.songMissing'
+        : 'race.errors.invalidArgument';
     case 'GAME_ACTIVE':
       return 'race.errors.gameActive';
     case 'EARNING_PAUSED':

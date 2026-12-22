@@ -112,6 +112,8 @@ struct Bound {
     countdown_ends_at: Option<Millis>,
     started_at: Option<Millis>,
     cues: u32,
+    /// The streamer's song this race plays, as `(id, url)` (SQP-045).
+    song: Option<(String, String)>,
 }
 
 pub struct RaceHost {
@@ -121,6 +123,8 @@ pub struct RaceHost {
     /// What to publish on the next step after an owner cancel: the
     /// snapshot and the `phase` event.
     pending: std::sync::Mutex<Option<(Snapshot, Vec<RaceEvent>)>>,
+    /// Where the streamer's own songs are (SQP-045); none in tests.
+    music: Option<suit_overlay::RaceMusicStore>,
 }
 
 fn storage(e: sqlx::Error) -> Error {
@@ -169,7 +173,22 @@ impl RaceHost {
             bound: Mutex::new(None),
             turbo: Mutex::new(turbo),
             pending: std::sync::Mutex::new(None),
+            music: None,
         }
+    }
+
+    pub fn with_music(mut self, store: suit_overlay::RaceMusicStore) -> Self {
+        self.music = Some(store);
+        self
+    }
+
+    /// The id of the song the race in progress plays, if any.
+    pub async fn playing_song(&self) -> Option<String> {
+        self.bound
+            .lock()
+            .await
+            .as_ref()
+            .and_then(|b| b.song.as_ref().map(|(id, _)| id.clone()))
     }
 
     pub async fn status(
@@ -207,6 +226,7 @@ impl RaceHost {
         let mut c = pool.acquire().await.map_err(storage)?;
         let generation = live().generation().ok_or_else(offline)?;
         let track = load_track(&config)?;
+        let song = self.song_for(&config)?;
         let cosmetic_seed = OsRng.next_u32().map_err(random)?;
         let view = round::open_race(&mut c, config, now).await?;
         *bound = Some(Bound {
@@ -218,6 +238,7 @@ impl RaceHost {
             countdown_ends_at: None,
             started_at: None,
             cues: 0,
+            song,
         });
         Ok(view)
     }
@@ -436,6 +457,22 @@ fn stamp_cues(b: &mut Bound, events: &mut [RaceEvent]) {
     }
 }
 
+impl RaceHost {
+    /// The `(id, url)` of the streamer's song a config names; a song that
+    /// is not stored refuses the race, so it never starts silent.
+    fn song_for(&self, config: &RaceConfig) -> Result<Option<(String, String)>> {
+        let Some(id) = round::custom_song_id(&config.music_track) else {
+            return Ok(None);
+        };
+        let url = self.music.as_ref().and_then(|m| m.url_of(id));
+        match url {
+            Some(url) => Ok(Some((id.to_owned(), url))),
+            None => Err(Error::new(ErrorCode::InvalidArgument, "no such race song")
+                .with_details(serde_json::json!({ "raceMusic": "UNKNOWN_SONG" }))),
+        }
+    }
+}
+
 /// The `proto: 1` snapshot of a race as stored, with its simulation if any.
 fn snapshot(view: &RaceView, b: Option<&Bound>, now: Millis) -> Snapshot {
     let sim = b.and_then(|b| b.sim.as_ref());
@@ -519,7 +556,14 @@ fn snapshot(view: &RaceView, b: Option<&Bound>, now: Millis) -> Snapshot {
         camera_mode: CameraMode::AutoTv,
         cosmetic_seed: b.map_or(0, |b| b.cosmetic_seed),
         prize_kind: view.config.prize_kind,
-        music_track: view.config.music_track.clone(),
+        // A song of the streamer's own plays through `customAudioUrl`; the
+        // page falls back to the system's theme (`auto`) without it.
+        music_track: if round::custom_song_id(&view.config.music_track).is_some() {
+            "auto".into()
+        } else {
+            view.config.music_track.clone()
+        },
+        custom_audio_url: b.and_then(|b| b.song.as_ref().map(|(_, url)| url.clone())),
         podium,
         grid,
     }
@@ -976,6 +1020,45 @@ mod tests {
         assert_eq!(v["track"]["size"], "small");
         assert_eq!(v["cameraMode"], "auto_tv");
         assert_eq!(keys(&v["track"]), keys(&fixture["snapshot"]["track"]));
+    }
+
+    /// SQP-045: a race with the streamer's own song sends its address, and a
+    /// song that is not stored refuses the race before anything is charged.
+    #[tokio::test]
+    async fn a_custom_song_plays_through_custom_audio_url() {
+        let (_d, pool) = pool().await;
+        let dir = tempfile::tempdir().unwrap();
+        let store = suit_overlay::RaceMusicStore::new(dir.path());
+        let mut ogg = b"OggS".to_vec();
+        ogg.resize(300, 9);
+        let song = store.add("Mi tema", &ogg).unwrap();
+        let (host, _t) = host();
+        let host = host.with_music(store.clone());
+
+        let missing = RaceConfig {
+            music_track: format!("custom:{}", "0".repeat(32)),
+            ..config()
+        };
+        let e = host
+            .open(&pool, &|| live(1), missing, T0)
+            .await
+            .unwrap_err();
+        assert_eq!(e.code, ErrorCode::InvalidArgument);
+        assert_eq!(e.details.unwrap()["raceMusic"], "UNKNOWN_SONG");
+        assert!(host.playing_song().await.is_none());
+
+        let cfg = RaceConfig {
+            music_track: format!("custom:{}", song.id),
+            ..config()
+        };
+        host.open(&pool, &|| live(1), cfg, T0).await.unwrap();
+        assert_eq!(host.playing_song().await.as_deref(), Some(song.id.as_str()));
+        join(&pool, 2).await;
+        let out = host.step(&pool, &|| live(1), T0 + 30_000).await.unwrap();
+        let v = serde_json::to_value(out.snapshot.unwrap()).unwrap();
+        assert_eq!(v["musicTrack"], "auto", "fallback if the song cannot play");
+        assert_eq!(v["customAudioUrl"], format!("/media/{}.ogg", song.id));
+        assert_eq!(v["customAudioUrl"], store.url_of(&song.id).unwrap());
     }
 
     /// SQP-039: a closed circuit runs on the shared file the overlay draws,

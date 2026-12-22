@@ -69,6 +69,7 @@ async fn main() {
             static_dir: static_dir.into(),
             keys: keys.clone(),
             alert_sounds: Some(sounds),
+            race_music: None,
         },
         hub.clone(),
     )

@@ -12,6 +12,12 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-22 — Claude — SQP-045 the streamer's own Race music
+
+- Owner go ("Música propia Carrera"). Branch `feature/claude/SQP-045-race-custom-music`, synced onto `develop` `2327454`; SQP-044 marked DONE (#138).
+- `RaceMusicStore` + `/media/<id>.<ext>` (no key: the shared contract's `isSafeLoopbackAudioUrl` only accepts that shape; the id is a 128-bit content digest). Desktop commands, race host check, snapshot `customAudioUrl`; `RACE-05` panel and menu group. Fixture regenerated; ADR-0024 updated.
+- Verified locally: Rust 386 passed, clippy and fmt clean; `pnpm check` 85 files, 844 passed, 1 skipped; panel and menu checked in the browser with mock IPC (adds a song, opens a race with `custom:<id>`). Aaron tested the installer in OBS: "Prueba OK fusionar".
+
 ## 2026-12-22 — Gemini — SQP-043 sync onto develop (c85d796) after #136 merge + Muse polish notes
 
 - Synced `#137` (`SQP-043`) onto `develop` (`c85d796`, containing `#134`, `#135`, `#138`, and `#136`) per [Muse's sync request](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7946528901).

@@ -13,8 +13,8 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use suit_core::{DataEnvironment, Error, ErrorCode, Result};
 use suit_overlay::{
-    AlertSoundStore, DEFAULT_OVERLAY_PORT, OverlayHub, OverlayKeys, OverlayServer, ServerConfig,
-    View,
+    AlertSoundStore, DEFAULT_OVERLAY_PORT, OverlayHub, OverlayKeys, OverlayServer, RaceMusicStore,
+    ServerConfig, View,
 };
 use tokio::sync::Mutex;
 
@@ -157,6 +157,8 @@ pub struct OverlayRuntime {
     /// The streamer's alert sounds (`alert-sounds/` in the data folder,
     /// shared by both profiles: it is presentation, not data).
     pub sounds: AlertSoundStore,
+    /// The streamer's Race songs (`race-music/`, shared the same way).
+    pub music: RaceMusicStore,
     inner: Mutex<Inner>,
 }
 
@@ -172,6 +174,7 @@ impl OverlayRuntime {
             static_dir,
             hub,
             sounds,
+            music: RaceMusicStore::new(data_dir.join("race-music")),
             inner: Mutex::new(Inner {
                 file: None,
                 server: None,
@@ -238,6 +241,7 @@ impl OverlayRuntime {
             static_dir: self.static_dir.clone(),
             keys: file.keys,
             alert_sounds: Some(self.sounds.clone()),
+            race_music: Some(self.music.clone()),
         };
         match suit_overlay::start(config, self.hub.clone()).await {
             Ok(server) => {
