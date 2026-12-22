@@ -170,7 +170,7 @@
     "consoleTitle": "Minería Loca · Consola táctica de escaneo",
     "roundChip": "Ronda {{round}} / {{total}}",
     "emptyTitle": "Sin expedición minera activa",
-    "emptyDesc": "Selecciona un escenario de ensayo arriba para revisar lobby, elecciones !minar, bloqueo de seguridad, revelación de asteroides y cierre de ronda.",
+    "emptyDesc": "Selecciona un escenario de ensayo arriba para revisar lobby, elecciones !unirse / !1…!6, bloqueo de seguridad, revelación de asteroides y cierre de ronda.",
     "stats": {
       "prize": "Premio pepita",
       "consolation": "Consolación (3 rondas)",

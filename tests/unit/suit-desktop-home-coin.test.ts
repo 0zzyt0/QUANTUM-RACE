@@ -21,7 +21,14 @@ describe('SQP-042 Home Arcade Mission Deck & CoinPage/HUD visual polish', () => 
 
     for (const card of ARCADE_DECK_CARDS) {
       expect(card.commands.length).toBeGreaterThan(0);
+      for (const cmd of card.commands) {
+        expect(cmd.startsWith('!'), `${card.route} command ${cmd} must start with !`).toBe(true);
+        expect(cmd).not.toContain('!minar');
+      }
     }
+    expect(byRoute.get('quiz')?.commands).toEqual(['!unirse', '!A', '!B', '!C', '!D']);
+    expect(byRoute.get('mining')?.commands).toEqual(['!unirse', '!1…!6']);
+    expect(byRoute.get('datahack')?.commands).toContain('!unirse');
   });
 
   it('derives mission card readiness strictly from engine wiring and live stream state', () => {

@@ -170,7 +170,7 @@
     "consoleTitle": "Minería Loca · Tactical scan console",
     "roundChip": "Round {{round}} / {{total}}",
     "emptyTitle": "No active mining run",
-    "emptyDesc": "Pick a rehearsal scenario above to preview the lobby, !minar selections, safety lock, asteroid reveal, and final settlement.",
+    "emptyDesc": "Pick a rehearsal scenario above to preview the lobby, !unirse / !1…!6 selections, safety lock, asteroid reveal, and final settlement.",
     "stats": {
       "prize": "Nugget prize",
       "consolation": "Consolation (3 rounds)",

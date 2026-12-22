@@ -33,7 +33,7 @@ const MODULES: Partial<Record<Route, ModuleMeta>> = {
     owner: 'Claude',
     tone: 'cyan',
     icon: BrainCircuit,
-    commands: ['!unirse', 'A', 'B', 'C', 'D'],
+    commands: ['!unirse', '!A', '!B', '!C', '!D'],
   },
   race: {
     code: 'GAME-03',
