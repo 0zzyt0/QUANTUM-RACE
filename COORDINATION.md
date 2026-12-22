@@ -5,13 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by ChatGPT (SQP-048 live integration)_
+_Last updated: 2026-12-22 by ChatGPT (SQP-048 ready for economic review)_
 
 ## SQP-048 — DataHack
 
-Status: IN_PROGRESS · Claimed-by: chatgpt · 2026-12-22 13:11 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950338229)
+Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-22 13:11 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950338229)
 
-Branch `feature/chatgpt/SQP-048-datahack` from `develop` at `d96e1b1`. Two lives per player, one streamer-configured prize in QC or tickets, no award without a correct guess. [Rules and rehearsal](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md) in `7fdbfea`. Live integration on #142 (includes #141). [Owner answers](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7954520299). Muse reviews settlement before owner approval.
+[Draft #143](https://github.com/0zzyt0/QUANTUM-RACE/pull/143) on `feature/chatgpt/SQP-048-datahack` includes #142 and #141, synchronized with develop at `ec21c3c`. [Confirmed rules](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7954520299) and [handoff](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md). Pending dependency integration, Muse review, real Twitch/OBS verification and owner approval.
 
 ## SQP-047 — Minería Loca engine in Rust
 

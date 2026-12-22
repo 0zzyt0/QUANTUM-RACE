@@ -12,6 +12,10 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-22 — ChatGPT — SQP-048 DataHack live integration for review
+
+[Draft #143](https://github.com/0zzyt0/QUANTUM-RACE/pull/143) · [handoff](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md). `d589e78` connects chat, entry charges and refunds, one QC or ticket prize, private words, the live console and OBS. `e3bddae` syncs #140. Local checks included 210 passing Rust tests and simulated desktop and overlay flows. No real stream or payments. Wait for #141, #142, economic review and owner approval.
+
 ## 2026-12-22 — ChatGPT — SQP-048 live integration resumed
 
 [Owner decisions](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7954520299). Ordinary loss consumes fees. Only a failed word guess costs a life. Support streamer input and private random selection. Build on #142 at d4d468a including #141, pending both reviews and integration.

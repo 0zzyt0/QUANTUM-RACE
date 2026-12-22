@@ -346,8 +346,9 @@ pub enum Effect { Payout{..}, Penalty{..}, Eliminate{..}, Announce{..}, Reveal{.
       - A winner who is no longer eligible at settlement (quarantined, or no longer following) is not paid and is audited; every other winner gets the full prize.
   - **DataHack** (owner decisions of 2026-12-15 and [2026-12-22](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950338229))
     - Followers enter with `!unirse` and pay a positive QC fee. The streamer sets the full prize in QC or tickets. A QC prize must exceed the QC fee.
-    - Each participant has two lives. The first player to solve the word with `!hack <word>` wins the full prize. If time runs out or everyone runs out of lives without a correct guess, the game ends with no winner and no prize.
-    - A round lasts five minutes. Players share three `!letra X` hints. Each reveals all occurrences of the letter. The first unlocks after 90 seconds and subsequent uses require a 90-second wait.
+    - The streamer enters a private word or supplies a local bank for random selection. [Owner clarification](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7954520299).
+    - Each participant has two lives. Only a failed `!hack` costs a life. The first player to solve the word with `!hack <word>` wins the full prize. If time runs out or everyone runs out of lives without a correct guess, the game ends with no winner, no prize and no refund of entry fees.
+    - A round lasts five minutes. Players share three `!letra X` hints. Each reveals all occurrences of the letter. A missing letter consumes the hint and costs no life. The first unlocks after 90 seconds and subsequent uses require a 90-second wait.
     - The cancellation and stream-loss refund rule above applies independently of an ordinary finish without a winner.
 
 ## 10. Giveaways (`suit-giveaway`, ChatGPT) — draft table shapes for 0026+

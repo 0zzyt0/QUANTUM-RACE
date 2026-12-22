@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated on 2026-12-22 by ChatGPT (SQP-048 DataHack rules and rehearsal)_
+_Last updated on 2026-12-22 by ChatGPT (SQP-048 DataHack in review)_
 
 [QR-069 handoff and branch inventory](docs/handoff/2026-12-21-chatgpt-QR-069-repository-cleanup.md) records the v1 issue and branch cleanup. [ADR-0024](docs/adr/0024-quantum-race-protocol.md) documents the existing SUIT Race protocol in draft for review. The cleanup leaves both application versions unchanged.
 
@@ -34,12 +34,9 @@ _Last updated on 2026-12-22 by ChatGPT (SQP-048 DataHack rules and rehearsal)_
 
   - [Live Quiz, SQP-034, #131](https://github.com/0zzyt0/QUANTUM-RACE/pull/131) connects Rust, Twitch chat, desktop and OBS with automatic progression.
 
-**In development on the DataHack branch**
-
-- [SQP-048](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md) implements the two-life round in Rust and adds QC and ticket prize selection to the desktop rehearsal. The rehearsal is isolated from chat and the wallet. Live integration is pending.
-
 **In review:**
 
+- [DataHack, SQP-048](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md) connects private manual or random words, two lives, Twitch receipts, the wallet, desktop and OBS in [draft #143](https://github.com/0zzyt0/QUANTUM-RACE/pull/143). It depends on #141 and #142. Economic review and a real stream test remain open.
 - [SQP-041](docs/handoff/2026-12-22-chatgpt-SQP-041-quiz-winner.md) updates Quiz to one full prize for the first eligible survivor and free or QC entry. The console can reuse a deferred prize. Independent review and live Twitch/OBS verification remain open.
 
 **Owner rules recorded 2026-12-16:**
