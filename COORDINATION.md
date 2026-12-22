@@ -5,7 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by ChatGPT (SQP-048 sync after #142)_
+_Last updated: 2026-12-22 by ChatGPT (SQP-050 v1 import design)_
+
+## SQP-050 — SUIT profiles and v1 import design
+
+Status: CLAIMED · Claimed-by: chatgpt · 2026-12-22 18:25 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7959669550) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7960723772)
+
+Branch `feature/chatgpt/SQP-050-v1-import-design` from `develop caad72c`. Design the profile switch, isolated v1 import, wallet checks and recovery. Synthetic data only. No changes to the running application or SQP-049.
 
 ## SQP-048 — DataHack
 
