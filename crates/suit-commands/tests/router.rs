@@ -886,3 +886,73 @@ async fn quiz_quarantine_join_notice_is_rate_limited() {
     assert!(e.say("401", "!unirse", T0 + 2000).await.is_none());
     assert_eq!(e.wallet(user).await.0, 100);
 }
+
+/// SQP-047b: `!unirse` joins an open Mining lobby (with its fee), `!1`…`!6`
+/// picks, and a bare digit is plain chat.
+#[tokio::test]
+async fn mining_joins_with_unirse_and_picks_with_bang_digits() {
+    use suit_games::RewardKind;
+    use suit_games::mining::{self, Config, Reward};
+    let mut e = env(DataEnvironment::Demo).await;
+    let u = e.follower("71", 500).await;
+    let mut c = e.pool.acquire().await.unwrap();
+    let cfg = Config {
+        entry_fee_qc: 100,
+        prize: Reward {
+            kind: RewardKind::Qc,
+            amount: 1_000,
+        },
+        consolation: Reward {
+            kind: RewardKind::Qc,
+            amount: 0,
+        },
+        penalty_qc: 50,
+        lobby_seconds: 60,
+        round_seconds: 45,
+    };
+    let observation = e.gate.current().quiz_observation().unwrap();
+    let game = mining::open(&mut c, cfg, observation, T0).await.unwrap();
+    drop(c);
+
+    let joined = e.text("71", "!unirse", T0 + 1_000).await.unwrap();
+    assert!(
+        joined.contains("Minería Loca") && joined.contains("100 QC"),
+        "{joined}"
+    );
+    assert_eq!(e.wallet(u).await.0, 400);
+    assert_eq!(
+        e.text("71", "!unirse", T0 + 2_000).await,
+        None,
+        "joined once"
+    );
+    assert_eq!(e.wallet(u).await.0, 400);
+
+    let mut c = e.pool.acquire().await.unwrap();
+    mining::step(&mut c, Some(&game.id), T0 + 60_000)
+        .await
+        .unwrap();
+    drop(c);
+    let before = e.receipts().await.len();
+    assert_eq!(e.text("71", "3", T0 + 61_000).await, None);
+    assert_eq!(
+        e.receipts().await.len(),
+        before,
+        "a bare digit is plain chat"
+    );
+    assert_eq!(
+        e.text("71", "!3", T0 + 62_000).await,
+        None,
+        "picks are silent"
+    );
+    assert_eq!(e.text("71", "!4", T0 + 63_000).await, None);
+    let picks: Vec<String> = sqlx::query_scalar(
+        "SELECT outcome FROM twitch_event_receipts WHERE event_type = 'chat.mining.pick' ORDER BY rowid",
+    )
+    .fetch_all(&e.pool)
+    .await
+    .unwrap();
+    assert_eq!(picks, ["applied", "ignored"], "the first pick counts");
+    let mut c = e.pool.acquire().await.unwrap();
+    let v = mining::info(&mut c, T0 + 63_000).await.unwrap().unwrap();
+    assert_eq!(v.phase, mining::Phase::Running);
+}

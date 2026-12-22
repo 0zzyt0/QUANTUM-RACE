@@ -106,12 +106,17 @@ async fn a_fee_is_charged_once_and_refunded_once() {
         .unwrap();
     assert_eq!(qc(&mut c, u).await, 100);
     assert_eq!(rows(&mut c, &refund_event("mining", "g1", u)).await, legs);
-    // Another game's id can never refund this charge.
-    assert!(
-        refund_fee(&mut c, "datahack", "g9", u, &charge, T0 + 9)
+    // Another game's id, or another player, can never refund this charge.
+    for (game, id, user) in [
+        ("datahack", "g9", u),
+        ("mining", "g2", u),
+        ("mining", "g1", u + 1),
+    ] {
+        let e = refund_fee(&mut c, game, id, user, &charge, T0 + 9)
             .await
-            .is_err()
-    );
+            .unwrap_err();
+        assert_eq!(e.code, ErrorCode::InvalidArgument);
+    }
     assert_eq!(qc(&mut c, u).await, 100);
 }
 
