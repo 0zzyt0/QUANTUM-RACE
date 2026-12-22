@@ -65,6 +65,12 @@ Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-22 21:32 Europe/Madrid
 
 [#149](https://github.com/0zzyt0/QUANTUM-RACE/pull/149) on `feature/chatgpt/SQP-054-v1-inspector` includes `develop d430c1a` after #148. [Source diagnosis and evidence](docs/handoff/2026-12-22-chatgpt-SQP-054-v1-inspector.md). [Muse's review](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7967638613) cleared the initial version. WAL integrity and Windows path checks in `82a2313` await re-review. No profile switch, real data, UI or economic writes.
 
+## SQP-058 — SUIT v1 import, profile selection and recovery
+
+Status: CLAIMED · Claimed-by: chatgpt · 2026-12-23 00:19 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971404104) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971526786)
+
+`feature/chatgpt/SQP-058-v1-import` depends on #149. Implement ADR-0025 with disposable fixtures, destination checks, recovery, native startup controls and Windows tests. Economic review and explicit owner approval required before merge.
+
 ## SQP-047 — Minería Loca engine in Rust
 
 Status: DONE · merged in [#141](https://github.com/0zzyt0/QUANTUM-RACE/pull/141) (`8efecea`) and [#142](https://github.com/0zzyt0/QUANTUM-RACE/pull/142) (`2157230`) · Aaron approved merging #141 then #142 after Muse's economy review (2026-12-22: "Fusionar tras Muse") · Claimed-by: claude (Muse assignment with Aaron's approval, [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950199916), id fixed in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950374807)) · 2026-12-22 Europe/Madrid
