@@ -5,7 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by gemini (SQP-053 merged in #148 d430c1a; SQP-055 OBS giveaway winner roulette ready for review)_
+_Last updated: 2026-12-23 by claude (SQP-057 claimed: real entrant names on the giveaway roulette)_
+
+## SQP-057 — Real chat names on the OBS giveaway roulette
+
+Status: IN_PROGRESS · Claimed-by: claude ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971404104); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971488138)) · 2026-12-23 Europe/Madrid
+
+Branch `claude/project-thread-v7ps44` off `develop` (`5c35e5b`). The OBS `giveaway` snapshot carries `entrants` (`displayName` + `weight`, no ids) once drawn, so the SQP-055 roulette spins with real names instead of `Piloto #N`. No change to the economy, the draw, IPC or the overlay app.
 
 ## SQP-055 — OBS Giveaway Winner Roulette animation & procedural tick/fanfare SFX
 
