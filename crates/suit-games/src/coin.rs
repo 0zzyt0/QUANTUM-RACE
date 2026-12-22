@@ -241,7 +241,6 @@ pub async fn open_coin(
         return Err(invalid("invalid time"));
     }
     let mut tx = conn.begin().await.map_err(db_err)?;
-    crate::quiz::ensure_idle(&mut tx).await?;
     if read(&mut tx)
         .await?
         .is_some_and(|r| r.state == CoinState::Open)
@@ -251,6 +250,7 @@ pub async fn open_coin(
             "a coin round is already open",
         ));
     }
+    crate::lobby::ensure_can_open(&mut tx, crate::lobby::Game::Coin).await?;
     if !earning_enabled_at(&mut tx, kind.earning(), at).await? {
         return Err(Error::new(
             ErrorCode::EarningPaused,

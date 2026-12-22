@@ -301,6 +301,7 @@ pub enum Effect { Payout{..}, Penalty{..}, Eliminate{..}, Announce{..}, Reveal{.
   - effects applied in one transaction per tick;
   - refunds on cancellation.
 - **Randomness.** Every random choice that decides a prize uses the OS CSPRNG: mining placement, race outcome and DataHack word selection. The coin is not random: the side with more votes wins (v1). Cosmetic randomness uses a seeded PRNG. Floating-point randomness is never used.
+- **One game takes entries at a time** (SQP-047a). Every minigame is joined with the same `!unirse`, so `suit_games::lobby` decides which game may open: the Quiz runs alone, Cara o Cruz may run beside a Race, and every other pair is refused with `GAME_ACTIVE`. `lobby::open_lobby` tells the router which game `!unirse` joins. Entry fees use `suit_games::entry`: the charge is `<game>:<id>:fee:<user>` and its refund `<game>:<id>:refund:<user>`, each written once (the Quiz keeps its SQP-034 refund id).
 - **Who may play.** Every minigame needs a follower (owner decision, 2026-12-14: "En el resto el rango mínimo es Seguidor"). Quarantined viewers cannot join, vote, pay an entry fee or receive a reward. Only public giveaways are open to non-followers (§10).
 - **Stream drops (owner decision, 2026-12-16, [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7768640187)).** If the stream goes offline while a game is in progress, the game is cancelled: no winners, and every entry fee in QC or Tickets is refunded exactly once. Not every viewer could take part, so paying only those who joined before the drop would be unfair. Giveaways are not covered by this decision.
 - **Per-game rules:**
@@ -336,6 +337,13 @@ pub enum Effect { Payout{..}, Penalty{..}, Eliminate{..}, Announce{..}, Reveal{.
     - **Empty:** an empty asteroid keeps the player in the game for the next round.
     - **No nugget:** if nobody finds it after 3 rounds, the game ends, and every surviving player gets the consolation.
     - **Everyone eliminated:** if all players are eliminated, the game ends with no prize.
+    - **Owner decisions, 2026-12-22** ([#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950366407)):
+      - A player who sends no `!1`…`!6` before the round ends is eliminated, without a penalty.
+      - The first pick of a round counts; later ones are ignored.
+      - The nugget and the 2 Quantanium are placed again, with the OS CSPRNG, at the start of every round.
+      - The Quantanium penalty is destroyed: it is debited and nobody receives it.
+      - The streamer sets the lobby (15 s–10 min, 60 s by default) and the round time (15–180 s, 45 s by default). The reveal pause between rounds is a fixed 8 s.
+      - A winner who is no longer eligible at settlement (quarantined, or no longer following) is not paid and is audited; every other winner gets the full prize.
   - **DataHack** (owner decision, 2026-12-15): `!hack <word>`; 5-minute rounds; 3 global `!letra` that reveal every position, with a 90 s initial lock and a 90 s cooldown. It is **not free**: there is an entry fee in QC, lower than the prize. Followers only ("Sin Follow no hay Vicio").
 
 ## 10. Giveaways (`suit-giveaway`, ChatGPT) — draft table shapes for 0026+
