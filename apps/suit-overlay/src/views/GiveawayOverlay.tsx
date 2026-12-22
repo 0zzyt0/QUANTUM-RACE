@@ -1,37 +1,75 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSuitOverlay } from '../connection';
 import type { SuitOverlayParams } from '../params';
 import type { GiveawayPayload } from '../protocol';
 import '../styles-arcade-polish.css';
+import '../styles-giveaway-roulette.css';
 import { computeGiveawayAvgWeight } from './arcadeOverlayHelpers';
+import { GiveawayRouletteWheel } from './GiveawayRouletteWheel';
+import {
+  DEMO_GIVEAWAY_CYCLE_MS,
+  DEMO_GIVEAWAY_ENTRANTS,
+  sampleDemoGiveawayPhase,
+} from './giveawayRouletteModels';
 import { buildGiveawayPresentation } from './viewHelpers';
 
-const DEMO_GIVEAWAY: GiveawayPayload = {
-  name: 'Sorteo Mensual SUIT',
-  state: 'open',
-  isPublic: false,
-  prizeLabel: 'Premio Estelar del Mes',
-  entryCommand: '!registrar',
-  participantCount: 42,
-  totalWeight: 128,
-  winnerDisplayName: null,
-};
+function buildDemoGiveawaySnapshot(elapsedMs: number): GiveawayPayload {
+  const phase = sampleDemoGiveawayPhase(elapsedMs);
+  const cycleIndex = Math.floor(elapsedMs / DEMO_GIVEAWAY_CYCLE_MS);
+  const totalWeight = DEMO_GIVEAWAY_ENTRANTS.reduce((sum, e) => sum + e.weight, 0);
+  const winner = DEMO_GIVEAWAY_ENTRANTS[0]!;
+  return {
+    id: `demo-giveaway-${cycleIndex}`,
+    name: 'Sorteo Mensual SUIT',
+    state: phase,
+    isPublic: false,
+    prizeLabel: 'Aegis Gladius · Premio Estelar',
+    entryCommand: '!registrar',
+    participantCount: DEMO_GIVEAWAY_ENTRANTS.length,
+    totalWeight,
+    entrants: DEMO_GIVEAWAY_ENTRANTS,
+    winnerDisplayName: phase === 'drawn' ? winner.displayName : null,
+    winnerWeight: phase === 'drawn' ? winner.weight : null,
+  };
+}
 
 export interface GiveawayOverlayProps {
   params: SuitOverlayParams;
+  reducedMotion?: boolean;
   /** Optional static snapshot injection for deterministic tests. */
   testSnapshot?: GiveawayPayload;
 }
 
 /** Secrecy-safe giveaway overlay: never renders a winner unless `state === 'drawn'`. */
-export function GiveawayOverlay({ params, testSnapshot }: GiveawayOverlayProps) {
+export function GiveawayOverlay({
+  params,
+  reducedMotion = false,
+  testSnapshot,
+}: GiveawayOverlayProps) {
+  const [demoElapsedMs, setDemoElapsedMs] = useState(0);
+  const [audioMuted, setAudioMuted] = useState(() => params.demo && !params.sound);
+  const [audioUnlockNonce, setAudioUnlockNonce] = useState(0);
+  const [revealedKey, setRevealedKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!params.demo || testSnapshot) return;
+    const startedAt = Date.now();
+    const id = window.setInterval(() => setDemoElapsedMs(Date.now() - startedAt), 250);
+    return () => window.clearInterval(id);
+  }, [params.demo, testSnapshot]);
+
+  const demoSnapshot = useMemo(
+    () => (params.demo && !testSnapshot ? buildDemoGiveawaySnapshot(demoElapsedMs) : undefined),
+    [params.demo, testSnapshot, demoElapsedMs],
+  );
+
   const { snapshot, clockOffsetMs } = useSuitOverlay<GiveawayPayload>('giveaway', params.token, {
-    demoFallback: params.demo ? DEMO_GIVEAWAY : undefined,
+    demoFallback: demoSnapshot,
     enabled: !params.demo && !testSnapshot,
   });
 
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const raw = testSnapshot ?? snapshot;
+  const raw = testSnapshot ?? (params.demo ? demoSnapshot : snapshot);
   const needsCountdown = raw?.state === 'open' && typeof raw.closesAtMs === 'number';
 
   useEffect(() => {
@@ -40,6 +78,15 @@ export function GiveawayOverlay({ params, testSnapshot }: GiveawayOverlayProps) 
     const id = window.setInterval(() => setNowMs(Date.now()), 1_000);
     return () => window.clearInterval(id);
   }, [needsCountdown]);
+
+  const drawKey =
+    raw?.state === 'drawn' && raw.winnerDisplayName
+      ? `${raw.id ?? raw.name}:${raw.winnerDisplayName}`
+      : null;
+
+  const handleRouletteLocked = useCallback(() => {
+    if (drawKey) setRevealedKey(drawKey);
+  }, [drawKey]);
 
   if (!raw) return null;
 
@@ -50,6 +97,9 @@ export function GiveawayOverlay({ params, testSnapshot }: GiveawayOverlayProps) 
     safe.totalWeight,
     safe.isPublic,
   );
+  const showRoulette = safe.state === 'drawn' && Boolean(safe.winnerDisplayName);
+  const winnerBannerReady =
+    showRoulette && (reducedMotion || (drawKey !== null && revealedKey === drawKey));
 
   return (
     <section
@@ -64,6 +114,16 @@ export function GiveawayOverlay({ params, testSnapshot }: GiveawayOverlayProps) 
             <img src={view.safeSponsorLogoUrl} alt="" className="ov-giveaway-sponsor" />
           )}
           <span className={`ov-state-pill is-${safe.state}`}>{view.stateLabel}</span>
+          <button
+            type="button"
+            className={`ov-giveaway-sfx-btn ov-num${audioMuted ? ' is-muted' : ''}`}
+            onClick={() => {
+              setAudioUnlockNonce((n) => n + 1);
+              setAudioMuted((m) => !m);
+            }}
+          >
+            {audioMuted ? 'SFX OFF' : 'SFX ON'}
+          </button>
         </div>
       </header>
 
@@ -120,7 +180,24 @@ export function GiveawayOverlay({ params, testSnapshot }: GiveawayOverlayProps) 
         </div>
       )}
 
-      {safe.state === 'drawn' && safe.winnerDisplayName && (
+      {showRoulette && safe.winnerDisplayName && drawKey && (
+        <GiveawayRouletteWheel
+          key={drawKey}
+          seedKey={drawKey}
+          winnerDisplayName={safe.winnerDisplayName}
+          winnerWeight={safe.winnerWeight}
+          entrants={safe.entrants}
+          participantCount={safe.participantCount}
+          isPublic={safe.isPublic}
+          lang={params.lang}
+          reducedMotion={reducedMotion}
+          audioMuted={audioMuted}
+          audioUnlockNonce={audioUnlockNonce}
+          onLocked={handleRouletteLocked}
+        />
+      )}
+
+      {winnerBannerReady && safe.winnerDisplayName && (
         <div className="ov-winner-banner" role="status">
           <div className="ov-giveaway-winner-copy">
             <span className="ov-title">{view.winnerHeading}</span>
