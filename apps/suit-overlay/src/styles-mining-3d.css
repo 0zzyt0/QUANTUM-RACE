@@ -1,0 +1,113 @@
+/* SQP-053: Minería Loca 3D PBR stage + transparent tactical HUD framing. */
+.ov-mining-3d {
+  position: relative;
+  overflow: hidden;
+}
+.ov-mining3d-canvas-host {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.ov-mining3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ov-mining-3d .ov-stage-hud {
+  position: relative;
+  z-index: 2;
+}
+.ov-mining3d-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 6px 14px;
+  min-height: 0;
+}
+.ov-mining3d-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgb(0 229 160 / 0.22);
+  background: linear-gradient(
+    180deg,
+    rgb(4 9 18 / 0.62) 0%,
+    rgb(4 9 18 / 0.04) 28%,
+    rgb(4 9 18 / 0.04) 72%,
+    rgb(4 9 18 / 0.72) 100%
+  );
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition:
+    border-color 200ms ease,
+    box-shadow 200ms ease,
+    opacity 240ms ease;
+}
+.ov-mining3d-cell.is-firing {
+  border-color: rgb(34 211 238 / 0.72);
+  box-shadow:
+    0 0 22px rgb(34 211 238 / 0.28),
+    inset 0 0 18px rgb(34 211 238 / 0.14);
+}
+.ov-mining3d-cell.is-gold {
+  border-color: rgb(255 184 48 / 0.85);
+  box-shadow:
+    0 0 28px rgb(255 176 32 / 0.36),
+    inset 0 0 24px rgb(255 184 48 / 0.14);
+}
+.ov-mining3d-cell.is-quantanium {
+  border-color: rgb(255 59 92 / 0.9);
+  box-shadow:
+    0 0 32px rgb(255 59 92 / 0.44),
+    inset 0 0 24px rgb(255 59 92 / 0.18);
+}
+.ov-mining3d-cell.is-empty {
+  border-color: rgb(148 163 184 / 0.22);
+  opacity: 0.68;
+}
+.ov-mining3d-cell-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ov-mining3d-cell-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ov-mining3d-status-tag {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: #e2e8f0;
+  text-shadow: 0 2px 8px rgb(0 0 0 / 0.85);
+}
+.ov-mining3d-cell.is-gold .ov-mining3d-status-tag {
+  color: #fde68a;
+}
+.ov-mining3d-cell.is-quantanium .ov-mining3d-status-tag {
+  color: #fda4af;
+}
+.ov-mining3d-cell.is-empty .ov-mining3d-status-tag {
+  color: #94a3b8;
+}
+.ov-mining3d-sfx-btn {
+  padding: 3px 9px;
+  border-radius: 5px;
+  border: 1px solid rgb(0 229 160 / 0.42);
+  background: rgb(4 9 18 / 0.72);
+  color: #a7f3d0;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+.ov-mining3d-sfx-btn.is-muted {
+  border-color: rgb(148 163 184 / 0.34);
+  color: #94a3b8;
+}

@@ -5,11 +5,21 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by gemini (SQP-050 merged in #145 269cc52; SQP-052 checklist merged in #146 88c0f0c; SQP-051 giveaway presentation upgrade synced onto develop 269cc52)_
+_Last updated: 2026-12-22 by gemini (SQP-051 merged in #147 dabe28a; SQP-053 Minería Loca 3D PBR synced onto develop dabe28a)_
+
+## SQP-053 — Minería Loca 3D PBR: sculpted asteroids, volumetric lasers, Quantanium detonations & 24K Gold core
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966468835) · [handoff](docs/handoff/2026-12-22-gemini-SQP-053-mining-3d-pbr.md)
+
+Branch `feature/gemini/SQP-053-mining-3d-pbr` synced onto `develop` (`dabe28a`, after `#147` merged). Pure OBS overlay presentation upgrade requested by owner (zero edits to `crates/*`, `apps/suit-desktop/*`, `tests/fixtures/*`, or `.github/workflows/*`):
+
+- **`apps/suit-overlay/src/three/mining/` (`mining3dModels.ts`, `mining3dTextures.ts`, `mining3dAudio.ts`, `Mining3DScene.tsx`):** lazy-loaded Three.js PBR 3D stage with transparent OBS alpha compositing, `RoomEnvironment` PBR reflections, 6 deterministically sculpted cratered asteroids, twin volumetric extraction lasers + hot spark fountain during `safety_delay`, physical Quantanium detonations (flash, 3D plasma shockwave ring, layered volumetric fireball, 24 spinning molten debris chunks, 64 glowing embers & camera shake respecting `reducedMotion`), gleaming 24K Gold Nugget crystal core reveal on `gold`, silicate crumble on `empty`, and procedural Web Audio SFX (`SFX ON/OFF`).
+- **`apps/suit-overlay/src/views/MiningOverlay.tsx` + `styles-mining-3d.css`:** sleek transparent 3×2 HUD framing aligned over the 6 3D asteroids, strictly preserving pre-reveal secrecy (`content === 'hidden'`) and automatic fallback to the 2D SVG stage (`?mode=2d` or WebGL context loss).
+- **Tests:** `tests/unit/suit-mining-3d.test.ts`. Reviewer requested: muse.
 
 ## SQP-051 — Giveaway presentation (`GWAY-03` + `GiveawayOverlay`), Mining bounds alignment, Home live badges & Muse `#140` polish
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961624587) · [handoff](docs/handoff/2026-12-22-gemini-SQP-051-giveaway-presentation-polish.md)
+Status: DONE · merged in [#147](https://github.com/0zzyt0/QUANTUM-RACE/pull/147) (`dabe28a`) · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961624587) · [handoff](docs/handoff/2026-12-22-gemini-SQP-051-giveaway-presentation-polish.md)
 
 Branch `feature/gemini/SQP-051-giveaway-presentation-polish` synced onto `develop` (`269cc52`, after `#144`, `#145`, and `#146` merged). Pure frontend/overlay presentation & UX upgrade (zero edits to `crates/*`, `apps/suit-desktop/src-tauri/*`, `apps/suit-desktop/src/ipc/*`, `tests/fixtures/*`, or `.github/workflows/*`):
 
