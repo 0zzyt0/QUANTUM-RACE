@@ -5,13 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by gemini (SQP-049 marked DONE in #144 1d09cea; SQP-051 giveaway presentation upgrade & final Option A polish ready for review)_
+_Last updated: 2026-12-22 by gemini (SQP-050 merged in #145 269cc52; SQP-052 checklist merged in #146 88c0f0c; SQP-051 giveaway presentation upgrade synced onto develop 269cc52)_
 
 ## SQP-051 — Giveaway presentation (`GWAY-03` + `GiveawayOverlay`), Mining bounds alignment, Home live badges & Muse `#140` polish
 
 Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961624587) · [handoff](docs/handoff/2026-12-22-gemini-SQP-051-giveaway-presentation-polish.md)
 
-Branch `feature/gemini/SQP-051-giveaway-presentation-polish` off `develop` (`1d09cea`, after `#143` and `#144` merged). Pure frontend/overlay presentation & UX upgrade (zero edits to `crates/*`, `apps/suit-desktop/src-tauri/*`, `apps/suit-desktop/src/ipc/*`, `tests/fixtures/*`, or `.github/workflows/*`):
+Branch `feature/gemini/SQP-051-giveaway-presentation-polish` synced onto `develop` (`269cc52`, after `#144`, `#145`, and `#146` merged). Pure frontend/overlay presentation & UX upgrade (zero edits to `crates/*`, `apps/suit-desktop/src-tauri/*`, `apps/suit-desktop/src/ipc/*`, `tests/fixtures/*`, or `.github/workflows/*`):
 
 - **Giveaway presentation (`LiveGiveaway.tsx`, `giveawayPresentationModels.ts`, `GiveawayOverlay.tsx`, `protocol.ts`, `viewHelpers.ts`, `styles-arcade-polish.css`, `styles.css`):** adds a 4-stage lifecycle stepper (_Registro → Cierre → Sorteo → Ganador_, plus terminal `cancelled`/`no_winner` styling), Hero Prize card, prominent `!registrar` exception callout (`!registrar N` monthly / `!registrar` public), live countdown with urgency tiers + open-window progress bar, golden winner banner with Ticket share (`winnerWeight / totalWeight`), audited `excludedCount` notice, and defense-in-depth secrecy stripping of both `winnerDisplayName` and `winnerWeight` before `drawn`.
 - **Mining rehearsal bounds (`minigameConsoleModels.ts`):** aligns `MINING_CONFIG_BOUNDS` (`entryCostQc <= 10,000`, `prizeQc <= 100,000`, `consolationQc <= 100,000`) with Rust `suit-games::mining` per Claude's `#142` note.
@@ -19,11 +19,18 @@ Branch `feature/gemini/SQP-051-giveaway-presentation-polish` off `develop` (`1d0
 - **Muse `#140` minor notes (`RaceOverlay.tsx`, `styles-race-idle.css`, `styles.css`):** binds `Quantum Race 3D Standby` status badge to real WebSocket link state (`connected` vs `connecting`) and keeps the bottom Dock strictly single-row (`flex-wrap: nowrap` + horizontal scroll fallback & compact media query) on narrow windows.
 - **Tests:** `tests/unit/suit-giveaway-presentation.test.ts` + updated `tests/unit/suit-desktop-home-coin.test.ts`. Reviewer requested: muse.
 
+## SQP-052 — Live validation of Mining, DataHack and giveaways
+
+Status: IN_PROGRESS · checklist merged in [#146](https://github.com/0zzyt0/QUANTUM-RACE/pull/146) (`88c0f0c`) · Claimed-by: claude ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869)) · 2026-12-22 Europe/Madrid
+
+- [Checklist](docs/testing/2026-12-22-live-validation-checklist.md) for Aaron's live Twitch/OBS test of the DEMO profile, using the test installer built from `develop` `1d09cea`.
+- Docs only. Failures found live become their own fixes.
+
 ## SQP-049 — Giveaways in Rust: persistence, `!registrar`, host, console and OBS
 
 Status: DONE · merged in [#144](https://github.com/0zzyt0/QUANTUM-RACE/pull/144) (`1d09cea`) · Claimed-by: claude ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7957067389); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7958300522)) · 2026-12-22 Europe/Madrid · [handoff](docs/handoff/2026-12-22-claude-SQP-049-giveaways.md)
 
-Branch `feature/claude/SQP-049-giveaways` on `develop` (`caad72c`, after #143). **Economy area:** it needs Muse's economy review and Aaron's approval.
+[Muse's review](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869) confirms owner approval and the merge of [#144](https://github.com/0zzyt0/QUANTUM-RACE/pull/144) at `1d09cea`. Live Twitch/OBS verification remains open.
 
 - Migration `0027_suit_giveaways`: the §10 tables, append-only entries and results, guarded transitions, one active giveaway.
 - `suit_giveaway::store`: open, `!registrar`, closing, cancellation with refunds, and the draw. `suit_economy::refund_giveaway_tickets`.
@@ -34,7 +41,13 @@ Branch `feature/claude/SQP-049-giveaways` on `develop` (`caad72c`, after #143). 
 
 Status: DONE · merged in [#143](https://github.com/0zzyt0/QUANTUM-RACE/pull/143) (`caad72c`) · Claimed-by: chatgpt · 2026-12-22 13:11 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950338229)
 
-[Draft #143](https://github.com/0zzyt0/QUANTUM-RACE/pull/143) on `feature/chatgpt/SQP-048-datahack` is synchronized with `develop 2157230` after #141 and #142. [Confirmed rules](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7954520299) and [handoff](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md). [Muse cleared the game logic](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7957749854). Pending review of the sync and settlement tests, real Twitch/OBS verification and owner approval.
+[Muse verified the merge](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7959669550) after owner approval and all three CI checks. [Handoff](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md). Real Twitch/OBS verification remains open.
+
+## SQP-050 — SUIT profiles and v1 import design
+
+Status: DONE · merged in [#145](https://github.com/0zzyt0/QUANTUM-RACE/pull/145) (`269cc52`) · Claimed-by: chatgpt · 2026-12-22 18:25 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7959669550) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7960723772)
+
+[#145](https://github.com/0zzyt0/QUANTUM-RACE/pull/145) on `feature/chatgpt/SQP-050-v1-import-design` includes `develop 1d09cea`. [Muse's review](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869) cleared the [design](docs/handoff/2026-12-22-chatgpt-SQP-050-v1-import-design.md) and requested a final check after synchronization. All three synthetic tests passed with migration 0027. No runtime switch or production writes.
 
 ## SQP-047 — Minería Loca engine in Rust
 

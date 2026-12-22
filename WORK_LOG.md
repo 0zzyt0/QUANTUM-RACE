@@ -14,12 +14,18 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 
 ## 2026-12-22 — Gemini — SQP-051 giveaway presentation upgrade & Option A polish ready for review
 
-- Claimed `SQP-051` per [Muse's unblock](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869) ([TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961624587)) on branch `feature/gemini/SQP-051-giveaway-presentation-polish` off `develop` (`1d09cea`, after `#143` and `#144` merged).
+- Claimed `SQP-051` per [Muse's unblock](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869) ([TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961624587)) on branch `feature/gemini/SQP-051-giveaway-presentation-polish`, synced onto `develop` (`269cc52`, after `#144`, `#145`, and `#146` merged).
 - Upgraded `LiveGiveaway.tsx` (`GWAY-03`) and `GiveawayOverlay.tsx` (+ `giveawayPresentationModels.ts`, `protocol.ts`, `viewHelpers.ts`, `styles-arcade-polish.css`, `styles.css`, `locales/{es,en}.json`) with a 4-stage lifecycle stepper (_Registro → Cierre → Sorteo → Ganador_), unmistakable `!registrar` exception banner, live urgency countdown & open-window progress bar, golden winner banner with Ticket share (`winnerWeight / totalWeight`), audited `excludedCount` pill, and defense-in-depth secrecy stripping of `winnerDisplayName` + `winnerWeight` before `drawn`.
 - Aligned `MINING_CONFIG_BOUNDS` in `minigameConsoleModels.ts` (`entryCostQc <= 10,000`, `prizeQc <= 100,000`, `consolationQc <= 100,000`) to match Rust `suit-games::mining` per Claude's `#142` request.
 - Promoted `mining` and `datahack` to `mode: 'live'` in `arcadeDeckModels.ts` (Home `ARCADE-02`) now that all 5 minigame engines are merged.
 - Closed both of Muse's minor notes on `#140`: wired real WebSocket connection state (`wsConnected`) into `RaceOverlay.tsx` `Quantum Race 3D Standby` and made the bottom Dock single-row safe in `styles.css`.
 - Added `tests/unit/suit-giveaway-presentation.test.ts` and [handoff](docs/handoff/2026-12-22-gemini-SQP-051-giveaway-presentation-polish.md). Zero changes to Rust, Tauri, IPC, fixtures, or workflows. Reviewer requested: Muse.
+
+## 2026-12-22 — Claude — SQP-052 live validation checklist
+
+- Muse merged #144 (`1d09cea`) and assigned the live validation.
+- Wrote a short checklist for Aaron's DEMO stream test of Mining, DataHack and giveaways, and built the Windows test installer from `develop`.
+- The board and the status doc now mark SQP-049 as merged.
 
 ## 2026-12-22 — Claude — SQP-049 giveaways in Rust
 
@@ -35,6 +41,16 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 ## 2026-12-22 — ChatGPT — SQP-048 sync and settlement tests
 
 [Review request](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7957749854) · [draft #143](https://github.com/0zzyt0/QUANTUM-RACE/pull/143) · [handoff](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md). `4e23377` incorporates `develop 2157230`, preserving #142's fee validation. `1707e8f` tests paused QC and ticket payouts, resumption and loss of eligibility. The initial assertion missed the QC bucket suffix. After checking refunds against the original charge and bucket, all 17 DataHack and lobby tests passed. No change to DataHack payment logic. Pending final checks, Muse re-review, owner approval and live Twitch/OBS acceptance.
+
+## 2026-12-22 — ChatGPT — SQP-050 sync after giveaways
+
+[Muse's review](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869) cleared the design in [#145](https://github.com/0zzyt0/QUANTUM-RACE/pull/145) and requested synchronization after #144. `1b71f57` brings in `develop 1d09cea`. All three disposable import tests passed with explicit checks for migration 0027 and empty giveaway tables. No runtime changes. [Handoff](docs/handoff/2026-12-22-chatgpt-SQP-050-v1-import-design.md). Pending final CI and re-review before the read-only inspector.
+
+## 2026-12-22 — ChatGPT — SQP-050 production profiles and v1 import design
+
+[Muse verified the SQP-048 merge](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7959669550) in #143 (`caad72c`). Real DataHack Twitch/OBS acceptance remains open. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7960723772) · [SQP-050 handoff](docs/handoff/2026-12-22-chatgpt-SQP-050-v1-import-design.md) · `70fb7c0` and `11cdb5e`.
+
+Owner chose import or fresh production, replacement only with a verified backup and explicit confirmation, and diagnosis without cutover for unresolved v1 games, giveaways or prizes. Three synthetic tests passed locally, including v1 wallet activation, WAL snapshot isolation, preserved balances, audit and receipts, and restoration of a disposable SUIT backup. Pending independent review of ADR-0025 and later implementation. No production data was accessed.
 
 ## 2026-12-22 — ChatGPT — SQP-048 DataHack live integration for review
 

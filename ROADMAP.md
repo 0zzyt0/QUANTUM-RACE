@@ -6,9 +6,10 @@ The Rust/Tauri 2 app has Twitch integration, a wallet, OBS sources, a playable c
 
 - Connect the Race console to the host and share track geometry between simulation and rendering.
 - Verify the live Quiz with Twitch and OBS, including the winner announcement and deferred prizes.
-- Complete review of DataHack (#143) after the shared lobby and Mining merges. Verify Mining and DataHack with Twitch and OBS.
-- Connect the giveaway engine to storage, wallet operations and the operator UI.
-- Validate v1 data import and build and test a SUIT Windows installer before migration.
+- Verify Mining and DataHack (#143) with Twitch and OBS.
+- Verify the live giveaway flow (#144) with Twitch and OBS, including registration, cancellation refunds and the manual draw.
+- Review [production profiles and v1 import](docs/adr/0025-suit-profiles-and-v1-import.md) (SQP-050). Start with a read-only diagnosis, then test replacement and recovery before enabling cutover.
+- Build and test a SUIT Windows installer before migration.
 
 ## QUANTUM PLAY v1 — stable Electron app
 
