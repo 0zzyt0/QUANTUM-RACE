@@ -12,6 +12,16 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-22 — Claude — SQP-047a shared minigame lobby and entry fees
+
+- Muse assigned the Minería Loca engine (SQP-047; Gemini kept SQP-046). Aaron settled the open Mining details in chat (relayed in #81, written into ADR-0023 §9).
+- Shared pieces first, so ChatGPT's DataHack (SQP-048) can build on them:
+  - `suit_games::lobby` (`Game`, `active_games`, `ensure_can_open`, `open_lobby`);
+  - `suit_games::entry` (`charge_fee`, `refund_fee`, `fee_event`, `refund_event`);
+  - router `join_open_lobby`.
+  - Race, Coin and Quiz now use them, and the Race's ledger ids are unchanged.
+- Verified locally: Rust 388 passed (2 new), clippy and fmt clean.
+
 ## 2026-12-22 — Gemini — SQP-046 Quantum Race 3D live idle standby, 2.5D label cleanup & visible OBS navigation ready for review
 
 - Claimed `SQP-046` per [Muse's assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685) ([TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950209740)) on branch `feature/gemini/SQP-046-race-idle-3d-obs-nav` off `develop` (`d96e1b1`, after `#139` merged).

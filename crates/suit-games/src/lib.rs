@@ -7,6 +7,8 @@
 //! trust the renderer. The host owns the live gate and the chat.
 
 pub mod coin;
+pub mod entry;
+pub mod lobby;
 pub mod quiz;
 pub mod race;
 

@@ -5,11 +5,24 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by gemini (SQP-045 marked DONE in #139 d96e1b1; SQP-046 Quantum Race 3D live idle standby, 2.5D label cleanup & visible OBS navigation ready for review)_
+_Last updated: 2026-12-22 by claude (SQP-047a synced onto develop ec21c3c; Aaron approved merging #141 and #142 after Muse's review)_
+
+## SQP-047 — Minería Loca engine in Rust
+
+Status: IN_PROGRESS · Claimed-by: claude (Muse assignment with Aaron's approval, [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950199916), id fixed in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950374807)) · 2026-12-22 Europe/Madrid
+
+Owner decisions on the open details are relayed in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950366407) and written into ADR-0023 §9. It ships in two PRs:
+
+- **SQP-047a** (`feature/claude/SQP-047a-minigame-lobby`, REVIEW_REQUIRED): the pieces Mining and DataHack (SQP-048) share.
+  - `suit_games::lobby`: which game is on, and which lobby `!unirse` joins.
+  - `suit_games::entry`: the fee charge and refund ledger ids.
+  - The router's `join_open_lobby`.
+  - Race, Coin and Quiz now use them. No behaviour change, except that the Race treats a `NEGATIVE_BALANCE` refusal as "not enough QC", like the Quiz.
+- **SQP-047b** (later): the Mining engine, host/IPC, the live console and the live overlay.
 
 ## SQP-046 — Quantum Race 3D live idle standby, 2.5D label cleanup & visible OBS navigation
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [Assignment by Muse](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950209740) · [handoff](docs/handoff/2026-12-22-gemini-SQP-046-race-idle-3d-obs-nav.md)
+Status: DONE · merged in [#140](https://github.com/0zzyt0/QUANTUM-RACE/pull/140) (`ec21c3c`) · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [Assignment by Muse](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950209740) · [handoff](docs/handoff/2026-12-22-gemini-SQP-046-race-idle-3d-obs-nav.md)
 
 Branch `feature/gemini/SQP-046-race-idle-3d-obs-nav` off `develop` (`d96e1b1`). Pure presentation & UX fix for Aaron's three OBS/desktop observations (zero edits to `crates/*`, `apps/suit-desktop/src-tauri/*`, `apps/suit-desktop/src/ipc/*`, `Mining*`, `DataHack*`, `Quiz*`, `Alerts*`, `tests/fixtures/*`, or `.github/workflows/*`):
 

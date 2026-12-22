@@ -4,10 +4,7 @@ mod bank;
 mod play;
 mod view;
 
-use crate::{
-    CoinState, RewardKind, coin_info,
-    race::{proto::Phase as RacePhase, round::race_info},
-};
+use crate::RewardKind;
 use bank::Question;
 pub use play::{cancel, guarded_step, step};
 use serde::{Deserialize, Serialize};
@@ -218,11 +215,9 @@ async fn read(c: &mut SqliteConnection) -> Result<Option<Round>> {
     .transpose()
 }
 
-pub(crate) async fn ensure_idle(c: &mut SqliteConnection) -> Result<()> {
-    if read(c).await?.is_some_and(|r| r.phase.active()) {
-        return Err(Error::new(ErrorCode::GameActive, "Quiz active"));
-    }
-    Ok(())
+/// The stored game's phase, at any time (for [`crate::lobby`]).
+pub(crate) async fn phase(c: &mut SqliteConnection) -> Result<Option<Phase>> {
+    Ok(read(c).await?.map(|r| r.phase))
 }
 
 pub async fn open(
@@ -239,19 +234,7 @@ pub async fn open(
     }
     let mut tx = c.begin().await.map_err(db)?;
     let previous = read(&mut tx).await?;
-    if previous.as_ref().is_some_and(|r| r.phase.active())
-        || coin_info(&mut tx)
-            .await?
-            .is_some_and(|v| v.state == CoinState::Open)
-        || race_info(&mut tx).await?.is_some_and(|v| {
-            matches!(
-                v.phase,
-                RacePhase::Lobby | RacePhase::Countdown | RacePhase::Running
-            )
-        })
-    {
-        return Err(Error::new(ErrorCode::GameActive, "another game is active"));
-    }
+    crate::lobby::ensure_can_open(&mut tx, crate::lobby::Game::Quiz).await?;
     if config.needs_wallet() && !wallet_enabled(&mut tx).await? {
         return Err(Error::new(
             ErrorCode::InvalidStateTransition,
