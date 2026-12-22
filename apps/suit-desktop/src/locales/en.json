@@ -245,17 +245,18 @@
     "configHint": "Adjust the follower-only entry fee, full prize pool, round duration (5 min default), and public category.",
     "fields": {
       "entryCostQc": "Entry cost (QC)",
-      "prizeQc": "Total prize (QC)",
       "durationSec": "Round duration",
-      "category": "Public category"
+      "category": "Public category",
+      "prizeKind": "Prize currency",
+      "prizeAmount": "Full prize"
     },
     "rulesTitle": "Authoritative rules & OBS link",
     "rulesDesc": "The hidden word stays strictly inside the Rust backend and never reaches desktop or OBS before reveal.",
     "rules": {
-      "eligibility": "Paid QC entry strictly for followers and above (\"No Follow, no entry\"); entry cost is always lower than the prize.",
-      "roundDuration": "5-minute rounds with live chat guesses via !hack <word>.",
+      "eligibility": "Followers only. Entry costs QC and must be lower than a QC prize.",
+      "roundDuration": "Each player has two lives. Guess with !hack <word>. If nobody solves the word, the game ends without a prize.",
       "wildcards": "3 global !letra wildcards revealing positions, with a 90 s initial lock and 90 s cooldown.",
-      "secrecy": "Public state exposes only blanks and unlocked letters; the winner takes the full prize."
+      "secrecy": "The first correct guess wins the full QC or ticket prize set by the streamer."
     },
     "cancelModalDesc": "You are cancelling the current DataHack preview session. In production, the hidden word stays undisclosed.",
     "scenarios": {
@@ -268,8 +269,11 @@
       "reveal": "Reveal",
       "finished": "Finished",
       "cancelled": "Cancelled",
-      "error": "Error"
-    }
+      "error": "Error",
+      "no_winner": "No winner"
+    },
+    "noWinner": "Game over. No correct guesses and no prize awarded.",
+    "guessCommand": "!hack <word>"
   },
   "obs": {
     "pending": "OBS connection, overlays, alerts and banner generator.",

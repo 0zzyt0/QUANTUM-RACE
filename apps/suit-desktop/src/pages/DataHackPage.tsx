@@ -11,6 +11,7 @@ import {
   MonitorPlay,
   ShieldCheck,
   Terminal,
+  Ticket,
   Timer,
   Trophy,
   Users,
@@ -18,6 +19,8 @@ import {
 } from 'lucide-react';
 import {
   EmptyState,
+  SegmentedControl,
+  type SegmentedOption,
   StatusBadge,
   SuitButton,
   SuitModal,
@@ -32,8 +35,10 @@ import {
   canTriggerDataHackWildcard,
   createDataHackPreviewScenario,
   lifecycleBadgeKind,
+  formatRewardSpec,
   validateDataHackConfig,
   type DataHackConfig,
+  type RewardKind,
   type DataHackConfigDraft,
   type DataHackScenarioId,
 } from '../components/minigameConsoleModels';
@@ -51,6 +56,7 @@ const SCENARIO_ORDER: readonly DataHackScenarioId[] = [
   'safety_delay',
   'reveal',
   'finished',
+  'no_winner',
   'cancelled',
   'error',
 ];
@@ -58,8 +64,7 @@ const SCENARIO_ORDER: readonly DataHackScenarioId[] = [
 /**
  * DataHack desktop operator console (SQP-020).
  *
- * Runs strictly in deterministic rehearsal/preview mode until Claude's
- * authoritative `suit-games` Rust engine & IPC land. Public state never holds
+ * Runs in rehearsal mode until the live host is connected. Public state never holds
  * or renders the hidden word before `phase === 'reveal' || phase === 'finished'`.
  */
 export function DataHackPage({ onOpenObs }: DataHackPageProps) {
@@ -70,7 +75,8 @@ export function DataHackPage({ onOpenObs }: DataHackPageProps) {
   const [config, setConfig] = useState<DataHackConfig>(DEFAULT_DATAHACK_CONFIG);
   const [draft, setDraft] = useState<DataHackConfigDraft>({
     entryCostQc: String(DEFAULT_DATAHACK_CONFIG.entryCostQc),
-    prizeQc: String(DEFAULT_DATAHACK_CONFIG.prizeQc),
+    prizeKind: DEFAULT_DATAHACK_CONFIG.prize.kind,
+    prizeAmount: String(DEFAULT_DATAHACK_CONFIG.prize.amount),
     durationSec: String(DEFAULT_DATAHACK_CONFIG.durationSec),
     category: DEFAULT_DATAHACK_CONFIG.category,
   });
@@ -79,6 +85,15 @@ export function DataHackPage({ onOpenObs }: DataHackPageProps) {
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
 
   const state = useMemo(() => createDataHackPreviewScenario(scenario, config), [scenario, config]);
+  const currencies: SegmentedOption<RewardKind>[] = [
+    { value: 'qc', label: t('minigames.rewardKind.qc'), icon: Coins },
+    { value: 'tickets', label: t('minigames.rewardKind.tickets'), icon: Ticket },
+  ];
+  const bounds =
+    draft.prizeKind === 'tickets'
+      ? DATAHACK_CONFIG_BOUNDS.prizeTickets
+      : DATAHACK_CONFIG_BOUNDS.prizeQc;
+  const unit = t(`minigames.rewardKind.${state.prize.kind}`);
   const revealed = isRevealPhase(state.overlay.phase);
   const wildcardReady = canTriggerDataHackWildcard(state);
   const canCancel =
@@ -202,10 +217,10 @@ export function DataHackPage({ onOpenObs }: DataHackPageProps) {
             />
             <TelemetryStat
               label={t('datahack.stats.prize')}
-              value={state.prizeQc}
+              value={state.prize.amount}
               locale={locale}
-              unit="QC"
-              icon={Coins}
+              unit={unit}
+              icon={state.prize.kind === 'tickets' ? Ticket : Coins}
               tone="amber"
             />
             <TelemetryStat
@@ -327,13 +342,12 @@ export function DataHackPage({ onOpenObs }: DataHackPageProps) {
                       {t('datahack.revealedBanner', { word: state.overlay.revealedWord })}
                     </span>
                   </div>
+                  {state.status === 'finished' && !state.overlay.winnerDisplayName && (
+                    <span role="status">{t('datahack.noWinner')}</span>
+                  )}
                   {state.overlay.winnerDisplayName && (
                     <span className="suit-cmd-chip suit-num">
-                      {state.overlay.winnerDisplayName} · +
-                      {new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'es-ES').format(
-                        state.prizeQc,
-                      )}{' '}
-                      QC
+                      {state.overlay.winnerDisplayName} · +{formatRewardSpec(state.prize, locale)}
                     </span>
                   )}
                 </div>
@@ -365,18 +379,33 @@ export function DataHackPage({ onOpenObs }: DataHackPageProps) {
               />
             </label>
 
+            <div className="suit-field">
+              <span className="suit-field-label">{t('datahack.fields.prizeKind')}</span>
+              <SegmentedControl
+                value={draft.prizeKind}
+                options={currencies}
+                ariaLabel={t('datahack.fields.prizeKind')}
+                onChange={(prizeKind) => {
+                  if (prizeKind === draft.prizeKind) return;
+                  setDraft((p) => ({ ...p, prizeKind, prizeAmount: '' }));
+                  setConfigError(null);
+                  setConfigSavedNotice(false);
+                }}
+              />
+            </div>
+
             <label className="suit-field">
               <span className="suit-field-label">
-                {t('datahack.fields.prizeQc')} ({DATAHACK_CONFIG_BOUNDS.prizeQc.min}–
-                {DATAHACK_CONFIG_BOUNDS.prizeQc.max} QC)
+                {t('datahack.fields.prizeAmount')} ({bounds.min}–{bounds.max}{' '}
+                {t(`minigames.rewardKind.${draft.prizeKind}`)})
               </span>
               <input
                 type="text"
                 inputMode="numeric"
                 className="suit-input suit-num suit-input-plain"
-                value={draft.prizeQc}
+                value={draft.prizeAmount}
                 onChange={(e) => {
-                  setDraft((p) => ({ ...p, prizeQc: e.target.value }));
+                  setDraft((p) => ({ ...p, prizeAmount: e.target.value }));
                   setConfigError(null);
                   setConfigSavedNotice(false);
                 }}
@@ -449,8 +478,9 @@ export function DataHackPage({ onOpenObs }: DataHackPageProps) {
             <li>{t('datahack.rules.secrecy')}</li>
           </ul>
           <div className="suit-placeholder-cmds">
-            <span className="suit-cmd-chip suit-num">!hack &lt;palabra&gt;</span>
-            <span className="suit-cmd-chip suit-num">!letra</span>
+            <span className="suit-cmd-chip suit-num">!unirse</span>
+            <span className="suit-cmd-chip suit-num">{t('datahack.guessCommand')}</span>
+            <span className="suit-cmd-chip suit-num">!letra X</span>
             <span className="suit-cmd-chip suit-num">/overlay/datahack</span>
             {onOpenObs && (
               <SuitButton onClick={onOpenObs}>

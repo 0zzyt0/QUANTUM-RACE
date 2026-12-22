@@ -49,6 +49,7 @@ export const DATAHACK_COOLDOWN_MS = 90_000;
 export const DATAHACK_CONFIG_BOUNDS = {
   entryCostQc: { min: 1, max: 100_000 },
   prizeQc: { min: 1, max: 10_000_000 },
+  prizeTickets: { min: 1, max: 1_000 },
   durationSec: { min: 60, max: 600 },
   categoryMaxLen: 40,
 } as const;
@@ -86,14 +87,15 @@ export type MiningConfigValidation =
 
 export interface DataHackConfigDraft {
   entryCostQc: string;
-  prizeQc: string;
+  prizeKind: RewardKind;
+  prizeAmount: string;
   durationSec: string;
   category: string;
 }
 
 export interface DataHackConfig {
   entryCostQc: number;
-  prizeQc: number;
+  prize: RewardSpec;
   durationSec: number;
   category: string;
   /** Owner rule: DataHack is strictly follower-only ("Sin Follow no hay Vicio"). */
@@ -104,7 +106,7 @@ export type DataHackConfigValidation =
   | { ok: true; config: DataHackConfig }
   | {
       ok: false;
-      field: 'entryCostQc' | 'prizeQc' | 'durationSec' | 'category';
+      field: 'entryCostQc' | 'prizeAmount' | 'durationSec' | 'category';
       reason: 'notInteger' | 'outOfRange' | 'tooLong' | 'entryNotBelowPrize';
       min?: number;
       max?: number;
@@ -223,28 +225,29 @@ export function validateDataHackConfig(draft: DataHackConfigDraft): DataHackConf
     };
   }
 
-  const prizeNum = parseIntField(draft.prizeQc);
+  const prizeBounds =
+    draft.prizeKind === 'tickets'
+      ? DATAHACK_CONFIG_BOUNDS.prizeTickets
+      : DATAHACK_CONFIG_BOUNDS.prizeQc;
+  const prizeNum = parseIntField(draft.prizeAmount);
   if (prizeNum === null) {
     return {
       ok: false,
-      field: 'prizeQc',
+      field: 'prizeAmount',
       reason: 'notInteger',
-      ...DATAHACK_CONFIG_BOUNDS.prizeQc,
+      ...prizeBounds,
     };
   }
-  if (
-    prizeNum < DATAHACK_CONFIG_BOUNDS.prizeQc.min ||
-    prizeNum > DATAHACK_CONFIG_BOUNDS.prizeQc.max
-  ) {
+  if (prizeNum < prizeBounds.min || prizeNum > prizeBounds.max) {
     return {
       ok: false,
-      field: 'prizeQc',
+      field: 'prizeAmount',
       reason: 'outOfRange',
-      ...DATAHACK_CONFIG_BOUNDS.prizeQc,
+      ...prizeBounds,
     };
   }
 
-  if (entryNum >= prizeNum) {
+  if (draft.prizeKind === 'qc' && entryNum >= prizeNum) {
     return { ok: false, field: 'entryCostQc', reason: 'entryNotBelowPrize' };
   }
 
@@ -283,7 +286,7 @@ export function validateDataHackConfig(draft: DataHackConfigDraft): DataHackConf
     ok: true,
     config: {
       entryCostQc: entryNum,
-      prizeQc: prizeNum,
+      prize: { kind: draft.prizeKind, amount: prizeNum },
       durationSec: durNum,
       category,
       followerOnly: true,
@@ -724,6 +727,7 @@ export type DataHackScenarioId =
   | 'safety_delay'
   | 'reveal'
   | 'finished'
+  | 'no_winner'
   | 'cancelled'
   | 'error';
 
@@ -733,7 +737,7 @@ export interface DataHackConsoleState {
   sessionId: string | null;
   entryCostQc: number;
   followerOnly: true;
-  prizeQc: number;
+  prize: RewardSpec;
   durationSec: number;
   wildcardLockRemainingMs: number;
   wildcardCooldownRemainingMs: number;
@@ -744,7 +748,7 @@ export interface DataHackConsoleState {
 
 export const DEFAULT_DATAHACK_CONFIG: DataHackConfig = {
   entryCostQc: 50,
-  prizeQc: 1500,
+  prize: { kind: 'qc', amount: 1500 },
   durationSec: DATAHACK_DEFAULT_DURATION_SEC,
   category: 'PROPULSIÓN / DRIVE',
   followerOnly: true,
@@ -769,7 +773,7 @@ export function buildDataHackConsoleState(
   meta: {
     sessionId: string | null;
     entryCostQc: number;
-    prizeQc: number;
+    prize: RewardSpec;
     durationSec: number;
     wildcardLockRemainingMs?: number;
     wildcardCooldownRemainingMs?: number;
@@ -794,7 +798,7 @@ export function buildDataHackConsoleState(
     sessionId: meta.sessionId,
     entryCostQc: Math.max(1, Math.floor(meta.entryCostQc)),
     followerOnly: true,
-    prizeQc: Math.max(1, Math.floor(meta.prizeQc)),
+    prize: { ...meta.prize, amount: Math.max(1, Math.floor(meta.prize.amount)) },
     durationSec: Math.max(60, Math.floor(meta.durationSec)),
     wildcardLockRemainingMs: lockMs,
     wildcardCooldownRemainingMs: cooldownMs,
@@ -820,7 +824,7 @@ export function createDataHackPreviewScenario(
   scenario: DataHackScenarioId,
   config: DataHackConfig = DEFAULT_DATAHACK_CONFIG,
 ): DataHackConsoleState {
-  const prizeLabel = `${config.prizeQc.toLocaleString('es-ES')} QC`;
+  const prizeLabel = formatRewardSpec(config.prize);
   const category = config.category || 'PROPULSIÓN / DRIVE';
 
   switch (scenario) {
@@ -846,7 +850,7 @@ export function createDataHackPreviewScenario(
         {
           sessionId: null,
           entryCostQc: config.entryCostQc,
-          prizeQc: config.prizeQc,
+          prize: config.prize,
           durationSec: config.durationSec,
         },
       );
@@ -873,7 +877,7 @@ export function createDataHackPreviewScenario(
         {
           sessionId: 'preview-hack-01',
           entryCostQc: config.entryCostQc,
-          prizeQc: config.prizeQc,
+          prize: config.prize,
           durationSec: config.durationSec,
           wildcardLockRemainingMs: DATAHACK_INITIAL_LOCK_MS,
         },
@@ -901,7 +905,7 @@ export function createDataHackPreviewScenario(
         {
           sessionId: 'preview-hack-01',
           entryCostQc: config.entryCostQc,
-          prizeQc: config.prizeQc,
+          prize: config.prize,
           durationSec: config.durationSec,
           wildcardLockRemainingMs: 55_000,
         },
@@ -929,7 +933,7 @@ export function createDataHackPreviewScenario(
         {
           sessionId: 'preview-hack-01',
           entryCostQc: config.entryCostQc,
-          prizeQc: config.prizeQc,
+          prize: config.prize,
           durationSec: config.durationSec,
           wildcardLockRemainingMs: 0,
           wildcardCooldownRemainingMs: 0,
@@ -958,7 +962,7 @@ export function createDataHackPreviewScenario(
         {
           sessionId: 'preview-hack-01',
           entryCostQc: config.entryCostQc,
-          prizeQc: config.prizeQc,
+          prize: config.prize,
           durationSec: config.durationSec,
           wildcardLockRemainingMs: 0,
           wildcardCooldownRemainingMs: 62_000,
@@ -987,7 +991,7 @@ export function createDataHackPreviewScenario(
         {
           sessionId: 'preview-hack-01',
           entryCostQc: config.entryCostQc,
-          prizeQc: config.prizeQc,
+          prize: config.prize,
           durationSec: config.durationSec,
         },
       );
@@ -1014,11 +1018,12 @@ export function createDataHackPreviewScenario(
         {
           sessionId: 'preview-hack-01',
           entryCostQc: config.entryCostQc,
-          prizeQc: config.prizeQc,
+          prize: config.prize,
           durationSec: config.durationSec,
         },
       );
 
+    case 'no_winner':
     case 'finished':
       return buildDataHackConsoleState(
         'finished',
@@ -1034,14 +1039,15 @@ export function createDataHackPreviewScenario(
           wildcardsUsed: 3,
           wildcardsTotal: DATAHACK_WILDCARDS_TOTAL,
           revealedLetters: ['U', 'T', 'Q'],
-          recentAttempts: PREVIEW_ATTEMPTS_REVEALED,
+          recentAttempts:
+            scenario === 'no_winner' ? PREVIEW_ATTEMPTS_PENDING : PREVIEW_ATTEMPTS_REVEALED,
           revealedWord: 'QUANTUM',
-          winnerDisplayName: 'Orion_K',
+          winnerDisplayName: scenario === 'no_winner' ? null : 'Orion_K',
         },
         {
           sessionId: 'preview-hack-01',
           entryCostQc: config.entryCostQc,
-          prizeQc: config.prizeQc,
+          prize: config.prize,
           durationSec: config.durationSec,
         },
       );
@@ -1068,7 +1074,7 @@ export function createDataHackPreviewScenario(
         {
           sessionId: null,
           entryCostQc: config.entryCostQc,
-          prizeQc: config.prizeQc,
+          prize: config.prize,
           durationSec: config.durationSec,
           cancelReason: 'operatorCancelledPreview',
         },
@@ -1096,7 +1102,7 @@ export function createDataHackPreviewScenario(
         {
           sessionId: null,
           entryCostQc: config.entryCostQc,
-          prizeQc: config.prizeQc,
+          prize: config.prize,
           durationSec: config.durationSec,
           errorKey: 'minigames.errors.engineNotConnected',
         },

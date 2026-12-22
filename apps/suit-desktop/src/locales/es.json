@@ -245,17 +245,18 @@
     "configHint": "Configura la cuota de entrada (solo seguidores), el premio íntegro, la duración (5 min por defecto) y la categoría.",
     "fields": {
       "entryCostQc": "Entrada (QC)",
-      "prizeQc": "Premio total (QC)",
       "durationSec": "Duración de ronda",
-      "category": "Categoría pública"
+      "category": "Categoría pública",
+      "prizeKind": "Moneda del premio",
+      "prizeAmount": "Premio íntegro"
     },
     "rulesTitle": "Reglas autoritativas y enlace OBS",
     "rulesDesc": "La palabra oculta vive únicamente en el backend Rust y nunca se envía a escritorio ni OBS antes de la revelación.",
     "rules": {
-      "eligibility": "Entrada de pago en QC exclusivamente para seguidores en adelante («Sin Follow no hay Vicio»); la entrada siempre es menor que el premio.",
-      "roundDuration": "Rondas de 5 minutos con intentos directos desde el chat mediante !hack <palabra>.",
+      "eligibility": "Solo seguidores. La entrada se paga en QC y debe ser inferior al premio cuando este se paga en QC.",
+      "roundDuration": "Cada jugador tiene dos vidas. Usa !hack <palabra> para responder. Si nadie acierta, la partida termina sin premio.",
       "wildcards": "3 comodines globales !letra que revelan posiciones, con 90 s de bloqueo inicial y 90 s de enfriamiento.",
-      "secrecy": "El patrón público solo expone guiones y letras desbloqueadas; el ganador recibe el premio íntegro."
+      "secrecy": "El primero en acertar gana el premio íntegro en QC o tickets que haya fijado el streamer."
     },
     "cancelModalDesc": "Vas a cancelar la sesión actual de DataHack en la vista de ensayo. En producción, la palabra permanecerá sin revelar.",
     "scenarios": {
@@ -268,8 +269,11 @@
       "reveal": "Revelación",
       "finished": "Finalizado",
       "cancelled": "Cancelada",
-      "error": "Error"
-    }
+      "error": "Error",
+      "no_winner": "Sin ganador"
+    },
+    "noWinner": "Partida finalizada sin aciertos. Nadie recibe el premio.",
+    "guessCommand": "!hack <palabra>"
   },
   "obs": {
     "pending": "Conexión con OBS, overlays, alertas y generador de banners.",
