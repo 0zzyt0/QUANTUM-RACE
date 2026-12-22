@@ -58,7 +58,7 @@ export function SuitOverlayApp({ initialParams }: { initialParams?: SuitOverlayP
       ) : params.view === 'banner' ? (
         <BannerOverlay params={params} />
       ) : params.view === 'giveaway' ? (
-        <GiveawayOverlay params={params} />
+        <GiveawayOverlay params={params} reducedMotion={reducedMotion} />
       ) : (
         <Suspense fallback={null}>
           <GameStageOverlay game={params.view} params={params} reducedMotion={reducedMotion} />

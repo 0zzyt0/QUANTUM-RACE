@@ -95,6 +95,11 @@ export interface BannerPayload {
 export type GiveawayOverlayState =
   'scheduled' | 'open' | 'closed' | 'drawn' | 'cancelled' | 'no_winner';
 
+export interface GiveawayOverlayEntrant {
+  displayName: string;
+  weight: number;
+}
+
 export interface GiveawayPayload {
   id?: string;
   name: string;
@@ -108,6 +113,8 @@ export interface GiveawayPayload {
   entryCommand?: string;
   participantCount: number;
   totalWeight: number;
+  /** Optional public entrant display names & weights for the OBS draw roulette (never user IDs). */
+  entrants?: ReadonlyArray<GiveawayOverlayEntrant> | null;
   /** Populated ONLY when `state === 'drawn'` (ADR-0023 §8 secrecy rule). */
   winnerDisplayName?: string | null;
   /** Populated ONLY when `state === 'drawn'` (ADR-0023 §8 secrecy rule). */
