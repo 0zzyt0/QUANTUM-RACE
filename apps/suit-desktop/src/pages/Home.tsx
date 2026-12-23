@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
   Coins,
+  Gift,
   MonitorPlay,
   RadioTower,
   RotateCcw,
@@ -75,10 +76,11 @@ function LinkCard({
 interface HomeProps {
   onOpenSettings?: () => void;
   onOpenObs?: () => void;
+  onOpenGiveaway?: () => void;
   onOpenArcade?: (route: ArcadeDeckRoute) => void;
 }
 
-export function Home({ onOpenSettings, onOpenObs, onOpenArcade }: HomeProps) {
+export function Home({ onOpenSettings, onOpenObs, onOpenGiveaway, onOpenArcade }: HomeProps) {
   const { t, i18n } = useTranslation();
   const [totals, setTotals] = useState<GlobalBalances | null>(null);
   const [balanceError, setBalanceError] = useState<IpcError | null>(null);
@@ -292,7 +294,20 @@ export function Home({ onOpenSettings, onOpenObs, onOpenArcade }: HomeProps) {
         <ArcadeDeckPanel streamLive={Boolean(twitchStatus?.live)} onLaunch={onOpenArcade} />
       </SuitPanel>
 
-      <SuitPanel title={t('home.giveaway')} code="GWAY-03" tone="amber" className="suit-span-2">
+      <SuitPanel
+        title={t('home.giveaway')}
+        code="GWAY-03"
+        tone="amber"
+        className="suit-span-2"
+        actions={
+          onOpenGiveaway ? (
+            <SuitButton onClick={onOpenGiveaway}>
+              <Gift size={13} aria-hidden />
+              {t('giveawayHub.openHub')}
+            </SuitButton>
+          ) : undefined
+        }
+      >
         <GiveawayConsole />
       </SuitPanel>
 

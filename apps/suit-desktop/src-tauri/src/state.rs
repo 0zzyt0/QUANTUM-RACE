@@ -21,6 +21,8 @@ pub struct AppState {
     pub discord: crate::discord::DiscordHub,
     /// The OBS overlay server for this profile (SQP-016).
     pub overlay: crate::overlay::OverlayRuntime,
+    /// Live OBS giveaway banner config & publisher (SQP-068).
+    pub banner: crate::banner::BannerHub,
     /// Cara o Cruz rounds (SQP-028).
     pub coin: crate::coin::CoinHost,
     /// Live Quiz (SQP-034).
@@ -55,6 +57,8 @@ impl AppState {
             overlay_dir,
             &connections,
         );
+        let banner =
+            crate::banner::BannerHub::for_profile(&data_dir, environment, overlay.hub.clone());
         // Twitch alerts go to the OBS alerts page (SQP-036).
         let alerts = crate::alerts::AlertPublisher::new(overlay.hub.clone());
         let music = overlay.music.clone();
@@ -73,6 +77,7 @@ impl AppState {
             .with_turbo(turbo_tx),
             discord,
             overlay,
+            banner,
             coin: crate::coin::CoinHost::default(),
             quiz: crate::quiz::QuizHost::default(),
             mining: crate::mining::MiningHost::default(),

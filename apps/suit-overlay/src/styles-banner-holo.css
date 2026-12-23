@@ -1,0 +1,460 @@
+/* ==========================================================================
+   OBS Giveaway Banner — Multi-Format, Transparent & Star Citizen Hologram
+   SQP-068 · 100 % CSS/SVG, zero external URLs, reduced-motion aware
+   ========================================================================== */
+
+.ov-holo-banner-stage {
+  --bn-accent: #38bdf8;
+  --bn-secondary: #818cf8;
+  --bn-rgb: 56 189 248;
+  --bn-bg: linear-gradient(135deg, rgb(6 14 28 / 0.92), rgb(11 23 44 / 0.86));
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+  padding: 14px 16px 20px;
+}
+
+.ov-holo-banner-stage.is-tone-amber {
+  --bn-accent: #f59e0b;
+  --bn-secondary: #fde047;
+  --bn-rgb: 245 158 11;
+  --bn-bg: linear-gradient(135deg, rgb(24 15 6 / 0.92), rgb(38 22 8 / 0.86));
+}
+
+.ov-holo-banner-stage.is-tone-violet {
+  --bn-accent: #a78bfa;
+  --bn-secondary: #38bdf8;
+  --bn-rgb: 167 139 250;
+  --bn-bg: linear-gradient(135deg, rgb(18 11 36 / 0.92), rgb(30 18 58 / 0.86));
+}
+
+.ov-holo-banner-stage.is-tone-emerald {
+  --bn-accent: #10b981;
+  --bn-secondary: #34d399;
+  --bn-rgb: 16 185 129;
+  --bn-bg: linear-gradient(135deg, rgb(5 24 22 / 0.92), rgb(8 38 34 / 0.86));
+}
+
+.ov-holo-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid rgb(var(--bn-rgb) / 0.52);
+  background: var(--bn-bg);
+  color: #f0f9ff;
+  box-shadow:
+    0 14px 36px rgb(0 0 0 / 0.45),
+    0 0 24px rgb(var(--bn-rgb) / 0.22),
+    inset 0 1px 0 rgb(255 255 255 / 0.14);
+  backdrop-filter: blur(8px);
+}
+
+/* Transparent background option: clean floating HUD without opaque card backing */
+.ov-holo-banner-stage.is-transparent-bg .ov-holo-banner {
+  background: linear-gradient(135deg, rgb(var(--bn-rgb) / 0.08), rgb(var(--bn-rgb) / 0.02));
+  border-color: rgb(var(--bn-rgb) / 0.58);
+  box-shadow:
+    0 0 22px rgb(var(--bn-rgb) / 0.22),
+    inset 0 0 16px rgb(var(--bn-rgb) / 0.08);
+  backdrop-filter: none;
+}
+
+/* Corner reticle brackets */
+.ov-holo-corner {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  border-color: var(--bn-accent);
+  border-style: solid;
+  border-width: 0;
+  filter: drop-shadow(0 0 6px rgb(var(--bn-rgb) / 0.8));
+  z-index: 3;
+}
+.ov-holo-corner.is-tl {
+  top: 6px;
+  left: 6px;
+  border-top-width: 2px;
+  border-left-width: 2px;
+}
+.ov-holo-corner.is-tr {
+  top: 6px;
+  right: 6px;
+  border-top-width: 2px;
+  border-right-width: 2px;
+}
+.ov-holo-corner.is-bl {
+  bottom: 6px;
+  left: 6px;
+  border-bottom-width: 2px;
+  border-left-width: 2px;
+}
+.ov-holo-corner.is-br {
+  bottom: 6px;
+  right: 6px;
+  border-bottom-width: 2px;
+  border-right-width: 2px;
+}
+
+/* ==========================================================================
+   HOLOGRAM EFFECT (Star Citizen MobiGlas projector aesthetic)
+   ========================================================================== */
+
+.ov-holo-scanlines,
+.ov-holo-sweep,
+.ov-holo-emitter {
+  display: none;
+  pointer-events: none;
+}
+
+.ov-holo-banner-stage.is-hologram .ov-holo-banner {
+  border-color: rgb(var(--bn-rgb) / 0.85);
+  box-shadow:
+    0 0 28px rgb(var(--bn-rgb) / 0.42),
+    0 0 60px rgb(var(--bn-rgb) / 0.16),
+    inset 0 0 26px rgb(var(--bn-rgb) / 0.22);
+  animation: ov-holo-float 4.2s ease-in-out infinite;
+}
+
+.ov-holo-banner-stage.is-hologram .ov-holo-scanlines {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  opacity: 0.45;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgb(var(--bn-rgb) / 0.18) 0px,
+    rgb(var(--bn-rgb) / 0.18) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+  animation: ov-holo-scan-drift 9s linear infinite;
+}
+
+.ov-holo-banner-stage.is-hologram .ov-holo-sweep {
+  display: block;
+  position: absolute;
+  inset: -20% -40%;
+  z-index: 2;
+  background: linear-gradient(
+    108deg,
+    transparent 35%,
+    rgb(var(--bn-rgb) / 0.26) 48%,
+    rgb(255 255 255 / 0.24) 50%,
+    rgb(var(--bn-rgb) / 0.22) 52%,
+    transparent 65%
+  );
+  transform: translateX(-65%);
+  animation: ov-holo-sheen 4.8s ease-in-out infinite;
+}
+
+.ov-holo-banner-stage.is-hologram .ov-holo-emitter {
+  display: block;
+  width: 72%;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: radial-gradient(
+    ellipse at center,
+    rgb(var(--bn-rgb) / 0.92) 0%,
+    rgb(var(--bn-rgb) / 0.35) 45%,
+    transparent 76%
+  );
+  filter: blur(2px);
+  animation: ov-holo-pulse 2.6s ease-in-out infinite;
+}
+
+.ov-holo-banner-stage.is-hologram .ov-holo-title {
+  text-shadow:
+    -1px 0 0 rgb(0 255 255 / 0.55),
+    1px 0 0 rgb(255 92 220 / 0.42),
+    0 0 18px rgb(var(--bn-rgb) / 0.72);
+}
+
+@keyframes ov-holo-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes ov-holo-scan-drift {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0 40px;
+  }
+}
+
+@keyframes ov-holo-sheen {
+  0%,
+  18% {
+    transform: translateX(-65%);
+  }
+  52% {
+    transform: translateX(65%);
+  }
+  100% {
+    transform: translateX(65%);
+  }
+}
+
+@keyframes ov-holo-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scaleX(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1.04);
+  }
+}
+
+/* ==========================================================================
+   SHARED CONTENT TYPOGRAPHY
+   ========================================================================== */
+
+.ov-holo-content {
+  position: relative;
+  z-index: 3;
+}
+
+.ov-holo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  border: 1px solid rgb(var(--bn-rgb) / 0.65);
+  background: rgb(var(--bn-rgb) / 0.18);
+  color: #f8fafc;
+}
+
+.ov-holo-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--bn-accent);
+  box-shadow: 0 0 8px var(--bn-accent);
+}
+
+.ov-holo-title {
+  margin: 0;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f8fafc;
+  text-shadow: 0 2px 12px rgb(0 0 0 / 0.65);
+}
+
+.ov-holo-prize {
+  margin: 0;
+  font-weight: 700;
+  color: var(--bn-secondary);
+  text-shadow: 0 2px 10px rgb(0 0 0 / 0.65);
+}
+
+.ov-holo-subtitle {
+  margin: 0;
+  font-size: 13px;
+  color: rgb(226 232 240 / 0.9);
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.7);
+}
+
+.ov-holo-cmd {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid rgb(var(--bn-rgb) / 0.6);
+  background: rgb(5 12 24 / 0.72);
+  color: #f8fafc;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.05em;
+}
+
+.ov-holo-timer {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid rgb(var(--bn-rgb) / 0.45);
+  background: rgb(var(--bn-rgb) / 0.16);
+  font-weight: 700;
+  font-size: 13px;
+  color: #f8fafc;
+}
+.ov-holo-timer.is-urgent {
+  border-color: #fbbf24;
+  color: #fde68a;
+}
+.ov-holo-timer.is-critical {
+  border-color: #f43f5e;
+  color: #fecdd3;
+}
+
+/* ==========================================================================
+   FORMAT 1: BAR (Lower-third horizontal broadcast strip)
+   ========================================================================== */
+
+.ov-holo-banner.is-format-bar {
+  width: min(920px, 96vw);
+  padding: 14px 22px;
+}
+
+.ov-holo-banner.is-format-bar .ov-holo-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.ov-holo-banner.is-format-bar .ov-holo-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.ov-holo-banner.is-format-bar .ov-holo-title {
+  font-size: 20px;
+  line-height: 1.15;
+}
+
+.ov-holo-banner.is-format-bar .ov-holo-prize {
+  font-size: 15px;
+}
+
+.ov-holo-banner.is-format-bar .ov-holo-aside {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ==========================================================================
+   FORMAT 2: CARD (Compact MobiGlas tactical HUD card)
+   ========================================================================== */
+
+.ov-holo-banner.is-format-card {
+  width: min(560px, 94vw);
+  padding: 18px 22px;
+}
+
+.ov-holo-banner.is-format-card .ov-holo-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ov-holo-banner.is-format-card .ov-holo-title {
+  font-size: 22px;
+  line-height: 1.15;
+}
+
+.ov-holo-banner.is-format-card .ov-holo-prize {
+  font-size: 16px;
+}
+
+.ov-holo-banner.is-format-card .ov-holo-aside {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+/* ==========================================================================
+   FORMAT 3: HERO (High-impact center showcase)
+   ========================================================================== */
+
+.ov-holo-banner.is-format-hero {
+  width: min(760px, 94vw);
+  padding: 26px 32px;
+  text-align: center;
+}
+
+.ov-holo-banner.is-format-hero .ov-holo-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.ov-holo-banner.is-format-hero .ov-holo-title {
+  font-size: 32px;
+  line-height: 1.1;
+}
+
+.ov-holo-banner.is-format-hero .ov-holo-prize {
+  font-size: 22px;
+}
+
+.ov-holo-banner.is-format-hero .ov-holo-aside {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+/* ==========================================================================
+   FORMAT 4: TICKER (Continuous broadcast ribbon)
+   ========================================================================== */
+
+.ov-holo-banner.is-format-ticker {
+  width: min(1180px, 98vw);
+  padding: 10px 0;
+  border-radius: 10px;
+}
+
+.ov-holo-ticker-track {
+  display: flex;
+  width: max-content;
+  gap: 42px;
+  padding-left: 24px;
+  animation: ov-holo-ticker-scroll 18s linear infinite;
+}
+
+.ov-holo-ticker-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  white-space: nowrap;
+}
+
+@keyframes ov-holo-ticker-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Reduced motion accessibility */
+.ov-holo-banner-stage.is-reduced-motion .ov-holo-banner,
+.ov-holo-banner-stage.is-reduced-motion .ov-holo-scanlines,
+.ov-holo-banner-stage.is-reduced-motion .ov-holo-sweep,
+.ov-holo-banner-stage.is-reduced-motion .ov-holo-emitter,
+.ov-holo-banner-stage.is-reduced-motion .ov-holo-ticker-track {
+  animation: none !important;
+}
