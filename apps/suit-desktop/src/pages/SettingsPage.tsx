@@ -14,6 +14,7 @@ import { AudioMixerPanel } from '../components/AudioMixerPanel';
 import { BackupRestorePanel } from '../components/BackupRestorePanel';
 import { DiscordControlPanel } from '../components/DiscordControlPanel';
 import { EarningSettingsPanel } from '../components/EarningSettingsPanel';
+import { EarningSwitchPanel } from '../components/EarningSwitchPanel';
 import { TwitchControlPanel } from '../components/TwitchControlPanel';
 
 interface Props {
@@ -44,6 +45,7 @@ export function SettingsPage({ dock, onDock, status }: Props) {
       </SuitPanel>
 
       <SuitPanel title={t('settings.earning')} code="ECON-02" tone="cyan" className="suit-span-2">
+        <EarningSwitchPanel appStatus={status} />
         <EarningSettingsPanel appStatus={status} />
       </SuitPanel>
 

@@ -535,6 +535,31 @@
       "generic": "No se pudieron cargar o guardar las reglas de ganancia en el backend Rust."
     }
   },
+  "earningSwitch": {
+    "help": "OFF conserva todos los saldos y detiene lo nuevo que se gana de ese tipo; con Tickets en OFF tampoco se puede usar !canjear. Cada cambio queda en la auditoría. En un perfil de producción sin interruptores guardados (por ejemplo, recién importado de v1) ambos empiezan en OFF.",
+    "kinds": {
+      "qc": "Quantum Credits (QC)",
+      "tickets": "Tickets"
+    },
+    "hints": {
+      "qc": "Presencia, juegos con premio en QC y demás ganancias de QC.",
+      "tickets": "Premios en Tickets de los juegos y canjes con !canjear."
+    },
+    "on": "ON · Activado",
+    "off": "OFF · Pausado",
+    "pause": "Pausar",
+    "resume": "Activar",
+    "allPaused": "Producción con todas las ganancias en pausa: los espectadores no ganan nada hasta que actives un interruptor.",
+    "confirmTitle": "Cambiar interruptor de ganancias",
+    "confirm": "¿Cambiar {{kind}} a {{state}}? Afecta a lo que se gana desde ahora y a las probabilidades del sorteo, y queda en la auditoría (marcado si ya hay un sorteo comprometido). Las partidas abiertas con premio de ese tipo no lo pagan si al terminar sigue en pausa.",
+    "errors": {
+      "load": "No se ha podido consultar el estado de los interruptores.",
+      "save": "No se ha podido cambiar el interruptor.",
+      "clock": "El reloj del equipo va por detrás del último cambio registrado. Revisa la hora del sistema.",
+      "window": "Solo la ventana principal puede cambiar los interruptores.",
+      "integrity": "Los interruptores guardados no son válidos. Revisa la base de datos antes de continuar."
+    }
+  },
   "twitch": {
     "profileIsolation": "Perfil activo {{profile}} · Canal #{{channel}}. Twitch en vivo funciona en Demo y Producción con configuración, credenciales y base de datos aisladas por perfil.",
     "refresh": "Actualizar",

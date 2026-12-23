@@ -5,13 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-23 by gemini (SQP-060 merged in #157 befa5a3; SQP-063 P0 real bits/gift-subs/subs/hype-train QC settlement ready for review)_
+_Last updated: 2026-12-23 by gemini (SQP-061 merged in #158 fee2d1a; SQP-063 P0 real bits/gift-subs/subs/hype-train QC settlement synced onto fee2d1a and ready for review)_
 
 ## SQP-063 — P0 real QC settlement for Bits, Gift Subs, Own Subs/Resubs & Hype Train ×2 multiplier
 
 Status: REVIEW_REQUIRED · Claimed-by: gemini ([Muse P0 reassignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987008523); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987334016)) · 2026-12-23 Europe/Madrid · [handoff](docs/handoff/2026-12-23-gemini-SQP-063-bits-gifts-hype-qc.md)
 
-Branch `feature/gemini/SQP-063-bits-gifts-hype-qc` off `develop` (`befa5a3`). Zero overlap with Claude's `#158` (`SQP-061`) or `SQP-062` (no edits to `settings.rs`, `admin.rs`, `commands.rs`, `ipc/economy.ts`, `SettingsPage.tsx`, or `locales/*`):
+Branch `feature/gemini/SQP-063-bits-gifts-hype-qc` synced onto `develop` (`fee2d1a`). Zero overlap with Claude's `#158` (`SQP-061`) or `#159` (`SQP-062`) (no edits to `settings.rs`, `admin.rs`, `commands.rs`, `ipc/economy.ts`, `SettingsPage.tsx`, or `locales/*`):
 
 - **`crates/suit-economy/src/events.rs` + `lib.rs`:** exact integer QC settlement reading the versioned rules in force at `sent_at` (`earning_settings_at` + `reward_rules`):
   - `award_cheer`: `bits * settings.qc_per_bit` (`suit.qcPerBit`, Settings → `ECON-02`), ledger `cheer:<id>`, `source = "cheer"`, anonymous = 0 QC.
@@ -20,6 +20,12 @@ Branch `feature/gemini/SQP-063-bits-gifts-hype-qc` off `develop` (`befa5a3`). Ze
   - Full `earning_enabled_at(Qc)` + `eligibility(Purpose::Earn)` gating; `Outcome::Paused` is recorded ONLY when the QC switch is actually paused at `sent_at` (eliminating the irrecoverable stub `Outcome::Paused` in `twitch.rs`).
 - **`apps/suit-desktop/src-tauri/src/{twitch,presence}.rs`:** wires `HostEffects::apply` to `suit_economy::events::*`, excludes broadcaster & bot, and shares `HypeTracker` between `HostEffects::committed` and `presence::Sampler` so committed Hype Trains activate the real ×2 multiplier (`PresenceInterval.hype_train`).
 - **Tests:** `crates/suit-economy/tests/twitch_rewards.rs` + updated `twitch.rs` & `presence.rs` unit tests. Reviewer requested: muse (economic merge requires explicit owner approval).
+
+## SQP-061 — Earning switches (QC and Tickets): setter, IPC, UI and audit
+
+Status: DONE · merged in [#158](https://github.com/0zzyt0/QUANTUM-RACE/pull/158) (`fee2d1a`) · Claimed-by: claude · 2026-12-23 Europe/Madrid · [Muse audit P0 #1](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984918798) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7986855978) · [handoff](docs/handoff/2026-12-23-claude-SQP-061-earning-switch.md)
+
+Branch `feature/claude/SQP-061-earning-switch` off `develop` (`befa5a3`). `suit_economy::set_earning_control` (v1 `setEarningControl`, audited `earning.control_changed`, `afterDrawCommitment` flag, backdated changes refused), IPC `economy_get_earning_controls` / `economy_set_earning_control` (setter `main` window only) and the `EarningSwitchPanel` in Settings ECON-02 with confirmation. Reviewer: muse (CLEAR); merged with Owner's explicit approval.
 
 ## SQP-060 — Real `suit-discord` webhook backend, typed IPC, event announcements & honest `DISC-04` UI
 

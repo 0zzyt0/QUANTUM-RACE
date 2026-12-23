@@ -5,7 +5,8 @@ use serde_json::Value;
 use sqlx::SqliteConnection;
 use suit_core::{DataEnvironment, Error, ErrorCode, MAX_EXACT, Millis, Result};
 
-use crate::db::db_err;
+use crate::audit::{AuditEntry, write_audit};
+use crate::db::{db_err, finish, savepoint};
 
 pub const WALLET_ACTIVATION: &str = "wallet.production_activated";
 
@@ -162,6 +163,134 @@ pub async fn earning_enabled_now(conn: &mut SqliteConnection, kind: EarningKind)
         }),
         _ => Err(Error::integrity("invalid earning controls")),
     }
+}
+
+/// Both switches as they are now. `qc` is v1 `qp`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EarningControls {
+    pub qc: bool,
+    pub tickets: bool,
+}
+
+impl EarningControls {
+    fn get(self, kind: EarningKind) -> bool {
+        match kind {
+            EarningKind::Qc => self.qc,
+            EarningKind::Tickets => self.tickets,
+        }
+    }
+
+    fn with(self, kind: EarningKind, enabled: bool) -> Self {
+        match kind {
+            EarningKind::Qc => Self {
+                qc: enabled,
+                ..self
+            },
+            EarningKind::Tickets => Self {
+                tickets: enabled,
+                ..self
+            },
+        }
+    }
+
+    /// The v1 stored shape, `{ "qp": …, "tickets": … }`.
+    fn to_v1(self) -> Value {
+        serde_json::json!({ "qp": self.qc, "tickets": self.tickets })
+    }
+}
+
+/// v1 `getEarningControls`, both switches at once.
+pub async fn earning_controls(conn: &mut SqliteConnection) -> Result<EarningControls> {
+    Ok(EarningControls {
+        qc: earning_enabled_now(conn, EarningKind::Qc).await?,
+        tickets: earning_enabled_now(conn, EarningKind::Tickets).await?,
+    })
+}
+
+/// v1 `setEarningControl`: turns one earning on or off, with an
+/// `earning.control_changed` audit entry in the same transaction. The
+/// history that [`earning_enabled_at`] rebuilds from depends on that entry.
+///
+/// Setting a switch to its current value writes nothing. Owner decision
+/// 2026-12-07 (v1): a switch may change at any time, also while a real draw is
+/// precommitted; such a change is flagged `afterDrawCommitment` in the audit.
+///
+/// SUIT adds one guard v1 lacks: a change dated before the latest change of
+/// the same switch is refused, so the rebuilt history stays in time order.
+pub async fn set_earning_control(
+    conn: &mut SqliteConnection,
+    kind: EarningKind,
+    enabled: bool,
+    actor: &str,
+    at: Millis,
+) -> Result<EarningControls> {
+    let mut tx = savepoint(conn).await?;
+    let result = set_earning_control_in(&mut tx, kind, enabled, actor, at).await;
+    finish(tx, result).await
+}
+
+async fn set_earning_control_in(
+    conn: &mut SqliteConnection,
+    kind: EarningKind,
+    enabled: bool,
+    actor: &str,
+    at: Millis,
+) -> Result<EarningControls> {
+    let before = earning_controls(conn).await?;
+    if before.get(kind) == enabled {
+        return Ok(before);
+    }
+    let last: Option<i64> = sqlx::query_scalar(
+        "SELECT MAX(created_at) FROM audit_logs WHERE action = 'earning.control_changed' \
+         AND target_id = ?",
+    )
+    .bind(kind.key())
+    .fetch_one(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    if last.is_some_and(|last| at < last) {
+        return Err(Error::new(
+            ErrorCode::InvalidArgument,
+            "the clock is behind the latest earning switch change",
+        ));
+    }
+    let committed = environment(conn).await? == DataEnvironment::Production
+        && sqlx::query_scalar::<_, i64>(
+            "SELECT c.id FROM giveaway_commitments c \
+             JOIN giveaway_seasons s ON s.id = c.season_id WHERE s.state = 'OPEN' LIMIT 1",
+        )
+        .fetch_optional(&mut *conn)
+        .await
+        .map_err(db_err)?
+        .is_some();
+    let after = before.with(kind, enabled);
+    sqlx::query(
+        "INSERT INTO application_settings (key, value_json, updated_at) VALUES ('earning_controls', ?, ?) \
+         ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at",
+    )
+    .bind(after.to_v1().to_string())
+    .bind(at)
+    .execute(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    write_audit(
+        conn,
+        &AuditEntry {
+            action: "earning.control_changed",
+            actor,
+            target_type: Some("earning_controls"),
+            target_id: Some(kind.key()),
+            payload: serde_json::json!({
+                "before": before.to_v1(),
+                "after": after.to_v1(),
+                "afterDrawCommitment": committed,
+            }),
+            at,
+        },
+    )
+    .await?;
+    Ok(after)
 }
 
 /// v1 `earningEnabledAt`: the switch as it was at `at`, rebuilt from the audit
@@ -330,6 +459,22 @@ mod tests {
                 qc_per_ticket: 1000,
                 unified: true
             }
+        );
+    }
+
+    #[test]
+    fn earning_controls_ipc_and_v1_shapes() {
+        let c = EarningControls {
+            qc: true,
+            tickets: false,
+        };
+        assert_eq!(
+            serde_json::to_value(c).unwrap(),
+            serde_json::json!({ "qc": true, "tickets": false })
+        );
+        assert_eq!(
+            c.to_v1(),
+            serde_json::json!({ "qp": true, "tickets": false })
         );
     }
 

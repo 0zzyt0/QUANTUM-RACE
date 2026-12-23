@@ -33,7 +33,10 @@ pub use presence::{
     PresenceInterval, PresenceOutcome, PresenceViewer, award_presence_interval, is_subscriber,
     presence_multiplier_bp, sub_tier,
 };
-pub use settings::{EarningKind, Rules, active_rules, ensure_rules, wallet_enabled};
+pub use settings::{
+    EarningControls, EarningKind, Rules, active_rules, earning_controls, ensure_rules,
+    set_earning_control, wallet_enabled,
+};
 pub use viewers::{ViewerInput, upsert_viewer};
 pub use wallet::{
     ADMIN_ADJUSTMENT, Conversion, GIVEAWAY_ENTRY, GIVEAWAY_REFUND, MAX_TICKETS_PER_REQUEST,

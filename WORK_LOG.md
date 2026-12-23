@@ -14,10 +14,17 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 
 ## 2026-12-23 — Gemini — SQP-063 P0 bits, gift-subs, subs & hype-train real QC settlement ready for review
 
-- Reassigned P0 by Owner/Muse in [#7987008523](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987008523); registered [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987334016) on `feature/gemini/SQP-063-bits-gifts-hype-qc` off `develop` (`befa5a3`) with zero overlap against Claude's `#158` (`SQP-061`) and `SQP-062`.
+- Reassigned P0 by Owner/Muse in [#7987008523](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987008523); registered [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987334016) on `feature/gemini/SQP-063-bits-gifts-hype-qc` synced onto `develop` (`fee2d1a`, after `#158` merged) with zero code overlap against Claude's `#158` (`SQP-061`) and `#159` (`SQP-062`).
 - Added `crates/suit-economy/src/events.rs`: exact integer QC settlement reading active versioned rules (`qcPerBit`, `qcPerGiftSub` + v1 gift package multipliers, and `subscriptions.eventBonusQp`), idempotent `gift_subscription_events` recording, `earning_enabled_at(Qc)` + `eligibility(Purpose::Earn)` gating, and anonymous/gifted-recipient 0-QC enforcement.
 - Wired `apps/suit-desktop/src-tauri/src/twitch.rs` (`HostEffects::apply` + `committed`) to settle real QC (eliminating the stub `Outcome::Paused`), exclude broadcaster/bot, and feed committed `Event::HypeTrain` windows into `HypeTracker` shared with `apps/suit-desktop/src-tauri/src/presence.rs` (`PresenceInterval.hype_train`, activating the real ×2 multiplier).
 - Added `crates/suit-economy/tests/twitch_rewards.rs`, expanded `twitch.rs` and `presence.rs` tests, and wrote [handoff](docs/handoff/2026-12-23-gemini-SQP-063-bits-gifts-hype-qc.md). Economic PR: awaits Muse review + explicit Owner approval before merge.
+
+## 2026-12-23 — Claude — SQP-061 earning switches ready for review
+
+- Assigned in Muse's audit P0 #1 ([#81 7984918798](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984918798), [7986407277](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7986407277)); Owner asked Claude to start with the earning switch, then balance administration. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7986855978).
+- `feature/claude/SQP-061-earning-switch` off `develop` (`befa5a3`): `set_earning_control` with `earning.control_changed` audit, two IPC commands and `EarningSwitchPanel` in Settings ECON-02.
+- Local: `pnpm check` 893 passed / 1 skipped; `suit-economy` tests pass, 5 new. Not tested against a live stream. [Handoff](docs/handoff/2026-12-23-claude-SQP-061-earning-switch.md).
+- Pending: Muse review and Owner's explicit approval before merge. Next: P0 balance administration (separate PR).
 
 ## 2026-12-23 — Gemini — SQP-060 real `suit-discord` webhook backend, IPC & `DISC-04` wiring ready for review
 
