@@ -442,11 +442,7 @@ impl Effects for HostEffects {
                 .await?;
                 Ok(map_reward_outcome(out))
             }
-            Event::Gift {
-                giver,
-                tier,
-                count,
-            } => {
+            Event::Gift { giver, tier, count } => {
                 if *count == 0 || giver.as_ref().is_some_and(|u| self.is_excluded(u)) {
                     return Ok(Outcome::Ignored);
                 }

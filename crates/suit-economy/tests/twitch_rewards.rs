@@ -94,7 +94,7 @@ async fn cheer_uses_versioned_qc_per_bit_is_idempotent_and_ignores_anonymous() {
     // Cheer after rules update uses new qc_per_bit = 4 -> 100 bits = 400 QC
     let cheer2 = CheerEvent {
         event_id: "msg-cheer-2",
-        sender: cheer.sender,
+        sender: cheer.sender.clone(),
         bits: 100,
         at: 6_000,
     };
@@ -163,7 +163,7 @@ async fn gift_sub_uses_qc_per_gift_sub_and_package_tiers_and_records_event_once(
     .unwrap();
     let gift2 = GiftSubEvent {
         event_id: "msg-gift-2",
-        gifter: gift.gifter,
+        gifter: gift.gifter.clone(),
         tier: SubTier::Tier2,
         quantity: 1,
         at: 5_000,
@@ -210,7 +210,7 @@ async fn own_sub_and_resub_pay_bonus_but_gifted_recipient_gets_zero() {
     // Gifted recipient: 0 QC
     let gifted = SubscriptionEvent {
         event_id: "msg-sub-gift",
-        viewer,
+        viewer: viewer.clone(),
         tier: SubTier::Tier1,
         is_gift: true,
         is_resub: false,
@@ -225,7 +225,7 @@ async fn own_sub_and_resub_pay_bonus_but_gifted_recipient_gets_zero() {
     // Own Tier 2 sub: 1000 QC
     let own = SubscriptionEvent {
         event_id: "msg-sub-own",
-        viewer,
+        viewer: viewer.clone(),
         tier: SubTier::Tier2,
         is_gift: false,
         is_resub: false,

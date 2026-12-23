@@ -69,7 +69,7 @@ pub enum EventRewardOutcome {
 }
 
 /// Input for a Twitch `channel.cheer` (bits) reward.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct CheerEvent<'a> {
     pub event_id: &'a str,
     pub sender: Option<ViewerInput<'a>>,
@@ -78,7 +78,7 @@ pub struct CheerEvent<'a> {
 }
 
 /// Input for a Twitch `channel.subscription.gift` purchaser reward.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct GiftSubEvent<'a> {
     pub event_id: &'a str,
     pub gifter: Option<ViewerInput<'a>>,
@@ -88,7 +88,7 @@ pub struct GiftSubEvent<'a> {
 }
 
 /// Input for a Twitch `channel.subscribe` or `channel.subscription.message` reward.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct SubscriptionEvent<'a> {
     pub event_id: &'a str,
     pub viewer: ViewerInput<'a>,
@@ -209,7 +209,7 @@ async fn award_cheer_in(
     conn: &mut SqliteConnection,
     event: &CheerEvent<'_>,
 ) -> Result<EventRewardOutcome> {
-    let Some(sender) = event.sender else {
+    let Some(sender) = event.sender.as_ref() else {
         return Ok(EventRewardOutcome::Ignored);
     };
     if event.bits == 0 {
@@ -224,7 +224,7 @@ async fn award_cheer_in(
     if !earning_enabled_at(conn, EarningKind::Qc, event.at).await? {
         return Ok(EventRewardOutcome::Paused);
     }
-    let user = upsert_viewer(conn, &sender, event.at).await?;
+    let user = upsert_viewer(conn, sender, event.at).await?;
     if eligibility(conn, user, Purpose::Earn).await? != Verdict::Allowed {
         return Ok(EventRewardOutcome::Ineligible);
     }
@@ -276,10 +276,10 @@ async fn award_gift_sub_in(
     let quantity = i64::from(event.quantity);
     let computed = gift_sub_qc(&config, settings.qc_per_gift_sub, quantity)?;
 
-    let (gifter_id, is_anonymous, outcome, awarded) = match event.gifter {
+    let (gifter_id, is_anonymous, outcome, awarded) = match event.gifter.as_ref() {
         None => (None, 1_i64, EventRewardOutcome::Ignored, 0_i64),
         Some(gifter) => {
-            let user = upsert_viewer(conn, &gifter, event.at).await?;
+            let user = upsert_viewer(conn, gifter, event.at).await?;
             if !earning_enabled_at(conn, EarningKind::Qc, event.at).await? {
                 (Some(user), 0, EventRewardOutcome::Paused, 0)
             } else if eligibility(conn, user, Purpose::Earn).await? != Verdict::Allowed {
