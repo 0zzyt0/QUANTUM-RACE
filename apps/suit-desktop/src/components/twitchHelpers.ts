@@ -1,4 +1,10 @@
-import type { IpcError, TwitchChatState, TwitchRoleStatus, TwitchStatus } from '../ipc';
+import type {
+  IpcError,
+  TwitchChatState,
+  TwitchFailedTopic,
+  TwitchRoleStatus,
+  TwitchStatus,
+} from '../ipc';
 
 export type TwitchLedStatus = 'online' | 'offline' | 'standby' | 'error';
 
@@ -195,6 +201,54 @@ export function streamLiveBadgeKind(live: boolean): TwitchLedStatus {
   return live ? 'online' : 'offline';
 }
 
+export interface StreamBadgeDescriptor {
+  kind: TwitchLedStatus;
+  labelKey: string;
+  pulse: boolean;
+}
+
+/**
+ * Maps `TwitchStatus` (`live` + `stream` watcher telemetry) to a badge that
+ * distinguishes verified LIVE, verified OFFLINE, CHECKING and UNVERIFIED/ERROR
+ * so watcher failures are never disguised as an unexplained OFFLINE (`SQP-071`).
+ */
+export function streamStatusBadge(status: TwitchStatus | null): StreamBadgeDescriptor {
+  if (!status) {
+    return { kind: 'offline', labelKey: 'twitch.streamOffline', pulse: false };
+  }
+  if (status.live || status.stream?.state === 'live') {
+    return { kind: 'online', labelKey: 'twitch.streamLive', pulse: true };
+  }
+  if (status.stream?.state === 'error') {
+    return { kind: 'error', labelKey: 'twitch.streamUnverified', pulse: false };
+  }
+  if (status.stream?.state === 'checking') {
+    return { kind: 'standby', labelKey: 'twitch.streamChecking', pulse: true };
+  }
+  return { kind: 'offline', labelKey: 'twitch.streamOffline', pulse: false };
+}
+
+/** Formats non-fatal failed EventSub topics into a compact operator-readable summary. */
+export function formatFailedTopics(topics: readonly TwitchFailedTopic[] | undefined): string {
+  if (!topics || topics.length === 0) return '';
+  return topics
+    .map((item) =>
+      typeof item.status === 'number' ? `${item.topic} (${item.status})` : item.topic,
+    )
+    .join(', ');
+}
+
+/** Extracts a safe diagnostic tag (`HTTP 403` / `CODE`) from a watcher/roster `IpcError`. */
+export function formatWatcherErrorCode(err: IpcError | undefined): string {
+  if (!err) return '';
+  const details = readDetails(err);
+  const httpStatus = typeof details?.status === 'number' ? details.status : null;
+  const auth = typeof details?.twitchAuth === 'string' ? details.twitchAuth : null;
+  if (httpStatus !== null) return `HTTP ${httpStatus}`;
+  if (auth) return `${err.code} · ${auth}`;
+  return err.code;
+}
+
 export function formatCountdown(remainingMs: number): string {
   const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
   const mins = Math.floor(totalSeconds / 60);
@@ -248,6 +302,18 @@ export function summarizeTwitchLink(
     };
   }
   if (status.chat.state === 'connected') {
+    if (status.stream?.state === 'error') {
+      return {
+        led: 'error',
+        badge: 'error',
+        stateKey: 'twitch.summary.watcherError',
+        hintKey: 'twitch.summary.watcherErrorHint',
+        hintParams: {
+          channel: status.channel,
+          code: formatWatcherErrorCode(status.stream.error),
+        },
+      };
+    }
     return {
       led: 'online',
       badge: 'online',

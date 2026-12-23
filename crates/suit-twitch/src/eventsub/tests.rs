@@ -147,6 +147,7 @@ fn rejects_stale_misdirected_revoked_and_invalid_notifications() {
 #[derive(Default)]
 pub(super) struct Policy {
     pub(super) states: Vec<StreamState>,
+    pub(super) health: Vec<WatcherHealth>,
     pub(super) changes: Option<tokio::sync::mpsc::UnboundedSender<StreamState>>,
     pub(super) commits: Vec<Outcome>,
     pub(super) ready: Option<tokio::sync::oneshot::Sender<()>>,
@@ -160,6 +161,9 @@ impl Effects for Policy {
             let _ = changes.send(state.clone());
         }
         self.states.push(state);
+    }
+    fn watcher_health(&mut self, health: WatcherHealth) {
+        self.health.push(health);
     }
     async fn apply(&mut self, c: &mut SqliteConnection, _: &Ingress<Event>) -> Result<Outcome> {
         sqlx::query("INSERT INTO application_settings(key,value_json,updated_at) VALUES('test_effect','1',1)
