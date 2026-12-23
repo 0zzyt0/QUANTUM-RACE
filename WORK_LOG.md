@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-23 — Claude — SQP-061 earning switches ready for review
+
+- Assigned in Muse's audit P0 #1 ([#81 7984918798](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984918798), [7986407277](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7986407277)); Owner asked Claude to start with the earning switch, then balance administration. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7986855978).
+- `feature/claude/SQP-061-earning-switch` off `develop` (`befa5a3`): `set_earning_control` with `earning.control_changed` audit, two IPC commands and `EarningSwitchPanel` in Settings ECON-02.
+- Local: `pnpm check` 893 passed / 1 skipped; `suit-economy` tests pass, 5 new. Not tested against a live stream. [Handoff](docs/handoff/2026-12-23-claude-SQP-061-earning-switch.md).
+- Pending: Muse review and Owner's explicit approval before merge. Next: P0 balance administration (separate PR).
+
 ## 2026-12-23 — Gemini — SQP-060 real `suit-discord` webhook backend, IPC & `DISC-04` wiring ready for review
 
 - Reassigned by Owner/Muse in [#7984738143](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984738143) (spec [#7984649677](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984649677)); registered [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984806842) on `feature/gemini/SQP-060-suit-discord-webhook` off `develop` (`af6e0fb`).

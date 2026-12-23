@@ -535,6 +535,31 @@
       "generic": "Could not load or save earning rules on the Rust backend."
     }
   },
+  "earningSwitch": {
+    "help": "OFF keeps every balance and stops new earnings of that kind; with Tickets OFF, !canjear is also stopped. Every change is audited. A production profile with no saved switches (for example, freshly imported from v1) starts with both OFF.",
+    "kinds": {
+      "qc": "Quantum Credits (QC)",
+      "tickets": "Tickets"
+    },
+    "hints": {
+      "qc": "Presence, games with QC prizes and every other QC earning.",
+      "tickets": "Ticket prizes from games and !canjear redemptions."
+    },
+    "on": "ON · Enabled",
+    "off": "OFF · Paused",
+    "pause": "Pause",
+    "resume": "Enable",
+    "allPaused": "Production with every earning paused: viewers earn nothing until you enable a switch.",
+    "confirmTitle": "Change earning switch",
+    "confirm": "Change {{kind}} to {{state}}? It affects what is earned from now on and the giveaway odds, and it is audited (flagged if a draw is already committed). Open games with a prize of that kind do not pay it if it is still paused when they end.",
+    "errors": {
+      "load": "Could not read the earning switches.",
+      "save": "Could not change the switch.",
+      "clock": "The computer clock is behind the latest recorded change. Check the system time.",
+      "window": "Only the main window can change the switches.",
+      "integrity": "The saved switches are invalid. Check the database before continuing."
+    }
+  },
   "twitch": {
     "profileIsolation": "Active profile {{profile}} · Channel #{{channel}}. Live Twitch works in both Demo and Production with per-profile isolated config, credentials, and database.",
     "refresh": "Refresh",
