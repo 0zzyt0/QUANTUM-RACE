@@ -1,4 +1,5 @@
 //! Read-only v1 diagnosis and offline, owner-confirmed profile maintenance.
+pub mod backup;
 pub mod maintenance;
 mod obligations;
 mod snapshot;

@@ -140,6 +140,10 @@ impl AppState {
         self.db.get()
     }
 
+    pub fn generation(&self) -> Option<uuid::Uuid> {
+        self.generation
+    }
+
     /// After a failed open: clear the error so the status reads `opening`
     /// again. Returns false if the database is already open.
     pub async fn reset_for_retry(&self) -> bool {
