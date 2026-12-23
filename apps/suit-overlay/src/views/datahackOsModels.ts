@@ -1,4 +1,4 @@
-import type { MinigamePhase } from '@quantum-race/suit-renderers';
+import type { MinigamePhase } from '@quantum-race/suit-renderers/minigame-models';
 import type { OverlayLang } from './viewHelpers';
 
 export const DISK_SECTOR_COUNT = 24;
