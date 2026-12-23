@@ -23,7 +23,8 @@ use suit_twitch::irc::{DisconnectReason, IrcClient};
 
 use crate::alerts::AlertPublisher;
 use crate::presence::{
-    Chatter, ChatterSource, ROSTER_EVERY, RosterSync, Sampler, keep_roster, serialize_roster,
+    Chatter, ChatterSource, HypeTracker, ROSTER_EVERY, RosterSync, Sampler, keep_roster,
+    serialize_roster,
 };
 use tokio::sync::{Mutex, watch};
 use tokio::task::JoinHandle;
@@ -346,10 +347,11 @@ pub type Watcher<A> = Arc<dyn Fn(WatchArgs<A>) -> BoxFuture<Result<()>> + Send +
 const WATCH_RETRY: Duration = Duration::from_secs(5);
 const WATCH_RETRY_MAX: Duration = Duration::from_secs(60);
 
-/// EventSub host policy for now: stream notices are informational (only the
-/// verified stream state opens the gate) and economic events are recorded
-/// as paused until QC earning from them is implemented. Membership updates
-/// are applied by `suit_twitch` itself.
+/// EventSub host policy (SQP-063): stream notices stay informational (only the
+/// verified Helix stream state opens the live gate), membership updates are
+/// applied by `suit_twitch`, monetization events settle real versioned QC
+/// (`qcPerBit`, `qcPerGiftSub` + packages, own sub/resub bonus), and committed
+/// Hype Train events feed the shared presence ×2 tracker.
 struct HostEffects {
     sink: LiveSink,
     /// Wakes the roster keeper after a fresh EventSub connection.
@@ -358,10 +360,52 @@ struct HostEffects {
     alerts: AlertPublisher,
     /// Optional Discord webhook hub for live-start announcements (SQP-060).
     discord: Option<crate::discord::DiscordHub>,
+    /// Shared Hype Train tracker read by the presence sampler (SQP-063).
+    hype: HypeTracker,
+    /// Broadcaster Twitch user id (excluded from earning QC).
+    broadcaster_id: String,
+    /// Bot Twitch login (lowercase, excluded from earning QC).
+    bot_login: String,
+}
+
+fn map_sub_tier(tier: suit_twitch::Tier) -> suit_economy::SubTier {
+    match tier {
+        suit_twitch::Tier::One => suit_economy::SubTier::Tier1,
+        suit_twitch::Tier::Two => suit_economy::SubTier::Tier2,
+        suit_twitch::Tier::Three => suit_economy::SubTier::Tier3,
+    }
+}
+
+fn map_reward_outcome(outcome: suit_economy::EventRewardOutcome) -> Outcome {
+    match outcome {
+        suit_economy::EventRewardOutcome::Credited { .. }
+        | suit_economy::EventRewardOutcome::Duplicate => Outcome::Applied,
+        suit_economy::EventRewardOutcome::Paused => Outcome::Paused,
+        suit_economy::EventRewardOutcome::Ineligible
+        | suit_economy::EventRewardOutcome::Ignored => Outcome::Ignored,
+    }
+}
+
+fn viewer_input(user: &suit_twitch::User) -> suit_economy::ViewerInput<'_> {
+    suit_economy::ViewerInput {
+        twitch_user_id: &user.id,
+        login: &user.login,
+        display_name: &user.display_name,
+        is_follower: None,
+    }
+}
+
+impl HostEffects {
+    fn is_excluded(&self, user: &suit_twitch::User) -> bool {
+        user.id == self.broadcaster_id || user.login.eq_ignore_ascii_case(&self.bot_login)
+    }
 }
 
 impl Effects for HostEffects {
     fn stream_state(&mut self, state: StreamState) {
+        if matches!(state, StreamState::Offline) {
+            self.hype.clear();
+        }
         self.sink.publish(&state);
     }
 
@@ -372,17 +416,105 @@ impl Effects for HostEffects {
 
     async fn apply(
         &mut self,
-        _conn: &mut sqlx::SqliteConnection,
+        conn: &mut sqlx::SqliteConnection,
         event: &Ingress<Event>,
     ) -> Result<Outcome> {
-        Ok(match event.payload {
-            Event::StreamOnline { .. } | Event::StreamOffline => Outcome::Ignored,
-            _ => Outcome::Paused,
-        })
+        match &event.payload {
+            Event::StreamOnline { .. } | Event::StreamOffline | Event::Raid { .. } => {
+                Ok(Outcome::Ignored)
+            }
+            Event::Follow { .. } | Event::End { .. } | Event::HypeTrain { .. } => {
+                Ok(Outcome::Applied)
+            }
+            Event::Cheer { sender, bits } => {
+                if sender.as_ref().is_some_and(|u| self.is_excluded(u)) {
+                    return Ok(Outcome::Ignored);
+                }
+                let out = suit_economy::award_cheer(
+                    conn,
+                    &suit_economy::CheerEvent {
+                        event_id: &event.event_id,
+                        sender: sender.as_ref().map(viewer_input),
+                        bits: *bits,
+                        at: event.sent_at,
+                    },
+                )
+                .await?;
+                Ok(map_reward_outcome(out))
+            }
+            Event::Gift { giver, tier, count } => {
+                if *count == 0 || giver.as_ref().is_some_and(|u| self.is_excluded(u)) {
+                    return Ok(Outcome::Ignored);
+                }
+                let out = suit_economy::award_gift_sub(
+                    conn,
+                    &suit_economy::GiftSubEvent {
+                        event_id: &event.event_id,
+                        gifter: giver.as_ref().map(viewer_input),
+                        tier: map_sub_tier(*tier),
+                        quantity: *count,
+                        at: event.sent_at,
+                    },
+                )
+                .await?;
+                Ok(map_reward_outcome(out))
+            }
+            Event::Subscribe {
+                user,
+                tier,
+                is_gift,
+            } => {
+                if *is_gift || self.is_excluded(user) {
+                    return Ok(Outcome::Ignored);
+                }
+                let out = suit_economy::award_subscription(
+                    conn,
+                    &suit_economy::SubscriptionEvent {
+                        event_id: &event.event_id,
+                        viewer: viewer_input(user),
+                        tier: map_sub_tier(*tier),
+                        is_gift: false,
+                        is_resub: false,
+                        at: event.sent_at,
+                    },
+                )
+                .await?;
+                Ok(map_reward_outcome(out))
+            }
+            Event::Resub { user, tier, .. } => {
+                if self.is_excluded(user) {
+                    return Ok(Outcome::Ignored);
+                }
+                let out = suit_economy::award_subscription(
+                    conn,
+                    &suit_economy::SubscriptionEvent {
+                        event_id: &event.event_id,
+                        viewer: viewer_input(user),
+                        tier: map_sub_tier(*tier),
+                        is_gift: false,
+                        is_resub: true,
+                        at: event.sent_at,
+                    },
+                )
+                .await?;
+                Ok(map_reward_outcome(out))
+            }
+        }
     }
 
     /// Once per newly committed receipt, so an event is alerted once.
     fn committed(&mut self, event: &Ingress<Event>, _outcome: Outcome) {
+        if let Event::HypeTrain {
+            phase,
+            id,
+            started_at,
+            until,
+            ..
+        } = &event.payload
+        {
+            self.hype
+                .record(id, *started_at, *until, *phase == eventsub::Phase::End);
+        }
         self.alerts.committed(event);
         if let Event::StreamOnline { .. } = event.payload {
             let stale = suit_core::now_millis().saturating_sub(event.sent_at)
@@ -447,8 +579,9 @@ pub async fn watch_stream(
         ROSTER_EVERY,
         args.stop.clone(),
     );
-    // SQP-009: presence QC is sampled while this watcher runs, from the
-    // same gate it publishes; it never fails the watcher.
+    // SQP-009 / SQP-063: presence QC is sampled while this watcher runs, from
+    // the same gate it publishes and sharing the EventSub Hype Train tracker.
+    let hype = HypeTracker::default();
     let presence = Sampler::new(
         roster,
         source,
@@ -458,12 +591,16 @@ pub async fn watch_stream(
         &identity.user_id,
         &args.bot_login,
     )
+    .with_hype(hype.clone())
     .run(args.stop.clone());
     let mut effects = HostEffects {
         sink: args.sink,
         roster_now,
         alerts,
         discord,
+        hype,
+        broadcaster_id: identity.user_id.clone(),
+        bot_login: args.bot_login,
     };
     let stream = eventsub::run(
         &helix,
@@ -2386,10 +2523,10 @@ mod hub_tests {
         t.hub.shutdown().await;
     }
 
-    /// Stream notices never pay or open anything by themselves; other
-    /// events are recorded as paused until QC earning from them exists.
+    /// Stream notices stay informational; monetization events settle real QC
+    /// (bits, gift subs, own subs/resubs) and Hype Trains feed the presence ×2 tracker.
     #[tokio::test]
-    async fn host_effects_are_informational_for_now() {
+    async fn host_effects_settle_monetization_and_track_hype_train() {
         let gate = Arc::new(suit_commands::LiveGate::new());
         let sink = LiveSink {
             gate: gate.clone(),
@@ -2399,11 +2536,15 @@ mod hub_tests {
         let roster_now = Arc::new(tokio::sync::Notify::new());
         let overlay = suit_overlay::OverlayHub::new();
         let (_, mut alerts) = overlay.subscribe(suit_overlay::View::Alerts);
+        let hype = HypeTracker::default();
         let mut fx = HostEffects {
             sink,
             roster_now: roster_now.clone(),
             alerts: AlertPublisher::new(overlay),
             discord: None,
+            hype: hype.clone(),
+            broadcaster_id: "999".into(),
+            bot_login: "suit_bot".into(),
         };
         // A fresh EventSub connection asks for a roster reconciliation.
         fx.connected();
@@ -2412,35 +2553,44 @@ mod hub_tests {
             .expect("connected wakes the roster keeper");
         let db = pool(tempfile::tempdir().unwrap().path()).await;
         let mut conn = db.acquire().await.unwrap();
-        let ev = |payload| Ingress {
-            event_id: "e".into(),
+        let ev = |id: &str, payload| Ingress {
+            event_id: id.into(),
             kind: "k".into(),
             twitch_user_id: None,
-            sent_at: 1,
-            received_at: 1,
+            sent_at: 2_000,
+            received_at: 2_000,
             payload,
         };
-        let online = ev(Event::StreamOnline {
-            id: "1".into(),
-            started_at: 1,
-        });
+        let online = ev(
+            "e-online",
+            Event::StreamOnline {
+                id: "1".into(),
+                started_at: 1,
+            },
+        );
         assert_eq!(
             fx.apply(&mut conn, &online).await.unwrap(),
             Outcome::Ignored
         );
         assert!(!gate.current().is_open(), "a notice is not a verification");
-        let offline = ev(Event::StreamOffline);
+        let offline = ev("e-offline", Event::StreamOffline);
         assert_eq!(
             fx.apply(&mut conn, &offline).await.unwrap(),
             Outcome::Ignored
         );
-        let cheer = ev(Event::Cheer {
-            sender: None,
-            bits: 100,
-        });
-        assert_eq!(fx.apply(&mut conn, &cheer).await.unwrap(), Outcome::Paused);
-        // A committed cheer is alerted on the OBS page, anonymously (SQP-036).
-        fx.committed(&cheer, Outcome::Paused);
+        // Anonymous cheer earns 0 QC (Ignored) but still alerts OBS anonymously (SQP-036).
+        let anon_cheer = ev(
+            "e",
+            Event::Cheer {
+                sender: None,
+                bits: 100,
+            },
+        );
+        assert_eq!(
+            fx.apply(&mut conn, &anon_cheer).await.unwrap(),
+            Outcome::Ignored
+        );
+        fx.committed(&anon_cheer, Outcome::Ignored);
         let alert = alerts
             .try_recv()
             .expect("the cheer reached the alerts page");
@@ -2450,9 +2600,70 @@ mod hub_tests {
             alert.payload["items"][0]["displayName"],
             serde_json::Value::Null
         );
+
+        // Follower cheer (150 bits @ 1 QC/bit = 150 QC) + 5-gift bundle (1200 QC) = 1350 QC.
+        let viewer_id = suit_economy::upsert_viewer(
+            &mut conn,
+            &suit_economy::ViewerInput {
+                twitch_user_id: "5001",
+                login: "ace_pilot",
+                display_name: "AcePilot",
+                is_follower: Some(true),
+            },
+            1_000,
+        )
+        .await
+        .unwrap();
+        let user = suit_twitch::User {
+            id: "5001".into(),
+            login: "ace_pilot".into(),
+            display_name: "AcePilot".into(),
+        };
+        let cheer = ev(
+            "e-cheer-1",
+            Event::Cheer {
+                sender: Some(user.clone()),
+                bits: 150,
+            },
+        );
+        assert_eq!(fx.apply(&mut conn, &cheer).await.unwrap(), Outcome::Applied);
+        let gift = ev(
+            "e-gift-1",
+            Event::Gift {
+                giver: Some(user),
+                tier: suit_twitch::Tier::One,
+                count: 5,
+            },
+        );
+        assert_eq!(fx.apply(&mut conn, &gift).await.unwrap(), Outcome::Applied);
+        assert_eq!(
+            suit_economy::balances(&mut conn, viewer_id)
+                .await
+                .unwrap()
+                .qc,
+            1_350
+        );
+
+        // Hype Train event is applied and activates the shared presence tracker until Offline.
+        let ht = ev(
+            "e-ht-1",
+            Event::HypeTrain {
+                phase: eventsub::Phase::Begin,
+                id: "ht-42".into(),
+                level: 2,
+                total: 500,
+                started_at: 300_000,
+                until: 600_000,
+            },
+        );
+        assert_eq!(fx.apply(&mut conn, &ht).await.unwrap(), Outcome::Applied);
+        fx.committed(&ht, Outcome::Applied);
+        assert!(hype.active_for(300_000, 600_000));
+
         fx.stream_state(live_at(10));
         assert!(gate.current().is_open());
         fx.stream_state(StreamState::Offline);
         assert!(!gate.current().is_open());
+        assert!(!hype.active_for(300_000, 600_000));
     }
 }

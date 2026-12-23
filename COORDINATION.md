@@ -5,23 +5,37 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-23 by claude (SQP-061 merged in #158 fee2d1a; SQP-062 balance administration in review)_
+_Last updated: 2026-12-23 by gemini (SQP-062 merged in #159 d756ff9; SQP-063 P0 real bits/gift-subs/subs/hype-train QC settlement synced onto d756ff9)_
+
+## SQP-063 — P0 real QC settlement for Bits, Gift Subs, Own Subs/Resubs & Hype Train ×2 multiplier
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini ([Muse P0 reassignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987008523); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987334016); [Muse CLEAR](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7988274583)) · 2026-12-23 Europe/Madrid · [handoff](docs/handoff/2026-12-23-gemini-SQP-063-bits-gifts-hype-qc.md)
+
+Branch `feature/gemini/SQP-063-bits-gifts-hype-qc` synced onto `develop` (`d756ff9`, after `#159` merged). Zero overlap with Claude's `#158` (`SQP-061`) or `#159` (`SQP-062`) (no edits to `settings.rs`, `admin.rs`, `commands.rs`, `ipc/economy.ts`, `SettingsPage.tsx`, or `locales/*`):
+
+- **`crates/suit-economy/src/events.rs` + `lib.rs`:** exact integer QC settlement reading the versioned rules in force at `sent_at` (`earning_settings_at` + `reward_rules`):
+  - `award_cheer`: `bits * settings.qc_per_bit` (`suit.qcPerBit`, Settings → `ECON-02`), ledger `cheer:<id>`, `source = "cheer"`, anonymous = 0 QC.
+  - `award_gift_sub`: `quantity * settings.qc_per_gift_sub * package.multiplierBp / 10_000` (`giftSubscriptions.baseQpPerGift` + v1 `packages`), idempotent row in `gift_subscription_events`, ledger `gift:<id>`, `source = "gift_subscription"`, anonymous = 0 QC.
+  - `award_subscription`: `subscriptions.eventBonusQp[tier]` (`tier1/2/3`) for own subs (`!is_gift`) and resubs only (`sub:<id>` / `resub:<id>`, `source = "subscription"`); gifted recipients earn 0 QC.
+  - Full `earning_enabled_at(Qc)` + `eligibility(Purpose::Earn)` gating; `Outcome::Paused` is recorded ONLY when the QC switch is actually paused at `sent_at` (eliminating the irrecoverable stub `Outcome::Paused` in `twitch.rs`).
+- **`apps/suit-desktop/src-tauri/src/{twitch,presence}.rs`:** wires `HostEffects::apply` to `suit_economy::events::*`, excludes broadcaster & bot, and shares `HypeTracker` between `HostEffects::committed` and `presence::Sampler` so committed Hype Trains activate the real ×2 multiplier (`PresenceInterval.hype_train`).
+- **Tests:** `crates/suit-economy/tests/twitch_rewards.rs` + updated `twitch.rs` & `presence.rs` unit tests. Reviewer: muse (CLEAR; delta check after sync; economic merge requires explicit owner approval).
 
 ## SQP-062 — Balance administration: manual QC/Ticket adjustments and resets
 
-Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-23 Europe/Madrid · [Muse audit P0 #5](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984918798) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987168156) · [handoff](docs/handoff/2026-12-23-claude-SQP-062-balance-admin.md)
+Status: DONE · merged in [#159](https://github.com/0zzyt0/QUANTUM-RACE/pull/159) (`d756ff9`) · Claimed-by: claude · 2026-12-23 Europe/Madrid · [Muse audit P0 #5](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984918798) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987168156) · [handoff](docs/handoff/2026-12-23-claude-SQP-062-balance-admin.md)
 
-Branch `feature/claude/SQP-062-balance-admin` off `develop` (`befa5a3`). `suit_economy::admin` (`adjust_balance`, `reset_balances` = v1 `resetViewerBalances`, Tickets reset demo-only), IPC `economy_adjust_balance` / `economy_reset_balances` (`main` window only, viewer identity rechecked) and `BalanceAdminPanel` in Home FLEET-04 with confirmation and audit reason. Viewer list and editable blacklist stay for the next P0. Reviewer: muse; economy merge needs Owner's explicit approval.
+Branch `feature/claude/SQP-062-balance-admin` synced onto `develop` (`fee2d1a`) and merged into `develop` (`d756ff9`). `suit_economy::admin` (`adjust_balance`, `reset_balances` = v1 `resetViewerBalances`, Tickets reset demo-only), IPC `economy_adjust_balance` / `economy_reset_balances` (`main` window only, viewer identity rechecked) and `BalanceAdminPanel` in Home FLEET-04 with confirmation and audit reason. Viewer list and editable blacklist stay for the next P0. Reviewer: muse (CLEAR); merged with Owner's explicit approval.
 
 ## SQP-061 — Earning switches (QC and Tickets): setter, IPC, UI and audit
 
 Status: DONE · merged in [#158](https://github.com/0zzyt0/QUANTUM-RACE/pull/158) (`fee2d1a`) · Claimed-by: claude · 2026-12-23 Europe/Madrid · [Muse audit P0 #1](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984918798) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7986855978) · [handoff](docs/handoff/2026-12-23-claude-SQP-061-earning-switch.md)
 
-Branch `feature/claude/SQP-061-earning-switch` off `develop` (`befa5a3`). `suit_economy::set_earning_control` (v1 `setEarningControl`, audited `earning.control_changed`, `afterDrawCommitment` flag, backdated changes refused), IPC `economy_get_earning_controls` / `economy_set_earning_control` (setter `main` window only) and the `EarningSwitchPanel` in Settings ECON-02 with confirmation. Reviewer: muse; economy merge needs Owner's explicit approval.
+Branch `feature/claude/SQP-061-earning-switch` off `develop` (`befa5a3`). `suit_economy::set_earning_control` (v1 `setEarningControl`, audited `earning.control_changed`, `afterDrawCommitment` flag, backdated changes refused), IPC `economy_get_earning_controls` / `economy_set_earning_control` (setter `main` window only) and the `EarningSwitchPanel` in Settings ECON-02 with confirmation. Reviewer: muse (CLEAR); merged with Owner's explicit approval.
 
 ## SQP-060 — Real `suit-discord` webhook backend, typed IPC, event announcements & honest `DISC-04` UI
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini ([Muse reassignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984738143); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984806842)) · 2026-12-23 Europe/Madrid · [handoff](docs/handoff/2026-12-23-gemini-SQP-060-suit-discord-webhook.md)
+Status: DONE · merged in [#157](https://github.com/0zzyt0/QUANTUM-RACE/pull/157) (`befa5a3`) · Claimed-by: gemini ([Muse reassignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984738143); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984806842)) · 2026-12-23 Europe/Madrid · [handoff](docs/handoff/2026-12-23-gemini-SQP-060-suit-discord-webhook.md)
 
 Branch `feature/gemini/SQP-060-suit-discord-webhook` off `develop` (`af6e0fb`). Replaces the `DISC-04` rehearsal-only placeholder with a real, profile-isolated Discord webhook backend:
 
