@@ -4114,6 +4114,7 @@ dependencies = [
  "suit-twitch",
  "tempfile",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -4149,6 +4150,7 @@ dependencies = [
  "suit-commands",
  "suit-core",
  "suit-db",
+ "suit-diag",
  "suit-discord",
  "suit-economy",
  "suit-games",
@@ -4161,6 +4163,19 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tempfile",
  "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "suit-diag"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
  "tracing",
  "uuid",
 ]
@@ -4196,6 +4211,7 @@ dependencies = [
  "suit-db",
  "tempfile",
  "tokio",
+ "tracing",
 ]
 
 [[package]]

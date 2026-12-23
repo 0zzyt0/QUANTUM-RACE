@@ -160,6 +160,7 @@ pub async fn run(app: tauri::AppHandle) {
             .as_ref()
             .is_some_and(|r| r.state == CoinState::Open);
         let payload = serde_json::to_value(&status.round).unwrap_or_default();
+        crate::diag::PHASES.observe("coin", &payload);
         if open || last.as_ref() != Some(&payload) {
             state
                 .overlay

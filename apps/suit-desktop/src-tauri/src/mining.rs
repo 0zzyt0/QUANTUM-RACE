@@ -96,6 +96,7 @@ pub async fn run(app: tauri::AppHandle) {
             .await
         {
             Ok(Some(view)) => {
+                crate::diag::game_view("mining", &view);
                 let Some(snapshot) = snapshot(&view) else {
                     continue;
                 };

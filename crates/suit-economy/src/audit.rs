@@ -105,7 +105,61 @@ pub async fn write_audit(conn: &mut SqliteConnection, e: &AuditEntry<'_>) -> Res
     .execute(&mut *conn)
     .await
     .map_err(db_err)?;
+    trace_audit(e);
     Ok(hash)
+}
+
+/// Mirrors an audited change into the diagnostic log (SQP-072). Written
+/// inside the caller's transaction: a later rollback is logged by the caller
+/// as an error. Twitch user ids are hidden; internal viewer rows are kept so a
+/// report can be matched against the database.
+fn trace_audit(e: &AuditEntry<'_>) {
+    fn hide_twitch_ids(v: &mut Value) {
+        match v {
+            Value::Object(map) => {
+                for (k, v) in map.iter_mut() {
+                    let key = k.to_ascii_lowercase().replace('_', "");
+                    if key.contains("twitch") && key.contains("id") {
+                        *v = Value::String("[hidden]".into());
+                    } else {
+                        hide_twitch_ids(v);
+                    }
+                }
+            }
+            Value::Array(items) => items.iter_mut().for_each(hide_twitch_ids),
+            _ => {}
+        }
+    }
+    let mut payload = e.payload.clone();
+    hide_twitch_ids(&mut payload);
+    let target = e.target_id.unwrap_or_default();
+    match e.target_type {
+        Some("user") => tracing::info!(
+            target: "suit::audit",
+            action = e.action,
+            actor = e.actor,
+            viewer_row = target,
+            payload = %payload,
+            "audited change"
+        ),
+        Some("viewer_blacklist") => tracing::info!(
+            target: "suit::audit",
+            action = e.action,
+            actor = e.actor,
+            twitch_id = target,
+            payload = %payload,
+            "audited change"
+        ),
+        other => tracing::info!(
+            target: "suit::audit",
+            action = e.action,
+            actor = e.actor,
+            target_type = other.unwrap_or_default(),
+            target,
+            payload = %payload,
+            "audited change"
+        ),
+    }
 }
 
 /// v1 `verifyAuditChain`: `None` when intact, else the first broken row id.

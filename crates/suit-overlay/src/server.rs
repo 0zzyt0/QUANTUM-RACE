@@ -352,33 +352,74 @@ async fn ws(
         .and_then(|h| h.to_str().ok())
         .unwrap_or_default();
     let port = s.port;
+    // SQP-072: a refused OBS source is logged with the reason, never the key.
+    let refuse = |code: StatusCode, why: &'static str, view: Option<&str>| {
+        tracing::warn!(
+            target: "suit::obs",
+            status = code.as_u16(),
+            view = view.unwrap_or_default(),
+            "OBS source refused: {why}"
+        );
+        status(code)
+    };
     if origin != format!("http://127.0.0.1:{port}") && origin != format!("http://localhost:{port}")
     {
-        return status(StatusCode::FORBIDDEN);
+        return refuse(StatusCode::FORBIDDEN, "wrong origin", None);
     }
     let Ok(Query(q)) = query else {
-        return status(StatusCode::UNAUTHORIZED);
+        return refuse(StatusCode::UNAUTHORIZED, "bad query", None);
     };
+    let requested = q
+        .view
+        .as_deref()
+        .map(|v| v.chars().take(32).collect::<String>());
     let Some(scope) = q.token.as_deref().and_then(|t| s.keys.scope_of(t)) else {
-        return status(StatusCode::UNAUTHORIZED);
+        return refuse(
+            StatusCode::UNAUTHORIZED,
+            "wrong or missing key",
+            requested.as_deref(),
+        );
     };
     let Some(view) = q.view.as_deref().and_then(View::parse) else {
-        return status(StatusCode::FORBIDDEN);
+        return refuse(StatusCode::FORBIDDEN, "unknown view", requested.as_deref());
     };
     if view.scope() != scope {
-        return status(StatusCode::FORBIDDEN);
+        return refuse(
+            StatusCode::FORBIDDEN,
+            "key not valid for this view",
+            requested.as_deref(),
+        );
     }
     let upgrade = match upgrade {
         Ok(u) => u,
         Err(rejection) => return rejection.into_response(),
     };
     let Some(slot) = take_slot(&s) else {
-        return status(StatusCode::TOO_MANY_REQUESTS);
+        return refuse(
+            StatusCode::TOO_MANY_REQUESTS,
+            "too many pages",
+            Some(view.as_str()),
+        );
     };
     upgrade
         .max_message_size(MAX_CLIENT_MESSAGE)
         .max_frame_size(MAX_CLIENT_MESSAGE)
-        .on_upgrade(move |socket| serve_page(socket, view, slot))
+        .on_upgrade(move |socket| async move {
+            let shared = slot.0.clone();
+            tracing::info!(
+                target: "suit::obs",
+                view = view.as_str(),
+                pages = shared.clients.load(Ordering::SeqCst),
+                "OBS source connected"
+            );
+            serve_page(socket, view, slot).await;
+            tracing::info!(
+                target: "suit::obs",
+                view = view.as_str(),
+                pages = shared.clients.load(Ordering::SeqCst),
+                "OBS source disconnected"
+            );
+        })
 }
 
 async fn close(socket: &mut WebSocket, code: u16, reason: &'static str) {

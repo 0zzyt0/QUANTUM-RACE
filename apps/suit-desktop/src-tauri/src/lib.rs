@@ -9,6 +9,7 @@ mod banner;
 mod coin;
 mod commands;
 mod datahack;
+mod diag;
 mod discord;
 mod giveaway;
 mod mining;
@@ -34,6 +35,8 @@ pub fn run() {
         }))
         .setup(|app| {
             let data_dir = state::data_dir(app.handle())?;
+            // First, so everything after it (profile maintenance included) is logged.
+            diag::install(&data_dir);
             let maintenance = profiles::startup(&data_dir)?;
             let environment = maintenance.selected().map_err(profiles::failure)?;
             let generation = maintenance
@@ -60,6 +63,7 @@ pub fn run() {
             {
                 tracing::error!(error = %err, "pending backup restore failed; active DB kept");
             }
+            diag::session_started(environment, generation, isolated);
             let existing = maintenance.exists(environment).map_err(profiles::failure)?;
             app.manage(maintenance);
             let overlay_dir = overlay::static_dir(app.path().resource_dir().ok());
@@ -96,6 +100,7 @@ pub fn run() {
             tauri::async_runtime::spawn(mining::run(app.handle().clone()));
             tauri::async_runtime::spawn(datahack::run(app.handle().clone()));
             tauri::async_runtime::spawn(giveaway::run(app.handle().clone()));
+            tauri::async_runtime::spawn(diag::watch(app.handle().clone()));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -172,6 +177,9 @@ pub fn run() {
             backup::backup_restart_app,
             banner::banner_get_config,
             banner::banner_save_config,
+            diag::diag_get_status,
+            diag::diag_export,
+            diag::diag_report_ui,
         ])
         .build(tauri::generate_context!())
         .expect("error while building SUIT - QUANTUM PLAY!")
@@ -184,6 +192,7 @@ pub fn run() {
                     state.twitch.shutdown().await;
                     state.overlay.shutdown().await;
                 });
+                diag::session_ended();
             }
         });
 }
