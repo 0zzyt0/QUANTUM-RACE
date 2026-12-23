@@ -1138,3 +1138,85 @@ async fn ws_reconnect_while_live_preserves_observation_when_helix_confirms_live(
         ] if id == "789"
     ));
 }
+
+#[tokio::test]
+async fn channel_raid_accepts_empty_from_broadcaster_condition_and_rejects_foreign_from() {
+    let (h, api) = helix_for(Production).await;
+    let (_dir, pool) = database(Production).await;
+    let (tx, stop) = watch::channel(false);
+    let (changes, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let (raid_done, raid_rx) = oneshot::channel();
+    let mut policy = Policy {
+        changes: Some(changes),
+        ready: Some(raid_done),
+        ..Policy::default()
+    };
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/ws", listener.local_addr().unwrap());
+
+    // Real Twitch echoes `"from_broadcaster_user_id": ""` in `channel.raid` subscription
+    // responses and notifications even when subscribed with only `to_broadcaster_user_id`.
+    for (i, (kind, version)) in TOPICS.iter().enumerate() {
+        let body = subscription(kind, version, "456", "raid-session");
+        let mut response = body.clone();
+        response["id"] = json!(format!("sub-{i}"));
+        response["status"] = json!("enabled");
+        if *kind == "channel.raid" {
+            response["condition"] =
+                json!({"from_broadcaster_user_id": "", "to_broadcaster_user_id": "456"});
+        }
+        Mock::given(method("POST"))
+            .and(path("/eventsub/subscriptions"))
+            .and(body_json(body))
+            .and(header("Authorization", "Bearer fake-access"))
+            .and(header("Client-Id", "testpublicclient"))
+            .respond_with(ResponseTemplate::new(202).set_body_json(json!({"data":[response]})))
+            .expect(1)
+            .mount(&api)
+            .await;
+    }
+    streams(&api, live()).await;
+
+    let server = async {
+        let mut ws = welcome(&listener, "raid-session").await;
+        assert_eq!(rx.recv().await, Some(StreamState::Unknown));
+        assert!(matches!(rx.recv().await, Some(StreamState::Live { id, .. }) if id == "789"));
+        let mut raid = notice(6, "raid-session");
+        raid["payload"]["subscription"]["condition"] =
+            json!({"from_broadcaster_user_id": "", "to_broadcaster_user_id": "456"});
+        ws.send(text(raid)).await.unwrap();
+        raid_rx.await.unwrap();
+        tx.send(true).unwrap();
+    };
+    let worker = supervise(&h, "456", &pool, &mut policy, stop, &url);
+    let ((), result) = timeout(Duration::from_secs(8), async {
+        tokio::join!(server, worker)
+    })
+    .await
+    .unwrap();
+    result.unwrap();
+    assert_eq!(policy.commits.len(), 1);
+    let last_health = policy.health.last().expect("health reported");
+    assert_eq!(last_health.eventsub, EventSubLink::Connected);
+    assert!(last_health.failed_topics.is_empty());
+
+    // A non-empty unexpected `from_broadcaster_user_id` must still fail with `eventsub_condition`
+    // while null is accepted.
+    let expected = subscription("channel.raid", "1", "456", "raid-session");
+    let mut with_null = expected.clone();
+    with_null["id"] = json!("sub-null");
+    with_null["status"] = json!("enabled");
+    with_null["condition"] =
+        json!({"from_broadcaster_user_id": null, "to_broadcaster_user_id": "456"});
+    assert_eq!(check_subscription(&with_null, &expected).unwrap(), "sub-null");
+
+    let mut with_foreign = with_null;
+    with_foreign["condition"] =
+        json!({"from_broadcaster_user_id": "999", "to_broadcaster_user_id": "456"});
+    let err = check_subscription(&with_foreign, &expected).unwrap_err();
+    assert_eq!(err.code, ErrorCode::IntegrityError);
+    assert_eq!(
+        err.details.as_ref().and_then(|d| d["reason"].as_str()),
+        Some("eventsub_condition")
+    );
+}

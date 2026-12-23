@@ -1,7 +1,7 @@
 //! Broadcaster-only Helix reads. No stream status prerequisite for roster sync.
 use super::{Helix, TokenSource, limits::Limits, valid_id};
 use crate::membership::{
-    Member, Roster, Tier, User, begin, invalid, storage, timestamp, valid_login,
+    Member, Roster, Tier, User, begin, invalid, invalid_reason, storage, timestamp, valid_login,
 };
 use reqwest::{StatusCode, header};
 use serde::Deserialize;
@@ -194,6 +194,27 @@ impl<T: TokenSource> Helix<T> {
 }
 
 // Persistent operations require a profile bound to the OAuth vault.
+/// Maximum allowed drift between Twitch's cached `total` counter and the
+/// actual paginated roster records (`channels/followers` / `subscriptions`).
+/// Tiny rosters (<= 3) require an exact match so half-truncated responses
+/// (`total: 2, data: [1]`) still fail; larger real channels tolerate up to 25 %
+/// cached drift from banned/deleted accounts or live churn (`SQP-073`).
+fn roster_drift_tolerance(total: usize) -> usize {
+    if total <= 3 { 0 } else { (total / 4).max(1) }
+}
+
+fn roster_total_within_tolerance(rows_len: usize, reported_total: usize) -> bool {
+    if reported_total == 0 {
+        return rows_len == 0;
+    }
+    if rows_len == 0 {
+        return false;
+    }
+    let tol = roster_drift_tolerance(reported_total);
+    rows_len >= reported_total.saturating_sub(tol)
+        && rows_len <= reported_total.saturating_add(tol.max(5))
+}
+
 impl Helix<crate::auth::TwitchAuth> {
     pub(crate) fn environment(&self) -> suit_core::DataEnvironment {
         self.tokens.environment()
@@ -276,17 +297,18 @@ impl Helix<crate::auth::TwitchAuth> {
     }
 
     async fn pages(&self, channel: &str, listing: Listing) -> Result<Vec<Member>> {
-        let (path, first, limit) = match listing {
-            Listing::Roster(Roster::Followers) => ("channels/followers", "100", 100),
-            Listing::Roster(Roster::Subscribers) => ("subscriptions", "100", 100),
-            Listing::Chatters => ("chat/chatters", "1000", 1000),
+        let (path, first, limit, max_pages, max_total) = match listing {
+            Listing::Roster(Roster::Followers) => ("channels/followers", "100", 100, 1000, 100_000),
+            Listing::Roster(Roster::Subscribers) => ("subscriptions", "100", 100, 1000, 100_000),
+            Listing::Chatters => ("chat/chatters", "1000", 1000, 100, 10_000),
         };
+        let is_roster = matches!(listing, Listing::Roster(_));
         let mut after: Option<String> = None;
-        let mut expected = None;
+        let mut initial_total = None;
         let mut rows = Vec::new();
         let mut ids = HashSet::new();
         let mut cursors = HashSet::new();
-        for _ in 0..100 {
+        for page_num in 0..max_pages {
             let mut query = vec![("broadcaster_id", channel), ("first", first)];
             if matches!(listing, Listing::Chatters) {
                 query.push(("moderator_id", channel));
@@ -296,32 +318,52 @@ impl Helix<crate::auth::TwitchAuth> {
             }
             let page: Page =
                 serde_json::from_value(self.request(channel, path, &query, None).await?)
-                    .map_err(|_| invalid())?;
-            if *expected.get_or_insert(page.total) != page.total
-                || page.total > 10_000
-                || page.data.len() > limit
-                || rows.len() + page.data.len() > page.total
-                || (page.data.is_empty() && page.pagination.cursor.is_some())
-            {
-                return Err(invalid());
+                    .map_err(|_| invalid_reason("roster_page_shape"))?;
+            let cursor = page.pagination.cursor.filter(|c| !c.is_empty());
+            let base_total = *initial_total.get_or_insert(page.total);
+            if page.total > max_total {
+                return Err(invalid_reason("roster_total_limit"));
             }
+            if page.data.len() > limit {
+                return Err(invalid_reason("roster_page_size"));
+            }
+            if page.data.is_empty() && cursor.is_some() {
+                return Err(invalid_reason("roster_empty_page_with_cursor"));
+            }
+            if is_roster {
+                let drift = roster_drift_tolerance(base_total).max(5);
+                if page.total.abs_diff(base_total) > drift {
+                    return Err(invalid_reason("roster_total_drift"));
+                }
+                if rows.len() + page.data.len() > page.total.saturating_add(drift) {
+                    return Err(invalid_reason("roster_row_overflow"));
+                }
+            } else if base_total != page.total || rows.len() + page.data.len() > page.total {
+                return Err(invalid_reason("chatters_total_mismatch"));
+            }
+            let mut page_ids = HashSet::with_capacity(page.data.len());
             for v in page.data {
                 let (tier, gift) = match listing {
                     Listing::Chatters => (None, false),
                     Listing::Roster(Roster::Followers) => {
-                        timestamp(v["followed_at"].as_str().ok_or_else(invalid)?)?;
+                        let followed_at = v["followed_at"]
+                            .as_str()
+                            .ok_or_else(|| invalid_reason("roster_followed_at"))?;
+                        timestamp(followed_at).map_err(|_| invalid_reason("roster_followed_at"))?;
                         (None, false)
                     }
                     Listing::Roster(Roster::Subscribers) => {
                         if v["broadcaster_id"] != channel {
-                            return Err(invalid());
+                            return Err(invalid_reason("roster_sub_broadcaster"));
                         }
                         (
                             Some(
                                 serde_json::from_value::<Tier>(v["tier"].clone())
-                                    .map_err(|_| invalid())?,
+                                    .map_err(|_| invalid_reason("roster_sub_tier"))?,
                             ),
-                            v["is_gift"].as_bool().ok_or_else(invalid)?,
+                            v["is_gift"]
+                                .as_bool()
+                                .ok_or_else(|| invalid_reason("roster_sub_gift"))?,
                         )
                     }
                 };
@@ -329,18 +371,47 @@ impl Helix<crate::auth::TwitchAuth> {
                     || !v["user_login"].is_string()
                     || !v["user_name"].is_string()
                 {
-                    return Err(invalid());
+                    return Err(invalid_reason("roster_user_fields"));
                 }
                 let user = serde_json::from_value::<User>(v)
-                    .map_err(|_| invalid())?
+                    .map_err(|_| invalid_reason("roster_user_shape"))?
                     .checked()?;
+                if !page_ids.insert(user.id.clone()) {
+                    return Err(invalid_reason("roster_duplicate_in_page"));
+                }
                 if !ids.insert(user.id.clone()) {
-                    return Err(invalid());
+                    if is_roster {
+                        // Live follow/unfollow shifted a record across page boundaries.
+                        continue;
+                    }
+                    return Err(invalid_reason("chatters_duplicate"));
                 }
                 rows.push(Member { user, tier, gift });
             }
-            match page.pagination.cursor {
-                None if rows.len() == page.total => return Ok(rows),
+            match cursor {
+                None => {
+                    let count_ok = if is_roster {
+                        roster_total_within_tolerance(rows.len(), page.total)
+                    } else {
+                        rows.len() == page.total
+                    };
+                    if count_ok {
+                        tracing::debug!(
+                            target: "suit::live",
+                            path,
+                            pages = page_num + 1,
+                            rows = rows.len(),
+                            total = page.total,
+                            "Helix paginated snapshot completed"
+                        );
+                        return Ok(rows);
+                    }
+                    return Err(invalid_reason(if is_roster {
+                        "roster_truncated"
+                    } else {
+                        "chatters_truncated"
+                    }));
+                }
                 Some(c)
                     if (1..=512).contains(&c.len())
                         && c.bytes().all(|b| b.is_ascii_graphic())
@@ -348,9 +419,9 @@ impl Helix<crate::auth::TwitchAuth> {
                 {
                     after = Some(c)
                 }
-                _ => return Err(invalid()),
+                _ => return Err(invalid_reason("roster_pagination_cursor")),
             }
         }
-        Err(invalid())
+        Err(invalid_reason("roster_page_limit"))
     }
 }

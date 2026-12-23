@@ -7,7 +7,7 @@ use super::{
 use crate::{
     auth::{TokenSource, TwitchAuth},
     helix::{Helix, Stream, valid_id},
-    membership::{invalid, storage},
+    membership::{invalid, invalid_reason, storage},
 };
 use futures_util::{SinkExt, StreamExt, future::join_all};
 use serde_json::Value;
@@ -141,6 +141,13 @@ fn same_error(a: &Option<Error>, b: &Option<Error>) -> bool {
     }
 }
 
+fn error_reason(e: &Error) -> Option<String> {
+    e.details
+        .as_ref()
+        .and_then(|d| d["reason"].as_str())
+        .map(str::to_owned)
+}
+
 async fn subscribe(
     h: &Helix<impl TokenSource>,
     channel: &str,
@@ -152,8 +159,12 @@ async fn subscribe(
             let response = h
                 .request(channel, "eventsub/subscriptions", &[], Some(body.clone()))
                 .await?;
-            let [s] = response["data"].as_array().ok_or_else(invalid)?.as_slice() else {
-                return Err(invalid());
+            let [s] = response["data"]
+                .as_array()
+                .ok_or_else(|| invalid_reason("eventsub_data_shape"))?
+                .as_slice()
+            else {
+                return Err(invalid_reason("eventsub_data_shape"));
             };
             check_subscription(s, &body)
         }
@@ -170,23 +181,41 @@ async fn subscribe(
         match outcome {
             Ok(sub_id) => {
                 if ids.insert(sub_id, kind).is_some() {
-                    let err = invalid();
+                    let err = invalid_reason("eventsub_duplicate_id");
+                    tracing::warn!(
+                        target: "suit::live",
+                        topic = kind,
+                        code = ?err.code,
+                        reason = "eventsub_duplicate_id",
+                        "EventSub topic returned duplicate subscription id"
+                    );
                     failed.push(TopicFailure {
                         topic: kind,
                         status: None,
                         code: err.code,
+                        reason: Some("eventsub_duplicate_id".into()),
                     });
                 }
             }
             Err(err) => {
                 let status = http_status(&err);
+                let reason = error_reason(&err);
                 if first_fatal.is_none() && is_fatal_auth_error(&err) {
                     first_fatal = Some(err.clone());
                 }
+                tracing::warn!(
+                    target: "suit::live",
+                    topic = kind,
+                    status = ?status,
+                    code = ?err.code,
+                    reason = ?reason,
+                    "EventSub topic subscription failed; continuing"
+                );
                 failed.push(TopicFailure {
                     topic: kind,
                     status,
                     code: err.code,
+                    reason,
                 });
             }
         }

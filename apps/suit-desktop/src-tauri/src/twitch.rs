@@ -225,6 +225,8 @@ pub struct FailedTopicStatus {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub status: Option<u16>,
     pub code: ErrorCode,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -400,6 +402,7 @@ impl LiveSink {
                 topic: f.topic.to_owned(),
                 status: f.status,
                 code: f.code,
+                reason: f.reason.clone(),
             })
             .collect();
         telemetry.error = health.last_error.clone();
@@ -524,6 +527,7 @@ impl Effects for HostEffects {
                     topic = f.topic,
                     status = ?f.status,
                     code = ?f.code,
+                    reason = ?f.reason,
                     "Twitch EventSub topic subscription failed; continuing with Helix live polling"
                 );
             }
@@ -2943,6 +2947,7 @@ mod hub_tests {
                 topic: "channel.hype_train.begin",
                 status: Some(403),
                 code: ErrorCode::Internal,
+                reason: None,
             }],
             last_error: None,
         });

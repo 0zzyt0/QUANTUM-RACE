@@ -232,19 +232,23 @@ export function streamStatusBadge(status: TwitchStatus | null): StreamBadgeDescr
 export function formatFailedTopics(topics: readonly TwitchFailedTopic[] | undefined): string {
   if (!topics || topics.length === 0) return '';
   return topics
-    .map((item) =>
-      typeof item.status === 'number' ? `${item.topic} (${item.status})` : item.topic,
-    )
+    .map((item) => {
+      if (typeof item.status === 'number') return `${item.topic} (${item.status})`;
+      if (item.reason) return `${item.topic} (${item.reason})`;
+      return item.topic;
+    })
     .join(', ');
 }
 
-/** Extracts a safe diagnostic tag (`HTTP 403` / `CODE`) from a watcher/roster `IpcError`. */
+/** Extracts a safe diagnostic tag (`HTTP 403` / `CODE · reason`) from a watcher/roster `IpcError`. */
 export function formatWatcherErrorCode(err: IpcError | undefined): string {
   if (!err) return '';
   const details = readDetails(err);
   const httpStatus = typeof details?.status === 'number' ? details.status : null;
+  const reason = typeof details?.reason === 'string' ? details.reason : null;
   const auth = typeof details?.twitchAuth === 'string' ? details.twitchAuth : null;
   if (httpStatus !== null) return `HTTP ${httpStatus}`;
+  if (reason) return `${err.code} · ${reason}`;
   if (auth) return `${err.code} · ${auth}`;
   return err.code;
 }

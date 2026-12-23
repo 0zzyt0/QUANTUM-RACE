@@ -595,13 +595,21 @@ describe('SQP-019 app-level Twitch pairing lifecycle controller', () => {
     expect(
       formatFailedTopics([
         { topic: 'channel.hype_train.begin', status: 403, code: 'INTERNAL' },
+        { topic: 'channel.raid', code: 'INTEGRITY_ERROR', reason: 'eventsub_condition' },
         { topic: 'channel.cheer', code: 'INTERNAL' },
       ]),
-    ).toBe('channel.hype_train.begin (403), channel.cheer');
+    ).toBe('channel.hype_train.begin (403), channel.raid (eventsub_condition), channel.cheer');
 
     expect(
       formatWatcherErrorCode({ code: 'INTERNAL', message: 'fail', details: { status: 503 } }),
     ).toBe('HTTP 503');
+    expect(
+      formatWatcherErrorCode({
+        code: 'INTEGRITY_ERROR',
+        message: 'Invalid Twitch response',
+        details: { twitch: 'INVALID_RESPONSE', reason: 'roster_truncated' },
+      }),
+    ).toBe('INTEGRITY_ERROR · roster_truncated');
     expect(
       formatWatcherErrorCode({
         code: 'CONFLICT',
