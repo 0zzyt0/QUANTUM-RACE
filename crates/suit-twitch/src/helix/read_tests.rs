@@ -437,7 +437,10 @@ async fn followers_sync_handles_twitch_total_drift_cross_page_duplicates_and_rej
             .fetch_one(&pool)
             .await
             .unwrap();
-    assert_eq!((login.as_str(), display_name.as_str()), ("legacypilot", "legacypilot"));
+    assert_eq!(
+        (login.as_str(), display_name.as_str()),
+        ("legacypilot", "legacypilot")
+    );
 
     // Severe truncation (missing scope returning 0 of 20, or half-truncated 5 of 20) MUST still
     // fail with IntegrityError + reason `roster_truncated` and preserve the 9 synced followers.

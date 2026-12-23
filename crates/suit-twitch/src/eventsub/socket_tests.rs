@@ -1208,7 +1208,10 @@ async fn channel_raid_accepts_empty_from_broadcaster_condition_and_rejects_forei
     with_null["status"] = json!("enabled");
     with_null["condition"] =
         json!({"from_broadcaster_user_id": null, "to_broadcaster_user_id": "456"});
-    assert_eq!(check_subscription(&with_null, &expected).unwrap(), "sub-null");
+    assert_eq!(
+        check_subscription(&with_null, &expected).unwrap(),
+        "sub-null"
+    );
 
     let mut with_foreign = with_null;
     with_foreign["condition"] =
