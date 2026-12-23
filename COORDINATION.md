@@ -7,12 +7,12 @@ Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
 _Last updated: 2026-12-23 by claude (SQP-072 diagnostic log claimed)_
 
-
 ## SQP-072 — SUIT diagnostic log (persistent, exportable, secret-free)
 
 Status: IN_PROGRESS · Claimed-by: claude ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8004122312); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8004395950)) · 2026-12-23 Europe/Madrid
 
 Branch `feature/claude/SQP-072-diagnostic-log` off `develop` (`e8d5ff4`). New crate `crates/suit-diag` (tracing subscriber → rotating JSON Lines, bounded non-blocking queue, secret redaction), desktop wiring and IPC (`diag_*`), UI export. Does not edit `src-tauri/src/twitch.rs` or `crates/suit-twitch/*` (Gemini SQP-071, #168); proposed merge order #168 first.
+
 ## SQP-066 — P0 real fail-closed Backup, Restore & Export (`BKP-05`)
 
 Status: REVIEW_REQUIRED · Claimed-by: gemini ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7990467129); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7990721588)) · 2026-12-23 Europe/Madrid · [handoff](docs/handoff/2026-12-23-gemini-SQP-066-real-backup-restore-export.md)
