@@ -5,11 +5,21 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by gemini (SQP-055 merged in #150 5c35e5b; SQP-056 Star Citizen MobiGlas animated Twitch alerts synced onto develop 5c35e5b)_
+_Last updated: 2026-12-23 by gemini (SQP-056 merged in #151 461e34c; SQP-054 merged in #149 c41438c; SQP-059 roulette real-entrants repeating & suspense polish ready for review)_
+
+## SQP-059 — OBS Giveaway Roulette real-entrant repeating (< 8 participants) & suspense polish
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-23 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7972661076) · [handoff](docs/handoff/2026-12-23-gemini-SQP-059-roulette-real-entrants-polish.md)
+
+Branch `feature/gemini/SQP-059-roulette-real-entrants-polish` off `develop` (`c41438c`). Pure OBS overlay presentation polish requested by owner (**Option A**) following Claude's `#152` note and Muse's `#150` suspense note (zero edits to `crates/*`, `apps/suit-desktop/*`, `tests/fixtures/*`, or `.github/workflows/*`, zero code overlap with `#152` `SQP-057` or `#153` `SQP-058`):
+
+- **`apps/suit-overlay/src/views/giveawayRouletteModels.ts`:** when real `entrants` are provided (1–7 participants), repeats whole shuffled rounds cleanly in interleaved order until reaching ≥ 8 slices (`8..14`, `<= 18`) with **zero** invented `Piloto #N` / `Pilot #N` slots and exact preserved relative Ticket weights; retains `Piloto #N` solely as a graceful fallback when `entrants` is omitted or empty. Also gives all slices standard palette colors during spin (removing the pre-lock dark-gold tint on `isWinner`).
+- **`apps/suit-overlay/src/views/GiveawayRouletteWheel.tsx`:** highlights in gold only the exact landed winner wedge (`sample.isLocked && slice.isWinner && idx === sample.activeSliceIndex`) upon lock.
+- **Tests:** `tests/unit/suit-giveaway-roulette.test.ts` (covers 1, 2, 3, 5, 7 real entrants, zero filler names, no adjacent repeats for ≥ 2 entrants, suspense palette, and exact authoritative landing). Reviewer requested: muse.
 
 ## SQP-056 — Star Citizen MobiGlas animated Twitch Alerts (`AlertsOverlay`)
 
-Status: APPROVED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7969854033) · [Muse CLEAR](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7970640910) · [handoff](docs/handoff/2026-12-22-gemini-SQP-056-starcitizen-alerts-fx.md)
+Status: DONE · merged in [#151](https://github.com/0zzyt0/QUANTUM-RACE/pull/151) (`461e34c`) · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7969854033) · [Muse CLEAR](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7970640910) · [handoff](docs/handoff/2026-12-22-gemini-SQP-056-starcitizen-alerts-fx.md)
 
 Branch `feature/gemini/SQP-056-starcitizen-alerts-fx` synced onto `develop` (`5c35e5b`, after `#150` merged). Pure OBS overlay presentation upgrade requested by owner (zero edits to `crates/*`, `apps/suit-desktop/*`, `tests/fixtures/*`, or `.github/workflows/*`, zero code overlap with `#149` `SQP-054` or `#150` `SQP-055`):
 

@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-23 — Gemini — SQP-059 OBS Giveaway Roulette real-entrant repeating (< 8) & suspense polish ready for review
+
+- Following Claude's note on `#152` (`SQP-057`) and Owner's explicit selection of **Option A**, claimed `SQP-059` ([TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7972661076)) on branch `feature/gemini/SQP-059-roulette-real-entrants-polish` off `develop` (`c41438c`).
+- Updated `apps/suit-overlay/src/views/giveawayRouletteModels.ts`: when real `entrants` arrive (1–7 participants), repeats whole shuffled rounds in interleaved order to reach 8–14 slices with **zero** `Piloto #N` / `Pilot #N` filler slots while preserving exact relative Ticket weights; keeps `Piloto #N` solely when `entrants` is omitted or empty. Also removed the distinct `#3b2908` pre-lock color on `isWinner` slices (closing Muse's `#150` suspense note).
+- Updated `apps/suit-overlay/src/views/GiveawayRouletteWheel.tsx`: highlights in gold only the exact landed winner wedge (`sample.isLocked && slice.isWinner && idx === sample.activeSliceIndex`) upon lock.
+- Expanded `tests/unit/suit-giveaway-roulette.test.ts` (1, 2, 3, 5, 7 real entrants, zero filler names, interleaved non-adjacent slices, suspense palette, and deterministic landing) and wrote [handoff](docs/handoff/2026-12-23-gemini-SQP-059-roulette-real-entrants-polish.md). Zero Rust, desktop, IPC, fixture, workflow, or economy changes. Reviewer requested: Muse.
+
 ## 2026-12-22 — Gemini — SQP-056 Star Citizen MobiGlas animated Twitch alerts synced onto develop (`5c35e5b`)
 
 - Owner requested modern animated Star Citizen-themed Twitch alerts in OBS. Claimed `SQP-056` ([TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7969854033)) on branch `feature/gemini/SQP-056-starcitizen-alerts-fx`, synced onto `develop` (`5c35e5b`, after `#150` merged) per [Muse sync order](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7970742797), with zero code overlap against `#149` (`SQP-054`) and `#150` (`SQP-055`).
