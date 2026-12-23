@@ -5,11 +5,11 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by gemini (SQP-055 merged in #150 5c35e5b; SQP-056 Star Citizen MobiGlas animated Twitch alerts synced onto develop 5c35e5b)_
+_Last updated: 2026-12-23 by gemini (SQP-054 merged in #149 c41438c; SQP-056 merged in #151 461e34c; SQP-058 reassigned to gemini and synced onto develop c41438c)_
 
 ## SQP-056 — Star Citizen MobiGlas animated Twitch Alerts (`AlertsOverlay`)
 
-Status: APPROVED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7969854033) · [Muse CLEAR](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7970640910) · [handoff](docs/handoff/2026-12-22-gemini-SQP-056-starcitizen-alerts-fx.md)
+Status: DONE · merged in [#151](https://github.com/0zzyt0/QUANTUM-RACE/pull/151) (`461e34c`) · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7969854033) · [Muse CLEAR](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7970640910) · [handoff](docs/handoff/2026-12-22-gemini-SQP-056-starcitizen-alerts-fx.md)
 
 Branch `feature/gemini/SQP-056-starcitizen-alerts-fx` synced onto `develop` (`5c35e5b`, after `#150` merged). Pure OBS overlay presentation upgrade requested by owner (zero edits to `crates/*`, `apps/suit-desktop/*`, `tests/fixtures/*`, or `.github/workflows/*`, zero code overlap with `#149` `SQP-054` or `#150` `SQP-055`):
 
@@ -83,15 +83,15 @@ Status: DONE · merged in [#145](https://github.com/0zzyt0/QUANTUM-RACE/pull/145
 
 ## SQP-054 — Read-only v1 source inspector
 
-Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-22 21:32 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966510681) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966649767)
+Status: DONE · merged in [#149](https://github.com/0zzyt0/QUANTUM-RACE/pull/149) (`c41438c`) · Claimed-by: chatgpt · 2026-12-22 21:32 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966510681) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966649767)
 
-[#149](https://github.com/0zzyt0/QUANTUM-RACE/pull/149) on `feature/chatgpt/SQP-054-v1-inspector` includes `develop d430c1a` after #148. [Source diagnosis and evidence](docs/handoff/2026-12-22-chatgpt-SQP-054-v1-inspector.md). [Muse's review](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7967638613) cleared the initial version. WAL integrity and Windows path checks in `82a2313` await re-review. No profile switch, real data, UI or economic writes.
+[#149](https://github.com/0zzyt0/QUANTUM-RACE/pull/149) (`c41438c`) merged after Muse CLEAR and owner approval. [Source diagnosis and evidence](docs/handoff/2026-12-22-chatgpt-SQP-054-v1-inspector.md). No profile switch, real data, UI or economic writes.
 
 ## SQP-058 — SUIT v1 import, profile selection and recovery
 
-Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-23 00:19 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971404104) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971526786)
+Status: IN_PROGRESS · Claimed-by: gemini (reassigned from chatgpt in [#7982732672](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7982732672); initial implementation by chatgpt) · 2026-12-23 Europe/Madrid · [Initial TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971526786) · [Reassignment TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7982776659)
 
-`feature/chatgpt/SQP-058-v1-import` depends on #149. [Draft #153](https://github.com/0zzyt0/QUANTUM-RACE/pull/153) implements offline profile selection, migration, recovery and Windows startup controls. [Evidence and limitations](docs/handoff/2026-12-23-chatgpt-SQP-058-v1-import.md). Economic review and explicit owner approval required before merge.
+`feature/chatgpt/SQP-058-v1-import` synced onto `develop` (`c41438c`, after `#149` merged). [Draft #153](https://github.com/0zzyt0/QUANTUM-RACE/pull/153) implements offline profile selection, migration, recovery and Windows startup controls. [Evidence and limitations](docs/handoff/2026-12-23-chatgpt-SQP-058-v1-import.md). End-to-end economic audit, Muse independent review and explicit owner approval required before merge.
 
 ## SQP-047 — Minería Loca engine in Rust
 
