@@ -2962,4 +2962,186 @@ mod hub_tests {
         assert!(t.hub.status().await.stream.roster_error.is_none());
         t.hub.shutdown().await;
     }
+
+    /// End-to-end verification of Aaron's amendment (`8004034506` / `SQP-071`):
+    /// - During transient offline grace (gate stays open on same generation), an
+    ///   active minigame with paid entry fees is NOT cancelled and NOT refunded.
+    /// - When live recovers within grace, the same observation continues.
+    /// - When sustained offline closes the gate, the minigame cancels with full
+    ///   QC refund while an open monthly giveaway is NOT cancelled and keeps its
+    ///   registered tickets intact.
+    #[tokio::test]
+    async fn offline_grace_keeps_minigame_and_sustained_offline_refunds_keeping_giveaway() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = pool(dir.path()).await;
+        let now = suit_core::now_millis();
+
+        // Seed a follower with 500 QC and 3 permanent Tickets.
+        let mut conn = db.acquire().await.unwrap();
+        let viewer_id = suit_economy::upsert_viewer(
+            &mut conn,
+            &suit_economy::ViewerInput {
+                twitch_user_id: "77701",
+                login: "piloto_grace",
+                display_name: "PilotoGrace",
+                is_follower: Some(true),
+            },
+            now,
+        )
+        .await
+        .unwrap();
+        suit_economy::credit_qc(
+            &mut conn,
+            &suit_economy::Op {
+                user_id: viewer_id,
+                amount: 500,
+                event_id: "seed:qc:77701",
+                source: "admin_adjustment",
+                at: now,
+            },
+        )
+        .await
+        .unwrap();
+        suit_economy::credit_tickets(
+            &mut conn,
+            &suit_economy::Op {
+                user_id: viewer_id,
+                amount: 3,
+                event_id: "seed:tickets:77701",
+                source: "admin_adjustment",
+                at: now,
+            },
+        )
+        .await
+        .unwrap();
+
+        // Open a monthly (non-public) giveaway and register 1 Ticket.
+        let g = suit_giveaway::store::open(
+            &mut conn,
+            &suit_giveaway::store::NewGiveaway {
+                name: "Sorteo Mensual Grace".into(),
+                is_public: false,
+                prize_label: "Nave RSI".into(),
+                closes_at: now + 3_600_000,
+            },
+            "streamer",
+            now,
+        )
+        .await
+        .unwrap();
+        let reg = suit_giveaway::store::register(
+            &mut conn,
+            viewer_id,
+            Some(1),
+            "giveaway:grace:1",
+            now,
+        )
+        .await
+        .unwrap();
+        assert!(matches!(
+            reg,
+            suit_giveaway::store::Register::Entered { added: 1, total: 1 }
+        ));
+        assert_eq!(
+            suit_economy::balances(&mut conn, viewer_id)
+                .await
+                .unwrap()
+                .tickets,
+            2
+        );
+        drop(conn);
+
+        // Open LiveGate via LiveSink (generation 1) and open Minería Loca (100 QC fee).
+        let gate = Arc::new(suit_commands::LiveGate::new());
+        let sink = LiveSink {
+            gate: gate.clone(),
+            epoch: Arc::new(std::sync::Mutex::new(0)),
+            telemetry: Arc::new(std::sync::Mutex::new(WatcherTelemetry::default())),
+            mine: 0,
+        };
+        sink.publish(&live_at(now));
+        let gen_before = gate.current().generation().expect("gate open");
+
+        let mining = crate::mining::MiningHost::default();
+        let opened = mining
+            .open(
+                &db,
+                &|| gate.current(),
+                suit_games::mining::Config {
+                    entry_fee_qc: 100,
+                    prize: suit_games::mining::Reward {
+                        kind: suit_games::RewardKind::Qc,
+                        amount: 500,
+                    },
+                    consolation: suit_games::mining::Reward {
+                        kind: suit_games::RewardKind::Qc,
+                        amount: 0,
+                    },
+                    penalty_qc: 0,
+                    lobby_seconds: 120,
+                    round_seconds: 30,
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(opened.phase, suit_games::mining::Phase::Lobby);
+
+        {
+            let mut conn = db.acquire().await.unwrap();
+            let obs = gate.current().quiz_observation().expect("live observation");
+            let joined = suit_games::mining::join(&mut conn, viewer_id, "PilotoGrace", obs, now)
+                .await
+                .unwrap();
+            assert_eq!(joined, suit_games::mining::Join::Joined);
+            assert_eq!(
+                suit_economy::balances(&mut conn, viewer_id)
+                    .await
+                    .unwrap()
+                    .qc,
+                400
+            );
+        }
+
+        // Transient offline during grace: Worker holds StreamState::Live open (no Offline
+        // published, same generation). Stepping the minigame must NOT cancel or refund.
+        let stepped_grace = mining
+            .step(&db, &|| gate.current())
+            .await
+            .unwrap()
+            .expect("mining active");
+        assert_eq!(stepped_grace.phase, suit_games::mining::Phase::Lobby);
+        assert_eq!(gate.current().generation(), Some(gen_before));
+        {
+            let mut conn = db.acquire().await.unwrap();
+            assert_eq!(
+                suit_economy::balances(&mut conn, viewer_id)
+                    .await
+                    .unwrap()
+                    .qc,
+                400
+            );
+        }
+
+        // Sustained offline after grace expires: Worker publishes StreamState::Offline ->
+        // gate closes -> minigame cancels with full QC refund, while monthly giveaway stays Open.
+        sink.publish(&StreamState::Offline);
+        assert!(!gate.current().is_open());
+        let cancelled = mining
+            .step(&db, &|| gate.current())
+            .await
+            .unwrap()
+            .expect("mining cancelled view");
+        assert_eq!(cancelled.phase, suit_games::mining::Phase::Cancelled);
+
+        let mut conn = db.acquire().await.unwrap();
+        let bal = suit_economy::balances(&mut conn, viewer_id).await.unwrap();
+        assert_eq!(bal.qc, 500, "sustained offline refunds minigame entry fee");
+        assert_eq!(bal.tickets, 2, "monthly giveaway ticket stays committed");
+        let gv = suit_giveaway::store::view(&mut conn)
+            .await
+            .unwrap()
+            .expect("monthly giveaway still exists");
+        assert_eq!(gv.id, g.id);
+        assert_eq!(gv.state, suit_giveaway::store::State::Open);
+    }
 }

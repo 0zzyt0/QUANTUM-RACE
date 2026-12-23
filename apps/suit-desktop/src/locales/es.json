@@ -643,7 +643,7 @@
     "liveEarningChecking": "Verificando el estado del directo con Twitch Helix…",
     "liveEarningUnverified": "No se ha podido verificar si el directo está activo con Twitch. Revisa el aviso inferior.",
     "watcherErrorBanner": "Error al verificar el directo en Twitch: {{reason}} ({{code}}). SUIT reintentará automáticamente.",
-    "eventsubUnavailableBanner": "EventSub WebSocket no disponible temporalmente: SUIT sigue verificando el directo por Helix cada 45 s.",
+    "eventsubUnavailableBanner": "EventSub WebSocket no disponible temporalmente: SUIT sigue verificando el directo por Helix cada 15 s.",
     "eventsubDegradedBanner": "Algunos topics de EventSub no se pudieron suscribir ({{topics}}). La detección de directo por Helix y el resto de eventos siguen activos.",
     "rosterErrorBanner": "Aviso: fallo al sincronizar seguidores/suscriptores con Twitch ({{code}}). Se reintentará automáticamente.",
     "configTitle": "Aplicación de Twitch (Device Code Flow)",

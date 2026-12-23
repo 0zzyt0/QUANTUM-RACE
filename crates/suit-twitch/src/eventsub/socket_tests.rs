@@ -183,7 +183,7 @@ async fn online_requires_confirmation_and_old_notices_cannot_reopen_after_offlin
         ("sub-10".into(), "stream.online"),
         ("sub-11".into(), "stream.offline"),
     ]);
-    let mut worker = Worker::new(&h, "456", &pool, &mut policy, stop);
+    let mut worker = Worker::new(&h, "456", &pool, &mut policy, stop).without_offline_grace();
     streams(&api, json!({"data":[]})).await;
     worker.refresh().await.unwrap();
     assert_eq!(worker.stream, StreamState::Offline);
@@ -277,7 +277,7 @@ async fn connection_loss_closes_live_interval_and_checks_again_after_reconnect()
         stop["metadata"]["message_type"] = json!("revocation");
         next.send(text(stop)).await.unwrap();
     };
-    let worker = supervise(&h, "456", &pool, &mut policy, stop, &url);
+    let worker = supervise_with_grace(&h, "456", &pool, &mut policy, stop, &url, 1);
     let ((), result) = timeout(Duration::from_secs(8), async {
         tokio::join!(server, worker)
     })
@@ -386,7 +386,7 @@ async fn restart_after_end(replacement: bool) {
     let (_dir, pool) = database(Demo).await;
     let (tx, stop) = watch::channel(false);
     let mut policy = Policy::default();
-    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop.clone());
+    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop.clone()).without_offline_grace();
     streams(&api, live()).await;
     w.refresh().await.unwrap();
     let (end, _, b, ids) = quick_restart();
@@ -436,7 +436,7 @@ async fn periodic_reads_preserve_the_same_interval_and_close_on_change_or_failur
     let (_dir, pool) = database(Production).await;
     let (_tx, stop) = watch::channel(false);
     let mut policy = Policy::default();
-    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop);
+    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop).without_offline_grace();
     let sample = |id: &str, started_at| {
         Ok(Some(Stream {
             id: id.into(),
@@ -446,7 +446,7 @@ async fn periodic_reads_preserve_the_same_interval_and_close_on_change_or_failur
     };
     let before = Instant::now();
     w.observe(sample("789", 100)).await.unwrap();
-    assert!(w.next_check.unwrap() >= before + Duration::from_secs(120));
+    assert!(w.next_check.unwrap() >= before + Duration::from_secs(15));
     let first = w.stream.clone();
     w.observe(sample("789", 100)).await.unwrap();
     assert_eq!(w.stream, first);
@@ -506,7 +506,7 @@ async fn scheduled_check(send_end: bool) {
         changes: Some(changes),
         ..Policy::default()
     };
-    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop);
+    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop).without_offline_grace();
     streams(&api, live()).await;
     w.refresh().await.unwrap();
     let started = std::sync::Arc::new(tokio::sync::Notify::new());
@@ -570,7 +570,7 @@ async fn late_end_allows_a_different_newer_stream_only_after_confirmation() {
     let (_dir, pool) = database(Demo).await;
     let (_tx, stop) = watch::channel(false);
     let mut policy = Policy::default();
-    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop);
+    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop).without_offline_grace();
     let (end, online, b, ids) = quick_restart();
     streams(&api, live()).await;
     w.refresh().await.unwrap();
@@ -594,7 +594,7 @@ async fn only_a_matching_receipt_can_relax_the_notice_timestamp() {
     let (_dir, pool) = database(Production).await;
     let (_tx, stop) = watch::channel(false);
     let mut policy = Policy::default();
-    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop);
+    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop).without_offline_grace();
     let (end, _, _, ids) = quick_restart();
     streams(&api, live()).await;
     w.refresh().await.unwrap();
@@ -625,7 +625,7 @@ async fn receipt_failure_rolls_back_the_end_identity_and_closes_the_gate() {
     let (_dir, pool) = database(Demo).await;
     let (_tx, stop) = watch::channel(false);
     let mut policy = Policy::default();
-    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop);
+    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop).without_offline_grace();
     let (end, _, _, ids) = quick_restart();
     streams(&api, live()).await;
     w.refresh().await.unwrap();
@@ -680,7 +680,7 @@ async fn helix_first(confirmed: bool, timestamp: &str) {
     let (_dir, pool) = database(Demo).await;
     let (_tx, stop) = watch::channel(false);
     let mut policy = Policy::default();
-    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop);
+    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop).without_offline_grace();
     let (mut end, _, _, ids) = quick_restart();
     end["metadata"]["message_timestamp"] = json!(timestamp);
     let at = crate::membership::timestamp("2025-01-01T10:30:00Z").unwrap();
@@ -736,7 +736,7 @@ async fn verified_streams_survive_restart_before_the_delayed_notice() {
             w.refresh().await.unwrap();
         }
     }
-    let mut restarted = Worker::new(&h, "456", &pool, &mut policy, stop);
+    let mut restarted = Worker::new(&h, "456", &pool, &mut policy, stop).without_offline_grace();
     streams(&api, live()).await;
     restarted.refresh().await.unwrap();
     assert_eq!(restarted.stream, StreamState::Offline, "stale A after B");
@@ -778,7 +778,7 @@ async fn genuine_stop(missing_a: bool, timestamp: &str) {
     let (_dir, pool) = database(Demo).await;
     let (_tx, stop) = watch::channel(false);
     let mut policy = Policy::default();
-    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop);
+    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop).without_offline_grace();
     let (mut end, _, b, ids) = quick_restart();
     if missing_a {
         streams(&api, live()).await;
@@ -819,8 +819,8 @@ async fn offline_schedules_periodic_helix_poll_and_detects_live_without_stream_o
     let next = w
         .next_check
         .expect("offline must schedule a periodic Helix poll");
-    assert!(next >= before + Duration::from_secs(30));
-    assert!(next <= before + Duration::from_secs(60));
+    assert!(next >= before + Duration::from_secs(10));
+    assert!(next <= before + Duration::from_secs(15));
 
     // Going live is detected on the next Helix poll even with no stream.online notice.
     streams(&api, live()).await;
@@ -940,7 +940,7 @@ async fn repeated_helix_live_confirmations_expire_stale_offline_veto_and_prune_p
     let (_dir, pool) = database(Production).await;
     let (_tx, stop) = watch::channel(false);
     let mut policy = Policy::default();
-    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop);
+    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop).without_offline_grace();
     let (mut end, _, b, ids) = quick_restart();
 
     // Seed an older stream + a real stop timestamped after B started, then remove
@@ -982,4 +982,156 @@ async fn repeated_helix_live_confirmations_expire_stale_offline_veto_and_prune_p
     let items = serde_json::from_str::<Value>(&pending).unwrap();
     assert_eq!(items.as_array().unwrap().len(), 1);
     assert_eq!(items[0]["id"], "790");
+}
+
+#[tokio::test]
+async fn transient_offline_during_grace_keeps_live_and_recovery_continues_same_observation() {
+    let (h, api) = helix_for(Production).await;
+    let (_dir, pool) = database(Production).await;
+    let (_tx, stop) = watch::channel(false);
+    let mut policy = Policy::default();
+    // Default Worker::new enforces OFFLINE_GRACE_CONFIRMATIONS = 3.
+    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop);
+    let ids = Registry::from([("sub-11".into(), "stream.offline")]);
+
+    streams(&api, live()).await;
+    w.refresh().await.unwrap();
+    let initial_live = w.stream.clone();
+    assert!(matches!(initial_live, StreamState::Live { .. }));
+
+    // 1st and 2nd transient offline Helix reads stay Live on the exact same observation.
+    for _ in 0..2 {
+        let before = Instant::now();
+        streams(&api, json!({"data":[]})).await;
+        w.check_helix_now().await.unwrap();
+        assert_eq!(
+            w.stream, initial_live,
+            "transient offline must not close live"
+        );
+        let next = w.next_check.expect("grace schedules fast re-check");
+        assert!(next >= before + Duration::from_secs(10));
+        assert!(next <= before + Duration::from_secs(15));
+    }
+
+    // Stream recovers within grace: stays Live with the same verified_at and resets grace strikes.
+    streams(&api, live()).await;
+    w.check_helix_now().await.unwrap();
+    assert_eq!(w.stream, initial_live);
+    assert_eq!(w.offline_strikes, 0);
+    assert_eq!(
+        w.effects.states.len(),
+        1,
+        "no Offline or new Live generation emitted during transient grace"
+    );
+
+    // A transient EventSub stream.offline notice followed by 1 offline check also stays Live
+    // if Helix confirms live again before grace expires.
+    let mut end = notice(11, "s");
+    end["metadata"]["message_id"] = json!("transient-end");
+    w.dispatch(end, "s", &ids).await.unwrap();
+    assert_eq!(w.stream, initial_live);
+    streams(&api, json!({"data":[]})).await;
+    w.check_helix_now().await.unwrap();
+    assert_eq!(w.stream, initial_live);
+    streams(&api, live()).await;
+    w.check_helix_now().await.unwrap();
+    assert_eq!(w.stream, initial_live);
+    assert_eq!(w.offline_strikes, 0);
+    assert_eq!(w.effects.states.len(), 1);
+}
+
+#[tokio::test]
+async fn sustained_offline_after_grace_closes_live_and_schedules_fast_poll() {
+    let (h, api) = helix_for(Production).await;
+    let (_dir, pool) = database(Production).await;
+    let (_tx, stop) = watch::channel(false);
+    let mut policy = Policy::default();
+    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop);
+
+    streams(&api, live()).await;
+    w.refresh().await.unwrap();
+    assert!(matches!(w.stream, StreamState::Live { .. }));
+
+    // First 2 offline checks remain in grace (still Live).
+    for _ in 0..2 {
+        streams(&api, json!({"data":[]})).await;
+        w.check_helix_now().await.unwrap();
+        assert!(matches!(w.stream, StreamState::Live { .. }));
+    }
+
+    // 3rd consecutive offline check confirms sustained offline and closes the gate.
+    let before = Instant::now();
+    streams(&api, json!({"data":[]})).await;
+    w.check_helix_now().await.unwrap();
+    assert_eq!(w.stream, StreamState::Offline);
+    let next = w.next_check.expect("offline schedules 15s Helix poll");
+    assert!(next >= before + Duration::from_secs(10));
+    assert!(next <= before + Duration::from_secs(15));
+
+    // Also verify transient 503 errors keep Live for 2 checks and clear on the 3rd.
+    let mut b = live();
+    b["data"][0]["id"] = json!("791");
+    b["data"][0]["started_at"] = json!("2025-01-01T12:00:00Z");
+    streams(&api, b).await;
+    w.check_helix_now().await.unwrap();
+    assert!(matches!(&w.stream, StreamState::Live { id, .. } if id == "791"));
+    for _ in 0..2 {
+        w.observe(Err(
+            Error::internal("helix 503").with_details(json!({"status": 503})),
+        ))
+        .await
+        .unwrap();
+        assert!(matches!(&w.stream, StreamState::Live { id, .. } if id == "791"));
+    }
+    w.observe(Err(
+        Error::internal("helix 503").with_details(json!({"status": 503})),
+    ))
+    .await
+    .unwrap();
+    assert_eq!(w.stream, StreamState::Unknown);
+}
+
+#[tokio::test]
+async fn ws_reconnect_while_live_preserves_observation_when_helix_confirms_live() {
+    let (h, api) = helix_for(Production).await;
+    let (_dir, pool) = database(Production).await;
+    let (tx, stop) = watch::channel(false);
+    let (changes, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let mut policy = Policy {
+        changes: Some(changes),
+        ..Policy::default()
+    };
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/ws", listener.local_addr().unwrap());
+    mock_subscriptions(&api, "s1").await;
+    mock_subscriptions(&api, "s2").await;
+    streams(&api, live()).await;
+    streams(&api, live()).await;
+
+    let server = async {
+        let mut ws1 = welcome(&listener, "s1").await;
+        assert_eq!(rx.recv().await, Some(StreamState::Unknown));
+        assert!(matches!(rx.recv().await, Some(StreamState::Live { id, .. }) if id == "789"));
+        // Drop the WebSocket while live: grace must NOT close the live interval before reconnect.
+        ws1.close(None).await.unwrap();
+        let _ws2 = welcome(&listener, "s2").await;
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        tx.send(true).unwrap();
+    };
+    let worker = supervise(&h, "456", &pool, &mut policy, stop, &url);
+    let ((), result) = timeout(Duration::from_secs(8), async {
+        tokio::join!(server, worker)
+    })
+    .await
+    .unwrap();
+    result.unwrap();
+    // Only Unknown (startup), Live (unchanged across WS reconnect), Unknown (shutdown).
+    assert!(matches!(
+        policy.states.as_slice(),
+        [
+            StreamState::Unknown,
+            StreamState::Live { id, .. },
+            StreamState::Unknown
+        ] if id == "789"
+    ));
 }

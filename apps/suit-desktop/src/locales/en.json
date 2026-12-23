@@ -643,7 +643,7 @@
     "liveEarningChecking": "Checking live stream status with Twitch Helix…",
     "liveEarningUnverified": "Could not verify live stream status with Twitch. Check the alert below.",
     "watcherErrorBanner": "Failed to verify stream status on Twitch: {{reason}} ({{code}}). SUIT will retry automatically.",
-    "eventsubUnavailableBanner": "EventSub WebSocket is temporarily unreachable: SUIT continues verifying live status via Helix every 45 s.",
+    "eventsubUnavailableBanner": "EventSub WebSocket is temporarily unreachable: SUIT continues verifying live status via Helix every 15 s.",
     "eventsubDegradedBanner": "Some EventSub topics failed to subscribe ({{topics}}). Helix live detection and healthy topics remain active.",
     "rosterErrorBanner": "Warning: failed to sync followers/subscribers with Twitch ({{code}}). Automatic retry scheduled.",
     "configTitle": "Twitch Application (Device Code Flow)",
