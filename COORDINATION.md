@@ -5,7 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-23 by gemini (SQP-058 merged in #153 af6e0fb; SQP-060 real Discord webhook backend & DISC-04 wiring ready for review)_
+_Last updated: 2026-12-23 by claude (SQP-061 earning switches in review)_
+
+## SQP-061 — Earning switches (QC and Tickets): setter, IPC, UI and audit
+
+Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-23 Europe/Madrid · [Muse audit P0 #1](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984918798) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7986855978) · [handoff](docs/handoff/2026-12-23-claude-SQP-061-earning-switch.md)
+
+Branch `feature/claude/SQP-061-earning-switch` off `develop` (`befa5a3`). `suit_economy::set_earning_control` (v1 `setEarningControl`, audited `earning.control_changed`, `afterDrawCommitment` flag, backdated changes refused), IPC `economy_get_earning_controls` / `economy_set_earning_control` (setter `main` window only) and the `EarningSwitchPanel` in Settings ECON-02 with confirmation. Reviewer: muse; economy merge needs Owner's explicit approval.
 
 ## SQP-060 — Real `suit-discord` webhook backend, typed IPC, event announcements & honest `DISC-04` UI
 
