@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated on 2026-12-23 by Claude (SQP-062 balance administration in review)_
+_Last updated on 2026-12-23 by Claude (SQP-064 viewer list and blacklist in review)_
 
 [QR-069 handoff and branch inventory](docs/handoff/2026-12-21-chatgpt-QR-069-repository-cleanup.md) records the v1 issue and branch cleanup. [ADR-0024](docs/adr/0024-quantum-race-protocol.md) documents the existing SUIT Race protocol in draft for review. The cleanup leaves both application versions unchanged.
 
@@ -36,7 +36,8 @@ _Last updated on 2026-12-23 by Claude (SQP-062 balance administration in review)
 
 **In review:**
 
-- [SQP-062](docs/handoff/2026-12-23-claude-SQP-062-balance-admin.md), balance administration: audited manual QC/Ticket adjustments and resets (Tickets reset demo-only) with IPC and UI in the viewer panel. In review.
+- [SQP-064](docs/handoff/2026-12-23-claude-SQP-064-viewers-blacklist.md), viewer list and editable blacklist (v1 parity, audited) with IPC and a Home panel. In review.
+- [SQP-062](docs/handoff/2026-12-23-claude-SQP-062-balance-admin.md), balance administration: audited manual QC/Ticket adjustments and resets (Tickets reset demo-only) with IPC and UI in the viewer panel. Merged in #159 (`d756ff9`).
 - [SQP-061](docs/handoff/2026-12-23-claude-SQP-061-earning-switch.md), the QC and Tickets earning switches: audited setter, IPC and Settings UI, so a production or imported profile is no longer paused with no way out. Merged in #158 (`fee2d1a`).
 - [SQP-057](docs/handoff/2026-12-23-claude-SQP-057-roulette-entrants.md), real chat names on the OBS giveaway roulette: the snapshot carries the drawn entrants (names and weights, no ids) once drawn. In review.
 

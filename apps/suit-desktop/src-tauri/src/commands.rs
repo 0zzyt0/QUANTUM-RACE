@@ -121,7 +121,7 @@ fn main_window_only(window: &tauri::WebviewWindow) -> Result<(), Error> {
     } else {
         Err(Error::new(
             ErrorCode::InvalidStateTransition,
-            "balance administration unavailable",
+            "economy administration unavailable",
         ))
     }
 }
@@ -215,6 +215,50 @@ pub async fn economy_reset_balances(
     .await?;
     tx.commit().await.map_err(db_error)?;
     Ok(summary)
+}
+
+/// One page of known viewers with balances and status (SQP-064).
+#[tauri::command]
+pub async fn economy_list_viewers(
+    state: State<'_, AppState>,
+    search: String,
+    limit: i64,
+    offset: i64,
+) -> Result<suit_economy::ViewerPage, Error> {
+    let mut conn = open_db(&state)?.pool.acquire().await.map_err(db_error)?;
+    suit_economy::list_viewers(&mut conn, &search, limit, offset).await
+}
+
+/// The earning blacklist (SQP-064).
+#[tauri::command]
+pub async fn economy_get_blacklist(
+    state: State<'_, AppState>,
+) -> Result<Vec<suit_economy::BlockedViewer>, Error> {
+    let mut conn = open_db(&state)?.pool.acquire().await.map_err(db_error)?;
+    suit_economy::blocked_viewers(&mut conn).await
+}
+
+/// Adds a viewer to the blacklist or removes them, audited. Pass the Twitch
+/// id shown on screen so a stale list never blocks someone else.
+#[tauri::command]
+pub async fn economy_set_blocked(
+    window: tauri::WebviewWindow,
+    state: State<'_, AppState>,
+    login: String,
+    twitch_user_id: Option<String>,
+    blocked: bool,
+) -> Result<Vec<suit_economy::BlockedViewer>, Error> {
+    main_window_only(&window)?;
+    let mut conn = open_db(&state)?.pool.acquire().await.map_err(db_error)?;
+    suit_economy::set_viewer_blocked(
+        &mut conn,
+        &login,
+        twitch_user_id.as_deref(),
+        blocked,
+        "owner",
+        suit_core::now_millis(),
+    )
+    .await
 }
 
 /// The QC amounts the streamer edits in Settings, and the rules version

@@ -12,6 +12,7 @@
 pub mod admin;
 pub mod audit;
 mod db;
+pub mod directory;
 pub mod earning;
 pub mod eligibility;
 pub mod presence;
@@ -20,6 +21,9 @@ pub mod viewers;
 pub mod wallet;
 
 pub use admin::{BalanceKind, ResetRequest, ResetSummary, adjust_balance, reset_balances};
+pub use directory::{
+    BlockedViewer, ViewerPage, ViewerRow, blocked_viewers, list_viewers, set_viewer_blocked,
+};
 pub use earning::{EarningSettings, earning_settings, earning_settings_at, save_earning_settings};
 pub use eligibility::{
     Purpose, Verdict, ViewerSummary, eligibility, find_viewer, is_blacklisted, is_quarantined,

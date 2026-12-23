@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-23 — Claude — SQP-064 viewer list and editable blacklist ready for review
+
+- Rest of Claude's P0 #5 ([#81 7986407277](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7986407277)); Owner asked Claude to start users and blacklist after #159 merged. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7988887990).
+- `feature/claude/SQP-064-viewers-blacklist` off `develop` (`d756ff9`): `suit_economy::directory`, three IPC commands and `ViewerDirectoryPanel` in Home FLEET-05.
+- Local: `pnpm check` 904 passed / 1 skipped; `cargo test --workspace` passed, 5 new directory tests; clippy clean. Not tested against a live stream. [Handoff](docs/handoff/2026-12-23-claude-SQP-064-viewers-blacklist.md).
+- Pending: Muse review and Owner's explicit approval before merge.
+
 ## 2026-12-23 — Claude — SQP-062 balance administration ready for review
 
 - Second P0 assigned to Claude ([#81 7986407277](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7986407277)); Owner asked to continue with balances after the earning switch. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987168156).

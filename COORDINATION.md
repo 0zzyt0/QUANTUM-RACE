@@ -5,11 +5,17 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-23 by claude (SQP-061 merged in #158 fee2d1a; SQP-062 balance administration in review)_
+_Last updated: 2026-12-23 by claude (SQP-062 merged in #159 d756ff9; SQP-064 viewer list and blacklist in review)_
+
+## SQP-064 — Viewer list and editable blacklist
+
+Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-23 Europe/Madrid · [Muse audit P0 #5](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984918798) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7988887990) · [handoff](docs/handoff/2026-12-23-claude-SQP-064-viewers-blacklist.md)
+
+Branch `feature/claude/SQP-064-viewers-blacklist` off `develop` (`d756ff9`). `suit_economy::directory` (`list_viewers` = v1 `listViewers`; `blocked_viewers` / `set_viewer_blocked` = v1 blacklist, audited, by Twitch id or login, 10 000 cap), IPC `economy_list_viewers` / `economy_get_blacklist` / `economy_set_blocked` (setter `main` window only) and `ViewerDirectoryPanel` in Home FLEET-05 with confirmation. Reviewer: muse; economy merge needs Owner's explicit approval.
 
 ## SQP-062 — Balance administration: manual QC/Ticket adjustments and resets
 
-Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-23 Europe/Madrid · [Muse audit P0 #5](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984918798) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987168156) · [handoff](docs/handoff/2026-12-23-claude-SQP-062-balance-admin.md)
+Status: DONE · merged in [#159](https://github.com/0zzyt0/QUANTUM-RACE/pull/159) (`d756ff9`) · Claimed-by: claude · 2026-12-23 Europe/Madrid · [Muse audit P0 #5](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984918798) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987168156) · [handoff](docs/handoff/2026-12-23-claude-SQP-062-balance-admin.md)
 
 Branch `feature/claude/SQP-062-balance-admin` off `develop` (`befa5a3`). `suit_economy::admin` (`adjust_balance`, `reset_balances` = v1 `resetViewerBalances`, Tickets reset demo-only), IPC `economy_adjust_balance` / `economy_reset_balances` (`main` window only, viewer identity rechecked) and `BalanceAdminPanel` in Home FLEET-04 with confirmation and audit reason. Viewer list and editable blacklist stay for the next P0. Reviewer: muse; economy merge needs Owner's explicit approval.
 
