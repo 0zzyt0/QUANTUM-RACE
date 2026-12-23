@@ -89,9 +89,9 @@ Status: DONE · merged in [#149](https://github.com/0zzyt0/QUANTUM-RACE/pull/149
 
 ## SQP-058 — SUIT v1 import, profile selection and recovery
 
-Status: IN_PROGRESS · Claimed-by: gemini (reassigned from chatgpt in [#7982732672](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7982732672); initial implementation by chatgpt) · 2026-12-23 Europe/Madrid · [Initial TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971526786) · [Reassignment TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7982776659)
+Status: REVIEW_REQUIRED · Claimed-by: gemini (reassigned from chatgpt in [#7982732672](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7982732672); initial implementation by chatgpt) · 2026-12-23 Europe/Madrid · [Initial TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971526786) · [Reassignment TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7982776659)
 
-`feature/chatgpt/SQP-058-v1-import` synced onto `develop` (`c41438c`, after `#149` merged). [Draft #153](https://github.com/0zzyt0/QUANTUM-RACE/pull/153) implements offline profile selection, migration, recovery and Windows startup controls. [Evidence and limitations](docs/handoff/2026-12-23-chatgpt-SQP-058-v1-import.md). End-to-end economic audit, Muse independent review and explicit owner approval required before merge.
+`feature/chatgpt/SQP-058-v1-import` synced onto `develop` (`c41438c`, after `#149` merged; diff narrowed strictly to the 35-file importer delta). [Draft #153](https://github.com/0zzyt0/QUANTUM-RACE/pull/153) implements offline profile selection, migration, recovery and Windows startup controls. [Evidence and limitations](docs/handoff/2026-12-23-chatgpt-SQP-058-v1-import.md). End-to-end economic audit completed by Gemini; Muse independent review and explicit owner approval required before merge (kept in draft).
 
 ## SQP-047 — Minería Loca engine in Rust
 
