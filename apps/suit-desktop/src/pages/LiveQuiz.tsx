@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Ban, MonitorPlay, Play, Timer } from 'lucide-react';
-import { SuitButton, SuitModal, SuitPanel, StatusBadge } from '@quantum-race/suit-ui';
+import { Ban, MonitorPlay, Play, Sparkles, Timer } from 'lucide-react';
+import {
+  SegmentedControl,
+  StatusBadge,
+  SuitButton,
+  SuitModal,
+  SuitPanel,
+  type SegmentedOption,
+} from '@quantum-race/suit-ui';
 import {
   sanitizeQuizPayload,
   formatRewardValue,
   formatTimerSeconds,
+  type QuizTvVisualConfig,
+  type QuizVisualEffect,
   type SanitizedQuizPayload,
 } from '@quantum-race/suit-renderers/minigame-models';
 import { isIpcError, quizIpc, type QuizOpenConfig, type QuizStatus } from '../ipc';
@@ -34,8 +43,40 @@ export function LiveQuiz({ onOpenObs, stage }: Props) {
   const [cancel, setCancel] = useState<string | null>(null);
   const [shields, setShields] = useState(false);
   const [prizeKind, setPrizeKind] = useState<QuizOpenConfig['prizeKind']>('tickets');
+  const [visualSettings, setVisualSettings] = useState<QuizTvVisualConfig>({
+    enabled: true,
+    effect: 'pixelated',
+    everyN: 5,
+  });
   const prizeInput = useRef<HTMLInputElement>(null);
   const request = useRef(0);
+
+  useEffect(() => {
+    let alive = true;
+    quizIpc
+      .getVisualSettings()
+      .then((cfg) => {
+        if (alive) setVisualSettings(cfg);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const updateVisualSettings = (patch: Partial<QuizTvVisualConfig>) => {
+    const next: QuizTvVisualConfig = { ...visualSettings, ...patch };
+    setVisualSettings(next);
+    void quizIpc
+      .setVisualSettings(next)
+      .then((persisted) => setVisualSettings(persisted))
+      .catch(() => {});
+  };
+
+  const visualEffectOptions: SegmentedOption<QuizVisualEffect>[] = [
+    { value: 'pixelated', label: t('quiz.tvVisual.pixelated') },
+    { value: 'distorted', label: t('quiz.tvVisual.distorted') },
+  ];
 
   useEffect(() => {
     let stopped = false;
@@ -280,6 +321,31 @@ export function LiveQuiz({ onOpenObs, stage }: Props) {
               </label>
             ))}
           </div>
+          <div className="suit-earning-banner">
+            <div className="suit-earning-banner-copy">
+              <Sparkles size={15} aria-hidden />
+              <span>{t('quiz.tvVisual.hint')}</span>
+            </div>
+            <div className="suit-comms-badges">
+              <label className="suit-obs-check">
+                <input
+                  type="checkbox"
+                  checked={visualSettings.enabled}
+                  onChange={(e) => updateVisualSettings({ enabled: e.target.checked })}
+                />
+                <span>{t('quiz.tvVisual.enableEvery5')}</span>
+              </label>
+              {visualSettings.enabled && (
+                <SegmentedControl
+                  value={visualSettings.effect}
+                  options={visualEffectOptions}
+                  onChange={(effect) => updateVisualSettings({ effect })}
+                  ariaLabel={t('quiz.tvVisual.effectLabel')}
+                />
+              )}
+            </div>
+          </div>
+
           <label>
             <input
               type="checkbox"

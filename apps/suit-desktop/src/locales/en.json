@@ -903,6 +903,13 @@
       "shields": "Active shields"
     },
     "votesCount": "{{count}} votes",
+    "tvVisual": {
+      "hint": "TV game-show mode: every 5th question displays a mystery Star Citizen visual (ship, weapon, armor, or gadget) that sharpens cleanly on reveal.",
+      "enableEvery5": "Visual round every 5 questions",
+      "effectLabel": "Pre-reveal visual effect",
+      "pixelated": "Pixelated",
+      "distorted": "Distorted"
+    },
     "hiddenAnswerNotice": "Correct answer and vote counts stay hidden until the reveal phase.",
     "leaderboardTitle": "Standings after round",
     "configTitle": "Parameters (preview)",

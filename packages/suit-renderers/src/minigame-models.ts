@@ -471,6 +471,21 @@ export interface QuizLeaderEntry {
   shieldTier?: 1 | 2 | 3 | null;
 }
 
+export type QuizVisualEffect = 'pixelated' | 'distorted';
+export type QuizVisualCategory = 'ship' | 'weapon' | 'armor' | 'gadget';
+
+export interface QuizTvVisualConfig {
+  enabled: boolean;
+  effect: QuizVisualEffect;
+  everyN: number;
+}
+
+export interface QuizVisualCue {
+  category: QuizVisualCategory;
+  preset: string;
+  effect?: QuizVisualEffect;
+}
+
 export interface QuizOverlayPayload {
   /** Authoritative paid survivor. May be outside the visible top five. */
   winner?: QuizLeaderEntry & { paid: number };
@@ -481,6 +496,10 @@ export interface QuizOverlayPayload {
     prizeKind: RewardKind;
     shields: boolean;
   };
+  /** Optional TV visual-round settings pushed live by the desktop host (`SQP-069`). */
+  tvVisual?: QuizTvVisualConfig;
+  /** Optional explicit visual cue attached to a question (never leaks the answer). */
+  visual?: QuizVisualCue | null;
   explanation?: string;
   end?: string | null;
   phase: MinigamePhase;

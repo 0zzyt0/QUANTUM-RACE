@@ -1,5 +1,9 @@
 /** SQP-034. Only the server computes answers, times, ranks and payouts. */
-import type { QuizOverlayPayload, RewardKind } from '@quantum-race/suit-renderers/minigame-models';
+import type {
+  QuizOverlayPayload,
+  QuizTvVisualConfig,
+  RewardKind,
+} from '@quantum-race/suit-renderers/minigame-models';
 import { invoke } from './core';
 
 export interface LiveQuizConfig {
@@ -35,4 +39,7 @@ export const quizIpc = {
   getState: () => invoke<QuizStatus>('quiz_get_state'),
   open: (config: QuizOpenConfig, bank: string) => invoke<QuizView>('quiz_open', { config, bank }),
   cancel: (id: string) => invoke<QuizView>('quiz_cancel', { id }),
+  getVisualSettings: () => invoke<QuizTvVisualConfig>('quiz_get_visual_settings'),
+  setVisualSettings: (settings: QuizTvVisualConfig) =>
+    invoke<QuizTvVisualConfig>('quiz_set_visual_settings', { settings }),
 };
