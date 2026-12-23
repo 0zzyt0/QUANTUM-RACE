@@ -34,11 +34,10 @@ function errorKey(err: unknown): ErrorKey {
 }
 
 interface Props {
-  onDemo: () => void;
   onOpenObs?: () => void;
 }
 
-export function LiveDataHack({ onDemo, onOpenObs }: Props) {
+export function LiveDataHack({ onOpenObs }: Props) {
   const { t } = useTranslation();
 
   const [status, setStatus] = useState<DataHackStatus | null>(null);
@@ -142,9 +141,6 @@ export function LiveDataHack({ onDemo, onOpenObs }: Props) {
             <StatusBadge status={arcadeBadgeKind(phase)} showLed>
               {t(`arcade.phase.${phase}`)}
             </StatusBadge>
-            <SuitButton disabled={busy || active} onClick={onDemo}>
-              {t('arcade.previewBadge')}
-            </SuitButton>
             {onOpenObs && (
               <SuitButton onClick={onOpenObs}>
                 <MonitorPlay size={14} />

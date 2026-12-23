@@ -20,12 +20,11 @@ const times = [
 ] as const;
 
 interface Props {
-  onDemo: () => void;
   onOpenObs?: () => void;
   stage: (overlay: SanitizedQuizPayload) => ReactNode;
 }
 
-export function LiveQuiz({ onDemo, onOpenObs, stage }: Props) {
+export function LiveQuiz({ onOpenObs, stage }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'es';
   const [status, setStatus] = useState<QuizStatus | null>(null);
@@ -137,9 +136,6 @@ export function LiveQuiz({ onDemo, onOpenObs, stage }: Props) {
             <StatusBadge status={arcadeBadgeKind(phase)} showLed>
               {t(`arcade.phase.${phase}`)}
             </StatusBadge>
-            <SuitButton disabled={busy || active} onClick={onDemo}>
-              {t('arcade.previewBadge')}
-            </SuitButton>
             {onOpenObs && (
               <SuitButton onClick={onOpenObs}>
                 <MonitorPlay size={14} />

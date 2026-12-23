@@ -97,6 +97,7 @@ export function GiveawayRouletteWheel({
   useEffect(() => {
     const engine = new GiveawayRouletteAudio();
     engine.setMuted(audioMuted);
+    if (!audioMuted) engine.unlock();
     audioRef.current = engine;
     return () => {
       engine.dispose();
