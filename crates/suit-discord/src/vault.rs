@@ -127,7 +127,9 @@ impl Vault {
                 tokio::task::spawn_blocking(move || {
                     let entry = keyring::Entry::new(&name, "discord")
                         .map_err(|_| DiscordError::VaultStorage)?;
-                    entry.set_secret(&data).map_err(|_| DiscordError::VaultStorage)
+                    entry
+                        .set_secret(&data)
+                        .map_err(|_| DiscordError::VaultStorage)
                 })
                 .await
                 .map_err(|_| DiscordError::VaultStorage)?

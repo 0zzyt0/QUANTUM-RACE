@@ -387,9 +387,7 @@ impl Effects for HostEffects {
         if let Event::StreamOnline { .. } = event.payload {
             let stale = suit_core::now_millis().saturating_sub(event.sent_at)
                 > crate::alerts::STALE_AFTER_MS;
-            if !stale
-                && let Some(discord) = &self.discord
-            {
+            if !stale && let Some(discord) = &self.discord {
                 discord.notify_stream_live(CHANNEL);
             }
         }

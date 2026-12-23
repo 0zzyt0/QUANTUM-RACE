@@ -42,7 +42,9 @@ impl ValidatedWebhook {
         {
             return Err(DiscordError::InvalidWebhook);
         }
-        let rest = trimmed.strip_prefix("https://").ok_or(DiscordError::InvalidWebhook)?;
+        let rest = trimmed
+            .strip_prefix("https://")
+            .ok_or(DiscordError::InvalidWebhook)?;
         if rest.contains(['?', '#', '@', '\\']) {
             return Err(DiscordError::InvalidWebhook);
         }
@@ -64,8 +66,7 @@ impl ValidatedWebhook {
             return Err(DiscordError::InvalidWebhook);
         }
 
-        if !(15..=22).contains(&webhook_id.len())
-            || !webhook_id.bytes().all(|b| b.is_ascii_digit())
+        if !(15..=22).contains(&webhook_id.len()) || !webhook_id.bytes().all(|b| b.is_ascii_digit())
         {
             return Err(DiscordError::InvalidWebhook);
         }
@@ -88,7 +89,10 @@ impl ValidatedWebhook {
 
     /// Masked representation safe for UI display and logs.
     pub fn masked(&self) -> String {
-        format!("https://{}/api/webhooks/{}/{MASK_SUFFIX}", self.host, self.webhook_id)
+        format!(
+            "https://{}/api/webhooks/{}/{MASK_SUFFIX}",
+            self.host, self.webhook_id
+        )
     }
 
     /// Raw URL for internal HTTPS delivery and OS vault storage only.

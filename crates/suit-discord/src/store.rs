@@ -73,7 +73,9 @@ pub fn save_flags(path: &Path, flags: DiscordFlags) -> Result<(), DiscordError> 
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
-    let mut handle = options.open(&tmp).map_err(|_| DiscordError::ConfigStorage)?;
+    let mut handle = options
+        .open(&tmp)
+        .map_err(|_| DiscordError::ConfigStorage)?;
     let written = handle.write_all(&bytes).and_then(|()| handle.sync_all());
     drop(handle);
     if written.is_err() {

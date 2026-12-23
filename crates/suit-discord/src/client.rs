@@ -94,11 +94,7 @@ impl DiscordService {
     }
 
     /// Creates a service backed by an explicit vault (used in tests).
-    pub fn with_vault(
-        connection_dir: PathBuf,
-        environment: DataEnvironment,
-        vault: Vault,
-    ) -> Self {
+    pub fn with_vault(connection_dir: PathBuf, environment: DataEnvironment, vault: Vault) -> Self {
         let flags_file = flags_path(&connection_dir, environment);
         let flags = load_flags(&flags_file).unwrap_or_default();
         let http = reqwest::Client::builder()

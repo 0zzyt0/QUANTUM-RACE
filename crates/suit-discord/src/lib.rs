@@ -279,7 +279,12 @@ mod tests {
 
         let st = svc.status().await.unwrap();
         assert!(st.last_error.as_deref().is_some_and(|e| e.contains("401")));
-        assert!(!st.last_error.as_deref().unwrap_or("").contains(SYNTHETIC_TOKEN));
+        assert!(
+            !st.last_error
+                .as_deref()
+                .unwrap_or("")
+                .contains(SYNTHETIC_TOKEN)
+        );
 
         // Network failure to unreachable local port with token embedded in URL
         let broken =
