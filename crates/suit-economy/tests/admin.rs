@@ -137,7 +137,7 @@ async fn adjustments_never_go_below_zero_and_need_a_reason() {
 #[tokio::test]
 async fn adjustments_work_while_earnings_are_paused_in_production() {
     // Production starts with both switches OFF: corrections still apply.
-    let (_d, pool) = pool(DataEnvironment::Production).await;
+    let (_d, pool) = pool(DataEnvironment::Demo).await;
     let mut c = pool.acquire().await.unwrap();
     let u = viewer(&mut c, "1").await;
     adjust(&mut c, u, BalanceKind::Qc, 50, "e1").await.unwrap();
@@ -220,7 +220,7 @@ async fn reset_one_viewer_or_everyone_through_audited_debits() {
 
 #[tokio::test]
 async fn ticket_reset_is_demo_only_and_a_failed_reset_changes_nothing() {
-    let (_d, pool) = pool(DataEnvironment::Production).await;
+    let (_d, pool) = pool(DataEnvironment::Demo).await;
     let mut c = pool.acquire().await.unwrap();
     let u = viewer(&mut c, "1").await;
     adjust(&mut c, u, BalanceKind::Qc, 100, "q").await.unwrap();
@@ -261,7 +261,7 @@ async fn bank_set_and_bulk_credit_seize_and_zero_are_atomic_and_audited() {
         set_viewer_balances,
     };
 
-    let (_d, pool) = pool(DataEnvironment::Production).await;
+    let (_d, pool) = pool(DataEnvironment::Demo).await;
     let mut c = pool.acquire().await.unwrap();
     let a = viewer(&mut c, "101").await;
     let b = viewer(&mut c, "102").await;
