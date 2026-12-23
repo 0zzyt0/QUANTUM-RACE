@@ -5,7 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-23 by gemini (SQP-058 merged in #153 af6e0fb; SQP-060 real Discord webhook backend & DISC-04 wiring ready for review)_
+_Last updated: 2026-12-23 by claude (SQP-062 balance administration in review)_
+
+## SQP-062 — Balance administration: manual QC/Ticket adjustments and resets
+
+Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-23 Europe/Madrid · [Muse audit P0 #5](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984918798) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987168156) · [handoff](docs/handoff/2026-12-23-claude-SQP-062-balance-admin.md)
+
+Branch `feature/claude/SQP-062-balance-admin` off `develop` (`befa5a3`). `suit_economy::admin` (`adjust_balance`, `reset_balances` = v1 `resetViewerBalances`, Tickets reset demo-only), IPC `economy_adjust_balance` / `economy_reset_balances` (`main` window only, viewer identity rechecked) and `BalanceAdminPanel` in Home FLEET-04 with confirmation and audit reason. Viewer list and editable blacklist stay for the next P0. Reviewer: muse; economy merge needs Owner's explicit approval.
 
 ## SQP-060 — Real `suit-discord` webhook backend, typed IPC, event announcements & honest `DISC-04` UI
 

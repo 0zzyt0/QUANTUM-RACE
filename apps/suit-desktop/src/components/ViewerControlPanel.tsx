@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
@@ -20,7 +20,8 @@ import {
   formatTelemetryNumber,
   type SuitLocale,
 } from '@quantum-race/suit-ui';
-import { economyIpc, type ViewerSummary } from '../ipc';
+import { appIpc, economyIpc, type ViewerSummary } from '../ipc';
+import { BalanceAdminPanel } from './BalanceAdminPanel';
 import {
   MAX_AUDIT_REASON_LEN,
   MIN_AUDIT_REASON_LEN,
@@ -33,13 +34,18 @@ import {
 export interface ViewerControlPanelProps {
   /** Optional initial viewer (used in SSR/tests; runtime fetches from Rust IPC). */
   initialViewer?: ViewerSummary | null;
+  /** Called after a balance adjustment or reset (SQP-062). */
+  onBalancesChanged?: () => void;
 }
 
 /**
  * Live viewer inspection and audited quarantine control panel.
  * Strictly reads/writes through Claude's `economyIpc` contract (`src/ipc/economy.ts`).
  */
-export function ViewerControlPanel({ initialViewer = null }: ViewerControlPanelProps) {
+export function ViewerControlPanel({
+  initialViewer = null,
+  onBalancesChanged,
+}: ViewerControlPanelProps) {
   const { t, i18n } = useTranslation();
   const locale: SuitLocale = i18n.language === 'en' ? 'en' : 'es';
 
@@ -55,6 +61,22 @@ export function ViewerControlPanel({ initialViewer = null }: ViewerControlPanelP
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [modalError, setModalError] = useState<MappedEconomyError | null>(null);
+  const [environment, setEnvironment] = useState<'demo' | 'production' | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    appIpc
+      .getStatus()
+      .then((s) => {
+        if (alive) setEnvironment(s.environment);
+      })
+      .catch(() => {
+        if (alive) setEnvironment(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const handleSearch = async (e: FormEvent) => {
     e.preventDefault();
@@ -239,6 +261,13 @@ export function ViewerControlPanel({ initialViewer = null }: ViewerControlPanelP
           </div>
         </div>
       )}
+
+      <BalanceAdminPanel
+        viewer={viewer}
+        environment={environment}
+        onViewerUpdated={setViewer}
+        onBalancesChanged={onBalancesChanged}
+      />
 
       <SuitModal
         open={modalOpen && viewer !== null}

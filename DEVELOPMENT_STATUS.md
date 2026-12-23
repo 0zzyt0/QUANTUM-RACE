@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated on 2026-12-23 by Claude (SQP-057 in review; SQP-052 live validation done)_
+_Last updated on 2026-12-23 by Claude (SQP-062 balance administration in review)_
 
 [QR-069 handoff and branch inventory](docs/handoff/2026-12-21-chatgpt-QR-069-repository-cleanup.md) records the v1 issue and branch cleanup. [ADR-0024](docs/adr/0024-quantum-race-protocol.md) documents the existing SUIT Race protocol in draft for review. The cleanup leaves both application versions unchanged.
 
@@ -36,6 +36,7 @@ _Last updated on 2026-12-23 by Claude (SQP-057 in review; SQP-052 live validatio
 
 **In review:**
 
+- [SQP-062](docs/handoff/2026-12-23-claude-SQP-062-balance-admin.md), balance administration: audited manual QC/Ticket adjustments and resets (Tickets reset demo-only) with IPC and UI in the viewer panel. In review.
 - [SQP-057](docs/handoff/2026-12-23-claude-SQP-057-roulette-entrants.md), real chat names on the OBS giveaway roulette: the snapshot carries the drawn entrants (names and weights, no ids) once drawn. In review.
 
 - [SQP-049](docs/handoff/2026-12-22-claude-SQP-049-giveaways.md), giveaways in Rust, **merged** in [#144](https://github.com/0zzyt0/QUANTUM-RACE/pull/144) (`1d09cea`): migration 0027, `!registrar`, the host, the console and the OBS view. The [live validation checklist](docs/testing/2026-12-22-live-validation-checklist.md) (SQP-052) covers it, with Mining and DataHack; Aaron validated it live on 2026-12-22 ("PRUEBA OK", [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966578922)).

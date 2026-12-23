@@ -154,6 +154,43 @@
       "generic": "No se ha podido completar la consulta en el backend Rust."
     }
   },
+  "balances": {
+    "adjustTitle": "Ajuste manual de saldo (auditado)",
+    "kindLabel": "Saldo a ajustar",
+    "directionLabel": "Sumar o restar",
+    "kinds": {
+      "qc": "QC",
+      "tickets": "Tickets"
+    },
+    "add": "Sumar",
+    "remove": "Restar",
+    "amountLabel": "Cantidad",
+    "amountPlaceholder": "Cantidad",
+    "adjustAction": "Ajustar…",
+    "adjustHint": "Correcciones del streamer: funcionan aunque las ganancias estén en pausa y nunca dejan un saldo en negativo. Cada ajuste queda en la auditoría con su motivo.",
+    "resetViewer": "Resetear saldos de @{{login}}…",
+    "resetAll": "Resetear saldos de todos…",
+    "resetTitle": "Resetear saldos (auditado)",
+    "confirmAdd": "Vas a sumar {{amount}} {{kind}} a @{{login}}.",
+    "confirmRemove": "Vas a restar {{amount}} {{kind}} a @{{login}}.",
+    "confirmResetViewer": "Vas a dejar a cero los saldos elegidos de @{{login}}. Se registran débitos auditados; el historial no se borra.",
+    "confirmResetAll": "Vas a dejar a cero los saldos elegidos de TODOS los espectadores. Se registran débitos auditados; el historial no se borra. Los Tickets ya inscritos en un sorteo no se tocan.",
+    "ticketsDemoOnly": "Los Tickets son la cartera permanente: solo se pueden resetear en un perfil Demo, como en v1.",
+    "phraseLabel": "Escribe {{phrase}} para confirmar",
+    "confirmAction": "Confirmar",
+    "adjusted": "Ajuste aplicado y auditado.",
+    "resetDone": "Reset completado: {{users}} espectadores revisados, {{changed}} saldos puestos a cero.",
+    "errors": {
+      "amount": "Introduce una cantidad entera mayor que cero.",
+      "insufficient": "El saldo no alcanza: un ajuste nunca puede dejarlo en negativo.",
+      "conflict": "Ese login ya corresponde a otro espectador. Vuelve a consultarlo.",
+      "notAllowed": "Operación no permitida en este perfil o estado.",
+      "invalid": "Datos no válidos para la operación.",
+      "selectOne": "Elige al menos un saldo.",
+      "phrase": "Escribe {{phrase}} para confirmar el reset de todos.",
+      "generic": "No se ha podido completar la operación en el backend Rust."
+    }
+  },
   "hangar": {
     "title": "Hangar de naves · Vista previa",
     "count": "{{count}} modelos",

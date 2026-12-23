@@ -2508,3 +2508,26 @@ body {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 10px;
 }
+
+/* ---- Balance administration (SQP-062) ----------------------------------- */
+.suit-balance-admin {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgb(0 224 255 / 0.1);
+}
+.suit-balance-adjust {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.suit-balance-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.suit-balance-row .suit-input {
+  width: 140px;
+}

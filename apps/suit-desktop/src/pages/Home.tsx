@@ -296,7 +296,7 @@ export function Home({ onOpenSettings, onOpenObs, onOpenArcade }: HomeProps) {
       </SuitPanel>
 
       <SuitPanel title={t('home.viewers')} code="FLEET-04" tone="violet" className="suit-span-2">
-        <ViewerControlPanel />
+        <ViewerControlPanel onBalancesChanged={() => void loadBalances()} />
       </SuitPanel>
     </div>
   );
