@@ -781,6 +781,9 @@ async fn supervise_with_grace(
                         return Err(e);
                     }
                     Err(Fault::Lost) => {
+                        if *worker.stop.borrow() || worker.stop.has_changed().is_err() {
+                            return Ok(());
+                        }
                         worker.probe = None;
                         worker.set_eventsub_health(EventSubLink::Connecting, Vec::new());
                         if started.elapsed() >= Duration::from_secs(60) {
