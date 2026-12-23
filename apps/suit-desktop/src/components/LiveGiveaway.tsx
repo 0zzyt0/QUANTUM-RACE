@@ -23,7 +23,6 @@ import {
   type SuitLocale,
 } from '@quantum-race/suit-ui';
 import { giveawayIpc, isIpcError, type GiveawayStatus, type GiveawayView } from '../ipc';
-import { GiveawayControlPanel } from './GiveawayControlPanel';
 import {
   classifyGiveawayUrgency,
   computeGiveawaySharePct,
@@ -69,28 +68,14 @@ function badge(state: GiveawayView['state']) {
 }
 
 /**
- * The real giveaway console (SQP-049): Rust takes `!registrar` entries,
- * refunds on cancel and draws with the OS CSPRNG. Gemini's SQP-021
- * rehearsal stays one click away.
+ * The real giveaway console (`SQP-049` / cleaned in `SQP-067`): Rust takes
+ * `!registrar` entries, refunds on cancel and draws with the OS CSPRNG.
  */
 export function GiveawayConsole() {
-  const [demo, setDemo] = useState(false);
-  const { t } = useTranslation();
-  if (demo) {
-    return (
-      <div className="suit-arcade-console">
-        <div className="suit-giveaway-head">
-          <span />
-          <SuitButton onClick={() => setDemo(false)}>{t('giveaway.live.backToLive')}</SuitButton>
-        </div>
-        <GiveawayControlPanel />
-      </div>
-    );
-  }
-  return <LiveGiveaway onDemo={() => setDemo(true)} />;
+  return <LiveGiveaway />;
 }
 
-export function LiveGiveaway({ onDemo }: { onDemo: () => void }) {
+export function LiveGiveaway() {
   const { t, i18n } = useTranslation();
   const suitLocale: SuitLocale = i18n.language === 'en' ? 'en' : 'es';
   const locale = suitLocale === 'en' ? 'en-US' : 'es-ES';
@@ -220,7 +205,6 @@ export function LiveGiveaway({ onDemo }: { onDemo: () => void }) {
               {t('giveaway.live.cancel')}
             </SuitButton>
           )}
-          <SuitButton onClick={onDemo}>{t('giveaway.live.demo')}</SuitButton>
         </div>
       </div>
 

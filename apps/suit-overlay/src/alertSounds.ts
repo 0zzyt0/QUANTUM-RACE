@@ -13,20 +13,41 @@ import {
   customAlertVolume,
 } from './alertSoundData';
 
+import {
+  attachAudioAutoUnlock,
+  createOverlayAudioContext,
+  scheduleWithAudioContext,
+} from './audio/audioUnlock';
+
 export { shouldPlayAlertSound } from './alertSoundData';
 
 let shared: AudioContext | null = null;
+let autoUnlockBound = false;
 
 function audioContext(): AudioContext | null {
-  if (shared) return shared;
-  const Ctor =
-    typeof window === 'undefined'
-      ? undefined
-      : (window.AudioContext ??
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext);
-  if (!Ctor) return null;
-  shared = new Ctor();
+  if (shared && shared.state !== 'closed') return shared;
+  shared = createOverlayAudioContext();
+  if (shared && !autoUnlockBound) {
+    autoUnlockBound = true;
+    attachAudioAutoUnlock(() => {
+      if (shared && shared.state === 'suspended') {
+        void shared.resume().catch(() => {
+          /* autoplay blocked until gesture */
+        });
+      }
+    });
+  }
   return shared;
+}
+
+/** Proactively wakes the shared alerts `AudioContext` (OBS / browser gesture). */
+export function unlockAlertAudio(): void {
+  const ctx = audioContext();
+  if (ctx && ctx.state === 'suspended') {
+    void ctx.resume().catch(() => {
+      /* autoplay blocked until gesture */
+    });
+  }
 }
 
 /** Shapes one part: a fast attack, then an exponential fade to silence. */
@@ -49,39 +70,40 @@ export function playAlertSound(kind: AlertKind, volume: number): void {
   try {
     const ctx = audioContext();
     if (!ctx) return;
-    if (ctx.state === 'suspended') void ctx.resume();
-    const out = ctx.createGain();
-    out.gain.value = master;
-    out.connect(ctx.destination);
-    const t0 = ctx.currentTime + 0.02;
-    const sound = ALERT_SOUNDS[kind];
+    scheduleWithAudioContext(ctx, (liveCtx) => {
+      const out = liveCtx.createGain();
+      out.gain.value = master;
+      out.connect(liveCtx.destination);
+      const t0 = liveCtx.currentTime + 0.02;
+      const sound = ALERT_SOUNDS[kind];
 
-    for (const p of sound.tones) {
-      const osc = ctx.createOscillator();
-      osc.type = p.wave;
-      osc.frequency.setValueAtTime(p.hz, t0 + p.at);
-      if (p.toHz) osc.frequency.exponentialRampToValueAtTime(p.toHz, t0 + p.at + p.dur);
-      osc.connect(envelope(ctx, out, t0 + p.at, p.dur, p.gain));
-      osc.start(t0 + p.at);
-      osc.stop(t0 + p.at + p.dur + 0.05);
-    }
+      for (const p of sound.tones) {
+        const osc = liveCtx.createOscillator();
+        osc.type = p.wave;
+        osc.frequency.setValueAtTime(p.hz, t0 + p.at);
+        if (p.toHz) osc.frequency.exponentialRampToValueAtTime(p.toHz, t0 + p.at + p.dur);
+        osc.connect(envelope(liveCtx, out, t0 + p.at, p.dur, p.gain));
+        osc.start(t0 + p.at);
+        osc.stop(t0 + p.at + p.dur + 0.05);
+      }
 
-    for (const n of sound.noise ?? []) {
-      const frames = Math.max(1, Math.ceil(ctx.sampleRate * n.dur));
-      const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      // Audio texture only, never game state: no CSPRNG needed here.
-      for (let i = 0; i < frames; i++) data[i] = (Math.sin(i * 12.9898) * 43758.5453) % 1;
-      const src = ctx.createBufferSource();
-      src.buffer = buffer;
-      const filter = ctx.createBiquadFilter();
-      filter.type = n.filter;
-      filter.frequency.value = n.filterHz;
-      src.connect(filter);
-      filter.connect(envelope(ctx, out, t0 + n.at, n.dur, n.gain));
-      src.start(t0 + n.at);
-      src.stop(t0 + n.at + n.dur + 0.05);
-    }
+      for (const n of sound.noise ?? []) {
+        const frames = Math.max(1, Math.ceil(liveCtx.sampleRate * n.dur));
+        const buffer = liveCtx.createBuffer(1, frames, liveCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        // Audio texture only, never game state: no CSPRNG needed here.
+        for (let i = 0; i < frames; i++) data[i] = (Math.sin(i * 12.9898) * 43758.5453) % 1;
+        const src = liveCtx.createBufferSource();
+        src.buffer = buffer;
+        const filter = liveCtx.createBiquadFilter();
+        filter.type = n.filter;
+        filter.frequency.value = n.filterHz;
+        src.connect(filter);
+        filter.connect(envelope(liveCtx, out, t0 + n.at, n.dur, n.gain));
+        src.start(t0 + n.at);
+        src.stop(t0 + n.at + n.dur + 0.05);
+      }
+    });
   } catch {
     // Audio is a nicety: never break the alert over it.
   }
