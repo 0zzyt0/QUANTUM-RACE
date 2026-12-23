@@ -4,6 +4,7 @@
 //! here, never SQL, the file system or the shell.
 
 mod alerts;
+mod backup;
 mod coin;
 mod commands;
 mod datahack;
@@ -47,6 +48,17 @@ pub fn run() {
             } else {
                 environment
             };
+            let gen_str = generation.map(|id| id.to_string());
+            if let Err(err) = tauri::async_runtime::block_on(
+                suit_import::backup::apply_pending_restore(
+                    &data_dir,
+                    environment,
+                    gen_str.as_deref(),
+                    suit_core::now_millis(),
+                ),
+            ) {
+                tracing::error!(error = %err, "pending backup restore failed; active DB kept");
+            }
             let existing = maintenance.exists(environment).map_err(profiles::failure)?;
             app.manage(maintenance);
             let overlay_dir = overlay::static_dir(app.path().resource_dir().ok());
@@ -141,6 +153,13 @@ pub fn run() {
             commands::discord_delete_webhook,
             commands::discord_set_flags,
             commands::discord_send_test,
+            backup::backup_list,
+            backup::backup_create,
+            backup::backup_schedule_restore,
+            backup::backup_cancel_restore,
+            backup::backup_export_sqlite,
+            backup::backup_export_json,
+            backup::backup_restart_app,
         ])
         .build(tauri::generate_context!())
         .expect("error while building SUIT - QUANTUM PLAY!")

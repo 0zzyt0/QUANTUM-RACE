@@ -5,11 +5,22 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-23 by gemini (SQP-063 merged in #160 efc6ed5; SQP-065 DataHack QUANTUM-OS disk-decryption overlay upgrade ready for review)_
+_Last updated: 2026-12-23 by gemini (SQP-065 merged in #162 c67d7d4; SQP-066 P0 real backup/restore/export ready for review)_
+
+## SQP-066 — P0 real fail-closed Backup, Restore & Export (`BKP-05`)
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7990467129); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7990721588)) · 2026-12-23 Europe/Madrid · [handoff](docs/handoff/2026-12-23-gemini-SQP-066-real-backup-restore-export.md)
+
+Branch `feature/gemini/SQP-066-real-backup-restore-export` off `develop` (`c67d7d4`). Zero `Cargo.toml`/`Cargo.lock` edits; zero edits to `crates/suit-economy/*`, `commands.rs`, `ipc/economy.ts`, or `Home.tsx`:
+
+- **`crates/suit-import/src/backup.rs` + `lib.rs`:** real profile-isolated (`backups/<demo|production>`) online `VACUUM INTO` snapshots verified via private staged copies (`verify::schema`, `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, `environment`, `assert_stored_values`, `verify_audit_chain`, `check_binding`), live SHA-256 verification on every list, fail-closed restore (Rust confirmation phrase check, automatic `pre-restore-*` safety backup, **source backup file never opened or modified**, atomic offline swap on startup before `AppState::open()`), and verified `.sqlite` + secret-free `.json` exports refusing symlinks and active SUIT databases.
+- **`apps/suit-desktop/src-tauri/src/{backup,state,lib}.rs`:** 7 typed IPC commands (`main` window guard on all mutations, native Windows `rfd` save dialog for exports) + startup `apply_pending_restore` hook.
+- **`apps/suit-desktop/src/{ipc/backup.ts,components/BackupRestorePanel.tsx,locales/*.json}`:** removes all invented rehearsal snapshots/scenarios from `BKP-05` and connects real create, list/verify, export, restore modal, pending-restore restart/cancel, and receipt banners.
+- **Tests:** `crates/suit-import/tests/backup_restore.rs` + `tests/unit/suit-desktop-settings-modules.test.ts`. Reviewer requested: muse (merge requires explicit owner approval).
 
 ## SQP-065 — DataHack OBS overlay: fictitious `QUANTUM-OS v4.9` desktop, live code stream & encrypted prize disk vault
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini (Owner direct request; [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7989473214)) · 2026-12-23 Europe/Madrid · [handoff](docs/handoff/2026-12-23-gemini-SQP-065-datahack-os-decrypt-fx.md)
+Status: DONE · merged in [#162](https://github.com/0zzyt0/QUANTUM-RACE/pull/162) (`c67d7d4`) · Claimed-by: gemini (Owner direct request; [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7989473214)) · 2026-12-23 Europe/Madrid · [handoff](docs/handoff/2026-12-23-gemini-SQP-065-datahack-os-decrypt-fx.md)
 
 Branch `feature/gemini/SQP-065-datahack-os-decrypt-fx` off `develop` (`efc6ed5`). Pure OBS overlay presentation upgrade requested directly by Owner (zero edits to `crates/*`, `apps/suit-desktop/*`, `packages/*`, `tests/fixtures/*`, or `.github/workflows/*`; zero overlap with Claude's `#161` `SQP-064`):
 

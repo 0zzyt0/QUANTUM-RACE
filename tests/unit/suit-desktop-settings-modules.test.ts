@@ -217,5 +217,23 @@ describe('SQP-022 Audio Mixer, Discord & Backup/Restore settings models', () => 
       expect(backupBadgeKind(err.status)).toBe('error');
       expect(err.errorKey).toBe('settingsModules.backup.errors.engineNotConnected');
     });
+
+    it('SQP-066: wires BackupRestorePanel to real backupIpc without invented preview snapshots', () => {
+      const root = resolve(import.meta.dirname, '..', '..');
+      const panelSrc = readFileSync(
+        resolve(root, 'apps/suit-desktop/src/components/BackupRestorePanel.tsx'),
+        'utf8',
+      );
+
+      expect(panelSrc).toContain('backupIpc.list()');
+      expect(panelSrc).toContain('backupIpc.create()');
+      expect(panelSrc).toContain('backupIpc.scheduleRestore(');
+      expect(panelSrc).toContain('backupIpc.cancelRestore()');
+      expect(panelSrc).toContain('backupIpc.exportSqlite(');
+      expect(panelSrc).toContain('backupIpc.exportJson()');
+      expect(panelSrc).toContain('backupIpc.restartApp()');
+      expect(panelSrc).not.toContain('createBackupPreviewState');
+      expect(panelSrc).not.toContain('previewBadge');
+    });
   });
 });
