@@ -90,9 +90,10 @@ describe('SQP-064 viewer list and blacklist', () => {
     const panel = read('apps/suit-desktop/src/components/ViewerDirectoryPanel.tsx');
     expect(panel).toContain('<SuitModal');
     expect(panel.match(/setBlocked\(/g)).toHaveLength(1);
-    expect(panel.indexOf('const confirm')).toBeLessThan(
-      panel.indexOf('economyIpc\n      .setBlocked('),
-    );
+    // \s so a CRLF checkout (Windows CI) matches too.
+    const write = panel.search(/economyIpc\s*\.setBlocked\(/);
+    expect(write).toBeGreaterThan(0);
+    expect(panel.indexOf('const confirm')).toBeLessThan(write);
     expect(read('apps/suit-desktop/src/pages/Home.tsx')).toContain('<ViewerDirectoryPanel />');
   });
 });
