@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
@@ -10,32 +10,45 @@ import {
   Save,
   Send,
   ShieldCheck,
+  Trash2,
 } from 'lucide-react';
 import { StatusBadge, SuitButton } from '@quantum-race/suit-ui';
 import {
-  applyDiscordWebhookPreviewSave,
-  createDiscordPreviewState,
-  discordBadgeKind,
-  type DiscordScenarioId,
-  type DiscordState,
-} from './settingsModulesModels';
+  discordIpc,
+  type AppStatus,
+  type DiscordDeliveryOutcome,
+  type DiscordFlags,
+  type DiscordStatus,
+} from '../ipc';
+import { isValidDiscordWebhookUrl } from './settingsModulesModels';
 
-const SCENARIOS: readonly DiscordScenarioId[] = ['empty', 'configured', 'sending', 'sent', 'error'];
+interface Props {
+  appStatus: AppStatus | null;
+}
 
 /**
- * Discord announcements & masked webhook console (`DISC-04`, SQP-022 / SQP-023).
+ * Real Discord webhook & announcement console (`DISC-04`, SQP-060).
  *
- * Security invariant (ADR-0023 & PR #108 review): the stored webhook lives in
- * the OS credential store and reaches the renderer strictly masked (`••••••••`)
- * with no plaintext reveal. Temporary Reveal (10 s auto-re-mask + stream warning)
- * applies ONLY to the operator's unsaved replacement input before saving.
+ * Security invariants (ADR-0023, PR #108 & SQP-060):
+ * - Stored webhooks live strictly in the OS credential vault per profile
+ *   generation and reach the UI masked only (`••••••••`), never revealed.
+ * - Temporary Reveal (10 s auto-re-mask + stream warning) applies ONLY to
+ *   the operator's unsaved replacement input before saving.
+ * - DEMO profile blocks real HTTP delivery with an explicit notice;
+ *   PRODUCTION sends real webhook announcements only when configured and
+ *   enabled by the corresponding persistent flag.
  */
-export function DiscordControlPanel() {
+export function DiscordControlPanel({ appStatus }: Props) {
   const { t } = useTranslation();
-  const [state, setState] = useState<DiscordState>(() => createDiscordPreviewState('configured'));
+  const [status, setStatus] = useState<DiscordStatus | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
   const [webhookInput, setWebhookInput] = useState('');
-  const [inputErrorKey, setInputErrorKey] = useState<string | null>(null);
-  const [savedNotice, setSavedNotice] = useState(false);
+  const [inputError, setInputError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [lastOutcome, setLastOutcome] = useState<DiscordDeliveryOutcome | null>(null);
   const [revealInput, setRevealInput] = useState(false);
 
   const revealTimerRef = useRef<number | null>(null);
@@ -49,6 +62,26 @@ export function DiscordControlPanel() {
 
   useEffect(() => () => clearRevealTimer(), []);
 
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    try {
+      const next = await discordIpc.getStatus();
+      setStatus(next);
+      setLastOutcome(next.lastDelivery);
+      setActionError(next.lastError);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : t('settingsModules.discord.errors.loadFailed');
+      setActionError(message);
+    } finally {
+      setLoading(false);
+    }
+  }, [t]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh, appStatus?.environment]);
+
   const handleToggleRevealInput = () => {
     clearRevealTimer();
     if (revealInput) {
@@ -61,31 +94,115 @@ export function DiscordControlPanel() {
     }, 10_000);
   };
 
-  const handleSelectScenario = (id: DiscordScenarioId) => {
-    clearRevealTimer();
-    setRevealInput(false);
-    setInputErrorKey(null);
-    setSavedNotice(false);
-    setState(createDiscordPreviewState(id));
-  };
-
-  const handleSaveWebhook = (e: FormEvent) => {
+  const handleSaveWebhook = async (e: FormEvent) => {
     e.preventDefault();
-    setSavedNotice(false);
-    const result = applyDiscordWebhookPreviewSave(state, webhookInput);
-    if (!result.ok) {
-      setInputErrorKey(result.errorKey);
+    setNotice(null);
+    setActionError(null);
+    const trimmed = webhookInput.trim();
+    if (!isValidDiscordWebhookUrl(trimmed)) {
+      setInputError(t('settingsModules.discord.errors.invalidWebhook'));
       return;
     }
-    clearRevealTimer();
-    setRevealInput(false);
-    setInputErrorKey(null);
-    setWebhookInput('');
-    setState(result.nextState);
-    setSavedNotice(true);
+    setBusy(true);
+    try {
+      const next = await discordIpc.saveWebhook(trimmed);
+      clearRevealTimer();
+      setRevealInput(false);
+      setInputError(null);
+      setWebhookInput('');
+      setStatus(next);
+      setLastOutcome(next.lastDelivery);
+      setActionError(next.lastError);
+      setNotice(t('settingsModules.discord.savedNotice'));
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : t('settingsModules.discord.errors.saveFailed');
+      setActionError(message);
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const maskedSavedWebhook = state.maskedWebhook ?? '—';
+  const handleDeleteWebhook = async () => {
+    setNotice(null);
+    setActionError(null);
+    setBusy(true);
+    try {
+      const next = await discordIpc.deleteWebhook();
+      setStatus(next);
+      setLastOutcome(null);
+      setNotice(t('settingsModules.discord.deletedNotice'));
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : t('settingsModules.discord.errors.deleteFailed');
+      setActionError(message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleFlag = async (key: keyof DiscordFlags, checked: boolean) => {
+    if (!status) return;
+    setNotice(null);
+    setActionError(null);
+    setBusy(true);
+    try {
+      const next = await discordIpc.setFlags({ ...status.flags, [key]: checked });
+      setStatus(next);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : t('settingsModules.discord.errors.flagsFailed');
+      setActionError(message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSendTest = async () => {
+    setNotice(null);
+    setActionError(null);
+    setSending(true);
+    try {
+      const outcome = await discordIpc.sendTest();
+      setLastOutcome(outcome);
+      const next = await discordIpc.getStatus();
+      setStatus(next);
+      setActionError(next.lastError);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : t('settingsModules.discord.errors.sendFailed');
+      setActionError(message);
+      try {
+        const next = await discordIpc.getStatus();
+        setStatus(next);
+      } catch {
+        /* keep primary redacted error */
+      }
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const env = status?.environment ?? appStatus?.environment ?? 'demo';
+  const isDemo = env === 'demo';
+  const configured = status?.configured ?? false;
+  const vaultSupported = status?.vaultSupported ?? true;
+  const maskedSavedWebhook = status?.maskedWebhook ?? '—';
+
+  const statusBadgeKind = sending
+    ? 'standby'
+    : actionError
+      ? 'error'
+      : configured
+        ? 'online'
+        : 'offline';
+  const statusBadgeLabel = sending
+    ? t('settingsModules.discord.scenarios.sending')
+    : actionError
+      ? t('settingsModules.discord.scenarios.error')
+      : configured
+        ? t('settingsModules.discord.scenarios.configured')
+        : t('settingsModules.discord.scenarios.empty');
 
   return (
     <div className="suit-settings-mod">
@@ -95,61 +212,93 @@ export function DiscordControlPanel() {
           <span>{t('settingsModules.discord.securityHint')}</span>
         </div>
         <div className="suit-comms-badges">
-          <StatusBadge status="info">{t('settingsModules.previewBadge')}</StatusBadge>
-          <StatusBadge
-            status={discordBadgeKind(state.status)}
-            showLed
-            pulse={state.status === 'sending'}
-          >
-            {t(`settingsModules.discord.scenarios.${state.status}`)}
+          <StatusBadge status={env} showLed>
+            {t(`app.${env}`)}
+          </StatusBadge>
+          <StatusBadge status={statusBadgeKind} showLed pulse={sending}>
+            {statusBadgeLabel}
           </StatusBadge>
         </div>
       </div>
 
       <div
-        className="suit-settings-mod-scenarios"
-        role="group"
-        aria-label={t('settingsModules.scenarios')}
+        className={`suit-inline-alert ${isDemo ? 'is-warn' : 'is-ok'}`}
+        role="status"
+        data-discord-env={env}
       >
-        {SCENARIOS.map((id) => (
-          <SuitButton
-            key={id}
-            active={state.status === id}
-            onClick={() => handleSelectScenario(id)}
-          >
-            {t(`settingsModules.discord.scenarios.${id}`)}
-          </SuitButton>
-        ))}
+        <Info size={15} aria-hidden />
+        <span>
+          {isDemo
+            ? t('settingsModules.discord.demoBlockedBanner')
+            : t('settingsModules.discord.productionReadyBanner')}
+        </span>
       </div>
 
-      {state.errorKey && (
+      {!loading && !vaultSupported && (
         <div className="suit-inline-alert is-error" role="alert">
           <AlertTriangle size={15} aria-hidden />
-          <span>{t(state.errorKey)}</span>
+          <span>{t('settingsModules.discord.errors.vaultUnsupported')}</span>
         </div>
       )}
 
-      {state.status === 'sent' && state.lastReceiptId && (
+      {actionError && (
+        <div className="suit-inline-alert is-error" role="alert">
+          <AlertTriangle size={15} aria-hidden />
+          <span>{actionError}</span>
+        </div>
+      )}
+
+      {notice && (
         <div className="suit-inline-alert is-ok" role="status">
           <Check size={15} aria-hidden />
-          <span>{t('settingsModules.discord.sentNotice', { receipt: state.lastReceiptId })}</span>
+          <span>{notice}</span>
+        </div>
+      )}
+
+      {lastOutcome && (
+        <div
+          className={`suit-inline-alert ${lastOutcome.delivered ? 'is-ok' : 'is-warn'}`}
+          role="status"
+        >
+          {lastOutcome.delivered ? <Check size={15} aria-hidden /> : <Info size={15} aria-hidden />}
+          <span>
+            {lastOutcome.simulated
+              ? t('settingsModules.discord.demoSimulatedOutcome')
+              : lastOutcome.delivered
+                ? t('settingsModules.discord.liveDeliveredOutcome', {
+                    code: lastOutcome.statusCode ?? 204,
+                  })
+                : lastOutcome.message}
+          </span>
         </div>
       )}
 
       <div className="suit-discord-masked-box">
         <div className="suit-obs-row-head">
           <span className="suit-field-label">{t('settingsModules.discord.savedWebhookLabel')}</span>
-          <span className="suit-hint suit-earning-audit-note">
-            <Lock size={13} aria-hidden />
-            {t('settingsModules.discord.vaultMaskedOnly')}
-          </span>
+          <div className="suit-obs-row-actions">
+            <span className="suit-hint suit-earning-audit-note">
+              <Lock size={13} aria-hidden />
+              {t('settingsModules.discord.vaultMaskedOnly')}
+            </span>
+            {configured && (
+              <SuitButton
+                type="button"
+                disabled={busy || sending || !vaultSupported}
+                onClick={() => void handleDeleteWebhook()}
+              >
+                <Trash2 size={14} aria-hidden />
+                {t('settingsModules.discord.deleteWebhook')}
+              </SuitButton>
+            )}
+          </div>
         </div>
         <p className="suit-obs-url suit-num" data-masked="true">
-          {maskedSavedWebhook}
+          {loading ? '…' : maskedSavedWebhook}
         </p>
       </div>
 
-      <form className="suit-earning-form" onSubmit={handleSaveWebhook} noValidate>
+      <form className="suit-earning-form" onSubmit={(e) => void handleSaveWebhook(e)} noValidate>
         <div className="suit-field">
           <div className="suit-obs-row-head">
             <label htmlFor="suit-discord-webhook-input" className="suit-field-label">
@@ -168,6 +317,7 @@ export function DiscordControlPanel() {
             type={revealInput ? 'text' : 'password'}
             className="suit-input suit-num suit-input-plain"
             value={webhookInput}
+            disabled={busy || !vaultSupported}
             onChange={(e) => {
               const next = e.target.value;
               setWebhookInput(next);
@@ -175,8 +325,8 @@ export function DiscordControlPanel() {
                 clearRevealTimer();
                 setRevealInput(false);
               }
-              setInputErrorKey(null);
-              setSavedNotice(false);
+              setInputError(null);
+              setNotice(null);
             }}
             placeholder={t('settingsModules.discord.webhookPlaceholder')}
             autoComplete="off"
@@ -184,17 +334,10 @@ export function DiscordControlPanel() {
           />
         </div>
 
-        {inputErrorKey && (
+        {inputError && (
           <div className="suit-inline-alert is-error" role="alert">
             <AlertTriangle size={14} aria-hidden />
-            <span>{t(inputErrorKey)}</span>
-          </div>
-        )}
-
-        {savedNotice && (
-          <div className="suit-inline-alert is-ok" role="status">
-            <Check size={14} aria-hidden />
-            <span>{t('settingsModules.discord.savedPreviewNotice')}</span>
+            <span>{inputError}</span>
           </div>
         )}
 
@@ -202,39 +345,27 @@ export function DiscordControlPanel() {
           <label className="suit-obs-check">
             <input
               type="checkbox"
-              checked={state.flags.announceGiveaways}
-              onChange={(e) =>
-                setState((p) => ({
-                  ...p,
-                  flags: { ...p.flags, announceGiveaways: e.target.checked },
-                }))
-              }
+              disabled={busy || !status}
+              checked={status?.flags.giveawayCreated ?? false}
+              onChange={(e) => void handleToggleFlag('giveawayCreated', e.target.checked)}
             />
             <span>{t('settingsModules.discord.flags.giveaways')}</span>
           </label>
           <label className="suit-obs-check">
             <input
               type="checkbox"
-              checked={state.flags.announceWinners}
-              onChange={(e) =>
-                setState((p) => ({
-                  ...p,
-                  flags: { ...p.flags, announceWinners: e.target.checked },
-                }))
-              }
+              disabled={busy || !status}
+              checked={status?.flags.giveawayWinner ?? false}
+              onChange={(e) => void handleToggleFlag('giveawayWinner', e.target.checked)}
             />
             <span>{t('settingsModules.discord.flags.winners')}</span>
           </label>
           <label className="suit-obs-check">
             <input
               type="checkbox"
-              checked={state.flags.announceLiveStart}
-              onChange={(e) =>
-                setState((p) => ({
-                  ...p,
-                  flags: { ...p.flags, announceLiveStart: e.target.checked },
-                }))
-              }
+              disabled={busy || !status}
+              checked={status?.flags.streamLive ?? false}
+              onChange={(e) => void handleToggleFlag('streamLive', e.target.checked)}
             />
             <span>{t('settingsModules.discord.flags.liveStart')}</span>
           </label>
@@ -243,18 +374,26 @@ export function DiscordControlPanel() {
         <div className="suit-earning-foot">
           <span className="suit-hint suit-earning-audit-note">
             <Info size={14} aria-hidden />
-            {t('settingsModules.discord.noRealPostHint')}
+            {isDemo
+              ? t('settingsModules.discord.demoFootHint')
+              : t('settingsModules.discord.productionFootHint')}
           </span>
           <div className="suit-earning-actions">
             <SuitButton
               type="button"
-              disabled={!state.configured || state.status === 'sending'}
-              onClick={() => handleSelectScenario('sent')}
+              disabled={!configured || busy || sending}
+              onClick={() => void handleSendTest()}
             >
               <Send size={14} aria-hidden />
-              {t('settingsModules.discord.previewTestPost')}
+              {isDemo
+                ? t('settingsModules.discord.testPostDemo')
+                : t('settingsModules.discord.testPostLive')}
             </SuitButton>
-            <SuitButton type="submit" variant="primary" disabled={!webhookInput.trim()}>
+            <SuitButton
+              type="submit"
+              variant="primary"
+              disabled={busy || !vaultSupported || !webhookInput.trim()}
+            >
               <Save size={14} aria-hidden />
               {t('settingsModules.discord.saveWebhook')}
             </SuitButton>

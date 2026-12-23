@@ -1094,8 +1094,15 @@
         "error": "Error de envío"
       },
       "sentNotice": "Envío de ensayo simulado correctamente (recibo {{receipt}}). No se ha publicado ningún mensaje real en Discord.",
+      "demoBlockedBanner": "Perfil DEMO activo: los envíos reales a Discord están bloqueados por seguridad. Puedes guardar tu webhook y probar las casillas sin publicar en el servidor real.",
+      "productionReadyBanner": "Perfil PRODUCCIÓN activo: los anuncios se enviarán a Discord cuando haya un webhook guardado y la casilla correspondiente esté activada.",
+      "demoSimulatedOutcome": "Prueba simulada correctamente en DEMO: el webhook guardado es válido, pero no se realizó ninguna petición HTTP real a Discord.",
+      "liveDeliveredOutcome": "Prueba enviada correctamente a Discord (HTTP {{code}}).",
+      "savedNotice": "Webhook guardado de forma segura en la bóveda del SO (solo visible enmascarado).",
+      "deletedNotice": "Webhook eliminado de la bóveda del SO para este perfil.",
+      "deleteWebhook": "Borrar webhook",
       "savedWebhookLabel": "Webhook configurado (enmascarado)",
-      "replaceWebhookLabel": "Reemplazar URL del webhook (HTTPS de Discord)",
+      "replaceWebhookLabel": "Guardar o reemplazar URL del webhook (HTTPS de Discord)",
       "webhookPlaceholder": "https://discord.com/api/webhooks/…",
       "savedPreviewNotice": "Webhook guardado solo en el estado de ensayo local (token oculto).",
       "flags": {
@@ -1104,11 +1111,21 @@
         "liveStart": "Avisar inicio de directo"
       },
       "noRealPostHint": "Modo ensayo seguro: no envía peticiones HTTP reales ni registra el token en consola.",
+      "demoFootHint": "En DEMO nunca se envían peticiones HTTP reales a Discord.",
+      "productionFootHint": "En PRODUCCIÓN solo se publica en Discord para los avisos marcados arriba.",
       "previewTestPost": "Probar envío (ensayo)",
+      "testPostDemo": "Probar envío (simulado DEMO)",
+      "testPostLive": "Enviar prueba real",
       "saveWebhook": "Guardar webhook",
       "errors": {
         "invalidWebhook": "Introduce una URL HTTPS válida de webhook de Discord (discord.com o discordapp.com).",
-        "engineNotConnected": "El servicio Rust suit-discord aún no está conectado. Ningún mensaje real fue enviado."
+        "engineNotConnected": "El servicio Rust suit-discord aún no está conectado. Ningún mensaje real fue enviado.",
+        "vaultUnsupported": "La bóveda segura del sistema operativo solo está disponible en Windows.",
+        "loadFailed": "No se pudo consultar el estado de Discord.",
+        "saveFailed": "No se pudo guardar el webhook en la bóveda del SO.",
+        "deleteFailed": "No se pudo eliminar el webhook de la bóveda del SO.",
+        "flagsFailed": "No se pudieron guardar las preferencias de anuncios.",
+        "sendFailed": "No se pudo completar el envío de prueba a Discord."
       }
     },
     "backup": {

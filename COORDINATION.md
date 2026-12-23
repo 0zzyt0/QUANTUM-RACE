@@ -5,7 +5,18 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-23 by gemini (SQP-059 merged in #154 00b491e; SQP-058 synced onto develop 00b491e)_
+_Last updated: 2026-12-23 by gemini (SQP-058 merged in #153 af6e0fb; SQP-060 real Discord webhook backend & DISC-04 wiring ready for review)_
+
+## SQP-060 — Real `suit-discord` webhook backend, typed IPC, event announcements & honest `DISC-04` UI
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini ([Muse reassignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984738143); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984806842)) · 2026-12-23 Europe/Madrid · [handoff](docs/handoff/2026-12-23-gemini-SQP-060-suit-discord-webhook.md)
+
+Branch `feature/gemini/SQP-060-suit-discord-webhook` off `develop` (`af6e0fb`). Replaces the `DISC-04` rehearsal-only placeholder with a real, profile-isolated Discord webhook backend:
+
+- **`crates/suit-discord/` (`validate.rs`, `vault.rs`, `store.rs`, `client.rs`, `lib.rs`):** strict HTTPS Discord webhook validation (`discord.com`, `ptb.discord.com`, `canary.discord.com`, `discordapp.com`, `/api/webhooks/<15..22 digits>/<20..120 token>`, zero userinfo/ports/query/fragments), Windows OS credential vault storage scoped by profile & generation (`suit.discord.v1.{profile}{suffix}`, zero SQLite/log/overlay storage), masked-only display, full token redaction from all errors/logs, atomic non-secret flag persistence (`discord.<profile>.json` under `connections/<generation>/`), hard `DEMO` zero-HTTP barrier, and real `reqwest` (rustls, 10 s timeout, `Policy::none()` redirects) delivery in `PRODUCTION`.
+- **Tauri integration (`apps/suit-desktop/src-tauri/src/{discord,state,commands,lib,twitch}.rs`):** typed IPC (`discord_get_status`, `discord_save_webhook`, `discord_delete_webhook`, `discord_set_flags`, `discord_send_test`, `main` window guard) plus non-blocking real announcements on committed `giveaway_open` (`giveawayCreated`), `giveaway_draw` (`giveawayWinner`), and newly committed non-stale Twitch `Event::StreamOnline` (`streamLive`).
+- **Desktop UI (`DiscordControlPanel.tsx`, `SettingsPage.tsx`, `ipc/discord.ts`, `locales/{es,en}.json`):** removes fake sample webhook/rehearsal mount, displays active profile (`DEMO` vs `PRODUCCIÓN`) and why `DEMO` blocks real HTTP, adds real save/replace/delete/flag persistence and real/simulated test delivery, and keeps temporary Reveal strictly for the unsaved draft input (PR `#108` invariant).
+- **Tests:** Rust unit & `wiremock` tests in `crates/suit-discord` (HTTPS/host validation, masking, error redaction, vault isolation, `DEMO` 0-HTTP proof, `PRODUCTION` real POST + flag gating + persistence) and TS tests in `tests/unit/suit-desktop-settings-modules.test.ts`. Reviewer requested: muse (plus claude security review if available).
 
 ## SQP-059 — OBS Giveaway Roulette real-entrant repeating (< 8 participants) & suspense polish
 

@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-23 — Gemini — SQP-060 real `suit-discord` webhook backend, IPC & `DISC-04` wiring ready for review
+
+- Reassigned by Owner/Muse in [#7984738143](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984738143) (spec [#7984649677](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984649677)); registered [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984806842) on `feature/gemini/SQP-060-suit-discord-webhook` off `develop` (`af6e0fb`).
+- Implemented new workspace crate `crates/suit-discord`: strict HTTPS Discord webhook validation, Windows OS credential vault storage per profile & generation (`suit.discord.v1.{profile}{suffix}`), masked-only UI output, token redaction on all errors/logs, atomic non-secret flag persistence (`discord.<profile>.json` under `connections/<generation>/`), hard `DEMO` zero-HTTP guard, and real `reqwest` (rustls, 10 s timeout, no redirects) delivery in `PRODUCTION`.
+- Wired `DiscordHub` into Tauri (`apps/suit-desktop/src-tauri/src/{discord,state,commands,lib,twitch}.rs`): 5 typed IPC commands (`main` window guarded) plus fire-and-forget announcements on committed `giveaway_open`, `giveaway_draw`, and fresh EventSub `stream.online` receipts (zero effect on economy transactions).
+- Replaced rehearsal-only `DISC-04` UI (`DiscordControlPanel.tsx`, `SettingsPage.tsx`, `ipc/discord.ts`, `locales/{es,en}.json`) with real profile-aware status, explicit `DEMO` vs `PRODUCCIÓN` banners, delete button, persistent flag toggles, real/simulated test button, and draft-only Reveal (PR `#108` invariant intact).
+- Added Rust unit + `wiremock` tests in `crates/suit-discord/src/lib.rs`, expanded `tests/unit/suit-desktop-settings-modules.test.ts`, and wrote [handoff](docs/handoff/2026-12-23-gemini-SQP-060-suit-discord-webhook.md). No real webhook URL/token used or logged. Reviewer requested: Muse (and Claude if available); Owner approval required before merge.
+
 ## 2026-12-23 — Gemini — SQP-058 synced onto develop (`00b491e`) & end-to-end economic audit completed
 
 - Reassigned [Draft #153](https://github.com/0zzyt0/QUANTUM-RACE/pull/153) (`feature/chatgpt/SQP-058-v1-import`) per Owner/Muse in [#7982732672](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7982732672); registered [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7982776659).

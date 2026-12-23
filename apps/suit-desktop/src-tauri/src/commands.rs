@@ -613,7 +613,9 @@ pub async fn giveaway_open(
     input: suit_giveaway::store::NewGiveaway,
 ) -> Result<suit_giveaway::store::View, Error> {
     let db = open_db(&state)?;
-    crate::giveaway::open(&db.pool, input).await
+    let view = crate::giveaway::open(&db.pool, input).await?;
+    state.discord.notify_giveaway_created(&view);
+    Ok(view)
 }
 
 /// Closes entries of the named giveaway now.
@@ -644,5 +646,84 @@ pub async fn giveaway_draw(
     id: String,
 ) -> Result<suit_giveaway::store::View, Error> {
     let db = open_db(&state)?;
-    crate::giveaway::draw(&db.pool, &id).await
+    let view = crate::giveaway::draw(&db.pool, &id).await?;
+    state.discord.notify_giveaway_winner(&view);
+    Ok(view)
+}
+
+/// Discord webhook status (strictly masked) and persistent announcement flags (SQP-060).
+#[tauri::command]
+pub async fn discord_get_status(
+    window: tauri::WebviewWindow,
+    state: State<'_, AppState>,
+) -> Result<suit_discord::DiscordStatus, Error> {
+    if window.label() != "main" {
+        return Err(Error::new(
+            ErrorCode::InvalidStateTransition,
+            "Discord unavailable",
+        ));
+    }
+    state.discord.status().await
+}
+
+/// Validates and stores a Discord webhook URL in the OS credential vault.
+#[tauri::command]
+pub async fn discord_save_webhook(
+    window: tauri::WebviewWindow,
+    state: State<'_, AppState>,
+    webhook_url: String,
+) -> Result<suit_discord::DiscordStatus, Error> {
+    if window.label() != "main" {
+        return Err(Error::new(
+            ErrorCode::InvalidStateTransition,
+            "Discord unavailable",
+        ));
+    }
+    state.discord.save_webhook(&webhook_url).await
+}
+
+/// Removes the stored Discord webhook from the OS credential vault.
+#[tauri::command]
+pub async fn discord_delete_webhook(
+    window: tauri::WebviewWindow,
+    state: State<'_, AppState>,
+) -> Result<suit_discord::DiscordStatus, Error> {
+    if window.label() != "main" {
+        return Err(Error::new(
+            ErrorCode::InvalidStateTransition,
+            "Discord unavailable",
+        ));
+    }
+    state.discord.delete_webhook().await
+}
+
+/// Persists Discord announcement flags for the active profile.
+#[tauri::command]
+pub async fn discord_set_flags(
+    window: tauri::WebviewWindow,
+    state: State<'_, AppState>,
+    flags: suit_discord::DiscordFlags,
+) -> Result<suit_discord::DiscordStatus, Error> {
+    if window.label() != "main" {
+        return Err(Error::new(
+            ErrorCode::InvalidStateTransition,
+            "Discord unavailable",
+        ));
+    }
+    state.discord.set_flags(flags).await
+}
+
+/// Sends a test webhook post (simulated in DEMO; real HTTPS POST in PRODUCTION).
+#[tauri::command]
+pub async fn discord_send_test(
+    window: tauri::WebviewWindow,
+    state: State<'_, AppState>,
+) -> Result<suit_discord::DeliveryOutcome, Error> {
+    if window.label() != "main" {
+        return Err(Error::new(
+            ErrorCode::InvalidStateTransition,
+            "Discord unavailable",
+        ));
+    }
+    state.discord.send_test().await
 }

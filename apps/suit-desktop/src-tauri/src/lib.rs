@@ -7,6 +7,7 @@ mod alerts;
 mod coin;
 mod commands;
 mod datahack;
+mod discord;
 mod giveaway;
 mod mining;
 mod overlay;
@@ -131,6 +132,11 @@ pub fn run() {
             commands::alerts_get_sounds,
             commands::alerts_set_sound,
             commands::alerts_clear_sound,
+            commands::discord_get_status,
+            commands::discord_save_webhook,
+            commands::discord_delete_webhook,
+            commands::discord_set_flags,
+            commands::discord_send_test,
         ])
         .build(tauri::generate_context!())
         .expect("error while building SUIT - QUANTUM PLAY!")

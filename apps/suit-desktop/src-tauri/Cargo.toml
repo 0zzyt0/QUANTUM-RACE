@@ -17,6 +17,7 @@ tauri-build.workspace = true
 suit-core.workspace = true
 suit-import.workspace = true
 suit-db.workspace = true
+suit-discord.workspace = true
 suit-economy.workspace = true
 suit-games.workspace = true
 suit-giveaway.workspace = true

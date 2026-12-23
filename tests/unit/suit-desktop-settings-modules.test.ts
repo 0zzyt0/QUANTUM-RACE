@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   AUDIO_BUS_ORDER,
@@ -134,6 +136,31 @@ describe('SQP-022 Audio Mixer, Discord & Backup/Restore settings models', () => 
       const err = createDiscordPreviewState('error');
       expect(discordBadgeKind(err.status)).toBe('error');
       expect(err.errorKey).toBe('settingsModules.discord.errors.engineNotConnected');
+    });
+
+    it('SQP-060: wires DiscordControlPanel to real discordIpc with profile awareness and draft-only reveal', () => {
+      const root = resolve(import.meta.dirname, '..', '..');
+      const settingsSrc = readFileSync(
+        resolve(root, 'apps/suit-desktop/src/pages/SettingsPage.tsx'),
+        'utf8',
+      );
+      const panelSrc = readFileSync(
+        resolve(root, 'apps/suit-desktop/src/components/DiscordControlPanel.tsx'),
+        'utf8',
+      );
+
+      expect(settingsSrc).toContain('<DiscordControlPanel appStatus={status} />');
+      expect(panelSrc).toContain('discordIpc.getStatus()');
+      expect(panelSrc).toContain('discordIpc.saveWebhook(');
+      expect(panelSrc).toContain('discordIpc.deleteWebhook()');
+      expect(panelSrc).toContain('discordIpc.setFlags(');
+      expect(panelSrc).toContain('discordIpc.sendTest()');
+      // Never mounts with fake preview/configured webhook state
+      expect(panelSrc).not.toContain('createDiscordPreviewState');
+      expect(panelSrc).not.toContain('applyDiscordWebhookPreviewSave');
+      // PR #108 invariant: Reveal stays strictly disabled when unsaved draft is empty
+      expect(panelSrc).toContain('disabled={!webhookInput}');
+      expect(panelSrc).toContain('data-masked="true"');
     });
   });
 
