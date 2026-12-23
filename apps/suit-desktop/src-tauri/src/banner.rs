@@ -116,7 +116,10 @@ impl LiveBannerConfig {
         let entry_command = sanitize_line(&self.entry_command);
 
         if title.is_empty() {
-            return Err(Error::new(ErrorCode::InvalidArgument, "banner title is required"));
+            return Err(Error::new(
+                ErrorCode::InvalidArgument,
+                "banner title is required",
+            ));
         }
         check_len("tag", &tag, MAX_TAG_CHARS)?;
         check_len("title", &title, MAX_TITLE_CHARS)?;
@@ -224,7 +227,8 @@ impl BannerHub {
 
     pub async fn publish(&self) {
         let cfg = self.config.lock().await.clone();
-        self.hub.publish_snapshot(View::Banner, cfg.to_overlay_value());
+        self.hub
+            .publish_snapshot(View::Banner, cfg.to_overlay_value());
     }
 
     pub async fn save(&self, next: LiveBannerConfig) -> Result<LiveBannerConfig> {
@@ -232,7 +236,8 @@ impl BannerHub {
         let mut guard = self.config.lock().await;
         save_file(&self.path, &clean)?;
         *guard = clean.clone();
-        self.hub.publish_snapshot(View::Banner, clean.to_overlay_value());
+        self.hub
+            .publish_snapshot(View::Banner, clean.to_overlay_value());
         Ok(clean)
     }
 }
