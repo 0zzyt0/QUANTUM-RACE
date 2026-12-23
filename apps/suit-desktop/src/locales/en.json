@@ -110,7 +110,8 @@
       "quizDesc": "Star Citizen trivia with automatic rounds and configurable rewards.",
       "miningDesc": "6 asteroids across 3 rounds with gold nugget & unstable Quantanium.",
       "datahackDesc": "Solve the word with !hack. You have 2 lives and 3 shared !letra hints."
-    }
+    },
+    "directory": "Viewers and blacklist"
   },
   "viewers": {
     "searchLabel": "Search pilot by Twitch login",
@@ -188,6 +189,37 @@
       "invalid": "Invalid data for this operation.",
       "selectOne": "Choose at least one balance.",
       "phrase": "Type {{phrase}} to confirm resetting everyone.",
+      "generic": "The Rust backend could not complete the operation."
+    }
+  },
+  "directory": {
+    "searchLabel": "Search viewers",
+    "searchPlaceholder": "Login, name or Twitch id",
+    "searchAction": "Search",
+    "refresh": "Refresh",
+    "listLabel": "Viewers",
+    "empty": "No viewer matches.",
+    "page": "Page {{page}} of {{pages}} · {{total}} viewers",
+    "prev": "Previous page",
+    "next": "Next page",
+    "block": "Block",
+    "unblock": "Unblock",
+    "blacklistTitle": "Blacklist ({{count}})",
+    "blacklistHint": "A blocked viewer is silently ignored in earnings, games and giveaways; their balances are kept. They are matched by Twitch id, so they stay blocked after a login change; a login not seen yet is blocked by name.",
+    "addLabel": "Login to block",
+    "addPlaceholder": "Twitch login",
+    "byId": "Twitch id {{id}}",
+    "byLogin": "by login (no id yet)",
+    "confirmBlockTitle": "Block viewer (audited)",
+    "confirmUnblockTitle": "Unblock viewer (audited)",
+    "confirmBlock": "Add @{{login}} to the blacklist? They stop earning and taking part in anything, with no notice in chat. Balances are kept, and it is audited.",
+    "confirmUnblock": "Remove @{{login}} from the blacklist? They get normal access back according to their status. It is audited.",
+    "errors": {
+      "invalid": "Invalid Twitch login (1–25 letters, digits or _).",
+      "conflict": "That login now belongs to another viewer. Refresh the list.",
+      "full": "The blacklist is full (10,000 entries).",
+      "window": "Only the main window can change the blacklist.",
+      "integrity": "The saved blacklist is invalid. Check the database.",
       "generic": "The Rust backend could not complete the operation."
     }
   },

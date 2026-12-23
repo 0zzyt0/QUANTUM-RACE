@@ -5,7 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-23 by gemini (SQP-063 merged in #160 efc6ed5; SQP-065 DataHack QUANTUM-OS disk-decryption overlay upgrade ready for review)_
+_Last updated: 2026-12-23 by claude (SQP-064 synced onto develop c67d7d4 after #160 and #162; in review)_
+
+## SQP-064 — Viewer list and editable blacklist
+
+Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-23 Europe/Madrid · [Muse audit P0 #5](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984918798) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7988887990) · [handoff](docs/handoff/2026-12-23-claude-SQP-064-viewers-blacklist.md)
+
+Branch `feature/claude/SQP-064-viewers-blacklist` off `develop` (`d756ff9`). `suit_economy::directory` (`list_viewers` = v1 `listViewers`; `blocked_viewers` / `set_viewer_blocked` = v1 blacklist, audited, by Twitch id or login, 10 000 cap), IPC `economy_list_viewers` / `economy_get_blacklist` / `economy_set_blocked` (setter `main` window only) and `ViewerDirectoryPanel` in Home FLEET-05 with confirmation. Reviewer: muse; economy merge needs Owner's explicit approval.
 
 ## SQP-065 — DataHack OBS overlay: fictitious `QUANTUM-OS v4.9` desktop, live code stream & encrypted prize disk vault
 

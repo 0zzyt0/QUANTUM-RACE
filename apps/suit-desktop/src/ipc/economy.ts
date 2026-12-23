@@ -89,6 +89,32 @@ export interface EarningControls {
 
 export type EarningSwitch = keyof EarningControls;
 
+/** One row of the viewer list (SQP-064). `qc` is unified QC. */
+export interface ViewerRow {
+  userId: number;
+  twitchUserId: string;
+  login: string;
+  displayName: string;
+  isFollower: boolean;
+  quarantined: boolean;
+  blacklisted: boolean;
+  qc: number;
+  tickets: number;
+}
+
+/** One page of viewers; `total` counts every match. */
+export interface ViewerPage {
+  rows: ViewerRow[];
+  total: number;
+}
+
+/** A blacklist entry (v1 shape). Without `twitchUserId` it matches by login. */
+export interface BlockedViewer {
+  login: string;
+  twitchUserId: string | null;
+  at: number;
+}
+
 export const economyIpc = {
   getGlobalBalances: () => invoke<GlobalBalances>('economy_get_global_balances'),
   /** `null` when no viewer with that login is known. */
@@ -135,4 +161,18 @@ export const economyIpc = {
    */
   setEarningControl: (kind: EarningSwitch, enabled: boolean) =>
     invoke<EarningControls>('economy_set_earning_control', { kind, enabled }),
+  /**
+   * Viewers whose login or display name contains `search`, or whose Twitch id is
+   * `search`; most Tickets first. `limit` 1–200, `search` up to 64 characters.
+   */
+  listViewers: (search: string, limit: number, offset: number) =>
+    invoke<ViewerPage>('economy_list_viewers', { search, limit, offset }),
+  getBlacklist: () => invoke<BlockedViewer[]>('economy_get_blacklist'),
+  /**
+   * Blocks or unblocks a viewer, audited; returns the new list. Pass the Twitch id
+   * on screen when known. Errors: `INVALID_ARGUMENT` (login), `CONFLICT` (the
+   * login now names another viewer), `OUT_OF_RANGE` (10 000 entries).
+   */
+  setBlocked: (login: string, twitchUserId: string | null, blocked: boolean) =>
+    invoke<BlockedViewer[]>('economy_set_blocked', { login, twitchUserId, blocked }),
 };

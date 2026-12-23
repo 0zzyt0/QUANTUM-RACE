@@ -23,6 +23,7 @@ import { ArcadeDeckPanel } from '../components/ArcadeDeckPanel';
 import type { ArcadeDeckRoute } from '../components/arcadeDeckModels';
 import { GiveawayConsole } from '../components/LiveGiveaway';
 import { ViewerControlPanel } from '../components/ViewerControlPanel';
+import { ViewerDirectoryPanel } from '../components/ViewerDirectoryPanel';
 import { summarizeObsLink } from '../components/overlayHelpers';
 import { streamLiveBadgeKind, summarizeTwitchLink } from '../components/twitchHelpers';
 import {
@@ -297,6 +298,10 @@ export function Home({ onOpenSettings, onOpenObs, onOpenArcade }: HomeProps) {
 
       <SuitPanel title={t('home.viewers')} code="FLEET-04" tone="violet" className="suit-span-2">
         <ViewerControlPanel onBalancesChanged={() => void loadBalances()} />
+      </SuitPanel>
+
+      <SuitPanel title={t('home.directory')} code="FLEET-05" tone="violet" className="suit-span-2">
+        <ViewerDirectoryPanel />
       </SuitPanel>
     </div>
   );
