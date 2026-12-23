@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated on 2026-12-23 by Claude (SQP-072 diagnostic log in review)_
+_Last updated on 2026-12-24 by Claude (SQP-074 boot state order in review)_
 
 [QR-069 handoff and branch inventory](docs/handoff/2026-12-21-chatgpt-QR-069-repository-cleanup.md) records the v1 issue and branch cleanup. [ADR-0024](docs/adr/0024-quantum-race-protocol.md) documents the existing SUIT Race protocol in draft for review. The cleanup leaves both application versions unchanged.
 
@@ -36,8 +36,9 @@ _Last updated on 2026-12-23 by Claude (SQP-072 diagnostic log in review)_
 
 **In review:**
 
-- [SQP-072](docs/handoff/2026-12-23-claude-SQP-072-diagnostic-log.md), persistent diagnostic log: non-blocking, rotating, secret-free, exportable from Settings (LOG-09); covers session, live gate, Twitch status, chat commands, economy, games, giveaways, alerts, Discord, OBS and IPC/UI errors. In review.
-- [SQP-064](docs/handoff/2026-12-23-claude-SQP-064-viewers-blacklist.md), viewer list and editable blacklist (v1 parity, audited) with IPC and a Home panel. In review.
+- [SQP-074](docs/handoff/2026-12-24-claude-SQP-074-boot-state-order.md), the main window opens only after `AppState` is registered, which removes the repeated `app_get_status: state not managed` WARN while a production profile is installed. In review.
+- [SQP-072](docs/handoff/2026-12-23-claude-SQP-072-diagnostic-log.md), persistent diagnostic log: non-blocking, rotating, secret-free, exportable from Settings (LOG-09); covers session, live gate, Twitch status, chat commands, economy, games, giveaways, alerts, Discord, OBS and IPC/UI errors. Merged in #169 (`ed4bef6`).
+- [SQP-064](docs/handoff/2026-12-23-claude-SQP-064-viewers-blacklist.md), viewer list and editable blacklist (v1 parity, audited) with IPC and a Home panel. Merged in #161 (`6df6103`).
 - [SQP-062](docs/handoff/2026-12-23-claude-SQP-062-balance-admin.md), balance administration: audited manual QC/Ticket adjustments and resets (Tickets reset demo-only) with IPC and UI in the viewer panel. Merged in #159 (`d756ff9`).
 - [SQP-061](docs/handoff/2026-12-23-claude-SQP-061-earning-switch.md), the QC and Tickets earning switches: audited setter, IPC and Settings UI, so a production or imported profile is no longer paused with no way out. Merged in #158 (`fee2d1a`).
 - [SQP-057](docs/handoff/2026-12-23-claude-SQP-057-roulette-entrants.md), real chat names on the OBS giveaway roulette: the snapshot carries the drawn entrants (names and weights, no ids) once drawn. In review.
