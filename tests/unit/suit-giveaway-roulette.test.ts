@@ -83,6 +83,53 @@ describe('SQP-055 OBS Giveaway Winner Roulette models, fairness & determinism', 
     expect(underdogSlices.some((s) => s.isWinner && s.label === 'LuckyOneTicket')).toBe(true);
   });
 
+  it('SQP-059: repeats real entrants when < 8 participants with zero Piloto #N fillers and preserves suspense palette', () => {
+    for (const entrantCount of [1, 2, 3, 5, 7]) {
+      const realEntrants = Array.from({ length: entrantCount }, (_, idx) => ({
+        displayName: `Viewer_${idx + 1}`,
+        weight: idx === 0 ? 5 : 2,
+      }));
+      const slices = buildGiveawayRouletteSlices({
+        winnerDisplayName: 'Viewer_1',
+        winnerWeight: 5,
+        entrants: realEntrants,
+        participantCount: entrantCount,
+        isPublic: false,
+        seedText: `gway-small-${entrantCount}`,
+        lang: 'es',
+      });
+
+      expect(slices.length).toBeGreaterThanOrEqual(8);
+      expect(slices.length).toBeLessThanOrEqual(18);
+      expect(slices[0]?.startAngleDeg).toBe(0);
+      expect(slices[slices.length - 1]?.endAngleDeg).toBeCloseTo(360, 6);
+
+      // Zero fake filler names when real entrants are supplied
+      for (const s of slices) {
+        expect(s.label).not.toMatch(/^(Piloto|Pilot) #\d+$/);
+        expect(realEntrants.some((e) => e.displayName === s.label)).toBe(true);
+        // Suspense: winner slice must NOT carry a distinct pre-lock dark-gold color
+        expect(s.color).not.toBe('#3b2908');
+      }
+
+      // With >= 2 distinct real entrants, repeated rounds interleave without adjacent duplicates
+      if (entrantCount >= 2) {
+        for (let i = 1; i < slices.length; i++) {
+          expect(slices[i]?.label).not.toBe(slices[i - 1]?.label);
+        }
+      }
+
+      // Pointer must still land squarely on an authoritative winner slice
+      const target = computeRouletteTargetRotationDeg(
+        slices,
+        `gway-small-${entrantCount}:Viewer_1`,
+      );
+      const landed = slices[findActiveSliceIndex(slices, target)];
+      expect(landed?.isWinner).toBe(true);
+      expect(landed?.label).toBe('Viewer_1');
+    }
+  });
+
   it('cycles demo phases deterministically and produces repeatable confetti bursts', () => {
     expect(sampleDemoGiveawayPhase(500)).toBe('open');
     expect(sampleDemoGiveawayPhase(4_500)).toBe('closed');

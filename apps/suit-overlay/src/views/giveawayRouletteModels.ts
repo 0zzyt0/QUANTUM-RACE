@@ -95,6 +95,10 @@ export function buildGiveawayRouletteSlices(
   const winnerKey = winnerClean.toLowerCase();
   const rng = createRouletteRng(hashRouletteSeed(`${input.seedText}:${winnerKey}`));
 
+  const hasRealEntrants =
+    Array.isArray(input.entrants) &&
+    input.entrants.some((entry) => String(entry.displayName ?? '').trim().length > 0);
+
   const unique: Array<{ displayName: string; weight: number; isWinner: boolean }> = [];
   const seen = new Set<string>();
 
@@ -119,6 +123,7 @@ export function buildGiveawayRouletteSlices(
 
   // Cap at 18 readable slices while preserving the winner
   const MAX_SLICES = 18;
+  const MIN_WHEEL_SLICES = 8;
   let pool = unique;
   if (pool.length > MAX_SLICES) {
     const winnerItem = pool.find((item) => item.isWinner)!;
@@ -126,38 +131,68 @@ export function buildGiveawayRouletteSlices(
     pool = [winnerItem, ...others];
   }
 
-  // If Rust omitted entrants (or only 1 entrant was supplied), populate clean anonymous rival slots
-  const targetMinSlices = Math.min(12, Math.max(8, Math.min(12, input.participantCount || 8)));
-  let fillerIdx = 1;
-  while (pool.length < targetMinSlices) {
-    const label = input.lang === 'en' ? `Pilot #${fillerIdx}` : `Piloto #${fillerIdx}`;
-    fillerIdx++;
-    if (seen.has(label.toLowerCase())) continue;
-    seen.add(label.toLowerCase());
-    pool.push({
-      displayName: label,
-      weight: input.isPublic ? 1 : Math.max(1, Math.floor(1 + rng() * 6)),
-      isWinner: false,
-    });
-  }
+  let ordered: Array<{ displayName: string; weight: number; isWinner: boolean }>;
 
-  // Deterministic Fisher-Yates shuffle so the winner sits at a natural position on the wheel
-  const shuffled = [...pool];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    const tmp = shuffled[i]!;
-    shuffled[i] = shuffled[j]!;
-    shuffled[j] = tmp;
+  if (hasRealEntrants) {
+    // Real entrants supplied: NEVER invent fake "Piloto #N" fillers.
+    // Shuffle the real roster once, then interleave whole rounds when < 8 entrants
+    // so the wheel keeps juicy 8..14 tick slices while preserving exact relative weights.
+    const baseShuffled = [...pool];
+    for (let i = baseShuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = baseShuffled[i]!;
+      baseShuffled[i] = baseShuffled[j]!;
+      baseShuffled[j] = tmp;
+    }
+
+    if (baseShuffled.length < MIN_WHEEL_SLICES) {
+      const repeats = Math.ceil(MIN_WHEEL_SLICES / baseShuffled.length);
+      ordered = [];
+      for (let r = 0; r < repeats; r++) {
+        for (const item of baseShuffled) {
+          ordered.push(item);
+        }
+      }
+    } else {
+      ordered = baseShuffled;
+    }
+  } else {
+    // Legacy fallback when snapshot omits entrants: populate clean anonymous rival slots
+    const targetMinSlices = Math.min(
+      12,
+      Math.max(MIN_WHEEL_SLICES, Math.min(12, input.participantCount || MIN_WHEEL_SLICES)),
+    );
+    let fillerIdx = 1;
+    while (pool.length < targetMinSlices) {
+      const label = input.lang === 'en' ? `Pilot #${fillerIdx}` : `Piloto #${fillerIdx}`;
+      fillerIdx++;
+      if (seen.has(label.toLowerCase())) continue;
+      seen.add(label.toLowerCase());
+      pool.push({
+        displayName: label,
+        weight: input.isPublic ? 1 : Math.max(1, Math.floor(1 + rng() * 6)),
+        isWinner: false,
+      });
+    }
+
+    // Deterministic Fisher-Yates shuffle so the winner sits at a natural position on the wheel
+    ordered = [...pool];
+    for (let i = ordered.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = ordered[i]!;
+      ordered[i] = ordered[j]!;
+      ordered[j] = tmp;
+    }
   }
 
   // Compute readable angular spans proportional to weight with a minimum floor
-  const count = shuffled.length;
+  const count = ordered.length;
   const minSliceDeg = Math.min(14, 240 / count);
   const freePoolDeg = Math.max(0, 360 - minSliceDeg * count);
-  const totalWeight = shuffled.reduce((sum, item) => sum + item.weight, 0) || count;
+  const totalWeight = ordered.reduce((sum, item) => sum + item.weight, 0) || count;
 
   let cursor = 0;
-  return shuffled.map((item, idx) => {
+  return ordered.map((item, idx) => {
     const span =
       idx === count - 1 ? 360 - cursor : minSliceDeg + (item.weight / totalWeight) * freePoolDeg;
     const startAngleDeg = cursor;
@@ -171,8 +206,8 @@ export function buildGiveawayRouletteSlices(
       startAngleDeg,
       endAngleDeg,
       midAngleDeg: startAngleDeg + span * 0.5,
-      color: item.isWinner ? '#3b2908' : pal.color,
-      accent: item.isWinner ? '#ffd700' : pal.accent,
+      color: pal.color,
+      accent: pal.accent,
       isWinner: item.isWinner,
     };
   });
@@ -186,9 +221,11 @@ export function computeRouletteTargetRotationDeg(
   slices: readonly GiveawayRouletteSlice[],
   seedText: string,
 ): number {
-  const winner = slices.find((s) => s.isWinner) ?? slices[0];
-  if (!winner) return 0;
+  const winnerSlices = slices.filter((s) => s.isWinner);
   const rng = createRouletteRng(hashRouletteSeed(`land:${seedText}`));
+  const winner =
+    winnerSlices.length > 0 ? winnerSlices[Math.floor(rng() * winnerSlices.length)] : slices[0];
+  if (!winner) return 0;
   const span = winner.endAngleDeg - winner.startAngleDeg;
   // Land organically inside the center 50% of the winner slice (never on a border seam)
   const jitter = (rng() - 0.5) * span * 0.5;
