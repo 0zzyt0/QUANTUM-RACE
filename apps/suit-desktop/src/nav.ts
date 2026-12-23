@@ -3,6 +3,7 @@ import {
   BrainCircuit,
   Coins,
   Gem,
+  Gift,
   House,
   MonitorPlay,
   Rocket,
@@ -10,14 +11,15 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-export type Route = 'home' | 'coin' | 'quiz' | 'race' | 'mining' | 'datahack' | 'obs' | 'settings';
+export type Route =
+  'home' | 'coin' | 'quiz' | 'race' | 'mining' | 'datahack' | 'giveaway' | 'obs' | 'settings';
 
 export interface NavItem {
   route: Route;
   icon: LucideIcon;
 }
 
-/** Labeled cockpit tabs: Home · one per minigame · OBS · Settings. Groups get a divider. */
+/** Labeled cockpit tabs: Home · minigames · Giveaway Hub · OBS · Settings. Groups get a divider. */
 export const NAV: NavItem[][] = [
   [{ route: 'home', icon: House }],
   [
@@ -27,6 +29,7 @@ export const NAV: NavItem[][] = [
     { route: 'mining', icon: Gem },
     { route: 'datahack', icon: Binary },
   ],
+  [{ route: 'giveaway', icon: Gift }],
   [
     { route: 'obs', icon: MonitorPlay },
     { route: 'settings', icon: Settings },

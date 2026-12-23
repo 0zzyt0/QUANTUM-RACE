@@ -72,6 +72,7 @@
     "race": "Quantum Race",
     "mining": "Minería Loca",
     "datahack": "DataHack",
+    "giveaway": "Giveaway",
     "obs": "OBS Overlay",
     "settings": "Settings"
   },
@@ -1349,6 +1350,51 @@
         "failed": "The sound could not be saved. Try again.",
         "loadFailed": "The saved sounds could not be read."
       }
+    }
+  },
+  "giveawayHub": {
+    "openHub": "Roulette & OBS Banner",
+    "consoleTitle": "Active giveaway · Live control",
+    "roulette": {
+      "title": "OBS Winner Roulette",
+      "desc": "When you click Draw Winner on the active giveaway, the /overlay/giveaway OBS source automatically spins the wheel with real participant names and locks onto Rust's authoritative CSPRNG winner.",
+      "liveSource": "OBS Giveaway Roulette Source",
+      "copyDemo": "Copy demo roulette URL"
+    },
+    "banner": {
+      "panelTitle": "Live OBS Promo Banner Editor (Hologram & Formats)",
+      "liveHeading": "Live publishing · /overlay/banner",
+      "syncActive": "Sync with active giveaway",
+      "syncPublicTag": "PUBLIC GIVEAWAY · FREE",
+      "syncMonthlyTag": "MONTHLY GIVEAWAY · TICKETS",
+      "previewLabel": "OBS banner live preview",
+      "formatLabel": "Banner format",
+      "formats": {
+        "bar": "Bar",
+        "card": "Card",
+        "hero": "Hero",
+        "ticker": "Ticker"
+      },
+      "fields": {
+        "tag": "Top badge",
+        "title": "Giveaway title",
+        "prizeLabel": "Featured prize",
+        "subtitle": "Subtitle / callout",
+        "entryCommand": "Chat command"
+      },
+      "defaults": {
+        "tag": "ACTIVE GIVEAWAY",
+        "title": "QUANTUM FLEET GIVEAWAY",
+        "prizeLabel": "Star Citizen Featured Prize",
+        "subtitle": "Join from Twitch chat before entries close"
+      },
+      "transparentToggle": "Transparent background (no solid backing)",
+      "hologramToggle": "Star Citizen Hologram effect (scanlines & emitter)",
+      "publishLive": "Publish banner to OBS",
+      "saving": "Publishing…",
+      "savedLive": "Banner saved and published live to /overlay/banner.",
+      "saveFailed": "Could not save the banner in the Rust backend.",
+      "obsUrlTitle": "OBS Giveaway Banner Source"
     }
   },
   "error": {
