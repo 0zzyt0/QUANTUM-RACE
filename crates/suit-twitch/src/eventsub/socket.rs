@@ -298,6 +298,13 @@ impl<'a, E: Effects> Worker<'a, E> {
 
     fn publish(&mut self, next: StreamState) {
         if self.stream != next {
+            // SQP-072: every watcher transition, before the host sees it.
+            let state = match &next {
+                StreamState::Unknown => "unknown",
+                StreamState::Offline => "offline",
+                StreamState::Live { .. } => "live",
+            };
+            tracing::info!(target: "suit::live", state, "stream watcher state changed");
             self.stream = next.clone();
             self.effects.stream_state(next);
         }
@@ -346,6 +353,32 @@ impl<'a, E: Effects> Worker<'a, E> {
 
     async fn observe(&mut self, result: Result<Option<Stream>>) -> Result<()> {
         self.next_check = None;
+        // SQP-072: the result of every Helix live check.
+        match &result {
+            Ok(Some(s)) => tracing::info!(
+                target: "suit::live",
+                source = "helix",
+                stream_id = %s.id,
+                started_at = s.started_at,
+                viewers = s.viewers,
+                strikes = self.offline_strikes,
+                "Helix check: live"
+            ),
+            Ok(None) => tracing::info!(
+                target: "suit::live",
+                source = "helix",
+                strikes = self.offline_strikes,
+                "Helix check: offline"
+            ),
+            Err(e) => tracing::warn!(
+                target: "suit::live",
+                source = "helix",
+                code = ?e.code,
+                details = ?e.details,
+                strikes = self.offline_strikes,
+                "Helix check failed"
+            ),
+        }
         let current = match result {
             Ok(current) => {
                 self.set_last_error(None);
@@ -373,6 +406,12 @@ impl<'a, E: Effects> Worker<'a, E> {
                 if matches!(self.stream, StreamState::Live { .. }) {
                     self.offline_strikes = self.offline_strikes.saturating_add(1);
                     if self.offline_strikes < self.offline_grace {
+                        tracing::warn!(
+                            target: "suit::live",
+                            strikes = self.offline_strikes,
+                            grace = self.offline_grace,
+                            "transient Helix error during live: grace, gate kept open"
+                        );
                         // Transient Helix error within grace: keep live open and re-check quickly.
                         self.next_check = Some(Instant::now() + delay.max(GRACE_CHECK_INTERVAL));
                         return Ok(());
@@ -417,6 +456,12 @@ impl<'a, E: Effects> Worker<'a, E> {
             if current.is_none() {
                 self.offline_strikes = self.offline_strikes.saturating_add(1);
                 if self.offline_strikes < self.offline_grace {
+                    tracing::warn!(
+                        target: "suit::live",
+                        strikes = self.offline_strikes,
+                        grace = self.offline_grace,
+                        "Helix reports offline during live: grace, gate kept open"
+                    );
                     // Transient offline inside grace: keep LiveGate open and re-check in 10 s.
                     self.next_check = Some(Instant::now() + GRACE_CHECK_INTERVAL);
                     return Ok(());
@@ -496,6 +541,13 @@ impl<'a, E: Effects> Worker<'a, E> {
                         1
                     }
                 };
+                tracing::warn!(
+                    target: "suit::live",
+                    source = "helix",
+                    confirmations,
+                    needed = VETO_OVERRIDE_CONFIRMATIONS,
+                    "live stream vetoed by an earlier stream.offline (can_open)"
+                );
                 if confirmations >= VETO_OVERRIDE_CONFIRMATIONS {
                     let mut tx =
                         begin_event(self.pool, self.channel, self.helix.environment()).await?;
@@ -544,6 +596,12 @@ impl<'a, E: Effects> Worker<'a, E> {
         let deferred_grace =
             closing && self.offline_grace > 1 && matches!(self.stream, StreamState::Live { .. });
         if closing {
+            tracing::info!(
+                target: "suit::live",
+                source = "eventsub",
+                deferred = deferred_grace,
+                "stream.offline notice closes the observation"
+            );
             self.probe = None;
             if deferred_grace {
                 // Transient offline grace: do not cancel active minigames on a single

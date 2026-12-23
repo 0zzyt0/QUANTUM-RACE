@@ -62,3 +62,9 @@ Before this change SUIT installed **no `tracing` subscriber**: every `tracing::w
 - Per-Helix-check results, EventSub topic failures and the `can_open` veto are logged by Gemini's SQP-071 code once it lands (its warnings are captured), plus the status diffs above. If more detail is wanted (`source=helix|eventsub` per check), a small follow-up in `suit-twitch` after #168 merges.
 - Movements are logged inside their transaction; a later rollback shows as the caller's error line right after.
 - Logins and display names are kept (they are public on Twitch); Twitch user ids are not.
+
+## Sync after #168 (SQP-071)
+
+- Merged `develop d36368d` (with #168) into the branch: no conflicts.
+- Now that #168 is in, `suit-twitch` logs to `suit::live`: every Helix check result (live with stream id/start/viewers, offline, or failed with code/details), each grace strike while live (gate kept open), the EventSub `stream.offline` notice (deferred or not), the `can_open` veto with its confirmation count, and every watcher state change. `twitch.rs` logs stale watcher reports it drops. Gemini's existing warnings (failed topics, EventSub unavailable, verification errors, roster sync) are captured as before.
+- Local: `cargo test --workspace` 516 passed, clippy/fmt clean; `pnpm check` 935 passed / 1 skipped.
