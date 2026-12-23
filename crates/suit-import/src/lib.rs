@@ -1,5 +1,5 @@
-//! SQP-054: source diagnosis only. A successful report is not authorization
-//! to import, replace a profile, activate the wallet or switch environments.
+//! Read-only v1 diagnosis and offline, owner-confirmed profile maintenance.
+pub mod maintenance;
 mod obligations;
 mod snapshot;
 mod verify;
@@ -17,6 +17,12 @@ type Result<T> = std::result::Result<T, Blocker>;
 #[serde(rename_all = "camelCase")]
 pub enum Blocker {
     UnsafePath,
+    Busy,
+    ExistingTarget,
+    MissingTarget,
+    ActiveGame,
+    RecoveryRequired,
+    Expired,
     NeedsBackup,
     SourceChanged,
     WrongEnvironment,
@@ -87,7 +93,7 @@ pub async fn inspect_v1(
     let protected = protected.to_vec();
     let (review, source, protected) = tokio::task::spawn_blocking(move || {
         let review = Snapshot::prepare(&source, &protected)?;
-        verify::schema(&review.path())?;
+        verify::schema(&review.path(), false)?;
         Ok::<_, Blocker>((review, source, protected))
     })
     .await
@@ -103,7 +109,7 @@ pub async fn inspect_v1(
         .disable_statement_logging()
         .connect()
         .await?;
-    let result = verify::report(&mut db, expected).await;
+    let result = verify::report(&mut db, expected, false).await;
     db.close().await?;
     tokio::task::spawn_blocking(move || review.check(&source, &protected))
         .await

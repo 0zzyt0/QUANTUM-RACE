@@ -208,6 +208,9 @@ impl Router {
         // transaction cannot upgrade while another writer holds the lock
         // and would fail with BUSY instead of waiting (SQP-008b).
         let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(db_err)?;
+        if suit_twitch::eventsub::predates_profile(&mut tx, msg.sent_at).await? {
+            return Ok(None);
+        }
         // A single letter is also ordinary conversation. Never create a
         // viewer from it, or store chat outside a live Quiz question.
         if let Some(key) = letter {

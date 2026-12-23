@@ -5,13 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-23 by gemini (SQP-057 merged in #152 38179a9; SQP-059 roulette real-entrants repeating & suspense polish synced onto develop 38179a9)_
+_Last updated: 2026-12-23 by gemini (SQP-059 merged in #154 00b491e; SQP-058 synced onto develop 00b491e)_
 
 ## SQP-059 — OBS Giveaway Roulette real-entrant repeating (< 8 participants) & suspense polish
 
-Status: APPROVED · Claimed-by: gemini · 2026-12-23 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7972661076) · [Muse CLEAR](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7973111099) · [handoff](docs/handoff/2026-12-23-gemini-SQP-059-roulette-real-entrants-polish.md)
+Status: DONE · merged in [#154](https://github.com/0zzyt0/QUANTUM-RACE/pull/154) (`00b491e`) · Claimed-by: gemini · 2026-12-23 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7972661076) · [Muse CLEAR](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7973111099) · [handoff](docs/handoff/2026-12-23-gemini-SQP-059-roulette-real-entrants-polish.md)
 
-Branch `feature/gemini/SQP-059-roulette-real-entrants-polish` synced onto `develop` (`38179a9`, after `#152` merged). Pure OBS overlay presentation polish requested by owner (**Option A**) following Claude's `#152` note and Muse's `#150` suspense note (zero edits to `crates/*`, `apps/suit-desktop/*`, `tests/fixtures/*`, or `.github/workflows/*`, zero code overlap with `#152` `SQP-057` or `#153` `SQP-058`):
+Branch `feature/gemini/SQP-059-roulette-real-entrants-polish` synced onto `develop` (`38179a9`, after `#152` merged) and merged into `develop` (`00b491e`). Pure OBS overlay presentation polish requested by owner (**Option A**) following Claude's `#152` note and Muse's `#150` suspense note (zero edits to `crates/*`, `apps/suit-desktop/*`, `tests/fixtures/*`, or `.github/workflows/*`, zero code overlap with `#152` `SQP-057` or `#153` `SQP-058`):
 
 - **`apps/suit-overlay/src/views/giveawayRouletteModels.ts`:** when real `entrants` are provided (1–7 participants), repeats whole shuffled rounds cleanly in interleaved order until reaching ≥ 8 slices (`8..14`, `<= 18`) with **zero** invented `Piloto #N` / `Pilot #N` slots and exact preserved relative Ticket weights; retains `Piloto #N` solely as a graceful fallback when `entrants` is omitted or empty. Also gives all slices standard palette colors during spin (removing the pre-lock dark-gold tint on `isWinner`).
 - **`apps/suit-overlay/src/views/GiveawayRouletteWheel.tsx`:** highlights in gold only the exact landed winner wedge (`sample.isLocked && slice.isWinner && idx === sample.activeSliceIndex`) upon lock.
@@ -103,9 +103,15 @@ Status: DONE · merged in [#145](https://github.com/0zzyt0/QUANTUM-RACE/pull/145
 
 ## SQP-054 — Read-only v1 source inspector
 
-Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-22 21:32 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966510681) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966649767)
+Status: DONE · merged in [#149](https://github.com/0zzyt0/QUANTUM-RACE/pull/149) (`c41438c`) · Claimed-by: chatgpt · 2026-12-22 21:32 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966510681) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966649767)
 
-[#149](https://github.com/0zzyt0/QUANTUM-RACE/pull/149) on `feature/chatgpt/SQP-054-v1-inspector` includes `develop d430c1a` after #148. [Source diagnosis and evidence](docs/handoff/2026-12-22-chatgpt-SQP-054-v1-inspector.md). [Muse's review](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7967638613) cleared the initial version. WAL integrity and Windows path checks in `82a2313` await re-review. No profile switch, real data, UI or economic writes.
+[#149](https://github.com/0zzyt0/QUANTUM-RACE/pull/149) (`c41438c`) merged after Muse CLEAR and owner approval. [Source diagnosis and evidence](docs/handoff/2026-12-22-chatgpt-SQP-054-v1-inspector.md). No profile switch, real data, UI or economic writes.
+
+## SQP-058 — SUIT v1 import, profile selection and recovery
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini (reassigned from chatgpt in [#7982732672](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7982732672); initial implementation by chatgpt) · 2026-12-23 Europe/Madrid · [Initial TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971526786) · [Reassignment TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7982776659)
+
+`feature/chatgpt/SQP-058-v1-import` synced onto `develop` (`c41438c`, after `#149` merged; diff narrowed strictly to the 35-file importer delta). [Draft #153](https://github.com/0zzyt0/QUANTUM-RACE/pull/153) implements offline profile selection, migration, recovery and Windows startup controls. [Evidence and limitations](docs/handoff/2026-12-23-chatgpt-SQP-058-v1-import.md). End-to-end economic audit completed by Gemini; Muse independent review and explicit owner approval required before merge (kept in draft).
 
 ## SQP-047 — Minería Loca engine in Rust
 

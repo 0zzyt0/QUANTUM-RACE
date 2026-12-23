@@ -96,7 +96,18 @@ impl TwitchAuth {
         broadcaster: &str,
         bot: &str,
     ) -> Result<Self> {
-        let session = Session::open(client_id, environment, broadcaster, bot).await?;
+        Self::open_profile(client_id, environment, broadcaster, bot, None).await
+    }
+
+    /// A newly installed database must never inherit earlier OAuth pins or tokens.
+    pub async fn open_profile(
+        client_id: &str,
+        environment: DataEnvironment,
+        broadcaster: &str,
+        bot: &str,
+        generation: Option<uuid::Uuid>,
+    ) -> Result<Self> {
+        let session = Session::open(client_id, environment, broadcaster, bot, generation).await?;
         Ok(Self::start_in(session, environment))
     }
 

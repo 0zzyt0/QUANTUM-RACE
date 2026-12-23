@@ -1,6 +1,6 @@
 // SQP-050: exercise storage assumptions on disposable files before implementing the Rust importer.
 import Database from 'better-sqlite3';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { constants, copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -113,6 +113,12 @@ for (const environment of ['demo', 'production'] as const) {
     const review = await snapshot(source, 'review.sqlite');
     writer.exec('ROLLBACK');
     const info = await inspectBackup(review, environment);
+    // Optional bridge to the Rust integration test. Export only this synthetic
+    // standalone snapshot, never the live writer or an existing installation.
+    const crosscheck = process.env.SUIT_V1_IMPORT_CROSSCHECK;
+    if (crosscheck) {
+      copyFileSync(review, join(crosscheck, `${environment}.sqlite`), constants.COPYFILE_EXCL);
+    }
     expect(info.migrations).toBe(26);
     await expect(
       inspectBackup(review, environment === 'demo' ? 'production' : 'demo'),

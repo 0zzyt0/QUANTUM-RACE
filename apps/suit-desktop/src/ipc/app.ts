@@ -9,7 +9,17 @@ export interface AppStatus {
   appliedMigrations: string[];
 }
 
+export type ProfileTask = 'importDemo' | 'importProduction' | 'startEmpty' | 'switch';
+export interface ProfileStatus {
+  available: boolean;
+  demo: boolean;
+  production: boolean;
+  pending: ProfileTask | null;
+}
+
 export const appIpc = {
+  profile: (task: ProfileTask | 'status' | 'cancel', english: boolean) =>
+    invoke<ProfileStatus>('app_profile', { task, english }),
   getStatus: () => invoke<AppStatus>('app_get_status'),
   /**
    * After `database: 'error'`: try to open the database again. The status goes

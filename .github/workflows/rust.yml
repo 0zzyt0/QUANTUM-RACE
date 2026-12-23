@@ -76,5 +76,24 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Test v1 diagnosis on disposable Windows databases
+      - name: Test v1 import, Windows file locks and interrupted recovery on disposable files
         run: cargo test --locked -p suit-import
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Build resources for the Windows shell
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @quantum-race/suit-desktop build
+          pnpm --filter @quantum-race/suit-overlay build
+      - name: Import standalone snapshots from the v1 wallet writer
+        run: |
+          $env:SUIT_V1_IMPORT_CROSSCHECK = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString())
+          New-Item -ItemType Directory -Path $env:SUIT_V1_IMPORT_CROSSCHECK | Out-Null
+          pnpm exec vitest run tests/integration/suit-import-rehearsal.test.ts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --locked -p suit-import --test v1_writer -- --ignored
+      - name: Check native Windows profile dialogs
+        run: cargo check --locked -p suit-desktop

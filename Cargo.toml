@@ -15,6 +15,7 @@ repository = "https://github.com/0zzyt0/QUANTUM-RACE"
 # Pinned baseline (ADR-0023 §2). Upgrades need a TAKE in #81.
 [workspace.dependencies]
 suit-core = { path = "crates/suit-core" }
+suit-import = { path = "crates/suit-import" }
 suit-db = { path = "crates/suit-db" }
 suit-economy = { path = "crates/suit-economy" }
 suit-games = { path = "crates/suit-games" }

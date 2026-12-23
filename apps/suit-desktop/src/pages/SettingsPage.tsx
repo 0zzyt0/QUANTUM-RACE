@@ -9,6 +9,7 @@ import {
 import { setLanguage, type Language } from '../i18n';
 import type { DockPosition } from '../nav';
 import type { AppStatus } from '../ipc';
+import { ProfilePanel } from '../components/ProfilePanel';
 import { AudioMixerPanel } from '../components/AudioMixerPanel';
 import { BackupRestorePanel } from '../components/BackupRestorePanel';
 import { DiscordControlPanel } from '../components/DiscordControlPanel';
@@ -95,6 +96,7 @@ export function SettingsPage({ dock, onDock, status }: Props) {
           <dt>{t('settings.migrations')}</dt>
           <dd className="suit-num">{status?.appliedMigrations.length ?? 0}</dd>
         </dl>
+        {status?.database === 'ready' && <ProfilePanel current={status.environment} />}
       </SuitPanel>
     </div>
   );

@@ -22,12 +22,17 @@ fn schema_sql(db: &Connection) -> Result<Vec<String>> {
 
 // Rebuild the expected schema from the same frozen SQL used by v1. Never run
 // source definitions or migrations against the file being inspected.
-pub(crate) fn schema(path: &Path) -> Result<()> {
+pub(crate) fn schema(path: &Path, suit: bool) -> Result<()> {
+    let expected = if suit {
+        MIGRATIONS
+    } else {
+        &MIGRATIONS[..V1_COUNT]
+    };
     let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON;")?;
     let reference = Connection::open_in_memory()?;
     reference.execute_batch("CREATE TABLE database_migrations (id TEXT PRIMARY KEY NOT NULL, applied_at INTEGER NOT NULL)")?;
-    for migration in &MIGRATIONS[..V1_COUNT] {
+    for migration in expected {
         reference.execute_batch(migration.sql)?;
     }
     if schema_sql(&db)? != schema_sql(&reference)? {
@@ -35,7 +40,7 @@ pub(crate) fn schema(path: &Path) -> Result<()> {
     }
     let mut statement = db.prepare("SELECT id, applied_at FROM database_migrations ORDER BY id")?;
     let mut rows = statement.query([])?;
-    for migration in &MIGRATIONS[..V1_COUNT] {
+    for migration in expected {
         let row = rows.next()?.ok_or(Blocker::UnsupportedMigrations)?;
         if row.get::<_, String>(0)? != migration.id
             || !(0..=MAX_EXACT).contains(&row.get::<_, i64>(1)?)
@@ -49,7 +54,11 @@ pub(crate) fn schema(path: &Path) -> Result<()> {
     Ok(())
 }
 
-pub(crate) async fn report(db: &mut SqliteConnection, expected: DataEnvironment) -> Result<Report> {
+pub(crate) async fn report(
+    db: &mut SqliteConnection,
+    expected: DataEnvironment,
+    suit: bool,
+) -> Result<Report> {
     let integrity: Vec<String> = sqlx::query_scalar("PRAGMA integrity_check")
         .fetch_all(&mut *db)
         .await?;
@@ -99,7 +108,26 @@ pub(crate) async fn report(db: &mut SqliteConnection, expected: DataEnvironment)
     if expected == DataEnvironment::Production && wallet_since.is_none() {
         blockers.push(Blocker::LegacyWallet);
     }
-    let pending = obligations::pending(db, expected).await?;
+    let mut pending = obligations::pending(db, expected).await?;
+    if suit {
+        if !suit_games::lobby::active_games(db).await.map_err(|_| Blocker::InconsistentState)?.is_empty() {
+            blockers.push(Blocker::ActiveGame);
+        }
+        pending.giveaways += sqlx::query_scalar::<_,i64>(
+            "SELECT count(*) FROM suit_giveaways WHERE state IN ('open','closed')"
+        ).fetch_one(&mut *db).await?;
+    } else if sqlx::query("SELECT 1 FROM application_settings WHERE key GLOB 'suit_*' OR key GLOB 'suit.*' UNION ALL SELECT 1 FROM audit_logs WHERE action GLOB 'suit.*'")
+        .fetch_optional(&mut *db).await?.is_some() {
+        return Err(Blocker::UnexpectedSchema);
+    }
+    for kind in [
+        suit_economy::settings::EarningKind::Qc,
+        suit_economy::settings::EarningKind::Tickets,
+    ] {
+        suit_economy::settings::earning_enabled_now(db, kind)
+            .await
+            .map_err(|_| Blocker::InvalidData)?;
+    }
     for (count, reason) in [
         (pending.coin, Blocker::Coin),
         (pending.quiz, Blocker::Quiz),

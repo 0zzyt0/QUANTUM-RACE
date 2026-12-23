@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-23 — Gemini — SQP-058 synced onto develop (`00b491e`) & end-to-end economic audit completed
+
+- Reassigned [Draft #153](https://github.com/0zzyt0/QUANTUM-RACE/pull/153) (`feature/chatgpt/SQP-058-v1-import`) per Owner/Muse in [#7982732672](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7982732672); registered [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7982776659).
+- Merged `origin/develop` through `00b491e` (after `#149`, `#152`, `#156`, and `#154`) preserving 100 % of ChatGPT's importer code and reducing the PR diff strictly to the 35-file importer delta (zero `#149` inspector duplication).
+- Audited every changed Rust, TypeScript, i18n, and workflow file end-to-end against ADR-0025: read-only/byte-identical v1 source handling (`files::guard` with Windows `share_mode(1)`), fail-closed startup & `check_binding` before Twitch/OBS start, exact row-by-row v1 table SHA-256 comparison across real SUIT migrations, empty-production wallet activation compatibility with `production_wallet_since`, idempotent recovery & rollback rehearsal, generation-scoped Twitch vault/config & OBS overlay directories (verifying `create_dir_all`), `predates_profile` delayed-input rejection inside writer transactions, `rfd 0.15.4` `common-controls-v6` `TaskDialogIndirect` cancel-first button/ESC behavior, and 100 % locale key parity (`es.json` / `en.json`).
+- Verified locally (Prettier, ESLint, 4× `tsc --noEmit`, `tests/integration/suit-import-rehearsal.test.ts` 3/3, Vite desktop/overlay builds) and confirmed **CI 4/4 green** on `3f13f81` (`checks`, `rust`, `windows-build`, `windows-inspector` including Windows locks, recovery, v1 writer cross-check, and native desktop check). Running final CI on the synchronized head over `00b491e`. Kept in **draft** awaiting Muse independent review and explicit Owner economic approval.
+
 ## 2026-12-23 — Gemini — SQP-059 OBS Giveaway Roulette real-entrant repeating (< 8) & suspense polish synced onto develop (`38179a9`)
 
 - Following Claude's note on `#152` (`SQP-057`) and Owner's explicit selection of **Option A**, claimed `SQP-059` ([TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7972661076)) on branch `feature/gemini/SQP-059-roulette-real-entrants-polish`, synced onto `develop` (`38179a9`, after `#152` merged) per [Muse sync order](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7983033054).
@@ -31,6 +38,12 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 - The OBS `giveaway` snapshot now carries `entrants` (`displayName` + `weight`, no ids) once drawn: the entrants the draw counted, without the excluded ones. Nothing before the draw; the overlay hub also drops the list until `drawn`. No economy, draw, IPC or overlay-app change.
 - Verified locally: `cargo fmt --check`, `cargo clippy --workspace --all-targets -D warnings`, `cargo test --workspace` all green; `pnpm check` 882 passed, 1 skipped. Not verified live in OBS.
 - [Handoff](docs/handoff/2026-12-23-claude-SQP-057-roulette-entrants.md). Pending: Muse review, Owner approval to merge; Gemini may reduce the `Piloto #N` padding now that names arrive.
+
+## 2026-12-23 — ChatGPT — SQP-058 offline import and Windows recovery
+
+Claimed in `e88b7be` after [Muse's assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971404104). [Draft #153](https://github.com/0zzyt0/QUANTUM-RACE/pull/153) depends on #149. Implemented the importer, native review, isolated connections and startup recovery in `54d644d`, then synchronized develop in `261e170`. Added generation checks and a v1 writer cross-check in `d832b95`. Local Clippy initially flagged an owned comparison. After correcting that and rerunning with the fixture environment set, all 162 targeted Rust tests and the v1 cross-check passed. Local `pnpm check` passed with 882 tests and one skipped. [Handoff](docs/handoff/2026-12-23-chatgpt-SQP-058-v1-import.md). Final Windows CI, independent review, interactive walkthrough and explicit owner approval remain separate gates. No live data or economic action on an installation.
+
+Synced [#153](https://github.com/0zzyt0/QUANTUM-RACE/pull/153) with `develop 461e34c` after #151. Preserved both log entries. On `12e177d` the Windows recovery and v1 writer steps passed. The native shell check was still running during this sync.
 
 ## 2026-12-22 — Gemini — SQP-056 Star Citizen MobiGlas animated Twitch alerts synced onto develop (`5c35e5b`)
 

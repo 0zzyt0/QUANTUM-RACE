@@ -180,6 +180,18 @@ async fn begin_event(
     begin(pool, channel, environment).await
 }
 
+/// Reject delayed events and commands from before this database was installed.
+/// The lookup uses the settings primary key inside the same writer transaction.
+pub async fn predates_profile(conn: &mut SqliteConnection, sent_at: Millis) -> Result<bool> {
+    let cutoff: Option<i64> = sqlx::query_scalar(
+        "SELECT updated_at FROM application_settings WHERE key='suit_profile_installed'",
+    )
+    .fetch_optional(conn)
+    .await
+    .map_err(storage)?;
+    Ok(cutoff.is_some_and(|at| sent_at <= at))
+}
+
 /// True only for a newly committed receipt.
 async fn process(
     pool: &SqlitePool,
@@ -190,6 +202,10 @@ async fn process(
     end: Option<&mut stream_end::StreamEnd>,
 ) -> Result<bool> {
     let mut tx = begin_event(pool, channel, environment).await?;
+    if predates_profile(&mut tx, event.sent_at).await? {
+        tx.rollback().await.map_err(storage)?;
+        return Ok(false);
+    }
     let previous: Option<(String, Option<String>, Millis)> = sqlx::query_as(
         "SELECT event_type,twitch_user_id,sent_at FROM twitch_event_receipts WHERE message_id=?",
     )

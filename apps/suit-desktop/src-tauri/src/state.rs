@@ -9,6 +9,8 @@ use tokio::sync::{Mutex, OnceCell, RwLock};
 pub struct AppState {
     pub data_dir: PathBuf,
     pub environment: DataEnvironment,
+    generation: Option<uuid::Uuid>,
+    require_existing: bool,
     db: OnceCell<Database>,
     open_error: RwLock<Option<Error>>,
     /// Serializes open attempts: two must never touch the file at once.
@@ -28,16 +30,42 @@ pub struct AppState {
 }
 
 impl AppState {
+    #[cfg(test)]
     pub fn new(data_dir: PathBuf, environment: DataEnvironment, overlay_dir: PathBuf) -> Self {
+        Self::for_profile(data_dir, environment, overlay_dir, None, false)
+    }
+
+    pub fn for_profile(
+        data_dir: PathBuf,
+        environment: DataEnvironment,
+        overlay_dir: PathBuf,
+        generation: Option<uuid::Uuid>,
+        require_existing: bool,
+    ) -> Self {
+        let connections = generation
+            .map(|id| data_dir.join("connections").join(id.to_string()))
+            .unwrap_or_else(|| data_dir.clone());
         // Accepted `!turbo` go from the chat router to the race host.
         let (turbo_tx, turbo_rx) = tokio::sync::mpsc::unbounded_channel();
-        let overlay = crate::overlay::OverlayRuntime::new(&data_dir, environment, overlay_dir);
+        let overlay = crate::overlay::OverlayRuntime::for_profile(
+            &data_dir,
+            environment,
+            overlay_dir,
+            &connections,
+        );
         // Twitch alerts go to the OBS alerts page (SQP-036).
         let alerts = crate::alerts::AlertPublisher::new(overlay.hub.clone());
         let music = overlay.music.clone();
         Self {
-            twitch: crate::twitch::TwitchHub::with_alerts(data_dir.clone(), environment, alerts)
-                .with_turbo(turbo_tx),
+            generation,
+            require_existing,
+            twitch: crate::twitch::TwitchHub::with_alerts(
+                connections,
+                environment,
+                alerts,
+                generation,
+            )
+            .with_turbo(turbo_tx),
             overlay,
             coin: crate::coin::CoinHost::default(),
             quiz: crate::quiz::QuizHost::default(),
@@ -65,8 +93,27 @@ impl AppState {
         if self.db.get().is_some() {
             return;
         }
+        if self.require_existing && !self.db_path().is_file() {
+            *self.open_error.write().await = Some(Error::integrity("missing profile"));
+            return;
+        }
         match open_database(OpenOptions::new(self.db_path(), self.environment)).await {
             Ok(db) => {
+                let expected = self.generation.map(|id| id.to_string());
+                let bound = match db.pool.acquire().await {
+                    Ok(mut conn) => {
+                        suit_import::maintenance::check_binding(&mut conn, expected.as_deref())
+                            .await
+                            .is_ok()
+                    }
+                    Err(_) => false,
+                };
+                if !bound {
+                    db.pool.close().await;
+                    *self.open_error.write().await =
+                        Some(Error::integrity("profile binding mismatch"));
+                    return;
+                }
                 tracing::info!(applied = ?db.applied_migrations, "database ready");
                 // A new file gets the SUIT reward rules (1 Ticket = 1000 QC, unified QC).
                 if let Err(e) = seed_rules(&db).await {
@@ -120,8 +167,7 @@ pub fn data_dir(app: &tauri::AppHandle) -> Result<PathBuf, Box<dyn std::error::E
     Ok(app.path().app_data_dir()?.join("data"))
 }
 
-/// Demo until the production switch exists in Settings (SQP backlog):
-/// nothing in this build should ever write production data by accident.
+/// Development override for isolated test directories only.
 pub fn environment_from_env() -> DataEnvironment {
     match std::env::var("SUIT_ENV").as_deref() {
         Ok("production") => DataEnvironment::Production,
