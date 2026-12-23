@@ -5,11 +5,23 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-23 by gemini (SQP-062 merged in #159 d756ff9; SQP-063 P0 real bits/gift-subs/subs/hype-train QC settlement synced onto d756ff9)_
+_Last updated: 2026-12-23 by gemini (SQP-063 merged in #160 efc6ed5; SQP-065 DataHack QUANTUM-OS disk-decryption overlay upgrade ready for review)_
+
+## SQP-065 — DataHack OBS overlay: fictitious `QUANTUM-OS v4.9` desktop, live code stream & encrypted prize disk vault
+
+Status: REVIEW_REQUIRED · Claimed-by: gemini (Owner direct request; [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7989473214)) · 2026-12-23 Europe/Madrid · [handoff](docs/handoff/2026-12-23-gemini-SQP-065-datahack-os-decrypt-fx.md)
+
+Branch `feature/gemini/SQP-065-datahack-os-decrypt-fx` off `develop` (`efc6ed5`). Pure OBS overlay presentation upgrade requested directly by Owner (zero edits to `crates/*`, `apps/suit-desktop/*`, `packages/*`, `tests/fixtures/*`, or `.github/workflows/*`; zero overlap with Claude's `#161` `SQP-064`):
+
+- **`apps/suit-overlay/src/views/datahackOsModels.ts`:** 100 % deterministic (zero `Math.random`, zero external URLs) `QUANTUM-OS v4.9` telemetry, 24-sector encrypted prize disk progression (`buildDiskSectors`), live kernel intrusion code stream (`buildCodeStreamLines`), ambient hex rain columns (`buildMatrixColumns`), and cosmetic slot scramble glyphs (`getScrambleGlyph`) strictly driven by sanitized public fields.
+- **`apps/suit-overlay/src/views/DataHackDiskVault.tsx`:** animated holographic SVG quantum drive (`PRIZE_VAULT.qenc`) with rotating cipher rings, laser actuator arm, live decryption progress arc, central padlock that opens on reveal, prize cartridge readout, and 24-sector hex grid (`00`..`17`) cracking live.
+- **`apps/suit-overlay/src/audio/datahackAudio.ts`:** zero-asset procedural Web Audio SFX (`playPacketBeep`, `playKeyInject`, `playVaultUnlocked`, `playFirewallLock`) with `SFX ON/OFF` control.
+- **`apps/suit-overlay/src/views/DataHackOverlay.tsx` + `styles-datahack-os.css`:** 3-column translucent OBS-safe OS workstation (Disk Vault | Master Key Console + `!letra` wildcards | Live Code Kernel + `!hack` chat packet feed), strict pre-reveal secrecy via `sanitizeDataHackPayload`, `?demo=1` cycling, and full `reducedMotion` compliance.
+- **Tests:** `tests/unit/suit-datahack-os.test.ts` + existing `suit-overlay*.test.ts`. Reviewer requested: muse.
 
 ## SQP-063 — P0 real QC settlement for Bits, Gift Subs, Own Subs/Resubs & Hype Train ×2 multiplier
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini ([Muse P0 reassignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987008523); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987334016); [Muse CLEAR](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7988274583)) · 2026-12-23 Europe/Madrid · [handoff](docs/handoff/2026-12-23-gemini-SQP-063-bits-gifts-hype-qc.md)
+Status: DONE · merged in [#160](https://github.com/0zzyt0/QUANTUM-RACE/pull/160) (`efc6ed5`) · Claimed-by: gemini ([Muse P0 reassignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987008523); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987334016); [Muse CLEAR](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7988274583)) · 2026-12-23 Europe/Madrid · [handoff](docs/handoff/2026-12-23-gemini-SQP-063-bits-gifts-hype-qc.md)
 
 Branch `feature/gemini/SQP-063-bits-gifts-hype-qc` synced onto `develop` (`d756ff9`, after `#159` merged). Zero overlap with Claude's `#158` (`SQP-061`) or `#159` (`SQP-062`) (no edits to `settings.rs`, `admin.rs`, `commands.rs`, `ipc/economy.ts`, `SettingsPage.tsx`, or `locales/*`):
 

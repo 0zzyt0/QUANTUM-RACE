@@ -1,0 +1,859 @@
+/* SQP-065: QUANTUM-OS v4.9 Fictitious OS + Live Code + Encrypted Prize Disk Vault for DataHack */
+
+.ov-datahack.ov-qos-stage {
+  position: relative;
+  border-color: rgb(0 224 255 / 0.34);
+  box-shadow:
+    inset 0 0 42px rgb(0 224 255 / 0.08),
+    0 18px 46px rgb(2 6 16 / 0.55);
+}
+
+.ov-datahack.ov-qos-stage.is-intrusion {
+  border-color: rgb(244 63 94 / 0.55);
+  box-shadow:
+    inset 0 0 48px rgb(244 63 94 / 0.14),
+    0 18px 48px rgb(2 6 16 / 0.6);
+}
+
+.ov-datahack.ov-qos-stage.is-verifying {
+  border-color: rgb(250 204 21 / 0.62);
+  box-shadow:
+    inset 0 0 54px rgb(250 204 21 / 0.14),
+    0 18px 48px rgb(2 6 16 / 0.62);
+}
+
+.ov-datahack.ov-qos-stage.is-unlocked {
+  border-color: rgb(16 185 129 / 0.78);
+  box-shadow:
+    inset 0 0 64px rgb(16 185 129 / 0.24),
+    0 0 36px rgb(16 185 129 / 0.26);
+}
+
+.ov-datahack.ov-qos-stage.is-sealed {
+  border-color: rgb(244 63 94 / 0.78);
+  box-shadow:
+    inset 0 0 60px rgb(244 63 94 / 0.26),
+    0 0 28px rgb(244 63 94 / 0.22);
+}
+
+/* Subtle transparent-safe OS ambient hex rain + scanline layer */
+.ov-qos-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ov-qos-backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgb(255 255 255 / 0.024) 0px,
+      rgb(255 255 255 / 0.024) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    radial-gradient(circle at 18% 22%, rgb(0 224 255 / 0.11), transparent 46%),
+    radial-gradient(circle at 82% 76%, rgb(244 63 94 / 0.11), transparent 48%);
+}
+
+.ov-qos-stage.is-unlocked .ov-qos-backdrop::before {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgb(255 255 255 / 0.02) 0px,
+      rgb(255 255 255 / 0.02) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    radial-gradient(circle at 50% 45%, rgb(16 185 129 / 0.22), transparent 58%),
+    radial-gradient(circle at 20% 25%, rgb(250 204 21 / 0.14), transparent 44%);
+}
+
+.ov-qos-matrix-col {
+  position: absolute;
+  top: -120%;
+  margin: 0;
+  white-space: pre;
+  font-family: var(--ov-font-mono);
+  font-size: 11px;
+  line-height: 1.45;
+  letter-spacing: 0.12em;
+  color: rgb(56 189 248 / 0.16);
+  animation-name: ov-qos-rain;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.ov-qos-stage.is-intrusion .ov-qos-matrix-col {
+  color: rgb(251 113 133 / 0.2);
+}
+
+.ov-qos-stage.is-unlocked .ov-qos-matrix-col {
+  color: rgb(52 211 153 / 0.26);
+}
+
+@keyframes ov-qos-rain {
+  from {
+    transform: translateY(0%);
+  }
+  to {
+    transform: translateY(230%);
+  }
+}
+
+.ov-qos-sweep {
+  position: absolute;
+  inset: -40% 0 auto 0;
+  height: 110px;
+  background: linear-gradient(180deg, transparent, rgb(0 224 255 / 0.1), transparent);
+  animation: ov-qos-scan 6.5s linear infinite;
+}
+
+.ov-qos-stage.is-intrusion .ov-qos-sweep {
+  background: linear-gradient(180deg, transparent, rgb(244 63 94 / 0.13), transparent);
+}
+
+.ov-qos-stage.is-unlocked .ov-qos-sweep {
+  background: linear-gradient(180deg, transparent, rgb(16 185 129 / 0.18), transparent);
+}
+
+@keyframes ov-qos-scan {
+  0% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(960%);
+  }
+}
+
+/* Main OS HUD shell */
+.ov-qos-hud {
+  gap: 12px;
+  padding: 14px 18px;
+}
+
+/* Top OS Menu Bar */
+.ov-qos-menubar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid rgb(56 189 248 / 0.34);
+  background: linear-gradient(90deg, rgb(4 11 24 / 0.9), rgb(9 18 36 / 0.84));
+  box-shadow: 0 6px 20px rgb(2 6 16 / 0.42);
+}
+
+.ov-qos-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ov-qos-os-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 5px;
+  font-family: var(--ov-font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #e0f2fe;
+  background: linear-gradient(135deg, rgb(0 224 255 / 0.24), rgb(59 130 246 / 0.18));
+  border: 1px solid rgb(0 224 255 / 0.48);
+}
+
+.ov-qos-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 8px #38bdf8;
+  animation: ov-qos-blink 1.2s ease-in-out infinite;
+}
+
+.ov-qos-stage.is-intrusion .ov-qos-live-dot {
+  background: #fb7185;
+  box-shadow: 0 0 9px #f43f5e;
+}
+
+.ov-qos-stage.is-unlocked .ov-qos-live-dot {
+  background: #34d399;
+  box-shadow: 0 0 10px #10b981;
+}
+
+@keyframes ov-qos-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.32;
+  }
+}
+
+.ov-qos-kernel-tag {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: rgb(148 163 184 / 0.9);
+}
+
+.ov-qos-phase-pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  border: 1px solid rgb(56 189 248 / 0.45);
+  background: rgb(56 189 248 / 0.14);
+  color: #bae6fd;
+}
+
+.ov-qos-stage.is-intrusion .ov-qos-phase-pill {
+  border-color: rgb(244 63 94 / 0.65);
+  background: rgb(244 63 94 / 0.18);
+  color: #fecdd3;
+}
+
+.ov-qos-stage.is-verifying .ov-qos-phase-pill {
+  border-color: rgb(250 204 21 / 0.65);
+  background: rgb(250 204 21 / 0.18);
+  color: #fef08a;
+}
+
+.ov-qos-stage.is-unlocked .ov-qos-phase-pill {
+  border-color: rgb(16 185 129 / 0.72);
+  background: rgb(16 185 129 / 0.22);
+  color: #a7f3d0;
+}
+
+.ov-qos-sfx-btn {
+  pointer-events: auto;
+  cursor: pointer;
+  padding: 3px 9px;
+  border-radius: 5px;
+  border: 1px solid rgb(148 163 184 / 0.34);
+  background: rgb(15 23 42 / 0.78);
+  color: #cbd5e1;
+  font-family: var(--ov-font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+}
+
+.ov-qos-sfx-btn.is-on {
+  border-color: rgb(0 224 255 / 0.5);
+  color: #7dd3fc;
+}
+
+/* Main OS Window Frame */
+.ov-qos-window {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  border: 1px solid rgb(56 189 248 / 0.34);
+  background: rgb(5 11 22 / 0.84);
+  backdrop-filter: blur(8px);
+  overflow: hidden;
+  box-shadow: 0 14px 36px rgb(2 6 16 / 0.52);
+}
+
+.ov-qos-stage.is-intrusion .ov-qos-window {
+  border-color: rgb(244 63 94 / 0.44);
+}
+
+.ov-qos-stage.is-unlocked .ov-qos-window {
+  border-color: rgb(16 185 129 / 0.65);
+}
+
+.ov-qos-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 14px;
+  background: linear-gradient(90deg, rgb(12 22 42 / 0.94), rgb(8 16 32 / 0.88));
+  border-bottom: 1px solid rgb(148 163 184 / 0.2);
+}
+
+.ov-qos-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ov-qos-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.ov-qos-dot.is-r {
+  background: #f43f5e;
+}
+.ov-qos-dot.is-y {
+  background: #facc15;
+}
+.ov-qos-dot.is-g {
+  background: #10b981;
+}
+
+.ov-qos-window-tab {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: #e2e8f0;
+}
+
+.ov-qos-window-status {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #38bdf8;
+}
+
+.ov-qos-stage.is-intrusion .ov-qos-window-status {
+  color: #fb7185;
+}
+
+.ov-qos-stage.is-unlocked .ov-qos-window-status {
+  color: #34d399;
+}
+
+/* 3-Column OS Desktop Workspace */
+.ov-qos-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 268px minmax(0, 1fr) 310px;
+  gap: 12px;
+  padding: 12px;
+}
+
+.ov-qos-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgb(148 163 184 / 0.2);
+  background: rgb(4 9 19 / 0.78);
+}
+
+.ov-qos-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 7px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgb(148 163 184 / 0.16);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  color: #94a3b8;
+}
+
+.ov-qos-pane-title {
+  font-weight: 700;
+  color: #e0f2fe;
+}
+
+.ov-qos-badge {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  background: rgb(56 189 248 / 0.12);
+  border: 1px solid rgb(56 189 248 / 0.3);
+  color: #7dd3fc;
+}
+
+/* Left Pane: Encrypted Prize Disk Vault */
+.ov-qos-disk-pane {
+  gap: 8px;
+  color: #38bdf8;
+}
+
+.ov-qos-disk-pane.is-intrusion {
+  color: #fb7185;
+}
+
+.ov-qos-disk-pane.is-verifying {
+  color: #facc15;
+}
+
+.ov-qos-disk-pane.is-unlocked {
+  color: #34d399;
+  border-color: rgb(16 185 129 / 0.48);
+  background: linear-gradient(180deg, rgb(6 28 24 / 0.84), rgb(4 12 20 / 0.86));
+}
+
+.ov-qos-disk-pane.is-sealed {
+  color: #f43f5e;
+  border-color: rgb(244 63 94 / 0.5);
+}
+
+.ov-qos-disk-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ov-qos-disk-svg {
+  width: 122px;
+  height: 122px;
+  flex-shrink: 0;
+}
+
+.ov-qos-disk-rotor {
+  transform-origin: 80px 80px;
+  animation: ov-qos-spin 11s linear infinite;
+}
+
+.ov-qos-disk-platter {
+  transform-origin: 80px 80px;
+  animation: ov-qos-spin-rev 7s linear infinite;
+}
+
+.ov-qos-disk-svg.is-intrusion .ov-qos-disk-rotor {
+  animation-duration: 4.5s;
+}
+
+.ov-qos-disk-svg.is-verifying .ov-qos-disk-rotor {
+  animation-duration: 2.2s;
+}
+
+.ov-qos-disk-svg.is-sealed .ov-qos-disk-rotor,
+.ov-qos-disk-svg.is-sealed .ov-qos-disk-platter {
+  animation: none;
+}
+
+.ov-qos-disk-arm {
+  transform-origin: 138px 132px;
+  animation: ov-qos-seek 2.6s ease-in-out infinite alternate;
+}
+
+.ov-qos-disk-svg.is-unlocked .ov-qos-disk-arm,
+.ov-qos-disk-svg.is-sealed .ov-qos-disk-arm {
+  animation: none;
+}
+
+.ov-qos-disk-progress {
+  transition: stroke-dashoffset 260ms ease;
+}
+
+@keyframes ov-qos-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ov-qos-spin-rev {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes ov-qos-seek {
+  from {
+    transform: rotate(-6deg);
+  }
+  to {
+    transform: rotate(10deg);
+  }
+}
+
+.ov-qos-disk-readout {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.ov-qos-disk-pct {
+  font-family: var(--ov-font-display);
+  font-size: 32px;
+  line-height: 1;
+  color: #f8fafc;
+}
+
+.ov-qos-disk-pane.is-unlocked .ov-qos-disk-pct {
+  color: #34d399;
+  text-shadow: 0 0 14px rgb(16 185 129 / 0.55);
+}
+
+.ov-qos-disk-rate {
+  font-size: 11px;
+  color: #7dd3fc;
+}
+
+.ov-qos-prize-cartridge {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid rgb(56 189 248 / 0.34);
+  background: linear-gradient(90deg, rgb(0 224 255 / 0.12), rgb(15 23 42 / 0.85));
+}
+
+.ov-qos-prize-cartridge.is-unlocked {
+  border-color: rgb(250 204 21 / 0.65);
+  background: linear-gradient(90deg, rgb(250 204 21 / 0.2), rgb(16 185 129 / 0.2));
+  box-shadow: 0 0 18px rgb(250 204 21 / 0.24);
+}
+
+.ov-qos-prize-cartridge.is-sealed {
+  border-color: rgb(244 63 94 / 0.55);
+  background: rgb(244 63 94 / 0.14);
+}
+
+.ov-qos-cartridge-label {
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  color: #94a3b8;
+}
+
+.ov-qos-cartridge-value {
+  font-family: var(--ov-font-display);
+  font-size: 15px;
+  color: #fef08a;
+}
+
+.ov-qos-sector-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ov-qos-sector-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: #94a3b8;
+}
+
+.ov-qos-sector-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.ov-qos-sector {
+  display: grid;
+  place-items: center;
+  height: 22px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  border: 1px solid rgb(244 63 94 / 0.34);
+  background: rgb(244 63 94 / 0.12);
+  color: #fda4af;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
+}
+
+.ov-qos-sector.is-scanning {
+  border-color: rgb(56 189 248 / 0.78);
+  background: rgb(56 189 248 / 0.24);
+  color: #e0f2fe;
+  box-shadow: 0 0 8px rgb(56 189 248 / 0.45);
+}
+
+.ov-qos-sector.is-cracked {
+  border-color: rgb(16 185 129 / 0.72);
+  background: rgb(16 185 129 / 0.24);
+  color: #a7f3d0;
+  box-shadow: 0 0 8px rgb(16 185 129 / 0.3);
+}
+
+.ov-qos-sector.is-sealed {
+  border-color: rgb(244 63 94 / 0.58);
+  background: rgb(127 29 29 / 0.42);
+  color: #fecdd3;
+}
+
+.ov-qos-mount-line {
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px dashed rgb(148 163 184 / 0.2);
+  font-size: 10px;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Center Pane: Master Key Matrix & Wildcard Injectors */
+.ov-qos-center-pane {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ov-qos-vault-sub {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: #7dd3fc;
+}
+
+.ov-qos-center-pane .ov-hack-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ov-qos-center-pane .ov-hack-cat {
+  font-size: 18px;
+  color: #f8fafc;
+}
+
+.ov-qos-cipher-box {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 14px 12px;
+  border-radius: 8px;
+  border: 1px solid rgb(56 189 248 / 0.26);
+  background: radial-gradient(circle at 50% 45%, rgb(14 30 58 / 0.72), rgb(4 10 20 / 0.92));
+}
+
+.ov-qos-stage.is-intrusion .ov-qos-cipher-box {
+  border-color: rgb(244 63 94 / 0.38);
+}
+
+.ov-qos-stage.is-unlocked .ov-qos-cipher-box {
+  border-color: rgb(16 185 129 / 0.65);
+  background: radial-gradient(circle at 50% 45%, rgb(6 78 59 / 0.42), rgb(4 12 22 / 0.92));
+}
+
+.ov-qos-cipher-label {
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  color: #94a3b8;
+}
+
+.ov-qos-stage .ov-hack-slots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+}
+
+.ov-qos-stage .ov-hack-cell {
+  min-width: 34px;
+  height: 44px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 6px;
+  font-size: 22px;
+  font-weight: 700;
+  border: 1px solid rgb(56 189 248 / 0.35);
+  background: rgb(8 18 36 / 0.88);
+  color: #38bdf8;
+}
+
+.ov-qos-stage .ov-hack-cell.is-blank {
+  border-color: rgb(244 63 94 / 0.42);
+  color: rgb(251 113 133 / 0.78);
+  background: rgb(30 12 24 / 0.65);
+}
+
+.ov-qos-stage .ov-hack-cell.is-letter {
+  border-color: rgb(56 189 248 / 0.75);
+  color: #e0f2fe;
+  box-shadow: 0 0 12px rgb(56 189 248 / 0.34);
+}
+
+.ov-qos-stage .ov-hack-cell.is-space {
+  min-width: 16px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.ov-qos-stage .ov-hack-slots.is-decrypted .ov-hack-cell.is-letter {
+  border-color: #34d399;
+  color: #ecfdf5;
+  background: rgb(6 78 59 / 0.58);
+  box-shadow: 0 0 16px rgb(16 185 129 / 0.52);
+}
+
+.ov-qos-outcome-banner {
+  padding: 10px 14px;
+  border-radius: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ov-qos-outcome-banner.is-unlocked {
+  border: 1px solid rgb(16 185 129 / 0.72);
+  background: linear-gradient(90deg, rgb(16 185 129 / 0.26), rgb(250 204 21 / 0.16));
+  box-shadow: 0 0 24px rgb(16 185 129 / 0.28);
+  color: #ecfdf5;
+}
+
+.ov-qos-outcome-banner.is-unlocked strong {
+  color: #fde047;
+  font-size: 16px;
+}
+
+.ov-qos-outcome-banner.is-sealed {
+  border: 1px solid rgb(244 63 94 / 0.65);
+  background: rgb(244 63 94 / 0.18);
+  color: #fecdd3;
+}
+
+/* Right Pane: Live Hacking Code Kernel + Chat Injection Packets */
+.ov-qos-code-pane {
+  gap: 8px;
+}
+
+.ov-qos-code-stream {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid rgb(56 189 248 / 0.2);
+  background: rgb(2 7 15 / 0.9);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10.5px;
+  line-height: 1.35;
+  overflow: hidden;
+}
+
+.ov-qos-code-line {
+  display: flex;
+  gap: 7px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ov-qos-code-prefix {
+  flex-shrink: 0;
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+.ov-qos-code-line.is-sys {
+  color: #94a3b8;
+}
+.ov-qos-code-line.is-hex {
+  color: #38bdf8;
+}
+.ov-qos-code-line.is-cmd {
+  color: #e2e8f0;
+}
+.ov-qos-code-line.is-ok {
+  color: #34d399;
+}
+.ov-qos-code-line.is-warn {
+  color: #fde047;
+}
+.ov-qos-code-line.is-err {
+  color: #fb7185;
+}
+
+.ov-qos-attempts-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ov-qos-attempts-head {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: #94a3b8;
+}
+
+.ov-qos-stage .ov-hack-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.ov-qos-stage .ov-hack-log li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  font-size: 11px;
+  border: 1px solid rgb(244 63 94 / 0.26);
+  background: rgb(244 63 94 / 0.08);
+  color: #fecdd3;
+}
+
+.ov-qos-stage .ov-hack-log li.is-match {
+  border-color: rgb(16 185 129 / 0.65);
+  background: rgb(16 185 129 / 0.2);
+  color: #a7f3d0;
+  box-shadow: 0 0 12px rgb(16 185 129 / 0.24);
+}
+
+.ov-qos-attempt-tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgb(244 63 94 / 0.2);
+  color: #fda4af;
+}
+
+.ov-qos-stage .ov-hack-log li.is-match .ov-qos-attempt-tag {
+  background: rgb(16 185 129 / 0.3);
+  color: #6ee7b7;
+}
+
+.ov-qos-empty-log {
+  padding: 10px 8px;
+  border-radius: 6px;
+  border: 1px dashed rgb(148 163 184 / 0.24);
+  font-size: 11px;
+  color: #64748b;
+  text-align: center;
+}
+
+/* Reduced motion */
+.ov-qos-stage.is-reduced-motion .ov-qos-matrix-col,
+.ov-qos-stage.is-reduced-motion .ov-qos-sweep,
+.ov-qos-stage.is-reduced-motion .ov-qos-live-dot,
+.ov-qos-stage.is-reduced-motion .ov-qos-disk-rotor,
+.ov-qos-stage.is-reduced-motion .ov-qos-disk-platter,
+.ov-qos-stage.is-reduced-motion .ov-qos-disk-arm {
+  animation: none !important;
+}
+
+@media (max-width: 1060px) {
+  .ov-qos-grid {
+    grid-template-columns: 220px minmax(0, 1fr) 250px;
+  }
+}
