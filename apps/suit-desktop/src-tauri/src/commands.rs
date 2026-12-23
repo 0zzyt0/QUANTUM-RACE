@@ -339,12 +339,18 @@ pub async fn economy_bank_bulk_action(
             kind,
             amount,
             only_live,
-        } => (suit_economy::BulkBankAction::Credit { kind, amount }, only_live),
+        } => (
+            suit_economy::BulkBankAction::Credit { kind, amount },
+            only_live,
+        ),
         BankBulkInput::Seize {
             kind,
             amount,
             only_live,
-        } => (suit_economy::BulkBankAction::Seize { kind, amount }, only_live),
+        } => (
+            suit_economy::BulkBankAction::Seize { kind, amount },
+            only_live,
+        ),
         BankBulkInput::ZeroAll { qc, tickets } => {
             (suit_economy::BulkBankAction::ZeroAll { qc, tickets }, false)
         }
