@@ -62,6 +62,21 @@ export interface EarningSettingsState {
   settings: EarningSettings;
 }
 
+/** Which balance a manual adjustment changes (SQP-062). */
+export type BalanceKind = 'qc' | 'tickets';
+
+/** The viewer an admin action targets, checked again in Rust. */
+export interface ViewerRef {
+  login: string;
+  userId: number;
+}
+
+/** How many viewers a reset covered and how many balances it set to zero. */
+export interface ResetSummary {
+  users: number;
+  changed: number;
+}
+
 /**
  * The two earning switches (SQP-061). OFF keeps every balance and stops new
  * earnings of that kind; Tickets OFF also stops `!canjear`. A production file
@@ -91,6 +106,27 @@ export const economyIpc = {
    */
   setEarningSettings: (settings: EarningSettings) =>
     invoke<EarningSettingsState>('economy_set_earning_settings', { settings }),
+  /**
+   * Adds (`amount > 0`) or removes (`amount < 0`) QC or Tickets; audited, allowed
+   * while earnings are paused, never below zero. Errors: `AUDIT_REASON_REQUIRED`,
+   * `INSUFFICIENT_QP` / `NEGATIVE_BALANCE`, `NOT_FOUND`, `CONFLICT` (the login now
+   * names another viewer), `INVALID_ARGUMENT`, `INVALID_STATE_TRANSITION`.
+   */
+  adjustBalance: (viewer: ViewerRef, kind: BalanceKind, amount: number, reason: string) =>
+    invoke<ViewerSummary>('economy_adjust_balance', {
+      login: viewer.login,
+      userId: viewer.userId,
+      kind,
+      amount,
+      reason,
+    }),
+  /**
+   * Sets the chosen balances to zero for one viewer (`target`) or everyone
+   * (`null`) through audited debits. Tickets only in a demo profile
+   * (`INVALID_STATE_TRANSITION` otherwise).
+   */
+  resetBalances: (target: ViewerRef | null, qc: boolean, tickets: boolean, reason: string) =>
+    invoke<ResetSummary>('economy_reset_balances', { target, qc, tickets, reason }),
   getEarningControls: () => invoke<EarningControls>('economy_get_earning_controls'),
   /**
    * Audited as `earning.control_changed`; the current value changes nothing.

@@ -115,6 +115,108 @@ pub async fn economy_set_quarantine(
     Ok(updated)
 }
 
+fn main_window_only(window: &tauri::WebviewWindow) -> Result<(), Error> {
+    if window.label() == "main" {
+        Ok(())
+    } else {
+        Err(Error::new(
+            ErrorCode::InvalidStateTransition,
+            "balance administration unavailable",
+        ))
+    }
+}
+
+/// The viewer `login` names, checked to still be `user_id` so a stale screen
+/// never changes someone else's balance.
+async fn same_viewer(
+    conn: &mut sqlx::SqliteConnection,
+    login: &str,
+    user_id: i64,
+) -> Result<ViewerSummary, Error> {
+    let viewer = suit_economy::find_viewer(conn, login)
+        .await?
+        .ok_or_else(|| Error::new(ErrorCode::NotFound, "viewer not found"))?;
+    if viewer.user_id != user_id {
+        return Err(Error::new(ErrorCode::Conflict, "viewer changed"));
+    }
+    Ok(viewer)
+}
+
+/// Adds or removes QC or Tickets for one viewer (SQP-062). `amount` is signed
+/// and non-zero; the reason (3–500 characters) is audited.
+#[tauri::command]
+pub async fn economy_adjust_balance(
+    window: tauri::WebviewWindow,
+    state: State<'_, AppState>,
+    login: String,
+    user_id: i64,
+    kind: suit_economy::BalanceKind,
+    amount: i64,
+    reason: String,
+) -> Result<ViewerSummary, Error> {
+    main_window_only(&window)?;
+    let mut tx = open_db(&state)?.pool.begin().await.map_err(db_error)?;
+    same_viewer(&mut tx, &login, user_id).await?;
+    let event_id = format!("operator:{}", uuid::Uuid::new_v4());
+    suit_economy::adjust_balance(
+        &mut tx,
+        user_id,
+        kind,
+        amount,
+        &reason,
+        "owner",
+        &event_id,
+        suit_core::now_millis(),
+    )
+    .await?;
+    let updated = same_viewer(&mut tx, &login, user_id).await?;
+    tx.commit().await.map_err(db_error)?;
+    Ok(updated)
+}
+
+/// The viewer a reset is limited to; none resets everyone.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResetTarget {
+    login: String,
+    user_id: i64,
+}
+
+/// Resets QC and/or Tickets (Tickets: demo profiles only) for one viewer or
+/// everyone, through audited debits (SQP-062).
+#[tauri::command]
+pub async fn economy_reset_balances(
+    window: tauri::WebviewWindow,
+    state: State<'_, AppState>,
+    target: Option<ResetTarget>,
+    qc: bool,
+    tickets: bool,
+    reason: String,
+) -> Result<suit_economy::ResetSummary, Error> {
+    main_window_only(&window)?;
+    let mut tx = open_db(&state)?.pool.begin().await.map_err(db_error)?;
+    let user = match &target {
+        Some(t) => Some(same_viewer(&mut tx, &t.login, t.user_id).await?.user_id),
+        None => None,
+    };
+    let operation = uuid::Uuid::new_v4().to_string();
+    let summary = suit_economy::reset_balances(
+        &mut tx,
+        suit_economy::ResetRequest {
+            user,
+            qc,
+            tickets,
+            reason: &reason,
+            actor: "owner",
+            operation: &operation,
+            at: suit_core::now_millis(),
+        },
+    )
+    .await?;
+    tx.commit().await.map_err(db_error)?;
+    Ok(summary)
+}
+
 /// The QC amounts the streamer edits in Settings, and the rules version
 /// they come from (SQP-008).
 #[derive(Serialize)]
