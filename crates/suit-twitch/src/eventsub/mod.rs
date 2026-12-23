@@ -39,7 +39,7 @@ pub enum EventSubLink {
 /// Sanitized health snapshot of the stream watcher (EventSub + Helix polling).
 /// Exposed to the desktop UI so errors and degraded topics are never hidden
 /// behind an unexplained OFFLINE badge (`SQP-071`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct WatcherHealth {
     pub eventsub: EventSubLink,
     pub failed_topics: Vec<TopicFailure>,

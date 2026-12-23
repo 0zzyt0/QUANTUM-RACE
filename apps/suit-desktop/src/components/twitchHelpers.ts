@@ -232,7 +232,9 @@ export function streamStatusBadge(status: TwitchStatus | null): StreamBadgeDescr
 export function formatFailedTopics(topics: readonly TwitchFailedTopic[] | undefined): string {
   if (!topics || topics.length === 0) return '';
   return topics
-    .map((item) => (typeof item.status === 'number' ? `${item.topic} (${item.status})` : item.topic))
+    .map((item) =>
+      typeof item.status === 'number' ? `${item.topic} (${item.status})` : item.topic,
+    )
     .join(', ');
 }
 

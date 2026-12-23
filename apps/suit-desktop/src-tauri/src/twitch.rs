@@ -227,7 +227,7 @@ pub struct FailedTopicStatus {
     pub code: ErrorCode,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StreamWatcherStatus {
     /// `stopped`, `checking`, `live`, `offline` or `error`.
@@ -516,6 +516,27 @@ impl Effects for HostEffects {
     }
 
     fn watcher_health(&mut self, health: WatcherHealth) {
+        if !health.failed_topics.is_empty() {
+            for f in &health.failed_topics {
+                tracing::warn!(
+                    topic = f.topic,
+                    status = ?f.status,
+                    code = ?f.code,
+                    "Twitch EventSub topic subscription failed; continuing with Helix live polling"
+                );
+            }
+        } else if health.eventsub == EventSubLink::Unavailable {
+            tracing::warn!(
+                "Twitch EventSub WebSocket unavailable; continuing live verification via Helix polling"
+            );
+        }
+        if let Some(err) = &health.last_error {
+            tracing::warn!(
+                code = ?err.code,
+                details = ?err.details,
+                "Twitch stream watcher verification error"
+            );
+        }
         self.sink.publish_health(&health);
     }
 

@@ -128,6 +128,14 @@ fn is_fatal_auth_error(e: &Error) -> bool {
         )
 }
 
+fn same_error(a: &Option<Error>, b: &Option<Error>) -> bool {
+    match (a, b) {
+        (None, None) => true,
+        (Some(x), Some(y)) => x.code == y.code && x.message == y.message && x.details == y.details,
+        _ => false,
+    }
+}
+
 async fn subscribe(
     h: &Helix<impl TokenSource>,
     channel: &str,
@@ -145,7 +153,7 @@ async fn subscribe(
             check_subscription(s, &body)
         }
         .await;
-        (kind, version, outcome)
+        (kind, outcome)
     }))
     .await;
 
@@ -153,17 +161,11 @@ async fn subscribe(
     let mut failed = Vec::new();
     let mut first_fatal: Option<Error> = None;
 
-    for (kind, version, outcome) in outcomes {
+    for (kind, outcome) in outcomes {
         match outcome {
             Ok(sub_id) => {
                 if ids.insert(sub_id, kind).is_some() {
                     let err = invalid();
-                    tracing::warn!(
-                        topic = kind,
-                        version,
-                        code = ?err.code,
-                        "Twitch EventSub returned duplicate subscription id; skipping topic"
-                    );
                     failed.push(TopicFailure {
                         topic: kind,
                         status: None,
@@ -176,13 +178,6 @@ async fn subscribe(
                 if first_fatal.is_none() && is_fatal_auth_error(&err) {
                     first_fatal = Some(err.clone());
                 }
-                tracing::warn!(
-                    topic = kind,
-                    version,
-                    status = ?status,
-                    code = ?err.code,
-                    "Twitch EventSub topic subscription failed; continuing with remaining topics"
-                );
                 failed.push(TopicFailure {
                     topic: kind,
                     status,
@@ -270,7 +265,7 @@ impl<'a, E: Effects> Worker<'a, E> {
     }
 
     fn set_last_error(&mut self, error: Option<Error>) {
-        if self.health.last_error != error {
+        if !same_error(&self.health.last_error, &error) {
             self.health.last_error = error;
             self.effects.watcher_health(self.health.clone());
         }
@@ -451,11 +446,6 @@ impl<'a, E: Effects> Worker<'a, E> {
                     }
                 };
                 if confirmations >= VETO_OVERRIDE_CONFIRMATIONS {
-                    tracing::info!(
-                        stream_id = %s.id,
-                        confirmations,
-                        "Helix repeatedly confirmed live stream; expiring stale offline veto"
-                    );
                     let mut tx =
                         begin_event(self.pool, self.channel, self.helix.environment()).await?;
                     force_remember_verified(&mut tx, &s.id, s.started_at).await?;
