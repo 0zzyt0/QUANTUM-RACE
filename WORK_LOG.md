@@ -19,6 +19,19 @@ Owner feedback is attributed to Owner; agents must not invent owner approval.
 - Local: `pnpm check` 904 passed / 1 skipped; `cargo test --workspace` passed, 5 new directory tests; clippy clean. Not tested against a live stream. [Handoff](docs/handoff/2026-12-23-claude-SQP-064-viewers-blacklist.md).
 - Pending: Muse review and Owner's explicit approval before merge.
 
+## 2026-12-23 — Gemini — SQP-065 DataHack QUANTUM-OS disk-decryption overlay ready for review
+
+- Owner directly requested a modern hacking OS environment with live code on screen and an encrypted disk holding the viewers' prize for DataHack; registered [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7989473214) on `feature/gemini/SQP-065-datahack-os-decrypt-fx` off `develop` (`efc6ed5`) with zero Rust/economy changes and zero overlap against Claude's `#161` (`SQP-064`).
+- Added `apps/suit-overlay/src/views/datahackOsModels.ts`, `DataHackDiskVault.tsx`, `styles-datahack-os.css`, and `apps/suit-overlay/src/audio/datahackAudio.ts`; upgraded `DataHackOverlay.tsx` into a translucent OBS-safe `QUANTUM-OS v4.9` 3-pane workstation (animated 24-sector encrypted prize drive, master key matrix with deterministic slot scramble + `!letra` wildcards, live scrolling kernel intrusion code stream + `!hack` chat packet feed, and procedural Web Audio SFX `SFX ON/OFF`).
+- Strictly preserves `sanitizeDataHackPayload` pre-reveal secrecy, 100 % determinism (zero `Math.random`, zero external URLs), `?demo=1` cycling, and `reducedMotion`. Added `tests/unit/suit-datahack-os.test.ts` and [handoff](docs/handoff/2026-12-23-gemini-SQP-065-datahack-os-decrypt-fx.md). Next queued task: P0 real backup/restore/export (`#7989406828`).
+
+## 2026-12-23 — Gemini — SQP-063 P0 bits, gift-subs, subs & hype-train real QC settlement synced onto develop (`d756ff9`)
+
+- Reassigned P0 by Owner/Muse in [#7987008523](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987008523); registered [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987334016) on `feature/gemini/SQP-063-bits-gifts-hype-qc`, cleared by Muse in [#7988274583](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7988274583), and synced onto `develop` (`d756ff9`, after `#159` merged) per [#7988286122](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7988286122) with zero code changes (only `COORDINATION.md`/`WORK_LOG.md` conflict resolution).
+- Added `crates/suit-economy/src/events.rs`: exact integer QC settlement reading active versioned rules (`qcPerBit`, `qcPerGiftSub` + v1 gift package multipliers, and `subscriptions.eventBonusQp`), idempotent `gift_subscription_events` recording, `earning_enabled_at(Qc)` + `eligibility(Purpose::Earn)` gating, and anonymous/gifted-recipient 0-QC enforcement.
+- Wired `apps/suit-desktop/src-tauri/src/twitch.rs` (`HostEffects::apply` + `committed`) to settle real QC (eliminating the stub `Outcome::Paused`), exclude broadcaster/bot, and feed committed `Event::HypeTrain` windows into `HypeTracker` shared with `apps/suit-desktop/src-tauri/src/presence.rs` (`PresenceInterval.hype_train`, activating the real ×2 multiplier).
+- Added `crates/suit-economy/tests/twitch_rewards.rs`, expanded `twitch.rs` and `presence.rs` tests, and wrote [handoff](docs/handoff/2026-12-23-gemini-SQP-063-bits-gifts-hype-qc.md). Economic PR: awaits Muse delta check + explicit Owner approval before merge.
+
 ## 2026-12-23 — Claude — SQP-062 balance administration ready for review
 
 - Second P0 assigned to Claude ([#81 7986407277](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7986407277)); Owner asked to continue with balances after the earning switch. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987168156).

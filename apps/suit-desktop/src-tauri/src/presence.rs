@@ -70,6 +70,72 @@ struct Sample {
     viewers: HashMap<String, Seen>,
 }
 
+/// Active Hype Train window tracked from committed EventSub events (SQP-063).
+#[derive(Debug, Clone)]
+struct HypeWindow {
+    id: String,
+    started_at: Millis,
+    until: Millis,
+    ended: bool,
+}
+
+/// Thread-safe tracker shared between EventSub (`HostEffects`) and the
+/// presence [`Sampler`] so Hype Trains activate the real ×2 presence multiplier.
+#[derive(Clone, Default)]
+pub struct HypeTracker {
+    windows: Arc<std::sync::Mutex<Vec<HypeWindow>>>,
+}
+
+impl HypeTracker {
+    /// Records a committed `channel.hype_train.{begin,progress,end}` window.
+    pub fn record(&self, id: &str, started_at: Millis, until: Millis, ended: bool) {
+        if until < started_at {
+            return;
+        }
+        let mut windows = self.windows.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(existing) = windows.iter_mut().find(|w| w.id == id) {
+            if !existing.ended {
+                existing.started_at = existing.started_at.min(started_at);
+                existing.until = if ended {
+                    until
+                } else {
+                    existing.until.max(until)
+                };
+                existing.ended = ended;
+            }
+        } else {
+            windows.push(HypeWindow {
+                id: id.to_owned(),
+                started_at,
+                until,
+                ended,
+            });
+        }
+        let cutoff = started_at.saturating_sub(3_600_000);
+        windows.retain(|w| w.until >= cutoff);
+        if windows.len() > 32 {
+            let excess = windows.len() - 32;
+            windows.drain(0..excess);
+        }
+    }
+
+    /// True if any recorded Hype Train overlaps `[interval_start, interval_end)`.
+    pub fn active_for(&self, interval_start: Millis, interval_end: Millis) -> bool {
+        let windows = self.windows.lock().unwrap_or_else(|e| e.into_inner());
+        windows
+            .iter()
+            .any(|w| w.started_at < interval_end && w.until > interval_start)
+    }
+
+    /// Clears tracked windows when the live stream ends.
+    pub fn clear(&self) {
+        self.windows
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+    }
+}
+
 pub struct Sampler {
     roster: RosterSync,
     source: ChatterSource,
@@ -78,6 +144,7 @@ pub struct Sampler {
     clock: Clock,
     broadcaster_id: String,
     bot_login: String,
+    hype: HypeTracker,
     last: Option<Sample>,
 }
 
@@ -99,8 +166,15 @@ impl Sampler {
             clock,
             broadcaster_id: broadcaster_id.to_owned(),
             bot_login: bot_login.to_ascii_lowercase(),
+            hype: HypeTracker::default(),
             last: None,
         }
+    }
+
+    /// Attaches the shared Hype Train tracker populated by EventSub.
+    pub fn with_hype(mut self, hype: HypeTracker) -> Self {
+        self.hype = hype;
+        self
     }
 
     /// The open observation as `(generation, since)`. A lost gate reads as
@@ -232,12 +306,12 @@ impl Sampler {
                 })
             })
             .collect();
+        let started_at = prev.bucket * size;
         let interval = PresenceInterval {
-            started_at: prev.bucket * size,
+            started_at,
             ended_at: boundary,
             viewers: &both,
-            // No hype-train state is recorded yet (EventSub hype events).
-            hype_train: false,
+            hype_train: self.hype.active_for(started_at, boundary),
         };
         let mut tx = self
             .pool
@@ -852,5 +926,22 @@ mod tests {
         );
         let (slow, fast) = overlapping(serialize_roster(racy_roster())).await;
         assert!(slow.is_ok() && fast.is_ok(), "{slow:?} {fast:?}");
+    }
+
+    #[test]
+    fn hype_tracker_activates_overlapping_intervals_and_clears_offline() {
+        let tracker = HypeTracker::default();
+        assert!(!tracker.active_for(300_000, 600_000));
+        tracker.record("ht-1", 400_000, 700_000, false);
+        assert!(tracker.active_for(300_000, 600_000));
+        assert!(tracker.active_for(600_000, 900_000));
+        assert!(!tracker.active_for(900_000, 1_200_000));
+        // End clamps the window and cannot be re-extended by a late Progress event
+        tracker.record("ht-1", 400_000, 550_000, true);
+        tracker.record("ht-1", 400_000, 850_000, false);
+        assert!(tracker.active_for(300_000, 600_000));
+        assert!(!tracker.active_for(600_000, 900_000));
+        tracker.clear();
+        assert!(!tracker.active_for(300_000, 600_000));
     }
 }
