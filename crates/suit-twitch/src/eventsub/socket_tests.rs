@@ -815,12 +815,13 @@ async fn offline_schedules_periodic_helix_poll_and_detects_live_without_stream_o
     streams(&api, json!({"data":[]})).await;
     let before = Instant::now();
     w.refresh().await.unwrap();
+    let after = Instant::now();
     assert_eq!(w.stream, StreamState::Offline);
     let next = w
         .next_check
         .expect("offline must schedule a periodic Helix poll");
     assert!(next >= before + Duration::from_secs(10));
-    assert!(next <= before + Duration::from_secs(15));
+    assert!(next <= after + Duration::from_secs(15));
 
     // Going live is detected on the next Helix poll even with no stream.online notice.
     streams(&api, live()).await;
@@ -1004,13 +1005,14 @@ async fn transient_offline_during_grace_keeps_live_and_recovery_continues_same_o
         let before = Instant::now();
         streams(&api, json!({"data":[]})).await;
         w.check_helix_now().await.unwrap();
+        let after = Instant::now();
         assert_eq!(
             w.stream, initial_live,
             "transient offline must not close live"
         );
         let next = w.next_check.expect("grace schedules fast re-check");
         assert!(next >= before + Duration::from_secs(10));
-        assert!(next <= before + Duration::from_secs(15));
+        assert!(next <= after + Duration::from_secs(15));
     }
 
     // Stream recovers within grace: stays Live with the same verified_at and resets grace strikes.
@@ -1063,10 +1065,11 @@ async fn sustained_offline_after_grace_closes_live_and_schedules_fast_poll() {
     let before = Instant::now();
     streams(&api, json!({"data":[]})).await;
     w.check_helix_now().await.unwrap();
+    let after = Instant::now();
     assert_eq!(w.stream, StreamState::Offline);
     let next = w.next_check.expect("offline schedules 15s Helix poll");
     assert!(next >= before + Duration::from_secs(10));
-    assert!(next <= before + Duration::from_secs(15));
+    assert!(next <= after + Duration::from_secs(15));
 
     // Also verify transient 503 errors keep Live for 2 checks and clear on the 3rd.
     let mut b = live();
