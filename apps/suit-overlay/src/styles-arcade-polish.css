@@ -1,0 +1,257 @@
+/* SQP-043: Broadcast HUD visual polish for Mining, DataHack, Giveaway & Banner OBS overlays. */
+
+/* ---- Minería Loca ------------------------------------------------------- */
+.ov-asteroid-card {
+  position: relative;
+  overflow: hidden;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+.ov-asteroid-card.is-gold {
+  box-shadow: 0 0 22px rgb(255 176 32 / 0.28);
+}
+.ov-asteroid-card.is-quantanium {
+  box-shadow: 0 0 22px rgb(255 59 92 / 0.34);
+}
+.ov-asteroid-share {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgb(0 229 160 / 0.12);
+  border: 1px solid rgb(0 229 160 / 0.32);
+  color: #a7f3d0;
+}
+.ov-asteroid-laser {
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px #22d3ee);
+  animation: ov-laser-pulse 0.55s ease-in-out infinite alternate;
+}
+.ov-asteroid-meter-fill.is-safe {
+  background: linear-gradient(90deg, #059669, #34d399);
+}
+.ov-asteroid-meter-fill.is-warn {
+  background: linear-gradient(90deg, #d97706, #fbbf24);
+}
+.ov-asteroid-meter-fill.is-critical {
+  background: linear-gradient(90deg, #e11d48, #fb7185);
+  box-shadow: 0 0 10px rgb(244 63 94 / 0.65);
+}
+.ov-mining.is-reduced-motion .ov-asteroid-laser {
+  animation: none;
+}
+@keyframes ov-laser-pulse {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---- DataHack Terminal -------------------------------------------------- */
+.ov-hack-sysline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgb(255 59 92 / 0.24);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: rgb(252 165 165 / 0.9);
+}
+.ov-hack-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ov-hack-progress-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgb(15 23 42 / 0.85);
+  border: 1px solid rgb(255 59 92 / 0.28);
+}
+.ov-hack-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f43f5e, #38bdf8);
+  transition: width 220ms ease;
+}
+.ov-hack-slots.is-decrypted .ov-hack-cell.is-letter {
+  border-color: #10b981;
+  color: #a7f3d0;
+  box-shadow: 0 0 14px rgb(16 185 129 / 0.36);
+}
+.ov-hack-winner {
+  border: 1px solid rgb(16 185 129 / 0.48);
+  background: linear-gradient(90deg, rgb(16 185 129 / 0.18), rgb(4 9 18 / 0.84));
+  box-shadow: 0 0 18px rgb(16 185 129 / 0.22);
+}
+
+/* ---- Giveaway & Banner Broadcast Cards ---------------------------------- */
+.ov-giveaway-stat-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ov-giveaway-stat-tile {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid rgb(148 163 184 / 0.22);
+  background: rgb(4 9 18 / 0.72);
+  font-size: 12px;
+}
+.ov-giveaway-stat-tile strong {
+  color: var(--ov-cyan);
+  font-size: 14px;
+}
+.ov-giveaway .ov-winner-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid rgb(255 215 0 / 0.55);
+  background: linear-gradient(90deg, rgb(255 215 0 / 0.18), rgb(16 185 129 / 0.12));
+  box-shadow: 0 0 22px rgb(255 215 0 / 0.22);
+}
+.ov-giveaway-winner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ov-giveaway-winner-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ov-giveaway-stepper {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.ov-giveaway-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgb(148 163 184 / 0.18);
+  background: rgb(4 9 18 / 0.58);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ov-ink-dim);
+}
+.ov-giveaway-step-idx {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgb(148 163 184 / 0.16);
+}
+.ov-giveaway-step.is-done {
+  border-color: rgb(16 185 129 / 0.36);
+  color: #a7f3d0;
+}
+.ov-giveaway-step.is-done .ov-giveaway-step-idx {
+  background: rgb(16 185 129 / 0.25);
+  color: #34d399;
+}
+.ov-giveaway-step.is-active {
+  border-color: rgb(0 224 255 / 0.58);
+  background: rgb(0 224 255 / 0.14);
+  color: #e0f2fe;
+  box-shadow: 0 0 12px rgb(0 224 255 / 0.18);
+}
+.ov-giveaway-step.is-active .ov-giveaway-step-idx {
+  background: #00e0ff;
+  color: #040912;
+}
+.ov-giveaway-step.is-halted {
+  border-color: rgb(244 63 94 / 0.5);
+  background: rgb(244 63 94 / 0.14);
+  color: #fecdd3;
+}
+.ov-giveaway-step.is-halted .ov-giveaway-step-idx {
+  background: #f43f5e;
+  color: #fff;
+}
+.ov-giveaway-main {
+  flex: 1;
+  min-width: 0;
+}
+.ov-giveaway-cmd-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ov-giveaway-cmd-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 7px;
+  border: 1px solid rgb(0 224 255 / 0.36);
+  background: rgb(0 224 255 / 0.09);
+}
+.ov-giveaway-cmd-hint {
+  font-size: 11px;
+  color: #bae6fd;
+}
+.ov-giveaway-callout {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid rgb(250 204 21 / 0.42);
+  background: rgb(250 204 21 / 0.11);
+  color: #fef08a;
+}
+.ov-giveaway-callout.is-cancelled,
+.ov-giveaway-callout.is-no_winner {
+  border-color: rgb(244 63 94 / 0.48);
+  background: rgb(244 63 94 / 0.14);
+  color: #fecdd3;
+}
+.ov-banner-cmd-key {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 5px;
+  border: 1px solid rgb(0 224 255 / 0.45);
+  background: rgb(0 224 255 / 0.14);
+  color: #e0f2fe;
+  font-weight: 700;
+}
+.ov-banner-timer.is-soon {
+  color: #fde047;
+  border-color: rgb(250 204 21 / 0.5);
+  background: rgb(250 204 21 / 0.14);
+}
+.ov-banner-timer.is-final {
+  color: #fda4af;
+  border-color: rgb(244 63 94 / 0.65);
+  background: rgb(244 63 94 / 0.2);
+  box-shadow: 0 0 12px rgb(244 63 94 / 0.35);
+}

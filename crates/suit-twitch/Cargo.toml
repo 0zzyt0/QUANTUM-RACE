@@ -1,0 +1,35 @@
+[package]
+name = "suit-twitch"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+suit-core.workspace = true
+sqlx.workspace = true
+uuid.workspace = true
+time = { version = "0.3", features = ["parsing"] }
+futures-util = { version = "0.3", features = ["sink"] }
+tokio-tungstenite = { version = "0.29", features = ["rustls-tls-native-roots"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "form", "query"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["net", "io-util"] }
+# IRC over TLS (Claude, SQP-004b): same rustls stack and provider as reqwest.
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
+rustls-platform-verifier = "0.7"
+zeroize = { version = "1", features = ["derive", "serde"] }
+
+[target.'cfg(windows)'.dependencies]
+keyring = "4.2"
+
+[dev-dependencies]
+time = { version = "0.3", features = ["formatting"] }
+suit-db.workspace = true
+tempfile.workspace = true
+wiremock = "0.6"
+
+[lints]
+workspace = true

@@ -3,6 +3,11 @@ dist
 out
 release
 coverage
+target
 pnpm-lock.yaml
 packages/database/drizzle
 packages/database/src/migrations.generated.ts
+# Written byte for byte by tools/suit-schema-fixture/default-rules.mts
+crates/suit-economy/src/default_rules.json
+# Written by tests/unit/race-tracks-shared.test.ts (UPDATE_RACE_TRACKS=1)
+crates/suit-games/tracks

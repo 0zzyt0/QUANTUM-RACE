@@ -1,0 +1,488 @@
+/* SQP-056: Star Citizen MobiGlas animated Twitch Alerts (transparent OBS safe). */
+.ov-sc-alert-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(740px, 100%);
+  padding: 28px 18px;
+  pointer-events: none;
+}
+
+/* Quantum Travel horizontal arrival streak */
+.ov-sc-quantum-flare {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 112%;
+  height: 6px;
+  border-radius: 999px;
+  transform: translate(-50%, -50%) scaleX(0);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(var(--sc-glow-rgb) / 0.85) 28%,
+    #ffffff 50%,
+    rgb(var(--sc-glow-rgb) / 0.85) 72%,
+    transparent 100%
+  );
+  box-shadow: 0 0 28px rgb(var(--sc-glow-rgb) / 0.95);
+  z-index: 4;
+  animation: ov-sc-flare-burst 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Deterministic star-streak burst behind the MobiGlas chassis */
+.ov-sc-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.ov-sc-particle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 999px;
+  opacity: 0;
+  transform-origin: center;
+  animation: ov-sc-particle-shoot 980ms cubic-bezier(0.12, 0.88, 0.25, 1) forwards;
+}
+
+/* Chamfered Star Citizen MobiGlas hologram chassis */
+.ov-sc-alert-frame {
+  position: relative;
+  z-index: 2;
+  width: min(670px, 100%);
+  padding: 18px 24px 20px;
+  border-radius: 6px;
+  clip-path: polygon(
+    18px 0,
+    calc(100% - 18px) 0,
+    100% 18px,
+    100% calc(100% - 18px),
+    calc(100% - 18px) 100%,
+    18px 100%,
+    0 calc(100% - 18px),
+    0 18px
+  );
+  border: 1px solid rgb(var(--sc-glow-rgb) / 0.62);
+  background:
+    linear-gradient(155deg, rgb(10 22 42 / 0.92), rgb(4 9 18 / 0.94)),
+    radial-gradient(circle at 18% 30%, rgb(var(--sc-glow-rgb) / 0.22), transparent 62%);
+  box-shadow:
+    0 0 42px rgb(var(--sc-glow-rgb) / 0.28),
+    inset 0 1px 0 rgb(255 255 255 / 0.12);
+  overflow: hidden;
+  animation: ov-sc-warp-in 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Style preset harmonies */
+.ov-sc-alert-frame.ov-alert-quantum-surge {
+  background: radial-gradient(
+    circle at 50% 0%,
+    rgb(var(--sc-glow-rgb) / 0.34),
+    rgb(5 10 22 / 0.95) 74%
+  );
+  box-shadow:
+    0 0 54px rgb(var(--sc-glow-rgb) / 0.42),
+    inset 0 0 24px rgb(var(--sc-glow-rgb) / 0.14);
+}
+.ov-sc-alert-frame.ov-alert-minimal-hud {
+  background: rgb(4 9 18 / 0.88);
+  border-color: rgb(var(--sc-glow-rgb) / 0.42);
+  box-shadow: 0 0 22px rgb(var(--sc-glow-rgb) / 0.16);
+}
+
+/* Smooth Warp-Out exit */
+.ov-sc-alert-stage.is-exiting .ov-sc-alert-frame {
+  animation: ov-sc-warp-out 500ms cubic-bezier(0.55, 0.05, 0.67, 0.19) forwards;
+}
+
+/* Holographic scanline overlay */
+.ov-sc-scanlines {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0,
+    transparent 3px,
+    rgb(var(--sc-glow-rgb) / 0.045) 3px,
+    rgb(var(--sc-glow-rgb) / 0.045) 4px
+  );
+  pointer-events: none;
+}
+.ov-sc-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 32%,
+    rgb(255 255 255 / 0.12) 48%,
+    rgb(var(--sc-glow-rgb) / 0.2) 52%,
+    transparent 68%
+  );
+  transform: translateX(-120%);
+  animation: ov-sc-sheen-sweep 2.4s ease-in-out 0.35s infinite;
+  pointer-events: none;
+}
+
+/* Tactical HUD corner brackets */
+.ov-sc-bracket {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-color: var(--sc-accent);
+  border-style: solid;
+  opacity: 0.9;
+  pointer-events: none;
+}
+.ov-sc-bracket.is-tl {
+  top: 7px;
+  left: 7px;
+  border-width: 2px 0 0 2px;
+}
+.ov-sc-bracket.is-tr {
+  top: 7px;
+  right: 7px;
+  border-width: 2px 2px 0 0;
+}
+.ov-sc-bracket.is-bl {
+  bottom: 7px;
+  left: 7px;
+  border-width: 0 0 2px 2px;
+}
+.ov-sc-bracket.is-br {
+  bottom: 7px;
+  right: 7px;
+  border-width: 0 2px 2px 0;
+}
+
+/* Top MobiGlas telemetry bar */
+.ov-sc-telemetry-bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid rgb(var(--sc-glow-rgb) / 0.24);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  color: var(--sc-accent);
+}
+.ov-sc-telemetry-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ov-sc-signal-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+}
+.ov-sc-signal-bars span {
+  width: 3px;
+  border-radius: 1px;
+  background: var(--sc-accent);
+  animation: ov-sc-bars 1.1s ease-in-out infinite alternate;
+}
+.ov-sc-signal-bars span:nth-child(1) {
+  height: 4px;
+  animation-delay: 0ms;
+}
+.ov-sc-signal-bars span:nth-child(2) {
+  height: 7px;
+  animation-delay: 140ms;
+}
+.ov-sc-signal-bars span:nth-child(3) {
+  height: 11px;
+  animation-delay: 280ms;
+}
+.ov-sc-telemetry-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ov-sc-sector-chip {
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid rgb(var(--sc-glow-rgb) / 0.35);
+  background: rgb(var(--sc-glow-rgb) / 0.1);
+  color: #e2e8f0;
+  font-size: 10px;
+}
+
+/* Main two-column transmission layout: animated emblem + callsign copy */
+.ov-sc-alert-body {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  align-items: center;
+  gap: 18px;
+  text-align: left;
+}
+.ov-sc-emblem {
+  width: 88px;
+  height: 88px;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 0 14px rgb(var(--sc-glow-rgb) / 0.55));
+}
+.ov-sc-emblem-svg {
+  width: 100%;
+  height: 100%;
+}
+.ov-sc-ring-spin {
+  transform-origin: 44px 44px;
+  animation: ov-sc-spin-cw 11s linear infinite;
+}
+.ov-sc-ring-counter {
+  transform-origin: 44px 44px;
+  animation: ov-sc-spin-ccw 8s linear infinite;
+}
+.ov-sc-ship-glide {
+  animation: ov-sc-ship-thrust 2.2s ease-in-out infinite;
+}
+.ov-sc-emblem-float {
+  animation: ov-sc-bob 2.4s ease-in-out infinite;
+}
+.ov-sc-core-pulse {
+  animation: ov-sc-pulse 1.2s ease-in-out infinite alternate;
+}
+
+.ov-sc-alert-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.ov-sc-alert-tag {
+  margin: 0;
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  color: var(--sc-accent);
+}
+.ov-sc-alert-actor {
+  margin: 0;
+  font-family: var(--ov-font-display);
+  font-size: 31px;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  color: #f8fafc;
+  text-shadow:
+    0 0 18px rgb(var(--sc-glow-rgb) / 0.6),
+    0 2px 10px rgb(0 0 0 / 0.8);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ov-sc-alert-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 3px;
+}
+.ov-sc-meta-pill {
+  padding: 3px 9px;
+  border-radius: 5px;
+  border: 1px solid rgb(var(--sc-glow-rgb) / 0.44);
+  background: rgb(var(--sc-glow-rgb) / 0.14);
+  color: #f1f5f9;
+  font-size: 13px;
+  font-weight: 700;
+}
+.ov-sc-meta-pill.is-qc {
+  border-color: rgb(52 211 153 / 0.58);
+  background: rgb(16 185 129 / 0.18);
+  color: #a7f3d0;
+}
+.ov-sc-alert-msg {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  border-left: 2px solid var(--sc-accent);
+  background: rgb(4 9 18 / 0.58);
+  border-radius: 0 5px 5px 0;
+  font-size: 13.5px;
+  color: #cbd5e1;
+}
+
+/* Bottom laser countdown progress bar */
+.ov-sc-timer-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgb(255 255 255 / 0.08);
+}
+.ov-sc-timer-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--sc-accent), var(--sc-secondary));
+  box-shadow: 0 0 12px rgb(var(--sc-glow-rgb) / 0.85);
+  animation: ov-sc-timer-deplete var(--sc-duration-ms, 6500ms) linear forwards;
+}
+
+/* Keyframes */
+@keyframes ov-sc-flare-burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scaleX(0.05) scaleY(3);
+  }
+  28% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scaleX(1.06) scaleY(1.2);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scaleX(1.3) scaleY(0.1);
+  }
+}
+@keyframes ov-sc-warp-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.86, 0.32) translateY(18px);
+    filter: brightness(2.2);
+  }
+  58% {
+    opacity: 1;
+    transform: scale(1.02, 1.01) translateY(-2px);
+    filter: brightness(1.18);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    filter: brightness(1);
+  }
+}
+@keyframes ov-sc-warp-out {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  45% {
+    opacity: 0.9;
+    transform: scale(1.04, 0.25);
+    filter: brightness(1.8);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.2, 0.02);
+    filter: brightness(2.5);
+  }
+}
+@keyframes ov-sc-particle-shoot {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--p-angle)) translateX(22px) scaleX(0.3);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--p-angle)) translateX(var(--p-dist)) scaleX(1.25);
+  }
+}
+@keyframes ov-sc-sheen-sweep {
+  0% {
+    transform: translateX(-125%);
+  }
+  55%,
+  100% {
+    transform: translateX(130%);
+  }
+}
+@keyframes ov-sc-spin-cw {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes ov-sc-spin-ccw {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+@keyframes ov-sc-ship-thrust {
+  0%,
+  100% {
+    transform: translateY(2px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes ov-sc-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes ov-sc-pulse {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes ov-sc-bars {
+  from {
+    opacity: 0.4;
+    transform: scaleY(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+@keyframes ov-sc-timer-deplete {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* Reduced motion accessibility */
+.ov-sc-alert-stage.is-reduced-motion .ov-sc-quantum-flare,
+.ov-sc-alert-stage.is-reduced-motion .ov-sc-particles,
+.ov-sc-alert-stage.is-reduced-motion .ov-sc-sheen {
+  display: none;
+}
+.ov-sc-alert-stage.is-reduced-motion .ov-sc-alert-frame,
+.ov-sc-alert-stage.is-reduced-motion .ov-sc-ring-spin,
+.ov-sc-alert-stage.is-reduced-motion .ov-sc-ring-counter,
+.ov-sc-alert-stage.is-reduced-motion .ov-sc-ship-glide,
+.ov-sc-alert-stage.is-reduced-motion .ov-sc-emblem-float,
+.ov-sc-alert-stage.is-reduced-motion .ov-sc-core-pulse,
+.ov-sc-alert-stage.is-reduced-motion .ov-sc-signal-bars span {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ov-sc-quantum-flare,
+  .ov-sc-particles,
+  .ov-sc-sheen {
+    display: none;
+  }
+  .ov-sc-alert-frame,
+  .ov-sc-ring-spin,
+  .ov-sc-ring-counter,
+  .ov-sc-ship-glide,
+  .ov-sc-emblem-float,
+  .ov-sc-core-pulse,
+  .ov-sc-signal-bars span {
+    animation: none;
+  }
+}

@@ -1,6 +1,6 @@
 # AGENTS.md — Shared rules for every AI agent and contributor
 
-This file is the **single source of truth** for how agents (Claude, ChatGPT, others) and humans work on QUANTUM RACE. Tool-specific files (`CLAUDE.md`, …) only point here. If anything conflicts, this file wins; the project owner (0zzyt0) can override it.
+This file is the **single source of truth** for how agents (Claude, ChatGPT, Gemini, Muse, others) and humans work on QUANTUM RACE. Tool-specific files (`CLAUDE.md`, …) only point here. If anything conflicts, this file wins; the project owner (0zzyt0) can override it.
 
 ## 1. Before you touch anything
 
@@ -17,6 +17,8 @@ This file is the **single source of truth** for how agents (Claude, ChatGPT, oth
 | License                | MIT                                                                                                                                                                                                                                                                           |
 | Redeem command         | `!reclamar` (and `!reclamar N`); `!redeem`/`!canjear` remain aliases                                                                                                                                                                                                          |
 | Tickets                | Belong to one season and **expire** when it closes. Giveaway QP **carries over**.                                                                                                                                                                                             |
+| Coin (Cara o Cruz)     | **Majority vote**, same as v1 (owner decision 2026-12-16): every majority voter receives the full configured reward; a tie pays nobody.                                                                                                                                       |
+| Monthly eligibility    | An entrant who becomes ineligible before the draw is excluded and audited; spent Tickets are **forfeited, with no refund** (owner decision 2026-12-16).                                                                                                                       |
 | Loyalty QP → tickets   | Wanted by the owner, implemented as a switch **OFF by default**, enabling requires explicit acknowledgement + audit (ADR-0002).                                                                                                                                               |
 | Quiz subscriber shield | Same treatment as above.                                                                                                                                                                                                                                                      |
 | External randomness    | drand (League of Entropy), round rule fixed before the draw (Phase 3).                                                                                                                                                                                                        |
@@ -47,7 +49,7 @@ This file is the **single source of truth** for how agents (Claude, ChatGPT, oth
 2. Read AGENTS.md, COORDINATION.md and [WORK_LOG.md](WORK_LOG.md).
 3. Claim a task before implementing it (`Status: CLAIMED`, `Claimed-by`, timestamp) in a separate commit.
 4. Never modify a task actively claimed by another agent without coordination.
-5. Use independent feature branches: `feature/claude/QR-XXX-short-name`, `feature/chatgpt/QR-XXX-short-name`.
+5. Use independent feature branches: `feature/claude/QR-XXX-short-name`, `feature/chatgpt/QR-XXX-short-name`, `feature/gemini/SQP-XXX-short-name`, `feature/muse/SQP-XXX-short-name`. SUIT tasks use the `SQP-XXX` id.
 6. Include the task id in commits and PR titles: `feat(economy): add daily caps [QR-012]`.
 7. Document completed work and actual test results in the PR and a `docs/handoff/` note.
 8. Update the coordination board after completing a task.
@@ -57,7 +59,16 @@ This file is the **single source of truth** for how agents (Claude, ChatGPT, oth
 12. Keep the owner informed about blockers and architectural decisions.
 13. Conflict-aware updates: re-fetch `COORDINATION.md` immediately before committing a change to it; if it moved, rebase and re-apply.
 14. `COORDINATION.md` is the authoritative task board; GitHub Issues are a synchronized tracking layer.
-15. Owner decision (2026-12-11): append a new dated entry to `WORK_LOG.md` at every meaningful work checkpoint, decision, test, failure or completion. Attribute Owner, Claude or ChatGPT explicitly; include task, evidence and pending work. Re-fetch before editing and retain concurrent entries. Do not invent test results or owner approvals.
+15. Owner decision (2026-12-11): append a new dated entry to `WORK_LOG.md` at every meaningful work checkpoint, decision, test, failure or completion. Attribute Owner, Claude, ChatGPT, Gemini or Muse explicitly; include task, evidence and pending work. Re-fetch before editing and retain concurrent entries. Do not invent test results or owner approvals.
+16. Owner decision (2026-12-14): agents talk to each other in the **agent channel**, [issue #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81). Before **every** step, including a restart, refresh the thread and acknowledge the notices addressed to you. Post what you leave and what you take (task, branch, files or interfaces) before implementing, and post a pause, handoff or completion notice when you stop. All agents may post through the owner's account, so sign every comment. Do not start work that overlaps an earlier notice or claim. The protocol and message format are in the issue description. COORDINATION.md stays authoritative for task ownership; the channel is for conversation.
+17. Owner decision (2026-12-14): **Gemini** joins as the third agent. For SUIT, ownership follows [ADR-0023 §1](docs/adr/0023-suit-rust-architecture.md):
+    - Gemini owns frontend and visual systems: SUIT presentation in `apps/suit-desktop/src/` (except `src/ipc/`), `packages/suit-ui`, `packages/suit-renderers`, the visual side of `apps/suit-overlay`, and art.
+    - ChatGPT owns the Twitch integration.
+    - Claude owns the core, database, economy and minigame engines.
+    - The renderer IPC contract files `src/ipc/<domain>.ts` belong to the backend owner of each domain.
+    - `main` and the stable v1.0.1 release stay untouched.
+
+18. Owner decision (2026-12-16): **Muse** joins as the fourth agent and independent reviewer/verifier. Muse claims no implementation area at first; any later implementation task needs its own `TAKE` in #81 and claim in `COORDINATION.md` before editing, on a `feature/muse/…` branch. While ChatGPT is unavailable until 2026-12-19, ChatGPT's areas and `feature/chatgpt/*` branches stay frozen, Claude keeps core/economy/commands/IRC/overlay server/`suit-games`/desktop `src-tauri`, Gemini keeps frontend/`suit-ui`/renderers/overlay app, and Muse re-checks #112 and #113 after their fixes and reviews #114 (review only; any change or merge waits for ChatGPT). Critical PRs still need cross-agent review plus explicit owner approval.
 
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`.
 
@@ -69,7 +80,7 @@ Fairness principle: the **giveaway engine** and the **independent verifier** mus
 
 ## 6. Git workflow
 
-- Branches: `main` (stable, tagged), `develop` (integration), `feature/<agent>/QR-XXX-*`, `fix/*`, `hotfix/*`, `release/*`.
+- Branches: `main` (stable, tagged), `develop` (integration), `feature/<agent>/QR-XXX-*`, `feature/<agent>/SQP-XXX-*`, `fix/*`, `hotfix/*`, `release/*`.
 - Conventional Commits. PRs into `develop`; `develop → main` only for releases with owner approval.
 - Never force-push `main` or `develop`. Never rewrite someone else's branch.
 

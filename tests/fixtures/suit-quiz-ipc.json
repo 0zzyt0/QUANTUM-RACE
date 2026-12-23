@@ -1,0 +1,29 @@
+{
+  "live": true,
+  "quiz": {
+    "id": "fixture",
+    "phase": "lobby",
+    "end": null,
+    "config": {
+      "feeKind": "qc",
+      "fee": 10,
+      "prizeKind": "tickets",
+      "prizes": [6, 0, 0],
+      "lobbySeconds": 15,
+      "questionSeconds": 20,
+      "revealSeconds": 5,
+      "safetySeconds": 2,
+      "rounds": 2,
+      "shields": false,
+      "acknowledgeAdvantage": false
+    },
+    "round": 1,
+    "totalRounds": 2,
+    "participantCount": 0,
+    "remainingMs": 15000,
+    "question": "",
+    "category": "",
+    "options": [],
+    "leaderboard": []
+  }
+}

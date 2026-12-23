@@ -1,0 +1,30 @@
+{
+  "live": true,
+  "datahack": {
+    "id": "fixture",
+    "phase": "running",
+    "config": {
+      "rules": { "entryCostQc": 50, "prizeKind": "qc", "prizeAmount": 900 },
+      "lobbySeconds": 15,
+      "safetySeconds": 3,
+      "category": "Space"
+    },
+    "end": null,
+    "participantCount": 1,
+    "activeCount": 1,
+    "entryCostQc": 50,
+    "followerOnly": true,
+    "prizeLabel": "900 QC",
+    "category": "Space",
+    "remainingMs": 209900,
+    "maskedPattern": "______",
+    "wildcardsUsed": 1,
+    "wildcardsTotal": 3,
+    "wildcardLockRemainingMs": 0,
+    "wildcardCooldownRemainingMs": 89900,
+    "revealedLetters": ["X"],
+    "recentAttempts": [{ "displayName": "Ada", "guess": "♥ 1/2" }],
+    "revealedWord": null,
+    "winnerDisplayName": null
+  }
+}

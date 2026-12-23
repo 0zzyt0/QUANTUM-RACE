@@ -1,0 +1,1686 @@
+@import 'tailwindcss';
+@import '@fontsource/orbitron/500.css';
+@import '@fontsource/orbitron/700.css';
+@import '@fontsource/exo-2/400.css';
+@import '@fontsource/exo-2/500.css';
+@import '@fontsource/exo-2/600.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/600.css';
+
+/* SUIT - QUANTUM PLAY! OBS browser-source overlay theme (isolated from v1 apps/overlay). */
+
+:root {
+  --ov-void: #040912;
+  --ov-deck: #0a1424;
+  --ov-cyan: #00e0ff;
+  --ov-amber: #ffb020;
+  --ov-emerald: #00e5a0;
+  --ov-crimson: #ff3b5c;
+  --ov-violet: #9568ff;
+  --ov-ink: #eaf5ff;
+  --ov-ink-dim: #8ba6c4;
+  --ov-font-display: 'Orbitron', 'Segoe UI', sans-serif;
+  --ov-font-sans: 'Exo 2', 'Segoe UI', system-ui, sans-serif;
+  --ov-font-mono: 'JetBrains Mono', Consolas, monospace;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  color: var(--ov-ink);
+  font-family: var(--ov-font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.ov-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(20px * var(--ov-scale, 1));
+  background: radial-gradient(1200px 640px at 50% 35%, rgb(0 224 255 / 0.1), var(--ov-void));
+}
+.ov-root.is-transparent {
+  background: transparent;
+}
+.ov-title {
+  font-family: var(--ov-font-display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.ov-num {
+  font-family: var(--ov-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.ov-subtle {
+  color: var(--ov-ink-dim);
+  font-size: 12px;
+}
+
+/* ---- Card frame --------------------------------------------------------- */
+.ov-card {
+  position: relative;
+  width: min(760px, 100%);
+  padding: 20px 24px;
+  border-radius: 8px;
+  border: 1px solid rgb(0 224 255 / 0.32);
+  background: linear-gradient(180deg, rgb(12 25 44 / 0.9), rgb(5 11 20 / 0.94));
+  box-shadow:
+    0 18px 44px rgb(0 0 0 / 0.55),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
+}
+.ov-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid rgb(0 224 255 / 0.16);
+  font-size: 12px;
+  color: var(--ov-cyan);
+}
+.ov-chip-demo {
+  font-family: var(--ov-font-display);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  padding: 3px 8px;
+  border-radius: 3px;
+  color: var(--ov-amber);
+  border: 1px solid rgb(255 176 32 / 0.55);
+  background: rgb(255 176 32 / 0.1);
+}
+
+/* ---- Balance ------------------------------------------------------------ */
+.ov-balance-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.ov-metric {
+  padding: 12px 14px;
+  border-radius: 6px;
+  border-left: 3px solid var(--ov-cyan);
+  border-top: 1px solid rgb(148 163 184 / 0.14);
+  background: linear-gradient(160deg, rgb(10 20 38 / 0.82), rgb(4 9 18 / 0.72));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ov-title-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ov-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 10px rgb(16 185 129 / 0.85);
+}
+.ov-live-dot.is-demo {
+  background: var(--ov-amber);
+  box-shadow: 0 0 10px rgb(245 158 11 / 0.8);
+}
+.ov-chip-live {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #6ee7b7;
+  background: rgb(16 185 129 / 0.16);
+  border: 1px solid rgb(16 185 129 / 0.45);
+}
+.ov-chip-board {
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--ov-cyan);
+  background: rgb(0 224 255 / 0.12);
+  border: 1px solid rgb(0 224 255 / 0.35);
+}
+.ov-ranking-head-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ov-metric-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ov-metric-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: var(--ov-ink-dim);
+  background: rgb(148 163 184 / 0.12);
+  letter-spacing: 0.08em;
+}
+.ov-accent-cyan {
+  border-left-color: var(--ov-cyan);
+}
+.ov-accent-amber {
+  border-left-color: var(--ov-amber);
+}
+.ov-accent-violet {
+  border-left-color: var(--ov-violet);
+}
+.ov-metric-label {
+  font-size: 11px;
+  color: var(--ov-ink-dim);
+  letter-spacing: 0.08em;
+}
+.ov-metric strong {
+  font-size: 28px;
+  line-height: 1.1;
+}
+
+/* ---- F1 Ranking --------------------------------------------------------- */
+.ov-ranking {
+  width: min(560px, 100%);
+}
+.ov-f1-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ov-f1-row {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 44px 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 5px;
+  border-left: 3px solid rgb(0 224 255 / 0.4);
+  background: rgb(4 9 18 / 0.78);
+}
+.ov-f1-row > :not(.ov-f1-bar) {
+  position: relative;
+  z-index: 1;
+}
+.ov-f1-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, rgb(0 224 255 / 0.14), rgb(0 224 255 / 0.03));
+  pointer-events: none;
+  z-index: 0;
+}
+.ov-f1-row.is-p1 {
+  border-left-color: #ffd700;
+  background: linear-gradient(90deg, rgb(255 215 0 / 0.16), rgb(4 9 18 / 0.8));
+}
+.ov-f1-row.is-p1 .ov-f1-bar {
+  background: linear-gradient(90deg, rgb(255 215 0 / 0.22), rgb(255 215 0 / 0.04));
+}
+.ov-f1-row.is-p2 {
+  border-left-color: #cbd5e1;
+}
+.ov-f1-row.is-p2 .ov-f1-bar {
+  background: linear-gradient(90deg, rgb(203 213 225 / 0.16), rgb(203 213 225 / 0.03));
+}
+.ov-f1-row.is-p3 {
+  border-left-color: #f59e0b;
+}
+.ov-f1-row.is-p3 .ov-f1-bar {
+  background: linear-gradient(90deg, rgb(245 158 11 / 0.16), rgb(245 158 11 / 0.03));
+}
+.ov-f1-pos {
+  font-weight: 700;
+  color: var(--ov-cyan);
+}
+.ov-f1-pos.is-p1 {
+  color: #fde047;
+}
+.ov-f1-pos.is-p2 {
+  color: #e2e8f0;
+}
+.ov-f1-pos.is-p3 {
+  color: #fdba74;
+}
+.ov-f1-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ov-f1-qc {
+  color: var(--ov-ink);
+}
+.ov-f1-tkt {
+  color: var(--ov-amber);
+}
+.ov-f1-qc small,
+.ov-f1-tkt small {
+  color: var(--ov-ink-dim);
+  font-size: 10px;
+}
+
+/* ---- Multi-style Alerts ------------------------------------------------- */
+.ov-alert {
+  width: min(640px, 100%);
+  padding: 22px 28px;
+  border-radius: 10px;
+  text-align: center;
+  animation: ov-pop 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ov-alert-cyber-deck {
+  border: 1px solid rgb(0 224 255 / 0.52);
+  background: linear-gradient(180deg, rgb(12 28 50 / 0.94), rgb(4 9 18 / 0.96));
+  box-shadow: 0 0 36px rgb(0 224 255 / 0.25);
+}
+.ov-alert-quantum-surge {
+  border: 1px solid rgb(149 104 255 / 0.65);
+  background: radial-gradient(circle at 50% 0%, rgb(149 104 255 / 0.32), rgb(6 12 24 / 0.96));
+  box-shadow: 0 0 42px rgb(149 104 255 / 0.35);
+}
+.ov-alert-minimal-hud {
+  border: 1px solid rgb(234 245 255 / 0.28);
+  background: rgb(4 9 18 / 0.88);
+}
+.ov-alert-test {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 2px 10px;
+  border: 1px solid rgb(255 196 0 / 0.7);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: rgb(255 196 0);
+}
+.ov-alert-tag {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ov-cyan);
+}
+.ov-alert-actor {
+  margin: 8px 0 6px;
+  font-family: var(--ov-font-display);
+  font-size: 30px;
+  letter-spacing: 0.08em;
+}
+.ov-alert-meta {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--ov-ink-dim);
+}
+.ov-alert-qc {
+  color: var(--ov-emerald);
+  font-weight: 600;
+}
+.ov-alert-msg {
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: var(--ov-ink-dim);
+}
+
+/* ---- Banner & Giveaway -------------------------------------------------- */
+.ov-banner {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.ov-banner-prize-img {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.3);
+}
+.ov-banner-body {
+  flex: 1;
+  min-width: 0;
+}
+.ov-banner-pill {
+  display: inline-block;
+  font-family: var(--ov-font-display);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  padding: 3px 8px;
+  border-radius: 3px;
+  margin-bottom: 6px;
+}
+.ov-banner-pill.is-public {
+  color: var(--ov-emerald);
+  border: 1px solid rgb(0 229 160 / 0.5);
+  background: rgb(0 229 160 / 0.1);
+}
+.ov-banner-pill.is-private {
+  color: var(--ov-amber);
+  border: 1px solid rgb(255 176 32 / 0.5);
+  background: rgb(255 176 32 / 0.1);
+}
+.ov-banner-title {
+  margin: 0;
+  font-size: 16px;
+  color: var(--ov-ink);
+}
+.ov-banner-prize {
+  margin: 4px 0 8px;
+  font-size: 14px;
+  color: var(--ov-cyan);
+}
+.ov-banner-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--ov-ink-dim);
+}
+.ov-banner-foot code {
+  color: var(--ov-cyan);
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: rgb(0 224 255 / 0.12);
+}
+.ov-banner-timer {
+  color: var(--ov-amber);
+  font-weight: 600;
+}
+.ov-banner-sponsor {
+  max-width: 110px;
+  max-height: 70px;
+  object-fit: contain;
+}
+
+.ov-giveaway-body {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.ov-giveaway-img {
+  width: 112px;
+  height: 112px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.ov-giveaway-name {
+  margin: 0;
+  font-size: 20px;
+}
+.ov-giveaway-prize {
+  margin: 4px 0 10px;
+  color: var(--ov-cyan);
+}
+.ov-giveaway-stats {
+  display: flex;
+  gap: 18px;
+  font-size: 13px;
+  color: var(--ov-ink-dim);
+}
+.ov-state-pill {
+  font-family: var(--ov-font-display);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  padding: 3px 8px;
+  border-radius: 3px;
+  border: 1px solid rgb(0 224 255 / 0.4);
+}
+.ov-winner-banner {
+  margin-top: 16px;
+  padding: 14px 18px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 229 160 / 0.55);
+  background: rgb(0 229 160 / 0.12);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.ov-winner-banner strong {
+  font-family: var(--ov-font-display);
+  font-size: 24px;
+  color: var(--ov-emerald);
+}
+
+/* ---- PixiJS v8 Game Stage ----------------------------------------------- */
+.ov-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgb(0 224 255 / 0.25);
+}
+.suit-pixi-host,
+.suit-pixi-fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.suit-pixi-fallback {
+  background: radial-gradient(circle at 50% 45%, rgb(0 224 255 / 0.14), #040912);
+}
+.ov-stage-hud {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 18px 22px;
+  pointer-events: none;
+}
+.ov-stage-bar,
+.ov-stage-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.26);
+  background: rgb(4 9 18 / 0.78);
+  font-size: 13px;
+}
+.ov-stage-phase {
+  color: var(--ov-cyan);
+}
+.ov-stage-count {
+  color: var(--ov-amber);
+}
+.ov-stage-center {
+  display: grid;
+  place-items: center;
+}
+.ov-masked-word {
+  margin: 0;
+  padding: 16px 26px;
+  font-size: 32px;
+  letter-spacing: 0.2em;
+  color: var(--ov-cyan);
+  border-radius: 8px;
+  border: 1px solid rgb(0 224 255 / 0.45);
+  background: rgb(4 9 18 / 0.88);
+}
+
+@keyframes ov-pop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ov-root.is-reduced *,
+.ov-root.is-reduced *::before,
+.ov-root.is-reduced *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* ---- Quantum Race 2.5D & Hangar Overlays (SQP-015) ---------------------- */
+.ov-hangar-stage {
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.ov-race-brand,
+.ov-race-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ov-race-prize {
+  color: var(--ov-emerald);
+}
+.ov-race-middle {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 0;
+}
+.ov-race-board {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  width: min(310px, 42%);
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.28);
+  background: rgb(4 9 18 / 0.8);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.45);
+}
+.ov-race.is-portrait .ov-race-board {
+  width: 100%;
+  max-width: 360px;
+}
+.ov-race-board-title {
+  margin: 0 0 8px;
+  font-size: 10px;
+  color: var(--ov-cyan);
+}
+.ov-race-board-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ov-race-row {
+  display: grid;
+  grid-template-columns: 30px 6px 1fr auto 42px;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgb(10 20 36 / 0.65);
+  font-size: 12px;
+}
+.ov-race-row.is-turbo {
+  border: 1px solid rgb(0 224 255 / 0.55);
+  background: rgb(0 224 255 / 0.14);
+}
+.ov-race-pos {
+  color: var(--ov-amber);
+  font-weight: 600;
+}
+.ov-race-swatch {
+  width: 6px;
+  height: 14px;
+  border-radius: 2px;
+}
+.ov-race-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ov-race-turbos {
+  display: inline-flex;
+  gap: 3px;
+}
+.ov-turbo-pip {
+  width: 6px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid rgb(0 224 255 / 0.45);
+  background: transparent;
+}
+.ov-turbo-pip.is-full {
+  background: var(--ov-cyan);
+  box-shadow: 0 0 6px rgb(0 224 255 / 0.7);
+}
+.ov-race-pct {
+  text-align: right;
+  color: var(--ov-ink-dim);
+}
+.ov-race-countdown {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 20px 44px;
+  border-radius: 10px;
+  border: 1px solid rgb(255 176 32 / 0.65);
+  background: rgb(4 9 18 / 0.88);
+  box-shadow: 0 0 36px rgb(255 176 32 / 0.25);
+  animation: ov-pop 240ms ease-out both;
+}
+.ov-race-countdown-label {
+  font-size: 12px;
+  color: var(--ov-amber);
+}
+.ov-race-countdown-num {
+  font-size: 64px;
+  line-height: 1;
+  font-weight: 700;
+  color: var(--ov-ink);
+}
+.ov-race-podium {
+  width: min(760px, 100%);
+  padding: 20px 24px;
+  border-radius: 10px;
+  border: 1px solid rgb(0 229 160 / 0.55);
+  background: linear-gradient(180deg, rgb(10 22 40 / 0.92), rgb(4 9 18 / 0.95));
+  box-shadow: 0 18px 46px rgb(0 0 0 / 0.6);
+  animation: ov-pop 260ms ease-out both;
+}
+.ov-race-podium-title {
+  margin: 0 0 16px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--ov-emerald);
+}
+.ov-race-podium-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.ov-podium-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 12px;
+  border-radius: 8px;
+  border: 1px solid rgb(0 224 255 / 0.24);
+  background: rgb(4 9 18 / 0.72);
+  text-align: center;
+}
+.ov-podium-slot.is-rank-1 {
+  border-color: rgb(255 176 32 / 0.72);
+  box-shadow: 0 0 24px rgb(255 176 32 / 0.18);
+}
+.ov-podium-rank {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ov-amber);
+}
+.ov-podium-ship {
+  padding: 6px 0;
+}
+.ov-podium-pilot {
+  margin: 0;
+  font-weight: 600;
+  font-size: 14px;
+}
+.ov-podium-prize {
+  color: var(--ov-emerald);
+  font-size: 13px;
+}
+.ov-race-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+.ov-race-progress-bar {
+  flex: 1;
+  height: 7px;
+  border-radius: 4px;
+  background: rgb(0 224 255 / 0.12);
+  overflow: hidden;
+}
+.ov-race-progress-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--ov-cyan), var(--ov-emerald));
+  transition: width 120ms linear;
+}
+
+/* ---- Heads or Tails, SC Quiz!, Minería Loca & DataHack (SQP-017) -------- */
+.ov-coin-arena {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+.ov-coin-medallion {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 32px;
+  border-radius: 14px;
+  border: 1px solid rgb(255 176 32 / 0.38);
+  background: rgb(4 9 18 / 0.84);
+  box-shadow: 0 14px 36px rgb(0 0 0 / 0.5);
+}
+.ov-coin-medallion.is-side-uee {
+  border-color: rgb(0 224 255 / 0.72);
+  box-shadow: 0 0 32px rgb(0 224 255 / 0.25);
+}
+.ov-coin-medallion.is-side-vanduul {
+  border-color: rgb(255 59 92 / 0.72);
+  box-shadow: 0 0 32px rgb(255 59 92 / 0.25);
+}
+.ov-coin-medallion.is-tie {
+  border-color: rgb(255 176 32 / 0.78);
+  box-shadow: 0 0 30px rgb(255 176 32 / 0.24);
+}
+.ov-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid rgb(0 224 255 / 0.35);
+  background: rgb(0 224 255 / 0.08);
+  color: var(--ov-ink);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+}
+.ov-meta-chip.is-danger {
+  border-color: rgb(255 59 92 / 0.55);
+  background: rgb(255 59 92 / 0.14);
+  color: var(--ov-crimson);
+}
+.ov-meta-chip.is-warn {
+  border-color: rgb(255 176 32 / 0.55);
+  background: rgb(255 176 32 / 0.14);
+  color: var(--ov-amber);
+}
+.ov-meta-chip.is-ready {
+  border-color: rgb(0 229 160 / 0.55);
+  background: rgb(0 229 160 / 0.14);
+  color: var(--ov-emerald);
+}
+.ov-winner-chip.is-consolation {
+  border-color: rgb(0 224 255 / 0.45);
+  background: rgb(0 224 255 / 0.12);
+}
+.ov-giveaway-sponsor {
+  height: 22px;
+  max-width: 96px;
+  object-fit: contain;
+  border-radius: 3px;
+}
+.ov-coin-svg {
+  width: 112px;
+  height: 112px;
+}
+.ov-coin-medallion.is-spinning .ov-coin-svg {
+  animation: ov-coin-flip 420ms linear infinite;
+}
+.ov-coin-label {
+  font-size: 13px;
+  color: var(--ov-ink);
+}
+.ov-coin-winners {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.ov-winner-chip {
+  padding: 5px 11px;
+  border-radius: 5px;
+  border: 1px solid rgb(0 229 160 / 0.45);
+  background: rgb(0 229 160 / 0.12);
+  font-size: 12px;
+}
+.ov-winner-chip strong {
+  color: var(--ov-emerald);
+}
+.ov-coin-foot {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 16px;
+}
+.ov-coin-side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11.5px;
+}
+.ov-coin-side.is-uee .ov-title {
+  color: var(--ov-cyan);
+}
+.ov-coin-side.is-vanduul {
+  text-align: right;
+}
+.ov-coin-side.is-vanduul .ov-title {
+  color: var(--ov-crimson);
+}
+.ov-coin-side.is-winner {
+  text-shadow: 0 0 12px rgb(0 229 160 / 0.5);
+}
+.ov-coin-split-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: rgb(4 9 18 / 0.7);
+}
+.ov-coin-split-uee {
+  background: linear-gradient(90deg, #0095cc, var(--ov-cyan));
+  transition: width 220ms ease;
+}
+.ov-coin-split-vanduul {
+  background: linear-gradient(90deg, var(--ov-crimson), #ff7a5c);
+  transition: width 220ms ease;
+}
+
+.ov-quiz-body {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 12px 0;
+}
+.ov-quiz-card {
+  width: min(820px, 100%);
+  padding: 20px 24px;
+  border-radius: 10px;
+  border: 1px solid rgb(0 224 255 / 0.34);
+  background: rgb(5 12 24 / 0.9);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ov-quiz-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ov-quiz-cat {
+  font-size: 11px;
+  color: var(--ov-cyan);
+}
+.ov-quiz-shields {
+  display: flex;
+  gap: 6px;
+  font-size: 11px;
+}
+.ov-shield-chip {
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid rgb(0 224 255 / 0.35);
+  background: rgb(0 224 255 / 0.1);
+}
+.ov-shield-chip.is-t2 {
+  border-color: rgb(149 104 255 / 0.5);
+  background: rgb(149 104 255 / 0.14);
+}
+.ov-shield-chip.is-t3 {
+  border-color: rgb(255 176 32 / 0.6);
+  background: rgb(255 176 32 / 0.16);
+  color: var(--ov-amber);
+}
+.ov-quiz-question {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.35;
+  font-weight: 600;
+}
+.ov-quiz-options {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.ov-quiz-opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.24);
+  background: rgb(10 22 40 / 0.72);
+  font-size: 14px;
+}
+.ov-quiz-opt.is-correct {
+  border-color: var(--ov-emerald);
+  background: rgb(0 229 160 / 0.18);
+  box-shadow: 0 0 20px rgb(0 229 160 / 0.25);
+}
+.ov-quiz-opt.is-dim {
+  opacity: 0.42;
+}
+.ov-quiz-key {
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: var(--ov-void);
+  background: var(--ov-cyan);
+}
+.ov-quiz-opt.is-correct .ov-quiz-key {
+  background: var(--ov-emerald);
+}
+.ov-quiz-label {
+  flex: 1;
+}
+.ov-quiz-votes {
+  font-size: 12px;
+  color: var(--ov-ink-dim);
+}
+.ov-quiz-leaders {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.ov-leader-pill {
+  padding: 3px 9px;
+  border-radius: 4px;
+  background: rgb(10 22 40 / 0.72);
+  border: 1px solid rgb(0 224 255 / 0.22);
+}
+
+.ov-mining-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(170px, 1fr));
+  gap: 14px;
+  align-content: center;
+  padding: 12px 0;
+}
+.ov-asteroid-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid rgb(0 229 160 / 0.28);
+  background: rgb(5 12 24 / 0.86);
+}
+.ov-asteroid-card.is-gold {
+  border-color: var(--ov-amber);
+  box-shadow: 0 0 22px rgb(255 176 32 / 0.26);
+}
+.ov-asteroid-card.is-quantanium {
+  border-color: var(--ov-crimson);
+  box-shadow: 0 0 22px rgb(255 59 92 / 0.28);
+}
+.ov-asteroid-card.is-empty {
+  border-color: rgb(139 166 196 / 0.35);
+  opacity: 0.76;
+}
+.ov-asteroid-card.is-firing {
+  border-color: var(--ov-cyan);
+  box-shadow: 0 0 20px rgb(0 224 255 / 0.35);
+}
+.ov-asteroid-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ov-asteroid-slot {
+  font-size: 13px;
+  color: var(--ov-cyan);
+}
+.ov-asteroid-visual {
+  display: grid;
+  place-items: center;
+  padding: 4px 0;
+}
+.ov-asteroid-svg {
+  width: 96px;
+  height: 64px;
+}
+.ov-asteroid-status {
+  margin: 0;
+  text-align: center;
+  font-size: 10.5px;
+  color: var(--ov-ink);
+}
+.ov-asteroid-card.is-gold .ov-asteroid-status {
+  color: var(--ov-amber);
+}
+.ov-asteroid-card.is-quantanium .ov-asteroid-status {
+  color: var(--ov-crimson);
+}
+.ov-asteroid-meter {
+  height: 5px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.08);
+  overflow: hidden;
+}
+.ov-asteroid-meter-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--ov-emerald), var(--ov-amber), var(--ov-crimson));
+}
+
+.ov-hack-terminal {
+  flex: 1;
+  margin: 12px auto;
+  width: min(780px, 100%);
+  padding: 20px 24px;
+  border-radius: 10px;
+  border: 1px solid rgb(255 59 92 / 0.42);
+  background: rgb(5 10 20 / 0.92);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+}
+.ov-hack-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ov-hack-cat {
+  font-size: 11px;
+  color: var(--ov-crimson);
+}
+.ov-hack-wildcards {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.ov-wildcard-cell {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  border: 1px solid rgb(0 224 255 / 0.35);
+  background: rgb(0 224 255 / 0.08);
+  color: var(--ov-ink-dim);
+}
+.ov-wildcard-cell.is-used {
+  border-color: var(--ov-amber);
+  background: rgb(255 176 32 / 0.16);
+  color: var(--ov-amber);
+  font-weight: 600;
+}
+.ov-hack-slots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 0;
+}
+.ov-hack-cell {
+  min-width: 44px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  font-weight: 700;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.35);
+  background: rgb(8 18 34 / 0.85);
+  color: var(--ov-cyan);
+}
+.ov-hack-cell.is-blank {
+  color: rgb(139 166 196 / 0.45);
+}
+.ov-hack-cell.is-space {
+  min-width: 18px;
+  border: none;
+  background: transparent;
+}
+.ov-hack-slots.is-decrypted .ov-hack-cell.is-letter {
+  border-color: var(--ov-emerald);
+  background: rgb(0 229 160 / 0.16);
+  color: var(--ov-emerald);
+}
+.ov-hack-winner {
+  text-align: center;
+  font-size: 14px;
+  color: var(--ov-emerald);
+}
+.ov-hack-log {
+  list-style: none;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: rgb(2 6 14 / 0.78);
+  border: 1px solid rgb(255 255 255 / 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+.ov-hack-log li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ov-hack-log li.is-match {
+  color: var(--ov-emerald);
+  font-weight: 600;
+}
+
+@keyframes ov-coin-flip {
+  0% {
+    transform: rotateY(0deg);
+  }
+  100% {
+    transform: rotateY(360deg);
+  }
+}
+
+/* ---- SQP-030: Pure-Transparent 3D PBR Cara o Cruz OBS Overlay ----------- */
+.ov-coin-3d {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 20px 28px;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.ov-coin3d-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 20px;
+  border-radius: 999px;
+  background: rgb(6 14 28 / 0.8);
+  border: 1.5px solid rgb(250 204 21 / 0.6);
+  box-shadow: 0 8px 26px rgb(0 0 0 / 0.55);
+  font-family: var(--ov-font-display);
+  font-size: clamp(12px, 1.35vw, 17px);
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: #fef3c7;
+  text-shadow: 0 2px 8px rgb(0 0 0 / 0.8);
+  backdrop-filter: blur(6px);
+}
+.ov-coin3d-pill.is-open {
+  border-color: rgb(56 189 248 / 0.82);
+  color: #e0f2fe;
+}
+.ov-coin3d-pill.is-uee {
+  background: linear-gradient(135deg, rgb(12 74 168 / 0.92), rgb(14 116 214 / 0.88));
+  border-color: #7dd3fc;
+  color: #ffffff;
+  box-shadow: 0 0 28px rgb(56 189 248 / 0.65);
+}
+.ov-coin3d-pill.is-vanduul {
+  background: linear-gradient(135deg, rgb(127 29 29 / 0.92), rgb(190 18 60 / 0.88));
+  border-color: #fda4af;
+  color: #ffffff;
+  box-shadow: 0 0 28px rgb(244 63 94 / 0.65);
+}
+.ov-coin3d-pill.is-cancelled {
+  border-color: var(--ov-amber);
+  color: #fde68a;
+}
+
+.ov-coin3d-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #facc15;
+  box-shadow: 0 0 10px #facc15;
+}
+.ov-coin3d-pill.is-open .ov-coin3d-dot {
+  background: var(--ov-emerald);
+  box-shadow: 0 0 10px var(--ov-emerald);
+}
+
+.ov-coin3d-stage {
+  width: 100%;
+  max-width: 1220px;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(170px, 0.92fr) minmax(220px, 1.42fr) minmax(170px, 0.92fr);
+  align-items: center;
+  gap: clamp(12px, 2vw, 32px);
+}
+
+.ov-coin3d-slot {
+  width: 100%;
+  height: 100%;
+  min-height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+}
+
+.ov-coin3d-canvas {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+}
+
+.ov-coin3d-card {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1 / 1;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(12px, 1.6vw, 22px);
+  border-radius: 18px;
+  box-shadow: 0 14px 36px rgb(0 0 0 / 0.62);
+  transition:
+    transform 0.35s ease,
+    box-shadow 0.35s ease,
+    opacity 0.35s ease;
+}
+
+.ov-coin3d-card-bg {
+  position: absolute;
+  inset: 0;
+  background-image: var(--ov-coin-emblem);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  z-index: 0;
+}
+
+.ov-coin3d-card.is-vanduul {
+  background: #c8142f;
+  border: 2.5px solid rgb(254 164 175 / 0.85);
+  text-align: left;
+}
+.ov-coin3d-card.is-vanduul .ov-coin3d-card-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgb(120 8 26 / 0.68) 0%,
+    rgb(160 14 36 / 0.24) 46%,
+    rgb(88 6 20 / 0.84) 100%
+  );
+}
+
+.ov-coin3d-card.is-uee {
+  background: #00a8ec;
+  border: 2.5px solid rgb(186 230 253 / 0.9);
+  text-align: right;
+}
+.ov-coin3d-card.is-uee .ov-coin3d-card-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgb(2 72 138 / 0.65) 0%,
+    rgb(0 132 212 / 0.2) 46%,
+    rgb(4 42 98 / 0.84) 100%
+  );
+}
+
+.ov-coin3d-card.is-winner {
+  transform: scale(1.06);
+  border-color: #facc15;
+  box-shadow:
+    0 0 36px rgb(250 204 21 / 0.6),
+    0 14px 36px rgb(0 0 0 / 0.65);
+}
+.ov-coin3d-card.is-dimmed {
+  opacity: 0.55;
+  transform: scale(0.96);
+}
+
+.ov-coin3d-card-body {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ov-coin3d-faction-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ov-coin3d-faction {
+  font-size: clamp(14px, 1.7vw, 22px);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #ffffff;
+  text-shadow: 0 2px 10px rgb(0 0 0 / 0.65);
+}
+
+.ov-coin3d-cmd {
+  font-size: clamp(11px, 1.05vw, 14px);
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 6px;
+}
+.ov-coin3d-cmd.is-vanduul {
+  background: rgb(255 59 92 / 0.3);
+  border: 1px solid rgb(253 164 175 / 0.65);
+  color: #ffe4e6;
+}
+.ov-coin3d-cmd.is-uee {
+  background: rgb(56 189 248 / 0.28);
+  border: 1px solid rgb(186 230 253 / 0.75);
+  color: #e0f2fe;
+}
+
+.ov-coin3d-pct {
+  font-size: clamp(30px, 4.2vw, 58px);
+  font-weight: 900;
+  line-height: 1;
+  color: #ffffff;
+  text-shadow:
+    0 3px 10px rgb(0 0 0 / 0.95),
+    0 0 20px rgb(0 0 0 / 0.85),
+    0 0 4px rgb(0 0 0 / 0.95);
+}
+
+.ov-coin3d-bar {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgb(2 6 23 / 0.55);
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.18);
+}
+.ov-coin3d-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ov-coin3d-bar-fill.is-vanduul {
+  background: linear-gradient(90deg, #ff3b5c 0%, #fb7185 60%, #fde047 100%);
+  box-shadow: 0 0 12px rgb(255 59 92 / 0.75);
+}
+.ov-coin3d-bar-fill.is-uee {
+  margin-left: auto;
+  background: linear-gradient(90deg, #fde047 0%, #38bdf8 40%, #60a5fa 100%);
+  box-shadow: 0 0 12px rgb(56 189 248 / 0.85);
+}
+
+.ov-coin3d-votes {
+  font-size: clamp(12px, 1.15vw, 15px);
+  font-weight: 600;
+  color: rgb(241 245 249 / 0.95);
+  text-shadow: 0 2px 8px rgb(0 0 0 / 0.85);
+}
+
+.ov-coin3d-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* ---- SQP-031 Quantum Race 3D PBR OBS Overlay (ADR-0024 / proto: 1) -------- */
+.ov-race3d-host {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+.ov-race3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+
+.ov-race3d-nebula-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 50%,
+    transparent 24%,
+    color-mix(in srgb, var(--ov-nebula-color, #38bdf8) 46%, transparent) 78%,
+    color-mix(in srgb, var(--ov-nebula-color, #38bdf8) 72%, #020617) 100%
+  );
+  backdrop-filter: blur(4px);
+}
+
+.ov-race-proto-err {
+  display: grid;
+  place-items: center;
+  background: rgb(4 9 18 / 0.88);
+}
+.ov-race-proto-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 32px;
+  border-radius: 10px;
+  border: 1px solid rgb(255 59 92 / 0.65);
+  background: rgb(15 23 42 / 0.92);
+  text-align: center;
+  max-width: 460px;
+}
+.ov-race-proto-msg {
+  margin: 0;
+  font-size: 15px;
+  color: #fecdd3;
+}
+
+.ov-race3d-semaforo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.ov-semaforo-lights {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgb(2 6 23 / 0.85);
+  border: 1px solid rgb(148 163 184 / 0.35);
+}
+.ov-semaforo-lamp {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #1e293b;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  transition:
+    background 0.14s ease,
+    box-shadow 0.14s ease;
+}
+.ov-semaforo-lamp.is-red {
+  background: #ff3b5c;
+  box-shadow:
+    0 0 14px #ff3b5c,
+    0 0 24px rgb(255 59 92 / 0.65);
+}
+
+.ov-race3d-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ov-race3d-badge {
+  font-family: var(--ov-font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+.ov-race3d-badge.is-shield {
+  background: rgb(56 189 248 / 0.22);
+  border: 1px solid rgb(56 189 248 / 0.7);
+  color: #7dd3fc;
+}
+.ov-race3d-badge.is-worm {
+  background: rgb(34 197 94 / 0.24);
+  border: 1px solid rgb(74 222 128 / 0.75);
+  color: #86efac;
+}
+.ov-race3d-badge.is-nebula {
+  background: rgb(168 85 247 / 0.24);
+  border: 1px solid rgb(192 132 252 / 0.7);
+  color: #e9d5ff;
+}
+.ov-race-row.is-worm {
+  border-color: rgb(74 222 128 / 0.65);
+  background: rgb(20 83 45 / 0.36);
+}
+
+.ov-race3d-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: auto;
+}
+.ov-race3d-cam-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ov-race3d-btn {
+  font-family: var(--ov-font-display);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid rgb(0 224 255 / 0.32);
+  background: rgb(4 9 18 / 0.8);
+  color: var(--ov-ink-dim);
+  cursor: pointer;
+}
+.ov-race3d-btn:hover {
+  color: var(--ov-ink);
+  border-color: rgb(0 224 255 / 0.7);
+}
+.ov-race3d-btn.is-active {
+  color: #040912;
+  background: var(--ov-cyan);
+  border-color: var(--ov-cyan);
+}
+
+/* SQP-031: Race event texts — ≥ 4 s each, at most 4 stacked in arrival order, oldest fades out. */
+.ov-race-feed {
+  position: absolute;
+  top: 10px;
+  right: 0;
+  width: min(360px, 46%);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+.ov-race.is-portrait .ov-race-feed {
+  top: auto;
+  bottom: 10px;
+  width: 100%;
+  max-width: 360px;
+}
+.ov-race-feed-item {
+  padding: 6px 10px;
+  border-left: 3px solid var(--ov-cyan);
+  border-radius: 4px;
+  background: rgb(4 9 18 / 0.82);
+  color: #e6f6ff;
+  font-size: 14px;
+  line-height: 1.3;
+  max-height: 4em;
+  overflow: hidden;
+  opacity: 1;
+  animation: ov-race-feed-in 220ms ease-out;
+  transition:
+    opacity 400ms ease,
+    max-height 400ms ease,
+    padding 400ms ease,
+    margin 400ms ease;
+}
+.ov-race-feed-item.is-leaving {
+  opacity: 0;
+  max-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-top: -6px;
+}
+.ov-race-feed-item.is-danger {
+  border-left-color: #ff5a5f;
+}
+.ov-race-feed-item.is-shield {
+  border-left-color: #38bdf8;
+}
+.ov-race-feed-item.is-worm {
+  border-left-color: #c084fc;
+}
+.ov-race-feed-item.is-boost {
+  border-left-color: #facc15;
+}
+.ov-race-feed-item.is-finish {
+  border-left-color: #4ade80;
+}
+@keyframes ov-race-feed-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ov-race-feed-item {
+    animation: none;
+    transition: opacity 400ms ease;
+  }
+}
+.ov-race-cancelled {
+  padding: 14px 22px;
+  border-radius: 6px;
+  border: 1px solid rgb(255 90 95 / 0.6);
+  background: rgb(4 9 18 / 0.86);
+  text-align: center;
+}
+.ov-race-cancelled .ov-title {
+  margin: 0;
+  color: #ff8a8e;
+}
+
+/* SQP-038: Closed circuits lap counter & music/circuit selectors */
+.ov-race3d-lap-chip {
+  border-color: rgb(250 204 21 / 0.72);
+  color: #fde047;
+  background: rgb(250 204 21 / 0.14);
+}
+.ov-race3d-badge.is-lap {
+  background: rgb(250 204 21 / 0.22);
+  border: 1px solid rgb(250 204 21 / 0.65);
+  color: #fde047;
+}
+.ov-race3d-select {
+  font-family: var(--ov-font-display);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid rgb(0 224 255 / 0.36);
+  background: rgb(4 9 18 / 0.88);
+  color: var(--ov-ink);
+  cursor: pointer;
+  max-width: 190px;
+}
+.ov-race3d-select:hover,
+.ov-race3d-select:focus {
+  border-color: var(--ov-cyan);
+  outline: none;
+}

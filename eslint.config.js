@@ -11,6 +11,8 @@ export default tseslint.config(
       '**/out/**',
       '**/release/**',
       '**/coverage/**',
+      // Cargo output (Tauri copies the bundled overlay pages here).
+      'target/**',
       'packages/database/drizzle/**',
     ],
   },

@@ -1,0 +1,122 @@
+//! SUIT - QUANTUM PLAY! desktop shell (SQP-001, ADR-0023 §7).
+//!
+//! The renderer is untrusted: it only calls the typed commands registered
+//! here, never SQL, the file system or the shell.
+
+mod alerts;
+mod coin;
+mod commands;
+mod datahack;
+mod giveaway;
+mod mining;
+mod overlay;
+mod presence;
+mod quiz;
+mod race;
+mod race_music;
+mod state;
+mod twitch;
+
+use tauri::Manager;
+
+pub fn run() {
+    tauri::Builder::default()
+        // Two instances would write the same SQLite file: focus the running one instead.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
+        .setup(|app| {
+            let data_dir = state::data_dir(app.handle())?;
+            let environment = state::environment_from_env();
+            let overlay_dir = overlay::static_dir(app.path().resource_dir().ok());
+            app.manage(state::AppState::new(data_dir, environment, overlay_dir));
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                let state = handle.state::<state::AppState>();
+                state.overlay.start().await;
+                state.open().await;
+                state.twitch.open().await;
+            });
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                commands::publish_balances(handle).await;
+            });
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                coin::run(handle).await;
+            });
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                race::run(handle).await;
+            });
+            tauri::async_runtime::spawn(quiz::run(app.handle().clone()));
+            tauri::async_runtime::spawn(mining::run(app.handle().clone()));
+            tauri::async_runtime::spawn(datahack::run(app.handle().clone()));
+            tauri::async_runtime::spawn(giveaway::run(app.handle().clone()));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::app_get_status,
+            commands::app_retry_open,
+            commands::economy_get_global_balances,
+            commands::economy_get_viewer,
+            commands::economy_set_quarantine,
+            commands::economy_get_earning_settings,
+            commands::economy_set_earning_settings,
+            commands::twitch_get_status,
+            commands::twitch_configure,
+            commands::twitch_begin,
+            commands::twitch_poll,
+            commands::twitch_cancel,
+            commands::twitch_disconnect,
+            commands::twitch_switch_bot,
+            commands::twitch_chat_start,
+            commands::twitch_chat_stop,
+            commands::overlay_get_status,
+            commands::overlay_restart,
+            commands::overlay_rotate_keys,
+            commands::coin_get_state,
+            commands::coin_open,
+            commands::coin_cancel,
+            commands::quiz_get_state,
+            commands::quiz_open,
+            commands::quiz_cancel,
+            commands::mining_get_state,
+            commands::datahack_get_state,
+            commands::mining_open,
+            commands::datahack_open,
+            commands::mining_cancel,
+            commands::datahack_cancel,
+            commands::giveaway_get_state,
+            commands::giveaway_open,
+            commands::giveaway_close,
+            commands::giveaway_cancel,
+            commands::giveaway_draw,
+            commands::race_get_state,
+            commands::race_open,
+            commands::race_cancel,
+            commands::race_music_list,
+            commands::race_music_add,
+            commands::race_music_remove,
+            commands::alerts_rehearse,
+            commands::alerts_get_sounds,
+            commands::alerts_set_sound,
+            commands::alerts_clear_sound,
+        ])
+        .build(tauri::generate_context!())
+        .expect("error while building SUIT - QUANTUM PLAY!")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                // Leave the channel and let the auth service finish queued
+                // credential writes before the process ends.
+                let state = app.state::<state::AppState>();
+                tauri::async_runtime::block_on(async {
+                    state.twitch.shutdown().await;
+                    state.overlay.shutdown().await;
+                });
+            }
+        });
+}

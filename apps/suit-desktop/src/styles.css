@@ -1,0 +1,2510 @@
+@import 'tailwindcss';
+@import '@quantum-race/suit-ui/theme.css';
+@import '@quantum-race/suit-ui/components.css';
+@import '@quantum-race/suit-renderers/hangar.css';
+
+/* SUIT - QUANTUM PLAY! desktop shell layout, boot sequence and cockpit dock. */
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--suit-void);
+  color: var(--suit-ink);
+  font-family: var(--suit-font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* ---- Boot sequence ------------------------------------------------------ */
+.suit-boot {
+  position: relative;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.suit-boot-frame {
+  position: relative;
+  width: min(490px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: 32px 30px 28px;
+  border-radius: 8px;
+  border: 1px solid rgb(0 224 255 / 0.24);
+  background: linear-gradient(180deg, rgb(12 25 44 / 0.86) 0%, rgb(6 13 25 / 0.92) 100%);
+  box-shadow:
+    0 24px 64px rgb(0 0 0 / 0.62),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+  clip-path: polygon(
+    0 0,
+    calc(100% - 22px) 0,
+    100% 22px,
+    100% 100%,
+    22px 100%,
+    0 calc(100% - 22px)
+  );
+}
+.suit-boot.is-failed .suit-boot-frame {
+  border-color: rgb(255 59 92 / 0.45);
+}
+.suit-boot-emblem-wrap {
+  position: relative;
+  width: 152px;
+  height: 152px;
+  display: grid;
+  place-items: center;
+}
+.suit-boot-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.suit-boot-ring-outer {
+  border: 1px dashed rgb(0 224 255 / 0.34);
+  animation: suit-orbit 18s linear infinite;
+}
+.suit-boot-ring-inner {
+  inset: 11px;
+  border: 1.5px solid transparent;
+  border-top-color: var(--suit-cyan);
+  border-bottom-color: rgb(149 104 255 / 0.55);
+  animation: suit-orbit-rev 7s linear infinite;
+}
+.suit-boot.is-failed .suit-boot-ring-outer {
+  border-color: rgb(255 59 92 / 0.42);
+  animation: none;
+}
+.suit-boot.is-failed .suit-boot-ring-inner {
+  border-top-color: var(--suit-crimson);
+  border-bottom-color: rgb(255 59 92 / 0.45);
+  animation: none;
+}
+.suit-boot-emblem {
+  width: 108px;
+  filter: drop-shadow(0 0 18px rgb(0 224 255 / 0.38));
+  animation: suit-breathe 2.6s ease-in-out infinite;
+}
+.suit-boot.is-failed .suit-boot-emblem {
+  filter: drop-shadow(0 0 16px rgb(255 59 92 / 0.42));
+  animation: none;
+}
+.suit-boot-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.suit-boot-eyebrow {
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--suit-ink-faint);
+}
+.suit-boot-title {
+  margin: 0;
+  font-size: 20px;
+  color: var(--suit-cyan);
+  text-shadow: 0 0 14px rgb(0 224 255 / 0.48);
+}
+.suit-boot-log {
+  list-style: none;
+  margin: 0;
+  padding: 12px 14px;
+  width: 100%;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.14);
+  background: rgb(3 7 16 / 0.7);
+  font-size: 12.5px;
+  color: var(--suit-ink-dim);
+}
+.suit-boot-log li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+  animation: suit-view-enter 0.28s var(--suit-ease-out);
+}
+.suit-boot-log .ok {
+  color: var(--suit-emerald);
+}
+.suit-boot-log .run {
+  color: var(--suit-cyan);
+}
+.suit-boot-log .crit {
+  color: var(--suit-crimson);
+}
+.suit-boot-step-text {
+  min-width: 0;
+}
+.suit-ellipsis::after {
+  content: '';
+  animation: suit-dots 1.2s steps(4, end) infinite;
+}
+.suit-boot-progress-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.suit-boot-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--suit-ink-dim);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.suit-boot-bar {
+  position: relative;
+  width: 100%;
+  height: 5px;
+  background: rgb(0 224 255 / 0.12);
+  overflow: hidden;
+  border-radius: 3px;
+}
+.suit-boot-bar-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, rgb(0 224 255 / 0.65), var(--suit-cyan));
+  box-shadow: 0 0 12px rgb(0 224 255 / 0.55);
+  transition: width 0.35s var(--suit-ease-out);
+}
+.suit-boot-bar-sheen {
+  position: absolute;
+  inset: 0;
+  width: 35%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.6), transparent);
+  animation: suit-sweep 1.2s ease-in-out infinite;
+}
+.suit-boot-error {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  color: var(--suit-ink-dim);
+  border: 1px solid rgb(255 59 92 / 0.42);
+  background: rgb(255 59 92 / 0.08);
+  padding: 14px 16px;
+  border-radius: 6px;
+}
+.suit-boot-error-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--suit-crimson);
+}
+.suit-boot-error p {
+  margin: 0;
+}
+.suit-boot-error-desc {
+  font-size: 13px;
+}
+.suit-boot-error-code {
+  font-size: 12px;
+  color: var(--suit-ink);
+  background: rgb(3 7 16 / 0.6);
+  padding: 6px 10px;
+  border-radius: 4px;
+  word-break: break-word;
+}
+
+/* ---- Shell layout --------------------------------------------------------- */
+.suit-shell {
+  height: 100%;
+  display: grid;
+  grid-template-rows: 52px 1fr auto;
+  grid-template-columns: 1fr;
+  grid-template-areas: 'top' 'main' 'dock';
+}
+.suit-shell-left {
+  grid-template-columns: auto 1fr;
+  grid-template-rows: 52px 1fr;
+  grid-template-areas: 'top top' 'dock main';
+}
+.suit-shell-right {
+  grid-template-columns: 1fr auto;
+  grid-template-rows: 52px 1fr;
+  grid-template-areas: 'top top' 'main dock';
+}
+.suit-topbar {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 20px;
+  border-bottom: 1px solid rgb(0 224 255 / 0.16);
+  background: linear-gradient(180deg, rgb(10 20 36 / 0.94), rgb(4 9 18 / 0.78));
+  box-shadow: 0 4px 20px rgb(0 0 0 / 0.35);
+}
+.suit-topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.suit-topbar-emblem {
+  width: 26px;
+  filter: drop-shadow(0 0 8px rgb(0 224 255 / 0.35));
+}
+.suit-topbar-title {
+  font-size: 13px;
+  color: var(--suit-cyan);
+}
+.suit-topbar-section {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--suit-ink-dim);
+  padding: 4px 10px 4px 12px;
+  border-left: 1px solid rgb(0 224 255 / 0.22);
+}
+.suit-topbar-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.suit-topbar-obs-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.42);
+  background: rgb(0 224 255 / 0.11);
+  color: var(--suit-cyan);
+  font-size: 11px;
+  cursor: pointer;
+  transition:
+    background var(--suit-dur-fast) var(--suit-ease-out),
+    border-color var(--suit-dur-fast) var(--suit-ease-out),
+    box-shadow var(--suit-dur-fast) var(--suit-ease-out);
+}
+.suit-topbar-obs-btn:hover,
+.suit-topbar-obs-btn:focus-visible {
+  background: rgb(0 224 255 / 0.2);
+  border-color: rgb(0 224 255 / 0.72);
+  box-shadow: 0 0 14px rgb(0 224 255 / 0.24);
+  outline: none;
+}
+.suit-topbar-obs-btn.is-active {
+  background: rgb(0 224 255 / 0.24);
+  border-color: var(--suit-cyan);
+  box-shadow: 0 0 16px rgb(0 224 255 / 0.34);
+}
+.suit-topbar-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--suit-ink-dim);
+  padding: 4px 9px;
+  border-radius: 4px;
+  border: 1px solid rgb(0 224 255 / 0.14);
+  background: rgb(4 9 18 / 0.55);
+}
+.suit-topbar-tz {
+  font-size: 10px;
+  color: var(--suit-cyan);
+  letter-spacing: 0.08em;
+}
+.suit-main {
+  grid-area: main;
+  overflow: auto;
+  padding: 22px 24px;
+}
+
+/* ---- Dock: cockpit tabs with visible labels (single-row safe) ----------- */
+.suit-dock {
+  grid-area: dock;
+  justify-self: center;
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 5px;
+  max-width: calc(100vw - 24px);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  margin: 10px 12px 12px;
+  padding: 7px 10px;
+  border: 1px solid rgb(0 224 255 / 0.24);
+  border-radius: 14px;
+  background: rgb(10 20 36 / 0.86);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.45),
+    0 12px 32px rgb(0 0 0 / 0.5),
+    inset 0 1px 0 rgb(255 255 255 / 0.05);
+  backdrop-filter: blur(10px);
+}
+.suit-dock-left,
+.suit-dock-right {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  align-self: center;
+  overflow-x: visible;
+  min-width: 146px;
+  margin: 12px;
+  padding: 10px 8px;
+}
+.suit-dock-sep {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 30px;
+  margin: 0 3px;
+  background: linear-gradient(180deg, transparent, rgb(0 224 255 / 0.28), transparent);
+}
+.suit-dock-sep-v {
+  height: 1px;
+  width: 100%;
+  margin: 4px 0;
+  background: linear-gradient(90deg, transparent, rgb(0 224 255 / 0.28), transparent);
+}
+.suit-dock-btn {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 64px;
+  padding: 6px 8px 8px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--suit-ink-dim);
+  cursor: pointer;
+  transition:
+    color var(--suit-dur-fast) var(--suit-ease-out),
+    background var(--suit-dur-fast) var(--suit-ease-out),
+    border-color var(--suit-dur-fast) var(--suit-ease-out),
+    transform var(--suit-dur-fast) var(--suit-ease-out),
+    box-shadow var(--suit-dur-fast) var(--suit-ease-out);
+}
+@media (max-width: 920px) {
+  .suit-dock-bottom {
+    gap: 3px;
+    padding: 6px 8px;
+  }
+  .suit-dock-bottom .suit-dock-btn {
+    min-width: 56px;
+    padding: 5px 6px 7px;
+  }
+  .suit-dock-bottom .suit-dock-label {
+    font-size: 8.5px;
+    letter-spacing: 0.03em;
+  }
+}
+.suit-dock-left .suit-dock-btn,
+.suit-dock-right .suit-dock-btn {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 12px;
+}
+.suit-dock-label {
+  font-family: var(--suit-font-display);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  line-height: 1.15;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.suit-dock-left .suit-dock-label,
+.suit-dock-right .suit-dock-label {
+  font-size: 11px;
+  text-align: left;
+}
+.suit-dock-btn.is-obs-entry {
+  color: #a5f3fc;
+  border-color: rgb(0 224 255 / 0.28);
+  background: rgb(0 224 255 / 0.07);
+}
+.suit-dock-btn:hover,
+.suit-dock-btn:focus-visible {
+  color: var(--suit-ink);
+  background: rgb(0 224 255 / 0.09);
+  border-color: rgb(0 224 255 / 0.24);
+  transform: translateY(-2px);
+  outline: none;
+}
+.suit-dock-left .suit-dock-btn:hover,
+.suit-dock-right .suit-dock-btn:hover,
+.suit-dock-left .suit-dock-btn:focus-visible,
+.suit-dock-right .suit-dock-btn:focus-visible {
+  transform: none;
+}
+.suit-dock-btn.is-active {
+  color: var(--suit-cyan);
+  border-color: rgb(0 224 255 / 0.48);
+  background: rgb(0 224 255 / 0.14);
+  box-shadow: 0 0 16px rgb(0 224 255 / 0.25);
+}
+.suit-dock-indicator {
+  position: absolute;
+  bottom: 3px;
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--suit-cyan);
+  box-shadow: 0 0 8px var(--suit-cyan);
+  opacity: 0;
+  transition: opacity var(--suit-dur-fast) var(--suit-ease-out);
+}
+.suit-dock-left .suit-dock-indicator {
+  bottom: auto;
+  left: 3px;
+  width: 2px;
+  height: 16px;
+}
+.suit-dock-right .suit-dock-indicator {
+  bottom: auto;
+  right: 3px;
+  width: 2px;
+  height: 16px;
+}
+.suit-dock-btn.is-active .suit-dock-indicator {
+  opacity: 1;
+}
+
+/* ---- Page grids & module cards ------------------------------------------ */
+.suit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 18px;
+}
+.suit-span-2 {
+  grid-column: 1 / -1;
+}
+.suit-panel-desc {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--suit-ink-dim);
+}
+.suit-hint {
+  color: var(--suit-ink-faint);
+  font-size: 11px;
+  margin: 3px 0 0;
+}
+.suit-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+.suit-link {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.12);
+  background: rgb(4 9 18 / 0.5);
+}
+.suit-link-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  border: 1px solid rgb(0 224 255 / 0.2);
+  background: rgb(0 224 255 / 0.06);
+  color: var(--suit-cyan);
+  flex-shrink: 0;
+}
+.suit-link-body {
+  min-width: 0;
+  flex: 1;
+}
+.suit-link-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.suit-link p {
+  margin: 0;
+}
+.suit-link-name {
+  font-size: 12px;
+  color: var(--suit-ink);
+}
+.suit-link-state {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--suit-ink-dim);
+}
+.suit-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+.suit-cmd-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgb(0 224 255 / 0.1);
+}
+.suit-cmd-label {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--suit-ink-faint);
+}
+.suit-cmd-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.suit-cmd-chip {
+  font-size: 12px;
+  color: var(--suit-cyan);
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid rgb(0 224 255 / 0.25);
+  background: rgb(0 224 255 / 0.07);
+}
+/* An icon inside a chip or a race-row hint stays on the text line. */
+.suit-cmd-chip svg,
+.suit-race-row .suit-hint svg {
+  display: inline-block;
+  vertical-align: -2px;
+}
+.suit-dl {
+  display: grid;
+  grid-template-columns: minmax(180px, auto) 1fr;
+  gap: 10px 20px;
+  align-items: center;
+  margin: 0;
+  font-size: 13px;
+}
+.suit-dl dt {
+  color: var(--suit-ink-dim);
+}
+.suit-dl dd {
+  margin: 0;
+  color: var(--suit-ink);
+}
+
+/* ---- Viewer Control & Quarantine (SQP-013) ------------------------------ */
+.suit-mb-12 {
+  margin-bottom: 12px;
+}
+.suit-inline-icon {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 4px;
+  color: var(--suit-cyan);
+}
+.suit-inline-alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 12.5px;
+}
+.suit-inline-alert span {
+  flex: 1;
+}
+.suit-inline-alert.is-error {
+  color: var(--suit-ink);
+  border: 1px solid rgb(255 59 92 / 0.45);
+  background: rgb(255 59 92 / 0.1);
+}
+.suit-viewer-ctrl {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.suit-search-bar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.suit-input-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 220px;
+}
+.suit-input-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--suit-ink-faint);
+  pointer-events: none;
+}
+.suit-input,
+.suit-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.24);
+  background: rgb(4 9 18 / 0.72);
+  color: var(--suit-ink);
+  font-family: var(--suit-font-sans);
+  font-size: 13px;
+  user-select: text;
+}
+.suit-input {
+  padding: 8px 12px 8px 36px;
+}
+.suit-textarea {
+  padding: 9px 12px;
+  resize: vertical;
+}
+.suit-input:focus,
+.suit-textarea:focus {
+  outline: none;
+  border-color: var(--suit-cyan);
+  box-shadow: 0 0 0 2px rgb(0 224 255 / 0.22);
+}
+.suit-viewer-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.16);
+  background: rgb(4 9 18 / 0.48);
+}
+.suit-viewer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.suit-viewer-name {
+  margin: 0;
+  font-size: 16px;
+  color: var(--suit-ink);
+}
+.suit-viewer-login {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--suit-ink-faint);
+}
+.suit-viewer-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.suit-viewer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgb(0 224 255 / 0.1);
+}
+.suit-viewer-policy {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--suit-ink-dim);
+}
+.suit-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.suit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.suit-field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--suit-ink-dim);
+}
+
+/* ---- Interactive Hangar Preview (SQP-013) ------------------------------- */
+.suit-hangar-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.suit-hangar-playback {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.suit-hangar-bay {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.suit-hangar-spotlight {
+  --ship-accent: var(--suit-cyan);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: 18px 22px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in oklab, var(--ship-accent) 34%, transparent);
+  background:
+    radial-gradient(
+      360px 180px at 20% 50%,
+      color-mix(in oklab, var(--ship-accent) 16%, transparent),
+      transparent 72%
+    ),
+    rgb(4 9 18 / 0.68);
+}
+.suit-hangar-stage-art {
+  display: grid;
+  place-items: center;
+  min-width: 220px;
+  min-height: 140px;
+  filter: drop-shadow(0 0 18px color-mix(in oklab, var(--ship-accent) 36%, transparent));
+}
+.suit-hangar-details {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.suit-hangar-selected-name {
+  margin: 0;
+  font-size: 20px;
+  color: var(--suit-ink);
+}
+.suit-hangar-fleet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 8px;
+}
+.suit-ship-tile {
+  --ship-accent: var(--suit-cyan);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 8px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.14);
+  background: rgb(4 9 18 / 0.56);
+  color: var(--suit-ink-dim);
+  cursor: pointer;
+  transition:
+    border-color var(--suit-dur-fast) var(--suit-ease-out),
+    background var(--suit-dur-fast) var(--suit-ease-out),
+    color var(--suit-dur-fast) var(--suit-ease-out);
+}
+.suit-ship-tile:hover,
+.suit-ship-tile:focus-visible {
+  color: var(--suit-ink);
+  border-color: color-mix(in oklab, var(--ship-accent) 55%, transparent);
+  background: color-mix(in oklab, var(--ship-accent) 10%, rgb(4 9 18 / 0.7));
+  outline: none;
+}
+.suit-ship-tile.is-active {
+  color: var(--suit-ink);
+  border-color: var(--ship-accent);
+  background: color-mix(in oklab, var(--ship-accent) 16%, rgb(4 9 18 / 0.76));
+  box-shadow: 0 0 14px color-mix(in oklab, var(--ship-accent) 24%, transparent);
+}
+.suit-ship-tile-name {
+  font-family: var(--suit-font-display);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* ---- Motion ------------------------------------------------------------- */
+@keyframes suit-breathe {
+  50% {
+    filter: drop-shadow(0 0 28px rgb(0 224 255 / 0.56));
+    transform: scale(1.025);
+  }
+}
+@keyframes suit-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes suit-orbit-rev {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+@keyframes suit-sweep {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(320%);
+  }
+}
+@keyframes suit-dots {
+  0% {
+    content: '';
+  }
+  25% {
+    content: '.';
+  }
+  50% {
+    content: '..';
+  }
+  75% {
+    content: '...';
+  }
+}
+
+/* ---- Twitch Pairing & Live Chat Control (SQP-014) ----------------------- */
+.suit-link-action {
+  margin-top: 8px;
+}
+.suit-inline-alert.is-warn {
+  color: var(--suit-ink);
+  border: 1px solid rgb(255 176 32 / 0.45);
+  background: rgb(255 176 32 / 0.1);
+}
+.suit-inline-alert.is-ok {
+  color: var(--suit-ink);
+  border: 1px solid rgb(45 227 148 / 0.42);
+  background: rgb(45 227 148 / 0.1);
+}
+.suit-twitch {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.suit-twitch-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 6px;
+  border: 1px solid rgb(164 114 255 / 0.28);
+  background: rgb(164 114 255 / 0.08);
+  font-size: 12.5px;
+  color: var(--suit-ink-dim);
+}
+.suit-twitch-banner-copy {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-width: 220px;
+  color: var(--suit-ink);
+}
+.suit-twitch-config,
+.suit-twitch-role-card,
+.suit-twitch-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.16);
+  background: rgb(4 9 18 / 0.5);
+}
+.suit-twitch-config-head,
+.suit-twitch-config-foot,
+.suit-twitch-role-head,
+.suit-twitch-chat-head,
+.suit-twitch-chat-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.suit-twitch-subhead {
+  margin: 0;
+  font-size: 13px;
+}
+.suit-twitch-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.suit-twitch-fields .suit-input {
+  padding: 9px 12px;
+}
+.suit-twitch-roles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 14px;
+}
+.suit-twitch-role-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.suit-twitch-role-title p {
+  margin: 0;
+}
+.suit-twitch-role-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: auto;
+}
+.suit-twitch-activation {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.35);
+  background: rgb(0 224 255 / 0.06);
+}
+.suit-twitch-code-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.suit-twitch-user-code {
+  margin: 4px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--suit-cyan);
+  user-select: text;
+}
+.suit-twitch-expiry {
+  font-size: 12px;
+  color: var(--suit-amber);
+}
+.suit-twitch-activation-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.suit-twitch-ext-link {
+  text-decoration: none;
+}
+.suit-twitch-metrics {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.suit-twitch-metric {
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1px solid rgb(0 224 255 / 0.2);
+  background: rgb(4 9 18 / 0.65);
+  color: var(--suit-ink-dim);
+}
+.suit-twitch-metric.is-warn {
+  border-color: rgb(255 176 32 / 0.5);
+  background: rgb(255 176 32 / 0.12);
+  color: var(--suit-amber);
+}
+.suit-twitch-chat-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---- OBS Overlay Server Console (SQP-018) ------------------------------- */
+.suit-obs-server {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.suit-obs-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.suit-obs-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--suit-ink-dim);
+}
+.suit-obs-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.suit-obs-presets {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.suit-obs-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--suit-ink);
+  cursor: pointer;
+}
+.suit-obs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.suit-obs-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.16);
+  background: rgb(4 9 18 / 0.5);
+}
+.suit-obs-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.suit-obs-row-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.suit-obs-row-title p {
+  margin: 0;
+  font-size: 13px;
+}
+.suit-obs-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.suit-obs-reveal-warn {
+  font-size: 11px;
+  color: var(--suit-amber);
+}
+.suit-obs-url {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 4px;
+  background: rgb(2 6 14 / 0.78);
+  border: 1px solid rgb(0 224 255 / 0.14);
+  color: var(--suit-ink-dim);
+  font-size: 12px;
+  overflow-x: auto;
+  white-space: nowrap;
+  user-select: text;
+}
+.suit-obs-url[data-masked='false'] {
+  color: var(--suit-amber);
+  border-color: rgb(255 176 32 / 0.38);
+}
+
+/* ---- Earning Settings, Stream Live & Bot Switch (SQP-019) --------------- */
+.suit-comms-badges,
+.suit-twitch-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.suit-twitch-live-note {
+  margin: -6px 0 0;
+}
+.suit-input-plain {
+  padding: 9px 12px;
+}
+.suit-input.is-invalid {
+  border-color: var(--suit-crimson, #ff3b5c);
+  box-shadow: 0 0 0 2px rgb(255 59 92 / 0.22);
+}
+.suit-earning {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.suit-earning-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.24);
+  background: rgb(0 224 255 / 0.06);
+  font-size: 12.5px;
+  color: var(--suit-ink-dim);
+}
+.suit-earning-banner-copy {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-width: 240px;
+  color: var(--suit-ink);
+}
+.suit-earning-banner-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.suit-earning-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.suit-earning-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+  gap: 12px;
+}
+.suit-earning-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.16);
+  background: rgb(4 9 18 / 0.5);
+}
+.suit-earning-field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.suit-earning-range {
+  font-size: 11px;
+  color: var(--suit-ink-faint);
+}
+.suit-earning-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.suit-earning-input-row .suit-input {
+  padding: 8px 10px;
+}
+.suit-earning-unit {
+  font-size: 11.5px;
+  color: var(--suit-cyan);
+  white-space: nowrap;
+}
+.suit-earning-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.suit-earning-audit-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.suit-earning-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---- Minería Loca & DataHack Operator Consoles (SQP-020) ---------------- */
+.suit-game-console,
+.suit-game-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.suit-scenario-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.suit-mining-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+.suit-asteroid-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid rgb(0 224 255 / 0.18);
+  background: rgb(4 9 18 / 0.62);
+}
+.suit-asteroid-card.is-gold {
+  border-color: rgb(255 196 54 / 0.65);
+  background: rgb(255 176 32 / 0.12);
+}
+.suit-asteroid-card.is-quantanium {
+  border-color: rgb(255 59 92 / 0.68);
+  background: rgb(255 59 92 / 0.12);
+}
+.suit-asteroid-card.is-empty {
+  border-color: rgb(148 163 184 / 0.25);
+  background: rgb(15 23 42 / 0.45);
+}
+.suit-asteroid-head,
+.suit-asteroid-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.suit-asteroid-outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--suit-ink);
+}
+.suit-asteroid-card.is-gold .suit-asteroid-outcome {
+  color: var(--suit-amber);
+}
+.suit-asteroid-card.is-quantanium .suit-asteroid-outcome {
+  color: var(--suit-crimson, #ff3b5c);
+}
+.suit-asteroid-card.is-empty .suit-asteroid-outcome {
+  color: var(--suit-ink-faint);
+}
+.suit-asteroid-meta {
+  font-size: 12px;
+  color: var(--suit-ink-dim);
+}
+.suit-instability-track {
+  height: 5px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+  overflow: hidden;
+}
+.suit-instability-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--suit-cyan), var(--suit-amber));
+}
+.suit-asteroid-card.is-quantanium .suit-instability-fill {
+  background: var(--suit-crimson, #ff3b5c);
+}
+.suit-winners-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid rgb(45 227 148 / 0.45);
+  background: rgb(45 227 148 / 0.09);
+}
+.suit-winners-head,
+.suit-winners-list {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--suit-ink);
+}
+.suit-rules-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--suit-ink-dim);
+}
+.suit-hack-terminal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 8px;
+  border: 1px solid rgb(164 114 255 / 0.34);
+  background: rgb(4 9 18 / 0.72);
+}
+.suit-hack-terminal-head,
+.suit-hack-wildcard-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.suit-hack-wildcard-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.suit-hack-slots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 4px;
+}
+.suit-hack-slot {
+  min-width: 38px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.28);
+  background: rgb(0 224 255 / 0.07);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--suit-cyan);
+}
+.suit-hack-slot.is-blank {
+  border-style: dashed;
+  border-color: rgb(164 114 255 / 0.38);
+  background: rgb(164 114 255 / 0.06);
+  color: var(--suit-ink-faint);
+}
+.suit-hack-slots.is-revealed .suit-hack-slot.is-letter {
+  border-color: rgb(45 227 148 / 0.6);
+  background: rgb(45 227 148 / 0.14);
+  color: var(--suit-emerald, #2de394);
+}
+.suit-hack-attempts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.suit-hack-attempts-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+}
+.suit-hack-attempt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.14);
+  background: rgb(4 9 18 / 0.5);
+  font-size: 12.5px;
+}
+.suit-hack-match.is-hit {
+  color: var(--suit-emerald, #2de394);
+}
+.suit-hack-match.is-miss {
+  color: var(--suit-crimson, #ff3b5c);
+}
+
+/* ---- Coin, Quiz, Race & Giveaway Consoles (SQP-021) --------------------- */
+.suit-arcade-console,
+.suit-arcade-rules,
+.suit-giveaway-card,
+.suit-quiz-stage,
+.suit-race-standings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.suit-arcade-scenarios,
+.suit-arcade-chips,
+.suit-arcade-winners-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.suit-arcade-secret-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--suit-ink-faint);
+}
+.suit-arcade-winners {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid rgb(45 227 148 / 0.45);
+  background: rgb(45 227 148 / 0.09);
+  color: var(--suit-ink);
+}
+.suit-coin-split-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px solid rgb(0 224 255 / 0.16);
+  background: rgb(4 9 18 / 0.56);
+}
+.suit-coin-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+.suit-coin-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.18);
+  background: rgb(4 9 18 / 0.6);
+}
+.suit-coin-side.is-vanduul {
+  border-color: rgb(164 114 255 / 0.25);
+}
+.suit-coin-side.is-winner {
+  border-color: rgb(45 227 148 / 0.7);
+  background: rgb(45 227 148 / 0.12);
+}
+.suit-coin-pct {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--suit-cyan);
+}
+.suit-coin-side.is-vanduul .suit-coin-pct {
+  color: var(--suit-violet, #a472ff);
+}
+.suit-coin-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: rgb(164 114 255 / 0.45);
+  overflow: hidden;
+}
+.suit-coin-bar-uee {
+  height: 100%;
+  background: var(--suit-cyan);
+}
+.suit-quiz-q-head,
+.suit-race-row-head,
+.suit-giveaway-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.suit-quiz-question {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--suit-ink);
+}
+.suit-quiz-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.suit-quiz-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.16);
+  background: rgb(4 9 18 / 0.56);
+}
+.suit-quiz-option.is-correct {
+  border-color: rgb(45 227 148 / 0.7);
+  background: rgb(45 227 148 / 0.12);
+  color: var(--suit-emerald, #2de394);
+}
+.suit-quiz-option-label {
+  flex: 1;
+  color: var(--suit-ink);
+}
+.suit-race-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.14);
+  background: rgb(4 9 18 / 0.52);
+}
+.suit-race-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+  overflow: hidden;
+}
+.suit-race-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--suit-cyan);
+}
+.suit-race-fill.is-turbo {
+  background: linear-gradient(90deg, var(--suit-cyan), var(--suit-amber));
+}
+.suit-giveaway-prize {
+  margin: 0;
+  font-size: 15px;
+  color: var(--suit-ink);
+}
+.suit-giveaway-policy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+/* ---- Audio, Discord & Backup Settings Consoles (SQP-022) --------------- */
+.suit-settings-mod {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.suit-settings-mod-scenarios {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.suit-audio-buses {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.suit-audio-bus {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.16);
+  background: rgb(4 9 18 / 0.5);
+  transition: opacity var(--suit-dur-fast) var(--suit-ease-out);
+}
+.suit-audio-bus.is-muted {
+  opacity: 0.62;
+  border-color: rgb(255 176 32 / 0.34);
+}
+.suit-audio-bus-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.suit-audio-db {
+  font-size: 12px;
+  color: var(--suit-cyan);
+  min-width: 62px;
+  text-align: right;
+}
+.suit-audio-bus.is-muted .suit-audio-db {
+  color: var(--suit-amber);
+}
+.suit-audio-bus-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.suit-range {
+  flex: 1;
+  accent-color: var(--suit-cyan);
+  cursor: pointer;
+}
+.suit-range:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.suit-audio-extras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.14);
+  background: rgb(4 9 18 / 0.44);
+}
+.suit-audio-ducking {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+.suit-audio-cues {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.suit-discord-masked-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid rgb(164 114 255 / 0.24);
+  background: rgb(4 9 18 / 0.54);
+}
+.suit-backup-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.suit-backup-meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--suit-ink-faint);
+}
+
+/* ---- Route Lazy Fallback & OBS Banner / Alerts Studio (SQP-023) --------- */
+.suit-route-loading {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  font-family: var(--suit-font-display);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--suit-ink-faint);
+}
+.suit-obs-studio-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+.suit-obs-studio-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  border: 1px solid rgb(0 224 255 / 0.16);
+  background: rgb(4 9 18 / 0.52);
+}
+.suit-banner-preview {
+  --banner-accent: var(--suit-cyan);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in oklab, var(--banner-accent) 55%, transparent);
+  background: linear-gradient(
+    95deg,
+    color-mix(in oklab, var(--banner-accent) 16%, rgb(4 9 18 / 0.88)),
+    rgb(4 9 18 / 0.82)
+  );
+  box-shadow: 0 0 18px color-mix(in oklab, var(--banner-accent) 18%, transparent);
+  transition: opacity var(--suit-dur-fast) var(--suit-ease-out);
+}
+.suit-banner-preview.is-tone-amber {
+  --banner-accent: var(--suit-amber);
+}
+.suit-banner-preview.is-tone-violet {
+  --banner-accent: var(--suit-violet, #a472ff);
+}
+.suit-banner-preview.is-tone-emerald {
+  --banner-accent: var(--suit-emerald, #2de394);
+}
+.suit-banner-preview.is-hidden {
+  opacity: 0.4;
+  border-style: dashed;
+}
+.suit-banner-preview-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 190px;
+}
+.suit-banner-tag {
+  font-family: var(--suit-font-display);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--banner-accent);
+}
+.suit-banner-title {
+  margin: 0;
+  font-size: 15px;
+  color: var(--suit-ink);
+}
+.suit-banner-sub {
+  margin: 0;
+  font-size: 12px;
+  color: var(--suit-ink-dim);
+}
+.suit-alert-sounds {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.suit-alert-sound-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid rgb(255 255 255 / 0.08);
+}
+.suit-alert-sound-row .suit-alert-pill-copy {
+  min-width: 0;
+}
+.suit-alert-sound-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.suit-alert-sound-row .suit-title {
+  font-size: 13px;
+}
+.suit-alert-sound-actions {
+  display: flex;
+  gap: 6px;
+}
+.suit-alert-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.suit-alert-pill {
+  --alert-accent: var(--suit-cyan);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border-left: 3px solid var(--alert-accent);
+  border-top: 1px solid color-mix(in oklab, var(--alert-accent) 28%, transparent);
+  border-right: 1px solid color-mix(in oklab, var(--alert-accent) 28%, transparent);
+  border-bottom: 1px solid color-mix(in oklab, var(--alert-accent) 28%, transparent);
+  background: color-mix(in oklab, var(--alert-accent) 10%, rgb(4 9 18 / 0.72));
+}
+.suit-alert-pill.is-tone-amber {
+  --alert-accent: var(--suit-amber);
+}
+.suit-alert-pill.is-tone-violet {
+  --alert-accent: var(--suit-violet, #a472ff);
+}
+.suit-alert-pill.is-tone-emerald {
+  --alert-accent: var(--suit-emerald, #2de394);
+}
+.suit-alert-pill-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* SQP-040: Race Console visual polish, 50-track blueprint & 10-anthem deck */
+.suit-race-row {
+  --ship-accent: var(--suit-cyan);
+}
+.suit-race-row.is-rank-1 {
+  border-color: color-mix(in oklab, var(--suit-amber) 55%, transparent);
+  background: color-mix(in oklab, var(--suit-amber) 8%, rgb(4 9 18 / 0.72));
+}
+.suit-race-row.is-rank-2 {
+  border-color: color-mix(in oklab, #cbd5e1 45%, transparent);
+}
+.suit-race-row.is-rank-3 {
+  border-color: color-mix(in oklab, #d97706 45%, transparent);
+}
+.suit-race-rank.is-rank-1 {
+  color: #fde68a;
+  border-color: color-mix(in oklab, var(--suit-amber) 65%, transparent);
+}
+.suit-race-rank.is-rank-2 {
+  color: #e2e8f0;
+  border-color: color-mix(in oklab, #cbd5e1 55%, transparent);
+}
+.suit-race-rank.is-rank-3 {
+  color: #fdba74;
+  border-color: color-mix(in oklab, #d97706 55%, transparent);
+}
+.suit-race-ship-thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--ship-accent) 12%, rgb(4 9 18 / 0.8));
+  border: 1px solid color-mix(in oklab, var(--ship-accent) 32%, transparent);
+}
+.suit-race-row .suit-race-fill {
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--ship-accent) 65%, #0284c7),
+    var(--ship-accent)
+  );
+}
+.suit-race-blueprint {
+  --track-accent: var(--suit-cyan);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in oklab, var(--track-accent) 34%, transparent);
+  background: color-mix(in oklab, var(--track-accent) 6%, rgb(4 9 18 / 0.82));
+}
+.suit-race-blueprint.is-compact {
+  padding: 10px;
+}
+.suit-race-blueprint-head,
+.suit-race-blueprint-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.suit-race-blueprint-canvas {
+  width: 100%;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgb(148 163 184 / 0.14);
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    color-mix(in oklab, var(--track-accent) 12%, rgb(6 12 24 / 0.96)),
+    rgb(3 7 15 / 0.98)
+  );
+}
+.suit-race-blueprint-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 210px;
+}
+.suit-race-blueprint.is-compact .suit-race-blueprint-svg {
+  max-height: 142px;
+}
+.suit-race-catalog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.suit-race-catalog-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.suit-race-songs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.suit-race-lap-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.suit-race-music-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgb(148 163 184 / 0.14);
+}
+.suit-race-music-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.suit-race-music-vol {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.suit-race-music-vol input[type='range'],
+.suit-obs-volume-control input[type='range'] {
+  width: 104px;
+  accent-color: var(--suit-cyan);
+}
+.suit-race-music-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+.suit-race-music-tile {
+  --track-accent: var(--suit-cyan);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 6px;
+  border: 1px solid rgb(148 163 184 / 0.2);
+  background: rgb(6 12 24 / 0.72);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background 140ms ease,
+    transform 140ms ease;
+}
+.suit-race-music-tile:hover {
+  border-color: color-mix(in oklab, var(--track-accent) 60%, transparent);
+  background: color-mix(in oklab, var(--track-accent) 10%, rgb(6 12 24 / 0.85));
+}
+.suit-race-music-tile.is-playing {
+  border-color: var(--track-accent);
+  background: color-mix(in oklab, var(--track-accent) 18%, rgb(6 12 24 / 0.9));
+  box-shadow: 0 0 14px color-mix(in oklab, var(--track-accent) 28%, transparent);
+}
+.suit-race-music-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid color-mix(in oklab, var(--track-accent) 55%, transparent);
+  color: var(--track-accent);
+  background: color-mix(in oklab, var(--track-accent) 14%, transparent);
+}
+.suit-race-music-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.suit-race-music-name {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* SQP-040: OBS URL Studio extended preset controls */
+.suit-obs-volume-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid rgb(148 163 184 / 0.2);
+  background: rgb(6 12 24 / 0.65);
+  font-size: 12px;
+}
+.suit-obs-demo-bar {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px dashed color-mix(in oklab, var(--suit-cyan) 42%, transparent);
+  background: color-mix(in oklab, var(--suit-cyan) 6%, rgb(4 9 18 / 0.72));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.suit-obs-demo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.suit-obs-select-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.suit-obs-laps-input {
+  width: 72px;
+}
+
+/* SQP-042: CoinPage UEE vs Vanduul Clash Stage & embossed 3D gold medallion */
+.suit-coin-clash {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.suit-coin-arena {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 14px;
+}
+@media (max-width: 780px) {
+  .suit-coin-arena {
+    grid-template-columns: 1fr;
+  }
+}
+.suit-coin-faction-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.suit-coin-emblem {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  box-shadow: 0 0 10px rgb(0 0 0 / 0.45);
+}
+.suit-coin-medallion-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  perspective: 680px;
+}
+.suit-coin-medallion {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  transform-style: preserve-3d;
+  transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.suit-coin-medallion.is-idle {
+  animation: suit-coin-hover 8s ease-in-out infinite;
+}
+.suit-coin-medallion.is-spinning {
+  animation: suit-coin-spin 1.45s linear infinite;
+}
+.suit-coin-medallion.is-landed-uee {
+  transform: rotateY(0deg) scale(1.06);
+  filter: drop-shadow(0 0 16px rgb(56 189 248 / 0.65));
+}
+.suit-coin-medallion.is-landed-vanduul {
+  transform: rotateY(180deg) scale(1.06);
+  filter: drop-shadow(0 0 16px rgb(244 63 94 / 0.65));
+}
+.suit-coin-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  backface-visibility: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 3px solid #f5c451;
+  background: radial-gradient(circle at 32% 28%, #fde68a, #b45309 68%, #451a03 100%);
+  box-shadow:
+    inset 0 2px 8px rgb(255 251 235 / 0.55),
+    inset 0 -4px 10px rgb(69 26 3 / 0.72),
+    0 8px 20px rgb(0 0 0 / 0.55);
+}
+.suit-coin-face.is-back {
+  transform: rotateY(180deg);
+}
+.suit-coin-face-img {
+  width: 78%;
+  height: 78%;
+  object-fit: contain;
+  border-radius: 50%;
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.55));
+}
+.suit-coin-face-tag {
+  position: absolute;
+  bottom: 5px;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #fffbeb;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.85);
+}
+.suit-coin-medallion-caption {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--suit-amber);
+}
+.suit-coin-bar-glow {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: linear-gradient(90deg, rgb(244 63 94 / 0.78), rgb(190 18 60 / 0.92));
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.65);
+}
+.suit-coin-bar-glow .suit-coin-bar-uee {
+  height: 100%;
+  background: linear-gradient(90deg, #0284c7, #38bdf8);
+  box-shadow: 0 0 12px rgb(56 189 248 / 0.65);
+  transition: width 260ms ease;
+}
+.suit-coin-bar-mid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: rgb(255 255 255 / 0.6);
+  pointer-events: none;
+}
+@keyframes suit-coin-hover {
+  0%,
+  100% {
+    transform: rotateY(-18deg) rotateX(6deg);
+  }
+  50% {
+    transform: rotateY(198deg) rotateX(-6deg);
+  }
+}
+@keyframes suit-coin-spin {
+  from {
+    transform: rotateY(0deg) rotateX(8deg);
+  }
+  to {
+    transform: rotateY(360deg) rotateX(8deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .suit-coin-medallion.is-idle,
+  .suit-coin-medallion.is-spinning {
+    animation: none;
+  }
+}
+
+/* SQP-042: Home Arcade Mission Launcher Deck */
+.suit-arcade-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.suit-arcade-deck-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+.suit-deck-card {
+  --deck-accent: var(--suit-cyan);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in oklab, var(--deck-accent) 30%, transparent);
+  background: linear-gradient(
+    165deg,
+    color-mix(in oklab, var(--deck-accent) 10%, rgb(8 16 30 / 0.85)),
+    rgb(4 9 18 / 0.82)
+  );
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    transform 150ms ease,
+    box-shadow 150ms ease;
+}
+.suit-deck-card.is-tone-violet {
+  --deck-accent: var(--suit-violet, #a472ff);
+}
+.suit-deck-card.is-tone-amber {
+  --deck-accent: var(--suit-amber);
+}
+.suit-deck-card.is-tone-emerald {
+  --deck-accent: var(--suit-emerald, #2de394);
+}
+.suit-deck-card:hover:not(:disabled) {
+  border-color: var(--deck-accent);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px color-mix(in oklab, var(--deck-accent) 22%, transparent);
+}
+.suit-deck-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.suit-deck-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--deck-accent);
+  background: color-mix(in oklab, var(--deck-accent) 16%, transparent);
+  border: 1px solid color-mix(in oklab, var(--deck-accent) 36%, transparent);
+}
+.suit-deck-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.suit-deck-card-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.suit-deck-card-arrow {
+  color: var(--deck-accent);
+  opacity: 0.8;
+}
+.suit-deck-card-cmds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+/* ---- SQP-051 LiveGiveaway (GWAY-03) presentation upgrade ---------------- */
+.suit-gway-stepper {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.suit-gway-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  border: 1px solid rgb(148 163 184 / 0.2);
+  background: rgb(4 9 18 / 0.56);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--suit-ink-dim);
+}
+.suit-gway-step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgb(148 163 184 / 0.16);
+}
+.suit-gway-step.is-done {
+  border-color: rgb(16 185 129 / 0.36);
+  color: #a7f3d0;
+}
+.suit-gway-step.is-done .suit-gway-step-num {
+  background: rgb(16 185 129 / 0.24);
+  color: #34d399;
+}
+.suit-gway-step.is-active {
+  border-color: rgb(0 224 255 / 0.56);
+  background: rgb(0 224 255 / 0.14);
+  color: #e0f2fe;
+  box-shadow: 0 0 12px rgb(0 224 255 / 0.18);
+}
+.suit-gway-step.is-active .suit-gway-step-num {
+  background: var(--suit-cyan);
+  color: #040912;
+}
+.suit-gway-step.is-halted {
+  border-color: rgb(244 63 94 / 0.48);
+  background: rgb(244 63 94 / 0.12);
+  color: #fecdd3;
+}
+.suit-gway-step.is-halted .suit-gway-step-num {
+  background: #f43f5e;
+  color: #fff;
+}
+.suit-gway-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid rgb(0 224 255 / 0.28);
+  background: linear-gradient(160deg, rgb(12 24 44 / 0.78), rgb(5 11 22 / 0.88));
+}
+.suit-gway-hero.is-public {
+  border-color: rgb(16 185 129 / 0.34);
+}
+.suit-gway-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.suit-gway-hero-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.suit-gway-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--suit-cyan);
+}
+.suit-gway-name {
+  margin: 0;
+  font-size: 16px;
+  color: var(--suit-ink);
+}
+.suit-gway-prize-label {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #fde68a;
+}
+.suit-gway-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  border: 1px solid rgb(0 224 255 / 0.34);
+  background: rgb(4 9 18 / 0.72);
+  color: #bae6fd;
+}
+.suit-gway-timer-pill.is-soon {
+  border-color: rgb(250 204 21 / 0.55);
+  background: rgb(250 204 21 / 0.14);
+  color: #fde047;
+}
+.suit-gway-timer-pill.is-final {
+  border-color: rgb(244 63 94 / 0.65);
+  background: rgb(244 63 94 / 0.18);
+  color: #fda4af;
+}
+.suit-gway-cmd-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid rgb(0 224 255 / 0.34);
+  background: rgb(0 224 255 / 0.08);
+}
+.suit-gway-cmd-keycap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.55);
+  background: rgb(4 9 18 / 0.88);
+  color: #38bdf8;
+  font-size: 12.5px;
+}
+.suit-gway-cmd-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 200px;
+}
+.suit-gway-cmd-tag {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #e0f2fe;
+}
+.suit-gway-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.suit-gway-progress-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgb(15 23 42 / 0.85);
+  border: 1px solid rgb(0 224 255 / 0.22);
+}
+.suit-gway-progress-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #06b6d4, #38bdf8);
+  transition: width 240ms ease;
+}
+.suit-gway-winner-card {
+  border-color: rgb(255 215 0 / 0.55);
+  background: linear-gradient(90deg, rgb(255 215 0 / 0.16), rgb(16 185 129 / 0.12));
+  box-shadow: 0 0 18px rgb(255 215 0 / 0.18);
+}
+.suit-gway-excluded-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 7px;
+  border: 1px solid rgb(245 158 11 / 0.42);
+  background: rgb(245 158 11 / 0.11);
+  color: #fde68a;
+  font-size: 12px;
+}
+.suit-gway-entrants {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.suit-gway-form {
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid rgb(148 163 184 / 0.18);
+  background: rgb(4 9 18 / 0.5);
+}
+.suit-gway-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.suit-gway-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}

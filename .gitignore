@@ -48,3 +48,7 @@ private/
 *.quizbank.json
 star_citizen_quiz*.json
 star_citizen_quiz*.txt
+
+# Rust
+target/
+apps/suit-desktop/src-tauri/gen/

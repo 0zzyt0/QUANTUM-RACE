@@ -1,0 +1,80 @@
+name: Rust (SUIT)
+
+# SUIT - QUANTUM PLAY! Rust workspace checks (ADR-0023 §11). The Windows
+# installer workflow is owned separately; this job only builds and tests.
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      [
+        'Cargo.*',
+        'crates/**',
+        'apps/suit-desktop/**',
+        'apps/suit-overlay/**',
+        'packages/database/drizzle/**',
+        '.github/workflows/rust.yml',
+      ]
+  pull_request:
+    branches: [main, develop]
+    paths:
+      [
+        'Cargo.*',
+        'crates/**',
+        'apps/suit-desktop/**',
+        'apps/suit-overlay/**',
+        'packages/database/drizzle/**',
+        '.github/workflows/rust.yml',
+      ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: System libraries for Tauri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+      - name: Build the SUIT UI (embedded by the Tauri app)
+        run: pnpm --filter @quantum-race/suit-desktop build
+      - name: Build the SUIT overlay pages (bundled as resources, served by suit-overlay)
+        run: pnpm --filter @quantum-race/suit-overlay build
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --workspace --locked
+      - name: v1 cross-check of a file written by suit-economy
+        run: |
+          SUIT_V1_CROSSCHECK="$RUNNER_TEMP/crosscheck.sqlite" cargo test -p suit-economy --locked --test economy -- --ignored
+          pnpm exec tsx tools/suit-schema-fixture/v1-crosscheck.mts "$RUNNER_TEMP/crosscheck.sqlite"
+
+  windows-inspector:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test v1 diagnosis on disposable Windows databases
+        run: cargo test --locked -p suit-import

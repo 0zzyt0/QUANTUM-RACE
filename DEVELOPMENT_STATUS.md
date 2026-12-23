@@ -1,6 +1,82 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated: 2026-12-13 by chatgpt (QR-067 branding)_
+_Last updated on 2026-12-22 by Claude (SQP-049 merged; SQP-052 live validation checklist)_
+
+[QR-069 handoff and branch inventory](docs/handoff/2026-12-21-chatgpt-QR-069-repository-cleanup.md) records the v1 issue and branch cleanup. [ADR-0024](docs/adr/0024-quantum-race-protocol.md) documents the existing SUIT Race protocol in draft for review. The cleanup leaves both application versions unchanged.
+
+## SUIT - QUANTUM PLAY! (Rust/Tauri 2) — started 2026-12-14
+
+[ADR-0023](docs/adr/0023-suit-rust-architecture.md) (Accepted) defines the architecture and the split between the agents: Claude, ChatGPT and Gemini, with Muse as independent reviewer since 2026-12-16. As of 2026-12-21 ChatGPT and Claude are active and Gemini is paused by the owner.
+
+**In `develop` (2026-12-21):**
+
+- **Foundation:**
+  - SQP-001/002 (#84): the workspace, the v1-compatible SQLite layer and the Tauri shell;
+  - SQP-003 (#85): `suit-economy`, with the wallet, eligibility, quarantine and `!canjear`.
+- **Chat:** SQP-004 `suit-commands`, with `!cartera` and `!canjear`, receipts and the live-only gate.
+- **Twitch:**
+  - OAuth (#83) and whispers (#87);
+  - Helix, EventSub and bot switching (#92, #98);
+  - stream state and chatters (#100);
+  - the live gate from EventSub (#106).
+- **Economy:**
+  - earning settings, editable in Settings, earned only while live (#97, #104);
+  - presence QC from chatters, SQP-009 (#111).
+- **Overlay:** the OBS server (#99) and the overlay views and renderers (Gemini: #90, #96, #101, #113).
+- **Giveaways:** the draw engine SQP-023 (#109) and [SQP-049](https://github.com/0zzyt0/QUANTUM-RACE/pull/144) now include persistence, wallet operations, live `!registrar`, the desktop console and OBS.
+- **Games:**
+  - ADR-0023 §9 rules and the `suit-games` Coin engine, SQP-025 (#112);
+  - Cara o Cruz end to end: desktop wiring SQP-028 (#116), live console and overlay SQP-029 (#117), 3D PBR coin overlay SQP-030 (#118) and the SQP-028b follow-up (#119);
+  - the Quantum Race engine in Rust, SQP-032 (#121): `proto: 1` contract, live simulation, `!unirse` / `!turbo` with receipts, exactly-once refunds and podium payouts, and the desktop host. `suit-games` now holds the Coin and Race engines;
+  - the Quantum Race 3D overlay presentation, SQP-031 (#120, with Claude's five review fixes via #124): Three.js PBR stage drawing the authoritative Rust simulation, 2D fallback retained. Gemini polishes the visuals when it returns;
+  - the QR-065 Windows wallet migration test-fixture speed-up (#114): legacy SQLite fixture setup batched in one transaction, production code unchanged;
+  - the desktop consoles (Gemini: #105, #107, #108, #110), in rehearsal mode until each backend lands.
+
+  - [Live Quiz, SQP-034, #131](https://github.com/0zzyt0/QUANTUM-RACE/pull/131) connects Rust, Twitch chat, desktop and OBS with automatic progression.
+
+**In review:**
+
+- [SQP-049](docs/handoff/2026-12-22-claude-SQP-049-giveaways.md), giveaways in Rust, **merged** in [#144](https://github.com/0zzyt0/QUANTUM-RACE/pull/144) (`1d09cea`): migration 0027, `!registrar`, the host, the console and the OBS view. The [live validation checklist](docs/testing/2026-12-22-live-validation-checklist.md) (SQP-052) covers it, with Mining and DataHack.
+
+- [SQP-047](docs/handoff/2026-12-22-claude-SQP-047a-minigame-lobby.md), Minería Loca in Rust, **merged** in #141 and #142 (`2157230`). It is not yet verified in a live stream.
+  - [#141](https://github.com/0zzyt0/QUANTUM-RACE/pull/141), SQP-047a, **merged** (`8efecea`): the shared minigame lobby and entry fees (`suit_games::lobby`, `suit_games::entry`). DataHack (SQP-048) builds on it. Muse's notes on it (a charge check in `refund_fee`, and docs) ship in #142.
+  - [#142](https://github.com/0zzyt0/QUANTUM-RACE/pull/142), SQP-047b, **merged** (`2157230`): the engine, the chat (`!unirse`, `!1`…`!6`), the desktop host and IPC, the live console and the OBS snapshot.
+  - Not yet verified in a live stream.
+
+**In review:**
+
+- [DataHack, SQP-048](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md) connects private manual or random words, two lives, Twitch receipts, the wallet, desktop and OBS, **merged** in [#143](https://github.com/0zzyt0/QUANTUM-RACE/pull/143) (`caad72c`). A real stream test remains open.
+- [SQP-041](docs/handoff/2026-12-22-chatgpt-SQP-041-quiz-winner.md) updates Quiz to one full prize for the first eligible survivor and free or QC entry. The console can reuse a deferred prize. Independent review and live Twitch/OBS verification remain open.
+- [SQP-050](docs/handoff/2026-12-22-chatgpt-SQP-050-v1-import-design.md) proposes profile switching, v1 import and recovery in [#145](https://github.com/0zzyt0/QUANTUM-RACE/pull/145). Disposable database tests cover snapshot consistency, wallet continuity and the new giveaway tables. The design merged in #145.
+- [SQP-054](docs/handoff/2026-12-22-chatgpt-SQP-054-v1-inspector.md) adds a read-only Rust library for v1 source checks. It reports outstanding games, giveaways and prizes without modifying the source. Destination checks, recovery, actual import and operator controls remain pending.
+
+**Owner rules recorded 2026-12-16:**
+
+- Coin is a majority vote.
+- A stream drop cancels a game and refunds its entries.
+- An ineligible monthly-giveaway entrant forfeits their Tickets.
+
+**Not released:** nothing in SUIT is released yet. v1.0.1 below remains the shipped product.
+
+## SQP-023 — Giveaway draw engine (merged in #109)
+
+[#109](https://github.com/0zzyt0/QUANTUM-RACE/pull/109) implements free public and Ticket-weighted monthly selection in Rust. [Format and validation](docs/handoff/2026-12-15-chatgpt-SQP-023-giveaway-draw.md). Claude reviewed the engine. All six independent cases match Rust. Merged with owner approval on 2026-12-16. The desktop still uses rehearsal data. Database guarantees, wallet operations and host integration are separate work.
+
+## SQP-007b — Stream state and chatters in develop
+
+[Host contract and tests](docs/handoff/2026-12-15-chatgpt-SQP-007b-stream-state-chatters.md). The Twitch backend restores stream receipts, checks Helix on startup, reconnect and every two minutes while live, and reads the chat roster. #100 handles delayed offline notices across restarts. #104 addresses concurrent SQLite writes and #106 connects desktop EventSub observations to the live gate. Presence credits and a controlled live check remain separate.
+
+## SQP-007 and SQP-006c — Twitch backend
+
+[PR 92](https://github.com/0zzyt0/QUANTUM-RACE/pull/92) adds verified user and stream lookups, paginated roster refresh, ten EventSub topics and atomic receipts. Both profiles accept live Twitch with separate credentials and databases. The explicit bot switch verifies the replacement before changing the binding. SQLite contention retries are limited to transaction setup. [Host contract and test evidence](docs/handoff/2026-12-14-chatgpt-SQP-007-helix-eventsub.md). Claude reviewed both revisions. Desktop and UI wiring for bot replacement, EventSub host integration, economy effects and live checks remain pending.
+
+## SQP-006b — Twitch whispers in review
+
+[PR 87](https://github.com/0zzyt0/QUANTUM-RACE/pull/87) adds the bot whisper transport for SQP-004. It depends on #83. The [handoff](docs/handoff/2026-12-14-chatgpt-SQP-006b-whispers.md) covers rate limits and caller behavior. Router wiring and live verification remain pending.
+
+## SQP-006 — Twitch OAuth in review
+
+[Draft PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83) integrates Rust device authorization, identity binding, a serialized TokenSource and a Windows credential adapter into the #84 workspace. [Test evidence and limitations](docs/handoff/2026-12-14-chatgpt-SQP-006.md). Claude reviewed the initial integration. A temporary validation outage now retries without consuming a second device code. Rejected grants get a best-effort revocation. Desktop wiring and live validation remain pending.
 
 ## 1.0.1 — Desktop and Windows package artwork
 
@@ -9,6 +85,10 @@ _Last updated: 2026-12-13 by chatgpt (QR-067 branding)_
 ## 1.0.0 — Windows x64
 
 The [consolidation handoff](docs/handoff/2026-12-13-chatgpt-QR-066-release.md) supersedes the older checkpoints below. The operator approved integration and a draft release conditional on green tests and review. Use [PR #76](https://github.com/0zzyt0/QUANTUM-RACE/pull/76) for checks and [release instructions](docs/RELEASING.md) for installation, limitations and manual validation. Windows packages are unsigned.
+
+## QR-065 — Wallet migration test on Windows
+
+[PR #114](https://github.com/0zzyt0/QUANTUM-RACE/pull/114) reduces disk syncs during legacy fixture setup. [Local comparison](docs/handoff/2026-12-15-chatgpt-QR-065-wallet-fixture.md). Production code and test limits are unchanged.
 
 ## QR-065 — Draft PR #76
 

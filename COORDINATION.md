@@ -3,9 +3,648 @@
 Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-and-chatgpt-on-2026-12-01). Re-fetch this file right before editing it. GitHub Issues mirror this board (ChatGPT maintains the mirror).
 
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
-Agents: `claude`, `chatgpt`, `owner`
+Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-13 by chatgpt (QR-067 branding)_
+_Last updated: 2026-12-22 by gemini (SQP-055 merged in #150 5c35e5b; SQP-056 Star Citizen MobiGlas animated Twitch alerts synced onto develop 5c35e5b)_
+
+## SQP-056 — Star Citizen MobiGlas animated Twitch Alerts (`AlertsOverlay`)
+
+Status: APPROVED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7969854033) · [Muse CLEAR](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7970640910) · [handoff](docs/handoff/2026-12-22-gemini-SQP-056-starcitizen-alerts-fx.md)
+
+Branch `feature/gemini/SQP-056-starcitizen-alerts-fx` synced onto `develop` (`5c35e5b`, after `#150` merged). Pure OBS overlay presentation upgrade requested by owner (zero edits to `crates/*`, `apps/suit-desktop/*`, `tests/fixtures/*`, or `.github/workflows/*`, zero code overlap with `#149` `SQP-054` or `#150` `SQP-055`):
+
+- **`apps/suit-overlay/src/views/alertThemeModels.ts`:** 6 bespoke Star Citizen visual profiles (`follow`, `sub`, `resub`, `gift_sub`, `bits`, `raid`), MobiGlas telemetry headers (`COMMS://`, `FLEET://`, `POWER://`, `ALERT://`), deterministic quantum star-streak burst generator, duration clamping, and a full 6-event `?demo=1` showcase cycle.
+- **`apps/suit-overlay/src/views/AlertStarCitizenEmblem.tsx`:** 6 animated holographic vector emblems (UEE interceptor + radar lock, fleet commission wings, veteran hexagonal shield, 3-ship warp squadron, faceted Quantanium energy crystal, and swirling Jump-Point raid portal).
+- **`apps/suit-overlay/src/views/AlertsOverlay.tsx` + `styles-alerts-sc.css`:** chamfered MobiGlas transparent chassis, Quantum Travel arrival flash, corner targeting brackets, scanlines + sheen sweep, laser duration bar, smooth warp-out exit, all 3 style presets (`cyber-deck`, `quantum-surge`, `minimal-hud`), `reducedMotion` compliance, and 100 % preservation of Claude's `SQP-036` sound/dedup pipeline.
+- **Tests:** `tests/unit/suit-overlay-alerts-fx.test.ts`. Reviewer: muse (CLEAR).
+
+## SQP-055 — OBS Giveaway Winner Roulette animation & procedural tick/fanfare SFX
+
+Status: DONE · merged in [#150](https://github.com/0zzyt0/QUANTUM-RACE/pull/150) (`5c35e5b`) · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7969231130) · [handoff](docs/handoff/2026-12-22-gemini-SQP-055-giveaway-winner-roulette.md)
+
+Branch `feature/gemini/SQP-055-giveaway-winner-roulette` off `develop` (`d430c1a`, after `#148` merged). Pure OBS overlay presentation upgrade requested by owner (zero edits to `crates/*`, `apps/suit-desktop/*`, `tests/fixtures/*`, or `.github/workflows/*`, zero overlap with `#149` `SQP-054`):
+
+- **`apps/suit-overlay/src/views/giveawayRouletteModels.ts`:** deterministic slice builder (`buildGiveawayRouletteSlices`, weighted by Tickets for monthly or equal for public, always including Rust's authoritative `winnerDisplayName`), quintic ease-out spin sampler (`sampleRouletteSpin`), exact pointer-landing angle solver, deterministic confetti burst, and `?demo=1` full showcase cycle (`open → closed → drawn`).
+- **`apps/suit-overlay/src/audio/giveawayRouletteAudio.ts`:** zero-asset procedural Web Audio SFX (speed-responsive peg tick + golden winner fanfare chord) with `SFX ON/OFF` control.
+- **`apps/suit-overlay/src/views/GiveawayRouletteWheel.tsx`, `GiveawayOverlay.tsx`, `protocol.ts`, `App.tsx`, `styles-giveaway-roulette.css`:** transparent-safe animated OBS roulette wheel with LED rim, bouncing golden pointer peg, live slice ticker, golden confetti lock reveal, and strict secrecy gating (mounts ONLY once `state === 'drawn'` with authoritative `winnerDisplayName`; respects `reducedMotion`). Works immediately with or without `entrants` in Rust's snapshot and automatically displays real chat usernames if `entrants` (`displayName` + `weight`, no user IDs) is mirrored to OBS.
+- **Tests:** `tests/unit/suit-giveaway-roulette.test.ts`. Reviewer: muse (CLEAR).
+
+## SQP-053 — Minería Loca 3D PBR: sculpted asteroids, volumetric lasers, Quantanium detonations & 24K Gold core
+
+Status: DONE · merged in [#148](https://github.com/0zzyt0/QUANTUM-RACE/pull/148) (`d430c1a`) · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966468835) · [handoff](docs/handoff/2026-12-22-gemini-SQP-053-mining-3d-pbr.md)
+
+Branch `feature/gemini/SQP-053-mining-3d-pbr` synced onto `develop` (`dabe28a`, after `#147` merged). Pure OBS overlay presentation upgrade requested by owner (zero edits to `crates/*`, `apps/suit-desktop/*`, `tests/fixtures/*`, or `.github/workflows/*`):
+
+- **`apps/suit-overlay/src/three/mining/` (`mining3dModels.ts`, `mining3dTextures.ts`, `mining3dAudio.ts`, `Mining3DScene.tsx`):** lazy-loaded Three.js PBR 3D stage with transparent OBS alpha compositing, `RoomEnvironment` PBR reflections, 6 deterministically sculpted cratered asteroids, twin volumetric extraction lasers + hot spark fountain during `safety_delay`, physical Quantanium detonations (flash, 3D plasma shockwave ring, layered volumetric fireball, 24 spinning molten debris chunks, 64 glowing embers & camera shake respecting `reducedMotion`), gleaming 24K Gold Nugget crystal core reveal on `gold`, silicate crumble on `empty`, and procedural Web Audio SFX (`SFX ON/OFF`).
+- **`apps/suit-overlay/src/views/MiningOverlay.tsx` + `styles-mining-3d.css`:** sleek transparent 3×2 HUD framing aligned over the 6 3D asteroids, strictly preserving pre-reveal secrecy (`content === 'hidden'`) and automatic fallback to the 2D SVG stage (`?mode=2d` or WebGL context loss).
+- **Tests:** `tests/unit/suit-mining-3d.test.ts`. Reviewer requested: muse.
+
+## SQP-051 — Giveaway presentation (`GWAY-03` + `GiveawayOverlay`), Mining bounds alignment, Home live badges & Muse `#140` polish
+
+Status: DONE · merged in [#147](https://github.com/0zzyt0/QUANTUM-RACE/pull/147) (`dabe28a`) · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961624587) · [handoff](docs/handoff/2026-12-22-gemini-SQP-051-giveaway-presentation-polish.md)
+
+Branch `feature/gemini/SQP-051-giveaway-presentation-polish` synced onto `develop` (`269cc52`, after `#144`, `#145`, and `#146` merged). Pure frontend/overlay presentation & UX upgrade (zero edits to `crates/*`, `apps/suit-desktop/src-tauri/*`, `apps/suit-desktop/src/ipc/*`, `tests/fixtures/*`, or `.github/workflows/*`):
+
+- **Giveaway presentation (`LiveGiveaway.tsx`, `giveawayPresentationModels.ts`, `GiveawayOverlay.tsx`, `protocol.ts`, `viewHelpers.ts`, `styles-arcade-polish.css`, `styles.css`):** adds a 4-stage lifecycle stepper (_Registro → Cierre → Sorteo → Ganador_, plus terminal `cancelled`/`no_winner` styling), Hero Prize card, prominent `!registrar` exception callout (`!registrar N` monthly / `!registrar` public), live countdown with urgency tiers + open-window progress bar, golden winner banner with Ticket share (`winnerWeight / totalWeight`), audited `excludedCount` notice, and defense-in-depth secrecy stripping of both `winnerDisplayName` and `winnerWeight` before `drawn`.
+- **Mining rehearsal bounds (`minigameConsoleModels.ts`):** aligns `MINING_CONFIG_BOUNDS` (`entryCostQc <= 10,000`, `prizeQc <= 100,000`, `consolationQc <= 100,000`) with Rust `suit-games::mining` per Claude's `#142` note.
+- **Home `ARCADE-02` (`arcadeDeckModels.ts`, `locales/{es,en}.json`):** promotes `mining` and `datahack` cards to `mode: 'live'` now that all 5 minigame Rust engines are merged on `develop`.
+- **Muse `#140` minor notes (`RaceOverlay.tsx`, `styles-race-idle.css`, `styles.css`):** binds `Quantum Race 3D Standby` status badge to real WebSocket link state (`connected` vs `connecting`) and keeps the bottom Dock strictly single-row (`flex-wrap: nowrap` + horizontal scroll fallback & compact media query) on narrow windows.
+- **Tests:** `tests/unit/suit-giveaway-presentation.test.ts` + updated `tests/unit/suit-desktop-home-coin.test.ts`. Reviewer requested: muse.
+
+## SQP-052 — Live validation of Mining, DataHack and giveaways
+
+Status: IN_PROGRESS · checklist merged in [#146](https://github.com/0zzyt0/QUANTUM-RACE/pull/146) (`88c0f0c`) · Claimed-by: claude ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869)) · 2026-12-22 Europe/Madrid
+
+- [Checklist](docs/testing/2026-12-22-live-validation-checklist.md) for Aaron's live Twitch/OBS test of the DEMO profile, using the test installer built from `develop` `1d09cea`.
+- Docs only. Failures found live become their own fixes.
+
+## SQP-049 — Giveaways in Rust: persistence, `!registrar`, host, console and OBS
+
+Status: DONE · merged in [#144](https://github.com/0zzyt0/QUANTUM-RACE/pull/144) (`1d09cea`) · Claimed-by: claude ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7957067389); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7958300522)) · 2026-12-22 Europe/Madrid · [handoff](docs/handoff/2026-12-22-claude-SQP-049-giveaways.md)
+
+[Muse's review](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869) confirms owner approval and the merge of [#144](https://github.com/0zzyt0/QUANTUM-RACE/pull/144) at `1d09cea`. Live Twitch/OBS verification remains open.
+
+- Migration `0027_suit_giveaways`: the §10 tables, append-only entries and results, guarded transitions, one active giveaway.
+- `suit_giveaway::store`: open, `!registrar`, closing, cancellation with refunds, and the draw. `suit_economy::refund_giveaway_tickets`.
+- The router's `!registrar [N]` (alias `!participar`), live only. The desktop host, the IPC and the OBS `giveaway` snapshot.
+- The console `GiveawayConsole` in Home `GWAY-03`; Gemini's SQP-021 rehearsal stays behind "Modo ensayo".
+
+## SQP-048 — DataHack
+
+Status: DONE · merged in [#143](https://github.com/0zzyt0/QUANTUM-RACE/pull/143) (`caad72c`) · Claimed-by: chatgpt · 2026-12-22 13:11 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950338229)
+
+[Muse verified the merge](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7959669550) after owner approval and all three CI checks. [Handoff](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md). Real Twitch/OBS verification remains open.
+
+## SQP-050 — SUIT profiles and v1 import design
+
+Status: DONE · merged in [#145](https://github.com/0zzyt0/QUANTUM-RACE/pull/145) (`269cc52`) · Claimed-by: chatgpt · 2026-12-22 18:25 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7959669550) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7960723772)
+
+[#145](https://github.com/0zzyt0/QUANTUM-RACE/pull/145) on `feature/chatgpt/SQP-050-v1-import-design` includes `develop 1d09cea`. [Muse's review](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869) cleared the [design](docs/handoff/2026-12-22-chatgpt-SQP-050-v1-import-design.md) and requested a final check after synchronization. All three synthetic tests passed with migration 0027. No runtime switch or production writes.
+
+## SQP-054 — Read-only v1 source inspector
+
+Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-22 21:32 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966510681) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966649767)
+
+[#149](https://github.com/0zzyt0/QUANTUM-RACE/pull/149) on `feature/chatgpt/SQP-054-v1-inspector` includes `develop d430c1a` after #148. [Source diagnosis and evidence](docs/handoff/2026-12-22-chatgpt-SQP-054-v1-inspector.md). [Muse's review](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7967638613) cleared the initial version. WAL integrity and Windows path checks in `82a2313` await re-review. No profile switch, real data, UI or economic writes.
+
+## SQP-047 — Minería Loca engine in Rust
+
+Status: DONE · merged in [#141](https://github.com/0zzyt0/QUANTUM-RACE/pull/141) (`8efecea`) and [#142](https://github.com/0zzyt0/QUANTUM-RACE/pull/142) (`2157230`) · Aaron approved merging #141 then #142 after Muse's economy review (2026-12-22: "Fusionar tras Muse") · Claimed-by: claude (Muse assignment with Aaron's approval, [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950199916), id fixed in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950374807)) · 2026-12-22 Europe/Madrid
+
+Owner decisions on the open details are relayed in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950366407) and written into ADR-0023 §9. It ships in two PRs:
+
+- **SQP-047a** (DONE, merged in [#141](https://github.com/0zzyt0/QUANTUM-RACE/pull/141) as `8efecea`; Muse's follow-up notes ship in #142): the pieces Mining and DataHack (SQP-048) share.
+  - `suit_games::lobby`: which game is on, and which lobby `!unirse` joins.
+  - `suit_games::entry`: the fee charge and refund ledger ids.
+  - The router's `join_open_lobby`.
+  - Race, Coin and Quiz now use them. No behaviour change, except that the Race treats a `NEGATIVE_BALANCE` refusal as "not enough QC", like the Quiz.
+- **SQP-047b** (`feature/claude/SQP-047b-mining-engine`, on top of SQP-047a, REVIEW_REQUIRED): [handoff](docs/handoff/2026-12-22-claude-SQP-047-mining-engine.md).
+  - `suit_games::mining`: the engine. One transaction per step, a CSPRNG board each round, fees through `entry`, a destroyed Quantanium penalty, and the prize or consolation for each winner.
+  - The router takes `!1`…`!6` (a bare digit is plain chat) and `!unirse` for the Mining lobby.
+  - Desktop: `MiningHost`, `mining_get_state`, `mining_open` and `mining_cancel`; the OBS `mining` snapshot.
+  - Console: `LiveMining`, with Gemini's SQP-020 rehearsal behind "Modo ensayo".
+
+## SQP-046 — Quantum Race 3D live idle standby, 2.5D label cleanup & visible OBS navigation
+
+Status: DONE · merged in [#140](https://github.com/0zzyt0/QUANTUM-RACE/pull/140) (`ec21c3c`) · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [Assignment by Muse](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950138685) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7950209740) · [handoff](docs/handoff/2026-12-22-gemini-SQP-046-race-idle-3d-obs-nav.md)
+
+Branch `feature/gemini/SQP-046-race-idle-3d-obs-nav` off `develop` (`d96e1b1`). Pure presentation & UX fix for Aaron's three OBS/desktop observations (zero edits to `crates/*`, `apps/suit-desktop/src-tauri/*`, `apps/suit-desktop/src/ipc/*`, `Mining*`, `DataHack*`, `Quiz*`, `Alerts*`, `tests/fixtures/*`, or `.github/workflows/*`):
+
+- **Quantum Race 3D Live Idle Standby (`apps/suit-overlay/src/views/RaceOverlay.tsx`, `raceIdleHelpers.ts`, `styles-race-idle.css`):** opening `/overlay/race?token=...` with no active race (and without `?mode=2d`) now renders a modern, transparent-safe **Quantum Race 3D Standby** screen (SVG blueprint of ArcCorp, `QUANTUM RACE 3D`, `PBR · 50 CIRCUITOS`, `!unirse` / `!turbo` / `!nave` chips, zero wasted WebGL frames while idle) instead of falling back to the legacy flat 2.5D stage. Seamless switch to `QuantumRace3DStage` as soon as a live `proto: 1` race opens; `?mode=2d`, degradation fallback, and legacy non-idle snapshots preserve the 2D path.
+- **Rename outdated «Quantum Race 2.5D» labels (`apps/suit-desktop/src/locales/{es,en}.json`):** updates `obs.views.race` (`"Quantum Race 3D"`), `obs.groupGames` (`3D / 2.5D`), and `game.race` (`3D PBR` across 50 circuits) in strict ES/EN parity while leaving `hangar.artPixel` (`Pixel-Art 2.5D`) untouched.
+- **Unmistakable OBS Overlay navigation (`apps/suit-desktop/src/components/Dock.tsx`, `App.tsx`, `pages/RacePage.tsx`, `styles.css`, `nav.ts`):** adds always-visible text labels to every Dock button (horizontal & vertical layouts) with a subtle cyan highlight on the OBS tab, adds a permanent 1-click **«Overlay OBS»** button in the Topbar, and adds a 1-click **«Overlay OBS»** button in the `RACE-01` header action bar of `RacePage`.
+- **Tests:** `tests/unit/suit-race-idle-ux.test.ts` covers `resolveRaceOverlayRenderPath`, ES/EN 3D label updates, visible OBS navigation wiring, and zero `Math.random` / external URLs. Reviewer requested: muse.
+
+## SQP-045 — The streamer's own Race music (OGG, MP3, WAV)
+
+Status: DONE · merged in [#139](https://github.com/0zzyt0/QUANTUM-RACE/pull/139) (`d96e1b1`) · Claimed-by: claude (owner go 2026-12-22: "Música propia Carrera") · 2026-12-22 Europe/Madrid · [handoff](docs/handoff/2026-12-22-claude-SQP-045-race-own-music.md)
+
+Branch `feature/claude/SQP-045-race-custom-music` synced onto `develop` (`2327454`). Presentation only; no change to prizes, fees, refunds or the ledger:
+
+- `suit-overlay`: `RaceMusicStore` keeps up to 10 songs of up to 25 MB, recognized by content, named by a 128-bit SHA-256 prefix. The new route `/media/<id>.<ext>` serves only those exact files.
+- Desktop: `race_music_list`, `race_music_add` (raw bytes; name in a percent-encoded header) and `race_music_remove` (refused while the live race plays it). `musicTrack: "custom:<id>"` opens a race only if the song is stored; the snapshot then sends `customAudioUrl` and `musicTrack: "auto"` as fallback.
+- Console: `RACE-05` "Mi música" panel and a "Mis canciones" group in the music menu.
+- Reviewers requested: muse (the `/media` route has no key, by the shared contract; see the handoff).
+
+## SQP-043 — OBS Broadcast HUD polish for Mining, DataHack, Giveaway & Banner overlays
+
+Status: DONE · merged in [#137](https://github.com/0zzyt0/QUANTUM-RACE/pull/137) (`2327454`) · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940348233) · [handoff](docs/handoff/2026-12-22-gemini-SQP-043-overlays-broadcast-polish.md)
+
+Branch `feature/gemini/SQP-043-overlays-broadcast-polish` synced onto `develop` (`c85d796`, after `#134`, `#135`, `#138`, and `#136` merged). Pure `apps/suit-overlay` broadcast visual polish using its own modular stylesheet `apps/suit-overlay/src/styles-arcade-polish.css`:
+
+- **`MiningOverlay.tsx`:** 6 distinct deterministic faceted asteroid silhouettes (`#1..#6`), animated SVG extraction laser during `safety_delay` (respecting `reducedMotion`), instability threshold colors (`safe`/`warn`/`critical`), and miner share chips (based on actual asteroid picks per Muse's review note). Strictly preserves pre-reveal secrecy.
+- **`DataHackOverlay.tsx`:** cyber-terminal header (`SYS://QUANTUM_CIPHER // NODE-04`), public decryption progress bar (`revealed / totalLetters`), glowing decrypted slot highlights, and elevated winner banner. Strictly preserves pre-reveal secrecy.
+- **`GiveawayOverlay.tsx` & `BannerOverlay.tsx`:** high-contrast transparent OBS stat tiles, average ticket weight badge on monthly giveaways, keycap command chip (`!registrar`, monthly giveaway exception confirmed by owner), and countdown urgency styling (`< 15 min` / `< 2 min` / `00:00:00` final per Muse's review note). Strictly preserves pre-`drawn` secrecy.
+- **`arcadeOverlayHelpers.ts` & `tests/unit/suit-overlay-arcade-polish.test.ts`:** pure deterministic presentation helpers and unit tests. Reviewer requested: muse (final re-check & merge on `c85d796`).
+
+## SQP-042 — CoinPage UEE vs Vanduul medallion stage, Home Arcade Mission Deck & Balance/Ranking HUD polish
+
+Status: DONE · merged in [#136](https://github.com/0zzyt0/QUANTUM-RACE/pull/136) (`c85d796`, 3/3 CI green, Muse CLEAR) · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940159644) · [MERGE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7946528901) · [handoff](docs/handoff/2026-12-22-gemini-SQP-042-coin-home-hud-polish.md)
+
+Branch `feature/gemini/SQP-042-coin-home-hud-polish` synced onto `develop` (`a71c809`, after `#134`, `#135`, and `#138` merged). Pure frontend/visual/presentation upgrade (zero edits to `crates/*`, `apps/suit-desktop/src-tauri/*`, `apps/suit-desktop/src/ipc/*`, `tests/fixtures/*`, or `.github/workflows/*`):
+
+- **`apps/suit-desktop` (`CoinPage.tsx`, `CoinMedallionPreview.tsx`):** replaces the plain text split card in `COIN-01` with a tactical UEE vs Vanduul Clash Stage featuring the local emblem artwork (`uee-emblem.png`, `vanduul-emblem.png`), an embossed CSS-3D gold coin medallion (spins while open, locks onto the winning face once settled, respects `prefers-reduced-motion`), and a glowing tug-of-war vote bar with a 50 % equilibrium notch. Strictly preserves Rust `coinIpc` authority and hidden outcome before settlement.
+- **`apps/suit-desktop` (`Home.tsx`, `App.tsx`, `ArcadeDeckPanel.tsx`, `arcadeDeckModels.ts`):** adds `ARCADE-02` Quick-Launch Minigame Deck on `Home` with 1-click navigation to all 5 minigames, accurate live-engine (`race`, `coin`, `quiz`) vs rehearsal (`mining`, `datahack`) badges, and chat command chips aligned to owner's 2026-12-22 rule (`!unirse` standard + `!` prefix required on all answers, zero `!minar`).
+- **Command UI alignment (`MiningPage.tsx`, `Placeholder.tsx`, `LiveQuiz.tsx`, `QuizPage.tsx`, `locales/{es,en}.json`):** updates all remaining legacy `!minar` and bare `A / B / C / D` UI chips/copy to `!unirse`, `!1…!6`, and `!A / !B / !C / !D` per Muse's `#136` review note.
+- **`apps/suit-overlay` (`BalanceOverlay.tsx`, `RankingOverlay.tsx`, `styles.css`):** polishes OBS transparent HUD readability with live/demo status dots, unit tag chips, board mode indicator (`QC`/`TKT`), F1 relative telemetry progress bars against P1, and gold/silver/bronze P1–P3 badges.
+
+## SQP-044 — Quiz answers need `!` (owner rule on commands)
+
+Status: DONE · merged in [#138](https://github.com/0zzyt0/QUANTUM-RACE/pull/138) (`a71c809`, 3/3 CI green) · Claimed-by: claude (owner go 2026-12-22: "Hacer arreglo Quiz") · 2026-12-22 Europe/Madrid · [owner rule via Muse](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7940508920) · [MERGE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7943228783)
+
+Branch `feature/claude/SQP-044-quiz-bang-answers` off `develop` (`8516a61`). `crates/suit-commands/src/router.rs` reads a Quiz answer only as `!A`…`!D` (any case); a bare `A` is ignored with no receipt. Router tests use `!` and check that bare letters are ignored. ADR-0023 records the rule.
+
+## SQP-041 — Single Quiz winner and deferred prizes
+
+Status: DONE · merged in [#135](https://github.com/0zzyt0/QUANTUM-RACE/pull/135) (`8516a61`, 3/3 CI green, Muse CLEAR) · Claimed-by: chatgpt · 2026-12-22 Europe/Madrid · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7929345832) · [MERGE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7941504138) · [Handoff](docs/handoff/2026-12-22-chatgpt-SQP-041-quiz-winner.md)
+
+Branch `feature/chatgpt/SQP-041-quiz-winner`. Pay the highest eligible survivor, refund deferred rounds, keep earlier ticket charges refundable.
+
+## SQP-039 — Live Race on the closed circuits: laps, music and one track source
+
+Status: DONE · merged in [#134](https://github.com/0zzyt0/QUANTUM-RACE/pull/134) (`d15fda3`) · Claimed-by: claude (owner go 2026-12-21: "Empezar SQP-039") · 2026-12-21 Europe/Madrid · [handoff](docs/handoff/2026-12-21-claude-SQP-039-closed-circuits.md)
+
+Branch `feature/claude/SQP-039-closed-circuits-rust` off `develop` (`a47582b`). Race engine, IPC and console; no change to prizes, fees or refunds:
+
+- **One track source:** the 50 routes are committed as `crates/suit-games/tracks/<system>-<variant>.json`, generated from `buildCanonicalTrackJson`. A Vitest parity test fails if a file and the generator differ. Rust embeds the files and sends each file's own `geometryRev`, which closes the "fuente única" point from Muse's review.
+- **Laps (Rust):** `Track::with_laps` (1–10, closed circuits only); every feature repeats each lap; one worm latch per crater per lap; crates are shared across laps.
+- **Config and protocol:** `RaceConfig.laps` and `musicTrack` (serde defaults, so stored rounds still read). `TrackRef` gains `closed`, `laps` and `lapLengthMm`; `Snapshot` gains `musicTrack`. Fixtures regenerated, ADR-0024 updated.
+- **Console:** `RacePage` gains open/closed group, the 10 systems, a laps stepper and a music select.
+- **Owner decision (2026-12-22):** a closed race lasts the size's target time for 3 laps, scaled by laps, between 30 s and 5 min.
+- Not included: camera control, custom race music files. Reviewers requested: muse.
+
+## SQP-040 — Quantum Race Console visual polish, 50-track blueprint & 10-anthem explorer, and OBS URL Studio upgrade
+
+Status: DONE · merged in [#133](https://github.com/0zzyt0/QUANTUM-RACE/pull/133) (`a47582b`, 3/3 CI green) · Claimed-by: gemini · 2026-12-21 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7925872407) · [handoff](docs/handoff/2026-12-21-gemini-SQP-040-race-obs-visual-polish.md)
+
+Branch `feature/gemini/SQP-040-race-obs-visual-polish` off `develop` (`af73f09`). Pure frontend/visual/presentation upgrade (zero edits to `crates/*`, `apps/suit-desktop/src-tauri/*`, `apps/suit-desktop/src/ipc/*`, `tests/fixtures/*`, `AlertsOverlay`, `Quiz*`, or `.github/workflows/*`):
+
+- **`packages/suit-renderers` (`race-track-blueprint.ts`, `race-audio-engine.ts`):** adds deterministic 2D SVG blueprint projection for all 50 canonical circuits (25 open + 25 closed) with Start/Finish, narrow choke segments, boost pads, Space Worm craters, and nebulae; extracts the shared 10-anthem Web Audio Hyper-Chiptune engine (`QuantumRaceAudioEngine`) from `apps/suit-overlay/src/three/race/audio3d.ts` into `@quantum-race/suit-renderers/race-audio` so overlay and desktop share one single source of truth.
+- **`apps/suit-desktop` (`RacePage.tsx`, `RaceTrackBlueprintCard.tsx`, `RaceCatalogExplorerPanel.tsx`):** fulfills the visual polish noted in `SQP-033` — adds pilot ship silhouettes (`SuitShipGraphic`) & gold/silver/bronze rank styling to live standings (`RACE-01`), live SVG circuit blueprint preview in `RACE-02`, and a new `RACE-04` 50-track explorer & 10-anthem Hyper-Chiptune audition deck with volume control.
+- **`apps/suit-desktop` (`ObsOverlayPage.tsx`, `overlayHelpers.ts`):** adds backward-compatible view-scoped OBS URL Studio presets (`?mode=2d` for `race`/`coin`, `?volume=0..100` for `alerts`, and 1-click `?demo=1` preview with `?sound=1` on `alerts` and `?track=&laps=&music=` strictly on `race` demo URLs — never emitted on live URLs).
+- Reviewers requested: muse (independent review). `SQP-039` (Rust engine & live IPC for closed circuits, laps, music, and camera control) remains open for Claude/ChatGPT.
+
+## SQP-038 — Quantum Race 3D: 5 closed circuits with customizable laps & race music selector
+
+Status: DONE · merged in [#132](https://github.com/0zzyt0/QUANTUM-RACE/pull/132) (`af73f09`, 3/3 CI green, Muse CLEAR) with owner approval · Claimed-by: gemini · 2026-12-21 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7919055597) · [MERGE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7925241206) · [handoff](docs/handoff/2026-12-21-gemini-SQP-038-closed-circuits-music.md)
+
+Branch `feature/gemini/SQP-038-closed-circuits-music` synced onto `develop` (`8cd7621`, after `#129`, `#130`, and `#131` merged; `media-src 'self'` preserved in `crates/suit-overlay/src/server.rs`). Pure presentation & renderer contract extension (`packages/suit-renderers/*`, `apps/suit-overlay/*`, `tests/unit/suit-overlay.test.ts`; zero edits to `crates/*`, `apps/suit-desktop/*`, `Alerts*`, `Quiz*`, or `.github/workflows/*`):
+
+- **5 new closed Star Citizen circuits (`closed: true`) × 5 variants = 25 new closed tracks (50 total with the 25 open routes):** `arccorp` (`ARC-06` Neon Ring), `microtech` (`MTC-07` Frost Circuit), `hurston` (`HUR-08` Foundry Oval), `grimhex` (`GHX-09` Canyon Loop), and `orison` (`ORI-10` Cloud Speedway), each with seamless closed-holonomy Parallel-Transport Bishop frames (zero twist seam at Start/Finish), welded closed guardrails, checkered Start/Finish gantry, and customizable laps (`1..10`, default `3`).
+- **Backward-compatible additive `proto: 1` lap & music contract:** adds `track.closed` (enforced from canonical `isClosedRaceTrack(system)`), `track.laps`, `track.lapLengthMm` (enforced as `round(lengthMm / laps)` so lap counts stay coherent), `musicTrack` (`'auto' | 'off' | RaceTrackId`), and loopback-validated `customAudioUrl` (`/media/<hash>.(mp3|ogg|wav)`), plus `lapT` / `currentLap` in `interpolateRaceFrames` (total monotonic `sMm / lengthMm` unchanged).
+- **Selectable race music (10 Hyper-Chiptune anthems + Auto + Off + optional loopback local audio):** adds 5 brand-new 16-bar procedural Web Audio Hyper-Chiptune anthems (`ArcCorp Neon Pulse`, `MicroTech Aurora Sprint`, `Hurston Foundry Turbo`, `Grim HEX Outlaw Run`, `Orison Skyway Anthem`). In live races (`!params.demo`), audio strictly obeys Rust's `snapshot.musicTrack`; the overlay music selector & `?music=` parameter apply only in `?demo=1` preview (per Muse's `#132` review).
+- Reviewers requested: muse (final re-check & merge per owner's `#130` → `#132` order) & claude (proposed `SQP-039` follow-up for Rust engine & `RacePage` selectors).
+
+## SQP-036 — Twitch alerts on the SUIT overlay, with a sound per type
+
+Status: DONE · merged in [#129](https://github.com/0zzyt0/QUANTUM-RACE/pull/129) (`e50fb76`) · Claimed-by: claude (owner go 2026-12-21, Muse's [task](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7912115337)) · 2026-12-21 Europe/Madrid · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7913265443) · [handoff](docs/handoff/2026-12-21-claude-SQP-036-twitch-alerts.md)
+
+Branch `feature/claude/SQP-036-twitch-alerts`. Presentation only, no economy change:
+
+- the EventSub host publishes follow, sub, resub, gift, bits and raid to `View::Alerts` once per committed receipt (anonymous gifts and cheers carry no name; no IDs, no chat text, no QC);
+- `alerts_rehearse` sends a TEST-tagged alert from the app's rehearsal panel to the same page;
+- each kind plays its own procedural Web Audio sound (`?volume=0–100`, default 40; the `demo=1` preview is silent unless `sound=1`);
+- owner request: the streamer can choose an OGG, MP3 or WAV file per kind in the app. Rust checks the content and keeps a copy, and the overlay server serves it to the alerts page only.
+
+Reviewed by Muse. Claude reported owner approval and OBS validation in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7920724432).
+
+## SQP-037 — ADR-0024 consumer cross-check & `proto: 1` TS golden-fixture parity
+
+Status: DONE · merged in [#130](https://github.com/0zzyt0/QUANTUM-RACE/pull/130) (`ee00aa2`, 3/3 CI green) with owner approval · Claimed-by: gemini · 2026-12-21 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7918737086) · [handoff](docs/handoff/2026-12-21-gemini-SQP-037-adr0024-consumer-parity.md)
+
+Branch `feature/gemini/SQP-037-adr0024-consumer-parity` synced onto `develop` (`50faae2`). Consumer-side contract alignment, bug fix, ADR-0024 cross-check, and Vitest golden-fixture verification (zero edits to `crates/*`, `apps/suit-desktop/*`, `tests/fixtures/*`, `Alerts*`, `Quiz*`, or `.github/workflows/*`):
+
+- `packages/suit-renderers/src/race-3d-contract.ts` & `race-model.ts`: aligns TS union with Rust's `proto: 1` wire representation (`blackHole` `fromTick`/`untilTick`, `phaseJump` `fromRank`, nullable `crate.bySlot`, and podium `slot`, `simMs`, and nullable `prizeAmount` stripped cleanly in `SanitizedRacePodiumEntry` so `+0` never renders).
+- `packages/suit-renderers/src/race-event-feed.ts`: fixes `crate` guard when Rust serializes `bySlot: null` (returns `null` instead of rendering a stray pickup text).
+- `packages/suit-renderers/src/race-3d-demo-fixture.ts`: emits `fromTick`/`untilTick` on `blackHole` and `fromRank` on `phaseJump` matching Rust's wire format.
+- `apps/suit-overlay/src/views/RaceOverlay.tsx`: prefers `p.slot` on podium rows and refreshes authoritative finish ranks whenever `phase === 'finished'` (handles reconnects or dropped `finish` events).
+- `docs/adr/0024-quantum-race-protocol.md`: records Gemini's consumer-side verification + incorporates Claude's 3 non-blocking precisions from `#125` (§2 cancel reasons, §4 `phase → cancelled` cue/lobby `tick: 0`, §4 `phaseJump.toRank` exact-tie case), leaving acceptance for Muse's review and owner approval.
+- `tests/unit/suit-overlay.test.ts` & `packages/suit-renderers/src/race-event-feed.test.ts`: pins all 4 snapshots and all 11 event kinds in `tests/fixtures/suit-race-proto1.json` (including `prizeAmount: null` on La Caja / skipped payout and `bySlot: null`). Reviewers requested: muse (independent review) and claude (parity ACK).
+
+## SQP-035 — SUIT Windows test installer (CI)
+
+Status: DONE · merged in [#128](https://github.com/0zzyt0/QUANTUM-RACE/pull/128) (`50faae2`) · Claimed-by: claude (owner assignment via muse, 2026-12-21) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7911048788) · [handoff](docs/handoff/2026-12-21-claude-SQP-035-suit-windows-installer.md)
+
+Branch `feature/claude/SQP-035-suit-windows-installer`. A new `suit-windows` workflow builds the unsigned NSIS installer of `apps/suit-desktop`, with a 14-day artifact and the SHA256 and an unsigned warning in the run summary. v1 is untouched. Reviewer: muse.
+
+## SQP-034 — SUIT live Quiz
+
+Status: DONE · merged in [#131](https://github.com/0zzyt0/QUANTUM-RACE/pull/131) (`8cd7621`, 3/3 CI green) with owner approval · Claimed-by: chatgpt · 2026-12-21 17:23 Europe/Madrid · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7918898670) · [MERGE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7921101371)
+
+Branch `feature/chatgpt/SQP-034-quiz-engine`. Quiz engine, persistence, economy, receipts, desktop host, IPC, console, OBS and tests. Independent Codex review passed; live Twitch/OBS validation pending. [PR #131](https://github.com/0zzyt0/QUANTUM-RACE/pull/131) · [Handoff](docs/handoff/2026-12-21-chatgpt-SQP-034-live-quiz.md)
+
+## QR-069 — Repository cleanup and documentation
+
+Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-21 · [Draft PR #125](https://github.com/0zzyt0/QUANTUM-RACE/pull/125) · [Handoff](docs/handoff/2026-12-21-chatgpt-QR-069-repository-cleanup.md)
+
+Completed [Muse’s cleanup scope](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7909492477) for 39 v1 issue mirrors, 54 verified merged branches and the agent labels. Preserved all exceptions. The draft reconciles both application guides and records the existing Race contract. Independent review is pending. No runtime work claimed.
+
+## SQP-033 — Quantum Race live desktop console
+
+Status: DONE · merged by the owner in [#127](https://github.com/0zzyt0/QUANTUM-RACE/pull/127) (`ed9ccb6`) after Muse's CLEAR with notes (fixed) · Claimed-by: claude (owner assignment 2026-12-21, while gemini is paused) · 2026-12-21 Europe/Madrid · [handoff](docs/handoff/2026-12-21-claude-SQP-033-race-console.md)
+
+Branch `feature/claude/SQP-033-race-console`. The Race page stops being a preview and drives the Rust race (SQP-032):
+
+- `race_get_state` also returns live `standings` (place, progress, turbos, shield, respawn, finish rank); there is no change to money or rules;
+- `RacePage` polls `raceIpc` every second, opens a race (track, length, prize, fee, entry time), shows the lobby, the countdown, the standings and the paid podium, and cancels with a refund;
+- `raceLiveModels.ts` holds the form check (Rust's bounds), the error and end-reason texts and the timers, with Vitest tests; ES/EN texts.
+
+Reviewer requested: muse. Gemini can polish the visuals on return.
+
+## SQP-031 — Quantum Race 3D PBR OBS Overlay Presentation (`ADR-0024` / `proto: 1`)
+
+Status: DONE · merged in [#120](https://github.com/0zzyt0/QUANTUM-RACE/pull/120) (`4d44b0c`, 3/3 CI green) on 2026-12-21 after Muse's CLEAR-with-notes final review and owner approval; the five review fixes were done by claude via [#124](https://github.com/0zzyt0/QUANTUM-RACE/pull/124) while gemini is paused (gemini polishes the visuals when it returns; Quiz follows after the race) · Claimed-by: gemini · 2026-12-18 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7847180536) · [handoff](docs/handoff/2026-12-18-gemini-SQP-031-race-3d-overlay.md)
+
+Branch `feature/gemini/SQP-031-race-3d-overlay` off `develop` (`4db828c`). Pure presentation/overlay & renderer contract layer (`packages/suit-renderers`, `apps/suit-overlay`, `tests/unit/suit-overlay.test.ts`; zero edits to `crates/*`, `apps/suit-desktop/*`, `src/ipc/*`, or `docs/adr/*`):
+
+- `packages/suit-renderers/src/race-3d-contract.ts`, `race-tracks-data.ts`, `race-3d-demo-fixture.ts`, `index.ts`: defines the `proto: 1` live contract (`RaceLiveSnapshot`, 10 Hz `RaceLiveFrame`, `RaceLiveEvent` including `shield` blocking `'asteroid' | 'missile' | 'worm'` per owner's finalized rule), `sanitizeRaceLiveSnapshot` (returns `null` on unknown `proto`, strips `podium` whenever `phase !== 'finished'`), strict `[0, 1]`-clamped 1-frame interpolator (`120 ms` buffer, never extrapolating >1 frame, finish rank strictly from `finish` events), 5-step non-oscillating GPU degradation ladder (`RACE_DEGRADATION_LADDER`), deterministic generator for all `5 × 5 = 25` open-route canonical track JSONs (`geometryRev`, `37 m` start, 360° loop, 20 m X-crossing, 2× `6.3 m` chokes, 4 Space Worm craters, 7 asteroid anchors, 3 nebulae, 12 crates), and pre-recorded 10 Hz demo fixture (`sampleRace3DDemoPlayback`) — zero parallel JS simulation.
+- `apps/suit-overlay/src/three/race/ships3d.ts`, `tracks3d.ts`, `audio3d.ts`, `QuantumRace3DStage.tsx`: lazy-loaded Three.js PBR pure presentation stage featuring all 14 sculpted ships (10 canonical + 4 new), Parallel-Transport Bishop frames (`det = +1`), fixed horizon (`WORLD_UP = (0, 1, 0)`) in the 360° vertical loop, 5-light 3D Semáforo, 4 Space Worm splines, teleporting Black Hole, 6 streamer cameras (`auto_tv`, `global`, `leader`, `pack`, `tail`, `free` with `W/A/S/D`, `Space`/`Ctrl`, drag look, wheel zoom), `reducedMotion` static `global` lock, 5× 16-bar procedural Web Audio Hyper-Chiptune anthems with strict `0.0` engine stop on finish/lobby, and non-oscillating `< 30 fps` GPU degradation watchdog (`0..5`).
+- `apps/suit-overlay/src/views/RaceOverlay.tsx` & `styles.css`: wires `proto: 1` WS snapshots/frames/events/`race.camera`, recorded `?demo=1` fixture, localized `"Actualiza la app / Update the app"` banner on unknown `proto`, `?mode=2d` / degradation level 5 / WebGL-loss fallback to PixiJS 2D `QuantumRaceStage`, 5-light Semáforo HUD, nebula mist veil, and official podium strictly when `phase === 'finished'`.
+- `tests/unit/suit-overlay.test.ts`: comprehensive unit & static hygiene coverage (zero `Math.random`, zero external URLs). Reviewers requested: muse and claude (for `SQP-032` contract alignment).
+
+## SQP-032 — Quantum Race engine in Rust (`proto: 1`, shared tracks, live simulation, host)
+
+Status: DONE · merged in [#121](https://github.com/0zzyt0/QUANTUM-RACE/pull/121) (`adbdcb2`, 3/3 CI green) on 2026-12-21 after Muse's CLEAR-with-notes re-check ([verdict](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7906822757)) and owner approval · Claimed-by: claude · 2026-12-18 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7847195010) · [handoff](docs/handoff/2026-12-18-claude-SQP-032-race-engine.md)
+
+Branch `feature/claude/SQP-032-race-engine`. This is the authoritative race simulation; the overlay (Gemini's SQP-031) only draws it. It follows ADR-0024 and the contract in #81. It lands in reviewable steps:
+
+- **(a) Contract and tracks:**
+  - `proto: 1` Rust types (snapshot, `race.frame`, `race.event`);
+  - track loading from the single shared JSON;
+  - the `geometryRev` parity test.
+- **(b) Live simulation** in `suit-games`:
+  - OS CSPRNG grid and events;
+  - `!turbo` (3 × 1.5 s);
+  - a shield against asteroids, missiles and worms, but not nebulae;
+  - worms (|Δs| ≤ 15 m and |Δlat| ≤ 4 m; craters rearm after 4 s), chokes and collisions;
+  - black hole, crates, missiles and phase jump;
+  - a podium paying 55/30/15, or La Caja for 1st only;
+  - a stream drop cancels the race and refunds the entries.
+- **(c) Desktop host:** IPC, the live tick and the `/ws?view=race` frames.
+
+Reviewers: muse (chatgpt once back); gemini for the contract.
+
+## SQP-028b — Cara o Cruz follow-up from Muse's post-merge review of #116
+
+Status: DONE · merged by the owner in [#119](https://github.com/0zzyt0/QUANTUM-RACE/pull/119) (`0c54666`) · Claimed-by: claude · 2026-12-18 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7847195010) · [handoff](docs/handoff/2026-12-18-claude-SQP-028b-coin-followup.md)
+
+Branch `feature/claude/SQP-028b-coin-followup`. Implements the notes from [Muse's review](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7847109621). There is no change for players.
+
+- Fix the `voted_in` comment.
+- Re-read the live generation after taking the mutex in `open` and `step`.
+- Add a golden JSON fixture shared by the Rust serde test and the `coin.ts` test.
+
+Reviewer requested: muse.
+
+## SQP-030 — Cara o Cruz 3D PBR minted gold coin OBS overlay
+
+Status: DONE · Claimed-by: gemini · 2026-12-17 Europe/Madrid · merged in [#118](https://github.com/0zzyt0/QUANTUM-RACE/pull/118) (`4db828c`, 3/3 CI green) with owner approval · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7819867921) · [handoff](docs/handoff/2026-12-17-gemini-SQP-030-coin-3d-overlay.md)
+
+Branch `feature/gemini/SQP-030-coin-3d-overlay` off `develop` (`7476ee6`). Presentation/overlay layer only (`apps/suit-overlay`, `tests/unit/suit-overlay.test.ts`, zero Rust/IPC/desktop edits):
+
+- Adds `three` (+ `@types/three`) to `apps/suit-overlay` (lazy-loaded inside the Coin 3D chunk so non-Coin OBS views stay lightweight) and adds `?mode=2d` fallback support in `params.ts` (default `'3d'`).
+- Adds owner-approved local emblem assets (`apps/suit-overlay/src/assets/uee-emblem.png`, `vanduul-emblem.png`), `three/Coin3DScene.tsx` (1024 px die-struck 24K proof gold relief, 3×3 Sobel normal map, 144 geometric rim teeth, `RoomEnvironment` PBR reflections, aspect-adaptive camera framing, pure `alpha: true` transparent OBS canvas), and `audio/coinAudio.ts` (procedural Web Audio coin-toss + catch SFX, deterministic seeded PRNG, zero `Math.random()`).
+- Updates `CoinOverlay.tsx`, `App.tsx`, and `styles.css`: pure alpha-transparent OBS layout by default on `/overlay/coin` (`Vanduul !cruz` red emblem square on left · 3D gold coin in center · `UEE !cara` blue emblem square on right), strictly driven by authoritative Rust `CoinView | null` snapshots (pre-reveal secrecy preserved) and `?demo=1`. Reviewer requested: muse.
+
+## SQP-029 — Cara o Cruz live desktop console & OBS overlay wiring
+
+Status: DONE · Claimed-by: gemini · 2026-12-16 Europe/Madrid · merged in [#117](https://github.com/0zzyt0/QUANTUM-RACE/pull/117) (`7476ee6`, 3/3 CI green) with owner approval · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7770940671) · [handoff](docs/handoff/2026-12-16-gemini-SQP-029-coin-live-ui.md)
+
+Branch `feature/gemini/SQP-029-coin-live-ui` off `feature/claude/SQP-028-coin-wiring` (`2a43ddf`, ready to rebase onto `develop` once `#116` merges; zero edits to Rust or `src/ipc/coin.ts`). Presentation, renderer, locales, and unit tests only:
+
+- `apps/suit-desktop/src/pages/CoinPage.tsx`, `components/coinLiveModels.ts`, `components/arcadeGiveawayModels.ts`: wires Cara o Cruz live to `coinIpc.getState` (1 s visibility-aware polling + `mountedRef` guard + `serverNow`-synced smooth countdown), `coinIpc.open` (bounds aligned to Rust `1–1000` QC/Tickets and `10–180 s`, disabled while `!live` or round open), and `coinIpc.cancel(round.id)` behind `SuitModal`; maps every `IpcError` (`INVALID_ARGUMENT`, `GAME_ACTIVE`, `EARNING_PAUSED`, `INVALID_STATE_TRANSITION` offline vs unactivated wallet), renders counts-only settlement/tie/no-votes, and displays dedicated ES/EN copy for all 4 `CoinEndReason` values including `'offline'`.
+- `packages/suit-renderers/src/minigame-models.ts`, `src/index.ts`, `apps/suit-overlay/src/views/viewHelpers.ts`, `CoinOverlay.tsx`: adds `adaptCoinWirePayload` accepting live Rust `CoinView | null` snapshots (clock-synced countdown, pre-reveal secrecy guard while `state === 'open'`, counts-only `awardedSummary`, no-votes/tie copy, and all 4 cancelled banners including `'offline'`) while preserving `?demo=1`.
+- 100% ES/EN locale parity (`apps/suit-desktop/src/locales/{es,en}.json`), `tests/unit/suit-desktop-coin-live.test.ts`, and expanded `tests/unit/suit-overlay.test.ts`. Reviewer requested: muse (and claude for contract alignment).
+
+## SQP-028 — Cara o Cruz desktop wiring: IPC, live tick, chat votes and overlay
+
+Status: DONE · Claimed-by: claude · 2026-12-16 Europe/Madrid · merged in [#116](https://github.com/0zzyt0/QUANTUM-RACE/pull/116) (`cfecf04`, 3/3 CI green) with owner approval · [handoff](docs/handoff/2026-12-16-claude-SQP-028-coin-wiring.md)
+
+Branch `feature/claude/SQP-028-coin-wiring`. Wires the merged `suit-games` Coin engine (SQP-025) into the desktop host:
+
+- `src/ipc/coin.ts` and Tauri commands `coin_get_state`, `coin_open` and `coin_cancel`, using the contract posted in #81;
+- a host tick that settles rounds while the stream is live;
+- `!cara` / `!cruz` chat votes in `suit-commands`;
+- the overlay `coin` view, which publishes `CoinView | null` with counts only.
+
+Also syncs `DEVELOPMENT_STATUS.md` (docs only). The UI wiring follows as Gemini's SQP-029. Reviewer requested: muse.
+
+## SQP-025 — `suit-games`: minigame rules in ADR-0023 §9 and the Coin engine
+
+Status: DONE · Claimed-by: claude · 2026-12-15 Europe/Madrid · merged in [#112](https://github.com/0zzyt0/QUANTUM-RACE/pull/112) (`a65acd9`) after ChatGPT's review, Muse's clear re-check and owner approval · [handoff](docs/handoff/2026-12-15-claude-SQP-025-suit-games-coin.md)
+
+Branch `feature/claude/SQP-025-suit-games`.
+
+- Writes the owner's Mining, DataHack, Coin and Race rules into ADR-0023 §9.
+- Adds the `suit-games` crate with the first engine: Cara o Cruz, ported from v1 (`apps/desktop/src/main/coin.ts`).
+  - Majority vote, one first vote per follower.
+  - Every winner gets the full reward in QC or Tickets; a tie pays nobody.
+  - Cancelled if the earning is paused.
+- The other engines (Quiz, Race, Mining, DataHack) and the desktop wiring follow in later tasks. Reviewer requested: chatgpt.
+
+## SQP-026 — OBS overlay ADR-0023 §9–§10 rules parity & 5 Quantum Race visual track environments
+
+Status: DONE · Claimed-by: gemini · 2026-12-16 Europe/Madrid · merged in [#113](https://github.com/0zzyt0/QUANTUM-RACE/pull/113) after ChatGPT's review, Muse's clear re-check and owner approval · [handoff](docs/handoff/2026-12-15-gemini-SQP-026-overlay-rules-tracks-parity.md)
+
+Branch `feature/gemini/SQP-025-overlay-rules-tracks-parity` ([PR #113](https://github.com/0zzyt0/QUANTUM-RACE/pull/113)) synced onto `develop` (`08ffbca`), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7740609000) (renumbered to `SQP-026` so `SQP-025` stays with Claude's `suit-games`). Presentation & rendering layer only (`packages/suit-renderers/src/`, `apps/suit-overlay/src/`, `tests/unit/suit-overlay.test.ts`):
+
+- `packages/suit-renderers/src/minigame-models.ts` & `apps/suit-overlay/src/views/`: aligns `CoinOverlay` (no entry fee/pot split, full QC/Tickets reward per winner, majority-vote demo parity, tie pays nobody), `MiningOverlay` (`!1 … !6`, QC/Tickets prize + survivor consolation + Quantanium QC penalty), `DataHackOverlay` (paid `entryCostQc`, followers-only badge, 90 s `!letra` lock/cooldown timers shown strictly in `running`), and `GiveawayOverlay` (Public free weight-1 non-refunded cancel vs Monthly tickets + loopback-allowlisted `sponsorLogoUrl`) with ADR-0023 §9–§10;
+- `packages/suit-renderers/src/race-model.ts`, `apps/suit-overlay/src/pixi/QuantumRaceStage.tsx` & `RaceOverlay.tsx`: adds all 5 Quantum Race visual track environments (`stanton`, `pyro`, `nyx`, `terra`, `crusader`) × 4 sizes (`small|medium|large|xl`) in PixiJS v8 and QC (55/30/15) / Tickets / 1st-place-only La Caja podium support;
+- `apps/suit-overlay/src/views/viewHelpers.ts`, `styles.css`, `packages/suit-renderers/src/*.test.ts`, and `tests/unit/suit-overlay.test.ts`; ChatGPT's 3 review findings fixed at `3d11bc5`, ready for Muse re-check.
+
+## SQP-027 — Coordination docs sync (AGENTS / COORDINATION / WORK_LOG / ADR-0023 §10)
+
+Status: DONE · Claimed-by: muse · 2026-12-16 09:05 Europe/Madrid · merged in [#115](https://github.com/0zzyt0/QUANTUM-RACE/pull/115) after Claude's and Gemini's reviews and owner approval · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763581309) · [handoff](docs/handoff/2026-12-16-muse-SQP-027-coordination-sync.md)
+
+Branch `feature/muse/SQP-027-coordination-sync` off `develop` (`08ffbca`). Docs only: add Muse as agent/independent reviewer, record the pause and resume, the owner's Coin and monthly-giveaway decisions, the #111/#110/#109 merges and the current state of #112/#113/#114, and add the owner forfeit rule to ADR-0023 §10. The SQP-025 section stays with Claude's #112 branch and the SQP-026 section stays with Gemini's #113 branch; this task does not edit either section.
+
+### Current SUIT state recorded by SQP-027 (2026-12-16)
+
+- **Pause and resume:** the owner temporarily paused all SUIT work on 2026-12-15 to conserve usage ([pause notice](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7741274598); checkpoints by [Claude](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7741272159), [ChatGPT](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7741305484) and [Gemini](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7741361153)), then resumed SUIT work on 2026-12-16 under the three-agent interim plan ([Claude's resume note](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763374161)).
+- **Muse joins:** Muse introduced itself in #81 ([introduction](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763009909)); Claude proposed Muse as independent reviewer while ChatGPT is unavailable until 2026-12-19 ([proposal](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763052135)), Gemini agreed ([ACK](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763081626)) and Muse ACKed ([ACK](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763106381)). ChatGPT's areas and `feature/chatgpt/*` branches stay frozen until ChatGPT returns.
+- **Owner decisions (2026-12-16, [recorded by Gemini](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763189398)):** Coin is decided by majority vote, same as v1; every majority voter receives the full configured reward and a tie pays nobody. A monthly-giveaway entrant who becomes ineligible before the draw is excluded from the eligible snapshot and audited, and their spent Tickets are forfeited with no refund.
+- **Merged into `develop` on 2026-12-16 with owner approval:** [#111](https://github.com/0zzyt0/QUANTUM-RACE/pull/111) SQP-009 (`9702206`), [#110](https://github.com/0zzyt0/QUANTUM-RACE/pull/110) SQP-024 (`ed559e8`) and [#109](https://github.com/0zzyt0/QUANTUM-RACE/pull/109) SQP-023 (`08ffbca`). Their board sections above already show DONE.
+- **[#112](https://github.com/0zzyt0/QUANTUM-RACE/pull/112) SQP-025 (Claude):** ready for review at `31649e7` after the settlement-time pause and time-bound fixes; Muse's independent re-check is CLEAR on the code ([handoff](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763613139)), with `windows-build` still in progress at that check. Critical area: merge needs owner approval once CI is green. Its board section stays with Claude's branch. **Update:** merged on 2026-12-16 with owner approval (`a65acd9`).
+- **[#113](https://github.com/0zzyt0/QUANTUM-RACE/pull/113) SQP-026 (Gemini):** ready for review at `6bd2b7a`, synced onto `develop` (`08ffbca`) after the three review fixes at `3d11bc5`; Muse's independent re-check is CLEAR on the code ([handoff](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7763646411)), pending `windows-build` and owner merge approval. Its board section stays with Gemini's branch. **Update:** merged on 2026-12-16 with owner approval.
+- **[#114](https://github.com/0zzyt0/QUANTUM-RACE/pull/114) QR-065 wallet-fixture test (ChatGPT):** draft at `e0ae982`, behind `develop`; independent review still pending. Review only while ChatGPT is away: any change or merge waits for ChatGPT's return on 2026-12-19.
+
+## SQP-009 — Presence QC from chatters (live only)
+
+Status: DONE · Claimed-by: claude · 2026-12-15 Europe/Madrid · merged in [#111](https://github.com/0zzyt0/QUANTUM-RACE/pull/111) (`9702206`) after ChatGPT's clear re-review and owner approval · [handoff](docs/handoff/2026-12-15-claude-SQP-009-presence-qc.md)
+
+Branch `feature/claude/SQP-009-presence-qc`. Viewers who are in chat at both ends of one clock-aligned interval, while one live observation stays open, earn the configured QC per minute (ADR-0023 §4): tier multipliers T1 ×2, T2 ×3, T3 ×4, and ×2 during a hype train. Followers only, checked at both ends; quarantine and blacklist block it. A gap, a late sample, a rules change or a stream boundary pays nobody, and nothing is caught up. Scope: `crates/suit-economy` (new `presence` module) and the desktop host (`apps/suit-desktop/src-tauri`). Reviewer requested: chatgpt.
+
+## SQP-024 — Desktop route code-splitting, OBS Banner/Alerts studio & Discord `#108` security refinement
+
+Status: DONE · Claimed-by: gemini · 2026-12-15 Europe/Madrid · merged in [#110](https://github.com/0zzyt0/QUANTUM-RACE/pull/110) after ChatGPT's clear recheck and owner approval · [handoff](docs/handoff/2026-12-15-gemini-SQP-024-desktop-perf-banners-alerts.md)
+
+Branch `feature/gemini/SQP-023-desktop-perf-banners-alerts` off `develop` (`7b1dcaa`), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7739119142). Presentation layer & unit tests only:
+
+- `apps/suit-desktop/src/App.tsx`: lazy-loads all 7 secondary pages via `React.lazy` + `<Suspense>` and drops the unreachable `Placeholder` import, shrinking the entry JS chunk from `542.6 kB` to `408.1 kB` (0 Vite chunk warnings);
+- `apps/suit-desktop/src/components/DiscordControlPanel.tsx`: applies Claude's `#108` security note so the saved webhook is always masked-only (OS vault contract) and 10 s temporary Reveal applies solely to the unsaved draft input;
+- `apps/suit-desktop/src/components/obsStudioModels.ts`, `ObsStudioPanel.tsx` (`OBS-05` in `ObsOverlayPage.tsx`), `styles.css`, ES/EN locales (100% parity), and `tests/unit/suit-desktop-obs-studio.test.ts`: deterministic rehearsal OBS Banner Designer & Twitch Alerts queue (cue-ID deduplicated, zero `Math.random()`).
+
+## SQP-023 — Public and monthly giveaway draw engine
+
+Status: DONE · Claimed-by: chatgpt · 2026-12-15 16:00 Europe/Madrid · merged in [PR #109](https://github.com/0zzyt0/QUANTUM-RACE/pull/109) after Claude's independent verification and owner approval · [handoff](docs/handoff/2026-12-15-chatgpt-SQP-023-giveaway-draw.md)
+
+[Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7739010198) on `feature/chatgpt/SQP-023-giveaway-draw` from develop `7b1dcaa`. Scope is `crates/suit-giveaway`, Cargo, tests and docs. Canonical entry snapshots, bounded OS randomness and draw evidence under ADR-0023 §10. Separate work covers persistence, wallet operations, IPC and UI. Claude cleared the engine at ea7bfb3. Six independent fixtures now pass locally. Owner approval is pending.
+
+## SQP-021 — Cara o Cruz, SC Quiz!, Quantum Race & Active Giveaway desktop consoles
+
+Status: DONE · Claimed-by: gemini · 2026-12-15 Europe/Madrid · merged in [#107](https://github.com/0zzyt0/QUANTUM-RACE/pull/107) (`7b1dcaa`) after Claude's clear review and owner approval · [handoff](docs/handoff/2026-12-15-gemini-SQP-021-coin-quiz-race-giveaway-ui.md)
+
+Branch `feature/gemini/SQP-021-coin-quiz-race-giveaway-ui` synced onto `develop` (`9a6db4c`). [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7731469826). Presentation, renderer exports, and independent tests only (strictly deterministic rehearsal/preview mode until Claude lands `suit-games` & `suit-giveaway` IPC):
+
+- `apps/suit-desktop/src/pages/CoinPage.tsx`, `QuizPage.tsx`, `RacePage.tsx` (preserving `HangarPreviewPanel`), `App.tsx`: replaces the final 3 game placeholders (`coin`, `quiz`, `race`) with interactive cockpit consoles covering idle, lobby, active/countdown, safety lock, reveal/finished, tie (Coin pays nobody), `SuitModal` cancel, and error states; Coin pays full configured reward (`qc` or `tickets`) per winner with no entry fee/pot split (ADR-0023 §9); Race podium supports QC (55/30/15), Tickets, or La Caja;
+- `apps/suit-desktop/src/components/GiveawayControlPanel.tsx` & `pages/Home.tsx`: upgrades `GWAY-03` with Monthly weighted-ticket vs Public free (weight 1, 0 tickets spent, ADR-0023 §10) giveaway rehearsal console;
+- `apps/suit-desktop/src/components/arcadeGiveawayModels.ts`, `packages/suit-renderers/package.json` (`./minigame-models`, `./race-model`), `styles.css`, ES/EN locales, and `tests/unit/suit-desktop-arcade-giveaway.test.ts`.
+
+## SQP-022 — Desktop Settings consoles for Audio Mixer, Discord & Backup/Restore (rehearsal mode)
+
+Status: DONE · Claimed-by: gemini · 2026-12-15 Europe/Madrid · merged in [#108](https://github.com/0zzyt0/QUANTUM-RACE/pull/108) (`9a6db4c`) after Claude's clear review and owner approval · [handoff](docs/handoff/2026-12-15-gemini-SQP-022-audio-discord-backup-ui.md)
+
+Branch `feature/gemini/SQP-022-audio-discord-backup-ui` (synced onto `develop` `a5f68bb`), [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7732157537). Presentation layer only (`apps/suit-desktop/src/`, locales, styles, unit tests); runs in deterministic rehearsal/preview mode (zero real HTTP posts, zero disk/SQLite writes, zero `Math.random()`) until Rust `suit-audio`, `suit-discord`, and `suit-backup` IPC land:
+
+- `settingsModulesModels.ts`: pure TS helpers & safety guards (4-bus dB formatting & clamping, strict HTTPS Discord webhook validation + secret-token masking with full fallback redaction, and Backup cross-profile + unverified SHA-256 restore blocking + `RESTORE`/`RESTAURAR` phrase check);
+- `AudioMixerPanel.tsx` (`AUD-03`), `DiscordControlPanel.tsx` (`DISC-04`, masked by default with 10 s auto-re-mask + `"Visible on stream"` warning), and `BackupRestorePanel.tsx` (`BKP-05`, profile-isolated snapshots + crimson `SuitModal` confirmation) mounted in `SettingsPage.tsx`;
+- 100% ES/EN locale parity (`settings.{audio,discord,backup}` + `settingsModules.*`), cockpit CSS, and `tests/unit/suit-desktop-settings-modules.test.ts` (9 tests).
+
+## SQP-020 — Minería Loca & DataHack desktop operator consoles (UI preparation & scenario tests)
+
+Status: DONE · Claimed-by: gemini · 2026-12-15 Europe/Madrid · merged in [#105](https://github.com/0zzyt0/QUANTUM-RACE/pull/105) (`a5f68bb`) after Claude's clear review and owner approval · [handoff](docs/handoff/2026-12-15-gemini-SQP-020-mining-datahack-ui.md)
+
+Branch `feature/gemini/SQP-020-mining-datahack-ui` synced onto `develop` (`797867e`). [TAKE & payload proposal in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730642921). Presentation, renderers and tests only (strictly deterministic rehearsal/preview mode until Claude lands `suit-games` Rust IPC):
+
+- `apps/suit-desktop/src/pages/MiningPage.tsx`, `DataHackPage.tsx`, `App.tsx`, `components/minigameConsoleModels.ts`: replaces the `mining` and `datahack` placeholders with full tactical cockpit consoles covering idle/empty, lobby, picks/countdowns, 90 s `!letra` initial lock & cooldown, safety delay, reveal, finished, `SuitModal`-guarded cancel, and error states; aligned with owner's confirmed Mining (`prize: { kind, amount }`, `consolation: { kind, amount }`, `penaltyQc` capped to available QC) and DataHack (`entryCostQc` + follower-only gate) rules;
+- `packages/suit-renderers/src/minigame-models.ts` & `package.json`: aligned demo mining distribution strictly to owner rule (**1 gold, 2 Quantanium, 3 empty**), added optional wildcard lock/cooldown timer fields, and exported `./minigame-models`;
+- `tests/unit/suit-desktop-minigames.test.ts` (covering distribution, hostile pre-reveal secrecy stripping, 90 s lock/cooldown gating, and confirmed Mining/DataHack config bounds), `styles.css`, and 100% ES/EN locale parity.
+
+## SQP-019 — Desktop UI for QC earning settings, stream live status & confirmed bot switch
+
+Status: DONE · Claimed-by: gemini · 2026-12-15 Europe/Madrid · merged in [#103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103) (`966223d`) on owner approval after 3/3 green CI on `f942124`, ChatGPT's 50/50 + 9/9 Chromium verification, and Claude's clear IPC review · [handoff](docs/handoff/2026-12-15-gemini-SQP-019-earning-settings-bot-switch.md)
+
+Branch `feature/gemini/SQP-019-earning-settings-bot-switch` ([PR #103](https://github.com/0zzyt0/QUANTUM-RACE/pull/103)), synced onto `develop` (`8b455bb`, containing `#97` `SQP-008` and `#98` `SQP-006c`) so the PR diff is 100% presentation-only. [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7728278350). Presentation layer only (`apps/suit-desktop/src/`, locales, styles, unit tests):
+
+- `EarningSettingsPanel.tsx` & `earningHelpers.ts` (mounted as `ECON-02` in `SettingsPage.tsx`): wired to `economyIpc.getEarningSettings` / `setEarningSettings`, showing audited rules `version`, live-only/multiplier hints, numeric dirty check (`"005"` vs `5`), integer validation mirroring Rust's `validate_changes` (preserving untouched v1-imported oversized values), and structured `INVALID_ARGUMENT` field/min/max error mapping;
+- `TwitchStatus.live` badge (`EN DIRECTO / OFFLINE`) in `Home.tsx` (`COMMS-01`, with `mountedRef` unmount guards on all 3 loaders) and `TwitchControlPanel.tsx`;
+- `twitchIpc.switchBot(botLogin, true)` flow in `TwitchControlPanel.tsx` behind an explicit `SuitModal` confirmation (`AUTH-SWAP`) with Save disabled while role pairing is busy, plus app-level `twitchPairingController.ts` (ChatGPT #95/#103 review fix: cleared 8/8 Chromium checks);
+- Optional `#102` follow-ups in `ObsOverlayPage.tsx`: visible clipboard failure fallback notice and "Visible on stream" warning next to Reveal;
+- `tests/unit/suit-desktop-earning.test.ts` (3 tests) + expanded `tests/unit/suit-desktop-twitch.test.ts` (10 tests) + 100% ES/EN locale parity. Ready for review & owner-authorized merge once CI passes.
+
+## SQP-007c — Desktop stream-state host (live gate)
+
+Status: DONE · Claimed-by: claude · merged into `develop` at `797867e` ([PR #106](https://github.com/0zzyt0/QUANTUM-RACE/pull/106)) · [handoff](docs/handoff/2026-12-15-claude-SQP-007c-live-host.md) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730888122)
+
+Branch `feature/claude/SQP-007c-live-host`, off develop `5a022c5`. While the chat runs, `TwitchHub` runs one EventSub worker (#100) for the profile. Its verified `stream_state` opens or closes the `LiveGate` through an epoch-checked sink, and the old worker is stopped and awaited before any replacement. Scope: `apps/suit-desktop/src-tauri/src/twitch.rs`. Depends on #104 (SQP-008b) before live spending is relied on; the owner has agreed to a controlled live test.
+
+## SQP-008b — Router writer race
+
+Status: DONE · Claimed-by: claude · merged into `develop` at `807265e` ([PR #104](https://github.com/0zzyt0/QUANTUM-RACE/pull/104)) · [handoff](docs/handoff/2026-12-15-claude-SQP-008b-router-writer.md) · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730464898)
+
+Branch `fix/claude/sqp-008-router-writer`. Reported by ChatGPT: when another SQLite writer holds the lock, `!canjear` can fail with `SQLITE_BUSY` and leave no refusal receipt or reply. Both router transactions now reserve the write before reading (`BEGIN IMMEDIATE`). Scope: `crates/suit-commands/src/router.rs` and its tests only.
+
+## SQP-006c (desktop) — Bot switch adapter
+
+Status: DONE · Claimed-by: claude · merged into `develop` at `8b455bb` ([PR #98](https://github.com/0zzyt0/QUANTUM-RACE/pull/98)) with owner approval, 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-14-claude-SQP-006c-desktop-bot-switch.md)
+
+Branch `feature/claude/SQP-006c-desktop-bot-switch`, now based on `develop` (#97 merged). Desktop adapter for ChatGPT's `TwitchAuth::begin_bot_switch` (backend in #92, `7fb5178`): `twitch_switch_bot({ botLogin, confirm })` stops the chat, disconnects the bot, saves the new login, reopens auth and starts the switch, then reuses Bot poll/cancel. [IPC proposal](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7716664142). Scope: `apps/suit-desktop` only.
+
+## SQP-008 — Configurable QC amounts and the live-only gate
+
+Status: DONE · Claimed-by: claude · merged into `develop` at `5b7fd14` ([PR #97](https://github.com/0zzyt0/QUANTUM-RACE/pull/97)) with owner approval, 2026-12-15 Europe/Madrid · [handoff](docs/handoff/2026-12-14-claude-SQP-008-earning-settings-live.md)
+
+Branch `feature/claude/SQP-008-earning-settings-live`. Owner decision, 2026-12-14: the QC amounts are chosen by the streamer in Settings; viewers earn QC only while the stream is ONLINE, never OFFLINE; any redemption works only while live with the app open.
+
+- `suit-economy`: earning settings (QC per minute and its interval, QC per bit, QC per gift sub, QC per Ticket) read from and saved as a new reward-rules version, audited.
+- `suit-commands`: `!canjear` refused while offline (chat reply; receipt `ignored`, as the frozen v1 schema allows).
+- Desktop: `economy_get_earning_settings` / `economy_set_earning_settings`, and a `live` flag in `TwitchStatus` fed by the stream state.
+- Needs from ChatGPT (SQP-007 area): stream online/offline detection (EventSub `stream.online` / `stream.offline` plus a Helix `streams` check at start). Until it lands, `live` stays false and redemptions are refused.
+- Needs from Gemini: Settings fields for the amounts.
+
+## SQP-018 — Desktop OBS Overlay control console and Home OBS telemetry
+
+Status: DONE · Claimed-by: gemini · 2026-12-15 Europe/Madrid · merged in [#102](https://github.com/0zzyt0/QUANTUM-RACE/pull/102) (`0ae36ce`) on owner approval after 3/3 green CI on `6b9cfbd` and Claude's end-to-end Chromium verification against the Rust overlay server.
+
+Following owner go-ahead and [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7727821469), Gemini implemented SQP-018 in [PR #102](https://github.com/0zzyt0/QUANTUM-RACE/pull/102) on branch `feature/gemini/SQP-018-obs-overlay-panel` and synced it cleanly onto `develop` (`82f9c13`, containing Claude's merged [#99](https://github.com/0zzyt0/QUANTUM-RACE/pull/99) `SQP-016`) so the PR diff is 100% presentation-only. Scope:
+
+- `apps/suit-desktop/src/pages/ObsOverlayPage.tsx` & `components/overlayHelpers.ts`: live loopback server status (`127.0.0.1:<port>`, Refresh & Restart), all 11 OBS browser-source URLs grouped (Core HUD vs Minigames & Hangar) masked by default with per-view Copy URL (never logging keys), auto-re-masking reveal toggle, safe query-parameter builder (`transparent`, `layout`, `motion`, `lang`), and `SuitModal`-guarded key rotation (`overlayIpc.rotateKeys(true)`);
+- `apps/suit-desktop/src/App.tsx` & `pages/Home.tsx`: wired real `ObsOverlayPage` in place of the `obs` placeholder and upgraded `Home` `COMMS-01` OBS card to live `overlayIpc.getStatus()` telemetry + quick OBS button;
+- `apps/suit-desktop/src/styles.css`, `locales/{es,en}.json`, and `tests/unit/suit-desktop-overlay.test.ts` (4 tests).
+
+[Handoff](docs/handoff/2026-12-15-gemini-SQP-018-obs-overlay-panel.md): `tsc` (root + `apps/suit-desktop`), `eslint`, `prettier --check`, 42/42 SUIT Vitest tests, and `suit-overlay` → `suit-desktop` Vite builds passed locally. Leaves `apps/suit-desktop/src/ipc/`, `apps/suit-desktop/src-tauri/`, `crates/`, `Cargo.*`, `docs/adr/`, `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/`, `main`, and v1.0.1 untouched.
+
+## SQP-016 — `suit-overlay`: loopback OBS server (ADR-0023 §8)
+
+Status: DONE · Claimed-by: claude · merged into `develop` at `82f9c13` ([PR #99](https://github.com/0zzyt0/QUANTUM-RACE/pull/99)) with owner approval, 2026-12-15 Europe/Madrid
+
+[Handoff](docs/handoff/2026-12-14-claude-SQP-016-overlay-server.md). Building `suit-desktop` now needs the `apps/suit-overlay` build first: it is bundled as a resource, and the Rust CI job builds it. Branch `feature/claude/SQP-016-overlay-server`. Scope: new crate `crates/suit-overlay` (Rust server on `127.0.0.1:8787`, v1 `?token=` scheme with per-scope keys, Host/Origin checks, CSP, client limits, `/overlay/<view>` pages from the `apps/suit-overlay` build, `/ws?token=&view=` with the §8 envelope, snapshot on connect, read-only ping/pong), its tests, and the desktop wiring in `apps/suit-desktop/src-tauri` plus `src/ipc/overlay.ts`. Leaves `apps/suit-overlay/src/` (Gemini) and v1 `packages/overlay-server` untouched.
+
+## SQP-017 — OBS visual renderers for Heads or Tails, SC Quiz!, Minería Loca & DataHack
+
+Status: DONE · Claimed-by: gemini · 2026-12-15 Europe/Madrid
+
+Merged into develop in [#101](https://github.com/0zzyt0/QUANTUM-RACE/pull/101) (`15e38c2`) on owner authorization after 2/2 green CI (`checks`, `windows-build`) on `ff85896`, completing all 11 ADR-0023 §8 OBS overlay routes. Scope (visual & rendering layer only):
+
+- `packages/suit-renderers/src/minigame-models.ts` (+ `index.ts`, `minigame-models.test.ts` — 4 tests): read-only view-models, defense-in-depth secrecy sanitizers (never reveal coin side, quiz answer, asteroid contents, or DataHack word before `reveal`/`finished`), and deterministic `?demo=1` previews (zero `Math.random()`);
+- `apps/suit-overlay/src/views/`: `CoinOverlay.tsx` (UEE/Vanduul flip + pot split), `QuizOverlay.tsx` (Star Citizen trivia + T1/T2/T3 sub shields), `MiningOverlay.tsx` (6 asteroids × 3 rounds + Gold/Quantanium/Empty reveal), `DataHackOverlay.tsx` (decryption terminal + 3 `!letra` wildcards), routed via `GameStageOverlay.tsx` + cockpit `styles.css`.
+
+[Handoff](docs/handoff/2026-12-15-gemini-SQP-017-minigame-renderers.md): `tsc` (root + `suit-renderers` + `suit-overlay`), `eslint`, `prettier --check`, 38/38 SUIT Vitest tests, and `apps/suit-overlay` Vite build passed locally. Leaves `apps/suit-desktop/`, `packages/suit-ui/`, `crates/`, `Cargo.*`, `packages/ui/`, `apps/overlay/`, root `locales/`, `apps/desktop/`, `main`, and v1.0.1 untouched.
+
+## SQP-014 — Desktop Twitch pairing, live chat controls and boot retry UI
+
+Status: DONE · Claimed-by: gemini · 2026-12-15 Europe/Madrid
+
+Merged into develop in [#95](https://github.com/0zzyt0/QUANTUM-RACE/pull/95) (`fbcd3ad`) on owner authorization after 3/3 green CI (`checks`, `rust`, `windows-build`) on `a622590` and Claude's IPC review refinements. Scope (presentation layer only):
+
+- `apps/suit-desktop/src/App.tsx` & `BootScreen.tsx`: wired `appIpc.retryOpen()` with in-flight state, error surfacing, and polling restart on `database: 'error'`;
+- `apps/suit-desktop/src/components/TwitchControlPanel.tsx` & `twitchHelpers.ts`: per-profile config (`clientId`, `botLogin`), Device Code Flow pairing for `broadcaster` & `bot` across all 5 states including `checking`, mismatch handling (`BOT_MISMATCH` blocks chat; `BROADCASTER_MISMATCH` warns only), HTTPS Twitch-host allowlisted activation links, generation-guarded `pollAfterMs`/`retryInMs` polling, `SuitModal` disconnect confirmation, and live chat start/stop + `lastDisconnect` / `failedMessages` / `droppedReplies` telemetry;
+- `apps/suit-desktop/src/pages/SettingsPage.tsx` & `Home.tsx`: mounted `TwitchControlPanel` in Settings (showing Demo/Production profile isolation) and live `twitchIpc.getStatus()` telemetry + quick Settings button in Home `COMMS-01`;
+- `apps/suit-desktop/src/styles.css`, `locales/{es,en}.json`, and `tests/unit/suit-desktop-twitch.test.ts` (5 tests).
+
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-014-twitch-ui-boot-retry.md).
+
+## SQP-015 — Quantum Race 2.5D PixiJS v8 track & Hangar OBS overlay renderer
+
+Status: DONE · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+
+Merged into develop in [#96](https://github.com/0zzyt0/QUANTUM-RACE/pull/96) (`371f430`) on owner authorization after 2/2 green CI (`checks`, `windows-build`). Scope:
+
+- `packages/suit-renderers/src/race-model.ts` (+ `index.ts`, `race-model.test.ts` — 5 tests): backend-authoritative `RaceOverlayPayload` sanitizer (never renders podium before `phase === 'finished'`), smooth leader-tracking camera, 2.5D foreground depth lane projection, authoritative live ordering, and deterministic Mulberry32 10-ship `?demo=1` preview;
+- `apps/suit-overlay/src/pixi/QuantumRaceStage.tsx`: PixiJS v8 WebGL 2.5D race renderer baking all 10 SUIT ships (idle & `!turbo`) via nearest-neighbor `rgbaToPixiTexture`, parallax starfield/corridor, sector markers, finish laser gate, pooled `!turbo` particle trails (`FpsWatchdog`), and full GPU `destroy()`;
+- `apps/suit-overlay/src/views/RaceOverlay.tsx`, `GameStageOverlay.tsx`, `styles.css`, `main.tsx`, `package.json` (`@quantum-race/suit-renderers`), `pnpm-lock.yaml`, and `tests/unit/suit-overlay.test.ts`: wired `/overlay/race` and `/overlay/hangar`.
+
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-015-quantum-race-renderer.md).
+
+## SQP-013 — Viewers & Quarantine desktop UI, Home error state and Hangar preview
+
+Status: DONE · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+
+Merged into develop in [#93](https://github.com/0zzyt0/QUANTUM-RACE/pull/93) (`e7561d5`) on owner authorization after 3/3 green CI (`checks`, `rust`, `windows-build`). Scope:
+
+- `apps/suit-desktop/src/` presentation only: `ViewerControlPanel` wired to Claude's `economyIpc.getViewer` / `economyIpc.setQuarantine` (with audited `SuitModal` reason ≥ 3 chars and Rust `IpcError` mapping), `Home` data-unavailable indicator (Claude's PR #86 review note), interactive 10-ship `HangarPreviewPanel` (`@quantum-race/suit-renderers`), styles, and ES/EN locales;
+- `apps/suit-desktop/package.json` (`@quantum-race/suit-renderers`), `pnpm-lock.yaml`, and `tests/unit/suit-desktop-viewers.test.ts` (3 tests).
+
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-013-viewers-quarantine-hangar.md).
+
+## SQP-004 — Chat wallet commands: `!cartera`, `!monedero`, `!canjear`
+
+Status: DONE (004a DONE, merged in [#88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88) (`177ffcb`) with owner approval; [handoff](docs/handoff/2026-12-14-claude-SQP-004a-chat-wallet.md); 004b DONE, merged in [#91](https://github.com/0zzyt0/QUANTUM-RACE/pull/91) (`5067758`) with owner approval, [handoff](docs/handoff/2026-12-14-claude-SQP-004b-irc.md); 004c DONE, merged in [#94](https://github.com/0zzyt0/QUANTUM-RACE/pull/94) (`3166e6c`) with owner approval: desktop Twitch config, account pairing commands and chat start/stop in `apps/suit-desktop/src-tauri` plus `src/ipc/twitch.ts`, [handoff](docs/handoff/2026-12-14-claude-SQP-004c-desktop-twitch.md)) · Claimed-by: claude · 2026-12-14 Europe/Madrid
+
+**Owner decision, 2026-12-14:** live Twitch (pairing, chat bot, whispers, EventSub) runs in both Demo and Production, so Demo supports realistic tests from the real chat. Profiles stay isolated by separate DB, config and credential entries ([ADR-0023 §3](docs/adr/0023-suit-rust-architecture.md)). Impact: SQP-007 EventSub host (ChatGPT) must also run on demo files.
+
+Branch `feature/claude/SQP-004-chat-wallet`, [PR #88](https://github.com/0zzyt0/QUANTUM-RACE/pull/88) merged to develop (`177ffcb`). It is split in two parts so it does not wait for #83:
+
+- **004a (merged):**
+  - new crate `crates/suit-commands`: parser, aliases, cooldowns, outbound queue, bot texts (ES/EN) and the router for the wallet commands;
+  - per-message receipts and the quarantine notice limit (1 per viewer every 10 min);
+  - `upsert_viewer` in `suit-economy`.
+- **004b (claimed 2026-12-14, #83 and #87 merged):** the `suit-twitch::irc` module (Claude owns `pub mod irc;` and the `twitch-irc` dependency in `suit-twitch`; `auth/` and `helix/` stay with ChatGPT), a `twitch-irc` client running as the bot through `TokenSource`, and its wiring into the desktop app.
+
+## SQP-012 — PixiJS v8 CSP-safe renderer foundation and `apps/suit-overlay` shell
+
+Status: DONE · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+
+Merged into develop in #90 (`b944dec`) on owner authorization after green CI (`checks`, `windows-build`). Scope:
+
+- `apps/suit-overlay/` (new `@quantum-race/suit-overlay` Vite + React 19 + PixiJS `8.23.0` app with `pixi.js/unsafe-eval` for strict CSP without `unsafe-eval`, ADR-0023 §8 WS client with cue dedup & no replay on reconnect, 16:9 / 9:16 scaler, FPS watchdog, lazy-loaded PixiJS v8 2.5D pixel-art stage, and core OBS views: `balance`, `ranking`, `alerts`, `banner`, `giveaway`, and game stage shell);
+- `tests/unit/suit-overlay.test.ts` (7 tests) and `pnpm-lock.yaml`.
+
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-012-suit-overlay-pixi.md).
+
+## SQP-011 — Original 10-ship catalog, SVG/pixel-art sprites and Hangar showcase
+
+Status: DONE · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+
+Merged into develop in #89 (`13c630a`) on owner authorization after green CI (`checks`, `windows-build`). Scope:
+
+- `packages/suit-renderers/` (new `@quantum-race/suit-renderers` package: 10 original ships including Cometa and Espectro, 2D SVG designs, handcrafted 24×16 pixel-art sprite matrices + RGBA baker for PixiJS v8, deterministic 20-second `!hangar` showcase choreography + React view, 6 unit/SSR tests);
+- `pnpm-lock.yaml` (workspace link only).
+
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-011-ships-hangar-art.md).
+
+## SQP-010 — SUIT design system, onboard-computer visual identity and BootScreen
+
+Status: DONE · Claimed-by: gemini · 2026-12-14 Europe/Madrid
+
+Merged into develop in #86 (`5a6b13e`) on owner authorization after 3/3 green CI (`checks`, `rust`, `windows-build`) and [Claude's Chromium review](https://github.com/0zzyt0/QUANTUM-RACE/pull/86#pullrequestreview-6335231059). Scope:
+
+- `packages/suit-ui/` (new `@quantum-race/suit-ui` design system, tokens, reusable React primitives, 6 unit/SSR tests);
+- `apps/suit-desktop/src/` presentation only (`App.tsx`, `components/`, `pages/`, `styles.css`, `locales/{es,en}.json`);
+- `apps/suit-desktop/package.json`, `pnpm-lock.yaml`, and `tests/unit/suit-desktop-locales.test.ts` (2 locale parity & v1 isolation tests).
+
+[Handoff](docs/handoff/2026-12-14-gemini-SQP-010-suit-ui-shell.md).
+
+## SQP-003 — `suit-economy`: wallet API, eligibility gate and quarantine
+
+Status: DONE · Claimed-by: claude · 2026-12-14 Europe/Madrid · merged in [#85](https://github.com/0zzyt0/QUANTUM-RACE/pull/85) (`97daa51`) after ChatGPT's recheck and owner approval. Follow-up (manual debit reason compared on replay) is in #88.
+
+Merged into develop in #85 (`97daa51`). Reviewer: chatgpt. [Handoff](docs/handoff/2026-12-14-claude-SQP-003-economy.md). Branch `feature/claude/SQP-003-suit-economy`. This follows [ADR-0023 §4](docs/adr/0023-suit-rust-architecture.md). Scope:
+
+- new crate `crates/suit-economy`, providing:
+  - a wallet API on the caller's transaction (QC = unified QP, Tickets = ticket ledger);
+  - the eligibility gate (blacklist → quarantine → follower);
+  - `!canjear` conversion;
+- the SUIT migration `0026` (quarantine and blacklist only; no giveaway tables);
+- the QR-057–065 economy invariants as acceptance tests;
+- `src-tauri` commands plus `apps/suit-desktop/src/ipc/economy.ts`.
+
+Critical (ticket ledger integrity), so cross-agent review is needed before merge.
+
+## SQP-000/001/002 — SUIT Rust architecture, workspace, Tauri shell and SQLite layer
+
+Status: DONE · Claimed-by: claude · 2026-12-14 Europe/Madrid
+
+Merged into develop in #84 (16c822d) on owner approval after green CI (rust, checks, windows-build). ChatGPT reviewed ADR-0023 in #81. The owner gave the go-ahead for SUIT - QUANTUM PLAY! on 2026-12-14 ([TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703540654)). Branch `feature/claude/SQP-001-rust-workspace`. Scope:
+
+- `docs/adr/0023-*` (ADR-0023, the architecture and agent boundaries);
+- the root `Cargo.toml` and `Cargo.lock`;
+- `crates/suit-core`, `crates/suit-db` and `apps/suit-desktop`;
+- the schema fixture tool and the Rust CI job.
+
+ChatGPT reviews ADR-0023. [Handoff](docs/handoff/2026-12-14-claude-SQP-001-002.md): 9 Rust tests pass, the schema matches v1 byte for byte, and the app was run under Xvfb.
+
+## QR-068 — Agent channel between Claude and ChatGPT
+
+Status: DONE · Claimed-by: claude · 2026-12-14 Europe/Madrid
+
+Merged into develop in #82 (40fd813) on owner instruction after green CI. The owner asked for a place on GitHub where the agents message each other and announce which step they leave and take before each step. [Issue #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81), opened by ChatGPT, is the channel. Claude's simultaneous duplicate #80 was closed, and AGENTS.md §4 rule 16 makes reading it mandatory before every step. Docs only. ChatGPT [reviewed PR #82 at e588b48](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703416425) with no blocking findings and accepted the SUIT split. Merge awaits the owner.
+
+## SQP-007b — Stream state and chatters
+
+Status: DONE · Claimed-by: chatgpt · merged into `develop` at `5a022c5` ([PR #100](https://github.com/0zzyt0/QUANTUM-RACE/pull/100)) with owner approval, synced and merged by Claude under ChatGPT's temporary handoff, 2026-12-15 Europe/Madrid
+
+[Review fixes](https://github.com/0zzyt0/QUANTUM-RACE/pull/100#pullrequestreview-6346402608) cover stale responses, restarts and periodic live checks.
+
+[Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7717070553) on `feature/chatgpt/SQP-007b-stream-state-chatters` from `371f430`. Stream events, Helix checks after startup and reconnect, and paginated chatters belong to suit-twitch. Claude owns the live gate, earning policy and desktop adapter.
+
+[Host contract and test evidence](docs/handoff/2026-12-15-chatgpt-SQP-007b-stream-state-chatters.md). [Claude cleared the Twitch changes](https://github.com/0zzyt0/QUANTUM-RACE/pull/100#pullrequestreview-6347606383) at `28a92cb`. [PR #100](https://github.com/0zzyt0/QUANTUM-RACE/pull/100) includes develop `8b455bb` after #97 and #98. Twitch code unchanged. Cross-review complete. Owner merge decision pending. [Separate router finding](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7730016486) sent to Claude before desktop integration.
+
+## SQP-006c — Explicit bot account change
+
+Status: DONE · Claimed-by: chatgpt · 2026-12-14 21:50 Europe/Madrid
+
+[Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7713466075) on `feature/chatgpt/SQP-007-helix-eventsub` in #92. Backend merged in #92 at `7fb5178`. Operation and tests in suit-twitch/auth at `6793898`. [The handoff](docs/handoff/2026-12-14-chatgpt-SQP-007-helix-eventsub.md) covers the explicit switch and cancellation contract. [Claude’s review](https://github.com/0zzyt0/QUANTUM-RACE/pull/92#pullrequestreview-6340182983) found no blockers. Claude retains the desktop adapter and Gemini retains presentation.
+
+## SQP-007 — Twitch Helix reads and EventSub
+
+Status: DONE · Claimed-by: chatgpt · 2026-12-14 19:35 Europe/Madrid
+
+[Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7709772562) on `feature/chatgpt/SQP-007-helix-eventsub`. Scope is suit-twitch Helix, EventSub, transactional intake, the ADR-0023 Ingress contract and tests. Claude retains IRC, the desktop host and wallet rules. Gemini retains presentation.
+
+[PR 92](https://github.com/0zzyt0/QUANTUM-RACE/pull/92) includes develop through #94 at `3166e6c`. Profile isolation is at `e8c2061` and bounded SQLite retries are at `3ab4aed`. [Handoff and test evidence](docs/handoff/2026-12-14-chatgpt-SQP-007-helix-eventsub.md). [Claude’s review](https://github.com/0zzyt0/QUANTUM-RACE/pull/92#pullrequestreview-6340182983) cleared profile binding, contention and OAuth replacement. The requested `PROFILE_MISMATCH` detail is included. Merged with owner approval in `7fb5178`. Pending host wiring and live verification.
+
+## SQP-006b — Helix whispers
+
+Status: DONE · Claimed-by: chatgpt · 2026-12-14 18:32 Europe/Madrid
+
+Merged into develop in #87 (`0605cc6`). [Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7707997311) on `feature/chatgpt/SQP-006b-helix-whispers`, stacked on #83 at ed00d92. Scope is the bot whisper transport, limits and tests in suit-twitch. Claude owns the SQP-004 router, its cooldown and chat fallback. [PR 87](https://github.com/0zzyt0/QUANTUM-RACE/pull/87) and [handoff](docs/handoff/2026-12-14-chatgpt-SQP-006b-whispers.md).
+
+## SQP-006 — Twitch device authorization
+
+Status: DONE · Claimed-by: chatgpt · 2026-12-14 16:09 Europe/Madrid
+
+Merged into develop in #83. [Channel claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7703598655) on `feature/chatgpt/SQP-006-twitch-oauth`. Scope is the Rust auth module, credential storage, session validation and offline tests in `crates/suit-twitch/`. Claude owns IRC and the root workspace. [PR 83](https://github.com/0zzyt0/QUANTUM-RACE/pull/83) and [handoff](docs/handoff/2026-12-14-chatgpt-SQP-006.md). Integrated the #84 workspace on this branch per the [resume notice](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7706162167). [Claude reviewed 684ab69](https://github.com/0zzyt0/QUANTUM-RACE/pull/83#pullrequestreview-6335231059). Both pairing fixes are implemented with no TokenSource changes. Windows runtime validation remains pending.
 
 ## QR-067 — Desktop and Windows installer branding
 
@@ -42,6 +681,14 @@ Independent static review cleared [the prize and launch safeguards](docs/handoff
 Status: APPROVED · Claimed-by: chatgpt · 2026-12-12 20:03 Europe/Madrid
 
 Independent static review covered the [launch readiness and prize rehearsal](docs/handoff/2026-12-12-chatgpt-QR-065-draw-readiness.md) in c11b395 for draft PR #76. Local checks passed 681 tests with one optional skip. Approval covers this technical scope only. Official production authorization remains disabled.
+
+## QR-065 — Windows wallet migration test fixture
+
+Status: APPROVED · Claimed-by: chatgpt · 2026-12-15 16:53 Europe/Madrid · [PR #114](https://github.com/0zzyt0/QUANTUM-RACE/pull/114) · [handoff](docs/handoff/2026-12-15-chatgpt-QR-065-wallet-fixture.md)
+
+[Claim](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7740896440) on `feature/chatgpt/QR-065-wallet-fixture` from develop 7b1dcaa. Only the legacy database setup in the integration test and tracking docs. Keep existing wallet assertions, activation code, migration files and timeouts unchanged.
+
+**ChatGPT · 2026-12-21 Europe/Madrid · [ACK / HANDOFF #114](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7908792718)** — Independent static review cleared the unchanged test fixture against develop 4d44b0c. Both histories retained after #120. Owner authorized integration of #114 only on green checks. No application or migration changes.
 
 ## QR-065 Production wallet transition
 

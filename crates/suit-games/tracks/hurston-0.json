@@ -1,0 +1,227 @@
+{
+  "system": "hurston",
+  "closed": true,
+  "variant": 0,
+  "variantName": "GP 1 · Anillo Clásico y Paso Elevado",
+  "controlPointsMm": [
+    [
+      0,
+      18000,
+      -240000
+    ],
+    [
+      127411,
+      26485,
+      -196275
+    ],
+    [
+      211425,
+      34000,
+      -133706
+    ],
+    [
+      244882,
+      30485,
+      -66388
+    ],
+    [
+      251000,
+      22000,
+      0
+    ],
+    [
+      244882,
+      13515,
+      66388
+    ],
+    [
+      211425,
+      10000,
+      133706
+    ],
+    [
+      127411,
+      13515,
+      196275
+    ],
+    [
+      0,
+      22000,
+      240000
+    ],
+    [
+      -127411,
+      30485,
+      247187
+    ],
+    [
+      -211425,
+      34000,
+      205706
+    ],
+    [
+      -244882,
+      30485,
+      117300
+    ],
+    [
+      -251000,
+      22000,
+      0
+    ],
+    [
+      -244882,
+      13515,
+      -117300
+    ],
+    [
+      -211425,
+      10000,
+      -205706
+    ],
+    [
+      -127411,
+      9515,
+      -247187
+    ]
+  ],
+  "baseHalfWidthMm": 9800,
+  "startHalfWidthMm": 18500,
+  "narrowZones": [
+    {
+      "startT": 0.4,
+      "endT": 0.47,
+      "halfWidthMm": 3150
+    },
+    {
+      "startT": 0.77,
+      "endT": 0.84,
+      "halfWidthMm": 3150
+    }
+  ],
+  "rampsT": [
+    0.15,
+    0.52,
+    0.89
+  ],
+  "boostsT": [
+    0.09,
+    0.21,
+    0.37,
+    0.6,
+    0.72,
+    0.92
+  ],
+  "wormCraters": [
+    {
+      "index": 0,
+      "t": 0.13,
+      "latMm": -2454
+    },
+    {
+      "index": 1,
+      "t": 0.495,
+      "latMm": -3789
+    },
+    {
+      "index": 2,
+      "t": 0.675,
+      "latMm": -791
+    },
+    {
+      "index": 3,
+      "t": 0.875,
+      "latMm": -3722
+    }
+  ],
+  "asteroidAnchorsT": [
+    0.1,
+    0.18,
+    0.35,
+    0.53,
+    0.63,
+    0.72,
+    0.9
+  ],
+  "nebulaeT": [
+    0.165,
+    0.59,
+    0.855
+  ],
+  "crates": [
+    {
+      "id": "crate-0",
+      "kind": "shield",
+      "t": 0.075,
+      "latMm": -3800
+    },
+    {
+      "id": "crate-1",
+      "kind": "missile",
+      "t": 0.115,
+      "latMm": 0
+    },
+    {
+      "id": "crate-2",
+      "kind": "phase",
+      "t": 0.19,
+      "latMm": 3800
+    },
+    {
+      "id": "crate-3",
+      "kind": "shield",
+      "t": 0.34,
+      "latMm": -3800
+    },
+    {
+      "id": "crate-4",
+      "kind": "missile",
+      "t": 0.425,
+      "latMm": 0
+    },
+    {
+      "id": "crate-5",
+      "kind": "phase",
+      "t": 0.48,
+      "latMm": 3800
+    },
+    {
+      "id": "crate-6",
+      "kind": "shield",
+      "t": 0.55,
+      "latMm": -3800
+    },
+    {
+      "id": "crate-7",
+      "kind": "missile",
+      "t": 0.62,
+      "latMm": 0
+    },
+    {
+      "id": "crate-8",
+      "kind": "phase",
+      "t": 0.7,
+      "latMm": 3800
+    },
+    {
+      "id": "crate-9",
+      "kind": "missile",
+      "t": 0.805,
+      "latMm": -3800
+    },
+    {
+      "id": "crate-10",
+      "kind": "shield",
+      "t": 0.86,
+      "latMm": 0
+    },
+    {
+      "id": "crate-11",
+      "kind": "phase",
+      "t": 0.915,
+      "latMm": 3800
+    }
+  ],
+  "lengthMm": 1632667,
+  "geometryRev": "v10c-3b76b8eaa3ec1822"
+}

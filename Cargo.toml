@@ -1,0 +1,47 @@
+# SUIT - QUANTUM PLAY! Rust workspace (ADR-0023). The pnpm workspace for
+# QUANTUM PLAY v1 lives alongside it and is unaffected.
+[workspace]
+resolver = "3"
+members = ["crates/*", "apps/suit-desktop/src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+authors = ["0zzyt0"]
+repository = "https://github.com/0zzyt0/QUANTUM-RACE"
+
+# Pinned baseline (ADR-0023 §2). Upgrades need a TAKE in #81.
+[workspace.dependencies]
+suit-core = { path = "crates/suit-core" }
+suit-db = { path = "crates/suit-db" }
+suit-economy = { path = "crates/suit-economy" }
+suit-games = { path = "crates/suit-games" }
+suit-giveaway = { path = "crates/suit-giveaway" }
+suit-commands = { path = "crates/suit-commands" }
+suit-twitch = { path = "crates/suit-twitch" }
+suit-overlay = { path = "crates/suit-overlay" }
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio", "macros"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+tauri = { version = "2.13", features = [] }
+tauri-build = { version = "2.8", features = [] }
+tempfile = "3"
+sha2 = "0.11"
+hex = "0.4"
+uuid = { version = "1", features = ["v4"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+float_arithmetic = "deny"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

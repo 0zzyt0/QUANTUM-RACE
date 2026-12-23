@@ -6,7 +6,9 @@
 
 QUANTUM PLAY is a desktop app for Twitch communities. The operator manages viewer rewards, independent games and manual prize draws. Local browser sources show the results in OBS. The default UI language is Spanish. English is also available.
 
-## What's included
+The Windows instructions and operating rules below apply to [v1.0.1](https://github.com/0zzyt0/QUANTUM-RACE/tree/v1.0.1), the stable Electron application. **SUIT** is a separate Rust/Tauri 2 application under development on `develop`. Keep using v1 for live channels. See [project status](DEVELOPMENT_STATUS.md) for what works in SUIT and [contributing](CONTRIBUTING.md) to build it.
+
+## What's included in v1
 
 - Separate DEMO and production SQLite databases, append-only ledgers, a hash-chained local audit log and backup controls.
 - Twitch channel and bot authorization, chat commands, stream status, estimated presence, subscription and gift rewards and alerts.
@@ -54,7 +56,7 @@ packages/database     Drizzle schema, migrations, audit chain, settings
 packages/quantum-economy  viewers, QP ledger, presence / sub / gift rewards
 packages/ticket-engine    seasons, redemption, quiz rewards, standings
 packages/simulator    demo-only event simulator
-locales/              es.json, en.json (all UI strings)
+locales/              es.json, en.json (v1 UI strings)
 tests/                unit and integration suites
 docs/adr              architecture decision records
 docs/handoff          dated hand-off notes between agents
@@ -62,7 +64,7 @@ docs/handoff          dated hand-off notes between agents
 
 ## Collaboration
 
-This project is built by the owner together with Claude and ChatGPT. **Every contributor — human or AI — must read [AGENTS.md](AGENTS.md) and [COORDINATION.md](COORDINATION.md) before changing anything.**
+The owner coordinates work in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81). **Every contributor — human or AI — must read [AGENTS.md](AGENTS.md) and [COORDINATION.md](COORDINATION.md) before changing anything.**
 
 ## Fairness, privacy and legal notes
 
