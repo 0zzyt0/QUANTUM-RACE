@@ -12,6 +12,7 @@ import type { AppStatus } from '../ipc';
 import { ProfilePanel } from '../components/ProfilePanel';
 import { AudioMixerPanel } from '../components/AudioMixerPanel';
 import { BackupRestorePanel } from '../components/BackupRestorePanel';
+import { DiagnosticLogPanel } from '../components/DiagnosticLogPanel';
 import { DiscordControlPanel } from '../components/DiscordControlPanel';
 import { EarningSettingsPanel } from '../components/EarningSettingsPanel';
 import { EarningSwitchPanel } from '../components/EarningSwitchPanel';
@@ -99,6 +100,10 @@ export function SettingsPage({ dock, onDock, status }: Props) {
           <dd className="suit-num">{status?.appliedMigrations.length ?? 0}</dd>
         </dl>
         {status?.database === 'ready' && <ProfilePanel current={status.environment} />}
+      </SuitPanel>
+
+      <SuitPanel title={t('diagLog.title')} code="LOG-09" tone="amber" className="suit-span-2">
+        <DiagnosticLogPanel />
       </SuitPanel>
     </div>
   );

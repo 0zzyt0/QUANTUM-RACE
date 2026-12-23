@@ -1487,5 +1487,22 @@
   },
   "error": {
     "retry": "Retry"
+  },
+  "diagLog": {
+    "title": "Diagnostic log",
+    "hint": "SUIT records what it does with timestamps (session, stream, chat, economy, minigames, giveaways, alerts, Discord, OBS and errors) to find faults. No tokens, passwords or webhook URLs; Twitch IDs appear as pseudonyms.",
+    "active": "RECORDING",
+    "inactive": "NO LOG",
+    "size": "Size",
+    "sizeValue": "{{used}} of {{max}} · {{files}} file(s)",
+    "lines": "Lines this session",
+    "dropped": "Dropped lines (queue full)",
+    "export": "Export log",
+    "refresh": "Refresh",
+    "exportedOk": "Log exported: {{file}} ({{size}}). Attach it when reporting the fault.",
+    "errors": {
+      "statusFailed": "Could not read the log status.",
+      "exportFailed": "Could not export the log."
+    }
   }
 }

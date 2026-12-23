@@ -1487,5 +1487,22 @@
   },
   "error": {
     "retry": "Reintentar"
+  },
+  "diagLog": {
+    "title": "Log de diagnóstico",
+    "hint": "SUIT registra con hora lo que hace (sesión, directo, chat, economía, minijuegos, sorteos, alertas, Discord, OBS y errores) para encontrar fallos. Sin tokens, contraseñas ni URL de webhook; los IDs de Twitch aparecen como seudónimos.",
+    "active": "REGISTRANDO",
+    "inactive": "SIN LOG",
+    "size": "Tamaño",
+    "sizeValue": "{{used}} de {{max}} · {{files}} archivo(s)",
+    "lines": "Líneas en esta sesión",
+    "dropped": "Líneas descartadas (cola llena)",
+    "export": "Exportar log",
+    "refresh": "Actualizar",
+    "exportedOk": "Log exportado: {{file}} ({{size}}). Adjúntalo al reportar el fallo.",
+    "errors": {
+      "statusFailed": "No se pudo leer el estado del log.",
+      "exportFailed": "No se pudo exportar el log."
+    }
   }
 }
