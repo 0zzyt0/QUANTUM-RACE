@@ -1,15 +1,15 @@
 //! https://dev.twitch.tv/docs/eventsub/handling-websocket-events
 use super::{
-    Effects, Event, StreamState, begin_event, process,
+    Effects, Event, EventSubLink, StreamState, TopicFailure, WatcherHealth, begin_event, process,
     protocol::*,
-    stream_end::{StreamEnd, remember_verified},
+    stream_end::{StreamEnd, force_remember_verified, remember_verified},
 };
 use crate::{
     auth::{TokenSource, TwitchAuth},
     helix::{Helix, Stream, valid_id},
     membership::{invalid, storage},
 };
-use futures_util::{SinkExt, StreamExt, future::try_join_all};
+use futures_util::{SinkExt, StreamExt, future::join_all};
 use serde_json::Value;
 use sqlx::SqlitePool;
 use std::time::Duration;
@@ -25,8 +25,18 @@ use tokio_tungstenite::{
 };
 
 const URL: &str = "wss://eventsub.wss.twitch.tv/ws";
-const LIVE_INTERVAL: Duration = Duration::from_secs(120);
-const RETRY_INTERVAL: Duration = Duration::from_secs(30);
+const LIVE_INTERVAL: Duration = Duration::from_secs(15);
+const OFFLINE_INTERVAL: Duration = Duration::from_secs(15);
+const GRACE_CHECK_INTERVAL: Duration = Duration::from_secs(10);
+const RETRY_INTERVAL: Duration = Duration::from_secs(15);
+/// Consecutive offline / transient-error checks required before closing an
+/// active live stream (Aaron's amendment 8004034506: ~20–30 s grace window so
+/// a transient hiccup never cancels an in-progress minigame).
+const OFFLINE_GRACE_CONFIRMATIONS: u8 = 3;
+/// Consecutive identical Helix live confirmations required to expire a stale
+/// offline/pending veto (`SQP-071`). Single stale reads after `stream.offline`
+/// remain rejected; sustained live confirmation from Helix always wins.
+const VETO_OVERRIDE_CONFIRMATIONS: u8 = 3;
 const LIMIT: usize = 64 * 1024;
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
@@ -102,23 +112,92 @@ pub(super) fn reconnect_url(raw: &str) -> Result<&str> {
     Ok(raw)
 }
 
-async fn subscribe(h: &Helix<impl TokenSource>, channel: &str, id: &str) -> Result<Registry> {
-    let entries = try_join_all(TOPICS.iter().map(|&(kind, version)| async move {
-        let body = subscription(kind, version, channel, id);
-        let response = h
-            .request(channel, "eventsub/subscriptions", &[], Some(body.clone()))
-            .await?;
-        let [s] = response["data"].as_array().ok_or_else(invalid)?.as_slice() else {
-            return Err(invalid());
-        };
-        Ok::<_, Error>((check_subscription(s, &body)?, kind))
-    }))
-    .await?;
-    let ids: Registry = entries.into_iter().collect();
-    if ids.len() != TOPICS.len() {
-        return Err(invalid());
+fn http_status(e: &Error) -> Option<u16> {
+    e.details
+        .as_ref()
+        .and_then(|d| d["status"].as_u64())
+        .and_then(|s| u16::try_from(s).ok())
+}
+
+fn is_fatal_auth_error(e: &Error) -> bool {
+    if e.code == ErrorCode::Conflict {
+        return true;
     }
-    Ok(ids)
+    let Some(d) = &e.details else {
+        return false;
+    };
+    matches!(d["status"].as_u64(), Some(401))
+        || matches!(
+            d["twitchAuth"].as_str(),
+            Some("UNAUTHORIZED" | "DENIED" | "DISCONNECTED")
+        )
+}
+
+fn same_error(a: &Option<Error>, b: &Option<Error>) -> bool {
+    match (a, b) {
+        (None, None) => true,
+        (Some(x), Some(y)) => x.code == y.code && x.message == y.message && x.details == y.details,
+        _ => false,
+    }
+}
+
+async fn subscribe(
+    h: &Helix<impl TokenSource>,
+    channel: &str,
+    id: &str,
+) -> Result<(Registry, Vec<TopicFailure>)> {
+    let outcomes = join_all(TOPICS.iter().map(|&(kind, version)| async move {
+        let body = subscription(kind, version, channel, id);
+        let outcome = async {
+            let response = h
+                .request(channel, "eventsub/subscriptions", &[], Some(body.clone()))
+                .await?;
+            let [s] = response["data"].as_array().ok_or_else(invalid)?.as_slice() else {
+                return Err(invalid());
+            };
+            check_subscription(s, &body)
+        }
+        .await;
+        (kind, outcome)
+    }))
+    .await;
+
+    let mut ids = Registry::new();
+    let mut failed = Vec::new();
+    let mut first_fatal: Option<Error> = None;
+
+    for (kind, outcome) in outcomes {
+        match outcome {
+            Ok(sub_id) => {
+                if ids.insert(sub_id, kind).is_some() {
+                    let err = invalid();
+                    failed.push(TopicFailure {
+                        topic: kind,
+                        status: None,
+                        code: err.code,
+                    });
+                }
+            }
+            Err(err) => {
+                let status = http_status(&err);
+                if first_fatal.is_none() && is_fatal_auth_error(&err) {
+                    first_fatal = Some(err.clone());
+                }
+                failed.push(TopicFailure {
+                    topic: kind,
+                    status,
+                    code: err.code,
+                });
+            }
+        }
+    }
+
+    if ids.is_empty()
+        && let Some(fatal) = first_fatal
+    {
+        return Err(fatal);
+    }
+    Ok((ids, failed))
 }
 
 /// Helix can briefly lag behind stream.online. Keep servicing the socket
@@ -129,13 +208,26 @@ struct OnlineProbe {
     retries: usize,
 }
 
+/// Tracks consecutive Helix live confirmations while a stale offline/pending
+/// veto is blocking the stream, so sustained Helix proof expires the veto.
+struct VetoedLive {
+    id: String,
+    started_at: suit_core::Millis,
+    confirmations: u8,
+}
+
 struct Worker<'a, E: Effects> {
     channel: &'a str,
     helix: &'a Helix<TwitchAuth>,
     stream: StreamState,
     end: Option<StreamEnd>,
+    pending_end: Option<StreamEnd>,
     last_closed_start: Option<suit_core::Millis>,
     probe: Option<OnlineProbe>,
+    vetoed: Option<VetoedLive>,
+    offline_grace: u8,
+    offline_strikes: u8,
+    health: WatcherHealth,
     next_check: Option<Instant>,
     pool: &'a SqlitePool,
     effects: &'a mut E,
@@ -160,13 +252,39 @@ impl<'a, E: Effects> Worker<'a, E> {
             helix: h,
             stream: StreamState::Unknown,
             end: None,
+            pending_end: None,
             last_closed_start: None,
             probe: None,
+            vetoed: None,
+            offline_grace: OFFLINE_GRACE_CONFIRMATIONS,
+            offline_strikes: 0,
+            health: WatcherHealth::default(),
             next_check: None,
             channel,
             pool,
             effects,
             stop,
+        }
+    }
+
+    #[cfg(test)]
+    fn without_offline_grace(mut self) -> Self {
+        self.offline_grace = 1;
+        self
+    }
+
+    fn set_eventsub_health(&mut self, eventsub: EventSubLink, failed_topics: Vec<TopicFailure>) {
+        if self.health.eventsub != eventsub || self.health.failed_topics != failed_topics {
+            self.health.eventsub = eventsub;
+            self.health.failed_topics = failed_topics;
+            self.effects.watcher_health(self.health.clone());
+        }
+    }
+
+    fn set_last_error(&mut self, error: Option<Error>) {
+        if !same_error(&self.health.last_error, &error) {
+            self.health.last_error = error;
+            self.effects.watcher_health(self.health.clone());
         }
     }
 
@@ -188,6 +306,12 @@ impl<'a, E: Effects> Worker<'a, E> {
     /// On setup or handover, even a matching stream starts a new interval.
     async fn refresh(&mut self) -> Result<()> {
         self.publish(StreamState::Unknown);
+        self.check_helix_now().await
+    }
+
+    /// Queries Helix `/streams` once without tearing down an already-open live
+    /// interval (used by the decoupled Helix fallback when EventSub WS is down).
+    async fn check_helix_now(&mut self) -> Result<()> {
         let result = tokio::select! {
             biased;
             _ = self.stop.wait_for(|b| *b) => return Ok(()),
@@ -196,20 +320,67 @@ impl<'a, E: Effects> Worker<'a, E> {
         self.observe(result).await
     }
 
+    /// Polls Helix on schedule until `until` (or stop) while EventSub WS is
+    /// unavailable, so live detection remains fully decoupled from EventSub.
+    async fn poll_helix_until(&mut self, until: Instant) -> Result<()> {
+        loop {
+            let now = Instant::now();
+            if now >= until {
+                return Ok(());
+            }
+            let next_poll = self.next_check.unwrap_or(until);
+            let wake = next_poll.min(until);
+            let mut stop = self.stop.clone();
+            tokio::select! {
+                _ = async { let _ = stop.wait_for(|b| *b).await; } => return Ok(()),
+                _ = tokio::time::sleep_until(wake) => {}
+            }
+            if *self.stop.borrow() || self.stop.has_changed().is_err() {
+                return Ok(());
+            }
+            if self.next_check.is_some_and(|d| Instant::now() >= d) {
+                self.check_helix_now().await?;
+            }
+        }
+    }
+
     async fn observe(&mut self, result: Result<Option<Stream>>) -> Result<()> {
         self.next_check = None;
         let current = match result {
-            Ok(current) => current,
+            Ok(current) => {
+                self.set_last_error(None);
+                current
+            }
             Err(e) => {
-                self.publish(StreamState::Unknown);
-                let Some(d) = &e.details else { return Err(e) };
-                if d["helix"] != "NETWORK"
-                    && d["twitchAuth"] != "NETWORK"
-                    && !matches!(d["status"].as_u64(), Some(408 | 429 | 500..=599))
-                {
+                self.set_last_error(Some(e.clone()));
+                let transient = e.details.as_ref().is_some_and(|d| {
+                    d["helix"] == "NETWORK"
+                        || d["twitchAuth"] == "NETWORK"
+                        || matches!(d["status"].as_u64(), Some(408 | 429 | 500..=599))
+                });
+                if !transient {
+                    self.offline_strikes = 0;
+                    self.pending_end = None;
+                    self.publish(StreamState::Unknown);
                     return Err(e);
                 }
-                let delay = Duration::from_millis(d["retryAfterMs"].as_u64().unwrap_or(0));
+                let delay = Duration::from_millis(
+                    e.details
+                        .as_ref()
+                        .and_then(|d| d["retryAfterMs"].as_u64())
+                        .unwrap_or(0),
+                );
+                if matches!(self.stream, StreamState::Live { .. }) {
+                    self.offline_strikes = self.offline_strikes.saturating_add(1);
+                    if self.offline_strikes < self.offline_grace {
+                        // Transient Helix error within grace: keep live open and re-check quickly.
+                        self.next_check = Some(Instant::now() + delay.max(GRACE_CHECK_INTERVAL));
+                        return Ok(());
+                    }
+                    self.offline_strikes = 0;
+                    self.pending_end = None;
+                }
+                self.publish(StreamState::Unknown);
                 self.next_check = Some(Instant::now() + delay.max(RETRY_INTERVAL));
                 return Ok(());
             }
@@ -235,13 +406,30 @@ impl<'a, E: Effects> Worker<'a, E> {
                 .as_ref()
                 .is_some_and(|s| s.id == *id && s.started_at == *started_at)
             {
-                // A healthy periodic read must not change verified_at or the host generation.
+                // Healthy periodic read (or recovery within grace): preserve verified_at
+                // and host generation so active minigames continue uninterrupted.
+                self.offline_strikes = 0;
+                self.pending_end = None;
+                self.vetoed = None;
                 self.next_check = Some(Instant::now() + LIVE_INTERVAL);
                 return Ok(());
             }
-            // An empty result or a changed identity closes the old interval now.
-            // A replacement needs an independent confirmation before opening.
+            if current.is_none() {
+                self.offline_strikes = self.offline_strikes.saturating_add(1);
+                if self.offline_strikes < self.offline_grace {
+                    // Transient offline inside grace: keep LiveGate open and re-check in 10 s.
+                    self.next_check = Some(Instant::now() + GRACE_CHECK_INTERVAL);
+                    return Ok(());
+                }
+            }
+            // Sustained offline (grace exhausted) or a different stream identity:
+            // close the old observation now.
+            self.offline_strikes = 0;
+            if let Some(end) = self.pending_end.take() {
+                self.end = Some(end);
+            }
             self.last_closed_start = Some(*started_at);
+            self.vetoed = None;
             self.publish(StreamState::Offline);
             if let Some(s) = current {
                 if self.can_open(&s.id, s.started_at) {
@@ -250,37 +438,85 @@ impl<'a, E: Effects> Worker<'a, E> {
                         started_at: s.started_at,
                         retries: 0,
                     });
+                } else {
+                    self.vetoed = Some(VetoedLive {
+                        id: s.id,
+                        started_at: s.started_at,
+                        confirmations: 1,
+                    });
                 }
                 self.next_check = Some(Instant::now() + RETRY_INTERVAL);
+            } else {
+                self.next_check = Some(Instant::now() + OFFLINE_INTERVAL);
             }
             return Ok(());
         }
         match current {
-            None => self.publish(StreamState::Offline),
-            Some(s) if !self.can_open(&s.id, s.started_at) => {
+            None => {
+                self.vetoed = None;
                 self.publish(StreamState::Offline);
-                self.next_check = Some(Instant::now() + RETRY_INTERVAL);
+                self.next_check = Some(Instant::now() + OFFLINE_INTERVAL);
             }
             Some(s) => {
-                // Store each verified identity before exposing it to the host.
-                // An unchanged periodic sample takes the early return above.
-                let mut tx = begin_event(self.pool, self.channel, self.helix.environment()).await?;
-                if !remember_verified(&mut tx, &s.id, s.started_at).await? {
+                if self.can_open(&s.id, s.started_at) {
+                    // Store each verified identity before exposing it to the host.
+                    // An unchanged periodic sample takes the early return above.
+                    let mut tx =
+                        begin_event(self.pool, self.channel, self.helix.environment()).await?;
+                    if remember_verified(&mut tx, &s.id, s.started_at).await? {
+                        tx.commit().await.map_err(storage)?;
+                        self.vetoed = None;
+                        if *self.stop.borrow() || self.stop.has_changed().is_err() {
+                            return Ok(());
+                        }
+                        self.publish(StreamState::Live {
+                            id: s.id,
+                            started_at: s.started_at,
+                            verified_at: now_millis(),
+                        });
+                        self.next_check = Some(Instant::now() + LIVE_INTERVAL);
+                        return Ok(());
+                    }
                     tx.rollback().await.map_err(storage)?;
+                }
+                // Vetoed by a prior stream.offline or pending watermark: reject initial
+                // stale reads, but if Helix repeatedly confirms the exact same live
+                // stream, expire the veto and let Helix win (`SQP-071`).
+                let confirmations = match &mut self.vetoed {
+                    Some(v) if v.id == s.id && v.started_at == s.started_at => {
+                        v.confirmations = v.confirmations.saturating_add(1);
+                        v.confirmations
+                    }
+                    slot => {
+                        *slot = Some(VetoedLive {
+                            id: s.id.clone(),
+                            started_at: s.started_at,
+                            confirmations: 1,
+                        });
+                        1
+                    }
+                };
+                if confirmations >= VETO_OVERRIDE_CONFIRMATIONS {
+                    let mut tx =
+                        begin_event(self.pool, self.channel, self.helix.environment()).await?;
+                    force_remember_verified(&mut tx, &s.id, s.started_at).await?;
+                    tx.commit().await.map_err(storage)?;
+                    self.end = None;
+                    self.last_closed_start = None;
+                    self.vetoed = None;
+                    if *self.stop.borrow() || self.stop.has_changed().is_err() {
+                        return Ok(());
+                    }
+                    self.publish(StreamState::Live {
+                        id: s.id,
+                        started_at: s.started_at,
+                        verified_at: now_millis(),
+                    });
+                    self.next_check = Some(Instant::now() + LIVE_INTERVAL);
+                } else {
                     self.publish(StreamState::Offline);
                     self.next_check = Some(Instant::now() + RETRY_INTERVAL);
-                    return Ok(());
                 }
-                tx.commit().await.map_err(storage)?;
-                if *self.stop.borrow() || self.stop.has_changed().is_err() {
-                    return Ok(());
-                }
-                self.publish(StreamState::Live {
-                    id: s.id,
-                    started_at: s.started_at,
-                    verified_at: now_millis(),
-                });
-                self.next_check = Some(Instant::now() + LIVE_INTERVAL);
             }
         }
         Ok(())
@@ -305,11 +541,22 @@ impl<'a, E: Effects> Worker<'a, E> {
                 .as_ref()
                 .is_none_or(|p| event.sent_at >= p.started_at)
             && !matches!(&self.stream, StreamState::Live { started_at, .. } if event.sent_at < *started_at);
+        let deferred_grace =
+            closing && self.offline_grace > 1 && matches!(self.stream, StreamState::Live { .. });
         if closing {
             self.probe = None;
-            // Reconcile once even if the replacement's online notice was missed.
-            self.next_check = Some(Instant::now() + RETRY_INTERVAL);
-            self.publish(StreamState::Offline);
+            if deferred_grace {
+                // Transient offline grace: do not cancel active minigames on a single
+                // EventSub stream.offline notice; confirm with Helix before closing.
+                self.offline_strikes = self.offline_strikes.max(1);
+                self.next_check = Some(Instant::now() + GRACE_CHECK_INTERVAL);
+            } else {
+                self.offline_strikes = 0;
+                self.pending_end = None;
+                // Reconcile once even if the replacement's online notice was missed.
+                self.next_check = Some(Instant::now() + RETRY_INTERVAL);
+                self.publish(StreamState::Offline);
+            }
         }
         let promotion = match &event.payload {
             Event::StreamOnline { id, started_at }
@@ -335,7 +582,11 @@ impl<'a, E: Effects> Worker<'a, E> {
         )
         .await?;
         if fresh && end.is_some() {
-            self.end = end;
+            if deferred_grace {
+                self.pending_end = end;
+            } else {
+                self.end = end;
+            }
         }
         if fresh && let Some((id, started_at)) = promotion {
             self.probe = Some(OnlineProbe {
@@ -409,7 +660,11 @@ impl<'a, E: Effects> Worker<'a, E> {
                     };
                     session = next;
                     idle = Instant::now() + session.idle;
-                    self.refresh().await?;
+                    if self.offline_grace > 1 && matches!(self.stream, StreamState::Live { .. }) {
+                        self.check_helix_now().await?;
+                    } else {
+                        self.refresh().await?;
+                    }
                     break;
                 }
                 idle = Instant::now() + session.idle;
@@ -443,55 +698,139 @@ async fn supervise(
     stop: watch::Receiver<bool>,
     url: &str,
 ) -> Result<()> {
+    supervise_with_grace(
+        h,
+        channel,
+        pool,
+        effects,
+        stop,
+        url,
+        OFFLINE_GRACE_CONFIRMATIONS,
+    )
+    .await
+}
+
+async fn supervise_with_grace(
+    h: &Helix<TwitchAuth>,
+    channel: &str,
+    pool: &SqlitePool,
+    effects: &mut impl Effects,
+    stop: watch::Receiver<bool>,
+    url: &str,
+    offline_grace: u8,
+) -> Result<()> {
     effects.stream_state(StreamState::Unknown);
     if !valid_id(channel) {
         return Err(Error::new(ErrorCode::InvalidArgument, "Invalid channel"));
     }
     let mut worker = Worker::new(h, channel, pool, effects, stop);
+    worker.offline_grace = offline_grace.max(1);
     // A profile database is bound to one broadcaster. Read only after
     // validating that binding, before opening the first subscription.
     let mut delay = 1;
     loop {
         let started = Instant::now();
-        let setup = async {
+        let preflight = async {
             h.verified_channel(channel).await?;
             let mut tx = begin_event(pool, channel, h.environment()).await?;
             if worker.end.is_none() {
                 worker.end = StreamEnd::load(&mut tx).await?;
             }
             tx.rollback().await.map_err(storage)?;
+            Ok::<_, Error>(())
+        };
+        let preflight_result = tokio::select! {
+            _ = worker.stop.wait_for(|b| *b) => return Ok(()),
+            r = preflight => r,
+        };
+        if let Err(e) = preflight_result {
+            worker.set_last_error(Some(e.clone()));
+            return Err(e);
+        }
+
+        let setup = async {
             let session = open(url).await?;
-            let ids = subscribe(h, channel, &session.id).await?;
-            Ok::<_, Fault>((session, ids))
+            let (ids, failed_topics) = subscribe(h, channel, &session.id).await?;
+            Ok::<_, Fault>((session, ids, failed_topics))
         };
         let attempt = tokio::select! {
-            _=worker.stop.wait_for(|b|*b)=>return Ok(()),
-            r=setup=>r,
+            _ = worker.stop.wait_for(|b| *b) => return Ok(()),
+            r = setup => r,
         };
-        let result = match attempt {
-            Ok((session, ids)) => {
-                worker.refresh().await?;
+        match attempt {
+            Ok((session, ids, failed_topics)) => {
+                let link = if failed_topics.is_empty() {
+                    EventSubLink::Connected
+                } else {
+                    EventSubLink::Degraded
+                };
+                worker.set_eventsub_health(link, failed_topics);
+                if worker.offline_grace > 1 && matches!(worker.stream, StreamState::Live { .. }) {
+                    worker.check_helix_now().await?;
+                } else {
+                    worker.refresh().await?;
+                }
                 if *worker.stop.borrow() || worker.stop.has_changed().is_err() {
                     return Ok(());
                 }
                 worker.effects.connected();
-                worker.listen(session, ids).await
+                match worker.listen(session, ids).await {
+                    Ok(()) => return Ok(()),
+                    Err(Fault::Stop(e)) => {
+                        worker.set_last_error(Some(e.clone()));
+                        return Err(e);
+                    }
+                    Err(Fault::Lost) => {
+                        if *worker.stop.borrow() || worker.stop.has_changed().is_err() {
+                            return Ok(());
+                        }
+                        worker.probe = None;
+                        worker.set_eventsub_health(EventSubLink::Connecting, Vec::new());
+                        if started.elapsed() >= Duration::from_secs(60) {
+                            delay = 1;
+                        }
+                        if worker.offline_grace > 1
+                            && matches!(worker.stream, StreamState::Live { .. })
+                        {
+                            // Keep live open across transient WS reconnect while continuing Helix polling.
+                            let retry_at = Instant::now() + Duration::from_secs(delay);
+                            worker.poll_helix_until(retry_at).await?;
+                            if *worker.stop.borrow() || worker.stop.has_changed().is_err() {
+                                return Ok(());
+                            }
+                            delay = (delay * 2).min(60);
+                        } else {
+                            worker.publish(StreamState::Unknown);
+                            tokio::select! {
+                                _ = worker.stop.wait_for(|b| *b) => return Ok(()),
+                                _ = sleep(Duration::from_secs(delay)) => {
+                                    delay = (delay * 2).min(60);
+                                }
+                            }
+                        }
+                    }
+                }
             }
-            Err(e) => Err(e),
-        };
-        match result {
-            Ok(()) => return Ok(()),
-            Err(Fault::Stop(e)) => return Err(e),
+            Err(Fault::Stop(e)) => {
+                worker.set_last_error(Some(e.clone()));
+                return Err(e);
+            }
             Err(Fault::Lost) => {
+                // EventSub WebSocket is unreachable: decouple live detection and
+                // poll Helix directly while backing off before the next WS retry.
                 worker.probe = None;
-                worker.publish(StreamState::Unknown);
-                if started.elapsed() >= Duration::from_secs(60) {
-                    delay = 1
+                worker.set_eventsub_health(EventSubLink::Unavailable, Vec::new());
+                worker.check_helix_now().await?;
+                if *worker.stop.borrow() || worker.stop.has_changed().is_err() {
+                    return Ok(());
                 }
-                tokio::select! {
-                    _=worker.stop.wait_for(|b|*b)=>return Ok(()),
-                    _=sleep(Duration::from_secs(delay))=>delay=(delay*2).min(60),
+                worker.effects.connected();
+                let retry_at = Instant::now() + Duration::from_secs(delay);
+                worker.poll_helix_until(retry_at).await?;
+                if *worker.stop.borrow() || worker.stop.has_changed().is_err() {
+                    return Ok(());
                 }
+                delay = (delay * 2).min(60);
             }
         }
     }

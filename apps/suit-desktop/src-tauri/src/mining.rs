@@ -61,7 +61,7 @@ impl MiningHost {
         Ok(view)
     }
 
-    async fn step(&self, pool: &SqlitePool, live: Gate<'_>) -> Result<Option<View>> {
+    pub(crate) async fn step(&self, pool: &SqlitePool, live: Gate<'_>) -> Result<Option<View>> {
         let mut guard = self.0.lock().await;
         let binding = guard
             .as_ref()

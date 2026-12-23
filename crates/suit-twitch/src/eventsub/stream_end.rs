@@ -53,10 +53,10 @@ impl StreamEnd {
         // can arrive during the probe for B or after B is already live.
         let mut pending = pending(c).await?;
         // A missing end must not absorb a later, unrelated stop forever.
-        while pending
-            .get(1)
-            .is_some_and(|next| self.sent_at.saturating_sub(next.started_at) > END_OVERLAP_MS)
-        {
+        while pending.get(1).is_some_and(|next| {
+            self.sent_at.saturating_sub(next.started_at) > END_OVERLAP_MS
+                || self.sent_at.saturating_sub(pending[0].started_at) > MAX_PENDING_AGE_MS
+        }) {
             pending.remove(0);
         }
         if pending
@@ -109,6 +109,8 @@ impl StreamEnd {
 
 // Bound history even if Twitch never delivers the corresponding ends.
 const MAX_PENDING: usize = 8;
+// Drop stale pending identities older than 24 h relative to newer streams/ends.
+const MAX_PENDING_AGE_MS: Millis = 24 * 60 * 60 * 1_000;
 
 async fn pending(c: &mut SqliteConnection) -> Result<Vec<Identity>> {
     let value: Option<String> = sqlx::query_scalar(
@@ -157,6 +159,7 @@ pub(super) async fn remember_verified(
             return Ok(false);
         }
     }
+    items.retain(|s| started_at.saturating_sub(s.started_at) <= MAX_PENDING_AGE_MS);
     if items.len() == MAX_PENDING {
         items.remove(0);
     }
@@ -166,4 +169,28 @@ pub(super) async fn remember_verified(
     });
     save_pending(c, &items).await?;
     Ok(true)
+}
+
+/// Called only after Helix has repeatedly confirmed the same live stream and
+/// expired a stale offline/pending veto: prunes obsolete pending identities
+/// and records the authoritative live stream so future offline notices bind to it.
+pub(super) async fn force_remember_verified(
+    c: &mut SqliteConnection,
+    id: &str,
+    started_at: Millis,
+) -> Result<()> {
+    let mut items = pending(c).await?;
+    items.retain(|s| {
+        s.id != id
+            && s.started_at < started_at
+            && started_at.saturating_sub(s.started_at) <= MAX_PENDING_AGE_MS
+    });
+    while items.len() >= MAX_PENDING {
+        items.remove(0);
+    }
+    items.push(Identity {
+        id: id.into(),
+        started_at,
+    });
+    save_pending(c, &items).await
 }

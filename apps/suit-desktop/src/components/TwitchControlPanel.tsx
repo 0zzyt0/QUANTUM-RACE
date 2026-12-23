@@ -29,6 +29,8 @@ import {
 import {
   chatBadgeKind,
   formatCountdown,
+  formatFailedTopics,
+  formatWatcherErrorCode,
   getMismatchLogins,
   isBotMismatch,
   isBroadcasterMismatch,
@@ -37,7 +39,7 @@ import {
   normalizeBotLogin,
   normalizeClientId,
   roleBadgeKind,
-  streamLiveBadgeKind,
+  streamStatusBadge,
   validateBotLogin,
   validateTwitchConfig,
 } from './twitchHelpers';
@@ -270,6 +272,9 @@ export function TwitchControlPanel({ appStatus, controller = twitchPairingContro
     status.chat.state === 'stopped' &&
     appStatus?.database === 'ready';
 
+  const streamBadge = streamStatusBadge(status);
+  const failedTopicsSummary = formatFailedTopics(status?.stream?.failedTopics);
+
   return (
     <div className="suit-twitch">
       <div className="suit-twitch-banner">
@@ -284,8 +289,8 @@ export function TwitchControlPanel({ appStatus, controller = twitchPairingContro
         </div>
         <div className="suit-twitch-banner-actions">
           {status && (
-            <StatusBadge status={streamLiveBadgeKind(status.live)} showLed pulse={status.live}>
-              {t(status.live ? 'twitch.streamLive' : 'twitch.streamOffline')}
+            <StatusBadge status={streamBadge.kind} showLed pulse={streamBadge.pulse}>
+              {t(streamBadge.labelKey)}
             </StatusBadge>
           )}
           <SuitButton onClick={() => void controller.refreshStatus()}>
@@ -297,8 +302,51 @@ export function TwitchControlPanel({ appStatus, controller = twitchPairingContro
 
       {status && (
         <p className="suit-hint suit-twitch-live-note">
-          {t(status.live ? 'twitch.liveEarningActive' : 'twitch.liveEarningPaused')}
+          {status.live
+            ? t('twitch.liveEarningActive')
+            : status.stream?.state === 'checking'
+              ? t('twitch.liveEarningChecking')
+              : status.stream?.state === 'error'
+                ? t('twitch.liveEarningUnverified')
+                : t('twitch.liveEarningPaused')}
         </p>
+      )}
+
+      {status?.stream?.state === 'error' && status.stream.error && (
+        <div className="suit-inline-alert is-error" role="alert">
+          <AlertTriangle size={15} aria-hidden />
+          <span>
+            {t('twitch.watcherErrorBanner', {
+              reason: t(mapTwitchErrorKey(status.stream.error), { channel }),
+              code: formatWatcherErrorCode(status.stream.error),
+            })}
+          </span>
+        </div>
+      )}
+
+      {status?.stream?.eventsub === 'unavailable' && (
+        <div className="suit-inline-alert is-warn" role="status">
+          <AlertTriangle size={15} aria-hidden />
+          <span>{t('twitch.eventsubUnavailableBanner')}</span>
+        </div>
+      )}
+
+      {failedTopicsSummary && (
+        <div className="suit-inline-alert is-warn" role="status">
+          <AlertTriangle size={15} aria-hidden />
+          <span>{t('twitch.eventsubDegradedBanner', { topics: failedTopicsSummary })}</span>
+        </div>
+      )}
+
+      {status?.stream?.rosterError && (
+        <div className="suit-inline-alert is-warn" role="status">
+          <AlertTriangle size={15} aria-hidden />
+          <span>
+            {t('twitch.rosterErrorBanner', {
+              code: formatWatcherErrorCode(status.stream.rosterError),
+            })}
+          </span>
+        </div>
       )}
 
       {loadError && (

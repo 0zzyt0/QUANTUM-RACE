@@ -39,6 +39,25 @@ export interface TwitchChatState {
   droppedReplies: number;
 }
 
+export interface TwitchFailedTopic {
+  topic: string;
+  status?: number;
+  code: string;
+}
+
+export interface TwitchStreamWatcherStatus {
+  /** Distinguishes real offline from unverified/error or checking states (`SQP-071`). */
+  state: 'stopped' | 'checking' | 'live' | 'offline' | 'error';
+  /** EventSub transport health; Helix live polling stays active even when degraded/unavailable. */
+  eventsub: 'disconnected' | 'connecting' | 'connected' | 'degraded' | 'unavailable';
+  /** Non-fatal EventSub topics that failed to subscribe. */
+  failedTopics?: TwitchFailedTopic[];
+  /** Last error preventing live verification, if any. */
+  error?: IpcError;
+  /** Last follower/subscriber roster sync error, if any. */
+  rosterError?: IpcError;
+}
+
 export interface TwitchStatus {
   /** Fixed: the owner's channel. */
   channel: '0zzyt0';
@@ -54,6 +73,8 @@ export interface TwitchStatus {
    * live. Reads `false` until the stream state is known.
    */
   live: boolean;
+  /** Detailed watcher diagnostics from Rust (`SQP-071`). */
+  stream?: TwitchStreamWatcherStatus;
 }
 
 export interface TwitchActivation {

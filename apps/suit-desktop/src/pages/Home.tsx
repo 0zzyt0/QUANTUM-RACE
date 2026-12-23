@@ -26,7 +26,7 @@ import { GiveawayConsole } from '../components/LiveGiveaway';
 import { ViewerControlPanel } from '../components/ViewerControlPanel';
 import { ViewerDirectoryPanel } from '../components/ViewerDirectoryPanel';
 import { summarizeObsLink } from '../components/overlayHelpers';
-import { streamLiveBadgeKind, summarizeTwitchLink } from '../components/twitchHelpers';
+import { streamStatusBadge, summarizeTwitchLink } from '../components/twitchHelpers';
 import {
   economyIpc,
   isIpcError,
@@ -151,6 +151,7 @@ export function Home({ onOpenSettings, onOpenObs, onOpenGiveaway, onOpenArcade }
 
   const twitchLink = summarizeTwitchLink(twitchStatus, twitchError);
   const obsLink = summarizeObsLink(obsStatus, obsError);
+  const streamBadge = streamStatusBadge(twitchStatus);
   const commsBadgeStatus: SuitStatusKind =
     twitchLink.badge === 'error' || obsLink.badge === 'error'
       ? 'error'
@@ -173,12 +174,8 @@ export function Home({ onOpenSettings, onOpenObs, onOpenGiveaway, onOpenArcade }
         actions={
           <div className="suit-comms-badges">
             {twitchStatus && (
-              <StatusBadge
-                status={streamLiveBadgeKind(twitchStatus.live)}
-                showLed
-                pulse={twitchStatus.live}
-              >
-                {t(twitchStatus.live ? 'twitch.streamLive' : 'twitch.streamOffline')}
+              <StatusBadge status={streamBadge.kind} showLed pulse={streamBadge.pulse}>
+                {t(streamBadge.labelKey)}
               </StatusBadge>
             )}
             <StatusBadge
