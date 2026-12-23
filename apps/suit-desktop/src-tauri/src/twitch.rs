@@ -3088,9 +3088,11 @@ mod hub_tests {
         {
             let mut conn = db.acquire().await.unwrap();
             let obs = gate.current().quiz_observation().expect("live observation");
-            let joined = suit_games::mining::join(&mut conn, viewer_id, "PilotoGrace", obs, now)
-                .await
-                .unwrap();
+            let join_at = suit_core::now_millis().max(now + 1);
+            let joined =
+                suit_games::mining::join(&mut conn, viewer_id, "PilotoGrace", obs, join_at)
+                    .await
+                    .unwrap();
             assert_eq!(joined, suit_games::mining::Join::Joined);
             assert_eq!(
                 suit_economy::balances(&mut conn, viewer_id)
