@@ -49,14 +49,14 @@ pub fn run() {
                 environment
             };
             let gen_str = generation.map(|id| id.to_string());
-            if let Err(err) = tauri::async_runtime::block_on(
-                suit_import::backup::apply_pending_restore(
+            if let Err(err) =
+                tauri::async_runtime::block_on(suit_import::backup::apply_pending_restore(
                     &data_dir,
                     environment,
                     gen_str.as_deref(),
                     suit_core::now_millis(),
-                ),
-            ) {
+                ))
+            {
                 tracing::error!(error = %err, "pending backup restore failed; active DB kept");
             }
             let existing = maintenance.exists(environment).map_err(profiles::failure)?;
@@ -107,6 +107,9 @@ pub fn run() {
             commands::economy_set_earning_settings,
             commands::economy_adjust_balance,
             commands::economy_reset_balances,
+            commands::economy_list_viewers,
+            commands::economy_get_blacklist,
+            commands::economy_set_blocked,
             commands::economy_get_earning_controls,
             commands::economy_set_earning_control,
             commands::twitch_get_status,

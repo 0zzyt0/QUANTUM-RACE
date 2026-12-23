@@ -6,14 +6,12 @@
 //!   giveaway, public ones included. Only the wallet query (`!cartera`) stays.
 //! * **Followers** own a wallet. Non-followers may only join public giveaways.
 
-use serde::Deserialize;
 use serde_json::json;
 use sqlx::SqliteConnection;
 use suit_core::{Error, ErrorCode, Millis, Result};
 
 use crate::audit::{AuditEntry, write_audit};
 use crate::db::{db_err, finish, invalid, require_reason, savepoint};
-use crate::settings::get_setting;
 use crate::{Applied, UserId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,13 +56,6 @@ impl Verdict {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct BlockedViewer {
-    login: String,
-    twitch_user_id: Option<String>,
-}
-
 struct Viewer {
     login: String,
     twitch_user_id: String,
@@ -101,11 +92,7 @@ async fn blacklisted(conn: &mut SqliteConnection, v: &Viewer) -> Result<bool> {
     if v.anonymized {
         return Ok(true);
     }
-    let list: Vec<BlockedViewer> = match get_setting(conn, "earning_blacklist_v1").await? {
-        None => Vec::new(),
-        Some(value) => serde_json::from_value(value)
-            .map_err(|_| Error::integrity("invalid earning blacklist"))?,
-    };
+    let list = crate::directory::blocked_viewers(conn).await?;
     let login = v.login.to_lowercase();
     Ok(list.iter().any(|r| match &r.twitch_user_id {
         None => r.login == login,

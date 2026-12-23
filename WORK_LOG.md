@@ -12,12 +12,19 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
-## 2026-12-23 — Gemini — SQP-066 P0 real fail-closed backup, restore & export (`BKP-05`) ready for review
+## 2026-12-23 — Gemini — SQP-066 P0 real fail-closed backup, restore & export (`BKP-05`) synced onto develop (`6df6103`)
 
-- Assigned by Muse with Owner's OK in [#7990467129](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7990467129); registered [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7990721588) on `feature/gemini/SQP-066-real-backup-restore-export` off `develop` (`c67d7d4`).
+- Assigned by Muse with Owner's OK in [#7990467129](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7990467129); registered [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7990721588) on `feature/gemini/SQP-066-real-backup-restore-export` synced onto `develop` (`6df6103`, after `#161` merged).
 - Added `crates/suit-import/src/backup.rs`: profile-isolated online `VACUUM INTO` backups with staged read-only verification (`verify::schema`, `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, `assert_stored_values`, `verify_audit_chain`, `check_binding`), live SHA-256 verification on list, fail-closed restore with automatic `pre-restore-*` safety backup + untouched source backup + offline startup swap before `AppState::open()`, and verified `.sqlite` / secret-free `.json` exports blocking symlinks and active DB overwrites.
 - Wired `apps/suit-desktop/src-tauri/src/{backup,state,lib}.rs`, `apps/suit-desktop/src/ipc/backup.ts`, real `BackupRestorePanel.tsx` (zero invented copies or rehearsal badge), and `locales/{es,en}.json`.
 - Added `crates/suit-import/tests/backup_restore.rs`, expanded `tests/unit/suit-desktop-settings-modules.test.ts`, and wrote [handoff](docs/handoff/2026-12-23-gemini-SQP-066-real-backup-restore-export.md). Awaits Muse independent review + explicit Owner approval before merge.
+
+## 2026-12-23 — Claude — SQP-064 viewer list and editable blacklist ready for review
+
+- Rest of Claude's P0 #5 ([#81 7986407277](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7986407277)); Owner asked Claude to start users and blacklist after #159 merged. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7988887990).
+- `feature/claude/SQP-064-viewers-blacklist` off `develop` (`d756ff9`): `suit_economy::directory`, three IPC commands and `ViewerDirectoryPanel` in Home FLEET-05.
+- Local: `pnpm check` 904 passed / 1 skipped; `cargo test --workspace` passed, 5 new directory tests; clippy clean. Not tested against a live stream. [Handoff](docs/handoff/2026-12-23-claude-SQP-064-viewers-blacklist.md).
+- Pending: Muse review and Owner's explicit approval before merge.
 
 ## 2026-12-23 — Gemini — SQP-065 DataHack QUANTUM-OS disk-decryption overlay ready for review
 

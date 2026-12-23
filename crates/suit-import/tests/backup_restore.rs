@@ -56,9 +56,16 @@ async fn create_verify_restore_preserves_source_and_rolls_back_state() {
     drop(conn);
 
     // 1. Create a verified backup at 500 QC
-    let snap = create_backup(&db.pool, dir.path(), DataEnvironment::Demo, None, false, 3_000)
-        .await
-        .unwrap();
+    let snap = create_backup(
+        &db.pool,
+        dir.path(),
+        DataEnvironment::Demo,
+        None,
+        false,
+        3_000,
+    )
+    .await
+    .unwrap();
     assert!(snap.verified);
     assert_eq!(snap.viewers, 1);
     assert_eq!(snap.total_qc, 500);
@@ -115,7 +122,9 @@ async fn create_verify_restore_preserves_source_and_rolls_back_state() {
     )
     .await
     .unwrap();
-    let pending = overview.pending_restore.expect("restore should be scheduled");
+    let pending = overview
+        .pending_restore
+        .expect("restore should be scheduled");
     assert_eq!(pending.backup_id, snap.id);
     assert!(pending.safety_backup_id.starts_with("pre-restore-demo-"));
     assert_eq!(overview.snapshots.len(), 2);
@@ -138,21 +147,32 @@ async fn create_verify_restore_preserves_source_and_rolls_back_state() {
 
     // 6. CRITICAL: Source backup file is 100% byte-identical and untouched (no WAL/SHM created)
     assert_eq!(fs::read(&source_path).unwrap(), source_bytes_before);
-    assert!(!backups_dir(dir.path(), DataEnvironment::Demo)
-        .join(format!("{}.sqlite-wal", snap.id))
-        .exists());
-    assert!(!backups_dir(dir.path(), DataEnvironment::Demo)
-        .join(format!("{}.sqlite-shm", snap.id))
-        .exists());
+    assert!(
+        !backups_dir(dir.path(), DataEnvironment::Demo)
+            .join(format!("{}.sqlite-wal", snap.id))
+            .exists()
+    );
+    assert!(
+        !backups_dir(dir.path(), DataEnvironment::Demo)
+            .join(format!("{}.sqlite-shm", snap.id))
+            .exists()
+    );
 }
 
 #[tokio::test]
 async fn tampered_backup_and_cross_profile_restore_fail_closed() {
     let dir = tempfile::tempdir().unwrap();
     let demo = open_profile(dir.path(), DataEnvironment::Demo).await;
-    let snap = create_backup(&demo.pool, dir.path(), DataEnvironment::Demo, None, false, 2_000)
-        .await
-        .unwrap();
+    let snap = create_backup(
+        &demo.pool,
+        dir.path(),
+        DataEnvironment::Demo,
+        None,
+        false,
+        2_000,
+    )
+    .await
+    .unwrap();
 
     // Tamper 1 byte in the backup on disk -> list_backups detects checksum_mismatch
     let bkp_path =
@@ -161,7 +181,9 @@ async fn tampered_backup_and_cross_profile_restore_fail_closed() {
     bytes[120] ^= 0xff;
     fs::write(&bkp_path, &bytes).unwrap();
 
-    let listed = list_backups(dir.path(), DataEnvironment::Demo).await.unwrap();
+    let listed = list_backups(dir.path(), DataEnvironment::Demo)
+        .await
+        .unwrap();
     assert_eq!(listed.snapshots.len(), 1);
     assert!(!listed.snapshots[0].verified);
     assert_eq!(
@@ -191,9 +213,16 @@ async fn tampered_backup_and_cross_profile_restore_fail_closed() {
     );
 
     // Cross-profile isolation: copying a valid Demo backup into Production folder is rejected
-    let good_demo = create_backup(&demo.pool, dir.path(), DataEnvironment::Demo, None, false, 4_000)
-        .await
-        .unwrap();
+    let good_demo = create_backup(
+        &demo.pool,
+        dir.path(),
+        DataEnvironment::Demo,
+        None,
+        false,
+        4_000,
+    )
+    .await
+    .unwrap();
     let prod = open_profile(dir.path(), DataEnvironment::Production).await;
     let prod_dir = backups_dir(dir.path(), DataEnvironment::Production);
     fs::create_dir_all(&prod_dir).unwrap();
@@ -284,12 +313,17 @@ async fn exports_verified_sqlite_and_secret_free_json_and_blocks_active_db_overw
 
     // Export JSON report
     let json_dest = export_dir.path().join("suit-report.json");
-    let js = export_json_to(&db.pool, dir.path(), DataEnvironment::Demo, &json_dest, 4_000)
-        .await
-        .unwrap();
+    let js = export_json_to(
+        &db.pool,
+        dir.path(),
+        DataEnvironment::Demo,
+        &json_dest,
+        4_000,
+    )
+    .await
+    .unwrap();
     assert_eq!(js.kind, "json");
-    let parsed: serde_json::Value =
-        serde_json::from_slice(&fs::read(&json_dest).unwrap()).unwrap();
+    let parsed: serde_json::Value = serde_json::from_slice(&fs::read(&json_dest).unwrap()).unwrap();
     assert_eq!(parsed["format"], "suit-economy-export-v1");
     assert_eq!(parsed["summary"]["viewers"], 1);
     assert_eq!(parsed["summary"]["totalQc"], 900);

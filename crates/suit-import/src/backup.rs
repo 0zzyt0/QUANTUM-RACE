@@ -338,7 +338,9 @@ async fn verify_open_connection(
     if require_binding {
         maintenance::check_binding(&mut *conn, expected_generation)
             .await
-            .map_err(|_| Error::integrity("Backup profile binding does not match active profile"))?;
+            .map_err(|_| {
+                Error::integrity("Backup profile binding does not match active profile")
+            })?;
     }
     let schema_version: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM database_migrations")
         .fetch_one(&mut *conn)
@@ -617,7 +619,8 @@ pub async fn schedule_restore(
         ));
     }
 
-    let (live_sha, live_size, _) = verify_staged_sqlite(&source_path, env, generation, true).await?;
+    let (live_sha, live_size, _) =
+        verify_staged_sqlite(&source_path, env, generation, true).await?;
     if live_sha != meta.sha256 || live_size != meta.size_bytes {
         return Err(Error::integrity(
             "Backup SHA-256 verification failed; restore aborted",
@@ -768,7 +771,9 @@ async fn apply_pending_inner(
             let _ = fs::remove_file(&target);
             let _ = fs::rename(&rollback, &target);
         }
-        return Err(Error::integrity("Post-swap verification failed; rolled back"));
+        return Err(Error::integrity(
+            "Post-swap verification failed; rolled back",
+        ));
     }
 
     if had_existing {
@@ -803,9 +808,7 @@ fn ensure_safe_export_dest(data_dir: &Path, dest: &Path) -> Result<()> {
     ];
     for p in &protected {
         if dest == p
-            || (dest.exists()
-                && p.exists()
-                && same_file::is_same_file(dest, p).unwrap_or(false))
+            || (dest.exists() && p.exists() && same_file::is_same_file(dest, p).unwrap_or(false))
         {
             return Err(Error::integrity(
                 "Refusing to overwrite an active SUIT database",
@@ -915,18 +918,20 @@ pub async fn export_json_to(
     let mut total_tickets: i64 = 0;
     let viewers: Vec<serde_json::Value> = viewer_rows
         .into_iter()
-        .map(|(login, display_name, is_follower, qc, lifetime_qc, tickets)| {
-            total_qc = total_qc.saturating_add(qc);
-            total_tickets = total_tickets.saturating_add(tickets);
-            serde_json::json!({
-                "login": login,
-                "displayName": display_name,
-                "isFollower": is_follower,
-                "qc": qc,
-                "lifetimeQc": lifetime_qc,
-                "tickets": tickets,
-            })
-        })
+        .map(
+            |(login, display_name, is_follower, qc, lifetime_qc, tickets)| {
+                total_qc = total_qc.saturating_add(qc);
+                total_tickets = total_tickets.saturating_add(tickets);
+                serde_json::json!({
+                    "login": login,
+                    "displayName": display_name,
+                    "isFollower": is_follower,
+                    "qc": qc,
+                    "lifetimeQc": lifetime_qc,
+                    "tickets": tickets,
+                })
+            },
+        )
         .collect();
 
     let giveaway_rows: Vec<(String, String, bool, String, String, i64)> = sqlx::query_as(

@@ -110,7 +110,8 @@
       "quizDesc": "Preguntas de Star Citizen con rondas automáticas y premios configurables.",
       "miningDesc": "6 asteroides en 3 rondas con pepita de oro y Quantanium inestable.",
       "datahackDesc": "Descifra la palabra con !hack. Tienes 2 vidas y 3 comodines !letra compartidos."
-    }
+    },
+    "directory": "Espectadores y lista negra"
   },
   "viewers": {
     "searchLabel": "Buscar piloto por login de Twitch",
@@ -188,6 +189,37 @@
       "invalid": "Datos no válidos para la operación.",
       "selectOne": "Elige al menos un saldo.",
       "phrase": "Escribe {{phrase}} para confirmar el reset de todos.",
+      "generic": "No se ha podido completar la operación en el backend Rust."
+    }
+  },
+  "directory": {
+    "searchLabel": "Buscar espectadores",
+    "searchPlaceholder": "Login, nombre o id de Twitch",
+    "searchAction": "Buscar",
+    "refresh": "Actualizar",
+    "listLabel": "Espectadores",
+    "empty": "Ningún espectador coincide.",
+    "page": "Página {{page}} de {{pages}} · {{total}} espectadores",
+    "prev": "Página anterior",
+    "next": "Página siguiente",
+    "block": "Bloquear",
+    "unblock": "Desbloquear",
+    "blacklistTitle": "Lista negra ({{count}})",
+    "blacklistHint": "Un espectador bloqueado se ignora en silencio en ganancias, juegos y sorteos; sus saldos se conservan. Se identifica por su id de Twitch, así que sigue bloqueado aunque cambie de login; un login aún desconocido se bloquea por nombre.",
+    "addLabel": "Login a bloquear",
+    "addPlaceholder": "Login de Twitch",
+    "byId": "id de Twitch {{id}}",
+    "byLogin": "por login (aún sin id)",
+    "confirmBlockTitle": "Bloquear espectador (auditado)",
+    "confirmUnblockTitle": "Desbloquear espectador (auditado)",
+    "confirmBlock": "¿Añadir a @{{login}} a la lista negra? Dejará de ganar y de participar en todo, sin aviso en el chat. Sus saldos se conservan y queda en la auditoría.",
+    "confirmUnblock": "¿Quitar a @{{login}} de la lista negra? Recupera el acceso normal según su estado. Queda en la auditoría.",
+    "errors": {
+      "invalid": "Login de Twitch no válido (1–25 letras, números o _).",
+      "conflict": "Ese login ya corresponde a otro espectador. Actualiza la lista.",
+      "full": "La lista negra está llena (10 000 entradas).",
+      "window": "Solo la ventana principal puede cambiar la lista negra.",
+      "integrity": "La lista negra guardada no es válida. Revisa la base de datos.",
       "generic": "No se ha podido completar la operación en el backend Rust."
     }
   },
