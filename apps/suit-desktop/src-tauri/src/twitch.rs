@@ -3029,15 +3029,10 @@ mod hub_tests {
         )
         .await
         .unwrap();
-        let reg = suit_giveaway::store::register(
-            &mut conn,
-            viewer_id,
-            Some(1),
-            "giveaway:grace:1",
-            now,
-        )
-        .await
-        .unwrap();
+        let reg =
+            suit_giveaway::store::register(&mut conn, viewer_id, Some(1), "giveaway:grace:1", now)
+                .await
+                .unwrap();
         assert!(matches!(
             reg,
             suit_giveaway::store::Register::Entered { added: 1, total: 1 }

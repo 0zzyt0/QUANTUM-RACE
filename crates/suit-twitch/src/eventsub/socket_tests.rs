@@ -1077,14 +1077,14 @@ async fn sustained_offline_after_grace_closes_live_and_schedules_fast_poll() {
     assert!(matches!(&w.stream, StreamState::Live { id, .. } if id == "791"));
     for _ in 0..2 {
         w.observe(Err(
-            Error::internal("helix 503").with_details(json!({"status": 503})),
+            Error::internal("helix 503").with_details(json!({"status": 503}))
         ))
         .await
         .unwrap();
         assert!(matches!(&w.stream, StreamState::Live { id, .. } if id == "791"));
     }
     w.observe(Err(
-        Error::internal("helix 503").with_details(json!({"status": 503})),
+        Error::internal("helix 503").with_details(json!({"status": 503}))
     ))
     .await
     .unwrap();
