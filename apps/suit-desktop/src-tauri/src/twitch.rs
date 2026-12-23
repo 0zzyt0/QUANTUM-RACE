@@ -23,8 +23,8 @@ use suit_twitch::irc::{DisconnectReason, IrcClient};
 
 use crate::alerts::AlertPublisher;
 use crate::presence::{
-    Chatter, ChatterSource, HypeTracker, ROSTER_EVERY, RosterSync, Sampler, keep_roster,
-    serialize_roster,
+    Chatter, ChatterSource, HypeTracker, LIVE_CHATTERS_EVERY, LivePresenceTracker, ROSTER_EVERY,
+    RosterSync, Sampler, keep_live_chatters, keep_roster, serialize_roster,
 };
 use tokio::sync::{Mutex, watch};
 use tokio::task::JoinHandle;
@@ -531,6 +531,7 @@ pub async fn watch_stream(
     args: WatchArgs<TwitchAuth>,
     alerts: AlertPublisher,
     discord: Option<crate::discord::DiscordHub>,
+    live_presence: LivePresenceTracker,
 ) -> Result<()> {
     let identity = args.auth.identity(Role::Broadcaster).await?;
     if identity.login != CHANNEL {
@@ -579,12 +580,12 @@ pub async fn watch_stream(
         ROSTER_EVERY,
         args.stop.clone(),
     );
-    // SQP-009 / SQP-063: presence QC is sampled while this watcher runs, from
-    // the same gate it publishes and sharing the EventSub Hype Train tracker.
+    // SQP-009 / SQP-063 / SQP-070: presence QC and silent 5-minute live chatter
+    // snapshots share the same live gate and update LivePresenceTracker.
     let hype = HypeTracker::default();
     let presence = Sampler::new(
         roster,
-        source,
+        source.clone(),
         args.pool.clone(),
         args.sink.subscribe(),
         Arc::new(suit_core::now_millis),
@@ -592,7 +593,18 @@ pub async fn watch_stream(
         &args.bot_login,
     )
     .with_hype(hype.clone())
+    .with_live_presence(live_presence.clone())
     .run(args.stop.clone());
+    let chatters_keeper = keep_live_chatters(
+        source,
+        args.pool.clone(),
+        args.sink.subscribe(),
+        live_presence,
+        identity.user_id.clone(),
+        args.bot_login.clone(),
+        LIVE_CHATTERS_EVERY,
+        args.stop.clone(),
+    );
     let mut effects = HostEffects {
         sink: args.sink,
         roster_now,
@@ -613,6 +625,7 @@ pub async fn watch_stream(
         r = stream => r,
         () = presence => Ok(()),
         () = keeper => Ok(()),
+        () = chatters_keeper => Ok(()),
     }
 }
 
@@ -822,6 +835,8 @@ pub struct TwitchHub<A = TwitchAuth> {
     /// The stream's verified live observations, shared with the chat
     /// service (which re-checks them right before every spend).
     live: Arc<suit_commands::LiveGate>,
+    /// Live Twitch user IDs currently present in the stream (updated silently every 5 min).
+    live_presence: LivePresenceTracker,
     /// Bumped (with the gate closed) whenever a stream watcher stops.
     live_epoch: Arc<std::sync::Mutex<u64>>,
     /// Runs the stream-state watcher; `None` watches nothing (live stays
@@ -907,8 +922,14 @@ impl TwitchHub<TwitchAuth> {
                 })
             }),
         );
+        let live_presence = hub.live_presence.clone();
         hub.with_watcher(Arc::new(move |args| {
-            Box::pin(watch_stream(args, alerts.clone(), discord.clone()))
+            Box::pin(watch_stream(
+                args,
+                alerts.clone(),
+                discord.clone(),
+                live_presence.clone(),
+            ))
         }))
     }
 }
@@ -922,6 +943,7 @@ impl<A: AuthService> TwitchHub<A> {
             inner: Arc::new(Mutex::new(Inner::default())),
             pairing: [Mutex::new(()), Mutex::new(())],
             live: Arc::new(suit_commands::LiveGate::new()),
+            live_presence: LivePresenceTracker::default(),
             live_epoch: Arc::new(std::sync::Mutex::new(0)),
             watcher: None,
             watch_retry: WATCH_RETRY,
@@ -949,11 +971,20 @@ impl<A: AuthService> TwitchHub<A> {
         self.live.current()
     }
 
+    /// Twitch user IDs currently present in the live stream (empty when offline).
+    pub fn live_present_ids(&self) -> std::collections::HashSet<String> {
+        if !self.live.current().is_open() {
+            return std::collections::HashSet::new();
+        }
+        self.live_presence.snapshot()
+    }
+
     /// Closes the gate and invalidates every running watcher's sink.
     fn close_live(&self) {
         let mut epoch = self.live_epoch.lock().unwrap_or_else(|e| e.into_inner());
         *epoch += 1;
         self.live.close();
+        self.live_presence.clear();
     }
 
     fn sink(&self) -> LiveSink {

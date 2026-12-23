@@ -89,17 +89,44 @@ export interface EarningControls {
 
 export type EarningSwitch = keyof EarningControls;
 
-/** One row of the viewer list (SQP-064). `qc` is unified QC. */
+/** One row of the viewer list (SQP-064 / SQP-070). `qc` is unified QC. */
 export interface ViewerRow {
   userId: number;
   twitchUserId: string;
   login: string;
   displayName: string;
   isFollower: boolean;
+  isSubscriber?: boolean;
+  subTier?: string | null;
   quarantined: boolean;
   blacklisted: boolean;
   qc: number;
   tickets: number;
+}
+
+/** One row of the Bank console with live stream presence (`SQP-070`). */
+export interface BankViewerRow extends ViewerRow {
+  isSubscriber: boolean;
+  subTier: string | null;
+  isLive: boolean;
+}
+
+export interface BankViewerPage {
+  rows: BankViewerRow[];
+  total: number;
+  liveCount: number;
+  streamLive: boolean;
+}
+
+export type BankBulkInput =
+  | { type: 'credit'; kind: BalanceKind; amount: number; onlyLive: boolean }
+  | { type: 'seize'; kind: BalanceKind; amount: number; onlyLive: boolean }
+  | { type: 'zeroAll'; qc: boolean; tickets: boolean };
+
+export interface BulkBankSummary {
+  users: number;
+  changed: number;
+  totalMoved: number;
 }
 
 /** One page of viewers; `total` counts every match. */
@@ -167,6 +194,22 @@ export const economyIpc = {
    */
   listViewers: (search: string, limit: number, offset: number) =>
     invoke<ViewerPage>('economy_list_viewers', { search, limit, offset }),
+  listBankViewers: (search: string, limit: number, offset: number) =>
+    invoke<BankViewerPage>('economy_list_bank_viewers', { search, limit, offset }),
+  setViewerBalances: (
+    target: ViewerRef,
+    targetQc: number | null,
+    targetTickets: number | null,
+    reason: string,
+  ) =>
+    invoke<ViewerSummary>('economy_set_viewer_balances', {
+      target,
+      targetQc,
+      targetTickets,
+      reason,
+    }),
+  bankBulkAction: (input: BankBulkInput, reason: string) =>
+    invoke<BulkBankSummary>('economy_bank_bulk_action', { input, reason }),
   getBlacklist: () => invoke<BlockedViewer[]>('economy_get_blacklist'),
   /**
    * Blocks or unblocks a viewer, audited; returns the new list. Pass the Twitch id

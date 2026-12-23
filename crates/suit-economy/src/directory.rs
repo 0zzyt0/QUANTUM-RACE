@@ -156,6 +156,8 @@ pub struct ViewerRow {
     pub login: String,
     pub display_name: String,
     pub is_follower: bool,
+    pub is_subscriber: bool,
+    pub sub_tier: Option<String>,
     pub quarantined: bool,
     pub blacklisted: bool,
     /// Unified QC (giveaway + loyalty buckets).
@@ -180,7 +182,17 @@ macro_rules! viewer_filter {
     };
 }
 
-type Row = (UserId, String, String, String, bool, i64, i64, bool);
+type Row = (
+    UserId,
+    String,
+    String,
+    String,
+    bool,
+    Option<String>,
+    i64,
+    i64,
+    bool,
+);
 
 /// v1 `listViewers`: viewers whose login or display name contains `search`
 /// (case-insensitive) or whose Twitch id is `search`, most Tickets first,
@@ -215,11 +227,14 @@ pub async fn list_viewers(
         .map_err(db_err)?;
     let rows: Vec<Row> = sqlx::query_as(concat!(
         "SELECT u.id, u.twitch_user_id, u.login, u.display_name, u.is_follower, \
+           s.tier AS sub_tier, \
            COALESCE(b.giveaway_qp, 0) + COALESCE(b.loyalty_qp, 0) AS qc, \
            COALESCE((SELECT SUM(w.amount) FROM ticket_wallet_transactions w WHERE w.user_id = u.id), 0) AS tickets, \
            COALESCE((SELECT q.action FROM suit_viewer_quarantine_events q WHERE q.user_id = u.id \
              ORDER BY q.id DESC LIMIT 1), '') = 'quarantine' AS quarantined \
-         FROM users u LEFT JOIN quantum_balances b ON b.user_id = u.id ",
+         FROM users u \
+         LEFT JOIN quantum_balances b ON b.user_id = u.id \
+         LEFT JOIN subscription_status s ON s.user_id = u.id ",
         viewer_filter!(),
         " ORDER BY tickets DESC, qc DESC, u.id LIMIT ?3 OFFSET ?4"
     ))
@@ -240,6 +255,7 @@ pub async fn list_viewers(
                 login,
                 display_name,
                 is_follower,
+                sub_tier,
                 qc,
                 tickets,
                 quarantined,
@@ -248,12 +264,15 @@ pub async fn list_viewers(
                     None => r.login == login.to_lowercase(),
                     Some(id) => *id == twitch_user_id,
                 });
+                let is_subscriber = sub_tier.as_deref().is_some_and(|t| !t.is_empty());
                 ViewerRow {
                     user_id,
                     twitch_user_id,
                     login,
                     display_name,
                     is_follower,
+                    is_subscriber,
+                    sub_tier: is_subscriber.then_some(sub_tier).flatten(),
                     quarantined,
                     blacklisted,
                     qc,

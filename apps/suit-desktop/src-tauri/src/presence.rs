@@ -40,6 +40,29 @@ use tokio::sync::watch;
 pub const MAX_SAMPLE_SKEW_MS: Millis = 60_000;
 /// How often the sampler looks for a new boundary (v1: 15 s).
 pub const TICK: Duration = Duration::from_secs(15);
+/// How often live stream chatters are silently refreshed for the Bank yellow-dot indicator (`SQP-070`).
+pub const LIVE_CHATTERS_EVERY: Duration = Duration::from_secs(5 * 60);
+
+/// Thread-safe set of Twitch user IDs currently present in the live stream (`SQP-070`).
+#[derive(Clone, Default)]
+pub struct LivePresenceTracker {
+    ids: Arc<std::sync::RwLock<HashSet<String>>>,
+}
+
+impl LivePresenceTracker {
+    pub fn set(&self, ids: HashSet<String>) {
+        let mut guard = self.ids.write().unwrap_or_else(|e| e.into_inner());
+        *guard = ids;
+    }
+
+    pub fn clear(&self) {
+        self.ids.write().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+
+    pub fn snapshot(&self) -> HashSet<String> {
+        self.ids.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+}
 
 /// One user in the chatter list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -145,6 +168,7 @@ pub struct Sampler {
     broadcaster_id: String,
     bot_login: String,
     hype: HypeTracker,
+    live_presence: LivePresenceTracker,
     last: Option<Sample>,
 }
 
@@ -167,6 +191,7 @@ impl Sampler {
             broadcaster_id: broadcaster_id.to_owned(),
             bot_login: bot_login.to_ascii_lowercase(),
             hype: HypeTracker::default(),
+            live_presence: LivePresenceTracker::default(),
             last: None,
         }
     }
@@ -174,6 +199,12 @@ impl Sampler {
     /// Attaches the shared Hype Train tracker populated by EventSub.
     pub fn with_hype(mut self, hype: HypeTracker) -> Self {
         self.hype = hype;
+        self
+    }
+
+    /// Attaches the shared live-presence set used by the Bank console (`SQP-070`).
+    pub fn with_live_presence(mut self, live_presence: LivePresenceTracker) -> Self {
+        self.live_presence = live_presence;
         self
     }
 
@@ -219,6 +250,7 @@ impl Sampler {
     async fn step(&mut self) -> Result<Option<PresenceOutcome>> {
         let Some((generation, since)) = self.window() else {
             self.last = None;
+            self.live_presence.clear();
             return Ok(None);
         };
         let started = (self.clock)();
@@ -257,7 +289,7 @@ impl Sampler {
             self.last = None;
             return Ok(None);
         }
-        let viewers = chatters
+        let viewers: HashMap<String, Seen> = chatters
             .into_iter()
             .filter(|c| {
                 c.id != self.broadcaster_id && c.login.to_ascii_lowercase() != self.bot_login
@@ -274,6 +306,7 @@ impl Sampler {
                 )
             })
             .collect();
+        self.live_presence.set(viewers.keys().cloned().collect());
         let sample = Sample {
             bucket,
             size,
@@ -379,6 +412,68 @@ pub fn serialize_roster(roster: RosterSync) -> RosterSync {
             roster().await
         })
     })
+}
+
+/// Silently refreshes the live stream chatter presence every `every` (default
+/// 5 min, `SQP-070`) while the stream is live, recording newly-seen viewers in
+/// `users` (without altering follower flags) and updating [`LivePresenceTracker`].
+/// Clears the tracker immediately when the stream goes offline.
+#[allow(clippy::too_many_arguments)]
+pub async fn keep_live_chatters(
+    source: ChatterSource,
+    pool: SqlitePool,
+    mut live: watch::Receiver<LiveWindow>,
+    tracker: LivePresenceTracker,
+    broadcaster_id: String,
+    bot_login: String,
+    every: Duration,
+    mut stop: watch::Receiver<bool>,
+) {
+    let bot = bot_login.to_ascii_lowercase();
+    loop {
+        if matches!(*live.borrow(), LiveWindow::Open { .. }) {
+            if let Ok(chatters) = source().await {
+                let active: Vec<Chatter> = chatters
+                    .into_iter()
+                    .filter(|c| c.id != broadcaster_id && c.login.to_ascii_lowercase() != bot)
+                    .collect();
+                let ids: HashSet<String> = active.iter().map(|c| c.id.clone()).collect();
+                tracker.set(ids);
+                if let Ok(mut tx) = pool.begin_with("BEGIN IMMEDIATE").await {
+                    let at = suit_core::now_millis();
+                    for c in &active {
+                        let _ = suit_economy::upsert_viewer(
+                            &mut tx,
+                            &suit_economy::ViewerInput {
+                                twitch_user_id: &c.id,
+                                login: &c.login,
+                                display_name: &c.display_name,
+                                is_follower: None,
+                            },
+                            at,
+                        )
+                        .await;
+                    }
+                    let _ = tx.commit().await;
+                }
+            }
+        } else {
+            tracker.clear();
+        }
+        tokio::select! {
+            _ = stop.wait_for(|b| *b) => {
+                tracker.clear();
+                return;
+            }
+            changed = live.changed() => {
+                if changed.is_err() {
+                    tracker.clear();
+                    return;
+                }
+            }
+            _ = tokio::time::sleep(every) => {}
+        }
+    }
 }
 
 fn storage(_: sqlx::Error) -> Error {

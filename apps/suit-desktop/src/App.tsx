@@ -26,6 +26,7 @@ const DataHackPage = lazy(() =>
 const GiveawayPage = lazy(() =>
   import('./pages/GiveawayPage').then((m) => ({ default: m.GiveawayPage })),
 );
+const BankPage = lazy(() => import('./pages/BankPage').then((m) => ({ default: m.BankPage })));
 const ObsOverlayPage = lazy(() =>
   import('./pages/ObsOverlayPage').then((m) => ({ default: m.ObsOverlayPage })),
 );
@@ -185,6 +186,8 @@ export function App() {
               <DataHackPage onOpenObs={() => setRoute('obs')} />
             ) : route === 'giveaway' ? (
               <GiveawayPage onOpenObs={() => setRoute('obs')} />
+            ) : route === 'bank' ? (
+              <BankPage />
             ) : route === 'obs' ? (
               <ObsOverlayPage />
             ) : (

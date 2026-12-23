@@ -73,6 +73,7 @@
     "mining": "Minería Loca",
     "datahack": "DataHack",
     "giveaway": "Giveaway",
+    "bank": "Bank",
     "obs": "OBS Overlay",
     "settings": "Settings"
   },
@@ -1402,6 +1403,86 @@
       "savedLive": "Banner saved and published live to /overlay/banner.",
       "saveFailed": "Could not save the banner in the Rust backend.",
       "obsUrlTitle": "OBS Giveaway Banner Source"
+    }
+  },
+  "bank": {
+    "title": "Fleet Bank · Wallets & Balance Control",
+    "liveCountBadge": "{{count}} active in stream",
+    "streamOfflineBadge": "Stream offline",
+    "searchPlaceholder": "Search viewer by name, @login, or Twitch ID…",
+    "liveTooltip": "Currently present in live stream (silently refreshed every 5 min)",
+    "offlineTooltip": "Not currently present in stream",
+    "emptyTitle": "No viewers in this view",
+    "emptyDesc": "Adjust the filter or search query, or wait for Twitch followers and subscribers to sync.",
+    "global": {
+      "zeroAll": "Zero all wallets",
+      "creditAll": "Credit all users",
+      "seizeAll": "Seize from all"
+    },
+    "legend": {
+      "live": "Live in stream now (silent 5-min sync)",
+      "subscriber": "Subscribers (checked on startup; lapses drop to Green/Gray)",
+      "follower": "Followers (checked on startup)",
+      "guest": "Non-followers"
+    },
+    "filters": {
+      "label": "Filter viewers",
+      "all": "All",
+      "live": "Live ●",
+      "subscriber": "Subscribers",
+      "follower": "Followers",
+      "guest": "Non-followers"
+    },
+    "columns": {
+      "live": "Live",
+      "viewer": "Viewer",
+      "qc": "QC Balance",
+      "tickets": "Tickets",
+      "actions": "Actions"
+    },
+    "badges": {
+      "quarantined": "Quarantined",
+      "blacklisted": "Blocked"
+    },
+    "rowActions": {
+      "editBalance": "Edit balance",
+      "zeroWallet": "Set to 0"
+    },
+    "modals": {
+      "editTitle": "Edit balance · {{name}}",
+      "saveBalance": "Save balance",
+      "zeroOneTitle": "Empty wallet · {{name}}",
+      "zeroOneDesc": "This will set {{name}}'s full wallet to 0 (currently {{qc}} QC and {{tickets}} Tickets) via audited debits.",
+      "zeroAllTitle": "Zero ALL viewer wallets",
+      "zeroAllDesc": "Empties the selected balances for every viewer through audited append-only ledger debits (history is never deleted).",
+      "creditAllTitle": "Credit all users",
+      "creditAllDesc": "Credits an exact amount of QC or Tickets to active live viewers (or all registered wallets) atomically and with audit trail.",
+      "seizeAllTitle": "Seize balance from users",
+      "seizeAllDesc": "Deducts up to the chosen amount of QC or Tickets from targeted users (clamped at 0, never negative).",
+      "currencyLabel": "Currency",
+      "amountLabel": "Amount",
+      "onlyLiveLabel": "Apply only to viewers currently active in stream ({{count}} ●)",
+      "includeQc": "Zero all QC",
+      "includeTickets": "Zero all Tickets",
+      "confirmPhraseLabel": "Type «PONER A 0» to confirm",
+      "reasonLabel": "Audit reason (min. 3 characters)",
+      "reasonPlaceholder": "e.g. Stream bonus drop / Season reset"
+    },
+    "notices": {
+      "edited": "{{name}}'s wallet updated to {{qc}} QC and {{tickets}} Tickets.",
+      "zeroedOne": "{{name}}'s wallet set to 0 (QC and Tickets).",
+      "zeroAll": "Global zero complete: {{changed}} wallets cleared out of {{users}} users.",
+      "creditAll": "Bulk credit complete: {{changed}} users credited (total moved: {{moved}}).",
+      "seizeAll": "Bulk seize complete: {{changed}} users adjusted (total seized: {{moved}})."
+    },
+    "errors": {
+      "loadFailed": "Could not load the Bank directory from SQLite.",
+      "reasonRequired": "Provide an audit reason of at least 3 characters.",
+      "invalidAmount": "Enter a valid whole number within the allowed range.",
+      "selectCurrency": "Select at least QC or Tickets to continue.",
+      "confirmPhrase": "You must type PONER A 0 exactly to confirm.",
+      "identityChanged": "Viewer identity changed; refresh the list and try again.",
+      "actionFailed": "The bank operation could not be completed."
     }
   },
   "error": {

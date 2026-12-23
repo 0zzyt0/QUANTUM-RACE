@@ -21,7 +21,10 @@ pub mod settings;
 pub mod viewers;
 pub mod wallet;
 
-pub use admin::{BalanceKind, ResetRequest, ResetSummary, adjust_balance, reset_balances};
+pub use admin::{
+    BalanceKind, BulkBankAction, BulkBankRequest, BulkBankSummary, ResetRequest, ResetSummary,
+    SetBalancesRequest, adjust_balance, bulk_bank_action, reset_balances, set_viewer_balances,
+};
 pub use directory::{
     BlockedViewer, ViewerPage, ViewerRow, blocked_viewers, list_viewers, set_viewer_blocked,
 };

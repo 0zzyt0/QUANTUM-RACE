@@ -253,3 +253,113 @@ async fn ticket_reset_is_demo_only_and_a_failed_reset_changes_nothing() {
         .unwrap_err();
     assert_eq!(e.code, ErrorCode::NotFound);
 }
+
+#[tokio::test]
+async fn bank_set_and_bulk_credit_seize_and_zero_are_atomic_and_audited() {
+    use suit_economy::{
+        BulkBankAction, BulkBankRequest, BulkBankSummary, SetBalancesRequest, bulk_bank_action,
+        set_viewer_balances,
+    };
+
+    let (_d, pool) = pool(DataEnvironment::Demo).await;
+    let mut c = pool.acquire().await.unwrap();
+    let a = viewer(&mut c, "101").await;
+    let b = viewer(&mut c, "102").await;
+
+    // Set exact QC and Tickets on viewer A
+    let w = set_viewer_balances(
+        &mut c,
+        SetBalancesRequest {
+            user: a,
+            target_qc: Some(500),
+            target_tickets: Some(4),
+            reason: "Ajuste inicial del banco",
+            actor: "owner",
+            operation: "set-1",
+            at: T0 + 10,
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!((w.qc, w.tickets), (500, 4));
+
+    // Bulk credit ONLY live viewer "102" (+250 QC)
+    let live_ids = vec!["102".to_owned()];
+    let credited = bulk_bank_action(
+        &mut c,
+        BulkBankRequest {
+            action: BulkBankAction::Credit {
+                kind: BalanceKind::Qc,
+                amount: 250,
+            },
+            only_twitch_ids: Some(&live_ids),
+            reason: "Drop para usuarios activos en directo",
+            actor: "owner",
+            operation: "bulk-credit-1",
+            at: T0 + 20,
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        credited,
+        BulkBankSummary {
+            users: 1,
+            changed: 1,
+            total_moved: 250,
+        }
+    );
+    assert_eq!(balances(&mut c, a).await.unwrap().qc, 500);
+    assert_eq!(balances(&mut c, b).await.unwrap().qc, 250);
+
+    // Bulk seize 300 QC from ALL viewers: A loses 300 (->200), B clamps at 250 (->0)
+    let seized = bulk_bank_action(
+        &mut c,
+        BulkBankRequest {
+            action: BulkBankAction::Seize {
+                kind: BalanceKind::Qc,
+                amount: 300,
+            },
+            only_twitch_ids: None,
+            reason: "Requisa global de prueba",
+            actor: "owner",
+            operation: "bulk-seize-1",
+            at: T0 + 30,
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        seized,
+        BulkBankSummary {
+            users: 2,
+            changed: 2,
+            total_moved: 550,
+        }
+    );
+    assert_eq!(balances(&mut c, a).await.unwrap().qc, 200);
+    assert_eq!(balances(&mut c, b).await.unwrap().qc, 0);
+
+    // Bulk zero all (QC + Tickets)
+    let zeroed = bulk_bank_action(
+        &mut c,
+        BulkBankRequest {
+            action: BulkBankAction::ZeroAll {
+                qc: true,
+                tickets: true,
+            },
+            only_twitch_ids: None,
+            reason: "Reinicio de temporada",
+            actor: "owner",
+            operation: "bulk-zero-1",
+            at: T0 + 40,
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(zeroed.users, 2);
+    assert_eq!(zeroed.changed, 1);
+    assert_eq!(balances(&mut c, a).await.unwrap().qc, 0);
+    assert_eq!(balances(&mut c, a).await.unwrap().tickets, 0);
+    assert_eq!(audit::verify_audit_chain(&mut c).await.unwrap(), None);
+}
