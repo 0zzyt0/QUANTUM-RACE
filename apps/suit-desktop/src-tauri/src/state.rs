@@ -17,6 +17,8 @@ pub struct AppState {
     opening: Mutex<()>,
     /// Twitch config, account pairing and live chat for this profile.
     pub twitch: crate::twitch::TwitchHub,
+    /// Discord webhook settings and announcements for this profile (SQP-060).
+    pub discord: crate::discord::DiscordHub,
     /// The OBS overlay server for this profile (SQP-016).
     pub overlay: crate::overlay::OverlayRuntime,
     /// Cara o Cruz rounds (SQP-028).
@@ -56,6 +58,8 @@ impl AppState {
         // Twitch alerts go to the OBS alerts page (SQP-036).
         let alerts = crate::alerts::AlertPublisher::new(overlay.hub.clone());
         let music = overlay.music.clone();
+        let discord =
+            crate::discord::DiscordHub::for_profile(connections.clone(), environment, generation);
         Self {
             generation,
             require_existing,
@@ -64,8 +68,10 @@ impl AppState {
                 environment,
                 alerts,
                 generation,
+                Some(discord.clone()),
             )
             .with_turbo(turbo_tx),
+            discord,
             overlay,
             coin: crate::coin::CoinHost::default(),
             quiz: crate::quiz::QuizHost::default(),

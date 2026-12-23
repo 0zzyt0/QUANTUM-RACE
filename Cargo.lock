@@ -4149,6 +4149,7 @@ dependencies = [
  "suit-commands",
  "suit-core",
  "suit-db",
+ "suit-discord",
  "suit-economy",
  "suit-games",
  "suit-giveaway",
@@ -4162,6 +4163,24 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "suit-discord"
+version = "0.1.0"
+dependencies = [
+ "keyring",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "suit-core",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "uuid",
+ "wiremock",
+ "zeroize",
 ]
 
 [[package]]

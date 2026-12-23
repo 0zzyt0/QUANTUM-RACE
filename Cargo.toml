@@ -17,6 +17,7 @@ repository = "https://github.com/0zzyt0/QUANTUM-RACE"
 suit-core = { path = "crates/suit-core" }
 suit-import = { path = "crates/suit-import" }
 suit-db = { path = "crates/suit-db" }
+suit-discord = { path = "crates/suit-discord" }
 suit-economy = { path = "crates/suit-economy" }
 suit-games = { path = "crates/suit-games" }
 suit-giveaway = { path = "crates/suit-giveaway" }

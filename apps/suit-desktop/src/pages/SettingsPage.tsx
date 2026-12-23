@@ -52,7 +52,7 @@ export function SettingsPage({ dock, onDock, status }: Props) {
       </SuitPanel>
 
       <SuitPanel title={t('settings.discord')} code="DISC-04" tone="violet" className="suit-span-2">
-        <DiscordControlPanel />
+        <DiscordControlPanel appStatus={status} />
       </SuitPanel>
 
       <SuitPanel title={t('settings.backup')} code="BKP-05" tone="emerald" className="suit-span-2">

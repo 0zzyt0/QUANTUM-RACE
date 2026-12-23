@@ -1094,8 +1094,15 @@
         "error": "Delivery error"
       },
       "sentNotice": "Rehearsal delivery simulated successfully (receipt {{receipt}}). No real message was posted to Discord.",
+      "demoBlockedBanner": "DEMO profile active: real Discord delivery is blocked for safety. You can save a webhook and configure flags without posting to your real server.",
+      "productionReadyBanner": "PRODUCTION profile active: real Discord announcements are sent when a webhook is saved and the corresponding flag is enabled.",
+      "demoSimulatedOutcome": "Simulated test passed in DEMO: the stored webhook is valid, and zero real HTTP requests were sent to Discord.",
+      "liveDeliveredOutcome": "Real test message delivered to Discord (HTTP {{code}}).",
+      "savedNotice": "Webhook saved securely in the OS credential vault (masked display only).",
+      "deletedNotice": "Webhook removed from the OS credential vault for this profile.",
+      "deleteWebhook": "Delete webhook",
       "savedWebhookLabel": "Configured webhook (masked)",
-      "replaceWebhookLabel": "Replace webhook URL (Discord HTTPS)",
+      "replaceWebhookLabel": "Save or replace webhook URL (Discord HTTPS)",
       "webhookPlaceholder": "https://discord.com/api/webhooks/…",
       "savedPreviewNotice": "Webhook saved in local rehearsal state only (token masked).",
       "flags": {
@@ -1104,11 +1111,21 @@
         "liveStart": "Announce stream live start"
       },
       "noRealPostHint": "Safe rehearsal mode: never sends real HTTP requests or logs the token.",
+      "demoFootHint": "DEMO profile never performs real HTTP requests to Discord.",
+      "productionFootHint": "PRODUCTION posts to Discord only for the enabled announcements above.",
       "previewTestPost": "Test post (rehearsal)",
+      "testPostDemo": "Test post (DEMO simulation)",
+      "testPostLive": "Send real test",
       "saveWebhook": "Save webhook",
       "errors": {
         "invalidWebhook": "Enter a valid HTTPS Discord webhook URL (discord.com or discordapp.com).",
-        "engineNotConnected": "The Rust suit-discord service is not connected yet. No real message was sent."
+        "engineNotConnected": "The Rust suit-discord service is not connected yet. No real message was sent.",
+        "vaultUnsupported": "The OS credential vault is only supported on Windows.",
+        "loadFailed": "Could not load Discord status.",
+        "saveFailed": "Could not save webhook to the OS credential vault.",
+        "deleteFailed": "Could not delete webhook from the OS credential vault.",
+        "flagsFailed": "Could not persist announcement flags.",
+        "sendFailed": "Could not deliver the test message to Discord."
       }
     },
     "backup": {

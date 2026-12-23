@@ -356,6 +356,8 @@ struct HostEffects {
     roster_now: Arc<tokio::sync::Notify>,
     /// Shows follows, subs, gifts, bits and raids on the OBS alerts page.
     alerts: AlertPublisher,
+    /// Optional Discord webhook hub for live-start announcements (SQP-060).
+    discord: Option<crate::discord::DiscordHub>,
 }
 
 impl Effects for HostEffects {
@@ -382,11 +384,22 @@ impl Effects for HostEffects {
     /// Once per newly committed receipt, so an event is alerted once.
     fn committed(&mut self, event: &Ingress<Event>, _outcome: Outcome) {
         self.alerts.committed(event);
+        if let Event::StreamOnline { .. } = event.payload {
+            let stale = suit_core::now_millis().saturating_sub(event.sent_at)
+                > crate::alerts::STALE_AFTER_MS;
+            if !stale && let Some(discord) = &self.discord {
+                discord.notify_stream_live(CHANNEL);
+            }
+        }
     }
 }
 
 /// The real watcher: the verified broadcaster's EventSub session (SQP-007b).
-pub async fn watch_stream(args: WatchArgs<TwitchAuth>, alerts: AlertPublisher) -> Result<()> {
+pub async fn watch_stream(
+    args: WatchArgs<TwitchAuth>,
+    alerts: AlertPublisher,
+    discord: Option<crate::discord::DiscordHub>,
+) -> Result<()> {
     let identity = args.auth.identity(Role::Broadcaster).await?;
     if identity.login != CHANNEL {
         return Err(Error::new(
@@ -450,6 +463,7 @@ pub async fn watch_stream(args: WatchArgs<TwitchAuth>, alerts: AlertPublisher) -
         sink: args.sink,
         roster_now,
         alerts,
+        discord,
     };
     let stream = eventsub::run(
         &helix,
@@ -729,7 +743,7 @@ impl TwitchHub<TwitchAuth> {
     /// Without alerts (tests).
     #[cfg(test)]
     pub fn new(dir: PathBuf, environment: DataEnvironment) -> Self {
-        Self::with_alerts(dir, environment, AlertPublisher::default(), None)
+        Self::with_alerts(dir, environment, AlertPublisher::default(), None, None)
     }
 
     /// The app's hub: EventSub alerts go to the overlay through `alerts`.
@@ -738,6 +752,7 @@ impl TwitchHub<TwitchAuth> {
         environment: DataEnvironment,
         alerts: AlertPublisher,
         generation: Option<uuid::Uuid>,
+        discord: Option<crate::discord::DiscordHub>,
     ) -> Self {
         let hub = Self::with_opener(
             dir,
@@ -756,7 +771,7 @@ impl TwitchHub<TwitchAuth> {
             }),
         );
         hub.with_watcher(Arc::new(move |args| {
-            Box::pin(watch_stream(args, alerts.clone()))
+            Box::pin(watch_stream(args, alerts.clone(), discord.clone()))
         }))
     }
 }
@@ -2388,6 +2403,7 @@ mod hub_tests {
             sink,
             roster_now: roster_now.clone(),
             alerts: AlertPublisher::new(overlay),
+            discord: None,
         };
         // A fresh EventSub connection asks for a roster reconciliation.
         fx.connected();
