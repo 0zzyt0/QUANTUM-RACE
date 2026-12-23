@@ -217,6 +217,165 @@ pub async fn economy_reset_balances(
     Ok(summary)
 }
 
+/// One row of the Bank viewer list (`SQP-070`), combining SQLite membership
+/// and wallet data with live stream presence (`is_live`).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BankViewerRow {
+    #[serde(flatten)]
+    viewer: suit_economy::ViewerRow,
+    is_live: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BankViewerPage {
+    rows: Vec<BankViewerRow>,
+    total: i64,
+    live_count: usize,
+    stream_live: bool,
+}
+
+/// Paged Bank viewer directory with subscriber/follower status and live
+/// presence yellow-dot flag (`SQP-070`).
+#[tauri::command]
+pub async fn economy_list_bank_viewers(
+    state: State<'_, AppState>,
+    search: String,
+    limit: i64,
+    offset: i64,
+) -> Result<BankViewerPage, Error> {
+    let mut conn = open_db(&state)?.pool.acquire().await.map_err(db_error)?;
+    let page = suit_economy::list_viewers(&mut conn, &search, limit, offset).await?;
+    let stream_live = state.twitch.live_now().is_open();
+    let live_ids = state.twitch.live_present_ids();
+    let live_count = live_ids.len();
+    let rows = page
+        .rows
+        .into_iter()
+        .map(|viewer| {
+            let is_live = live_ids.contains(&viewer.twitch_user_id);
+            BankViewerRow { viewer, is_live }
+        })
+        .collect();
+    Ok(BankViewerPage {
+        rows,
+        total: page.total,
+        live_count,
+        stream_live,
+    })
+}
+
+/// Sets a single viewer's QC and/or Tickets to exact target amounts through
+/// audited append-only ledger rows (`SQP-070`).
+#[tauri::command]
+pub async fn economy_set_viewer_balances(
+    window: tauri::WebviewWindow,
+    state: State<'_, AppState>,
+    target: ResetTarget,
+    target_qc: Option<i64>,
+    target_tickets: Option<i64>,
+    reason: String,
+) -> Result<ViewerSummary, Error> {
+    main_window_only(&window)?;
+    let mut tx = open_db(&state)?
+        .pool
+        .begin_with("BEGIN IMMEDIATE")
+        .await
+        .map_err(db_error)?;
+    let user = same_viewer(&mut tx, &target.login, target.user_id)
+        .await?
+        .user_id;
+    let operation = uuid::Uuid::new_v4().to_string();
+    suit_economy::set_viewer_balances(
+        &mut tx,
+        suit_economy::SetBalancesRequest {
+            user,
+            target_qc,
+            target_tickets,
+            reason: &reason,
+            actor: "owner",
+            operation: &operation,
+            at: suit_core::now_millis(),
+        },
+    )
+    .await?;
+    let updated = same_viewer(&mut tx, &target.login, target.user_id).await?;
+    tx.commit().await.map_err(db_error)?;
+    Ok(updated)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", tag = "type")]
+pub enum BankBulkInput {
+    Credit {
+        kind: suit_economy::BalanceKind,
+        amount: i64,
+        only_live: bool,
+    },
+    Seize {
+        kind: suit_economy::BalanceKind,
+        amount: i64,
+        only_live: bool,
+    },
+    ZeroAll {
+        qc: bool,
+        tickets: bool,
+    },
+}
+
+/// Executes an audited global Bank action (`INGRESAR A TODOS`,
+/// `REQUISAR A TODOS`, `PONER A 0 A TODOS`) inside a single atomic transaction.
+#[tauri::command]
+pub async fn economy_bank_bulk_action(
+    window: tauri::WebviewWindow,
+    state: State<'_, AppState>,
+    input: BankBulkInput,
+    reason: String,
+) -> Result<suit_economy::BulkBankSummary, Error> {
+    main_window_only(&window)?;
+    let (action, only_live) = match input {
+        BankBulkInput::Credit {
+            kind,
+            amount,
+            only_live,
+        } => (suit_economy::BulkBankAction::Credit { kind, amount }, only_live),
+        BankBulkInput::Seize {
+            kind,
+            amount,
+            only_live,
+        } => (suit_economy::BulkBankAction::Seize { kind, amount }, only_live),
+        BankBulkInput::ZeroAll { qc, tickets } => {
+            (suit_economy::BulkBankAction::ZeroAll { qc, tickets }, false)
+        }
+    };
+    let live_list: Option<Vec<String>> = if only_live {
+        Some(state.twitch.live_present_ids().into_iter().collect())
+    } else {
+        None
+    };
+    let mut tx = open_db(&state)?
+        .pool
+        .begin_with("BEGIN IMMEDIATE")
+        .await
+        .map_err(db_error)?;
+    let operation = uuid::Uuid::new_v4().to_string();
+    let summary = suit_economy::bulk_bank_action(
+        &mut tx,
+        suit_economy::BulkBankRequest {
+            action,
+            only_twitch_ids: live_list.as_deref(),
+            reason: &reason,
+            actor: "owner",
+            operation: &operation,
+            at: suit_core::now_millis(),
+        },
+    )
+    .await?;
+    tx.commit().await.map_err(db_error)?;
+    Ok(summary)
+}
+
 /// One page of known viewers with balances and status (SQP-064).
 #[tauri::command]
 pub async fn economy_list_viewers(

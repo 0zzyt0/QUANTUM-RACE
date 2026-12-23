@@ -73,6 +73,7 @@
     "mining": "Minería Loca",
     "datahack": "DataHack",
     "giveaway": "Sorteo",
+    "bank": "Banco",
     "obs": "Overlay OBS",
     "settings": "Ajustes"
   },
@@ -1395,6 +1396,86 @@
       "savedLive": "Banner guardado y publicado en vivo en /overlay/banner.",
       "saveFailed": "No se pudo guardar el banner en el backend Rust.",
       "obsUrlTitle": "Fuente OBS del Banner de Sorteo"
+    }
+  },
+  "bank": {
+    "title": "Banco de la Flota · Carteras y Control de Saldos",
+    "liveCountBadge": "{{count}} activos en directo",
+    "streamOfflineBadge": "Directo offline",
+    "searchPlaceholder": "Buscar espectador por nombre, @login o Twitch ID…",
+    "liveTooltip": "Presente en el directo actual (actualizado cada 5 min)",
+    "offlineTooltip": "No presente en el directo ahora mismo",
+    "emptyTitle": "Sin espectadores en esta vista",
+    "emptyDesc": "Ajusta el filtro o la búsqueda, o espera a que se sincronicen los seguidores y suscriptores de Twitch.",
+    "global": {
+      "zeroAll": "Poner a 0 a todos",
+      "creditAll": "Ingresar a todos",
+      "seizeAll": "Requisar a todos"
+    },
+    "legend": {
+      "live": "En directo ahora (actualización silenciosa cada 5 min)",
+      "subscriber": "Suscritos (verificados al iniciar; si no renueva pasa a Verde/Gris)",
+      "follower": "Seguidores (verificados al iniciar)",
+      "guest": "No seguidores"
+    },
+    "filters": {
+      "label": "Filtrar espectadores",
+      "all": "Todos",
+      "live": "En directo ●",
+      "subscriber": "Suscritos",
+      "follower": "Seguidores",
+      "guest": "No seguidores"
+    },
+    "columns": {
+      "live": "Directo",
+      "viewer": "Espectador",
+      "qc": "Saldo QC",
+      "tickets": "Tickets",
+      "actions": "Acciones"
+    },
+    "badges": {
+      "quarantined": "Cuarentena",
+      "blacklisted": "Bloqueado"
+    },
+    "rowActions": {
+      "editBalance": "Editar saldo",
+      "zeroWallet": "Poner a 0"
+    },
+    "modals": {
+      "editTitle": "Editar saldo · {{name}}",
+      "saveBalance": "Guardar saldo",
+      "zeroOneTitle": "Vaciar cartera · {{name}}",
+      "zeroOneDesc": "Se dejará a 0 toda la cartera de {{name}} (actualmente {{qc}} QC y {{tickets}} Tickets) mediante movimientos auditados.",
+      "zeroAllTitle": "Poner a 0 a TODOS los espectadores",
+      "zeroAllDesc": "Esta acción vaciará las carteras seleccionadas de todos los usuarios mediante débitos auditados en el ledger (el historial nunca se borra).",
+      "creditAllTitle": "Ingresar a todos los usuarios",
+      "creditAllDesc": "Acredita una cantidad exacta de QC o Tickets a los usuarios activos del directo (o a todas las carteras registradas) de forma atómica y auditada.",
+      "seizeAllTitle": "Requisar saldo a los usuarios",
+      "seizeAllDesc": "Retira hasta la cantidad indicada de QC o Tickets a los usuarios seleccionados (sin bajar nunca de 0).",
+      "currencyLabel": "Moneda",
+      "amountLabel": "Cantidad",
+      "onlyLiveLabel": "Aplicar solo a los espectadores activos en directo ahora ({{count}} ●)",
+      "includeQc": "Vaciar todos los QC",
+      "includeTickets": "Vaciar todos los Tickets",
+      "confirmPhraseLabel": "Escribe «PONER A 0» para confirmar",
+      "reasonLabel": "Motivo auditado (mín. 3 caracteres)",
+      "reasonPlaceholder": "Ej. Premio especial de directo / Ajuste de temporada"
+    },
+    "notices": {
+      "edited": "Saldo de {{name}} actualizado a {{qc}} QC y {{tickets}} Tickets.",
+      "zeroedOne": "Cartera de {{name}} puesta a 0 (QC y Tickets).",
+      "zeroAll": "Puesta a 0 completada: {{changed}} carteras vaciadas de {{users}} usuarios.",
+      "creditAll": "Ingreso completado: {{changed}} usuarios acreditados (total movido: {{moved}}).",
+      "seizeAll": "Requisa completada: {{changed}} usuarios ajustados (total requisado: {{moved}})."
+    },
+    "errors": {
+      "loadFailed": "No se pudo cargar el listado del Banco desde SQLite.",
+      "reasonRequired": "Indica un motivo de auditoría de al menos 3 caracteres.",
+      "invalidAmount": "Introduce una cantidad entera válida dentro del rango permitido.",
+      "selectCurrency": "Marca al menos QC o Tickets para continuar.",
+      "confirmPhrase": "Debes escribir exactamente PONER A 0 para confirmar.",
+      "identityChanged": "La identidad del usuario cambió; actualiza la lista e inténtalo de nuevo.",
+      "actionFailed": "No se pudo completar la operación bancaria."
     }
   },
   "error": {

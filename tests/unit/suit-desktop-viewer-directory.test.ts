@@ -28,6 +28,8 @@ describe('SQP-064 viewer list and blacklist', () => {
       login: true,
       displayName: true,
       isFollower: true,
+      isSubscriber: true,
+      subTier: true,
       quarantined: true,
       blacklisted: true,
       qc: true,

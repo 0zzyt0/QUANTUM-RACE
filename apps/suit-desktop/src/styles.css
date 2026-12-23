@@ -486,8 +486,13 @@ body {
 /* ---- Page grids & module cards ------------------------------------------ */
 .suit-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
+}
+@media (max-width: 860px) {
+  .suit-grid {
+    grid-template-columns: 1fr;
+  }
 }
 .suit-span-2 {
   grid-column: 1 / -1;
@@ -2796,4 +2801,256 @@ body {
 
 .suit-holo-preview-emitter.is-tone-emerald {
   background: radial-gradient(ellipse at center, rgb(16 185 129 / 0.9), transparent 72%);
+}
+
+/* ==========================================================================
+   SQP-070 Fleet Bank Console (`BANCO` Dock Tab)
+   ========================================================================== */
+.suit-bank-global-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 720px) {
+  .suit-bank-global-bar {
+    grid-template-columns: 1fr;
+  }
+}
+
+.suit-bank-global-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: 10px;
+  font-family: var(--suit-font-display, inherit);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease,
+    filter 140ms ease;
+}
+
+.suit-bank-global-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+.suit-bank-global-btn.is-zero {
+  background: linear-gradient(135deg, rgb(225 29 72 / 0.28), rgb(159 18 57 / 0.42));
+  border-color: rgb(251 113 133 / 0.7);
+  color: #ffe4e6;
+  box-shadow: 0 0 20px rgb(244 63 94 / 0.22);
+}
+
+.suit-bank-global-btn.is-credit {
+  background: linear-gradient(135deg, rgb(16 185 129 / 0.28), rgb(5 150 105 / 0.42));
+  border-color: rgb(52 211 153 / 0.72);
+  color: #d1fae5;
+  box-shadow: 0 0 20px rgb(16 185 129 / 0.22);
+}
+
+.suit-bank-global-btn.is-seize {
+  background: linear-gradient(135deg, rgb(245 158 11 / 0.28), rgb(217 119 6 / 0.42));
+  border-color: rgb(251 191 36 / 0.72);
+  color: #fef3c7;
+  box-shadow: 0 0 20px rgb(245 158 11 / 0.22);
+}
+
+.suit-bank-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid rgb(0 224 255 / 0.14);
+  background: rgb(4 10 22 / 0.65);
+  font-size: 12px;
+  color: var(--suit-ink-dim);
+}
+
+.suit-bank-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.suit-bank-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+.suit-bank-swatch.is-subscriber {
+  background: #c084fc;
+  box-shadow: 0 0 8px rgb(192 132 252 / 0.7);
+}
+.suit-bank-swatch.is-follower {
+  background: #34d399;
+  box-shadow: 0 0 8px rgb(52 211 153 / 0.7);
+}
+.suit-bank-swatch.is-guest {
+  background: #94a3b8;
+}
+
+.suit-bank-dot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid rgb(148 163 184 / 0.35);
+  background: transparent;
+}
+.suit-bank-dot.is-live {
+  border-color: #fef08a;
+  background: #facc15;
+  box-shadow: 0 0 12px rgb(250 204 21 / 0.9);
+}
+
+.suit-bank-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.suit-bank-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 260px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 224 255 / 0.22);
+  background: rgb(4 10 20 / 0.72);
+}
+
+.suit-bank-search .suit-input {
+  border: 0;
+  background: transparent;
+  width: 100%;
+}
+
+.suit-bank-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 10px;
+  border: 1px solid rgb(0 224 255 / 0.2);
+  background: rgb(5 12 24 / 0.72);
+}
+
+.suit-bank-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.suit-bank-table th {
+  padding: 11px 14px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--suit-cyan);
+  background: rgb(0 224 255 / 0.08);
+  border-bottom: 1px solid rgb(0 224 255 / 0.22);
+}
+
+.suit-bank-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid rgb(0 224 255 / 0.1);
+  vertical-align: middle;
+}
+
+.suit-bank-table tbody tr:hover {
+  background: rgb(0 224 255 / 0.06);
+}
+
+.suit-bank-table .is-presence {
+  width: 40px;
+  text-align: center;
+}
+
+.suit-bank-table .is-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.suit-bank-table .is-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.suit-bank-user {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.suit-bank-username {
+  font-weight: 800;
+  font-size: 14.5px;
+  letter-spacing: 0.02em;
+}
+.suit-bank-username.is-tier-subscriber {
+  color: #c084fc;
+  text-shadow: 0 0 12px rgb(192 132 252 / 0.35);
+}
+.suit-bank-username.is-tier-follower {
+  color: #34d399;
+  text-shadow: 0 0 10px rgb(52 211 153 / 0.3);
+}
+.suit-bank-username.is-tier-guest {
+  color: #94a3b8;
+}
+
+.suit-bank-val-qc {
+  font-weight: 700;
+  color: #7dd3fc;
+}
+
+.suit-bank-val-tickets {
+  font-weight: 700;
+  color: #fcd34d;
+}
+
+.suit-bank-tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.suit-bank-tag.is-sub {
+  background: rgb(192 132 252 / 0.2);
+  border: 1px solid rgb(192 132 252 / 0.55);
+  color: #e9d5ff;
+}
+.suit-bank-tag.is-warn {
+  background: rgb(245 158 11 / 0.2);
+  border: 1px solid rgb(245 158 11 / 0.55);
+  color: #fde68a;
+}
+.suit-bank-tag.is-danger {
+  background: rgb(244 63 94 / 0.22);
+  border: 1px solid rgb(244 63 94 / 0.55);
+  color: #fecdd3;
+}
+
+.suit-bank-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }

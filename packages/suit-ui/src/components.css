@@ -103,7 +103,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px 12px;
   margin-bottom: 14px;
   padding-bottom: 10px;
   border-bottom: 1px solid rgb(0 224 255 / 0.1);
@@ -113,11 +114,14 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
+  flex: 1 1 160px;
 }
 .suit-panel-code {
   font-family: var(--suit-font-mono);
   font-size: 10px;
   letter-spacing: 0.1em;
+  white-space: nowrap;
+  flex-shrink: 0;
   color: color-mix(in oklab, var(--suit-accent) 75%, var(--suit-ink-faint));
   padding: 2px 6px;
   border-radius: 3px;
@@ -135,6 +139,7 @@
 .suit-panel-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   flex-shrink: 0;
 }

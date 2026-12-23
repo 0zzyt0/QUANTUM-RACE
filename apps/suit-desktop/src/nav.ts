@@ -5,6 +5,7 @@ import {
   Gem,
   Gift,
   House,
+  Landmark,
   MonitorPlay,
   Rocket,
   Settings,
@@ -12,14 +13,23 @@ import {
 } from 'lucide-react';
 
 export type Route =
-  'home' | 'coin' | 'quiz' | 'race' | 'mining' | 'datahack' | 'giveaway' | 'obs' | 'settings';
+  | 'home'
+  | 'coin'
+  | 'quiz'
+  | 'race'
+  | 'mining'
+  | 'datahack'
+  | 'giveaway'
+  | 'bank'
+  | 'obs'
+  | 'settings';
 
 export interface NavItem {
   route: Route;
   icon: LucideIcon;
 }
 
-/** Labeled cockpit tabs: Home · minigames · Giveaway Hub · OBS · Settings. Groups get a divider. */
+/** Labeled cockpit tabs: Home · minigames · Giveaway & Bank · OBS · Settings. Groups get a divider. */
 export const NAV: NavItem[][] = [
   [{ route: 'home', icon: House }],
   [
@@ -29,7 +39,10 @@ export const NAV: NavItem[][] = [
     { route: 'mining', icon: Gem },
     { route: 'datahack', icon: Binary },
   ],
-  [{ route: 'giveaway', icon: Gift }],
+  [
+    { route: 'giveaway', icon: Gift },
+    { route: 'bank', icon: Landmark },
+  ],
   [
     { route: 'obs', icon: MonitorPlay },
     { route: 'settings', icon: Settings },
