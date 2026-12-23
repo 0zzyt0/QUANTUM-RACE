@@ -82,6 +82,7 @@ export function DataHackOverlay({ params, reducedMotion, testSnapshot }: DataHac
 
   useEffect(() => {
     const audio = new DataHackAudio();
+    audio.unlock();
     audioRef.current = audio;
     return () => {
       audio.dispose();

@@ -23,6 +23,9 @@ const MiningPage = lazy(() =>
 const DataHackPage = lazy(() =>
   import('./pages/DataHackPage').then((m) => ({ default: m.DataHackPage })),
 );
+const GiveawayPage = lazy(() =>
+  import('./pages/GiveawayPage').then((m) => ({ default: m.GiveawayPage })),
+);
 const ObsOverlayPage = lazy(() =>
   import('./pages/ObsOverlayPage').then((m) => ({ default: m.ObsOverlayPage })),
 );
@@ -167,6 +170,7 @@ export function App() {
               <Home
                 onOpenSettings={() => setRoute('settings')}
                 onOpenObs={() => setRoute('obs')}
+                onOpenGiveaway={() => setRoute('giveaway')}
                 onOpenArcade={(nextRoute) => setRoute(nextRoute)}
               />
             ) : route === 'coin' ? (
@@ -179,6 +183,8 @@ export function App() {
               <MiningPage onOpenObs={() => setRoute('obs')} />
             ) : route === 'datahack' ? (
               <DataHackPage onOpenObs={() => setRoute('obs')} />
+            ) : route === 'giveaway' ? (
+              <GiveawayPage onOpenObs={() => setRoute('obs')} />
             ) : route === 'obs' ? (
               <ObsOverlayPage />
             ) : (

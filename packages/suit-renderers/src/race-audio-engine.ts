@@ -2749,9 +2749,33 @@ export class QuantumRaceAudioEngine {
       this.startSequencerLoop();
     }
     if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
+      void this.ctx.resume().catch(() => {
+        /* autoplay policy blocked until user gesture */
+      });
     }
     return true;
+  }
+
+  private runWhenLive(fn: (ctx: AudioContext) => void): void {
+    if (this.muted) return;
+    if (!this.unlock() || !this.ctx || this.ctx.state === 'closed') return;
+    const ctx = this.ctx;
+    if (ctx.state === 'running') {
+      fn(ctx);
+      return;
+    }
+    if (ctx.state === 'suspended') {
+      void ctx
+        .resume()
+        .then(() => {
+          if (!this.muted && this.ctx === ctx && ctx.state === 'running') {
+            fn(ctx);
+          }
+        })
+        .catch(() => {
+          /* autoplay blocked until gesture */
+        });
+    }
   }
 
   dispose(): void {
@@ -2867,6 +2891,9 @@ export class QuantumRaceAudioEngine {
       if (this.ctx) this.nextNoteTime = this.ctx.currentTime + 0.04;
     }
     this.musicMode = mode;
+    if (mode !== 'off' && !this.muted && !this.musicMuted) {
+      this.unlock();
+    }
     this.syncCustomAudioPlayback();
   }
 
@@ -2960,12 +2987,20 @@ export class QuantumRaceAudioEngine {
     this.seqInterval = window.setInterval(() => {
       if (
         !this.ctx ||
-        this.ctx.state !== 'running' ||
         this.musicMode === 'off' ||
         this.musicMuted ||
         this.customAudioUrl !== null
       ) {
         if (this.ctx) this.nextNoteTime = this.ctx.currentTime + 0.05;
+        return;
+      }
+      if (this.ctx.state !== 'running') {
+        if (this.ctx.state === 'suspended' && !this.muted) {
+          void this.ctx.resume().catch(() => {
+            /* autoplay blocked until gesture */
+          });
+        }
+        this.nextNoteTime = this.ctx.currentTime + 0.05;
         return;
       }
       const track = HYPER_TRACKS[this.activeTrackId] ?? HYPER_TRACKS.stanton;
@@ -3357,180 +3392,198 @@ export class QuantumRaceAudioEngine {
   }
 
   playCountdownBeep(isGo = false): void {
-    if (!this.ctx || !this.uiBus || this.ctx.state !== 'running') return;
-    const now = this.ctx.currentTime;
-    if (!isGo) {
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(520, now);
-      osc.frequency.exponentialRampToValueAtTime(495, now + 0.18);
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.3, now + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-      osc.connect(g);
-      g.connect(this.uiBus);
-      osc.start(now);
-      osc.stop(now + 0.24);
-      return;
-    }
-    [523.25, 659.25, 783.99, 1046.5].forEach((freq) => {
-      if (!this.ctx || !this.uiBus) return;
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now);
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.2, now + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
-      osc.connect(g);
-      g.connect(this.uiBus);
-      osc.start(now);
-      osc.stop(now + 0.65);
+    this.runWhenLive((ctx) => {
+      if (!this.uiBus) return;
+      const now = ctx.currentTime;
+      if (!isGo) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(495, now + 0.18);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.3, now + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.connect(g);
+        g.connect(this.uiBus);
+        osc.start(now);
+        osc.stop(now + 0.24);
+        return;
+      }
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq) => {
+        if (!this.uiBus) return;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.2, now + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+        osc.connect(g);
+        g.connect(this.uiBus);
+        osc.start(now);
+        osc.stop(now + 0.65);
+      });
+      this.playTurbo();
     });
-    this.playTurbo();
   }
 
   playTurbo(): void {
-    if (!this.ctx || !this.sfxBus || this.ctx.state !== 'running') return;
-    const now = this.ctx.currentTime;
-    const v = this.pitchVar(0.05);
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(140 * v, now);
-    osc.frequency.exponentialRampToValueAtTime(520 * v, now + 0.4);
-    g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.24, now + 0.04);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
-    osc.connect(g);
-    g.connect(this.sfxBus);
-    osc.start(now);
-    osc.stop(now + 0.55);
+    this.runWhenLive((ctx) => {
+      if (!this.sfxBus) return;
+      const now = ctx.currentTime;
+      const v = this.pitchVar(0.05);
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(140 * v, now);
+      osc.frequency.exponentialRampToValueAtTime(520 * v, now + 0.4);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.24, now + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+      osc.connect(g);
+      g.connect(this.sfxBus);
+      osc.start(now);
+      osc.stop(now + 0.55);
+    });
   }
 
   playExplosion(): void {
-    if (!this.ctx || !this.sfxBus || this.ctx.state !== 'running') return;
-    this.duckMusicTemporarily(0.5);
-    const now = this.ctx.currentTime;
-    const sub = this.ctx.createOscillator();
-    const sg = this.ctx.createGain();
-    sub.type = 'sine';
-    sub.frequency.setValueAtTime(125 * this.pitchVar(0.07), now);
-    sub.frequency.exponentialRampToValueAtTime(28, now + 0.62);
-    sg.gain.setValueAtTime(0.6, now);
-    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
-    sub.connect(sg);
-    sg.connect(this.sfxBus);
-    sub.start(now);
-    sub.stop(now + 0.75);
+    this.runWhenLive((ctx) => {
+      if (!this.sfxBus) return;
+      this.duckMusicTemporarily(0.5);
+      const now = ctx.currentTime;
+      const sub = ctx.createOscillator();
+      const sg = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(125 * this.pitchVar(0.07), now);
+      sub.frequency.exponentialRampToValueAtTime(28, now + 0.62);
+      sg.gain.setValueAtTime(0.6, now);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+      sub.connect(sg);
+      sg.connect(this.sfxBus);
+      sub.start(now);
+      sub.stop(now + 0.75);
+    });
   }
 
   playShield(shatter = false): void {
-    if (!this.ctx || !this.sfxBus || this.ctx.state !== 'running') return;
-    const now = this.ctx.currentTime;
-    const notes = shatter ? [880, 620, 340] : [440, 660, 990];
-    notes.forEach((f, i) => {
-      if (!this.ctx || !this.sfxBus) return;
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      osc.type = shatter ? 'sawtooth' : 'sine';
-      const t0 = now + i * 0.045;
-      osc.frequency.setValueAtTime(f, t0);
-      g.gain.setValueAtTime(0.001, t0);
-      g.gain.linearRampToValueAtTime(0.22, t0 + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.25);
-      osc.connect(g);
-      g.connect(this.sfxBus);
-      osc.start(t0);
-      osc.stop(t0 + 0.28);
+    this.runWhenLive((ctx) => {
+      if (!this.sfxBus) return;
+      const now = ctx.currentTime;
+      const notes = shatter ? [880, 620, 340] : [440, 660, 990];
+      notes.forEach((f, i) => {
+        if (!this.sfxBus) return;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = shatter ? 'sawtooth' : 'sine';
+        const t0 = now + i * 0.045;
+        osc.frequency.setValueAtTime(f, t0);
+        g.gain.setValueAtTime(0.001, t0);
+        g.gain.linearRampToValueAtTime(0.22, t0 + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.25);
+        osc.connect(g);
+        g.connect(this.sfxBus);
+        osc.start(t0);
+        osc.stop(t0 + 0.28);
+      });
     });
   }
 
   playWormLatch(doubleGrab = false): void {
-    if (!this.ctx || !this.sfxBus || this.ctx.state !== 'running') return;
-    const now = this.ctx.currentTime;
-    const growl = this.ctx.createOscillator();
-    const gg = this.ctx.createGain();
-    growl.type = 'sawtooth';
-    growl.frequency.setValueAtTime(doubleGrab ? 195 : 150, now);
-    growl.frequency.exponentialRampToValueAtTime(52, now + 0.35);
-    gg.gain.setValueAtTime(0.001, now);
-    gg.gain.linearRampToValueAtTime(0.34, now + 0.025);
-    gg.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
-    growl.connect(gg);
-    gg.connect(this.sfxBus);
-    growl.start(now);
-    growl.stop(now + 0.42);
+    this.runWhenLive((ctx) => {
+      if (!this.sfxBus) return;
+      const now = ctx.currentTime;
+      const growl = ctx.createOscillator();
+      const gg = ctx.createGain();
+      growl.type = 'sawtooth';
+      growl.frequency.setValueAtTime(doubleGrab ? 195 : 150, now);
+      growl.frequency.exponentialRampToValueAtTime(52, now + 0.35);
+      gg.gain.setValueAtTime(0.001, now);
+      gg.gain.linearRampToValueAtTime(0.34, now + 0.025);
+      gg.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+      growl.connect(gg);
+      gg.connect(this.sfxBus);
+      growl.start(now);
+      growl.stop(now + 0.42);
+    });
   }
 
   playShipBump(): void {
-    if (!this.ctx || !this.sfxBus || this.ctx.state !== 'running') return;
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(240 * this.pitchVar(0.1), now);
-    osc.frequency.exponentialRampToValueAtTime(78, now + 0.09);
-    g.gain.setValueAtTime(0.22, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-    osc.connect(g);
-    g.connect(this.sfxBus);
-    osc.start(now);
-    osc.stop(now + 0.11);
+    this.runWhenLive((ctx) => {
+      if (!this.sfxBus) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(240 * this.pitchVar(0.1), now);
+      osc.frequency.exponentialRampToValueAtTime(78, now + 0.09);
+      g.gain.setValueAtTime(0.22, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+      osc.connect(g);
+      g.connect(this.sfxBus);
+      osc.start(now);
+      osc.stop(now + 0.11);
+    });
   }
 
   playPhaseJump(): void {
-    if (!this.ctx || !this.sfxBus || this.ctx.state !== 'running') return;
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(920, now);
-    osc.frequency.exponentialRampToValueAtTime(180, now + 0.18);
-    osc.frequency.exponentialRampToValueAtTime(1280, now + 0.4);
-    g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.3, now + 0.03);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
-    osc.connect(g);
-    g.connect(this.sfxBus);
-    osc.start(now);
-    osc.stop(now + 0.48);
+    this.runWhenLive((ctx) => {
+      if (!this.sfxBus) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(920, now);
+      osc.frequency.exponentialRampToValueAtTime(180, now + 0.18);
+      osc.frequency.exponentialRampToValueAtTime(1280, now + 0.4);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.3, now + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+      osc.connect(g);
+      g.connect(this.sfxBus);
+      osc.start(now);
+      osc.stop(now + 0.48);
+    });
   }
 
   playBlackHoleWarp(): void {
-    if (!this.ctx || !this.sfxBus || this.ctx.state !== 'running') return;
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(95, now);
-    osc.frequency.exponentialRampToValueAtTime(38, now + 0.4);
-    g.gain.setValueAtTime(0.22, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
-    osc.connect(g);
-    g.connect(this.sfxBus);
-    osc.start(now);
-    osc.stop(now + 0.46);
+    this.runWhenLive((ctx) => {
+      if (!this.sfxBus) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(95, now);
+      osc.frequency.exponentialRampToValueAtTime(38, now + 0.4);
+      g.gain.setValueAtTime(0.22, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+      osc.connect(g);
+      g.connect(this.sfxBus);
+      osc.start(now);
+      osc.stop(now + 0.46);
+    });
   }
 
   playVictoryFanfare(): void {
-    if (!this.ctx || !this.uiBus || this.ctx.state !== 'running') return;
-    const now = this.ctx.currentTime;
-    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, idx) => {
-      if (!this.ctx || !this.uiBus) return;
-      const t0 = now + idx * 0.085;
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      osc.type = 'square';
-      osc.frequency.setValueAtTime(freq, t0);
-      g.gain.setValueAtTime(0.001, t0);
-      g.gain.linearRampToValueAtTime(0.2, t0 + 0.018);
-      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.62);
-      osc.connect(g);
-      g.connect(this.uiBus);
-      osc.start(t0);
-      osc.stop(t0 + 0.65);
+    this.runWhenLive((ctx) => {
+      if (!this.uiBus) return;
+      const now = ctx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, idx) => {
+        if (!this.uiBus) return;
+        const t0 = now + idx * 0.085;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(freq, t0);
+        g.gain.setValueAtTime(0.001, t0);
+        g.gain.linearRampToValueAtTime(0.2, t0 + 0.018);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.62);
+        osc.connect(g);
+        g.connect(this.uiBus);
+        osc.start(t0);
+        osc.stop(t0 + 0.65);
+      });
     });
   }
 }

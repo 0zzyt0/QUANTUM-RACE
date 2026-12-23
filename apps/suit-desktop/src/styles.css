@@ -2584,3 +2584,216 @@ body {
   padding-top: 10px;
   border-top: 1px solid rgb(0 224 255 / 0.1);
 }
+
+/* ==========================================================================
+   SQP-068 Live OBS Holographic Banner Preview (GiveawayPage)
+   ========================================================================== */
+.suit-holo-preview-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 148px;
+  padding: 20px;
+  border-radius: 12px;
+  border: 1px solid rgb(56 189 248 / 0.22);
+  background: radial-gradient(circle at 50% 25%, rgb(15 23 42 / 0.92), rgb(4 8 18 / 0.96));
+  overflow: hidden;
+}
+
+.suit-holo-preview-stage.is-checker {
+  background-color: #09101d;
+  background-image:
+    linear-gradient(45deg, rgb(148 163 184 / 0.14) 25%, transparent 25%),
+    linear-gradient(-45deg, rgb(148 163 184 / 0.14) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgb(148 163 184 / 0.14) 75%),
+    linear-gradient(-45deg, transparent 75%, rgb(148 163 184 / 0.14) 75%);
+  background-size: 18px 18px;
+  background-position:
+    0 0,
+    0 9px,
+    9px -9px,
+    -9px 0;
+}
+
+.suit-holo-preview-box {
+  --p-rgb: 56 189 248;
+  --p-accent: #38bdf8;
+  --p-sec: #7dd3fc;
+  position: relative;
+  width: min(100%, 720px);
+  padding: 14px 18px;
+  border-radius: 12px;
+  border: 1px solid rgb(var(--p-rgb) / 0.55);
+  background: linear-gradient(135deg, rgb(7 16 32 / 0.9), rgb(13 28 52 / 0.85));
+  overflow: hidden;
+  transition:
+    opacity 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.suit-holo-preview-box.is-tone-amber {
+  --p-rgb: 245 158 11;
+  --p-accent: #f59e0b;
+  --p-sec: #fde047;
+}
+
+.suit-holo-preview-box.is-tone-violet {
+  --p-rgb: 167 139 250;
+  --p-accent: #a78bfa;
+  --p-sec: #c4b5fd;
+}
+
+.suit-holo-preview-box.is-tone-emerald {
+  --p-rgb: 16 185 129;
+  --p-accent: #10b981;
+  --p-sec: #6ee7b7;
+}
+
+.suit-holo-preview-box.is-transparent-bg {
+  background: linear-gradient(135deg, rgb(var(--p-rgb) / 0.09), rgb(var(--p-rgb) / 0.02));
+}
+
+.suit-holo-preview-box.is-hologram {
+  border-color: rgb(var(--p-rgb) / 0.9);
+  box-shadow:
+    0 0 24px rgb(var(--p-rgb) / 0.42),
+    inset 0 0 20px rgb(var(--p-rgb) / 0.22);
+}
+
+.suit-holo-preview-box.is-hidden {
+  opacity: 0.32;
+}
+
+.suit-holo-preview-box.is-format-card {
+  max-width: 440px;
+}
+
+.suit-holo-preview-box.is-format-hero {
+  max-width: 620px;
+  padding: 22px 26px;
+  text-align: center;
+}
+
+.suit-holo-preview-box.is-format-ticker {
+  max-width: 100%;
+  padding: 8px 16px;
+}
+
+.suit-holo-preview-scanlines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.45;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgb(var(--p-rgb) / 0.2) 0px,
+    rgb(var(--p-rgb) / 0.2) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}
+
+.suit-holo-preview-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.suit-holo-preview-box.is-format-hero .suit-holo-preview-content {
+  flex-direction: column;
+  justify-content: center;
+}
+
+.suit-holo-preview-box.is-format-ticker .suit-holo-preview-content {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.suit-holo-preview-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.suit-holo-preview-box.is-format-ticker .suit-holo-preview-main {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.suit-holo-preview-pill {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border: 1px solid rgb(var(--p-rgb) / 0.65);
+  background: rgb(var(--p-rgb) / 0.18);
+  color: #f8fafc;
+}
+
+.suit-holo-preview-box.is-format-hero .suit-holo-preview-pill {
+  align-self: center;
+}
+
+.suit-holo-preview-title {
+  margin: 0;
+  font-size: 16px;
+  color: #f8fafc;
+}
+
+.suit-holo-preview-box.is-format-hero .suit-holo-preview-title {
+  font-size: 22px;
+}
+
+.suit-holo-preview-prize {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--p-sec);
+}
+
+.suit-holo-preview-sub {
+  margin: 0;
+  font-size: 12px;
+  color: var(--suit-muted);
+}
+
+.suit-holo-preview-cmd {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-color: rgb(var(--p-rgb) / 0.6);
+}
+
+.suit-holo-preview-emitter {
+  width: 60%;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at center, rgb(56 189 248 / 0.9), transparent 72%);
+  filter: blur(2px);
+}
+
+.suit-holo-preview-emitter.is-tone-amber {
+  background: radial-gradient(ellipse at center, rgb(245 158 11 / 0.9), transparent 72%);
+}
+
+.suit-holo-preview-emitter.is-tone-violet {
+  background: radial-gradient(ellipse at center, rgb(167 139 250 / 0.9), transparent 72%);
+}
+
+.suit-holo-preview-emitter.is-tone-emerald {
+  background: radial-gradient(ellipse at center, rgb(16 185 129 / 0.9), transparent 72%);
+}

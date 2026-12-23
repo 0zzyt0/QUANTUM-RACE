@@ -444,6 +444,7 @@ export function Mining3DScene({
 
     const audio = new Mining3DAudioEngine();
     audio.setMuted(audioMuted);
+    if (!audioMuted) audio.unlock();
     audioRef.current = audio;
 
     let renderer: THREE.WebGLRenderer;

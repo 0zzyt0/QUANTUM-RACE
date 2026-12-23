@@ -12,3 +12,4 @@ export * from './datahack';
 export * from './giveaway';
 export * from './discord';
 export * from './backup';
+export * from './banner';

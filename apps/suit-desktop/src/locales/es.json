@@ -72,6 +72,7 @@
     "race": "Quantum Race",
     "mining": "Minería Loca",
     "datahack": "DataHack",
+    "giveaway": "Sorteo",
     "obs": "Overlay OBS",
     "settings": "Ajustes"
   },
@@ -1356,6 +1357,51 @@
         "failed": "No se pudo guardar el sonido. Inténtalo otra vez.",
         "loadFailed": "No se pudieron leer los sonidos guardados."
       }
+    }
+  },
+  "giveawayHub": {
+    "openHub": "Ruleta y Banner OBS",
+    "consoleTitle": "Sorteo activo · Gestión en vivo",
+    "roulette": {
+      "title": "Ruleta de ganadores en OBS",
+      "desc": "Al pulsar «Sortear ganador» en el sorteo activo, la fuente OBS /overlay/giveaway gira automáticamente la ruleta con los nombres reales de los participantes y se detiene sobre el ganador elegido por Rust (CSPRNG).",
+      "liveSource": "Fuente OBS de Ruleta de Sorteo",
+      "copyDemo": "Copiar URL demo ruleta"
+    },
+    "banner": {
+      "panelTitle": "Editor de Banner promocional OBS (Holograma y formatos)",
+      "liveHeading": "Publicación en vivo · /overlay/banner",
+      "syncActive": "Sincronizar con sorteo activo",
+      "syncPublicTag": "SORTEO PÚBLICO · GRATIS",
+      "syncMonthlyTag": "SORTEO MENSUAL · TICKETS",
+      "previewLabel": "Vista previa del banner OBS",
+      "formatLabel": "Formato del banner",
+      "formats": {
+        "bar": "Barra",
+        "card": "Tarjeta",
+        "hero": "Destacado",
+        "ticker": "Cinta"
+      },
+      "fields": {
+        "tag": "Etiqueta superior",
+        "title": "Título del sorteo",
+        "prizeLabel": "Premio destacado",
+        "subtitle": "Subtítulo / llamada",
+        "entryCommand": "Comando de chat"
+      },
+      "defaults": {
+        "tag": "SORTEO ACTIVO",
+        "title": "SORTEO FLOTA QUANTUM",
+        "prizeLabel": "Premio Estelar Star Citizen",
+        "subtitle": "Participa desde el chat de Twitch antes del cierre"
+      },
+      "transparentToggle": "Fondo transparente (sin tarjeta opaca)",
+      "hologramToggle": "Efecto Holograma Star Citizen (scanlines y emisor)",
+      "publishLive": "Publicar banner en OBS",
+      "saving": "Publicando…",
+      "savedLive": "Banner guardado y publicado en vivo en /overlay/banner.",
+      "saveFailed": "No se pudo guardar el banner en el backend Rust.",
+      "obsUrlTitle": "Fuente OBS del Banner de Sorteo"
     }
   },
   "error": {

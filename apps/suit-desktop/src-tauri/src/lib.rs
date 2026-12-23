@@ -5,6 +5,7 @@
 
 mod alerts;
 mod backup;
+mod banner;
 mod coin;
 mod commands;
 mod datahack;
@@ -75,6 +76,7 @@ pub fn run() {
                 state.open().await;
                 if state.database().is_some() {
                     state.overlay.start().await;
+                    state.banner.publish().await;
                     state.twitch.open().await;
                 }
             });
@@ -165,6 +167,8 @@ pub fn run() {
             backup::backup_export_sqlite,
             backup::backup_export_json,
             backup::backup_restart_app,
+            banner::banner_get_config,
+            banner::banner_save_config,
         ])
         .build(tauri::generate_context!())
         .expect("error while building SUIT - QUANTUM PLAY!")

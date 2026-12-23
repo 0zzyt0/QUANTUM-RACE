@@ -79,7 +79,7 @@ export function ObsOverlayPage() {
     renderMode: '3d',
     alertVolume: DEFAULT_OBS_ALERT_VOLUME,
     demoPreview: false,
-    demoAlertSound: false,
+    demoAlertSound: true,
     demoRaceTrack: 'arccorp',
     demoRaceLaps: 3,
     demoRaceMusic: 'auto',

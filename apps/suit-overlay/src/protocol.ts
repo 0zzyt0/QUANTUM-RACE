@@ -80,11 +80,26 @@ export interface AlertsPayload {
   style?: 'cyber-deck' | 'quantum-surge' | 'minimal-hud';
 }
 
+export type BannerFormat = 'bar' | 'card' | 'hero' | 'ticker';
+export type BannerTone = 'cyan' | 'amber' | 'violet' | 'emerald';
+
 export interface BannerPayload {
   visible: boolean;
   title: string;
   prizeLabel: string;
   isPublic: boolean;
+  /** Layout format chosen in the live banner editor (`SQP-068`). */
+  format?: BannerFormat;
+  /** Accent palette (`cyan`, `amber`, `violet`, `emerald`). */
+  tone?: BannerTone;
+  /** Renders without opaque card backing for seamless HUD placement over gameplay. */
+  transparentBg?: boolean;
+  /** Enables Star Citizen MobiGlas holographic scanlines, prism sheen and emitter glow. */
+  hologram?: boolean;
+  /** Optional eyebrow tag overriding the default public/monthly badge text. */
+  tag?: string;
+  /** Optional secondary promo line. */
+  subtitle?: string;
   /** Served by suit-overlay as `/media/<sha256>.<ext>` (ADR-0023 §8). */
   prizeImageUrl?: string | null;
   sponsorLogoUrl?: string | null;
