@@ -276,7 +276,7 @@ async fn bank_set_and_bulk_credit_seize_and_zero_are_atomic_and_audited() {
             reason: "Ajuste inicial del banco",
             actor: "owner",
             operation: "set-1",
-            at: T + 10,
+            at: T0 + 10,
         },
     )
     .await
@@ -296,7 +296,7 @@ async fn bank_set_and_bulk_credit_seize_and_zero_are_atomic_and_audited() {
             reason: "Drop para usuarios activos en directo",
             actor: "owner",
             operation: "bulk-credit-1",
-            at: T + 20,
+            at: T0 + 20,
         },
     )
     .await
@@ -324,7 +324,7 @@ async fn bank_set_and_bulk_credit_seize_and_zero_are_atomic_and_audited() {
             reason: "Requisa global de prueba",
             actor: "owner",
             operation: "bulk-seize-1",
-            at: T + 30,
+            at: T0 + 30,
         },
     )
     .await
@@ -352,7 +352,7 @@ async fn bank_set_and_bulk_credit_seize_and_zero_are_atomic_and_audited() {
             reason: "Reinicio de temporada",
             actor: "owner",
             operation: "bulk-zero-1",
-            at: T + 40,
+            at: T0 + 40,
         },
     )
     .await
