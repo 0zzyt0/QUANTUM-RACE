@@ -10,5 +10,6 @@ mod migrate;
 mod open;
 pub mod queries;
 
+pub use checks::assert_stored_values;
 pub use migrate::{MIGRATIONS, Migration};
 pub use open::{Database, OpenOptions, open_database};

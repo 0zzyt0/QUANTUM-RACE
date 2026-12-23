@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated on 2026-12-22 by Claude (SQP-049 merged; SQP-052 live validation checklist)_
+_Last updated on 2026-12-23 by Claude (SQP-057 in review; SQP-052 live validation done)_
 
 [QR-069 handoff and branch inventory](docs/handoff/2026-12-21-chatgpt-QR-069-repository-cleanup.md) records the v1 issue and branch cleanup. [ADR-0024](docs/adr/0024-quantum-race-protocol.md) documents the existing SUIT Race protocol in draft for review. The cleanup leaves both application versions unchanged.
 
@@ -38,7 +38,7 @@ _Last updated on 2026-12-22 by Claude (SQP-049 merged; SQP-052 live validation c
 
 - [SQP-057](docs/handoff/2026-12-23-claude-SQP-057-roulette-entrants.md), real chat names on the OBS giveaway roulette: the snapshot carries the drawn entrants (names and weights, no ids) once drawn. In review.
 
-- [SQP-049](docs/handoff/2026-12-22-claude-SQP-049-giveaways.md), giveaways in Rust, **merged** in [#144](https://github.com/0zzyt0/QUANTUM-RACE/pull/144) (`1d09cea`): migration 0027, `!registrar`, the host, the console and the OBS view. The [live validation checklist](docs/testing/2026-12-22-live-validation-checklist.md) (SQP-052) covers it, with Mining and DataHack.
+- [SQP-049](docs/handoff/2026-12-22-claude-SQP-049-giveaways.md), giveaways in Rust, **merged** in [#144](https://github.com/0zzyt0/QUANTUM-RACE/pull/144) (`1d09cea`): migration 0027, `!registrar`, the host, the console and the OBS view. The [live validation checklist](docs/testing/2026-12-22-live-validation-checklist.md) (SQP-052) covers it, with Mining and DataHack; Aaron validated it live on 2026-12-22 ("PRUEBA OK", [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966578922)).
 
 - [SQP-047](docs/handoff/2026-12-22-claude-SQP-047a-minigame-lobby.md), Minería Loca in Rust, **merged** in #141 and #142 (`2157230`). It is not yet verified in a live stream.
   - [#141](https://github.com/0zzyt0/QUANTUM-RACE/pull/141), SQP-047a, **merged** (`8efecea`): the shared minigame lobby and entry fees (`suit_games::lobby`, `suit_games::entry`). DataHack (SQP-048) builds on it. Muse's notes on it (a charge check in `refund_fee`, and docs) ship in #142.
@@ -49,7 +49,8 @@ _Last updated on 2026-12-22 by Claude (SQP-049 merged; SQP-052 live validation c
 
 - [DataHack, SQP-048](docs/handoff/2026-12-22-chatgpt-SQP-048-datahack.md) connects private manual or random words, two lives, Twitch receipts, the wallet, desktop and OBS, **merged** in [#143](https://github.com/0zzyt0/QUANTUM-RACE/pull/143) (`caad72c`). A real stream test remains open.
 - [SQP-041](docs/handoff/2026-12-22-chatgpt-SQP-041-quiz-winner.md) updates Quiz to one full prize for the first eligible survivor and free or QC entry. The console can reuse a deferred prize. Independent review and live Twitch/OBS verification remain open.
-- [SQP-050](docs/handoff/2026-12-22-chatgpt-SQP-050-v1-import-design.md) proposes profile switching, v1 import and recovery in [#145](https://github.com/0zzyt0/QUANTUM-RACE/pull/145). Disposable database tests cover snapshot consistency, wallet continuity and the new giveaway tables. The operator controls and Rust importer are pending.
+- [SQP-050](docs/handoff/2026-12-22-chatgpt-SQP-050-v1-import-design.md) proposes profile switching, v1 import and recovery in [#145](https://github.com/0zzyt0/QUANTUM-RACE/pull/145). Disposable database tests cover snapshot consistency, wallet continuity and the new giveaway tables. The design merged in #145.
+- [SQP-054](docs/handoff/2026-12-22-chatgpt-SQP-054-v1-inspector.md) adds a read-only Rust library for v1 source checks. It reports outstanding games, giveaways and prizes without modifying the source. Destination checks, recovery, actual import and operator controls remain pending.
 
 **Owner rules recorded 2026-12-16:**
 

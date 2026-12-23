@@ -8,7 +8,7 @@ The Rust/Tauri 2 app has Twitch integration, a wallet, OBS sources, a playable c
 - Verify the live Quiz with Twitch and OBS, including the winner announcement and deferred prizes.
 - Verify Mining and DataHack (#143) with Twitch and OBS.
 - Verify the live giveaway flow (#144) with Twitch and OBS, including registration, cancellation refunds and the manual draw.
-- Review [production profiles and v1 import](docs/adr/0025-suit-profiles-and-v1-import.md) (SQP-050). Start with a read-only diagnosis, then test replacement and recovery before enabling cutover.
+- Review the [read-only v1 source inspector](docs/handoff/2026-12-22-chatgpt-SQP-054-v1-inspector.md) (SQP-054). Validate the target, rehearse migration and test Windows recovery before enabling [profile changes](docs/adr/0025-suit-profiles-and-v1-import.md).
 - Build and test a SUIT Windows installer before migration.
 
 ## QUANTUM PLAY v1 — stable Electron app

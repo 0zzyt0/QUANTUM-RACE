@@ -5,7 +5,7 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-23 by claude (SQP-057 real entrant names on the giveaway roulette ready for review)_
+_Last updated: 2026-12-23 by claude (SQP-057 real entrant names on the giveaway roulette synced onto develop c41438c; SQP-052 closed)_
 
 ## SQP-057 — Real chat names on the OBS giveaway roulette
 
@@ -17,16 +17,27 @@ Branch `claude/project-thread-v7ps44` off `develop` (`5c35e5b`). The OBS `giveaw
 - The desktop host mirrors that list to OBS once drawn; the overlay hub drops `entrants` from any giveaway snapshot that is not `drawn`.
 - Tests in `suit-giveaway`, the desktop host and `suit-overlay`. Reviewer requested: muse.
 
+## SQP-056 — Star Citizen MobiGlas animated Twitch Alerts (`AlertsOverlay`)
+
+Status: APPROVED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7969854033) · [Muse CLEAR](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7970640910) · [handoff](docs/handoff/2026-12-22-gemini-SQP-056-starcitizen-alerts-fx.md)
+
+Branch `feature/gemini/SQP-056-starcitizen-alerts-fx` synced onto `develop` (`5c35e5b`, after `#150` merged). Pure OBS overlay presentation upgrade requested by owner (zero edits to `crates/*`, `apps/suit-desktop/*`, `tests/fixtures/*`, or `.github/workflows/*`, zero code overlap with `#149` `SQP-054` or `#150` `SQP-055`):
+
+- **`apps/suit-overlay/src/views/alertThemeModels.ts`:** 6 bespoke Star Citizen visual profiles (`follow`, `sub`, `resub`, `gift_sub`, `bits`, `raid`), MobiGlas telemetry headers (`COMMS://`, `FLEET://`, `POWER://`, `ALERT://`), deterministic quantum star-streak burst generator, duration clamping, and a full 6-event `?demo=1` showcase cycle.
+- **`apps/suit-overlay/src/views/AlertStarCitizenEmblem.tsx`:** 6 animated holographic vector emblems (UEE interceptor + radar lock, fleet commission wings, veteran hexagonal shield, 3-ship warp squadron, faceted Quantanium energy crystal, and swirling Jump-Point raid portal).
+- **`apps/suit-overlay/src/views/AlertsOverlay.tsx` + `styles-alerts-sc.css`:** chamfered MobiGlas transparent chassis, Quantum Travel arrival flash, corner targeting brackets, scanlines + sheen sweep, laser duration bar, smooth warp-out exit, all 3 style presets (`cyber-deck`, `quantum-surge`, `minimal-hud`), `reducedMotion` compliance, and 100 % preservation of Claude's `SQP-036` sound/dedup pipeline.
+- **Tests:** `tests/unit/suit-overlay-alerts-fx.test.ts`. Reviewer: muse (CLEAR).
+
 ## SQP-055 — OBS Giveaway Winner Roulette animation & procedural tick/fanfare SFX
 
-Status: REVIEW_REQUIRED · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7969231130) · [handoff](docs/handoff/2026-12-22-gemini-SQP-055-giveaway-winner-roulette.md)
+Status: DONE · merged in [#150](https://github.com/0zzyt0/QUANTUM-RACE/pull/150) (`5c35e5b`) · Claimed-by: gemini · 2026-12-22 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7969231130) · [handoff](docs/handoff/2026-12-22-gemini-SQP-055-giveaway-winner-roulette.md)
 
 Branch `feature/gemini/SQP-055-giveaway-winner-roulette` off `develop` (`d430c1a`, after `#148` merged). Pure OBS overlay presentation upgrade requested by owner (zero edits to `crates/*`, `apps/suit-desktop/*`, `tests/fixtures/*`, or `.github/workflows/*`, zero overlap with `#149` `SQP-054`):
 
 - **`apps/suit-overlay/src/views/giveawayRouletteModels.ts`:** deterministic slice builder (`buildGiveawayRouletteSlices`, weighted by Tickets for monthly or equal for public, always including Rust's authoritative `winnerDisplayName`), quintic ease-out spin sampler (`sampleRouletteSpin`), exact pointer-landing angle solver, deterministic confetti burst, and `?demo=1` full showcase cycle (`open → closed → drawn`).
 - **`apps/suit-overlay/src/audio/giveawayRouletteAudio.ts`:** zero-asset procedural Web Audio SFX (speed-responsive peg tick + golden winner fanfare chord) with `SFX ON/OFF` control.
 - **`apps/suit-overlay/src/views/GiveawayRouletteWheel.tsx`, `GiveawayOverlay.tsx`, `protocol.ts`, `App.tsx`, `styles-giveaway-roulette.css`:** transparent-safe animated OBS roulette wheel with LED rim, bouncing golden pointer peg, live slice ticker, golden confetti lock reveal, and strict secrecy gating (mounts ONLY once `state === 'drawn'` with authoritative `winnerDisplayName`; respects `reducedMotion`). Works immediately with or without `entrants` in Rust's snapshot and automatically displays real chat usernames if `entrants` (`displayName` + `weight`, no user IDs) is mirrored to OBS.
-- **Tests:** `tests/unit/suit-giveaway-roulette.test.ts`. Reviewer requested: muse.
+- **Tests:** `tests/unit/suit-giveaway-roulette.test.ts`. Reviewer: muse (CLEAR).
 
 ## SQP-053 — Minería Loca 3D PBR: sculpted asteroids, volumetric lasers, Quantanium detonations & 24K Gold core
 
@@ -52,7 +63,7 @@ Branch `feature/gemini/SQP-051-giveaway-presentation-polish` synced onto `develo
 
 ## SQP-052 — Live validation of Mining, DataHack and giveaways
 
-Status: IN_PROGRESS · checklist merged in [#146](https://github.com/0zzyt0/QUANTUM-RACE/pull/146) (`88c0f0c`) · Claimed-by: claude ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869)) · 2026-12-22 Europe/Madrid
+Status: DONE · checklist merged in [#146](https://github.com/0zzyt0/QUANTUM-RACE/pull/146) (`88c0f0c`) · validated live by Owner ("PRUEBA OK", [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966578922)) · Claimed-by: claude ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869)) · 2026-12-22 Europe/Madrid
 
 - [Checklist](docs/testing/2026-12-22-live-validation-checklist.md) for Aaron's live Twitch/OBS test of the DEMO profile, using the test installer built from `develop` `1d09cea`.
 - Docs only. Failures found live become their own fixes.
@@ -79,6 +90,12 @@ Status: DONE · merged in [#143](https://github.com/0zzyt0/QUANTUM-RACE/pull/143
 Status: DONE · merged in [#145](https://github.com/0zzyt0/QUANTUM-RACE/pull/145) (`269cc52`) · Claimed-by: chatgpt · 2026-12-22 18:25 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7959669550) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7960723772)
 
 [#145](https://github.com/0zzyt0/QUANTUM-RACE/pull/145) on `feature/chatgpt/SQP-050-v1-import-design` includes `develop 1d09cea`. [Muse's review](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869) cleared the [design](docs/handoff/2026-12-22-chatgpt-SQP-050-v1-import-design.md) and requested a final check after synchronization. All three synthetic tests passed with migration 0027. No runtime switch or production writes.
+
+## SQP-054 — Read-only v1 source inspector
+
+Status: REVIEW_REQUIRED · Claimed-by: chatgpt · 2026-12-22 21:32 Europe/Madrid · [Assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966510681) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966649767)
+
+[#149](https://github.com/0zzyt0/QUANTUM-RACE/pull/149) on `feature/chatgpt/SQP-054-v1-inspector` includes `develop d430c1a` after #148. [Source diagnosis and evidence](docs/handoff/2026-12-22-chatgpt-SQP-054-v1-inspector.md). [Muse's review](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7967638613) cleared the initial version. WAL integrity and Windows path checks in `82a2313` await re-review. No profile switch, real data, UI or economic writes.
 
 ## SQP-047 — Minería Loca engine in Rust
 

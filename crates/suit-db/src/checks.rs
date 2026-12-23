@@ -94,7 +94,7 @@ fn stored_value_checks() -> Vec<(&'static str, String)> {
 
 /// Refuses databases holding values an older build, a manual SQL session or a
 /// corrupted copy could have written, listing every failing table.
-pub(crate) async fn assert_stored_values(conn: &mut SqliteConnection) -> Result<()> {
+pub async fn assert_stored_values(conn: &mut SqliteConnection) -> Result<()> {
     let mut failing = Vec::new();
     for (name, sql) in stored_value_checks() {
         let n: i64 = // Built only from the constants above, never from input.
