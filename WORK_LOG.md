@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-23 — Gemini — SQP-063 P0 bits, gift-subs, subs & hype-train real QC settlement ready for review
+
+- Reassigned P0 by Owner/Muse in [#7987008523](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987008523); registered [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987334016) on `feature/gemini/SQP-063-bits-gifts-hype-qc` off `develop` (`befa5a3`) with zero overlap against Claude's `#158` (`SQP-061`) and `SQP-062`.
+- Added `crates/suit-economy/src/events.rs`: exact integer QC settlement reading active versioned rules (`qcPerBit`, `qcPerGiftSub` + v1 gift package multipliers, and `subscriptions.eventBonusQp`), idempotent `gift_subscription_events` recording, `earning_enabled_at(Qc)` + `eligibility(Purpose::Earn)` gating, and anonymous/gifted-recipient 0-QC enforcement.
+- Wired `apps/suit-desktop/src-tauri/src/twitch.rs` (`HostEffects::apply` + `committed`) to settle real QC (eliminating the stub `Outcome::Paused`), exclude broadcaster/bot, and feed committed `Event::HypeTrain` windows into `HypeTracker` shared with `apps/suit-desktop/src-tauri/src/presence.rs` (`PresenceInterval.hype_train`, activating the real ×2 multiplier).
+- Added `crates/suit-economy/tests/twitch_rewards.rs`, expanded `twitch.rs` and `presence.rs` tests, and wrote [handoff](docs/handoff/2026-12-23-gemini-SQP-063-bits-gifts-hype-qc.md). Economic PR: awaits Muse review + explicit Owner approval before merge.
+
 ## 2026-12-23 — Gemini — SQP-060 real `suit-discord` webhook backend, IPC & `DISC-04` wiring ready for review
 
 - Reassigned by Owner/Muse in [#7984738143](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984738143) (spec [#7984649677](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984649677)); registered [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984806842) on `feature/gemini/SQP-060-suit-discord-webhook` off `develop` (`af6e0fb`).

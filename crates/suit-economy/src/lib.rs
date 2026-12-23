@@ -13,6 +13,7 @@ pub mod audit;
 mod db;
 pub mod earning;
 pub mod eligibility;
+pub mod events;
 pub mod presence;
 pub mod settings;
 pub mod viewers;
@@ -22,6 +23,11 @@ pub use earning::{EarningSettings, earning_settings, earning_settings_at, save_e
 pub use eligibility::{
     Purpose, Verdict, ViewerSummary, eligibility, find_viewer, is_blacklisted, is_quarantined,
     normalize_login, set_quarantine,
+};
+pub use events::{
+    CHEER_SOURCE, CheerEvent, EventRewardOutcome, GIFT_SUB_SOURCE, GiftSubEvent,
+    SUBSCRIPTION_SOURCE, SubTier, SubscriptionEvent, award_cheer, award_gift_sub,
+    award_subscription, gift_sub_qc,
 };
 pub use presence::{
     PresenceInterval, PresenceOutcome, PresenceViewer, award_presence_interval, is_subscriber,
