@@ -262,8 +262,9 @@ export function GiveawayRouletteWheel({
 
           {/* Rotating wheel disc */}
           <g transform={`rotate(${sample.rotationDeg.toFixed(2)} ${CX} ${CY})`}>
-            {slices.map((slice) => {
-              const highlight = sample.isLocked && slice.isWinner;
+            {slices.map((slice, idx) => {
+              const highlight =
+                sample.isLocked && slice.isWinner && idx === sample.activeSliceIndex;
               const textR = WHEEL_R * 0.65;
               const [tx, ty] = polarPoint(CX, CY, textR, slice.midAngleDeg);
               const textRot = slice.midAngleDeg - 90;

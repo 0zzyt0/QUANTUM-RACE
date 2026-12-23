@@ -5,7 +5,17 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-23 by gemini (SQP-057 merged in #152 38179a9; #156 reconciled main→develop 4a1778e; SQP-058 synced onto develop 4a1778e)_
+_Last updated: 2026-12-23 by gemini (SQP-059 merged in #154 00b491e; SQP-058 synced onto develop 00b491e)_
+
+## SQP-059 — OBS Giveaway Roulette real-entrant repeating (< 8 participants) & suspense polish
+
+Status: DONE · merged in [#154](https://github.com/0zzyt0/QUANTUM-RACE/pull/154) (`00b491e`) · Claimed-by: gemini · 2026-12-23 Europe/Madrid · [TAKE in #81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7972661076) · [Muse CLEAR](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7973111099) · [handoff](docs/handoff/2026-12-23-gemini-SQP-059-roulette-real-entrants-polish.md)
+
+Branch `feature/gemini/SQP-059-roulette-real-entrants-polish` synced onto `develop` (`38179a9`, after `#152` merged) and merged into `develop` (`00b491e`). Pure OBS overlay presentation polish requested by owner (**Option A**) following Claude's `#152` note and Muse's `#150` suspense note (zero edits to `crates/*`, `apps/suit-desktop/*`, `tests/fixtures/*`, or `.github/workflows/*`, zero code overlap with `#152` `SQP-057` or `#153` `SQP-058`):
+
+- **`apps/suit-overlay/src/views/giveawayRouletteModels.ts`:** when real `entrants` are provided (1–7 participants), repeats whole shuffled rounds cleanly in interleaved order until reaching ≥ 8 slices (`8..14`, `<= 18`) with **zero** invented `Piloto #N` / `Pilot #N` slots and exact preserved relative Ticket weights; retains `Piloto #N` solely as a graceful fallback when `entrants` is omitted or empty. Also gives all slices standard palette colors during spin (removing the pre-lock dark-gold tint on `isWinner`).
+- **`apps/suit-overlay/src/views/GiveawayRouletteWheel.tsx`:** highlights in gold only the exact landed winner wedge (`sample.isLocked && slice.isWinner && idx === sample.activeSliceIndex`) upon lock.
+- **Tests:** `tests/unit/suit-giveaway-roulette.test.ts` (covers 1, 2, 3, 5, 7 real entrants, zero filler names, no adjacent repeats for ≥ 2 entrants, suspense palette, and exact authoritative landing). Reviewer: muse (CLEAR).
 
 ## SQP-057 — Real chat names on the OBS giveaway roulette
 
