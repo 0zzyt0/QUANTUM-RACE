@@ -2992,11 +2992,13 @@ mod hub_tests {
         .unwrap();
         suit_economy::credit_qc(
             &mut conn,
-            &suit_economy::Op {
-                user_id: viewer_id,
-                amount: 500,
+            viewer_id,
+            500,
+            suit_economy::Op {
                 event_id: "seed:qc:77701",
-                source: "admin_adjustment",
+                actor: "streamer",
+                source: suit_economy::ADMIN_ADJUSTMENT,
+                reason: Some("seed grace test"),
                 at: now,
             },
         )
@@ -3004,11 +3006,13 @@ mod hub_tests {
         .unwrap();
         suit_economy::credit_tickets(
             &mut conn,
-            &suit_economy::Op {
-                user_id: viewer_id,
-                amount: 3,
+            viewer_id,
+            3,
+            suit_economy::Op {
                 event_id: "seed:tickets:77701",
-                source: "admin_adjustment",
+                actor: "streamer",
+                source: suit_economy::ADMIN_ADJUSTMENT,
+                reason: Some("seed grace test"),
                 at: now,
             },
         )
