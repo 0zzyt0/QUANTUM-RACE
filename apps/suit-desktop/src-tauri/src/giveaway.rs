@@ -5,7 +5,7 @@
 use serde::Serialize;
 use sqlx::SqlitePool;
 use suit_core::{Error, Result, now_millis};
-use suit_giveaway::store::{self, NewGiveaway, View};
+use suit_giveaway::store::{self, Entrant, NewGiveaway, View};
 
 fn storage(e: sqlx::Error) -> Error {
     Error::internal(format!("Giveaway storage: {e}"))
@@ -78,17 +78,22 @@ pub async fn draw(pool: &SqlitePool, id: &str) -> Result<View> {
     current(pool).await
 }
 
-/// The OBS snapshot: no entrant list, and the winner only once drawn
-/// (the store already guarantees it; the overlay hub checks it again).
-pub fn snapshot(view: &View) -> Option<serde_json::Value> {
+/// The OBS snapshot. The winner only once drawn (the store already
+/// guarantees it; the overlay hub checks it again). The entrant list is the
+/// one the draw counted, also only once drawn (SQP-057): names and weights
+/// for the roulette, never user ids; before that, no list at all.
+pub fn snapshot(view: &View, drawn: &[Entrant]) -> Option<serde_json::Value> {
     let mut snapshot = serde_json::to_value(view).ok()?;
     let obj = snapshot.as_object_mut()?;
     obj.remove("entrants");
     obj.remove("cancelReason");
+    if view.state == store::State::Drawn && !drawn.is_empty() {
+        obj.insert("entrants".into(), serde_json::to_value(drawn).ok()?);
+    }
     Some(snapshot)
 }
 
-async fn tick(pool: &SqlitePool) -> Result<Option<View>> {
+async fn tick(pool: &SqlitePool) -> Result<Option<(View, Vec<Entrant>)>> {
     let due = {
         let mut c = pool.acquire().await.map_err(storage)?;
         store::active(&mut c)
@@ -99,7 +104,11 @@ async fn tick(pool: &SqlitePool) -> Result<Option<View>> {
         write!(pool, |tx| store::close_due(&mut tx, now_millis()).await?);
     }
     let mut c = pool.acquire().await.map_err(storage)?;
-    store::view(&mut c).await
+    let Some(view) = store::view(&mut c).await? else {
+        return Ok(None);
+    };
+    let drawn = store::drawn_entrants(&mut c, &view.id).await?;
+    Ok(Some((view, drawn)))
 }
 
 pub async fn run(app: tauri::AppHandle) {
@@ -110,8 +119,8 @@ pub async fn run(app: tauri::AppHandle) {
         let state = app.state::<crate::state::AppState>();
         let Some(db) = state.database() else { continue };
         match tick(&db.pool).await {
-            Ok(Some(view)) => {
-                let Some(snapshot) = snapshot(&view) else {
+            Ok(Some((view, drawn))) => {
+                let Some(snapshot) = snapshot(&view, &drawn) else {
                     continue;
                 };
                 if last.as_ref() != Some(&snapshot) {
@@ -125,5 +134,67 @@ pub async fn run(app: tauri::AppHandle) {
             Ok(None) => {}
             Err(e) => tracing::warn!(code=?e.code, "Giveaway tick failed; retrying"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn view(state: store::State) -> View {
+        View {
+            id: "g".into(),
+            name: "Sorteo".into(),
+            state,
+            is_public: false,
+            prize_label: "Premio".into(),
+            opens_at_ms: 0,
+            closes_at_ms: 1,
+            participant_count: 2,
+            total_weight: 9,
+            entry_command: "!registrar",
+            winner_display_name: (state == store::State::Drawn).then(|| "Ana".into()),
+            winner_weight: (state == store::State::Drawn).then_some(5),
+            excluded_count: None,
+            cancel_reason: Some("internal".into()),
+            entrants: vec![Entrant {
+                display_name: "Console".into(),
+                weight: 1,
+            }],
+        }
+    }
+
+    fn drawn() -> Vec<Entrant> {
+        vec![
+            Entrant {
+                display_name: "Ana".into(),
+                weight: 5,
+            },
+            Entrant {
+                display_name: "Bea".into(),
+                weight: 4,
+            },
+        ]
+    }
+
+    #[test]
+    fn the_snapshot_lists_the_drawn_entrants_only_once_drawn() {
+        for state in [store::State::Open, store::State::Closed] {
+            let s = snapshot(&view(state), &drawn()).unwrap();
+            assert!(s.get("entrants").is_none(), "{state:?}");
+            assert!(s.get("cancelReason").is_none());
+        }
+        let s = snapshot(&view(store::State::Drawn), &drawn()).unwrap();
+        assert_eq!(
+            s["entrants"],
+            serde_json::json!([
+                {"displayName": "Ana", "weight": 5},
+                {"displayName": "Bea", "weight": 4},
+            ])
+        );
+        assert!(s.get("cancelReason").is_none());
+        // No list from the draw: no list at all, not the console's.
+        let s = snapshot(&view(store::State::Drawn), &[]).unwrap();
+        assert!(s.get("entrants").is_none());
     }
 }

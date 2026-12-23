@@ -100,14 +100,17 @@ fn system_now_ms() -> i64 {
 }
 
 /// §8 secrecy rule, defense in depth: a giveaway winner is never shown
-/// before the draw is committed, whatever a producer sends.
+/// before the draw is committed, whatever a producer sends. The roulette's
+/// entrant list (SQP-057) is held back until then too.
 fn sanitize(view: View, mut payload: Value) -> Value {
     if view == View::Giveaway
         && let Some(obj) = payload.as_object_mut()
         && obj.get("state").and_then(Value::as_str) != Some("drawn")
-        && obj.contains_key("winnerDisplayName")
     {
-        obj.insert("winnerDisplayName".into(), Value::Null);
+        if obj.contains_key("winnerDisplayName") {
+            obj.insert("winnerDisplayName".into(), Value::Null);
+        }
+        obj.remove("entrants");
     }
     payload
 }
@@ -320,6 +323,20 @@ mod tests {
         );
         let (snap, _) = h.subscribe(View::Giveaway);
         assert_eq!(snap.unwrap().payload["winnerDisplayName"], "Pilot");
+        // The roulette's entrant list waits for the draw as well.
+        let entrants = json!([{"displayName": "Pilot", "weight": 3}]);
+        h.publish_snapshot(
+            View::Giveaway,
+            json!({"state": "closed", "entrants": entrants}),
+        );
+        let (snap, _) = h.subscribe(View::Giveaway);
+        assert!(snap.unwrap().payload.get("entrants").is_none());
+        h.publish_snapshot(
+            View::Giveaway,
+            json!({"state": "drawn", "winnerDisplayName": "Pilot", "entrants": entrants}),
+        );
+        let (snap, _) = h.subscribe(View::Giveaway);
+        assert_eq!(snap.unwrap().payload["entrants"], entrants);
         // Other views are not touched.
         h.publish_snapshot(View::Race, json!({"winnerDisplayName": "x"}));
         assert_eq!(
