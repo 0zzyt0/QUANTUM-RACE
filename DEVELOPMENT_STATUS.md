@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated on 2026-12-22 by Claude (SQP-049 merged; SQP-052 live validation checklist)_
+_Last updated on 2026-12-23 by Claude (SQP-057 in review; SQP-052 live validation done)_
 
 [QR-069 handoff and branch inventory](docs/handoff/2026-12-21-chatgpt-QR-069-repository-cleanup.md) records the v1 issue and branch cleanup. [ADR-0024](docs/adr/0024-quantum-race-protocol.md) documents the existing SUIT Race protocol in draft for review. The cleanup leaves both application versions unchanged.
 
@@ -36,7 +36,9 @@ _Last updated on 2026-12-22 by Claude (SQP-049 merged; SQP-052 live validation c
 
 **In review:**
 
-- [SQP-049](docs/handoff/2026-12-22-claude-SQP-049-giveaways.md), giveaways in Rust, **merged** in [#144](https://github.com/0zzyt0/QUANTUM-RACE/pull/144) (`1d09cea`): migration 0027, `!registrar`, the host, the console and the OBS view. The [live validation checklist](docs/testing/2026-12-22-live-validation-checklist.md) (SQP-052) covers it, with Mining and DataHack.
+- [SQP-057](docs/handoff/2026-12-23-claude-SQP-057-roulette-entrants.md), real chat names on the OBS giveaway roulette: the snapshot carries the drawn entrants (names and weights, no ids) once drawn. In review.
+
+- [SQP-049](docs/handoff/2026-12-22-claude-SQP-049-giveaways.md), giveaways in Rust, **merged** in [#144](https://github.com/0zzyt0/QUANTUM-RACE/pull/144) (`1d09cea`): migration 0027, `!registrar`, the host, the console and the OBS view. The [live validation checklist](docs/testing/2026-12-22-live-validation-checklist.md) (SQP-052) covers it, with Mining and DataHack; Aaron validated it live on 2026-12-22 ("PRUEBA OK", [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966578922)).
 
 - [SQP-047](docs/handoff/2026-12-22-claude-SQP-047a-minigame-lobby.md), Minería Loca in Rust, **merged** in #141 and #142 (`2157230`). It is not yet verified in a live stream.
   - [#141](https://github.com/0zzyt0/QUANTUM-RACE/pull/141), SQP-047a, **merged** (`8efecea`): the shared minigame lobby and entry fees (`suit_games::lobby`, `suit_games::entry`). DataHack (SQP-048) builds on it. Muse's notes on it (a charge check in `refund_fee`, and docs) ship in #142.

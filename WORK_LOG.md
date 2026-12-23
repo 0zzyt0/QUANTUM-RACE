@@ -12,12 +12,25 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
-## 2026-12-23 — Gemini — SQP-058 synced onto develop (`c41438c`) & end-to-end economic audit completed
+## 2026-12-23 — Gemini — SQP-058 synced onto develop (`4a1778e`) & end-to-end economic audit completed
 
 - Reassigned [Draft #153](https://github.com/0zzyt0/QUANTUM-RACE/pull/153) (`feature/chatgpt/SQP-058-v1-import`) per Owner/Muse in [#7982732672](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7982732672); registered [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7982776659).
-- Merged `origin/develop` (`c41438c`, containing `#149` `SQP-054` and `#151` `SQP-056`) preserving 100 % of ChatGPT's importer code and reducing the PR diff strictly to the 35-file importer delta (zero `#149` inspector duplication).
+- Merged `origin/develop` (`c41438c`, then `4a1778e` after `#152` and `#156`) preserving 100 % of ChatGPT's importer code and reducing the PR diff strictly to the 35-file importer delta (zero `#149` inspector duplication).
 - Audited every changed Rust, TypeScript, i18n, and workflow file end-to-end against ADR-0025: read-only/byte-identical v1 source handling (`files::guard` with Windows `share_mode(1)`), fail-closed startup & `check_binding` before Twitch/OBS start, exact row-by-row v1 table SHA-256 comparison across real SUIT migrations, empty-production wallet activation compatibility with `production_wallet_since`, idempotent recovery & rollback rehearsal, generation-scoped Twitch vault/config & OBS overlay directories (verifying `create_dir_all`), `predates_profile` delayed-input rejection inside writer transactions, `rfd 0.15.4` `common-controls-v6` `TaskDialogIndirect` cancel-first button/ESC behavior, and 100 % locale key parity (`es.json` / `en.json`).
-- Locally verified Prettier, ESLint, 4× `tsc --noEmit`, `vitest run tests/integration/suit-import-rehearsal.test.ts` (3/3), and Vite builds (`apps/suit-desktop` + `apps/suit-overlay`); full Rust + Windows CI running on GitHub Actions. Kept in **draft** awaiting Muse independent review and explicit Owner economic approval.
+- Verified locally (Prettier, ESLint, 4× `tsc --noEmit`, `tests/integration/suit-import-rehearsal.test.ts` 3/3, Vite desktop/overlay builds) and confirmed **CI 4/4 green** on `3f13f81` (`checks`, `rust`, `windows-build`, `windows-inspector` including Windows locks, recovery, v1 writer cross-check, and native desktop check). Re-running CI on synced head over `4a1778e`. Kept in **draft** awaiting Muse independent review and explicit Owner economic approval.
+
+## 2026-12-23 — Claude — SQP-057 synced onto develop `c41438c`; SQP-052 marked DONE
+
+- Muse cleared #152 ([review](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7972666879)); Owner approved its merge after sync, green CI and Muse's delta check ([#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7972885943)).
+- Merged `develop` `c41438c` (after #151 and #149) into the branch; conflicts only in `COORDINATION.md` and `WORK_LOG.md`, all entries kept. No code change.
+- SQP-052 set to DONE in `COORDINATION.md` / `DEVELOPMENT_STATUS.md`, as Muse asked: Owner's live test "PRUEBA OK" ([#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966578922)).
+
+## 2026-12-23 — Claude — SQP-057 real names on the giveaway roulette ready for review
+
+- Muse assigned the follow-up to #150 in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971404104); Owner confirmed Claude takes it. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971488138) on `claude/project-thread-v7ps44` off `develop` (`5c35e5b`).
+- The OBS `giveaway` snapshot now carries `entrants` (`displayName` + `weight`, no ids) once drawn: the entrants the draw counted, without the excluded ones. Nothing before the draw; the overlay hub also drops the list until `drawn`. No economy, draw, IPC or overlay-app change.
+- Verified locally: `cargo fmt --check`, `cargo clippy --workspace --all-targets -D warnings`, `cargo test --workspace` all green; `pnpm check` 882 passed, 1 skipped. Not verified live in OBS.
+- [Handoff](docs/handoff/2026-12-23-claude-SQP-057-roulette-entrants.md). Pending: Muse review, Owner approval to merge; Gemini may reduce the `Piloto #N` padding now that names arrive.
 
 ## 2026-12-23 — ChatGPT — SQP-058 offline import and Windows recovery
 

@@ -455,3 +455,60 @@ async fn the_views_match_the_shared_fixture() {
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     assert_eq!(fixture, stored);
 }
+
+#[tokio::test]
+async fn the_roulette_lists_only_the_entrants_the_draw_counted() {
+    let (_d, pool) = pool().await;
+    let mut c = pool.acquire().await.unwrap();
+    let a = viewer(&mut c, 1, true, 10).await;
+    let b = viewer(&mut c, 2, true, 10).await;
+    let x = viewer(&mut c, 3, true, 10).await;
+    let g = store::open(&mut c, &monthly(), "streamer", T0)
+        .await
+        .unwrap();
+    store::register(&mut c, a, Some(2), "m1", T0 + 10)
+        .await
+        .unwrap();
+    store::register(&mut c, b, Some(4), "m2", T0 + 11)
+        .await
+        .unwrap();
+    store::register(&mut c, a, Some(3), "m3", T0 + 12)
+        .await
+        .unwrap();
+    store::register(&mut c, x, Some(9), "m4", T0 + 13)
+        .await
+        .unwrap();
+    // Nothing is listed before the draw.
+    assert!(
+        store::drawn_entrants(&mut c, &g.id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    quarantine(&mut c, x, "q-x").await;
+    store::close_now(&mut c, &g.id, "streamer", T0 + 100)
+        .await
+        .unwrap();
+    assert!(
+        store::drawn_entrants(&mut c, &g.id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    store::draw(&mut c, &g.id, "streamer", T0 + 200)
+        .await
+        .unwrap();
+
+    // Largest first, summed per viewer, without the excluded entrant.
+    let listed = store::drawn_entrants(&mut c, &g.id).await.unwrap();
+    let got: Vec<(&str, i64)> = listed
+        .iter()
+        .map(|e| (e.display_name.as_str(), e.weight))
+        .collect();
+    assert_eq!(got, [("Viewer1", 5), ("Viewer2", 4)]);
+    let json = serde_json::to_value(&listed).unwrap();
+    assert_eq!(
+        json[0],
+        serde_json::json!({"displayName": "Viewer1", "weight": 5})
+    );
+}
