@@ -305,12 +305,16 @@ mod tests {
 
     #[test]
     fn rejects_empty_title_and_overlong_fields() {
-        let mut cfg = LiveBannerConfig::default();
-        cfg.title = "   \t  ".into();
+        let cfg = LiveBannerConfig {
+            title: "   \t  ".into(),
+            ..Default::default()
+        };
         assert!(cfg.validate().is_err());
 
-        let mut long = LiveBannerConfig::default();
-        long.title = "X".repeat(MAX_TITLE_CHARS + 1);
+        let long = LiveBannerConfig {
+            title: "X".repeat(MAX_TITLE_CHARS + 1),
+            ..Default::default()
+        };
         assert!(long.validate().is_err());
     }
 
@@ -320,11 +324,13 @@ mod tests {
         let hub = OverlayHub::new();
         let banner = BannerHub::for_profile(dir.path(), DataEnvironment::Demo, hub.clone());
 
-        let mut next = LiveBannerConfig::default();
-        next.format = BannerFormat::Ticker;
-        next.transparent_bg = true;
-        next.hologram = true;
-        next.title = "Sorteo Estelar".into();
+        let next = LiveBannerConfig {
+            format: BannerFormat::Ticker,
+            transparent_bg: true,
+            hologram: true,
+            title: "Sorteo Estelar".into(),
+            ..Default::default()
+        };
 
         let saved = banner.save(next).await.expect("save banner");
         assert_eq!(saved.format, BannerFormat::Ticker);
