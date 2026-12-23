@@ -904,6 +904,13 @@
       "shields": "Escudos activos"
     },
     "votesCount": "{{count}} votos",
+    "tvVisual": {
+      "hint": "Modo concurso TV: cada 5 preguntas proyecta una imagen misteriosa de Star Citizen (nave, arma, armadura o gadget) que se enfoca al revelar.",
+      "enableEvery5": "Ronda visual cada 5 preguntas",
+      "effectLabel": "Efecto visual antes de revelar",
+      "pixelated": "Pixelado",
+      "distorted": "Distorsión"
+    },
     "hiddenAnswerNotice": "Respuesta correcta y recuento de votos ocultos hasta la fase de revelación.",
     "leaderboardTitle": "Clasificación tras la ronda",
     "configTitle": "Parámetros (ensayo)",

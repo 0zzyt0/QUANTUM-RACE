@@ -135,6 +135,8 @@ pub fn run() {
             commands::quiz_get_state,
             commands::quiz_open,
             commands::quiz_cancel,
+            quiz::quiz_get_visual_settings,
+            quiz::quiz_set_visual_settings,
             commands::mining_get_state,
             commands::datahack_get_state,
             commands::mining_open,
