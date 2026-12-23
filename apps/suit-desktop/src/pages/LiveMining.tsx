@@ -41,7 +41,6 @@ function errorKey(err: unknown): ErrorKey {
 }
 
 interface Props {
-  onDemo: () => void;
   onOpenObs?: () => void;
 }
 
@@ -49,7 +48,7 @@ interface Props {
  * Minería Loca with the Rust engine (SQP-047b). The board shows what the
  * OBS page shows: rocks stay hidden until the reveal.
  */
-export function LiveMining({ onDemo, onOpenObs }: Props) {
+export function LiveMining({ onOpenObs }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'es';
   const [status, setStatus] = useState<MiningStatus | null>(null);
@@ -154,9 +153,6 @@ export function LiveMining({ onDemo, onOpenObs }: Props) {
             <StatusBadge status={arcadeBadgeKind(phase)} showLed>
               {t(`arcade.phase.${phase}`)}
             </StatusBadge>
-            <SuitButton disabled={busy || active} onClick={onDemo}>
-              {t('arcade.previewBadge')}
-            </SuitButton>
             {onOpenObs && (
               <SuitButton onClick={onOpenObs}>
                 <MonitorPlay size={14} />

@@ -251,6 +251,9 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
     const audio = new QuantumRaceAudioEngine(snap0.cosmeticSeed);
     audio.setMuted(propsRef.current.audioMuted);
     audio.setMusicMuted(propsRef.current.musicMuted);
+    if (!propsRef.current.audioMuted) {
+      audio.unlock();
+    }
     audioRef.current = audio;
 
     // Shared PBR cockpit canopy material & thruster glow sprite texture (1 draw-state across all ships)

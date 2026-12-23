@@ -2,7 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSuitOverlay } from '../connection';
 import type { SuitOverlayParams } from '../params';
 import { CueDeduplicator, type AlertEventItem, type AlertsPayload } from '../protocol';
-import { playAlertSound, playCustomAlertSound, shouldPlayAlertSound } from '../alertSounds';
+import {
+  playAlertSound,
+  playCustomAlertSound,
+  shouldPlayAlertSound,
+  unlockAlertAudio,
+} from '../alertSounds';
 import '../styles-alerts-sc.css';
 import { AlertStarCitizenEmblem } from './AlertStarCitizenEmblem';
 import {
@@ -54,6 +59,13 @@ export function AlertsOverlay({ params }: { params: SuitOverlayParams }) {
   const { snapshot, events } = useSuitOverlay<AlertsPayload>('alerts', params.token, {
     enabled: !params.demo,
   });
+
+  // Proactively unlock Web Audio on mount so OBS browser sources play the very first alert cleanly.
+  useEffect(() => {
+    if (shouldPlayAlertSound({ demo: params.demo, sound: params.sound, volume: params.volume })) {
+      unlockAlertAudio();
+    }
+  }, [params.demo, params.sound, params.volume]);
 
   // Seed initial snapshot IDs so reconnect never replays historical alerts.
   useEffect(() => {
