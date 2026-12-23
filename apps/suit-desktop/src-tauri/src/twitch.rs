@@ -17,7 +17,9 @@ use sqlx::SqlitePool;
 use suit_commands::{ChatService, ChatStatus, HelixWhisperer, Router};
 use suit_core::{DataEnvironment, Error, ErrorCode, Ingress, Result};
 use suit_twitch::auth::{Activation, Identity, Poll, Role, TokenSource, TwitchAuth};
-use suit_twitch::eventsub::{self, Effects, Event, Outcome, StreamState};
+use suit_twitch::eventsub::{
+    self, Effects, Event, EventSubLink, Outcome, StreamState, WatcherHealth,
+};
 use suit_twitch::helix::Helix;
 use suit_twitch::irc::{DisconnectReason, IrcClient};
 
@@ -216,6 +218,52 @@ fn chat_state(running: bool, status: &ChatStatus) -> ChatState {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FailedTopicStatus {
+    pub topic: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub status: Option<u16>,
+    pub code: ErrorCode,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StreamWatcherStatus {
+    /// `stopped`, `checking`, `live`, `offline` or `error`.
+    pub state: &'static str,
+    /// `disconnected`, `connecting`, `connected`, `degraded` or `unavailable`.
+    pub eventsub: &'static str,
+    /// EventSub topics that failed to subscribe (non-fatal: live polling and
+    /// healthy topics remain active).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub failed_topics: Vec<FailedTopicStatus>,
+    /// Last watcher or Helix error preventing live verification, if any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<Error>,
+    /// Last follower/subscriber roster sync error, if any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub roster_error: Option<Error>,
+}
+
+#[derive(Debug, Clone, Default)]
+struct WatcherTelemetry {
+    verified_offline: bool,
+    eventsub: &'static str,
+    failed_topics: Vec<FailedTopicStatus>,
+    error: Option<Error>,
+    roster_error: Option<Error>,
+}
+
+fn eventsub_link_name(link: EventSubLink) -> &'static str {
+    match link {
+        EventSubLink::Connecting => "connecting",
+        EventSubLink::Connected => "connected",
+        EventSubLink::Degraded => "degraded",
+        EventSubLink::Unavailable => "unavailable",
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TwitchStatus {
@@ -231,6 +279,9 @@ pub struct TwitchStatus {
     /// Whether the stream is online. Viewers earn QC and redeem only while
     /// live (owner decision, 2026-12-14). False until the stream state is known.
     pub live: bool,
+    /// Detailed watcher state so the UI distinguishes genuine offline from
+    /// unverified/error states and degraded EventSub topics (`SQP-071`).
+    pub stream: StreamWatcherStatus,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -301,6 +352,7 @@ impl ChatRuntime {
 pub struct LiveSink {
     gate: Arc<suit_commands::LiveGate>,
     epoch: Arc<std::sync::Mutex<u64>>,
+    telemetry: Arc<std::sync::Mutex<WatcherTelemetry>>,
     mine: u64,
 }
 
@@ -313,12 +365,61 @@ impl LiveSink {
         if *epoch != self.mine {
             return;
         }
+        let mut telemetry = self.telemetry.lock().unwrap_or_else(|e| e.into_inner());
         match state {
             StreamState::Live { verified_at, .. } => {
                 self.gate.open(*verified_at);
+                telemetry.verified_offline = false;
+                telemetry.error = None;
             }
-            StreamState::Unknown | StreamState::Offline => self.gate.close(),
+            StreamState::Offline => {
+                self.gate.close();
+                telemetry.verified_offline = true;
+                telemetry.error = None;
+            }
+            StreamState::Unknown => {
+                self.gate.close();
+                telemetry.verified_offline = false;
+            }
         }
+    }
+
+    pub fn publish_health(&self, health: &WatcherHealth) {
+        let epoch = self.epoch.lock().unwrap_or_else(|e| e.into_inner());
+        if *epoch != self.mine {
+            return;
+        }
+        let mut telemetry = self.telemetry.lock().unwrap_or_else(|e| e.into_inner());
+        telemetry.eventsub = eventsub_link_name(health.eventsub);
+        telemetry.failed_topics = health
+            .failed_topics
+            .iter()
+            .map(|f| FailedTopicStatus {
+                topic: f.topic.to_owned(),
+                status: f.status,
+                code: f.code,
+            })
+            .collect();
+        telemetry.error = health.last_error.clone();
+    }
+
+    pub fn publish_error(&self, error: Error) {
+        let epoch = self.epoch.lock().unwrap_or_else(|e| e.into_inner());
+        if *epoch != self.mine {
+            return;
+        }
+        let mut telemetry = self.telemetry.lock().unwrap_or_else(|e| e.into_inner());
+        telemetry.verified_offline = false;
+        telemetry.error = Some(error);
+    }
+
+    pub fn set_roster_error(&self, error: Option<Error>) {
+        let epoch = self.epoch.lock().unwrap_or_else(|e| e.into_inner());
+        if *epoch != self.mine {
+            return;
+        }
+        let mut telemetry = self.telemetry.lock().unwrap_or_else(|e| e.into_inner());
+        telemetry.roster_error = error;
     }
 
     /// Readers of the gate (the presence sampler).
@@ -412,6 +513,10 @@ impl Effects for HostEffects {
     /// Membership changes may have been missed while disconnected.
     fn connected(&mut self) {
         self.roster_now.notify_one();
+    }
+
+    fn watcher_health(&mut self, health: WatcherHealth) {
+        self.sink.publish_health(&health);
     }
 
     async fn apply(
@@ -560,13 +665,43 @@ pub async fn watch_stream(
         })
     };
     // The keeper and the sampler share it: one reconciliation at a time.
+    // Followers are authoritative for presence QC and commands; subscriber sync
+    // failures (e.g. non-Affiliate channels or transient 403/400) are logged
+    // and exposed in UI without aborting followers or presence QC (`SQP-071`).
     let roster: RosterSync = serialize_roster({
-        let (helix, channel, pool) = (helix.clone(), identity.user_id.clone(), args.pool.clone());
+        let (helix, channel, pool, status_sink) = (
+            helix.clone(),
+            identity.user_id.clone(),
+            args.pool.clone(),
+            args.sink.clone(),
+        );
         Arc::new(move || {
-            let (helix, channel, pool) = (helix.clone(), channel.clone(), pool.clone());
+            let (helix, channel, pool, status_sink) = (
+                helix.clone(),
+                channel.clone(),
+                pool.clone(),
+                status_sink.clone(),
+            );
             Box::pin(async move {
-                helix.sync_followers(&channel, &pool).await?;
-                helix.sync_subscribers(&channel, &pool).await?;
+                if let Err(e) = helix.sync_followers(&channel, &pool).await {
+                    tracing::warn!(
+                        code = ?e.code,
+                        details = ?e.details,
+                        "Twitch followers sync failed"
+                    );
+                    status_sink.set_roster_error(Some(e.clone()));
+                    return Err(e);
+                }
+                if let Err(e) = helix.sync_subscribers(&channel, &pool).await {
+                    tracing::warn!(
+                        code = ?e.code,
+                        details = ?e.details,
+                        "Twitch subscribers sync failed; continuing with synced followers"
+                    );
+                    status_sink.set_roster_error(Some(e));
+                } else {
+                    status_sink.set_roster_error(None);
+                }
                 Ok(())
             })
         })
@@ -665,7 +800,14 @@ impl StreamRuntime {
                 match result {
                     Ok(()) => return,
                     Err(_) if stopped => return,
-                    Err(e) => tracing::warn!(code = ?e.code, "Twitch stream watcher stopped"),
+                    Err(e) => {
+                        tracing::warn!(
+                            code = ?e.code,
+                            details = ?e.details,
+                            "Twitch stream watcher stopped"
+                        );
+                        sink.publish_error(e);
+                    }
                 }
                 if started.elapsed() >= WATCH_RETRY_MAX {
                     pause = retry;
@@ -839,6 +981,8 @@ pub struct TwitchHub<A = TwitchAuth> {
     live_presence: LivePresenceTracker,
     /// Bumped (with the gate closed) whenever a stream watcher stops.
     live_epoch: Arc<std::sync::Mutex<u64>>,
+    /// Latest watcher diagnostics, guarded by `live_epoch` (`SQP-071`).
+    watcher_telemetry: Arc<std::sync::Mutex<WatcherTelemetry>>,
     /// Runs the stream-state watcher; `None` watches nothing (live stays
     /// closed).
     watcher: Option<Watcher<A>>,
@@ -945,6 +1089,7 @@ impl<A: AuthService> TwitchHub<A> {
             live: Arc::new(suit_commands::LiveGate::new()),
             live_presence: LivePresenceTracker::default(),
             live_epoch: Arc::new(std::sync::Mutex::new(0)),
+            watcher_telemetry: Arc::new(std::sync::Mutex::new(WatcherTelemetry::default())),
             watcher: None,
             watch_retry: WATCH_RETRY,
             turbo: None,
@@ -985,6 +1130,11 @@ impl<A: AuthService> TwitchHub<A> {
         *epoch += 1;
         self.live.close();
         self.live_presence.clear();
+        let mut telemetry = self
+            .watcher_telemetry
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        *telemetry = WatcherTelemetry::default();
     }
 
     fn sink(&self) -> LiveSink {
@@ -992,6 +1142,7 @@ impl<A: AuthService> TwitchHub<A> {
         LiveSink {
             gate: self.live.clone(),
             epoch: self.live_epoch.clone(),
+            telemetry: self.watcher_telemetry.clone(),
             mine: *epoch,
         }
     }
@@ -1127,6 +1278,31 @@ impl<A: AuthService> TwitchHub<A> {
             Some(c) => chat_state(c.running(), &c.status.borrow()),
             None => chat_state(false, &inner.last_chat),
         };
+        let live = self.live.current().is_open();
+        let watcher_running = inner.stream.as_ref().is_some_and(|s| !s.task.is_finished());
+        let telemetry = self
+            .watcher_telemetry
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        let state = if live {
+            "live"
+        } else if !watcher_running {
+            "stopped"
+        } else if telemetry.error.is_some() {
+            "error"
+        } else if telemetry.verified_offline {
+            "offline"
+        } else {
+            "checking"
+        };
+        let eventsub = if !watcher_running {
+            "disconnected"
+        } else if telemetry.eventsub.is_empty() {
+            "connecting"
+        } else {
+            telemetry.eventsub
+        };
         TwitchStatus {
             channel: CHANNEL,
             client_id: inner.config.as_ref().map(|c| c.client_id.clone()),
@@ -1135,7 +1311,14 @@ impl<A: AuthService> TwitchHub<A> {
             broadcaster: inner.role_status(RoleName::Broadcaster),
             bot: inner.role_status(RoleName::Bot),
             chat,
-            live: self.live.current().is_open(),
+            live,
+            stream: StreamWatcherStatus {
+                state,
+                eventsub,
+                failed_topics: telemetry.failed_topics,
+                error: telemetry.error,
+                roster_error: telemetry.roster_error,
+            },
         }
     }
 
@@ -2562,6 +2745,7 @@ mod hub_tests {
         let sink = LiveSink {
             gate: gate.clone(),
             epoch: Arc::new(std::sync::Mutex::new(0)),
+            telemetry: Arc::new(std::sync::Mutex::new(WatcherTelemetry::default())),
             mine: 0,
         };
         let roster_now = Arc::new(tokio::sync::Notify::new());
@@ -2696,5 +2880,65 @@ mod hub_tests {
         fx.stream_state(StreamState::Offline);
         assert!(!gate.current().is_open());
         assert!(!hype.active_for(300_000, 600_000));
+    }
+
+    /// `TwitchStatus.stream` distinguishes stopped, checking, error, offline and
+    /// live, and preserves degraded EventSub topics and roster errors (`SQP-071`).
+    #[tokio::test]
+    async fn watcher_status_distinguishes_checking_error_offline_degraded_and_live() {
+        let (mut t, w) = watching().await;
+        t.hub.watch_retry = Duration::from_secs(30);
+        assert_eq!(t.hub.status().await.stream.state, "stopped");
+        assert_eq!(t.hub.status().await.stream.eventsub, "disconnected");
+
+        *w.fail.lock().unwrap() = true;
+        t.hub.chat_start(pool(t.dir.path()).await).await.unwrap();
+        w.run(1).await;
+        // Give the failed watcher loop a moment to publish the error before its retry pause.
+        tokio::time::sleep(Duration::from_millis(30)).await;
+        let errored = t.hub.status().await;
+        assert!(!errored.live);
+        assert_eq!(errored.stream.state, "error");
+        assert!(errored.stream.error.is_some());
+
+        // Now run a healthy watcher and verify checking -> offline -> degraded live -> roster error.
+        t.hub.chat_stop().await;
+        *w.fail.lock().unwrap() = false;
+        t.hub.chat_start(pool(t.dir.path()).await).await.unwrap();
+        let sink = w.healthy_run().await;
+        assert_eq!(t.hub.status().await.stream.state, "checking");
+
+        sink.publish(&StreamState::Offline);
+        let off = t.hub.status().await;
+        assert!(!off.live);
+        assert_eq!(off.stream.state, "offline");
+        assert!(off.stream.error.is_none());
+
+        sink.publish_health(&WatcherHealth {
+            eventsub: EventSubLink::Degraded,
+            failed_topics: vec![suit_twitch::eventsub::TopicFailure {
+                topic: "channel.hype_train.begin",
+                status: Some(403),
+                code: ErrorCode::Internal,
+            }],
+            last_error: None,
+        });
+        sink.publish(&live_at(500));
+        sink.set_roster_error(Some(Error::internal("followers failed")));
+        let live_status = t.hub.status().await;
+        assert!(live_status.live);
+        assert_eq!(live_status.stream.state, "live");
+        assert_eq!(live_status.stream.eventsub, "degraded");
+        assert_eq!(live_status.stream.failed_topics.len(), 1);
+        assert_eq!(
+            live_status.stream.failed_topics[0].topic,
+            "channel.hype_train.begin"
+        );
+        assert_eq!(live_status.stream.failed_topics[0].status, Some(403));
+        assert!(live_status.stream.roster_error.is_some());
+
+        sink.set_roster_error(None);
+        assert!(t.hub.status().await.stream.roster_error.is_none());
+        t.hub.shutdown().await;
     }
 }

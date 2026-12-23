@@ -21,6 +21,41 @@ pub enum Phase {
     End,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TopicFailure {
+    pub topic: &'static str,
+    pub status: Option<u16>,
+    pub code: ErrorCode,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EventSubLink {
+    Connecting,
+    Connected,
+    Degraded,
+    Unavailable,
+}
+
+/// Sanitized health snapshot of the stream watcher (EventSub + Helix polling).
+/// Exposed to the desktop UI so errors and degraded topics are never hidden
+/// behind an unexplained OFFLINE badge (`SQP-071`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WatcherHealth {
+    pub eventsub: EventSubLink,
+    pub failed_topics: Vec<TopicFailure>,
+    pub last_error: Option<Error>,
+}
+
+impl Default for WatcherHealth {
+    fn default() -> Self {
+        Self {
+            eventsub: EventSubLink::Connecting,
+            failed_topics: Vec::new(),
+            last_error: None,
+        }
+    }
+}
+
 /// Backend-only state of one uninterrupted observation. Unknown and Offline
 /// both close the live gate. Never backfill the gap before verified_at.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -141,9 +176,14 @@ pub trait Effects: Send {
     /// directly from raw events. Gaps, shutdown and cancellation clear the state.
     fn stream_state(&mut self, _state: StreamState) {}
 
-    /// Fresh subscriptions are active. Schedule a background Helix refresh
-    /// here to reconcile membership changes missed during a disconnect.
+    /// Fresh subscriptions are active (or Helix fallback verified status).
+    /// Schedule a background Helix refresh here to reconcile membership
+    /// changes missed during a disconnect.
     fn connected(&mut self) {}
+
+    /// Reports EventSub link status, non-fatal failed topics and the latest
+    /// stream verification error for UI diagnostics (`SQP-071`).
+    fn watcher_health(&mut self, _health: WatcherHealth) {}
 
     fn apply(
         &mut self,

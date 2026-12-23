@@ -804,3 +804,182 @@ async fn genuine_stop(missing_a: bool, timestamp: &str) {
     w.refresh().await.unwrap();
     assert_eq!(w.stream, StreamState::Offline);
 }
+
+#[tokio::test]
+async fn offline_schedules_periodic_helix_poll_and_detects_live_without_stream_online() {
+    let (h, api) = helix_for(Production).await;
+    let (_dir, pool) = database(Production).await;
+    let (_tx, stop) = watch::channel(false);
+    let mut policy = Policy::default();
+    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop);
+    streams(&api, json!({"data":[]})).await;
+    let before = Instant::now();
+    w.refresh().await.unwrap();
+    assert_eq!(w.stream, StreamState::Offline);
+    let next = w
+        .next_check
+        .expect("offline must schedule a periodic Helix poll");
+    assert!(next >= before + Duration::from_secs(30));
+    assert!(next <= before + Duration::from_secs(60));
+
+    // Going live is detected on the next Helix poll even with no stream.online notice.
+    streams(&api, live()).await;
+    w.check_helix_now().await.unwrap();
+    assert!(matches!(&w.stream, StreamState::Live { id, .. } if id == "789"));
+}
+
+#[tokio::test]
+async fn failed_eventsub_topics_are_non_fatal_and_preserve_live_and_raids() {
+    let (h, api) = helix_for(Production).await;
+    let (_dir, pool) = database(Production).await;
+    let (tx, stop) = watch::channel(false);
+    let (changes, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let (raid_done, raid_rx) = oneshot::channel();
+    let mut policy = Policy {
+        changes: Some(changes),
+        ready: Some(raid_done),
+        ..Policy::default()
+    };
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/ws", listener.local_addr().unwrap());
+
+    // Fail all 3 hype_train topics with 403 while keeping all other topics healthy.
+    for (i, (kind, version)) in TOPICS.iter().enumerate() {
+        let body = subscription(kind, version, "456", "degraded-session");
+        let mock = Mock::given(method("POST"))
+            .and(path("/eventsub/subscriptions"))
+            .and(body_json(body.clone()))
+            .and(header("Authorization", "Bearer fake-access"))
+            .and(header("Client-Id", "testpublicclient"));
+        if kind.starts_with("channel.hype_train.") {
+            mock.respond_with(ResponseTemplate::new(403))
+                .expect(1)
+                .mount(&api)
+                .await;
+        } else {
+            let mut response = body;
+            response["id"] = json!(format!("sub-{i}"));
+            response["status"] = json!("enabled");
+            mock.respond_with(ResponseTemplate::new(202).set_body_json(json!({"data":[response]})))
+                .expect(1)
+                .mount(&api)
+                .await;
+        }
+    }
+    streams(&api, live()).await;
+
+    let server = async {
+        let mut ws = welcome(&listener, "degraded-session").await;
+        assert_eq!(rx.recv().await, Some(StreamState::Unknown));
+        assert!(matches!(rx.recv().await, Some(StreamState::Live { id, .. }) if id == "789"));
+        // A raid event on the healthy channel.raid subscription must still arrive and commit.
+        ws.send(text(notice(6, "degraded-session"))).await.unwrap();
+        raid_rx.await.unwrap();
+        tx.send(true).unwrap();
+    };
+    let worker = supervise(&h, "456", &pool, &mut policy, stop, &url);
+    let ((), result) = timeout(Duration::from_secs(8), async {
+        tokio::join!(server, worker)
+    })
+    .await
+    .unwrap();
+    result.unwrap();
+    assert_eq!(policy.commits.len(), 1);
+    let last_health = policy.health.last().expect("health reported");
+    assert_eq!(last_health.eventsub, EventSubLink::Degraded);
+    assert_eq!(last_health.failed_topics.len(), 3);
+    assert!(
+        last_health
+            .failed_topics
+            .iter()
+            .all(|f| f.topic.starts_with("channel.hype_train.") && f.status == Some(403))
+    );
+}
+
+#[tokio::test]
+async fn unreachable_eventsub_ws_still_detects_already_live_stream_via_helix() {
+    let (h, api) = helix_for(Production).await;
+    let (_dir, pool) = database(Production).await;
+    let (tx, stop) = watch::channel(false);
+    let (changes, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let mut policy = Policy {
+        changes: Some(changes),
+        ..Policy::default()
+    };
+    // Bind and immediately drop so the port actively refuses connections.
+    let closed_addr = {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        listener.local_addr().unwrap()
+    };
+    let unreachable_url = format!("ws://{closed_addr}/ws");
+    streams(&api, live()).await;
+
+    let driver = async {
+        assert_eq!(rx.recv().await, Some(StreamState::Unknown));
+        assert!(matches!(rx.recv().await, Some(StreamState::Live { id, .. }) if id == "789"));
+        tx.send(true).unwrap();
+    };
+    let worker = supervise(&h, "456", &pool, &mut policy, stop, &unreachable_url);
+    let ((), result) = timeout(Duration::from_secs(8), async {
+        tokio::join!(driver, worker)
+    })
+    .await
+    .unwrap();
+    result.unwrap();
+    assert!(
+        policy
+            .health
+            .iter()
+            .any(|h| h.eventsub == EventSubLink::Unavailable)
+    );
+}
+
+#[tokio::test]
+async fn repeated_helix_live_confirmations_expire_stale_offline_veto_and_prune_pending() {
+    let (h, api) = helix_for(Production).await;
+    let (_dir, pool) = database(Production).await;
+    let (_tx, stop) = watch::channel(false);
+    let mut policy = Policy::default();
+    let mut w = Worker::new(&h, "456", &pool, &mut policy, stop);
+    let (mut end, _, b, ids) = quick_restart();
+
+    // Seed an older stream + a real stop timestamped after B started, then remove
+    // suit_twitch_stream_end so StreamEnd falls back to strict `started_at > sent_at` veto.
+    streams(&api, live()).await;
+    w.refresh().await.unwrap();
+    end["metadata"]["message_id"] = json!("late-offline-veto");
+    end["metadata"]["message_timestamp"] = json!("2025-01-01T10:35:00Z");
+    w.dispatch(end, "s", &ids).await.unwrap();
+    sqlx::query("DELETE FROM application_settings WHERE key='suit_twitch_stream_end'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    // Reload the strict fallback veto (simulating restart with an unattributed offline receipt).
+    let mut conn = pool.acquire().await.unwrap();
+    w.end = StreamEnd::load(&mut conn).await.unwrap();
+    drop(conn);
+
+    // Confirmations 1 and 2 remain Offline to absorb brief Helix cache lag.
+    for _ in 0..2 {
+        streams(&api, b.clone()).await;
+        w.check_helix_now().await.unwrap();
+        assert_eq!(w.stream, StreamState::Offline);
+        assert!(w.next_check.is_some());
+    }
+
+    // 3rd consecutive Helix confirmation of the exact same stream expires the veto.
+    streams(&api, b).await;
+    w.check_helix_now().await.unwrap();
+    assert!(matches!(&w.stream, StreamState::Live { id, .. } if id == "790"));
+
+    // Pending identities are pruned cleanly to the authoritative live stream.
+    let pending: String = sqlx::query_scalar(
+        "SELECT value_json FROM application_settings WHERE key='suit_twitch_stream_pending'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let items = serde_json::from_str::<Value>(&pending).unwrap();
+    assert_eq!(items.as_array().unwrap().len(), 1);
+    assert_eq!(items[0]["id"], "790");
+}

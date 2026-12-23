@@ -5,12 +5,15 @@ import type { TwitchActivation, TwitchPoll, TwitchStatus } from '../../apps/suit
 import {
   chatBadgeKind,
   formatCountdown,
+  formatFailedTopics,
+  formatWatcherErrorCode,
   isBotMismatch,
   isBroadcasterMismatch,
   isSafeTwitchActivationUrl,
   mapTwitchErrorKey,
   roleBadgeKind,
   streamLiveBadgeKind,
+  streamStatusBadge,
   summarizeTwitchLink,
   validateBotLogin,
   validateTwitchConfig,
@@ -536,5 +539,95 @@ describe('SQP-019 app-level Twitch pairing lifecycle controller', () => {
     expect(earningPanelSrc).not.toMatch(
       /use(?:Effect|Callback)\([\s\S]*?,\s*\[[^\]]*\bt\b[^\]]*\]\)/,
     );
+  });
+
+  it('distinguishes live, checking, unverified/error and real offline states (SQP-071)', () => {
+    expect(streamStatusBadge(null)).toEqual({
+      kind: 'offline',
+      labelKey: 'twitch.streamOffline',
+      pulse: false,
+    });
+    expect(
+      streamStatusBadge(
+        makeStatus({
+          live: false,
+          stream: { state: 'checking', eventsub: 'connecting' },
+        }),
+      ),
+    ).toEqual({
+      kind: 'standby',
+      labelKey: 'twitch.streamChecking',
+      pulse: true,
+    });
+    expect(
+      streamStatusBadge(
+        makeStatus({
+          live: false,
+          stream: {
+            state: 'error',
+            eventsub: 'unavailable',
+            error: { code: 'INTERNAL', message: 'failed', details: { status: 503 } },
+          },
+        }),
+      ),
+    ).toEqual({
+      kind: 'error',
+      labelKey: 'twitch.streamUnverified',
+      pulse: false,
+    });
+    expect(
+      streamStatusBadge(
+        makeStatus({
+          live: true,
+          stream: {
+            state: 'live',
+            eventsub: 'degraded',
+            failedTopics: [{ topic: 'channel.hype_train.begin', status: 403, code: 'INTERNAL' }],
+          },
+        }),
+      ),
+    ).toEqual({
+      kind: 'online',
+      labelKey: 'twitch.streamLive',
+      pulse: true,
+    });
+
+    expect(
+      formatFailedTopics([
+        { topic: 'channel.hype_train.begin', status: 403, code: 'INTERNAL' },
+        { topic: 'channel.cheer', code: 'INTERNAL' },
+      ]),
+    ).toBe('channel.hype_train.begin (403), channel.cheer');
+
+    expect(
+      formatWatcherErrorCode({ code: 'INTERNAL', message: 'fail', details: { status: 503 } }),
+    ).toBe('HTTP 503');
+    expect(
+      formatWatcherErrorCode({
+        code: 'CONFLICT',
+        message: 'unauth',
+        details: { twitchAuth: 'UNAUTHORIZED' },
+      }),
+    ).toBe('CONFLICT · UNAUTHORIZED');
+
+    const link = summarizeTwitchLink(
+      makeStatus({
+        chat: {
+          state: 'connected',
+          connectedAs: 'quantum_bot',
+          failedMessages: 0,
+          droppedReplies: 0,
+        },
+        stream: {
+          state: 'error',
+          eventsub: 'unavailable',
+          error: { code: 'INTERNAL', message: 'helix down', details: { status: 503 } },
+        },
+      }),
+      null,
+    );
+    expect(link.led).toBe('error');
+    expect(link.stateKey).toBe('twitch.summary.watcherError');
+    expect(link.hintParams).toEqual({ channel: '0zzyt0', code: 'HTTP 503' });
   });
 });
