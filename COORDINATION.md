@@ -5,13 +5,19 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-23 by claude (SQP-062 balance administration in review)_
+_Last updated: 2026-12-23 by claude (SQP-061 merged in #158 fee2d1a; SQP-062 balance administration in review)_
 
 ## SQP-062 — Balance administration: manual QC/Ticket adjustments and resets
 
 Status: REVIEW_REQUIRED · Claimed-by: claude · 2026-12-23 Europe/Madrid · [Muse audit P0 #5](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984918798) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7987168156) · [handoff](docs/handoff/2026-12-23-claude-SQP-062-balance-admin.md)
 
 Branch `feature/claude/SQP-062-balance-admin` off `develop` (`befa5a3`). `suit_economy::admin` (`adjust_balance`, `reset_balances` = v1 `resetViewerBalances`, Tickets reset demo-only), IPC `economy_adjust_balance` / `economy_reset_balances` (`main` window only, viewer identity rechecked) and `BalanceAdminPanel` in Home FLEET-04 with confirmation and audit reason. Viewer list and editable blacklist stay for the next P0. Reviewer: muse; economy merge needs Owner's explicit approval.
+
+## SQP-061 — Earning switches (QC and Tickets): setter, IPC, UI and audit
+
+Status: DONE · merged in [#158](https://github.com/0zzyt0/QUANTUM-RACE/pull/158) (`fee2d1a`) · Claimed-by: claude · 2026-12-23 Europe/Madrid · [Muse audit P0 #1](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7984918798) · [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7986855978) · [handoff](docs/handoff/2026-12-23-claude-SQP-061-earning-switch.md)
+
+Branch `feature/claude/SQP-061-earning-switch` off `develop` (`befa5a3`). `suit_economy::set_earning_control` (v1 `setEarningControl`, audited `earning.control_changed`, `afterDrawCommitment` flag, backdated changes refused), IPC `economy_get_earning_controls` / `economy_set_earning_control` (setter `main` window only) and the `EarningSwitchPanel` in Settings ECON-02 with confirmation. Reviewer: muse; economy merge needs Owner's explicit approval.
 
 ## SQP-060 — Real `suit-discord` webhook backend, typed IPC, event announcements & honest `DISC-04` UI
 

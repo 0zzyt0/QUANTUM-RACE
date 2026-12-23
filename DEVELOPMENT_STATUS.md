@@ -37,6 +37,7 @@ _Last updated on 2026-12-23 by Claude (SQP-062 balance administration in review)
 **In review:**
 
 - [SQP-062](docs/handoff/2026-12-23-claude-SQP-062-balance-admin.md), balance administration: audited manual QC/Ticket adjustments and resets (Tickets reset demo-only) with IPC and UI in the viewer panel. In review.
+- [SQP-061](docs/handoff/2026-12-23-claude-SQP-061-earning-switch.md), the QC and Tickets earning switches: audited setter, IPC and Settings UI, so a production or imported profile is no longer paused with no way out. Merged in #158 (`fee2d1a`).
 - [SQP-057](docs/handoff/2026-12-23-claude-SQP-057-roulette-entrants.md), real chat names on the OBS giveaway roulette: the snapshot carries the drawn entrants (names and weights, no ids) once drawn. In review.
 
 - [SQP-049](docs/handoff/2026-12-22-claude-SQP-049-giveaways.md), giveaways in Rust, **merged** in [#144](https://github.com/0zzyt0/QUANTUM-RACE/pull/144) (`1d09cea`): migration 0027, `!registrar`, the host, the console and the OBS view. The [live validation checklist](docs/testing/2026-12-22-live-validation-checklist.md) (SQP-052) covers it, with Mining and DataHack; Aaron validated it live on 2026-12-22 ("PRUEBA OK", [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966578922)).

@@ -95,6 +95,8 @@ pub fn run() {
             commands::economy_set_earning_settings,
             commands::economy_adjust_balance,
             commands::economy_reset_balances,
+            commands::economy_get_earning_controls,
+            commands::economy_set_earning_control,
             commands::twitch_get_status,
             commands::twitch_configure,
             commands::twitch_begin,

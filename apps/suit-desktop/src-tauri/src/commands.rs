@@ -254,6 +254,48 @@ pub async fn economy_set_earning_settings(
     })
 }
 
+/// The QC and Tickets earning switches (SQP-061). A production file without
+/// any saved switch reads both OFF, as in v1.
+#[tauri::command]
+pub async fn economy_get_earning_controls(
+    state: State<'_, AppState>,
+) -> Result<suit_economy::EarningControls, Error> {
+    let mut conn = open_db(&state)?.pool.acquire().await.map_err(db_error)?;
+    suit_economy::earning_controls(&mut conn).await
+}
+
+/// Which switch `economy_set_earning_control` changes.
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "camelCase")]
+pub enum EarningSwitch {
+    Qc,
+    Tickets,
+}
+
+/// Turns one earning switch on or off, audited as
+/// `earning.control_changed`. Only the main window may change it.
+#[tauri::command]
+pub async fn economy_set_earning_control(
+    window: tauri::WebviewWindow,
+    state: State<'_, AppState>,
+    kind: EarningSwitch,
+    enabled: bool,
+) -> Result<suit_economy::EarningControls, Error> {
+    if window.label() != "main" {
+        return Err(Error::new(
+            ErrorCode::InvalidStateTransition,
+            "earning switches unavailable",
+        ));
+    }
+    let kind = match kind {
+        EarningSwitch::Qc => suit_economy::EarningKind::Qc,
+        EarningSwitch::Tickets => suit_economy::EarningKind::Tickets,
+    };
+    let mut conn = open_db(&state)?.pool.acquire().await.map_err(db_error)?;
+    suit_economy::set_earning_control(&mut conn, kind, enabled, "owner", suit_core::now_millis())
+        .await
+}
+
 // ---- Twitch (SQP-004c). No token or device code ever crosses IPC. ----
 
 use crate::twitch::{ActivationDto, PollDto, RoleName, TwitchStatus};

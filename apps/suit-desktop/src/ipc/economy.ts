@@ -77,6 +77,18 @@ export interface ResetSummary {
   changed: number;
 }
 
+/**
+ * The two earning switches (SQP-061). OFF keeps every balance and stops new
+ * earnings of that kind; Tickets OFF also stops `!canjear`. A production file
+ * with no saved switch reads both OFF, as in v1.
+ */
+export interface EarningControls {
+  qc: boolean;
+  tickets: boolean;
+}
+
+export type EarningSwitch = keyof EarningControls;
+
 export const economyIpc = {
   getGlobalBalances: () => invoke<GlobalBalances>('economy_get_global_balances'),
   /** `null` when no viewer with that login is known. */
@@ -115,4 +127,12 @@ export const economyIpc = {
    */
   resetBalances: (target: ViewerRef | null, qc: boolean, tickets: boolean, reason: string) =>
     invoke<ResetSummary>('economy_reset_balances', { target, qc, tickets, reason }),
+  getEarningControls: () => invoke<EarningControls>('economy_get_earning_controls'),
+  /**
+   * Audited as `earning.control_changed`; the current value changes nothing.
+   * Errors: `INVALID_ARGUMENT` (clock behind the latest change),
+   * `INVALID_STATE_TRANSITION` (not the main window), `CONFLICT` (no database).
+   */
+  setEarningControl: (kind: EarningSwitch, enabled: boolean) =>
+    invoke<EarningControls>('economy_set_earning_control', { kind, enabled }),
 };
