@@ -154,6 +154,43 @@
       "generic": "Could not complete the request on the Rust backend."
     }
   },
+  "balances": {
+    "adjustTitle": "Manual balance adjustment (audited)",
+    "kindLabel": "Balance to adjust",
+    "directionLabel": "Add or remove",
+    "kinds": {
+      "qc": "QC",
+      "tickets": "Tickets"
+    },
+    "add": "Add",
+    "remove": "Remove",
+    "amountLabel": "Amount",
+    "amountPlaceholder": "Amount",
+    "adjustAction": "Adjust…",
+    "adjustHint": "Streamer corrections: they work while earnings are paused and never leave a balance negative. Every adjustment is audited with its reason.",
+    "resetViewer": "Reset @{{login}}'s balances…",
+    "resetAll": "Reset everyone's balances…",
+    "resetTitle": "Reset balances (audited)",
+    "confirmAdd": "You are adding {{amount}} {{kind}} to @{{login}}.",
+    "confirmRemove": "You are removing {{amount}} {{kind}} from @{{login}}.",
+    "confirmResetViewer": "You are setting @{{login}}'s chosen balances to zero. Audited debits are recorded; history is not deleted.",
+    "confirmResetAll": "You are setting the chosen balances of EVERY viewer to zero. Audited debits are recorded; history is not deleted. Tickets already entered in a giveaway are not touched.",
+    "ticketsDemoOnly": "Tickets are the permanent wallet: they can only be reset in a Demo profile, as in v1.",
+    "phraseLabel": "Type {{phrase}} to confirm",
+    "confirmAction": "Confirm",
+    "adjusted": "Adjustment applied and audited.",
+    "resetDone": "Reset done: {{users}} viewers checked, {{changed}} balances set to zero.",
+    "errors": {
+      "amount": "Enter a whole amount greater than zero.",
+      "insufficient": "Not enough balance: an adjustment can never make it negative.",
+      "conflict": "That login now belongs to another viewer. Look it up again.",
+      "notAllowed": "Not allowed in this profile or state.",
+      "invalid": "Invalid data for this operation.",
+      "selectOne": "Choose at least one balance.",
+      "phrase": "Type {{phrase}} to confirm resetting everyone.",
+      "generic": "The Rust backend could not complete the operation."
+    }
+  },
   "hangar": {
     "title": "Ship Hangar · Live Preview",
     "count": "{{count}} models",
