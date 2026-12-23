@@ -5,7 +5,17 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-22 by gemini (SQP-055 merged in #150 5c35e5b; SQP-056 Star Citizen MobiGlas animated Twitch alerts synced onto develop 5c35e5b)_
+_Last updated: 2026-12-23 by claude (SQP-057 real entrant names on the giveaway roulette synced onto develop c41438c; SQP-052 closed)_
+
+## SQP-057 — Real chat names on the OBS giveaway roulette
+
+Status: REVIEW_REQUIRED · Claimed-by: claude ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971404104); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971488138)) · 2026-12-23 Europe/Madrid · [handoff](docs/handoff/2026-12-23-claude-SQP-057-roulette-entrants.md)
+
+Branch `claude/project-thread-v7ps44` off `develop` (`5c35e5b`). The OBS `giveaway` snapshot carries `entrants` (`displayName` + `weight`, no ids) once drawn, so the SQP-055 roulette spins with real names instead of `Piloto #N`. No change to the economy, the draw, IPC or the overlay app.
+
+- `suit_giveaway::store::drawn_entrants`: the entrants the draw counted (excluded viewers left out), largest first, empty until `drawn`.
+- The desktop host mirrors that list to OBS once drawn; the overlay hub drops `entrants` from any giveaway snapshot that is not `drawn`.
+- Tests in `suit-giveaway`, the desktop host and `suit-overlay`. Reviewer requested: muse.
 
 ## SQP-056 — Star Citizen MobiGlas animated Twitch Alerts (`AlertsOverlay`)
 
@@ -53,7 +63,7 @@ Branch `feature/gemini/SQP-051-giveaway-presentation-polish` synced onto `develo
 
 ## SQP-052 — Live validation of Mining, DataHack and giveaways
 
-Status: IN_PROGRESS · checklist merged in [#146](https://github.com/0zzyt0/QUANTUM-RACE/pull/146) (`88c0f0c`) · Claimed-by: claude ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869)) · 2026-12-22 Europe/Madrid
+Status: DONE · checklist merged in [#146](https://github.com/0zzyt0/QUANTUM-RACE/pull/146) (`88c0f0c`) · validated live by Owner ("PRUEBA OK", [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966578922)) · Claimed-by: claude ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7961465869)) · 2026-12-22 Europe/Madrid
 
 - [Checklist](docs/testing/2026-12-22-live-validation-checklist.md) for Aaron's live Twitch/OBS test of the DEMO profile, using the test installer built from `develop` `1d09cea`.
 - Docs only. Failures found live become their own fixes.

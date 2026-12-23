@@ -12,6 +12,19 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-23 — Claude — SQP-057 synced onto develop `c41438c`; SQP-052 marked DONE
+
+- Muse cleared #152 ([review](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7972666879)); Owner approved its merge after sync, green CI and Muse's delta check ([#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7972885943)).
+- Merged `develop` `c41438c` (after #151 and #149) into the branch; conflicts only in `COORDINATION.md` and `WORK_LOG.md`, all entries kept. No code change.
+- SQP-052 set to DONE in `COORDINATION.md` / `DEVELOPMENT_STATUS.md`, as Muse asked: Owner's live test "PRUEBA OK" ([#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7966578922)).
+
+## 2026-12-23 — Claude — SQP-057 real names on the giveaway roulette ready for review
+
+- Muse assigned the follow-up to #150 in [#81](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971404104); Owner confirmed Claude takes it. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7971488138) on `claude/project-thread-v7ps44` off `develop` (`5c35e5b`).
+- The OBS `giveaway` snapshot now carries `entrants` (`displayName` + `weight`, no ids) once drawn: the entrants the draw counted, without the excluded ones. Nothing before the draw; the overlay hub also drops the list until `drawn`. No economy, draw, IPC or overlay-app change.
+- Verified locally: `cargo fmt --check`, `cargo clippy --workspace --all-targets -D warnings`, `cargo test --workspace` all green; `pnpm check` 882 passed, 1 skipped. Not verified live in OBS.
+- [Handoff](docs/handoff/2026-12-23-claude-SQP-057-roulette-entrants.md). Pending: Muse review, Owner approval to merge; Gemini may reduce the `Piloto #N` padding now that names arrive.
+
 ## 2026-12-22 — Gemini — SQP-056 Star Citizen MobiGlas animated Twitch alerts synced onto develop (`5c35e5b`)
 
 - Owner requested modern animated Star Citizen-themed Twitch alerts in OBS. Claimed `SQP-056` ([TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7969854033)) on branch `feature/gemini/SQP-056-starcitizen-alerts-fx`, synced onto `develop` (`5c35e5b`, after `#150` merged) per [Muse sync order](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7970742797), with zero code overlap against `#149` (`SQP-054`) and `#150` (`SQP-055`).
