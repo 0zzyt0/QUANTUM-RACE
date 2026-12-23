@@ -165,6 +165,7 @@ pub async fn run(app: tauri::AppHandle) {
         let Some(db) = state.database() else { continue };
         match state.quiz.step(&db.pool, &|| state.twitch.live_now()).await {
             Ok(Some(view)) => {
+                crate::diag::game_view("quiz", &view);
                 let cancelled = view.phase == quiz::Phase::Cancelled;
                 let Ok(mut snapshot) = serde_json::to_value(view) else {
                     continue;

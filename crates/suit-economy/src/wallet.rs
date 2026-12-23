@@ -275,6 +275,20 @@ async fn record_qc(conn: &mut SqliteConnection, e: &QcEntry<'_>) -> Result<Appli
         .execute(&mut *conn)
         .await
         .map_err(db_err)?;
+    // SQP-072: every QC movement with its cause and resulting balance.
+    tracing::info!(
+        target: "suit::economy",
+        viewer_row = e.user,
+        currency = "QC",
+        bucket = e.bucket.kind(),
+        amount = e.amount,
+        balance = next,
+        source = e.source,
+        reason = e.reason.unwrap_or_default(),
+        actor = e.actor,
+        event_id = %e.event_id,
+        "QC movement"
+    );
     Ok(Applied::Applied)
 }
 

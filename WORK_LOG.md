@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-23 — Claude — SQP-072 SUIT diagnostic log ready for review
+
+- Owner request via Muse ([#81 8004122312](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8004122312)); Owner approved starting in the project chat. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8004395950).
+- Found that SUIT installed no `tracing` subscriber, so every warning/error was discarded. New `crates/suit-diag` (non-blocking rotating log, redaction, pseudonymized Twitch ids), desktop wiring (session, live gate and Twitch status changes, games, giveaways, alerts, Discord, OBS, IPC/UI errors), economy/audit and chat command logging, Settings LOG-09 export.
+- No edits to `src-tauri/src/twitch.rs` or `crates/suit-twitch/*` (Gemini SQP-071, #168).
+- Local: `cargo test --workspace` green (20 new), clippy/fmt clean; `pnpm check` 934 passed / 1 skipped (4 new). Not tested live. [Handoff](docs/handoff/2026-12-23-claude-SQP-072-diagnostic-log.md).
+- Pending: Muse review and Owner's explicit approval before merge.
+
 ## 2026-12-23 — Gemini — SQP-066 P0 real fail-closed backup, restore & export (`BKP-05`) synced onto develop (`6df6103`)
 
 - Assigned by Muse with Owner's OK in [#7990467129](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7990467129); registered [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-7990721588) on `feature/gemini/SQP-066-real-backup-restore-export` synced onto `develop` (`6df6103`, after `#161` merged).

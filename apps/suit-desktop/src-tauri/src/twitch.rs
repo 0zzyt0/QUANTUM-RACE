@@ -363,6 +363,8 @@ impl LiveSink {
     pub fn publish(&self, state: &StreamState) {
         let epoch = self.epoch.lock().unwrap_or_else(|e| e.into_inner());
         if *epoch != self.mine {
+            // SQP-072: a stopped watcher's late report is dropped; say so.
+            tracing::info!(target: "suit::live", "stale watcher report ignored");
             return;
         }
         let mut telemetry = self.telemetry.lock().unwrap_or_else(|e| e.into_inner());

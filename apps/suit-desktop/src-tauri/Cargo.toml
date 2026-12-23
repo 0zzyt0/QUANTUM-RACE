@@ -24,6 +24,7 @@ suit-giveaway.workspace = true
 suit-commands.workspace = true
 suit-twitch.workspace = true
 suit-overlay.workspace = true
+suit-diag.workspace = true
 uuid.workspace = true
 tauri.workspace = true
 tauri-plugin-single-instance = "2.5"

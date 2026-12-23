@@ -31,7 +31,7 @@ fn require_db<'a>(state: &'a State<'_, AppState>) -> Result<&'a suit_db::Databas
         .ok_or_else(|| Error::new(ErrorCode::InvalidStateTransition, "Database is not ready"))
 }
 
-fn env_slug(env: DataEnvironment) -> &'static str {
+pub(crate) fn env_slug(env: DataEnvironment) -> &'static str {
     match env {
         DataEnvironment::Demo => "demo",
         DataEnvironment::Production => "production",
@@ -39,7 +39,7 @@ fn env_slug(env: DataEnvironment) -> &'static str {
 }
 
 #[cfg(windows)]
-async fn pick_export_path(
+pub(crate) async fn pick_export_path(
     _data_dir: &Path,
     _env: DataEnvironment,
     title: String,
@@ -59,7 +59,7 @@ async fn pick_export_path(
 }
 
 #[cfg(not(windows))]
-async fn pick_export_path(
+pub(crate) async fn pick_export_path(
     data_dir: &Path,
     env: DataEnvironment,
     _title: String,

@@ -120,6 +120,7 @@ pub async fn run(app: tauri::AppHandle) {
         let Some(db) = state.database() else { continue };
         match tick(&db.pool).await {
             Ok(Some((view, drawn))) => {
+                crate::diag::game_view("giveaway", &view);
                 let Some(snapshot) = snapshot(&view, &drawn) else {
                     continue;
                 };

@@ -15,6 +15,7 @@ suit-twitch.workspace = true
 tokio = { workspace = true, features = ["sync", "time", "macros", "rt"] }
 sqlx.workspace = true
 serde.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 suit-db.workspace = true

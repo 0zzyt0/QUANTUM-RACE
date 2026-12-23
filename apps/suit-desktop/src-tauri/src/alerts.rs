@@ -229,6 +229,17 @@ impl AlertPublisher {
     /// Publishes one alert as an event whose cue is the alert's id: a page
     /// that reconnects gets no replay.
     pub fn publish(&self, item: &AlertItem) {
+        // SQP-072: every alert that reaches the OBS alerts page.
+        tracing::info!(
+            target: "suit::alerts",
+            kind = ?item.kind,
+            name = item.display_name.as_deref().unwrap_or("anonymous"),
+            amount = item.amount.unwrap_or_default(),
+            tier = item.tier.unwrap_or_default(),
+            test = item.test,
+            delivered = self.hub.is_some(),
+            "alert fired"
+        );
         if let Some(hub) = &self.hub {
             hub.publish_event(
                 View::Alerts,

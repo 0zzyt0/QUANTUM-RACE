@@ -604,6 +604,7 @@ pub async fn run(app: tauri::AppHandle) {
         if let Some(s) = out.snapshot
             && let Ok(v) = serde_json::to_value(&s)
         {
+            crate::diag::PHASES.observe("race", &v);
             hub.publish_snapshot(View::Race, v);
         }
     }

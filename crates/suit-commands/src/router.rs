@@ -143,7 +143,7 @@ impl Router {
 
     /// The live window now. A receiver keeps the last value after every
     /// sender is gone, so a lost source reads as closed.
-    fn live_now(&self) -> LiveWindow {
+    pub(crate) fn live_now(&self) -> LiveWindow {
         if self.live.has_changed().is_err() {
             LiveWindow::Closed
         } else {
@@ -579,6 +579,14 @@ async fn write_receipt(
     .execute(&mut *conn)
     .await
     .map_err(db_err)?;
+    // SQP-072: what the command did and why (applied / paused / ignored).
+    tracing::info!(
+        target: "suit::chat",
+        event_type,
+        outcome = outcome.as_str(),
+        twitch_id = %msg.twitch_user_id,
+        "chat command receipt"
+    );
     Ok(())
 }
 

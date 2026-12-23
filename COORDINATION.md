@@ -5,7 +5,13 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-23 by gemini (SQP-064 merged in #161 6df6103; SQP-066 P0 real backup/restore/export synced onto 6df6103 and ready for review)_
+_Last updated: 2026-12-23 by claude (SQP-072 diagnostic log ready for review)_
+
+## SQP-072 — SUIT diagnostic log (persistent, exportable, secret-free)
+
+Status: REVIEW_REQUIRED · Claimed-by: claude ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8004122312); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8004395950)) · 2026-12-23 Europe/Madrid · [handoff](docs/handoff/2026-12-23-claude-SQP-072-diagnostic-log.md)
+
+Branch `feature/claude/SQP-072-diagnostic-log` off `develop` (`e8d5ff4`). New crate `crates/suit-diag` (tracing subscriber → rotating JSON Lines, bounded non-blocking queue, secret redaction), desktop wiring and IPC (`diag_*`), UI export. Does not edit `src-tauri/src/twitch.rs` or `crates/suit-twitch/*` (Gemini SQP-071, #168); proposed merge order #168 first.
 
 ## SQP-066 — P0 real fail-closed Backup, Restore & Export (`BKP-05`)
 

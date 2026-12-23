@@ -48,7 +48,20 @@ impl DiscordHub {
     }
 
     pub async fn send_test(&self) -> Result<DeliveryOutcome, Error> {
-        self.service.send_test().await.map_err(Into::into)
+        let result = self.service.send_test().await;
+        match &result {
+            Ok(o) => tracing::info!(
+                target: "suit::discord",
+                delivered = o.delivered,
+                simulated = o.simulated,
+                status = o.status_code.unwrap_or_default(),
+                "Discord test message"
+            ),
+            Err(e) => {
+                tracing::warn!(target: "suit::discord", error = %e, "Discord test message failed")
+            }
+        }
+        result.map_err(Into::into)
     }
 
     pub fn notify_giveaway_created(&self, view: &suit_giveaway::store::View) {
@@ -79,9 +92,29 @@ impl DiscordHub {
 
     fn spawn_announcement(&self, event: Announcement) {
         let service = self.service.clone();
+        let kind = match &event {
+            Announcement::GiveawayCreated { .. } => "giveaway_created",
+            Announcement::GiveawayWinner { .. } => "giveaway_winner",
+            Announcement::StreamLive { .. } => "stream_live",
+            Announcement::Test => "test",
+        };
         tokio::spawn(async move {
-            if let Err(err) = service.announce(event).await {
-                tracing::warn!(error = %err, "Discord announcement failed");
+            // Never the webhook URL: only the kind and the redacted outcome.
+            match service.announce(event).await {
+                Ok(o) => tracing::info!(
+                    target: "suit::discord",
+                    kind,
+                    delivered = o.delivered,
+                    simulated = o.simulated,
+                    status = o.status_code.unwrap_or_default(),
+                    "Discord announcement"
+                ),
+                Err(err) => tracing::warn!(
+                    target: "suit::discord",
+                    kind,
+                    error = %err,
+                    "Discord announcement failed"
+                ),
             }
         });
     }

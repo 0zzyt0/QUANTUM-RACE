@@ -23,6 +23,36 @@ pub const REPLY_TTL: Millis = 30_000;
 /// After Twitch refuses the bot's whisper permission, use chat for this long.
 pub const WHISPER_PAUSE: Duration = Duration::from_secs(10 * 60);
 const DRAIN_EVERY: Duration = Duration::from_millis(250);
+/// How often the diagnostic log gets a chat activity summary (SQP-072).
+const ACTIVITY_EVERY: Duration = Duration::from_secs(5 * 60);
+
+/// Chat seen since the last activity summary (SQP-072): lets a report show
+/// whether messages were arriving at all while something looked stuck.
+#[derive(Debug)]
+struct Activity {
+    messages: u64,
+    commands: u64,
+    failed: u64,
+    since: Instant,
+}
+
+impl Activity {
+    fn new() -> Self {
+        Self {
+            messages: 0,
+            commands: 0,
+            failed: 0,
+            since: Instant::now(),
+        }
+    }
+}
+
+/// The command word of a chat line (`!reclamar 5` → `!reclamar`), bounded.
+fn command_word(text: &str) -> Option<String> {
+    let word = text.split_whitespace().next()?;
+    word.starts_with('!')
+        .then(|| word.chars().take(32).collect::<String>().to_lowercase())
+}
 
 /// Sends one chat message. Implemented by [`IrcClient`].
 pub trait ChatSender: Send + Sync + 'static {
@@ -137,6 +167,7 @@ pub struct ChatService<S, W> {
     sender: S,
     whisperer: Arc<W>,
     status: watch::Sender<ChatStatus>,
+    activity: Activity,
 }
 
 impl<S: ChatSender, W: Whisperer> ChatService<S, W> {
@@ -148,6 +179,7 @@ impl<S: ChatSender, W: Whisperer> ChatService<S, W> {
             sender,
             whisperer: Arc::new(whisperer),
             status: watch::Sender::new(ChatStatus::default()),
+            activity: Activity::new(),
         }
     }
 
@@ -186,7 +218,10 @@ impl<S: ChatSender, W: Whisperer> ChatService<S, W> {
                 Some((text, reply_to)) = fallbacks.recv() => {
                     self.queue.push(text, Delivery::Chat { reply_to }, Priority::Reply, now_ms(), REPLY_TTL);
                 }
-                _ = tick.tick() => self.drain().await,
+                _ = tick.tick() => {
+                    self.drain().await;
+                    self.report_activity(false);
+                }
                 changed = stop.changed() => {
                     if changed.is_err() || *stop.borrow() {
                         break;
@@ -194,18 +229,44 @@ impl<S: ChatSender, W: Whisperer> ChatService<S, W> {
                 }
             }
         }
+        self.report_activity(true);
+        tracing::info!(target: "suit::chat", "chat service stopped");
+    }
+
+    /// Logs the chat activity summary every [`ACTIVITY_EVERY`], or now.
+    fn report_activity(&mut self, now: bool) {
+        if !now && self.activity.since.elapsed() < ACTIVITY_EVERY {
+            return;
+        }
+        let a = std::mem::replace(&mut self.activity, Activity::new());
+        tracing::info!(
+            target: "suit::chat",
+            messages = a.messages,
+            commands = a.commands,
+            failed = a.failed,
+            seconds = a.since.elapsed().as_secs(),
+            live = self.router.live_now().is_open(),
+            "chat activity"
+        );
     }
 
     async fn on_event(&mut self, ev: IrcEvent, fallback: &mpsc::Sender<(String, Option<String>)>) {
         match ev {
-            IrcEvent::Connected { login } => self.status.send_modify(|s| {
-                s.connected_as = Some(login);
-            }),
-            IrcEvent::Disconnected { reason, .. } => self.status.send_modify(|s| {
-                s.connected_as = None;
-                s.last_disconnect = Some(reason);
-            }),
+            IrcEvent::Connected { login } => {
+                tracing::info!(target: "suit::chat", bot = %login, "IRC chat connected");
+                self.status.send_modify(|s| {
+                    s.connected_as = Some(login);
+                });
+            }
+            IrcEvent::Disconnected { reason, .. } => {
+                tracing::warn!(target: "suit::chat", reason = ?reason, "IRC chat disconnected");
+                self.status.send_modify(|s| {
+                    s.connected_as = None;
+                    s.last_disconnect = Some(reason);
+                });
+            }
             IrcEvent::Notice { msg_id } => {
+                tracing::info!(target: "suit::chat", msg_id = %msg_id, "IRC notice");
                 if msg_id == "msg_ratelimit" {
                     self.queue.back_off(now_ms());
                 }
@@ -221,10 +282,55 @@ impl<S: ChatSender, W: Whisperer> ChatService<S, W> {
                     sent_at: line.sent_at.unwrap_or(-1),
                     received_at: now_ms(),
                 };
-                match self.router.handle(&self.pool, &msg).await {
+                self.activity.messages += 1;
+                let command = command_word(&msg.text);
+                if command.is_some() {
+                    self.activity.commands += 1;
+                }
+                let result = self.router.handle(&self.pool, &msg).await;
+                if let Some(command) = &command {
+                    match &result {
+                        Ok(Some(resp)) => tracing::info!(
+                            target: "suit::chat",
+                            command = %command,
+                            twitch_id = %msg.twitch_user_id,
+                            login = %msg.login,
+                            reply = %resp.text,
+                            "chat command answered"
+                        ),
+                        Ok(None) => tracing::info!(
+                            target: "suit::chat",
+                            command = %command,
+                            twitch_id = %msg.twitch_user_id,
+                            login = %msg.login,
+                            "chat command handled without reply"
+                        ),
+                        Err(e) => tracing::warn!(
+                            target: "suit::chat",
+                            command = %command,
+                            twitch_id = %msg.twitch_user_id,
+                            login = %msg.login,
+                            code = ?e.code,
+                            error = %e.message,
+                            "chat command failed"
+                        ),
+                    }
+                } else if let Err(e) = &result {
+                    tracing::warn!(
+                        target: "suit::chat",
+                        twitch_id = %msg.twitch_user_id,
+                        code = ?e.code,
+                        error = %e.message,
+                        "chat message failed"
+                    );
+                }
+                match result {
                     Ok(Some(resp)) => self.dispatch(resp.text, resp.delivery, fallback),
                     Ok(None) => {}
-                    Err(_) => self.status.send_modify(|s| s.failed_messages += 1),
+                    Err(_) => {
+                        self.activity.failed += 1;
+                        self.status.send_modify(|s| s.failed_messages += 1);
+                    }
                 }
             }
         }
@@ -250,6 +356,7 @@ impl<S: ChatSender, W: Whisperer> ChatService<S, W> {
                 let fallback = fallback.clone();
                 tokio::spawn(async move {
                     if whisperer.whisper(&to_user_id, &text).await == WhisperResult::Failed {
+                        tracing::warn!(target: "suit::chat", "whisper failed; replying in chat");
                         let _ = fallback.send((text, fallback_reply_to)).await;
                     }
                 });
