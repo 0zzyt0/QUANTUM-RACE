@@ -64,7 +64,7 @@ export const OVERLAY_VIEW_META: readonly OverlayViewMeta[] = [
   { view: 'ranking', group: 'core', scope: 'leaderboard', recommendedSize: '520 × 680' },
   { view: 'giveaway', group: 'core', scope: 'hud', recommendedSize: '820 × 520' },
   { view: 'alerts', group: 'core', scope: 'subalerts', recommendedSize: '820 × 340' },
-  { view: 'banner', group: 'core', scope: 'banner', recommendedSize: '820 × 320' },
+  { view: 'banner', group: 'core', scope: 'banner', recommendedSize: '1920 × 1080' },
   { view: 'race', group: 'games', scope: 'race', recommendedSize: '1920 × 1080' },
   { view: 'hangar', group: 'games', scope: 'race', recommendedSize: '1920 × 1080' },
   { view: 'coin', group: 'games', scope: 'coin', recommendedSize: '1920 × 1080' },

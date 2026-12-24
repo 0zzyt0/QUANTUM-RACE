@@ -1394,7 +1394,169 @@
       "syncActive": "Sync with active giveaway",
       "syncPublicTag": "PUBLIC GIVEAWAY · FREE",
       "syncMonthlyTag": "MONTHLY GIVEAWAY · TICKETS",
-      "previewLabel": "OBS banner live preview",
+      "previewLabel": "1920×1080 OBS banner live preview",
+      "previewModes": {
+        "overlay": "Overlay",
+        "poster": "Poster",
+        "compact": "Compact"
+      },
+      "tabsLabel": "Banner editor sections",
+      "tabs": {
+        "presets": "Presets",
+        "text": "Text",
+        "image": "Image",
+        "style": "Style",
+        "elements": "Elements",
+        "saved": "Saved"
+      },
+      "presets": {
+        "cinematic": "Cinematic",
+        "cinematicHelp": "Full background image, lower focus and amber tones.",
+        "holographic": "Holographic",
+        "holographicHelp": "Cyan/violet MobiGlas with scanlines and brackets.",
+        "mobiglas": "MobiGlas",
+        "mobiglasHelp": "Clean teal HUD with top light strip.",
+        "industrial": "Industrial",
+        "industrialHelp": "Solid border, monospace font and high contrast.",
+        "gold": "Gold",
+        "goldHelp": "Classic gold finish with serif headline.",
+        "neon": "Neon",
+        "neonHelp": "Magenta & cyan with strong neon glow.",
+        "minimal": "Minimal",
+        "minimalHelp": "Compact frameless card, clean and direct.",
+        "custom": "Custom",
+        "customHelp": "Any manual tweaks across the editor tabs."
+      },
+      "tpl": {
+        "headline": "Custom headline (optional)",
+        "headlineHint": "Defaults to the giveaway title when left blank",
+        "font": "Font",
+        "customFont": "Installed PC font (optional)",
+        "weight": "Weight",
+        "titleSize": "Title size",
+        "letterSpacing": "Letter spacing",
+        "align": "Alignment",
+        "textPosition": "Vertical position",
+        "textColor": "Text color",
+        "outline": "Outline",
+        "outlineColor": "Outline color",
+        "shadow": "Shadow",
+        "glow": "Glow",
+        "layout": "Layout",
+        "frame": "Frame",
+        "animation": "OBS animation",
+        "accent": "Accent color",
+        "secondary": "Secondary color",
+        "background": "Background color",
+        "backgroundOpacity": "Background opacity (%)",
+        "gradient": "Gradient (%)",
+        "borderWidth": "Border width",
+        "radius": "Corner radius",
+        "hologram": "Hologram (scanlines)",
+        "lightEffects": "Light effects",
+        "imageSide": "Image side",
+        "imageFit": "Image fit",
+        "imageZoom": "Zoom",
+        "imageX": "Focus X (%)",
+        "imageY": "Focus Y (%)",
+        "brightness": "Brightness (%)",
+        "contrast": "Contrast (%)",
+        "showTitle": "Show title",
+        "showImage": "Show prize image",
+        "showPrize": "Show prize",
+        "showDescription": "Show description",
+        "showValue": "Show estimated value",
+        "showDate": "Show date",
+        "showTime": "Show time",
+        "showCountdown": "Show countdown",
+        "showParticipants": "Show participants",
+        "showTickets": "Show tickets",
+        "showInstructions": "Show instructions (!registrar)",
+        "showLogo": "Show logo",
+        "showBranding": "Show QUANTUM PLAY branding"
+      },
+      "fonts": {
+        "orbitron": "Orbitron (Sci-Fi)",
+        "exo2": "Exo 2 (Modern)",
+        "mono": "JetBrains Mono",
+        "system": "System UI",
+        "serif": "Classic Serif"
+      },
+      "weights": {
+        "400": "Regular (400)",
+        "500": "Medium (500)",
+        "600": "SemiBold (600)",
+        "700": "Bold (700)"
+      },
+      "aligns": {
+        "left": "Left",
+        "center": "Center",
+        "right": "Right"
+      },
+      "positions": {
+        "top": "Top",
+        "center": "Center",
+        "bottom": "Bottom"
+      },
+      "layouts": {
+        "futuristic": "Futuristic",
+        "clean": "Clean",
+        "compact": "Compact"
+      },
+      "frames": {
+        "brackets": "HUD brackets",
+        "hud": "HUD top bar",
+        "plain": "Plain border",
+        "none": "No frame"
+      },
+      "animations": {
+        "fade": "Fade",
+        "slide": "Slide",
+        "hologram": "Hologram",
+        "none": "None"
+      },
+      "sides": {
+        "left": "Left",
+        "right": "Right",
+        "top": "Top",
+        "background": "Full background"
+      },
+      "fits": {
+        "cover": "Fill (cover)",
+        "contain": "Fit whole (contain)"
+      },
+      "image": {
+        "prizeTitle": "Prize image (PNG / JPG / WebP ≤ 8 MB)",
+        "logoTitle": "Channel or sponsor logo (PNG / JPG / WebP ≤ 8 MB)",
+        "choose": "Choose image",
+        "picking": "Opening…",
+        "remove": "Remove",
+        "attached": "Image loaded",
+        "nonePrize": "No prize image selected.",
+        "noneLogo": "No logo selected.",
+        "hint": "Images are binary-header validated and stored isolated per profile; OBS loads them strictly with the banner scope key."
+      },
+      "imageSelectedNotice": "Image validated and ready. Click \"Publish banner to OBS\" to push it live.",
+      "saved": {
+        "namePlaceholder": "Design name (e.g. Monthly Gold Draw)…",
+        "save": "Save design",
+        "empty": "No saved designs in this profile yet.",
+        "use": "Use",
+        "duplicate": "Duplicate",
+        "overwrite": "Overwrite with current design",
+        "delete": "Delete",
+        "savedNotice": "Design saved to this profile.",
+        "deletedNotice": "Design deleted."
+      },
+      "errors": {
+        "loadFailed": "Could not load banner settings from Rust.",
+        "imageTooLarge": "Image exceeds the 8 MB limit.",
+        "imageFormat": "Unsupported format: only real PNG, JPG or WebP files are accepted.",
+        "imageDimensions": "Invalid dimensions: image must be 16×16 to 8192×8192 px (≤ 40 MP).",
+        "imagePickFailed": "Could not pick or store the selected image.",
+        "templateSaveFailed": "Could not save the design to this profile.",
+        "templateDeleteFailed": "Could not delete the saved design."
+      },
       "formatLabel": "Banner format",
       "formats": {
         "bar": "Bar",
@@ -1406,7 +1568,8 @@
         "tag": "Top badge",
         "title": "Giveaway title",
         "prizeLabel": "Featured prize",
-        "subtitle": "Subtitle / callout",
+        "prizeValue": "Estimated value",
+        "subtitle": "Subtitle / description",
         "entryCommand": "Chat command"
       },
       "defaults": {

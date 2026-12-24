@@ -6,9 +6,11 @@ import {
   LIVE_BANNER_FORMATS,
   LIVE_BANNER_TONES,
   createDefaultLiveBannerConfig,
+  mapBannerImageErrorKey,
   syncBannerFromGiveaway,
   validateLiveBannerConfig,
 } from '../../apps/suit-desktop/src/components/giveawayBannerModels';
+import { isSafeBannerMediaPath, resolveBannerMediaSrc } from '../../apps/suit-overlay/src/protocol';
 import { NAV } from '../../apps/suit-desktop/src/nav';
 
 const ROOT = resolve(process.cwd());
@@ -122,6 +124,77 @@ describe('SQP-068 SORTEO Dock tab & Live Holographic OBS Banner Editor', () => {
     const css = readFileSync(resolve(ROOT, 'apps/suit-overlay/src/styles-banner-holo.css'), 'utf8');
     expect(src).not.toMatch(/https?:\/\//i);
     expect(src).not.toMatch(/Math\.random/);
+    expect(src).toContain('resolveBannerMediaSrc');
+    expect(src).toContain('GiveawayBannerCanvas');
     expect(css).not.toMatch(/https?:\/\//i);
+  });
+
+  it('validates SQP-081 managed banner image IDs, error mapping, and key-gated overlay URLs', () => {
+    const validPrize = `${'a'.repeat(64)}.png`;
+    const validLogo = `${'b'.repeat(64)}.webp`;
+    const base = createDefaultLiveBannerConfig({
+      tag: 'SORTEO',
+      title: 'Sorteo Flota Quantum',
+      prizeLabel: 'Aegis Gladius',
+      subtitle: 'Participa ahora',
+      entryCommand: '!registrar',
+    });
+
+    const ok = validateLiveBannerConfig({
+      ...base,
+      prizeImage: validPrize,
+      logoImage: validLogo,
+      prizeValue: '90 USD',
+    });
+    expect(ok.ok).toBe(true);
+    if (ok.ok) {
+      expect(ok.config.prizeImage).toBe(validPrize);
+      expect(ok.config.logoImage).toBe(validLogo);
+      expect(ok.config.prizeValue).toBe('90 USD');
+    }
+
+    // Invalid/traversal image IDs are stripped safely.
+    const stripped = validateLiveBannerConfig({
+      ...base,
+      prizeImage: '../secret.png',
+      logoImage: 'https://evil.example/logo.png',
+    });
+    expect(stripped.ok).toBe(true);
+    if (stripped.ok) {
+      expect(stripped.config.prizeImage).toBeNull();
+      expect(stripped.config.logoImage).toBeNull();
+    }
+
+    expect(
+      mapBannerImageErrorKey({
+        code: 'INVALID_ARGUMENT',
+        message: 'rejected',
+        details: { bannerImage: 'TOO_LARGE' },
+      }),
+    ).toBe('giveawayHub.banner.errors.imageTooLarge');
+    expect(
+      mapBannerImageErrorKey({
+        code: 'INVALID_ARGUMENT',
+        message: 'rejected',
+        details: { bannerImage: 'UNSUPPORTED_FORMAT' },
+      }),
+    ).toBe('giveawayHub.banner.errors.imageFormat');
+    expect(
+      mapBannerImageErrorKey({
+        code: 'INVALID_ARGUMENT',
+        message: 'rejected',
+        details: { bannerImage: 'INVALID_DIMENSIONS' },
+      }),
+    ).toBe('giveawayHub.banner.errors.imageDimensions');
+
+    const safePath = `/banner-media/${validPrize}`;
+    expect(isSafeBannerMediaPath(safePath)).toBe(true);
+    expect(isSafeBannerMediaPath('/banner-media/../secret.png')).toBe(false);
+    expect(isSafeBannerMediaPath(`/banner-media/${'a'.repeat(64)}.svg`)).toBe(false);
+    expect(resolveBannerMediaSrc(safePath, 'BANNER_KEY_123')).toBe(
+      `${safePath}?token=BANNER_KEY_123`,
+    );
+    expect(resolveBannerMediaSrc(safePath, '')).toBeNull();
+    expect(resolveBannerMediaSrc('https://evil.example/img.png', 'BANNER_KEY_123')).toBeNull();
   });
 });

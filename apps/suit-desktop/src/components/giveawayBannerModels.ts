@@ -1,4 +1,16 @@
-import type { GiveawayView, LiveBannerConfig, LiveBannerFormat, LiveBannerTone } from '../ipc';
+import {
+  DEFAULT_BANNER_TEMPLATE,
+  isBannerImageId,
+  normalizeBannerTemplate,
+  type BannerTemplate,
+} from '@quantum-race/suit-renderers/banner-template';
+import type {
+  GiveawayView,
+  IpcError,
+  LiveBannerConfig,
+  LiveBannerFormat,
+  LiveBannerTone,
+} from '../ipc';
 
 export const LIVE_BANNER_FORMATS: readonly LiveBannerFormat[] = ['bar', 'card', 'hero', 'ticker'];
 export const LIVE_BANNER_TONES: readonly LiveBannerTone[] = ['cyan', 'amber', 'violet', 'emerald'];
@@ -7,15 +19,17 @@ export const LIVE_BANNER_BOUNDS = {
   tagMaxLen: 36,
   titleMaxLen: 80,
   prizeLabelMaxLen: 120,
-  subtitleMaxLen: 140,
+  prizeValueMaxLen: 60,
+  subtitleMaxLen: 240,
   entryCommandMaxLen: 36,
+  templateNameMaxLen: 40,
 } as const;
 
 export type LiveBannerValidation =
   | { ok: true; config: LiveBannerConfig }
   | {
       ok: false;
-      field: 'tag' | 'title' | 'prizeLabel' | 'subtitle' | 'entryCommand';
+      field: 'tag' | 'title' | 'prizeLabel' | 'prizeValue' | 'subtitle' | 'entryCommand';
       reason: 'required' | 'tooLong';
       max?: number;
     };
@@ -40,6 +54,13 @@ export function createDefaultLiveBannerConfig(copy: {
     entryCommand: copy.entryCommand,
     isPublic: false,
     closesAtMs: null,
+    prizeValue: '',
+    drawAtMs: null,
+    participantCount: null,
+    totalTickets: null,
+    prizeImage: null,
+    logoImage: null,
+    template: { ...DEFAULT_BANNER_TEMPLATE },
   };
 }
 
@@ -52,10 +73,15 @@ function sanitizeLine(raw: string): string {
   return out.replace(/\s+/g, ' ').trim();
 }
 
+export function resolveBannerTemplate(config: LiveBannerConfig): BannerTemplate {
+  return normalizeBannerTemplate(config.template);
+}
+
 export function validateLiveBannerConfig(draft: LiveBannerConfig): LiveBannerValidation {
   const tag = sanitizeLine(draft.tag);
   const title = sanitizeLine(draft.title);
   const prizeLabel = sanitizeLine(draft.prizeLabel);
+  const prizeValue = sanitizeLine(draft.prizeValue ?? '');
   const subtitle = sanitizeLine(draft.subtitle);
   const entryCommand = sanitizeLine(draft.entryCommand);
 
@@ -76,6 +102,14 @@ export function validateLiveBannerConfig(draft: LiveBannerConfig): LiveBannerVal
       max: LIVE_BANNER_BOUNDS.prizeLabelMaxLen,
     };
   }
+  if (prizeValue.length > LIVE_BANNER_BOUNDS.prizeValueMaxLen) {
+    return {
+      ok: false,
+      field: 'prizeValue',
+      reason: 'tooLong',
+      max: LIVE_BANNER_BOUNDS.prizeValueMaxLen,
+    };
+  }
   if (subtitle.length > LIVE_BANNER_BOUNDS.subtitleMaxLen) {
     return {
       ok: false,
@@ -93,14 +127,21 @@ export function validateLiveBannerConfig(draft: LiveBannerConfig): LiveBannerVal
     };
   }
 
+  const template = normalizeBannerTemplate({
+    ...(draft.template ?? DEFAULT_BANNER_TEMPLATE),
+    hologram: draft.template ? draft.template.hologram : Boolean(draft.hologram),
+  });
+  const prizeImage = isBannerImageId(draft.prizeImage) ? draft.prizeImage : null;
+  const logoImage = isBannerImageId(draft.logoImage) ? draft.logoImage : null;
+
   return {
     ok: true,
     config: {
       visible: Boolean(draft.visible),
       format: LIVE_BANNER_FORMATS.includes(draft.format) ? draft.format : 'bar',
       tone: LIVE_BANNER_TONES.includes(draft.tone) ? draft.tone : 'cyan',
-      transparentBg: Boolean(draft.transparentBg),
-      hologram: Boolean(draft.hologram),
+      transparentBg: template.backgroundOpacity === 0 || Boolean(draft.transparentBg),
+      hologram: template.hologram,
       tag,
       title,
       prizeLabel,
@@ -113,11 +154,31 @@ export function validateLiveBannerConfig(draft: LiveBannerConfig): LiveBannerVal
         draft.closesAtMs > 0
           ? Math.floor(draft.closesAtMs)
           : null,
+      prizeValue,
+      drawAtMs:
+        typeof draft.drawAtMs === 'number' && Number.isFinite(draft.drawAtMs) && draft.drawAtMs > 0
+          ? Math.floor(draft.drawAtMs)
+          : null,
+      participantCount:
+        typeof draft.participantCount === 'number' &&
+        Number.isFinite(draft.participantCount) &&
+        draft.participantCount >= 0
+          ? Math.floor(draft.participantCount)
+          : null,
+      totalTickets:
+        typeof draft.totalTickets === 'number' &&
+        Number.isFinite(draft.totalTickets) &&
+        draft.totalTickets >= 0
+          ? Math.floor(draft.totalTickets)
+          : null,
+      prizeImage,
+      logoImage,
+      template,
     },
   };
 }
 
-/** Pulls active giveaway metadata into the banner draft while keeping visual choices intact. */
+/** Pulls active giveaway metadata into the banner draft while keeping visual & image choices intact. */
 export function syncBannerFromGiveaway(
   current: LiveBannerConfig,
   giveaway: GiveawayView,
@@ -133,5 +194,25 @@ export function syncBannerFromGiveaway(
     entryCommand: command.slice(0, LIVE_BANNER_BOUNDS.entryCommandMaxLen),
     isPublic: giveaway.isPublic,
     closesAtMs: giveaway.state === 'open' ? giveaway.closesAtMs : null,
+    participantCount: giveaway.participantCount,
+    totalTickets: giveaway.totalWeight,
   };
+}
+
+/** Maps Rust `banner_pick_image` IPC error codes into actionable i18n keys. */
+export function mapBannerImageErrorKey(err: IpcError): string {
+  const details =
+    err.details && typeof err.details === 'object'
+      ? (err.details as Record<string, unknown>)
+      : null;
+  switch (details?.bannerImage) {
+    case 'TOO_LARGE':
+      return 'giveawayHub.banner.errors.imageTooLarge';
+    case 'UNSUPPORTED_FORMAT':
+      return 'giveawayHub.banner.errors.imageFormat';
+    case 'INVALID_DIMENSIONS':
+      return 'giveawayHub.banner.errors.imageDimensions';
+    default:
+      return 'giveawayHub.banner.errors.imagePickFailed';
+  }
 }

@@ -1394,7 +1394,169 @@
       "syncActive": "Sincronizar con sorteo activo",
       "syncPublicTag": "SORTEO PÚBLICO · GRATIS",
       "syncMonthlyTag": "SORTEO MENSUAL · TICKETS",
-      "previewLabel": "Vista previa del banner OBS",
+      "previewLabel": "Vista previa 1920×1080 del banner OBS",
+      "previewModes": {
+        "overlay": "Overlay",
+        "poster": "Póster",
+        "compact": "Compacto"
+      },
+      "tabsLabel": "Secciones del editor de banner",
+      "tabs": {
+        "presets": "Presets",
+        "text": "Texto",
+        "image": "Imagen",
+        "style": "Estilo",
+        "elements": "Elementos",
+        "saved": "Guardados"
+      },
+      "presets": {
+        "cinematic": "Cinematográfico",
+        "cinematicHelp": "Imagen de fondo, foco inferior y tonos ámbar.",
+        "holographic": "Holográfico",
+        "holographicHelp": "MobiGlas cian/violeta con scanlines y esquinas.",
+        "mobiglas": "MobiGlas",
+        "mobiglasHelp": "HUD turquesa limpio con línea superior.",
+        "industrial": "Industrial",
+        "industrialHelp": "Borde sólido, monoespaciada y contraste alto.",
+        "gold": "Oro",
+        "goldHelp": "Acabado dorado clásico con tipografía serif.",
+        "neon": "Neón",
+        "neonHelp": "Magenta y cian con brillo intenso.",
+        "minimal": "Minimal",
+        "minimalHelp": "Compacto sin marco, limpio y directo.",
+        "custom": "Personalizado",
+        "customHelp": "Cualquier ajuste manual en las pestañas."
+      },
+      "tpl": {
+        "headline": "Titular personalizado (opcional)",
+        "headlineHint": "Si se deja vacío usa el título del sorteo",
+        "font": "Fuente",
+        "customFont": "Fuente del PC (opcional)",
+        "weight": "Grosor",
+        "titleSize": "Tamaño del título",
+        "letterSpacing": "Espaciado letras",
+        "align": "Alineación",
+        "textPosition": "Posición vertical",
+        "textColor": "Color del texto",
+        "outline": "Contorno",
+        "outlineColor": "Color contorno",
+        "shadow": "Sombra",
+        "glow": "Brillo (glow)",
+        "layout": "Diseño",
+        "frame": "Marco",
+        "animation": "Animación OBS",
+        "accent": "Color acento",
+        "secondary": "Color secundario",
+        "background": "Color de fondo",
+        "backgroundOpacity": "Opacidad fondo (%)",
+        "gradient": "Degradado (%)",
+        "borderWidth": "Grosor borde",
+        "radius": "Radio esquinas",
+        "hologram": "Holograma (scanlines)",
+        "lightEffects": "Efectos de luz",
+        "imageSide": "Posición imagen",
+        "imageFit": "Ajuste imagen",
+        "imageZoom": "Zoom",
+        "imageX": "Foco X (%)",
+        "imageY": "Foco Y (%)",
+        "brightness": "Brillo (%)",
+        "contrast": "Contraste (%)",
+        "showTitle": "Mostrar título",
+        "showImage": "Mostrar imagen del premio",
+        "showPrize": "Mostrar premio",
+        "showDescription": "Mostrar descripción",
+        "showValue": "Mostrar valor estimado",
+        "showDate": "Mostrar fecha",
+        "showTime": "Mostrar hora",
+        "showCountdown": "Mostrar cuenta atrás",
+        "showParticipants": "Mostrar participantes",
+        "showTickets": "Mostrar tickets",
+        "showInstructions": "Mostrar instrucciones (!registrar)",
+        "showLogo": "Mostrar logo",
+        "showBranding": "Mostrar marca QUANTUM PLAY"
+      },
+      "fonts": {
+        "orbitron": "Orbitron (Sci-Fi)",
+        "exo2": "Exo 2 (Moderna)",
+        "mono": "JetBrains Mono",
+        "system": "Sistema",
+        "serif": "Serif clásica"
+      },
+      "weights": {
+        "400": "Normal (400)",
+        "500": "Media (500)",
+        "600": "Seminegrita (600)",
+        "700": "Negrita (700)"
+      },
+      "aligns": {
+        "left": "Izquierda",
+        "center": "Centro",
+        "right": "Derecha"
+      },
+      "positions": {
+        "top": "Arriba",
+        "center": "Centro",
+        "bottom": "Abajo"
+      },
+      "layouts": {
+        "futuristic": "Futurista",
+        "clean": "Limpio",
+        "compact": "Compacto"
+      },
+      "frames": {
+        "brackets": "Esquinas HUD",
+        "hud": "Barra superior HUD",
+        "plain": "Marco simple",
+        "none": "Sin marco"
+      },
+      "animations": {
+        "fade": "Fundido",
+        "slide": "Deslizar",
+        "hologram": "Holograma",
+        "none": "Sin animación"
+      },
+      "sides": {
+        "left": "Izquierda",
+        "right": "Derecha",
+        "top": "Arriba",
+        "background": "Fondo completo"
+      },
+      "fits": {
+        "cover": "Rellenar (cover)",
+        "contain": "Encajar completa (contain)"
+      },
+      "image": {
+        "prizeTitle": "Imagen del premio (PNG / JPG / WebP ≤ 8 MB)",
+        "logoTitle": "Logo del canal o patrocinador (PNG / JPG / WebP ≤ 8 MB)",
+        "choose": "Elegir imagen",
+        "picking": "Abriendo…",
+        "remove": "Quitar",
+        "attached": "Imagen cargada",
+        "nonePrize": "Sin imagen de premio seleccionada.",
+        "noneLogo": "Sin logo seleccionado.",
+        "hint": "Las imágenes se validan por cabecera binaria y se guardan aisladas por perfil; OBS las carga exclusivamente con la clave del banner."
+      },
+      "imageSelectedNotice": "Imagen validada y lista. Pulsa «Publicar banner en OBS» para aplicarla en vivo.",
+      "saved": {
+        "namePlaceholder": "Nombre del diseño (ej. Sorteo Mensual Oro)…",
+        "save": "Guardar diseño",
+        "empty": "Todavía no hay diseños guardados en este perfil.",
+        "use": "Usar",
+        "duplicate": "Duplicar",
+        "overwrite": "Sobrescribir con el diseño actual",
+        "delete": "Borrar",
+        "savedNotice": "Diseño guardado en este perfil.",
+        "deletedNotice": "Diseño borrado."
+      },
+      "errors": {
+        "loadFailed": "No se pudo cargar la configuración del banner desde Rust.",
+        "imageTooLarge": "La imagen supera el límite de 8 MB.",
+        "imageFormat": "Formato no válido: solo se aceptan archivos reales PNG, JPG o WebP.",
+        "imageDimensions": "Dimensiones no válidas: debe medir entre 16×16 y 8192×8192 px (≤ 40 MP).",
+        "imagePickFailed": "No se pudo seleccionar o almacenar la imagen.",
+        "templateSaveFailed": "No se pudo guardar el diseño en este perfil.",
+        "templateDeleteFailed": "No se pudo borrar el diseño guardado."
+      },
       "formatLabel": "Formato del banner",
       "formats": {
         "bar": "Barra",
@@ -1406,7 +1568,8 @@
         "tag": "Etiqueta superior",
         "title": "Título del sorteo",
         "prizeLabel": "Premio destacado",
-        "subtitle": "Subtítulo / llamada",
+        "prizeValue": "Valor estimado",
+        "subtitle": "Subtítulo / descripción",
         "entryCommand": "Comando de chat"
       },
       "defaults": {

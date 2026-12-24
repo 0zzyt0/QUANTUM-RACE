@@ -4,6 +4,8 @@
  * `packages/suit-protocol` types once SQP-005 lands.
  */
 
+import type { BannerTemplate } from '@quantum-race/suit-renderers/banner-template';
+
 export const SUIT_OVERLAY_VIEWS = [
   'balance',
   'ranking',
@@ -100,11 +102,21 @@ export interface BannerPayload {
   tag?: string;
   /** Optional secondary promo line. */
   subtitle?: string;
-  /** Served by suit-overlay as `/media/<sha256>.<ext>` (ADR-0023 §8). */
+  /** Optional estimated prize value shown when `template.showValue` is on (`SQP-081`). */
+  prizeValue?: string;
+  /** Active profile mode (`demo` renders DEMO badge without real side effects). */
+  mode?: 'demo' | 'production' | null;
+  /** Served by suit-overlay at `/banner-media/<sha256>.<ext>?token=<key>` (`SQP-081`). */
   prizeImageUrl?: string | null;
+  logoImageUrl?: string | null;
   sponsorLogoUrl?: string | null;
   closesAtMs?: number | null;
+  drawAtMs?: number | null;
+  participantCount?: number | null;
+  totalTickets?: number | null;
   entryCommand?: string;
+  /** Full v1 `bannerTemplateSchema` customization (`SQP-081`). */
+  template?: Partial<BannerTemplate> | null;
 }
 
 export type GiveawayOverlayState =
@@ -200,6 +212,27 @@ export function sanitizeGiveawayPayload(payload: GiveawayPayload): GiveawayPaylo
 export function isSafeMediaUrl(url: string | null | undefined): url is string {
   if (!url || typeof url !== 'string') return false;
   return /^\/media\/[a-f0-9]{16,64}\.(png|jpe?g|webp|gif)$/i.test(url);
+}
+
+/** Validate safe key-gated banner media paths (`/banner-media/<64-hex>.<png|jpg|webp>`, SQP-081). */
+export function isSafeBannerMediaPath(url: string | null | undefined): url is string {
+  if (!url || typeof url !== 'string') return false;
+  return /^\/banner-media\/[0-9a-f]{64}\.(png|jpg|webp)$/.test(url);
+}
+
+/** Builds an authenticated same-origin `<img>` src for `/banner-media/<id>?token=<banner_key>`. */
+export function resolveBannerMediaSrc(
+  rawPath: string | null | undefined,
+  token: string,
+): string | null {
+  if (isSafeBannerMediaPath(rawPath)) {
+    if (!token) return null;
+    return `${rawPath}?token=${encodeURIComponent(token)}`;
+  }
+  if (isSafeMediaUrl(rawPath)) {
+    return rawPath;
+  }
+  return null;
 }
 
 /**
