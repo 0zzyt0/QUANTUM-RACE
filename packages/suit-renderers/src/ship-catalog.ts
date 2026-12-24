@@ -190,7 +190,7 @@ export function resolveShipSvgAsset(entry: ShipCatalogEntry): ResolvedShipSvg {
   return { kind: 'fallback', reason: 'svg_missing' };
 }
 
-/** Core 10 ships mapped into the extensible catalog format. */
+/** Core 20 ships mapped into the extensible catalog format. */
 export const DEFAULT_SHIP_CATALOG: readonly ShipCatalogEntry[] = SUIT_SHIPS.map((spec) => ({
   ...spec,
   builtinVectorId: spec.id,

@@ -5,7 +5,7 @@
  */
 import { DEFAULT_SHIP_CATALOG, type ShipCatalogEntry } from './ship-catalog';
 
-export const HANGAR_SHOWCASE_DURATION_MS = 20_000;
+export const HANGAR_SHOWCASE_DURATION_MS = 40_000;
 
 export type HangarSlotPhase = 'enter' | 'spotlight' | 'exit';
 
@@ -42,7 +42,7 @@ function easeInCubic(t: number): number {
 
 /**
  * Compute the deterministic choreography frame for the 20 s Hangar showcase.
- * Covers all 10 ships equally (2.0 s per ship at default duration).
+ * Covers all 20 ships equally (2.0 s per ship at default duration).
  */
 export function getHangarShowcaseFrame(
   elapsedMs: number,

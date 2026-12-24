@@ -89,7 +89,7 @@ export function HangarPreviewPanel() {
   return (
     <SuitPanel
       title={t('hangar.title')}
-      code="HNGR-10"
+      code="HNGR-20"
       tone="cyan"
       className="suit-span-2"
       actions={

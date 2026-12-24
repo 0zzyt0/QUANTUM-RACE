@@ -189,6 +189,116 @@ export const SHIP_3D_CATALOG: readonly Ship3DSpec[] = [
     dark: '#111827',
     engine: 0xfb7185,
   },
+  {
+    id: 'kestrel',
+    name: 'Cernícalo',
+    role: 'Caza de escolta',
+    cmd: '!nave cernicalo',
+    isNew: true,
+    accent: '#38bdf8',
+    hull: '#0284c7',
+    dark: '#0c2340',
+    engine: 0x38f2ff,
+  },
+  {
+    id: 'bison',
+    name: 'Bisonte',
+    role: 'Minero de Quantanium',
+    cmd: '!nave bisonte',
+    isNew: true,
+    accent: '#facc15',
+    hull: '#ca8a04',
+    dark: '#2b2006',
+    engine: 0xfb923c,
+  },
+  {
+    id: 'scarab',
+    name: 'Escarabajo',
+    role: 'Salvamento orbital',
+    cmd: '!nave escarabajo',
+    isNew: true,
+    accent: '#f97316',
+    hull: '#c2410c',
+    dark: '#291408',
+    engine: 0xfbbf24,
+  },
+  {
+    id: 'albatross',
+    name: 'Albatros',
+    role: 'Explorador cuántico',
+    cmd: '!nave albatros',
+    isNew: true,
+    accent: '#60a5fa',
+    hull: '#2563eb',
+    dark: '#101d3b',
+    engine: 0x93c5fd,
+  },
+  {
+    id: 'dragon',
+    name: 'Dragón',
+    role: 'Asaltante asimétrico',
+    cmd: '!nave dragon',
+    isNew: true,
+    accent: '#ef4444',
+    hull: '#b91c1c',
+    dark: '#240b0b',
+    engine: 0xf87171,
+  },
+  {
+    id: 'seraph',
+    name: 'Serafín',
+    role: 'Rescate médico',
+    cmd: '!nave serafin',
+    isNew: true,
+    accent: '#f43f5e',
+    hull: '#e2e8f0',
+    dark: '#334155',
+    engine: 0xfda4af,
+  },
+  {
+    id: 'cipher',
+    name: 'Cifra',
+    role: 'Corredor de datos',
+    cmd: '!nave cifra',
+    isNew: true,
+    accent: '#06b6d4',
+    hull: '#cbd5e1',
+    dark: '#0f2937',
+    engine: 0x22d3ee,
+  },
+  {
+    id: 'umbra',
+    name: 'Umbra',
+    role: 'Bombardero furtivo',
+    cmd: '!nave umbra',
+    isNew: true,
+    accent: '#8b5cf6',
+    hull: '#3b0764',
+    dark: '#0e071a',
+    engine: 0xa78bfa,
+  },
+  {
+    id: 'bastion',
+    name: 'Bastión',
+    role: 'Corbeta de flota',
+    cmd: '!nave bastion',
+    isNew: true,
+    accent: '#94a3b8',
+    hull: '#475569',
+    dark: '#0f172a',
+    engine: 0x38bdf8,
+  },
+  {
+    id: 'pulsar',
+    name: 'Púlsar',
+    role: 'Prototipo de carreras',
+    cmd: '!nave pulsar',
+    isNew: true,
+    accent: '#ec4899',
+    hull: '#db2777',
+    dark: '#2c081a',
+    engine: 0xf472b6,
+  },
 ] as const;
 
 const SHIP_MAP = new Map<string, Ship3DSpec>(SHIP_3D_CATALOG.map((s) => [s.id, s]));
@@ -743,6 +853,171 @@ export function buildShip3D(
         [0.88, 0.12, -1.85],
       ];
       wingSpan = 2.5;
+      break;
+    }
+    case 'bison': {
+      // Industrial Quantanium miner with ore saddlebags & forward laser arm
+      const core = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.85, 2.7), hullMat);
+      core.position.set(0, 0.14, -0.1);
+      core.castShadow = true;
+      const cab = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 10), sharedCanopyMat);
+      cab.scale.set(1.1, 0.72, 1.15);
+      cab.position.set(0, 0.25, 1.35);
+      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 1.65, 10), emissiveMat);
+      pod.rotation.x = Math.PI * 0.5;
+      pod.position.set(0, 0.05, -0.25);
+      addSymmetric(hullGroup, pod, 1.25);
+      const laser = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.12, 1.4, 8).rotateX(Math.PI * 0.5),
+        darkMat,
+      );
+      laser.position.set(0, -0.1, 2.1);
+      hullGroup.add(core, cab, laser);
+      thrusterOffsets = [
+        [-0.78, 0.1, -1.55],
+        [0.78, 0.1, -1.55],
+      ];
+      wingSpan = 1.75;
+      break;
+    }
+    case 'scarab': {
+      // Twin-claw orbital salvager
+      const bay = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.78, 2.4), hullMat);
+      bay.position.set(0, 0.12, -0.35);
+      bay.castShadow = true;
+      const claw = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 2.45), darkMat);
+      claw.position.set(0, 0.08, 1.45);
+      claw.castShadow = true;
+      addSymmetric(hullGroup, claw, 0.88);
+      const tip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.55), emissiveMat);
+      tip.position.set(0, 0.08, 2.65);
+      addSymmetric(hullGroup, tip, 0.88);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.45, 0.85), sharedCanopyMat);
+      cab.position.set(0, 0.46, 0.55);
+      hullGroup.add(bay, cab);
+      thrusterOffsets = [
+        [-0.72, 0.1, -1.65],
+        [0.72, 0.1, -1.65],
+      ];
+      wingSpan = 1.45;
+      break;
+    }
+    case 'dragon': {
+      // Iconic asymmetric tri-wing raider
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.56, 3.1), darkMat);
+      body.position.set(0, 0.08, 0.1);
+      body.castShadow = true;
+      const nose = new THREE.Mesh(
+        new THREE.ConeGeometry(0.62, 2.0, 4).rotateX(Math.PI * 0.5),
+        hullMat,
+      );
+      nose.scale.set(1.0, 0.55, 1);
+      nose.position.set(0, 0.08, 2.45);
+      const longWing = new THREE.Mesh(makeWingGeo(3.1, 1.4, 0.4, 0.85), hullMat);
+      longWing.position.set(0.55, 0.12, -0.2);
+      longWing.castShadow = true;
+      const shortTop = new THREE.Mesh(makeWingGeo(1.75, 1.15, 0.35, 0.55), hullMat);
+      shortTop.scale.x = -1;
+      shortTop.rotation.z = -0.35;
+      shortTop.position.set(-0.55, 0.3, -0.25);
+      const shortBot = new THREE.Mesh(makeWingGeo(1.75, 1.15, 0.35, 0.55), darkMat);
+      shortBot.scale.x = -1;
+      shortBot.rotation.z = 0.35;
+      shortBot.position.set(-0.55, -0.1, -0.25);
+      const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 10), sharedCanopyMat);
+      canopy.scale.set(0.85, 0.48, 1.7);
+      canopy.position.set(0, 0.42, 0.9);
+      hullGroup.add(body, nose, longWing, shortTop, shortBot, canopy);
+      thrusterOffsets = [
+        [-0.45, 0.06, -1.55],
+        [0.45, 0.06, -1.55],
+      ];
+      wingSpan = 2.9;
+      break;
+    }
+    case 'umbra': {
+      // Razor flying-wing stealth bomber
+      const core = new THREE.Mesh(
+        new THREE.ConeGeometry(0.75, 3.2, 4).rotateX(Math.PI * 0.5),
+        darkMat,
+      );
+      core.scale.set(1.3, 0.32, 1);
+      core.position.set(0, 0.05, 0.8);
+      const wing = new THREE.Mesh(makeWingGeo(3.2, 2.2, 0.3, 1.4), darkMat);
+      wing.position.set(0, 0.02, -0.2);
+      wing.castShadow = true;
+      addSymmetric(hullGroup, wing, 0.35);
+      const slit = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.14, 1.1), sharedCanopyMat);
+      slit.position.set(0, 0.24, 0.7);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.6), emissiveMat);
+      trim.position.set(0, 0.08, -0.4);
+      addSymmetric(hullGroup, trim, 1.8);
+      hullGroup.add(core, slit);
+      thrusterOffsets = [
+        [-0.55, 0.04, -1.2],
+        [0.55, 0.04, -1.2],
+      ];
+      wingSpan = 3.2;
+      break;
+    }
+    case 'bastion': {
+      // Heavy arrowhead capital fleet corvette
+      const hull = new THREE.Mesh(
+        new THREE.ConeGeometry(1.55, 4.6, 4).rotateX(Math.PI * 0.5),
+        hullMat,
+      );
+      hull.scale.set(1.35, 0.42, 1);
+      hull.position.set(0, 0.12, 0.6);
+      hull.castShadow = true;
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.55, 2.6), darkMat);
+      deck.position.set(0, 0.1, -0.75);
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.46, 1.25), darkMat);
+      bridge.position.set(0, 0.56, -0.45);
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.2, 0.45), sharedCanopyMat);
+      glass.position.set(0, 0.58, 0.15);
+      hullGroup.add(hull, deck, bridge, glass);
+      thrusterOffsets = [
+        [-0.82, 0.1, -2.1],
+        [-0.28, 0.1, -2.1],
+        [0.28, 0.1, -2.1],
+        [0.82, 0.1, -2.1],
+      ];
+      wingSpan = 2.2;
+      break;
+    }
+    case 'kestrel':
+    case 'albatross':
+    case 'seraph':
+    case 'cipher':
+    case 'pulsar': {
+      // Sleek sculpted starfighter / runner / medical / explorer silhouette
+      const wide = spec.id === 'albatross' || spec.id === 'cipher' ? 1.25 : 1.0;
+      const nose = new THREE.Mesh(
+        new THREE.ConeGeometry(0.62 * wide, 3.2, 6).rotateX(Math.PI * 0.5),
+        hullMat,
+      );
+      nose.scale.set(1.15, 0.46, 1);
+      nose.position.set(0, 0.06, 1.65);
+      nose.castShadow = true;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.35 * wide, 0.5, 2.5), darkMat);
+      body.position.set(0, 0.04, -0.35);
+      body.castShadow = true;
+      const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 10), sharedCanopyMat);
+      canopy.scale.set(0.84, 0.46, 1.85);
+      canopy.position.set(0, 0.42, 0.62);
+      const wR = new THREE.Mesh(makeWingGeo(2.45 * wide, 1.75, 0.48, 0.9), hullMat);
+      wR.position.set(0, 0.06, -0.25);
+      wR.castShadow = true;
+      addSymmetric(hullGroup, wR, 0.52 * wide);
+      const accentBar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 1.5), emissiveMat);
+      accentBar.position.set(0, 0.32, -0.2);
+      hullGroup.add(nose, body, canopy, accentBar);
+      if (spec.id === 'cipher') {
+        const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.1, 14), emissiveMat);
+        dish.position.set(0.75, 0.4, -0.45);
+        hullGroup.add(dish);
+      }
+      wingSpan = 2.65 * wide;
       break;
     }
     default: {

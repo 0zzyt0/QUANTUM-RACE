@@ -30,12 +30,16 @@ import {
 } from './index';
 
 describe('SQP-011 10-ship original catalog (ADR-0023 §12)', () => {
-  it('contains all 10 owner-approved models including Cometa and Espectro', () => {
-    expect(SUIT_SHIP_IDS).toHaveLength(10);
-    expect(SUIT_SHIPS).toHaveLength(10);
+  it('contains all 20 owner-approved models including the 10 new Star Citizen-inspired ships', () => {
+    expect(SUIT_SHIP_IDS).toHaveLength(20);
+    expect(SUIT_SHIPS).toHaveLength(20);
     expect(DEFAULT_SUIT_SHIP).toBe('falcon');
     expect(getSuitShip('comet').name.es).toBe('Cometa');
     expect(getSuitShip('specter').name.es).toBe('Espectro');
+    expect(getSuitShip('kestrel').name.es).toBe('Cernícalo');
+    expect(getSuitShip('bison').name.es).toBe('Bisonte');
+    expect(getSuitShip('bastion').name.es).toBe('Bastión');
+    expect(getSuitShip('pulsar').name.es).toBe('Púlsar');
 
     const seenAliases = new Set<string>();
     for (const ship of SUIT_SHIPS) {
@@ -58,6 +62,11 @@ describe('SQP-011 10-ship original catalog (ADR-0023 §12)', () => {
     expect(suitShipFromName('Espectro')).toBe('specter');
     expect(suitShipFromName('spectre')).toBe('specter');
     expect(suitShipFromName('Tridente')).toBe('trident');
+    expect(suitShipFromName('Cernícalo')).toBe('kestrel');
+    expect(suitShipFromName('Dragón')).toBe('dragon');
+    expect(suitShipFromName('Púlsar')).toBe('pulsar');
+    expect(suitShipFromName('Serafín')).toBe('seraph');
+    expect(suitShipFromName('Bastión')).toBe('bastion');
     expect(suitShipFromName('unknown-ship')).toBeNull();
     expect(suitShipFromName('')).toBeNull();
     expect(suitShipFromName('a'.repeat(40))).toBeNull();
@@ -114,7 +123,7 @@ describe('SQP-011 24x16 2.5D pixel-art sprite matrices and RGBA baker', () => {
 });
 
 describe('SQP-011 20-second Hangar showcase choreography and SSR renderers', () => {
-  it('visits all 10 ships deterministically across the 20 s timeline', () => {
+  it('visits all 20 ships deterministically across the 40 s timeline', () => {
     const visited = new Set<string>();
     const slotMs = HANGAR_SHOWCASE_DURATION_MS / SUIT_SHIPS.length;
 
@@ -131,7 +140,7 @@ describe('SQP-011 20-second Hangar showcase choreography and SSR renderers', () 
       visited.add(mid.activeShip.id);
     }
 
-    expect(visited.size).toBe(10);
+    expect(visited.size).toBe(20);
     expect(getHangarShowcaseFrame(HANGAR_SHOWCASE_DURATION_MS).finished).toBe(true);
     expect(getHangarShowcaseFrame(-500).activeIndex).toBe(0);
   });
@@ -148,15 +157,15 @@ describe('SQP-011 20-second Hangar showcase choreography and SSR renderers', () 
       expect(pxHtml).toContain('shape-rendering="crispEdges"');
     }
 
-    // Spotlight on Cometa (index 8 -> 16,000–18,000 ms)
+    // Spotlight on Cometa (index 8 -> 16,000–18,000 ms across 40 s / 20 ships)
     const liveHtml = renderToStaticMarkup(
       createElement(HangarShowcase, { elapsedMs: 17_000, locale: 'es', artMode: 'pixel' }),
     );
     expect(liveHtml).toContain('Cometa');
     expect(liveHtml).toContain('!nave cometa');
-    expect(liveHtml).toContain('09 / 10');
+    expect(liveHtml).toContain('09 / 20');
 
-    // Reduced-motion static grid renders all 10 models at once
+    // Reduced-motion static grid renders all 20 models at once
     const staticHtml = renderToStaticMarkup(
       createElement(HangarShowcase, {
         elapsedMs: 0,
@@ -167,13 +176,15 @@ describe('SQP-011 20-second Hangar showcase choreography and SSR renderers', () 
     );
     expect(staticHtml).toContain('Comet');
     expect(staticHtml).toContain('Specter');
+    expect(staticHtml).toContain('Albatross');
+    expect(staticHtml).toContain('Bastion');
     expect(staticHtml).toContain('suit-hangar-static-grid');
   });
 });
 
 describe('SQP-079 Hangar SVG default, Pixel Art fallback & data-driven extensible catalog', () => {
-  it('defaults HangarShowcase to SVG for all 10 ships and keeps the 10-ship base catalog intact', () => {
-    expect(DEFAULT_SHIP_CATALOG).toHaveLength(10);
+  it('defaults HangarShowcase to SVG for all 20 ships and keeps the 20-ship catalog intact', () => {
+    expect(DEFAULT_SHIP_CATALOG).toHaveLength(20);
     expect(normalizeHangarArtMode(undefined)).toBe('svg');
     expect(normalizeHangarArtMode('svg')).toBe('svg');
     expect(normalizeHangarArtMode('vector')).toBe('svg');
@@ -188,11 +199,11 @@ describe('SQP-079 Hangar SVG default, Pixel Art fallback & data-driven extensibl
     expect(defaultHtml).toContain('data-ship="falcon"');
     expect(defaultHtml).not.toContain('data-art-fallback-reason');
 
-    // Reduced-motion default renders all 10 ships in SVG mode
+    // Reduced-motion default renders all 20 ships in SVG mode
     const staticDefaultHtml = renderToStaticMarkup(
       createElement(HangarShowcase, { elapsedMs: 0, locale: 'es', reducedMotion: true }),
     );
-    expect(staticDefaultHtml.match(/data-art-mode="svg"/g)).toHaveLength(10);
+    expect(staticDefaultHtml.match(/data-art-mode="svg"/g)).toHaveLength(20);
   });
 
   it('validates SVG URLs safely and falls back to Pixel Art with concrete reason on missing/corrupt/unsafe SVG', () => {
@@ -326,14 +337,14 @@ describe('SQP-079 Hangar SVG default, Pixel Art fallback & data-driven extensibl
     };
 
     const extended = createShipCatalog([newShip]);
-    expect(extended).toHaveLength(11);
+    expect(extended).toHaveLength(21);
 
-    // Last slot (index 10 of 11) spotlights the data-only ship in SVG mode
+    // Last slot (index 20 of 21) spotlights the data-only ship in SVG mode
     const slotMs = HANGAR_SHOWCASE_DURATION_MS / extended.length;
-    const lastSlotMidMs = 10 * slotMs + slotMs * 0.5;
+    const lastSlotMidMs = 20 * slotMs + slotMs * 0.5;
     const frame = getHangarShowcaseFrame(lastSlotMidMs, HANGAR_SHOWCASE_DURATION_MS, extended);
-    expect(frame.activeIndex).toBe(10);
-    expect(frame.totalShips).toBe(11);
+    expect(frame.activeIndex).toBe(20);
+    expect(frame.totalShips).toBe(21);
     expect(frame.activeShip.id).toBe('gladius-data');
 
     const html = renderToStaticMarkup(
@@ -345,7 +356,7 @@ describe('SQP-079 Hangar SVG default, Pixel Art fallback & data-driven extensibl
     );
     expect(html).toContain('Gladius Datos');
     expect(html).toContain('!nave gladius-data');
-    expect(html).toContain('11 / 11');
+    expect(html).toContain('21 / 21');
     expect(html).toContain('data-art-mode="svg"');
     expect(html).toContain('data-ship="gladius-data"');
     expect(html).not.toContain('data-art-fallback-reason');
