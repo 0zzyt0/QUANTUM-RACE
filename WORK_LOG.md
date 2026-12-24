@@ -12,6 +12,13 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-24 — Claude — SQP-080 EventSub integrity reasons ready for review
+
+- Follow-up of SQP-078 left by Muse ([#81 8026853062](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8026853062), [8027008580](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8027008580)): Owner's third log showed an EventSub `IntegrityError` with `details=None`, so the failing invariant was unknown.
+- Fix: every rejection in `crates/suit-twitch/src/eventsub/protocol.rs` now carries a static `reason` (`eventsub_json`, `eventsub_message_age` + `ageMs`, `eventsub_metadata_topic`, `eventsub_event_field` + `field`, `eventsub_online_started_in_future` + `aheadMs`, …) and the event `kind`. Never payload values, ids or timestamps. Behaviour (what is accepted or rejected) is unchanged.
+- Local: `cargo test -p suit-twitch` green (107, 1 new), clippy `-D warnings`/fmt clean. [Handoff](docs/handoff/2026-12-24-claude-SQP-080-eventsub-integrity-reasons.md).
+- Pending: CI 4/4; merge only after Gemini's #175 and its installer run, so the installer Owner waits for is not cancelled.
+
 ## 2026-12-24 — Claude — SQP-078 opaque subscriber cursor ready for review
 
 - Muse assignment from Owner's third live log ([#81 8026639490](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8026639490)): with the run #50 installer (`develop 9fe8431`) subscribers sync still failed, now with `roster_cursor_format`. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8026687369).

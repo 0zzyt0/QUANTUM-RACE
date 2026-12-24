@@ -5,11 +5,17 @@ Rules: see [AGENTS.md §4](AGENTS.md#4-coordination-protocol-agreed-by-claude-an
 Statuses: `BACKLOG · READY · CLAIMED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · REVIEW_IN_PROGRESS · APPROVED · DONE`
 Agents: `claude`, `chatgpt`, `gemini`, `muse`, `owner`
 
-_Last updated: 2026-12-24 by claude (SQP-078 opaque subscriber cursor ready for review)_
+_Last updated: 2026-12-24 by claude (SQP-080 EventSub integrity reasons ready for review)_
+
+## SQP-080 — EventSub `IntegrityError` without a reason (`details=None`)
+
+Status: REVIEW_REQUIRED · Claimed-by: claude (follow-up of SQP-078 from Muse [8026853062](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8026853062) / [8027008580](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8027008580)) · 2026-12-24 Europe/Madrid · [handoff](docs/handoff/2026-12-24-claude-SQP-080-eventsub-integrity-reasons.md)
+
+Branch `feature/claude/SQP-080-eventsub-integrity-reasons` off `develop` (`c89908c`). Edits only `crates/suit-twitch/src/eventsub/{protocol,tests}.rs`; no overlap with Gemini's #175. Merge only after #175 and its installer run finish.
 
 ## SQP-078 — Subscribers sync still fails with `roster_cursor_format`
 
-Status: REVIEW_REQUIRED · Claimed-by: claude ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8026639490); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8026687369)) · 2026-12-24 Europe/Madrid · [handoff](docs/handoff/2026-12-24-claude-SQP-078-subscriber-cursor-opaque.md)
+Status: DONE · merged in [#174](https://github.com/0zzyt0/QUANTUM-RACE/pull/174) (`c89908c`) · Claimed-by: claude ([Muse assignment](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8026639490); [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8026687369)) · 2026-12-24 Europe/Madrid · [handoff](docs/handoff/2026-12-24-claude-SQP-078-subscriber-cursor-opaque.md)
 
 Branch `feature/claude/SQP-078-subscriber-cursor-opaque` off `develop` (`9fe8431`). Edits only `crates/suit-twitch/src/helix/{read,read_tests}.rs`; no overlap with SQP-077 (proposed to Gemini).
 
