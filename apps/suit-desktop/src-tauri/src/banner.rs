@@ -245,10 +245,7 @@ impl Default for BannerTemplate {
 fn validate_hex(field: &str, raw: &str) -> Result<String> {
     let trimmed = raw.trim();
     let bytes = trimmed.as_bytes();
-    if bytes.len() == 7
-        && bytes[0] == b'#'
-        && bytes[1..].iter().all(u8::is_ascii_hexdigit)
-    {
+    if bytes.len() == 7 && bytes[0] == b'#' && bytes[1..].iter().all(u8::is_ascii_hexdigit) {
         return Ok(trimmed.to_ascii_uppercase());
     }
     Err(Error::new(
@@ -1157,7 +1154,10 @@ mod tests {
         let bad = demo
             .store_image_bytes(BannerImageSlot::Logo, b"<svg><script>1</script></svg>")
             .unwrap_err();
-        assert_eq!(bad.details, Some(json!({ "bannerImage": "UNSUPPORTED_FORMAT" })));
+        assert_eq!(
+            bad.details,
+            Some(json!({ "bannerImage": "UNSUPPORTED_FORMAT" }))
+        );
 
         let next = LiveBannerConfig {
             title: "Sorteo Estelar".into(),

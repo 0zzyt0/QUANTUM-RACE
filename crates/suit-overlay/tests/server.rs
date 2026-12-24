@@ -530,7 +530,10 @@ async fn banner_images_require_the_banner_key_and_valid_hash_id() {
     for (path, want) in [
         (format!("/banner-media/{}", stored.id), 401),
         (format!("/banner-media/{}?token={race_key}", stored.id), 401),
-        (format!("/banner-media/not-a-hash.png?token={banner_key}"), 404),
+        (
+            format!("/banner-media/not-a-hash.png?token={banner_key}"),
+            404,
+        ),
         (
             format!("/banner-media/..%2Fkeys.png?token={banner_key}"),
             404,

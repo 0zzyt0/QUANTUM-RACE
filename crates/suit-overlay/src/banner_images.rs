@@ -154,10 +154,8 @@ fn parse_jpg(b: &[u8]) -> Option<BannerImageHeader> {
         if len < 2 || o + len > b.len() {
             return None;
         }
-        let is_sof = (0xC0..=0xCF).contains(&marker)
-            && marker != 0xC4
-            && marker != 0xC8
-            && marker != 0xCC;
+        let is_sof =
+            (0xC0..=0xCF).contains(&marker) && marker != 0xC4 && marker != 0xC8 && marker != 0xCC;
         if is_sof {
             if len < 7 {
                 return None;
@@ -238,9 +236,7 @@ pub fn is_banner_image_id(id: &str) -> bool {
         return false;
     };
     hash.len() == 64
-        && hash
-            .bytes()
-            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        && hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
         && BannerImageFormat::from_ext(ext).is_some()
 }
 
