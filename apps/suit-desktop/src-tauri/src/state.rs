@@ -57,8 +57,12 @@ impl AppState {
             overlay_dir,
             &connections,
         );
-        let banner =
-            crate::banner::BannerHub::for_profile(&data_dir, environment, overlay.hub.clone());
+        let banner = crate::banner::BannerHub::for_profile(
+            &data_dir,
+            environment,
+            overlay.hub.clone(),
+            overlay.banner_images.clone(),
+        );
         // Twitch alerts go to the OBS alerts page (SQP-036).
         let alerts = crate::alerts::AlertPublisher::new(overlay.hub.clone());
         let music = overlay.music.clone();

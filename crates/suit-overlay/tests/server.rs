@@ -36,6 +36,9 @@ async fn fixture() -> Fixture {
             race_music: Some(suit_overlay::RaceMusicStore::new(
                 dir.path().join("race-music"),
             )),
+            banner_images: Some(suit_overlay::BannerImageStore::new(
+                dir.path().join("banner-media"),
+            )),
         },
         hub.clone(),
     )
@@ -348,6 +351,7 @@ async fn a_taken_port_is_reported() {
             keys: f.keys.clone(),
             alert_sounds: None,
             race_music: None,
+            banner_images: None,
         },
         OverlayHub::new(),
     )
@@ -477,5 +481,72 @@ async fn rejected_obs_sources_are_tracked_without_keys_and_cleared_on_valid_conn
     assert_eq!(remaining[0].view, "coin");
 
     let _ = ws.close(None).await;
+    f.server.close().await;
+}
+
+#[tokio::test]
+async fn banner_images_require_the_banner_key_and_valid_hash_id() {
+    let f = fixture().await;
+    let port = f.server.port();
+    let host = format!("127.0.0.1:{port}");
+    let store = suit_overlay::BannerImageStore::new(f._dir.path().join("banner-media"));
+    let mut png = vec![0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+    png.extend_from_slice(&13u32.to_be_bytes());
+    png.extend_from_slice(b"IHDR");
+    png.extend_from_slice(&320u32.to_be_bytes());
+    png.extend_from_slice(&180u32.to_be_bytes());
+    png.extend_from_slice(&[8, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    let stored = store.store(&png).unwrap();
+
+    let banner_key = f.keys.get(Scope::Banner);
+    let race_key = f.keys.get(Scope::Race);
+
+    let (code, head, _body) = http(
+        port,
+        "GET",
+        &format!("/banner-media/{}?token={banner_key}", stored.id),
+        &host,
+    )
+    .await;
+    assert_eq!(code, 200);
+    assert!(head.contains("content-type: image/png"), "{head}");
+    assert!(head.contains("cache-control: no-store"), "{head}");
+    assert!(head.contains("x-content-type-options: nosniff"), "{head}");
+    assert!(
+        head.contains(&format!("content-length: {}", png.len())),
+        "{head}"
+    );
+
+    // Wrong host rejected (421).
+    assert_eq!(
+        http(
+            port,
+            "GET",
+            &format!("/banner-media/{}?token={banner_key}", stored.id),
+            "evil.example"
+        )
+        .await
+        .0,
+        421
+    );
+
+    for (path, want) in [
+        (format!("/banner-media/{}", stored.id), 401),
+        (format!("/banner-media/{}?token={race_key}", stored.id), 401),
+        (
+            format!("/banner-media/not-a-hash.png?token={banner_key}"),
+            404,
+        ),
+        (
+            format!("/banner-media/..%2Fkeys.png?token={banner_key}"),
+            404,
+        ),
+        (
+            format!("/banner-media/{}.png?token={banner_key}", "0".repeat(64)),
+            404,
+        ),
+    ] {
+        assert_eq!(http(port, "GET", &path, &host).await.0, want, "{path}");
+    }
     f.server.close().await;
 }

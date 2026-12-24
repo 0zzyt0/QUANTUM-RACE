@@ -14,6 +14,7 @@
     "./race-track-blueprint": "./src/race-track-blueprint.ts",
     "./race-audio": "./src/race-audio-engine.ts",
     "./ship-catalog": "./src/ship-catalog.ts",
+    "./banner-template": "./src/banner-template.ts",
     "./hangar.css": "./src/hangar.css"
   },
   "scripts": {

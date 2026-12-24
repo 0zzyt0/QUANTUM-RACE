@@ -22,6 +22,7 @@ use tokio::sync::{broadcast, watch};
 
 use crate::OverlayError;
 use crate::alert_sounds::AlertSoundStore;
+use crate::banner_images::{BannerImageStore, is_banner_image_id};
 use crate::hub::OverlayHub;
 use crate::keys::OverlayKeys;
 use crate::race_music::RaceMusicStore;
@@ -48,6 +49,8 @@ pub struct ServerConfig {
     pub alert_sounds: Option<AlertSoundStore>,
     /// The streamer's Race songs, served at `/media/<id>.<ext>` (SQP-045).
     pub race_music: Option<RaceMusicStore>,
+    /// Managed banner prize & logo images, served at `/banner-media/<id>` with the `banner` key (SQP-081).
+    pub banner_images: Option<BannerImageStore>,
 }
 
 /// The v1 page CSP, for the bound port.
@@ -65,6 +68,7 @@ struct Shared {
     files: StaticFiles,
     alert_sounds: Option<AlertSoundStore>,
     race_music: Option<RaceMusicStore>,
+    banner_images: Option<BannerImageStore>,
     port: u16,
     clients: AtomicUsize,
     shutdown: watch::Receiver<bool>,
@@ -120,6 +124,7 @@ pub async fn start(config: ServerConfig, hub: OverlayHub) -> Result<OverlayServe
         files,
         alert_sounds: config.alert_sounds,
         race_music: config.race_music,
+        banner_images: config.banner_images,
         port,
         clients: AtomicUsize::new(0),
         shutdown: shutdown.clone(),
@@ -129,6 +134,7 @@ pub async fn start(config: ServerConfig, hub: OverlayHub) -> Result<OverlayServe
         .route("/assets/{*path}", get(asset))
         .route("/health", get(health))
         .route("/alert-sounds/{kind}", get(alert_sound))
+        .route("/banner-media/{file}", get(banner_image))
         .route("/media/{file}", get(race_song))
         .route("/ws", get(ws))
         .fallback(not_found)
@@ -295,6 +301,39 @@ async fn alert_sound(
 /// snapshot. Anything that is not a stored song's exact file name is 404.
 async fn race_song(State(s): State<Arc<Shared>>, Path(file): Path<String>) -> Response {
     let Some(store) = s.race_music.clone() else {
+        return status(StatusCode::NOT_FOUND);
+    };
+    match tokio::task::spawn_blocking(move || store.read(&file)).await {
+        Ok(Some((format, bytes))) => {
+            no_store(([(header::CONTENT_TYPE, format.content_type())], bytes).into_response())
+        }
+        _ => status(StatusCode::NOT_FOUND),
+    }
+}
+
+#[derive(Deserialize)]
+struct BannerMediaQuery {
+    token: Option<String>,
+}
+
+/// A managed banner prize or logo image (`SQP-081`), served strictly to pages
+/// presenting the `banner` scope key. Missing/wrong keys answer 401; invalid
+/// or unknown filenames answer 404, never leaking host paths.
+async fn banner_image(
+    State(s): State<Arc<Shared>>,
+    Path(file): Path<String>,
+    query: Result<Query<BannerMediaQuery>, QueryRejection>,
+) -> Response {
+    let Ok(Query(q)) = query else {
+        return status(StatusCode::UNAUTHORIZED);
+    };
+    if q.token.as_deref().and_then(|t| s.keys.scope_of(t)) != Some(View::Banner.scope()) {
+        return status(StatusCode::UNAUTHORIZED);
+    }
+    if !is_banner_image_id(&file) {
+        return status(StatusCode::NOT_FOUND);
+    }
+    let Some(store) = s.banner_images.clone() else {
         return status(StatusCode::NOT_FOUND);
     };
     match tokio::task::spawn_blocking(move || store.read(&file)).await {

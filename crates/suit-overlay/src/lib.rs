@@ -10,6 +10,7 @@
 //!   (the §8 secrecy rule); [`OverlayHub`] adds a defense-in-depth filter.
 
 mod alert_sounds;
+mod banner_images;
 mod hub;
 mod keys;
 mod race_music;
@@ -20,6 +21,11 @@ mod views;
 pub use alert_sounds::{
     ALERT_SOUND_KINDS, AlertSoundError, AlertSoundFormat, AlertSoundStore, MAX_ALERT_SOUND_BYTES,
     StoredAlertSound, alert_sound_kind,
+};
+pub use banner_images::{
+    BannerImageError, BannerImageFormat, BannerImageHeader, BannerImageStore,
+    MAX_BANNER_IMAGE_BYTES, MAX_BANNER_IMAGE_PIXELS, MAX_BANNER_IMAGE_SIDE, MIN_BANNER_IMAGE_SIDE,
+    StoredBannerImage, inspect_banner_image, is_banner_image_id,
 };
 pub use hub::{Envelope, EnvelopeKind, OverlayHub, OverlayRejection};
 pub use keys::{KEY_MAX_LEN, KEY_MIN_LEN, OverlayKeys};
