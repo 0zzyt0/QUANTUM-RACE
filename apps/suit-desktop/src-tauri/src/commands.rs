@@ -1272,7 +1272,7 @@ mod bank_bulk_tests {
         assert_eq!(qc_of(&db.pool, offline_uid).await, 0);
 
         let mut conn = db.pool.acquire().await.unwrap();
-        let audit_sql = "SELECT COUNT(*) FROM audit_log WHERE action = 'bank.bulk_action'";
+        let audit_sql = "SELECT COUNT(*) FROM audit_logs WHERE action = 'bank.bulk_action'";
         let audit_count: (i64,) = sqlx::query_as(audit_sql)
             .fetch_one(&mut *conn)
             .await
