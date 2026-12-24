@@ -352,22 +352,25 @@ async fn ws(
         .and_then(|h| h.to_str().ok())
         .unwrap_or_default();
     let port = s.port;
-    // SQP-072: a refused OBS source is logged with the reason, never the key.
-    let refuse = |code: StatusCode, why: &'static str, view: Option<&str>| {
+    // SQP-072 / SQP-077: a refused OBS source is logged and tracked for UI
+    // guidance with a static reason code, never the key.
+    let refuse = |code: StatusCode, why: &'static str, reason: &'static str, view: Option<&str>| {
+        s.hub.record_rejection(view, code.as_u16(), reason);
         tracing::warn!(
             target: "suit::obs",
             status = code.as_u16(),
             view = view.unwrap_or_default(),
+            reason,
             "OBS source refused: {why}"
         );
         status(code)
     };
     if origin != format!("http://127.0.0.1:{port}") && origin != format!("http://localhost:{port}")
     {
-        return refuse(StatusCode::FORBIDDEN, "wrong origin", None);
+        return refuse(StatusCode::FORBIDDEN, "wrong origin", "wrong_origin", None);
     }
     let Ok(Query(q)) = query else {
-        return refuse(StatusCode::UNAUTHORIZED, "bad query", None);
+        return refuse(StatusCode::UNAUTHORIZED, "bad query", "bad_query", None);
     };
     let requested = q
         .view
@@ -377,16 +380,23 @@ async fn ws(
         return refuse(
             StatusCode::UNAUTHORIZED,
             "wrong or missing key",
+            "wrong_or_missing_key",
             requested.as_deref(),
         );
     };
     let Some(view) = q.view.as_deref().and_then(View::parse) else {
-        return refuse(StatusCode::FORBIDDEN, "unknown view", requested.as_deref());
+        return refuse(
+            StatusCode::FORBIDDEN,
+            "unknown view",
+            "unknown_view",
+            requested.as_deref(),
+        );
     };
     if view.scope() != scope {
         return refuse(
             StatusCode::FORBIDDEN,
             "key not valid for this view",
+            "key_wrong_scope",
             requested.as_deref(),
         );
     }
@@ -398,6 +408,7 @@ async fn ws(
         return refuse(
             StatusCode::TOO_MANY_REQUESTS,
             "too many pages",
+            "too_many_pages",
             Some(view.as_str()),
         );
     };
@@ -406,6 +417,7 @@ async fn ws(
         .max_frame_size(MAX_CLIENT_MESSAGE)
         .on_upgrade(move |socket| async move {
             let shared = slot.0.clone();
+            shared.hub.clear_rejection(view);
             tracing::info!(
                 target: "suit::obs",
                 view = view.as_str(),

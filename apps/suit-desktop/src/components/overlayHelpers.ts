@@ -9,7 +9,7 @@ import {
   isClosedRaceTrack,
   type RaceTrackId,
 } from '@quantum-race/suit-renderers/race-model';
-import type { IpcError, OverlayStatus, OverlayView } from '../ipc';
+import type { IpcError, OverlayRejection, OverlayStatus, OverlayView } from '../ipc';
 
 export type OverlayLedStatus = 'online' | 'offline' | 'standby' | 'error';
 
@@ -221,6 +221,28 @@ export interface ObsLinkSummary {
   hintParams?: Record<string, string>;
 }
 
+export interface ObsRejectionSummary {
+  views: string[];
+  totalCount: number;
+  hasKeyError: boolean;
+}
+
+/** Summarizes rejected OBS sources (`SQP-077`) without exposing any secret/key. */
+export function summarizeObsRejections(
+  rejectedSources?: readonly OverlayRejection[] | null,
+): ObsRejectionSummary {
+  if (!rejectedSources || rejectedSources.length === 0) {
+    return { views: [], totalCount: 0, hasKeyError: false };
+  }
+  const views = rejectedSources.map((r) => r.view);
+  const totalCount = rejectedSources.reduce((sum, r) => sum + r.count, 0);
+  const hasKeyError = rejectedSources.some(
+    (r) =>
+      r.status === 401 || r.reason === 'wrong_or_missing_key' || r.reason === 'key_wrong_scope',
+  );
+  return { views, totalCount, hasKeyError };
+}
+
 /** Derives Home COMMS-01 OBS link telemetry from authoritative `overlay_get_status`. */
 export function summarizeObsLink(
   status: OverlayStatus | null,
@@ -244,6 +266,19 @@ export function summarizeObsLink(
   }
   const endpoint = `127.0.0.1:${status.port}`;
   if (status.running) {
+    const rejections = summarizeObsRejections(status.rejectedSources);
+    if (rejections.views.length > 0) {
+      return {
+        led: 'standby',
+        badge: 'standby',
+        stateKey: 'obs.summary.keyRejected',
+        hintKey: 'obs.summary.keyRejectedHint',
+        hintParams: {
+          views: rejections.views.join(', '),
+          count: String(rejections.totalCount),
+        },
+      };
+    }
     return {
       led: 'online',
       badge: 'online',

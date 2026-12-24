@@ -111,8 +111,26 @@ pub async fn is_quarantined(conn: &mut SqliteConnection, user: UserId) -> Result
     Ok(action.as_deref() == Some("quarantine"))
 }
 
+/// True when `twitch_user_id` is the profile's verified broadcaster bound in
+/// `application_settings` (`suit_twitch_broadcaster`). Twitch does not allow a
+/// broadcaster to follow their own channel, so the owner decision (`SQP-077`)
+/// grants the broadcaster follower-equivalent eligibility for participation
+/// commands and minigames (passive presence and monetization remain excluded
+/// at the Twitch ingestion layer).
+async fn is_channel_broadcaster(conn: &mut SqliteConnection, twitch_user_id: &str) -> Result<bool> {
+    let row: Option<bool> = sqlx::query_scalar(
+        "SELECT value_json = json_quote(?) FROM application_settings WHERE key = 'suit_twitch_broadcaster'",
+    )
+    .bind(twitch_user_id)
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    Ok(row == Some(true))
+}
+
 /// The single eligibility check. Run it inside the transaction of the write it
-/// guards. Order: blacklist, quarantine, follower status.
+/// guards. Order: blacklist, quarantine, follower status (broadcaster counts
+/// as follower-eligible without following themselves, SQP-077).
 pub async fn eligibility(
     conn: &mut SqliteConnection,
     user: UserId,
@@ -125,7 +143,8 @@ pub async fn eligibility(
     if purpose != Purpose::WalletQuery && is_quarantined(conn, user).await? {
         return Ok(Verdict::Quarantined);
     }
-    Ok(match (v.is_follower, purpose) {
+    let follower_ok = v.is_follower || is_channel_broadcaster(conn, &v.twitch_user_id).await?;
+    Ok(match (follower_ok, purpose) {
         (true, _) => Verdict::Allowed,
         (false, Purpose::Giveaway { public: true }) => Verdict::AllowedAsGuest,
         (false, _) => Verdict::NotFollower,

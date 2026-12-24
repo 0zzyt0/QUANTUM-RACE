@@ -49,6 +49,7 @@ import {
   isLoopbackOverlayUrl,
   mapOverlayErrorKey,
   maskOverlayUrl,
+  summarizeObsRejections,
   type ObsLangPreset,
   type ObsLayoutPreset,
   type ObsMotionPreset,
@@ -241,6 +242,14 @@ export function ObsOverlayPage() {
   const coreViews = OVERLAY_VIEW_META.filter((m) => m.group === 'core');
   const gameViews = OVERLAY_VIEW_META.filter((m) => m.group === 'games');
   const endpoint = status ? `http://127.0.0.1:${status.port}` : 'http://127.0.0.1:8787';
+  const rejectionSummary = useMemo(
+    () => summarizeObsRejections(status?.rejectedSources),
+    [status?.rejectedSources],
+  );
+  const rejectionByView = useMemo(
+    () => new Map((status?.rejectedSources ?? []).map((r) => [r.view, r])),
+    [status?.rejectedSources],
+  );
 
   const renderGroup = (items: readonly (typeof OVERLAY_VIEW_META)[number][]) => (
     <div className="suit-obs-list">
@@ -251,6 +260,7 @@ export function ObsOverlayPage() {
         const shownUrl = fullUrl ? (isRevealed ? fullUrl : maskOverlayUrl(fullUrl)) : '—';
         const isCopied = copiedView === meta.view;
         const copyFailed = copyFailedView === meta.view;
+        const rejection = rejectionByView.get(meta.view);
 
         return (
           <div key={meta.view} className="suit-obs-row">
@@ -259,6 +269,14 @@ export function ObsOverlayPage() {
                 <p className="suit-title">{t(`obs.views.${meta.view}`)}</p>
                 <span className="suit-cmd-chip suit-num">{meta.scope}</span>
                 <span className="suit-hint suit-num">{meta.recommendedSize}</span>
+                {rejection && (
+                  <StatusBadge status="error" showLed>
+                    {t('obs.rejectedBadge', {
+                      status: rejection.status,
+                      count: rejection.count,
+                    })}
+                  </StatusBadge>
+                )}
               </div>
               <div className="suit-obs-row-actions">
                 <span className="suit-obs-reveal-warn">{t('obs.revealStreamWarn')}</span>
@@ -352,6 +370,45 @@ export function ObsOverlayPage() {
             <div className="suit-inline-alert is-ok" role="status">
               <Check size={15} aria-hidden />
               <span>{t('obs.rotatedSuccess')}</span>
+            </div>
+          )}
+
+          {rejectionSummary.views.length > 0 && (
+            <div className="suit-inline-alert is-warn" role="alert">
+              <AlertTriangle size={16} aria-hidden />
+              <div className="suit-obs-server">
+                <strong>
+                  {t('obs.rejectedBannerTitle', { count: rejectionSummary.totalCount })}
+                </strong>
+                <span>
+                  {t('obs.rejectedBannerDesc', { views: rejectionSummary.views.join(', ') })}
+                </span>
+                <div className="suit-obs-actions">
+                  {rejectionSummary.views.map((viewName) => {
+                    const matched = OVERLAY_VIEW_META.find((m) => m.view === viewName);
+                    const base = matched ? urlMap.get(matched.view) : undefined;
+                    if (!matched || !base) return null;
+                    const full = buildObsSourceUrl(base, options, matched.view);
+                    const isCopied = copiedView === matched.view;
+                    return (
+                      <SuitButton
+                        key={matched.view}
+                        variant="primary"
+                        onClick={() => handleCopyUrl(matched.view, full)}
+                      >
+                        {isCopied ? (
+                          <Check size={14} aria-hidden />
+                        ) : (
+                          <Copy size={14} aria-hidden />
+                        )}
+                        {isCopied
+                          ? t('obs.copied')
+                          : t('obs.copyRejectedUrl', { view: matched.view })}
+                      </SuitButton>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           )}
 

@@ -431,3 +431,41 @@ async fn race_songs_are_served_only_by_their_exact_stored_name() {
     assert_eq!(http(port, "GET", &url, &host).await.0, 404, "removed");
     f.server.close().await;
 }
+
+#[tokio::test]
+async fn rejected_obs_sources_are_tracked_without_keys_and_cleared_on_valid_connect() {
+    let f = fixture().await;
+    let port = f.server.port();
+    let origin = format!("http://127.0.0.1:{port}");
+    let leaked_key = "OLD_KEY_MUST_NEVER_APPEAR_IN_REJECTION_0123456789";
+
+    assert_eq!(
+        refused(port, &format!("token={leaked_key}&view=race"), Some(&origin)).await,
+        401
+    );
+    assert_eq!(
+        refused(port, &format!("token={leaked_key}&view=race"), Some(&origin)).await,
+        401
+    );
+    assert_eq!(refused(port, "view=coin", Some(&origin)).await, 401);
+
+    let rejected = f.hub.rejected_sources();
+    assert_eq!(rejected.len(), 2);
+    let race_rej = rejected.iter().find(|r| r.view == "race").unwrap();
+    assert_eq!(race_rej.status, 401);
+    assert_eq!(race_rej.reason, "wrong_or_missing_key");
+    assert_eq!(race_rej.count, 2);
+    let serialized = serde_json::to_string(&rejected).unwrap();
+    assert!(!serialized.contains(leaked_key));
+
+    // Once the race OBS source reconnects with the current key, its alert clears.
+    let mut ws = connect(&f, View::Race).await;
+    // Wait briefly for the upgraded task to run clear_rejection.
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let remaining = f.hub.rejected_sources();
+    assert_eq!(remaining.len(), 1);
+    assert_eq!(remaining[0].view, "coin");
+
+    let _ = ws.close(None).await;
+    f.server.close().await;
+}

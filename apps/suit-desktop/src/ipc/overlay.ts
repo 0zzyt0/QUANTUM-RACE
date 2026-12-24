@@ -25,17 +25,31 @@ export interface OverlayUrl {
 }
 
 /**
+ * Refused OBS WebSocket auth/origin attempt tracked by Rust (`SQP-077`).
+ * Never contains keys or raw query strings.
+ */
+export interface OverlayRejection {
+  view: string;
+  status: number;
+  reason: string;
+  atMs: number;
+  count: number;
+}
+
+/**
  * The loopback overlay server (`127.0.0.1:<port>`).
  *
  * - `running: false` with `error`: the app keeps working without OBS (port
  *   taken, overlay build missing). Offer `restart`.
  * - `urls` are listed even when it is not running, so OBS can be set up first.
+ * - `rejectedSources` lists OBS views currently refused (e.g. 401 old key).
  */
 export interface OverlayStatus {
   running: boolean;
   port: number;
   error: string | null;
   urls: OverlayUrl[];
+  rejectedSources?: OverlayRejection[];
 }
 
 export const overlayIpc = {
