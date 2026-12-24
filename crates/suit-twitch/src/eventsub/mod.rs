@@ -26,6 +26,7 @@ pub struct TopicFailure {
     pub topic: &'static str,
     pub status: Option<u16>,
     pub code: ErrorCode,
+    pub reason: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

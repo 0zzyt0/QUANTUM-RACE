@@ -391,3 +391,78 @@ async fn future_helix_start_is_not_proof_of_live_status() {
     reply(&s,"/streams",json!({"data":[{"type":"live","user_id":"456","id":"789","viewer_count":7,"started_at":"2099-01-01T10:00:00Z"}]})).await;
     assert!(h.stream_status("456").await.is_err());
 }
+
+#[tokio::test]
+async fn followers_sync_handles_twitch_total_drift_cross_page_duplicates_and_rejects_truncation() {
+    let (h, s) = helix().await;
+    let (_dir, pool) = database(Production).await;
+
+    // Page 1 reports total=10 with 5 followers; page 2 drifts total=11, repeats user 15 across
+    // the cursor boundary, has an empty display name and uppercase login, and ends with empty
+    // cursor string — yielding 9 unique followers (within drift tolerance of total 11).
+    let mut legacy = follower("19");
+    legacy["user_login"] = json!("LegacyPilot");
+    legacy["user_name"] = json!("");
+    reply(
+        &s,
+        "/channels/followers",
+        json!({
+            "total": 10,
+            "data": [follower("11"), follower("12"), follower("13"), follower("14"), follower("15")],
+            "pagination": {"cursor": "c1"}
+        }),
+    )
+    .await;
+    Mock::given(path("/channels/followers"))
+        .and(query_param("after", "c1"))
+        .and(query_param("broadcaster_id", "456"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "total": 11,
+            "data": [follower("15"), follower("16"), follower("17"), follower("18"), legacy],
+            "pagination": {"cursor": ""}
+        })))
+        .expect(1)
+        .mount(&s)
+        .await;
+
+    let summary = h.sync_followers("456", &pool).await.unwrap();
+    assert_eq!(summary.payload.total, 9);
+    let stored: i64 = sqlx::query_scalar("SELECT count(*) FROM users WHERE is_follower=1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(stored, 9);
+    let (login, display_name): (String, String) =
+        sqlx::query_as("SELECT login, display_name FROM users WHERE twitch_user_id='19'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        (login.as_str(), display_name.as_str()),
+        ("legacypilot", "legacypilot")
+    );
+
+    // Severe truncation (missing scope returning 0 of 20, or half-truncated 5 of 20) MUST still
+    // fail with IntegrityError + reason `roster_truncated` and preserve the 9 synced followers.
+    for truncated in [
+        json!({"total": 20, "data": [], "pagination": {}}),
+        json!({
+            "total": 20,
+            "data": [follower("21"), follower("22"), follower("23"), follower("24"), follower("25")],
+            "pagination": {}
+        }),
+    ] {
+        reply(&s, "/channels/followers", truncated).await;
+        let err = h.sync_followers("456", &pool).await.unwrap_err();
+        assert_eq!(err.code, ErrorCode::IntegrityError);
+        assert_eq!(
+            err.details.as_ref().and_then(|d| d["reason"].as_str()),
+            Some("roster_truncated")
+        );
+    }
+    let preserved: i64 = sqlx::query_scalar("SELECT count(*) FROM users WHERE is_follower=1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(preserved, 9);
+}

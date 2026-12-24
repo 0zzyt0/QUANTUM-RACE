@@ -32,15 +32,21 @@ pub(crate) fn valid_login(s: &str) -> bool {
 }
 
 impl User {
-    pub(crate) fn checked(self) -> Result<Self> {
-        if !valid_id(&self.id)
-            || self.id.len() > 20
-            || !valid_login(&self.login)
-            || self.display_name.is_empty()
-            || self.display_name.encode_utf16().count() > 64
+    pub(crate) fn checked(mut self) -> Result<Self> {
+        if !valid_id(&self.id) || self.id.len() > 20 {
+            return Err(invalid_reason("user_id"));
+        }
+        self.login.make_ascii_lowercase();
+        if !valid_login(&self.login) {
+            return Err(invalid_reason("user_login"));
+        }
+        if self.display_name.is_empty() {
+            self.display_name = self.login.clone();
+        }
+        if self.display_name.encode_utf16().count() > 64
             || self.display_name.chars().any(char::is_control)
         {
-            return Err(invalid());
+            return Err(invalid_reason("user_display_name"));
         }
         Ok(self)
     }
@@ -48,6 +54,13 @@ impl User {
 
 pub(crate) fn invalid() -> Error {
     Error::integrity("Invalid Twitch response")
+}
+
+/// Integrity error carrying a static, secret-free diagnostic reason code
+/// (`SQP-073`) so UI and diagnostic logs can identify which invariant failed.
+pub(crate) fn invalid_reason(reason: &'static str) -> Error {
+    Error::integrity("Invalid Twitch response")
+        .with_details(serde_json::json!({ "twitch": "INVALID_RESPONSE", "reason": reason }))
 }
 pub(crate) fn timestamp(s: &str) -> Result<Millis> {
     if !s.ends_with('Z') || s.len() > 30 {

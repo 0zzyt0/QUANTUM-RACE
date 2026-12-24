@@ -1,7 +1,7 @@
 use super::{Event, Phase};
 use crate::{
     User,
-    membership::{invalid, timestamp},
+    membership::{invalid, invalid_reason, timestamp},
 };
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -58,17 +58,43 @@ pub(super) fn envelope(raw: &str, now: Millis) -> Result<Value> {
 
 pub(super) type Registry = HashMap<String, &'static str>;
 
+/// Twitch echoes optional unused condition fields as `""` or `null` (for
+/// example `channel.raid` subscribed with `{"to_broadcaster_user_id":"<id>"}`
+/// comes back with `{"from_broadcaster_user_id":"","to_broadcaster_user_id":"<id>"}`).
+/// Every required key must match verbatim; any extra key must be empty/null.
+fn condition_matches(actual: &Value, expected: &Value) -> bool {
+    let (Some(actual), Some(expected)) = (actual.as_object(), expected.as_object()) else {
+        return false;
+    };
+    if !expected
+        .iter()
+        .all(|(k, v)| actual.get(k).is_some_and(|got| got == v))
+    {
+        return false;
+    }
+    actual.iter().all(|(k, v)| {
+        expected.contains_key(k) || v.is_null() || matches!(v, Value::String(s) if s.is_empty())
+    })
+}
+
 pub(super) fn check_subscription(s: &Value, expected: &Value) -> Result<String> {
-    if s["type"] != expected["type"]
-        || s["version"] != expected["version"]
-        || s["status"] != "enabled"
-        || s["condition"] != expected["condition"]
-        || s["transport"]["method"] != "websocket"
+    if s["type"] != expected["type"] || s["version"] != expected["version"] {
+        return Err(invalid_reason("eventsub_type_version"));
+    }
+    if s["status"] != "enabled" {
+        return Err(invalid_reason("eventsub_status"));
+    }
+    if !condition_matches(&s["condition"], &expected["condition"]) {
+        return Err(invalid_reason("eventsub_condition"));
+    }
+    if s["transport"]["method"] != "websocket"
         || s["transport"]["session_id"] != expected["transport"]["session_id"]
     {
-        return Err(invalid());
+        return Err(invalid_reason("eventsub_transport"));
     }
-    Ok(opaque(&s["id"])?.into())
+    Ok(opaque(&s["id"])
+        .map_err(|_| invalid_reason("eventsub_id"))?
+        .into())
 }
 
 pub(super) fn notification(

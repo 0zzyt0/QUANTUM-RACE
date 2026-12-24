@@ -43,6 +43,7 @@ export interface TwitchFailedTopic {
   topic: string;
   status?: number;
   code: string;
+  reason?: string;
 }
 
 export interface TwitchStreamWatcherStatus {
