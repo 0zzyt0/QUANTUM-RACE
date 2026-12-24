@@ -230,4 +230,32 @@ describe('SQP-018 OBS Overlay URL masking, presets & telemetry helpers', () => {
       hintParams: { views: 'race, coin', count: '220' },
     });
   });
+
+  it('scopes SQP-079 hangarArt preset strictly to hangar (omits default svg, emits ?art=pixel)', () => {
+    const hangarBase = 'http://127.0.0.1:8787/overlay/hangar?token=SECRET_HANGAR';
+    const raceBase = 'http://127.0.0.1:8787/overlay/race?token=SECRET_RACE';
+
+    const defaultHangar = buildObsSourceUrl(
+      hangarBase,
+      { ...DEFAULT_OBS_URL_OPTIONS, hangarArt: 'svg' },
+      'hangar',
+    );
+    expect(defaultHangar).toContain('token=SECRET_HANGAR');
+    expect(defaultHangar).not.toContain('art=');
+
+    const pixelHangar = buildObsSourceUrl(
+      hangarBase,
+      { ...DEFAULT_OBS_URL_OPTIONS, hangarArt: 'pixel' },
+      'hangar',
+    );
+    expect(pixelHangar).toContain('token=SECRET_HANGAR');
+    expect(pixelHangar).toContain('art=pixel');
+
+    const raceWithPixelHangar = buildObsSourceUrl(
+      raceBase,
+      { ...DEFAULT_OBS_URL_OPTIONS, hangarArt: 'pixel' },
+      'race',
+    );
+    expect(raceWithPixelHangar).not.toContain('art=');
+  });
 });

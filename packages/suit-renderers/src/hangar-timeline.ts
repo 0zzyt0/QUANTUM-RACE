@@ -3,7 +3,7 @@
  * Pure clock-driven math (zero Math.random()) so OBS browser sources and
  * desktop previews stay frame-accurate across reconnects and seeks.
  */
-import { SUIT_SHIPS, type SuitShipSpec } from './ships';
+import { DEFAULT_SHIP_CATALOG, type ShipCatalogEntry } from './ship-catalog';
 
 export const HANGAR_SHOWCASE_DURATION_MS = 20_000;
 
@@ -11,7 +11,8 @@ export type HangarSlotPhase = 'enter' | 'spotlight' | 'exit';
 
 export interface HangarShowcaseFrame {
   activeIndex: number;
-  activeShip: SuitShipSpec;
+  activeShip: ShipCatalogEntry;
+  totalShips: number;
   /** Overall normalized timeline progress in [0, 1]. */
   progress: number;
   /** Normalized progress within the current ship's 2 s spotlight slot in [0, 1]. */
@@ -46,17 +47,19 @@ function easeInCubic(t: number): number {
 export function getHangarShowcaseFrame(
   elapsedMs: number,
   durationMs = HANGAR_SHOWCASE_DURATION_MS,
+  ships: readonly ShipCatalogEntry[] = DEFAULT_SHIP_CATALOG,
 ): HangarShowcaseFrame {
+  const catalog = ships.length > 0 ? ships : DEFAULT_SHIP_CATALOG;
   const safeDuration = Math.max(1000, durationMs);
   const clamped = Math.max(0, Math.min(elapsedMs, safeDuration));
   const finished = elapsedMs >= safeDuration;
   const progress = clamped / safeDuration;
 
-  const count = SUIT_SHIPS.length;
+  const count = catalog.length;
   const slotDuration = safeDuration / count;
   const rawIndex = Math.floor(clamped / slotDuration);
   const activeIndex = Math.min(count - 1, Math.max(0, rawIndex));
-  const activeShip = SUIT_SHIPS[activeIndex] ?? SUIT_SHIPS[0]!;
+  const activeShip = catalog[activeIndex] ?? catalog[0]!;
   const slotElapsed = finished ? slotDuration : clamped - activeIndex * slotDuration;
   const slotProgress = Math.max(0, Math.min(1, slotElapsed / slotDuration));
 
@@ -90,6 +93,7 @@ export function getHangarShowcaseFrame(
   return {
     activeIndex,
     activeShip,
+    totalShips: count,
     progress,
     slotProgress,
     phase,

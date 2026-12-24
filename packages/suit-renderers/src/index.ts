@@ -23,12 +23,28 @@ export {
   SHIP_SPRITE_WIDTH,
   SuitShipPixelArt,
   VALID_SPRITE_TOKENS,
+  matrixToPixelRects,
   shipSpriteToPixelRects,
   shipSpriteToRgba,
   type PixelRect,
   type ShipSpriteRgba,
   type SuitShipPixelArtProps,
 } from './ship-sprites';
+export {
+  DEFAULT_SHIP_CATALOG,
+  createShipCatalog,
+  isValidPixelMatrix,
+  normalizeHangarArtMode,
+  resolveShipSvgAsset,
+  validateShipSvgUrl,
+  type HangarArtMode,
+  type ResolvedShipSvg,
+  type ShipCatalogEntry,
+  type ShipSvgAsset,
+  type ShipSvgFallbackReason,
+  type ShipSvgPathSpec,
+} from './ship-catalog';
+export { SuitShipArt, type ShipArtFallbackEvent, type SuitShipArtProps } from './ship-art';
 export {
   HANGAR_SHOWCASE_DURATION_MS,
   getHangarShowcaseFrame,

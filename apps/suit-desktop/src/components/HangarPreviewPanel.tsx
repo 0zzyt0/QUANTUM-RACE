@@ -31,7 +31,7 @@ export function HangarPreviewPanel() {
   const locale: SuitLocale = i18n.language === 'en' ? 'en' : 'es';
 
   const [mode, setMode] = useState<HangarMode>('catalog');
-  const [artMode, setArtMode] = useState<ArtMode>('pixel');
+  const [artMode, setArtMode] = useState<ArtMode>('vector');
   const [selectedId, setSelectedId] = useState<SuitShipId>('falcon');
   const [turbo, setTurbo] = useState(false);
 

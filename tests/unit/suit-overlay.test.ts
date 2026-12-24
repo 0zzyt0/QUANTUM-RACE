@@ -1062,3 +1062,37 @@ describe('SQP-038 Quantum Race 5 closed circuits, customizable laps, and music s
     );
   });
 });
+
+describe('SQP-079 Hangar OBS overlay SVG default & ?art= parameter', () => {
+  it('defaults /overlay/hangar art mode to svg and supports ?art=vector and ?art=pixel', () => {
+    const def = readOverlayParams({ pathname: '/overlay/hangar', search: '?token=t1' });
+    expect(def.view).toBe('hangar');
+    expect(def.art).toBe('svg');
+
+    const vectorAlias = readOverlayParams({
+      pathname: '/overlay/hangar',
+      search: '?token=t1&art=vector',
+    });
+    expect(vectorAlias.art).toBe('svg');
+
+    const pixelFallback = readOverlayParams({
+      pathname: '/overlay/hangar',
+      search: '?token=t1&art=pixel',
+    });
+    expect(pixelFallback.art).toBe('pixel');
+
+    const unknownArt = readOverlayParams({
+      pathname: '/overlay/hangar',
+      search: '?token=t1&art=unknown',
+    });
+    expect(unknownArt.art).toBe('svg');
+
+    // Ensure GameStageOverlay wires params.art rather than hardcoding pixel art
+    const stageSrc = readFileSync(
+      resolve(ROOT, 'apps/suit-overlay/src/views/GameStageOverlay.tsx'),
+      'utf8',
+    );
+    expect(stageSrc).toContain('artMode={params.art}');
+    expect(stageSrc).not.toContain('artMode="pixel"');
+  });
+});

@@ -2,6 +2,7 @@ import {
   normalizeRaceMusicTrack,
   type RaceMusicTrackId,
 } from '@quantum-race/suit-renderers/race-3d-contract';
+import { normalizeHangarArtMode } from '@quantum-race/suit-renderers/ship-catalog';
 import {
   RACE_MAX_LAPS,
   RACE_MIN_LAPS,
@@ -29,6 +30,8 @@ export interface SuitOverlayParams {
   style: AlertVisualStyle;
   /** Render mode for 3D-capable overlays (`coin` defaults to `'3d'`, `?mode=2d` selects lightweight 2D fallback). */
   mode: OverlayRenderMode;
+  /** Hangar art style (`?art=svg|vector|pixel`, default `'svg'` with automatic pixel-art fallback, SQP-079). */
+  art: 'svg' | 'pixel';
   /** Optional Race soundtrack selection (`?music=auto|off|<trackId>`). */
   music?: RaceMusicTrackId;
   /** Optional Race demo/preview circuit (`?track=<trackId>`). */
@@ -87,6 +90,7 @@ export function readOverlayParams(loc: { pathname: string; search: string }): Su
     motion: motion === 'reduced' || motion === 'full' ? motion : 'auto',
     style: style === 'quantum-surge' || style === 'minimal-hud' ? style : 'cyber-deck',
     mode: q.get('mode') === '2d' ? '2d' : '3d',
+    art: normalizeHangarArtMode(q.get('art')),
     ...(rawMusic !== null ? { music: normalizeRaceMusicTrack(rawMusic) } : {}),
     ...((RACE_TRACK_IDS as readonly string[]).includes(rawTrack)
       ? { track: rawTrack as RaceTrackId }
