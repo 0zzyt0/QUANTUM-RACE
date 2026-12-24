@@ -215,6 +215,24 @@ fn roster_total_within_tolerance(rows_len: usize, reported_total: usize) -> bool
         && rows_len <= reported_total.saturating_add(tol.max(5))
 }
 
+/// Opaque Twitch cursors are echoed back in the `after` query parameter.
+/// Bounded and printable only; the value itself never reaches an error or log.
+fn valid_cursor(c: &str) -> bool {
+    (1..=2048).contains(&c.len()) && c.bytes().all(|b| b.is_ascii_graphic())
+}
+
+/// A stalled roster cursor with counts only: no cursor, ids or logins, so the
+/// live log can tell a Twitch quirk from a short roster (SQP-076).
+fn roster_cursor_rejected(reason: &'static str, pages: usize, rows: usize, total: usize) -> Error {
+    let mut e = invalid_reason(reason);
+    if let Some(d) = e.details.as_mut().and_then(Value::as_object_mut) {
+        d.insert("pages".into(), json!(pages));
+        d.insert("rows".into(), json!(rows));
+        d.insert("total".into(), json!(total));
+    }
+    e
+}
+
 impl Helix<crate::auth::TwitchAuth> {
     pub(crate) fn environment(&self) -> suit_core::DataEnvironment {
         self.tokens.environment()
@@ -327,8 +345,10 @@ impl Helix<crate::auth::TwitchAuth> {
             if page.data.len() > limit {
                 return Err(invalid_reason("roster_page_size"));
             }
-            if page.data.is_empty() && cursor.is_some() {
-                return Err(invalid_reason("roster_empty_page_with_cursor"));
+            // Rosters tolerate an empty page with a trailing cursor (see the
+            // stall handling below); chatters stay strict.
+            if !is_roster && page.data.is_empty() && cursor.is_some() {
+                return Err(invalid_reason("chatters_empty_page_with_cursor"));
             }
             if is_roster {
                 let drift = roster_drift_tolerance(base_total).max(5);
@@ -341,6 +361,7 @@ impl Helix<crate::auth::TwitchAuth> {
             } else if base_total != page.total || rows.len() + page.data.len() > page.total {
                 return Err(invalid_reason("chatters_total_mismatch"));
             }
+            let rows_before_page = rows.len();
             let mut page_ids = HashSet::with_capacity(page.data.len());
             for v in page.data {
                 let (tier, gift) = match listing {
@@ -412,14 +433,48 @@ impl Helix<crate::auth::TwitchAuth> {
                         "chatters_truncated"
                     }));
                 }
-                Some(c)
-                    if (1..=512).contains(&c.len())
-                        && c.bytes().all(|b| b.is_ascii_graphic())
-                        && cursors.insert(c.clone()) =>
-                {
-                    after = Some(c)
+                Some(c) if !valid_cursor(&c) => {
+                    return Err(invalid_reason(if is_roster {
+                        "roster_cursor_format"
+                    } else {
+                        "chatters_pagination_cursor"
+                    }));
                 }
-                _ => return Err(invalid_reason("roster_pagination_cursor")),
+                // `GET /subscriptions` keeps handing out a cursor after the last
+                // record (repeated cursor, or pages with nothing new). A cursor
+                // that no longer advances ends the roster only when the rows
+                // already match `total` within the SQP-073 tolerance; otherwise
+                // the snapshot is rejected and nothing stored is replaced
+                // (SQP-076).
+                Some(c)
+                    if is_roster && (rows.len() == rows_before_page || cursors.contains(&c)) =>
+                {
+                    let repeated = cursors.contains(&c);
+                    if roster_total_within_tolerance(rows.len(), page.total) {
+                        tracing::debug!(
+                            target: "suit::live",
+                            path,
+                            pages = page_num + 1,
+                            rows = rows.len(),
+                            total = page.total,
+                            repeated,
+                            "Helix paginated snapshot completed; trailing cursor ignored"
+                        );
+                        return Ok(rows);
+                    }
+                    return Err(roster_cursor_rejected(
+                        if repeated {
+                            "roster_cursor_repeated"
+                        } else {
+                            "roster_cursor_stalled"
+                        },
+                        page_num + 1,
+                        rows.len(),
+                        page.total,
+                    ));
+                }
+                Some(c) if cursors.insert(c.clone()) => after = Some(c),
+                Some(_) => return Err(invalid_reason("chatters_pagination_cursor")),
             }
         }
         Err(invalid_reason("roster_page_limit"))

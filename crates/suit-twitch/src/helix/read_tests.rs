@@ -466,3 +466,226 @@ async fn followers_sync_handles_twitch_total_drift_cross_page_duplicates_and_rej
         .unwrap();
     assert_eq!(preserved, 9);
 }
+
+fn sub(id: &str) -> Value {
+    let mut v = follower(id);
+    v["broadcaster_id"] = json!("456");
+    v["tier"] = json!("1000");
+    v["is_gift"] = json!(false);
+    v
+}
+
+async fn reply_after(s: &MockServer, p: &str, after: &str, body: Value) {
+    Mock::given(path(p))
+        .and(query_param("after", after))
+        .and(query_param("broadcaster_id", "456"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(body))
+        .up_to_n_times(1)
+        .expect(1)
+        .mount(s)
+        .await;
+}
+
+fn reason(err: &suit_core::Error) -> Option<&str> {
+    err.details.as_ref().and_then(|d| d["reason"].as_str())
+}
+
+async fn subscriber_count(pool: &sqlx::SqlitePool) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM subscription_status WHERE tier IS NOT NULL")
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn subscribers_sync_full_pagination_and_last_page_without_cursor() {
+    let (h, s) = helix().await;
+    let (_dir, pool) = database(Production).await;
+    reply(
+        &s,
+        "/subscriptions",
+        json!({"total":5,"data":[sub("11"),sub("12"),sub("13")],"pagination":{"cursor":"c1"}}),
+    )
+    .await;
+    reply_after(
+        &s,
+        "/subscriptions",
+        "c1",
+        json!({"total":5,"data":[sub("14"),sub("15")],"pagination":{}}),
+    )
+    .await;
+    assert_eq!(
+        h.sync_subscribers("456", &pool)
+            .await
+            .unwrap()
+            .payload
+            .total,
+        5
+    );
+    assert_eq!(subscriber_count(&pool).await, 5);
+}
+
+#[tokio::test]
+async fn subscribers_sync_ends_on_twitch_trailing_cursor_when_rows_match_total() {
+    let (h, s) = helix().await;
+    let (_dir, pool) = database(Production).await;
+
+    // Twitch keeps a cursor on the real last page and then serves an empty page
+    // with yet another cursor.
+    reply(
+        &s,
+        "/subscriptions",
+        json!({"total":5,"data":[sub("11"),sub("12"),sub("13")],"pagination":{"cursor":"c1"}}),
+    )
+    .await;
+    reply_after(
+        &s,
+        "/subscriptions",
+        "c1",
+        json!({"total":5,"data":[sub("14"),sub("15")],"pagination":{"cursor":"c2"}}),
+    )
+    .await;
+    reply_after(
+        &s,
+        "/subscriptions",
+        "c2",
+        json!({"total":5,"data":[],"pagination":{"cursor":"c3"}}),
+    )
+    .await;
+    assert_eq!(
+        h.sync_subscribers("456", &pool)
+            .await
+            .unwrap()
+            .payload
+            .total,
+        5
+    );
+    assert_eq!(subscriber_count(&pool).await, 5);
+
+    // The last page repeats a cursor already followed.
+    reply(
+        &s,
+        "/subscriptions",
+        json!({"total":4,"data":[sub("11"),sub("12")],"pagination":{"cursor":"c1"}}),
+    )
+    .await;
+    reply_after(
+        &s,
+        "/subscriptions",
+        "c1",
+        json!({"total":4,"data":[sub("13"),sub("14")],"pagination":{"cursor":"c1"}}),
+    )
+    .await;
+    assert_eq!(
+        h.sync_subscribers("456", &pool)
+            .await
+            .unwrap()
+            .payload
+            .total,
+        4
+    );
+    assert_eq!(subscriber_count(&pool).await, 4);
+
+    // Past the end Twitch replays records already seen under a fresh cursor.
+    reply(
+        &s,
+        "/subscriptions",
+        json!({"total":2,"data":[sub("11"),sub("12")],"pagination":{"cursor":"c1"}}),
+    )
+    .await;
+    reply_after(
+        &s,
+        "/subscriptions",
+        "c1",
+        json!({"total":2,"data":[sub("12")],"pagination":{"cursor":"c2"}}),
+    )
+    .await;
+    assert_eq!(
+        h.sync_subscribers("456", &pool)
+            .await
+            .unwrap()
+            .payload
+            .total,
+        2
+    );
+}
+
+#[tokio::test]
+async fn subscribers_cursor_rejections_preserve_stored_roster() {
+    let (h, s) = helix().await;
+    let (_dir, pool) = database(Production).await;
+    reply(
+        &s,
+        "/subscriptions",
+        json!({"total":3,"data":[sub("11"),sub("12"),sub("13")],"pagination":{}}),
+    )
+    .await;
+    h.sync_subscribers("456", &pool).await.unwrap();
+    assert_eq!(subscriber_count(&pool).await, 3);
+
+    let five = || json!([sub("21"), sub("22"), sub("23"), sub("24"), sub("25")]);
+
+    // A repeated cursor far short of `total` is a partial roster, not the end.
+    reply(
+        &s,
+        "/subscriptions",
+        json!({"total":20,"data":five(),"pagination":{"cursor":"c1"}}),
+    )
+    .await;
+    reply_after(
+        &s,
+        "/subscriptions",
+        "c1",
+        json!({"total":20,"data":[sub("26")],"pagination":{"cursor":"c1"}}),
+    )
+    .await;
+    let err = h.sync_subscribers("456", &pool).await.unwrap_err();
+    assert_eq!(err.code, ErrorCode::IntegrityError);
+    assert_eq!(reason(&err), Some("roster_cursor_repeated"));
+    let details = err.details.as_ref().unwrap();
+    assert_eq!(
+        (&details["pages"], &details["rows"], &details["total"]),
+        (&json!(2), &json!(6), &json!(20))
+    );
+    assert!(!details.to_string().contains("c1"));
+
+    // A cursor that yields only an empty page while rows are short.
+    reply(
+        &s,
+        "/subscriptions",
+        json!({"total":20,"data":five(),"pagination":{"cursor":"c1"}}),
+    )
+    .await;
+    reply_after(
+        &s,
+        "/subscriptions",
+        "c1",
+        json!({"total":20,"data":[],"pagination":{"cursor":"c2"}}),
+    )
+    .await;
+    let err = h.sync_subscribers("456", &pool).await.unwrap_err();
+    assert_eq!(reason(&err), Some("roster_cursor_stalled"));
+
+    // An unusable cursor is rejected without echoing it.
+    reply(
+        &s,
+        "/subscriptions",
+        json!({"total":20,"data":five(),"pagination":{"cursor":"bad cursor"}}),
+    )
+    .await;
+    let err = h.sync_subscribers("456", &pool).await.unwrap_err();
+    assert_eq!(reason(&err), Some("roster_cursor_format"));
+    assert!(!err.details.unwrap().to_string().contains("bad"));
+
+    // The last page ends without a cursor but the roster is still short.
+    reply(
+        &s,
+        "/subscriptions",
+        json!({"total":20,"data":five(),"pagination":{}}),
+    )
+    .await;
+    let err = h.sync_subscribers("456", &pool).await.unwrap_err();
+    assert_eq!(reason(&err), Some("roster_truncated"));
+
+    assert_eq!(subscriber_count(&pool).await, 3);
+}
