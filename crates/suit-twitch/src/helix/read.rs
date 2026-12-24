@@ -215,22 +215,121 @@ fn roster_total_within_tolerance(rows_len: usize, reported_total: usize) -> bool
         && rows_len <= reported_total.saturating_add(tol.max(5))
 }
 
-/// Opaque Twitch cursors are echoed back in the `after` query parameter.
-/// Bounded and printable only; the value itself never reaches an error or log.
-fn valid_cursor(c: &str) -> bool {
-    (1..=2048).contains(&c.len()) && c.bytes().all(|b| b.is_ascii_graphic())
+/// Twitch documents `pagination.cursor` as an opaque value to echo back in
+/// `after`, with no promise on length or alphabet. `reqwest` percent-encodes
+/// it, so its shape is never a safety question: only a runaway size is
+/// refused (the response body itself is capped at 512 KiB). SQP-078 replaced
+/// the old printable-ASCII/2048-byte filter that rejected live cursors.
+const MAX_CURSOR_BYTES: usize = 64 * 1024;
+
+/// Counts only, never the cursor itself: enough for the diagnostic log to
+/// say why a cursor was refused or what live cursors look like.
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+struct CursorShape {
+    bytes: usize,
+    chars: usize,
+    whitespace: usize,
+    control: usize,
+    non_ascii: usize,
+}
+
+impl CursorShape {
+    fn of(c: &str) -> Self {
+        let mut s = Self {
+            bytes: c.len(),
+            ..Self::default()
+        };
+        for ch in c.chars() {
+            s.chars += 1;
+            if ch.is_whitespace() {
+                s.whitespace += 1;
+            }
+            if ch.is_control() {
+                s.control += 1;
+            }
+            if !ch.is_ascii() {
+                s.non_ascii += 1;
+            }
+        }
+        s
+    }
+
+    fn usable(&self) -> bool {
+        self.bytes <= MAX_CURSOR_BYTES
+    }
+
+    /// Characters outside printable ASCII: harmless, but worth a log field.
+    fn unusual(&self) -> usize {
+        self.whitespace.max(self.control).max(self.non_ascii)
+    }
+
+    fn widest(self, other: Self) -> Self {
+        if other.bytes > self.bytes {
+            other
+        } else {
+            self
+        }
+    }
+
+    fn details(&self) -> Value {
+        json!({
+            "cursorBytes": self.bytes,
+            "cursorChars": self.chars,
+            "cursorWhitespace": self.whitespace,
+            "cursorControl": self.control,
+            "cursorNonAscii": self.non_ascii,
+            "cursorMaxBytes": MAX_CURSOR_BYTES,
+        })
+    }
 }
 
 /// A stalled roster cursor with counts only: no cursor, ids or logins, so the
 /// live log can tell a Twitch quirk from a short roster (SQP-076).
 fn roster_cursor_rejected(reason: &'static str, pages: usize, rows: usize, total: usize) -> Error {
-    let mut e = invalid_reason(reason);
-    if let Some(d) = e.details.as_mut().and_then(Value::as_object_mut) {
-        d.insert("pages".into(), json!(pages));
-        d.insert("rows".into(), json!(rows));
-        d.insert("total".into(), json!(total));
+    with_details(
+        invalid_reason(reason),
+        json!({"pages": pages, "rows": rows, "total": total}),
+    )
+}
+
+/// Merges count-only fields into an `invalid_reason` error's details.
+fn with_details(mut e: Error, extra: Value) -> Error {
+    if let (Some(d), Value::Object(extra)) =
+        (e.details.as_mut().and_then(Value::as_object_mut), extra)
+    {
+        d.extend(extra);
     }
     e
+}
+
+/// Rosters sync every few minutes, so their completion is kept in the
+/// diagnostic log (INFO) with the cursor shape; frequent chatters polls stay
+/// at DEBUG. `trailing` is `Some(repeated)` when a leftover cursor was ignored.
+fn snapshot_completed(
+    is_roster: bool,
+    path: &'static str,
+    pages: usize,
+    rows: usize,
+    total: usize,
+    trailing: Option<bool>,
+    cursor: CursorShape,
+) {
+    if !is_roster {
+        tracing::debug!(target: "suit::live", path, pages, rows, total, "Helix paginated snapshot completed");
+        return;
+    }
+    tracing::info!(
+        target: "suit::live",
+        path,
+        pages,
+        rows,
+        total,
+        trailing_cursor_ignored = trailing.is_some(),
+        trailing_cursor_repeated = trailing.unwrap_or(false),
+        cursor_max_bytes = cursor.bytes,
+        cursor_unusual_chars = cursor.unusual(),
+        "Helix paginated snapshot completed"
+    );
 }
 
 impl Helix<crate::auth::TwitchAuth> {
@@ -326,6 +425,7 @@ impl Helix<crate::auth::TwitchAuth> {
         let mut rows = Vec::new();
         let mut ids = HashSet::new();
         let mut cursors = HashSet::new();
+        let mut widest = CursorShape::default();
         for page_num in 0..max_pages {
             let mut query = vec![("broadcaster_id", channel), ("first", first)];
             if matches!(listing, Listing::Chatters) {
@@ -338,6 +438,9 @@ impl Helix<crate::auth::TwitchAuth> {
                 serde_json::from_value(self.request(channel, path, &query, None).await?)
                     .map_err(|_| invalid_reason("roster_page_shape"))?;
             let cursor = page.pagination.cursor.filter(|c| !c.is_empty());
+            if let Some(ref c) = cursor {
+                widest = widest.widest(CursorShape::of(c));
+            }
             let base_total = *initial_total.get_or_insert(page.total);
             if page.total > max_total {
                 return Err(invalid_reason("roster_total_limit"));
@@ -417,13 +520,14 @@ impl Helix<crate::auth::TwitchAuth> {
                         rows.len() == page.total
                     };
                     if count_ok {
-                        tracing::debug!(
-                            target: "suit::live",
+                        snapshot_completed(
+                            is_roster,
                             path,
-                            pages = page_num + 1,
-                            rows = rows.len(),
-                            total = page.total,
-                            "Helix paginated snapshot completed"
+                            page_num + 1,
+                            rows.len(),
+                            page.total,
+                            None,
+                            widest,
                         );
                         return Ok(rows);
                     }
@@ -433,12 +537,19 @@ impl Helix<crate::auth::TwitchAuth> {
                         "chatters_truncated"
                     }));
                 }
-                Some(c) if !valid_cursor(&c) => {
-                    return Err(invalid_reason(if is_roster {
-                        "roster_cursor_format"
-                    } else {
-                        "chatters_pagination_cursor"
-                    }));
+                Some(c) if !CursorShape::of(&c).usable() => {
+                    let e = with_details(
+                        invalid_reason(if is_roster {
+                            "roster_cursor_format"
+                        } else {
+                            "chatters_pagination_cursor"
+                        }),
+                        CursorShape::of(&c).details(),
+                    );
+                    return Err(with_details(
+                        e,
+                        json!({"pages": page_num + 1, "rows": rows.len(), "total": page.total}),
+                    ));
                 }
                 // `GET /subscriptions` keeps handing out a cursor after the last
                 // record (repeated cursor, or pages with nothing new). A cursor
@@ -451,14 +562,14 @@ impl Helix<crate::auth::TwitchAuth> {
                 {
                     let repeated = cursors.contains(&c);
                     if roster_total_within_tolerance(rows.len(), page.total) {
-                        tracing::debug!(
-                            target: "suit::live",
+                        snapshot_completed(
+                            is_roster,
                             path,
-                            pages = page_num + 1,
-                            rows = rows.len(),
-                            total = page.total,
-                            repeated,
-                            "Helix paginated snapshot completed; trailing cursor ignored"
+                            page_num + 1,
+                            rows.len(),
+                            page.total,
+                            Some(repeated),
+                            widest,
                         );
                         return Ok(rows);
                     }
@@ -478,5 +589,29 @@ impl Helix<crate::auth::TwitchAuth> {
             }
         }
         Err(invalid_reason("roster_page_limit"))
+    }
+}
+
+#[cfg(test)]
+mod cursor_shape_tests {
+    use super::CursorShape;
+
+    #[test]
+    fn counts_classes_without_judging_them() {
+        let s = CursorShape::of("ab =\u{7}é");
+        assert_eq!(
+            s,
+            CursorShape {
+                bytes: 7,
+                chars: 6,
+                whitespace: 1,
+                control: 1,
+                non_ascii: 1
+            }
+        );
+        assert!(s.usable());
+        assert_eq!(s.unusual(), 1);
+        assert!(CursorShape::of(&"x".repeat(64 * 1024)).usable());
+        assert!(!CursorShape::of(&"x".repeat(64 * 1024 + 1)).usable());
     }
 }

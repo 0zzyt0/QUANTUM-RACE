@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md
 
-_Last updated on 2026-12-24 by Claude (SQP-076 subscriber cursor in review)_
+_Last updated on 2026-12-24 by Claude (SQP-078 opaque subscriber cursor in review)_
 
 [QR-069 handoff and branch inventory](docs/handoff/2026-12-21-chatgpt-QR-069-repository-cleanup.md) records the v1 issue and branch cleanup. [ADR-0024](docs/adr/0024-quantum-race-protocol.md) documents the existing SUIT Race protocol in draft for review. The cleanup leaves both application versions unchanged.
 
@@ -36,7 +36,8 @@ _Last updated on 2026-12-24 by Claude (SQP-076 subscriber cursor in review)_
 
 **In review:**
 
-- [SQP-076](docs/handoff/2026-12-24-claude-SQP-076-subscriber-cursor.md), subscribers sync tolerates Twitch's trailing `GET /subscriptions` cursor (repeated cursor, or pages with nothing new past the end) only when the rows already match `total` within the SQP-073 tolerance; otherwise it fails with a specific static reason and keeps the stored roster. In review.
+- [SQP-078](docs/handoff/2026-12-24-claude-SQP-078-subscriber-cursor-opaque.md), the Twitch pagination cursor is treated as opaque: no alphabet or 2048-byte filter, only a 64 KiB runaway bound; a refusal logs counts only (bytes, chars, whitespace/control/non-ASCII, pages, rows, total) and roster completions are now logged at INFO with the widest cursor size. In review.
+- [SQP-076](docs/handoff/2026-12-24-claude-SQP-076-subscriber-cursor.md), subscribers sync tolerates Twitch's trailing `GET /subscriptions` cursor (repeated cursor, or pages with nothing new past the end) only when the rows already match `total` within the SQP-073 tolerance; otherwise it fails with a specific static reason and keeps the stored roster. Merged in #172 (`eaabe13`).
 - [SQP-074](docs/handoff/2026-12-24-claude-SQP-074-boot-state-order.md), the main window opens only after `AppState` is registered, which removes the repeated `app_get_status: state not managed` WARN while a production profile is installed. Merged in #171 (`c1ab3cd`).
 - [SQP-072](docs/handoff/2026-12-23-claude-SQP-072-diagnostic-log.md), persistent diagnostic log: non-blocking, rotating, secret-free, exportable from Settings (LOG-09); covers session, live gate, Twitch status, chat commands, economy, games, giveaways, alerts, Discord, OBS and IPC/UI errors. Merged in #169 (`ed4bef6`).
 - [SQP-064](docs/handoff/2026-12-23-claude-SQP-064-viewers-blacklist.md), viewer list and editable blacklist (v1 parity, audited) with IPC and a Home panel. Merged in #161 (`6df6103`).
