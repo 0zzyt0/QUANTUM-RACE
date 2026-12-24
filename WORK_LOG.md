@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-24 — Claude — SQP-078 opaque subscriber cursor ready for review
+
+- Muse assignment from Owner's third live log ([#81 8026639490](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8026639490)): with the run #50 installer (`develop 9fe8431`) subscribers sync still failed, now with `roster_cursor_format`. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8026687369).
+- Cause: SQP-076 only accepted cursors of 1–2048 printable ASCII bytes. Twitch documents the cursor as opaque with no length or alphabet guarantee, so a real `GET /subscriptions` cursor fell outside that filter. The SQP-076 bound was a guess; the live cursor shape was never logged.
+- Fix: no shape filter. `reqwest` percent-encodes the value, so any cursor is echoed back as-is; only a runaway cursor over 64 KiB is refused. A refusal carries counts only (`cursorBytes`, `cursorChars`, `cursorWhitespace`, `cursorControl`, `cursorNonAscii`, `pages`, `rows`, `total`). Roster completions are now INFO (kept in the diagnostic log) with `cursor_max_bytes` and `cursor_unusual_chars`; chatters stay DEBUG.
+- Local: `cargo test -p suit-twitch` green (106, 2 new), clippy `-D warnings`/fmt clean. Not tested live. [Handoff](docs/handoff/2026-12-24-claude-SQP-078-subscriber-cursor-opaque.md).
+- Pending: CI 4/4, merge order with Gemini's SQP-077 in #81, then Owner's live test with the new installer.
+
 ## 2026-12-24 — Claude — SQP-076 subscribers cursor pagination ready for review
 
 - Muse assignment from Owner's second live log ([#81 8015208997](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8015208997)): subscribers sync failed with `IntegrityError reason=roster_pagination_cursor` on `develop fa5bf53` while followers synced. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8015333080).

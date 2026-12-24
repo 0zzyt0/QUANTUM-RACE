@@ -666,16 +666,27 @@ async fn subscribers_cursor_rejections_preserve_stored_roster() {
     let err = h.sync_subscribers("456", &pool).await.unwrap_err();
     assert_eq!(reason(&err), Some("roster_cursor_stalled"));
 
-    // An unusable cursor is rejected without echoing it.
+    // Only a runaway cursor is refused; the log gets its shape, never the value.
+    let huge = format!("secretcursor {}é", "A".repeat(64 * 1024));
     reply(
         &s,
         "/subscriptions",
-        json!({"total":20,"data":five(),"pagination":{"cursor":"bad cursor"}}),
+        json!({"total":20,"data":five(),"pagination":{"cursor":huge}}),
     )
     .await;
     let err = h.sync_subscribers("456", &pool).await.unwrap_err();
     assert_eq!(reason(&err), Some("roster_cursor_format"));
-    assert!(!err.details.unwrap().to_string().contains("bad"));
+    let details = err.details.unwrap();
+    assert_eq!(details["cursorBytes"], json!(huge.len()));
+    assert_eq!(details["cursorChars"], json!(huge.chars().count()));
+    assert_eq!(details["cursorWhitespace"], json!(1));
+    assert_eq!(details["cursorNonAscii"], json!(1));
+    assert_eq!(details["cursorMaxBytes"], json!(64 * 1024));
+    assert_eq!(
+        (&details["pages"], &details["rows"], &details["total"]),
+        (&json!(1), &json!(5), &json!(20))
+    );
+    assert!(!details.to_string().contains("secret"));
 
     // The last page ends without a cursor but the roster is still short.
     reply(
@@ -687,5 +698,38 @@ async fn subscribers_cursor_rejections_preserve_stored_roster() {
     let err = h.sync_subscribers("456", &pool).await.unwrap_err();
     assert_eq!(reason(&err), Some("roster_truncated"));
 
+    assert_eq!(subscriber_count(&pool).await, 3);
+}
+
+/// SQP-078: Twitch's cursor is opaque. A long cursor with base64/URL symbols,
+/// spaces or non-ASCII must reach the next request intact, percent-encoded.
+#[tokio::test]
+async fn subscribers_accept_any_opaque_cursor_shape() {
+    let (h, s) = helix().await;
+    let (_dir, pool) = database(Production).await;
+    let long = format!("eyJiIjp7+/={}", "Q".repeat(5000));
+    let odd = "a b\tc|é~{}\"%&?#";
+    reply(
+        &s,
+        "/subscriptions",
+        json!({"total":3,"data":[sub("11")],"pagination":{"cursor":long}}),
+    )
+    .await;
+    reply_after(
+        &s,
+        "/subscriptions",
+        &long,
+        json!({"total":3,"data":[sub("12")],"pagination":{"cursor":odd}}),
+    )
+    .await;
+    reply_after(
+        &s,
+        "/subscriptions",
+        odd,
+        json!({"total":3,"data":[sub("13")],"pagination":{}}),
+    )
+    .await;
+    let summary = h.sync_subscribers("456", &pool).await.unwrap();
+    assert_eq!(summary.payload.total, 3);
     assert_eq!(subscriber_count(&pool).await, 3);
 }
