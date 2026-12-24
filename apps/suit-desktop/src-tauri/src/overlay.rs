@@ -13,8 +13,8 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use suit_core::{DataEnvironment, Error, ErrorCode, Result};
 use suit_overlay::{
-    AlertSoundStore, DEFAULT_OVERLAY_PORT, OverlayHub, OverlayKeys, OverlayServer, RaceMusicStore,
-    ServerConfig, View,
+    AlertSoundStore, DEFAULT_OVERLAY_PORT, OverlayHub, OverlayKeys, OverlayRejection,
+    OverlayServer, RaceMusicStore, ServerConfig, View,
 };
 use tokio::sync::Mutex;
 
@@ -141,6 +141,8 @@ pub struct OverlayStatus {
     /// One OBS browser-source URL per view. Each carries its scope's key:
     /// treat it like a password.
     pub urls: Vec<OverlayUrl>,
+    /// OBS sources currently rejected for wrong/missing key or scope (`SQP-077`).
+    pub rejected_sources: Vec<OverlayRejection>,
 }
 
 struct Inner {
@@ -193,7 +195,7 @@ impl OverlayRuntime {
         }
     }
 
-    fn status_of(inner: &Inner) -> OverlayStatus {
+    fn status_of(inner: &Inner, hub: &OverlayHub) -> OverlayStatus {
         let port = inner
             .server
             .as_ref()
@@ -222,11 +224,12 @@ impl OverlayRuntime {
             port,
             error: inner.error.clone(),
             urls,
+            rejected_sources: hub.rejected_sources(),
         }
     }
 
     pub async fn status(&self) -> OverlayStatus {
-        Self::status_of(&*self.inner.lock().await)
+        Self::status_of(&*self.inner.lock().await, &self.hub)
     }
 
     async fn start_locked(&self, inner: &mut Inner) {
@@ -270,8 +273,9 @@ impl OverlayRuntime {
     /// Starts the server, or restarts it (after a port conflict, say).
     pub async fn start(&self) -> OverlayStatus {
         let mut inner = self.inner.lock().await;
+        self.hub.clear_all_rejections();
         self.start_locked(&mut inner).await;
-        Self::status_of(&inner)
+        Self::status_of(&inner, &self.hub)
     }
 
     /// New keys for every scope: each OBS source needs its new URL. The
@@ -293,9 +297,10 @@ impl OverlayRuntime {
         };
         save_file(&self.path, &file)?;
         inner.file = Some(file);
+        self.hub.clear_all_rejections();
         tracing::info!("overlay keys rotated");
         self.start_locked(&mut inner).await;
-        Ok(Self::status_of(&inner))
+        Ok(Self::status_of(&inner, &self.hub))
     }
 
     pub async fn shutdown(&self) {
@@ -406,6 +411,7 @@ mod tests {
                 view: View::Quiz,
                 url: format!("http://127.0.0.1:8787/overlay/quiz?token={marker}"),
             }],
+            rejected_sources: Vec::new(),
         };
         for text in [
             format!("{status:?}"),

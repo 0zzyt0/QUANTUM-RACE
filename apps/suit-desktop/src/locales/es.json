@@ -533,9 +533,15 @@
       "checkingHint": "Comprobando el servidor loopback de overlays OBS…",
       "running": "Servidor activo",
       "runningHint": "{{endpoint}} · {{count}} fuentes listas para OBS",
+      "keyRejected": "OBS rechazado (clave)",
+      "keyRejectedHint": "Fuentes OBS con clave antigua o ausente: {{views}} ({{count}} rechazos). Abre Overlay OBS y copia la URL actual.",
       "stopped": "Servidor detenido",
       "stoppedHint": "No se pudo abrir {{endpoint}}. Abre Overlay OBS para reiniciar."
     },
+    "rejectedBannerTitle": "OBS está intentando conectar con una clave antigua o ausente ({{count}} rechazos).",
+    "rejectedBannerDesc": "Vistas afectadas: {{views}}. Al cambiar entre Demo y Producción o rotar claves, las URLs de OBS cambian. Copia la URL actual abajo y pégala en la Fuente de Navegador de OBS.",
+    "rejectedBadge": "Rechazada ({{status}} · {{count}}×)",
+    "copyRejectedUrl": "Copiar URL de {{view}}",
     "errors": {
       "confirmationRequired": "Se requiere confirmación explícita antes de rotar las claves de OBS.",
       "unavailable": "El servidor local de overlays OBS no está disponible ahora.",

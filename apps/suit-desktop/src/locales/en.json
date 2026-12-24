@@ -533,9 +533,15 @@
       "checkingHint": "Checking local OBS overlay loopback server…",
       "running": "Server online",
       "runningHint": "{{endpoint}} · {{count}} OBS sources ready",
+      "keyRejected": "OBS key rejected",
+      "keyRejectedHint": "OBS sources using an old or missing key: {{views}} ({{count}} rejections). Open OBS Overlay and copy the current URL.",
       "stopped": "Server stopped",
       "stoppedHint": "Could not bind {{endpoint}}. Open OBS Overlay to restart."
     },
+    "rejectedBannerTitle": "OBS is connecting with an old or missing key ({{count}} rejections).",
+    "rejectedBannerDesc": "Affected views: {{views}}. Switching between Demo and Production or rotating keys issues new OBS URLs. Copy the current URL below and paste it into your OBS Browser Source.",
+    "rejectedBadge": "Rejected ({{status}} · {{count}}×)",
+    "copyRejectedUrl": "Copy {{view}} URL",
     "errors": {
       "confirmationRequired": "Explicit confirmation is required before rotating OBS keys.",
       "unavailable": "The local OBS overlay server is currently unavailable.",

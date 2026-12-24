@@ -79,10 +79,28 @@ struct Channel {
 
 type Clock = Arc<dyn Fn() -> i64 + Send + Sync>;
 
+/// Most recent refused OBS WebSocket auth/origin attempt for a view (`SQP-077`).
+/// Never stores keys or query strings — only view name, HTTP status, static
+/// reason label, timestamp and count.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OverlayRejection {
+    pub view: String,
+    pub status: u16,
+    pub reason: String,
+    pub at_ms: i64,
+    pub count: u64,
+}
+
+/// Cap on tracked distinct rejected view names so arbitrary query values never
+/// grow memory unbounded.
+const MAX_REJECTIONS: usize = 16;
+
 /// Shared by producers and the server. Cheap to clone.
 #[derive(Clone)]
 pub struct OverlayHub {
     channels: Arc<Mutex<Vec<Channel>>>,
+    rejections: Arc<Mutex<Vec<OverlayRejection>>>,
     clock: Clock,
 }
 
@@ -138,6 +156,7 @@ impl OverlayHub {
             .collect();
         OverlayHub {
             channels: Arc::new(Mutex::new(channels)),
+            rejections: Arc::new(Mutex::new(Vec::new())),
             clock,
         }
     }
@@ -234,6 +253,68 @@ impl OverlayHub {
         let channels = self.channels.lock().expect("overlay hub lock poisoned");
         let ch = &channels[view.index()];
         (ch.snapshot.clone(), ch.tx.subscribe())
+    }
+
+    /// Records a refused OBS WebSocket handshake for UI diagnostics (`SQP-077`).
+    /// Never stores keys, URLs, or untrusted raw error strings.
+    pub fn record_rejection(&self, view: Option<&str>, status: u16, reason: &'static str) {
+        let name: String = match view.map(str::trim).filter(|v| !v.is_empty()) {
+            Some(v) => v
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+                .take(32)
+                .collect(),
+            None => "unknown".into(),
+        };
+        let key = if name.is_empty() {
+            "unknown".to_string()
+        } else {
+            name
+        };
+        let at_ms = self.now();
+        let mut list = self.rejections.lock().expect("overlay hub lock poisoned");
+        if let Some(existing) = list.iter_mut().find(|r| r.view == key) {
+            existing.status = status;
+            existing.reason = reason.into();
+            existing.at_ms = at_ms;
+            existing.count = existing.count.saturating_add(1);
+            return;
+        }
+        if list.len() >= MAX_REJECTIONS
+            && let Some((oldest_idx, _)) = list.iter().enumerate().min_by_key(|(_, r)| r.at_ms)
+        {
+            list.remove(oldest_idx);
+        }
+        list.push(OverlayRejection {
+            view: key,
+            status,
+            reason: reason.into(),
+            at_ms,
+            count: 1,
+        });
+    }
+
+    /// Clears a view's rejection once a valid OBS source connects for it.
+    pub fn clear_rejection(&self, view: View) {
+        let mut list = self.rejections.lock().expect("overlay hub lock poisoned");
+        list.retain(|r| r.view != view.as_str());
+    }
+
+    /// Clears all tracked rejections (e.g. after restarting or rotating keys).
+    pub fn clear_all_rejections(&self) {
+        let mut list = self.rejections.lock().expect("overlay hub lock poisoned");
+        list.clear();
+    }
+
+    /// Currently active OBS source rejections, newest first.
+    pub fn rejected_sources(&self) -> Vec<OverlayRejection> {
+        let mut list = self
+            .rejections
+            .lock()
+            .expect("overlay hub lock poisoned")
+            .clone();
+        list.sort_by(|a, b| b.at_ms.cmp(&a.at_ms).then_with(|| a.view.cmp(&b.view)));
+        list
     }
 }
 
