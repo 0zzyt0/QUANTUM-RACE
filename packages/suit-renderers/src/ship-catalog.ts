@@ -12,7 +12,7 @@ import {
   SHIP_SPRITE_MATRICES,
   SHIP_SPRITE_WIDTH,
   VALID_SPRITE_TOKENS,
-} from './ship-sprites';
+} from './ship-sprite-matrices';
 import {
   DEFAULT_SUIT_SHIP,
   SUIT_SHIPS,
