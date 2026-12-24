@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-24 — Claude — SQP-076 subscribers cursor pagination ready for review
+
+- Muse assignment from Owner's second live log ([#81 8015208997](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8015208997)): subscribers sync failed with `IntegrityError reason=roster_pagination_cursor` on `develop fa5bf53` while followers synced. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8015333080).
+- Cause: `pages()` rejected any non-empty cursor that was repeated or out of format with that one reason. Twitch's `GET /subscriptions` is known to keep returning a cursor after the last record (repeated cursor, or empty/replayed pages under new cursors); followers do not, which matches the log.
+- Fix: for rosters a cursor that no longer advances ends the listing only if the rows match `total` within the SQP-073 tolerance; otherwise `roster_cursor_repeated` / `roster_cursor_stalled` / `roster_cursor_format` with counts only (pages, rows, total). Chatters stay strict. Cursor bound raised from 512 to 2048 printable bytes.
+- Local: `cargo test -p suit-twitch` green (3 new tests), clippy/fmt clean. Not tested live: the exact Twitch response was not in the log. [Handoff](docs/handoff/2026-12-24-claude-SQP-076-subscriber-cursor.md).
+- Pending: CI 4/4, then merge order agreed with Gemini in #81 (Owner's 2026-12-24 01:57 CET rule).
+
 ## 2026-12-24 — Claude — SQP-074 boot state order ready for review
 
 - Muse assignment from Owner's first diagnostic log ([#81 8013041845](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8013041845)); Owner approved starting in the project chat. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8013156155).
