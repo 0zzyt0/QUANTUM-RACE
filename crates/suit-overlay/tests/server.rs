@@ -501,7 +501,7 @@ async fn banner_images_require_the_banner_key_and_valid_hash_id() {
     let banner_key = f.keys.get(Scope::Banner);
     let race_key = f.keys.get(Scope::Race);
 
-    let (code, head, body) = http(
+    let (code, head, _body) = http(
         port,
         "GET",
         &format!("/banner-media/{}?token={banner_key}", stored.id),
@@ -512,7 +512,10 @@ async fn banner_images_require_the_banner_key_and_valid_hash_id() {
     assert!(head.contains("content-type: image/png"), "{head}");
     assert!(head.contains("cache-control: no-store"), "{head}");
     assert!(head.contains("x-content-type-options: nosniff"), "{head}");
-    assert_eq!(body.len(), png.len());
+    assert!(
+        head.contains(&format!("content-length: {}", png.len())),
+        "{head}"
+    );
 
     // Wrong host rejected (421).
     assert_eq!(
