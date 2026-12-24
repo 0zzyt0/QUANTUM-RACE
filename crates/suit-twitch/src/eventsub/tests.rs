@@ -471,3 +471,124 @@ fn validates_live_transitions_and_never_treats_the_channel_as_a_viewer() {
         assert!(read(&v).is_err());
     }
 }
+
+/// SQP-080: every EventSub integrity rejection names its invariant with a
+/// static reason (and, where useful, the event kind, field name or a clock
+/// delta), never a value from the payload.
+#[test]
+fn every_integrity_rejection_carries_a_static_reason() {
+    let reason = |e: &Error| -> (String, Value) {
+        assert_eq!(e.code, ErrorCode::IntegrityError);
+        let d = e.details.clone().expect("integrity error without details");
+        (d["reason"].as_str().expect("no reason").to_owned(), d)
+    };
+    let cases: [(usize, &str, Value, &str); 12] = [
+        (
+            1,
+            "/metadata/subscription_version",
+            json!("2"),
+            "eventsub_metadata_topic",
+        ),
+        (
+            1,
+            "/metadata/message_type",
+            json!("keepalive"),
+            "eventsub_message_type",
+        ),
+        (
+            1,
+            "/payload/subscription/id",
+            json!("other"),
+            "eventsub_unknown_subscription",
+        ),
+        (
+            1,
+            "/payload/subscription/id",
+            json!("bad id!"),
+            "eventsub_opaque_id",
+        ),
+        (
+            1,
+            "/payload/subscription/transport/session_id",
+            json!("x"),
+            "eventsub_transport",
+        ),
+        (
+            1,
+            "/payload/event/broadcaster_user_id",
+            json!("23"),
+            "eventsub_event_broadcaster",
+        ),
+        (
+            1,
+            "/payload/event/tier",
+            json!("admin"),
+            "eventsub_event_field",
+        ),
+        (1, "/payload/event/user_id", json!("bad"), "user_id"),
+        (
+            1,
+            "/payload/event/is_gift",
+            json!("yes"),
+            "eventsub_event_field",
+        ),
+        (
+            10,
+            "/payload/event/type",
+            json!("rerun"),
+            "eventsub_event_shape",
+        ),
+        (
+            10,
+            "/payload/event/started_at",
+            json!("2099-01-01T00:00:00Z"),
+            "eventsub_online_started_in_future",
+        ),
+        (
+            1,
+            "/metadata/message_timestamp",
+            json!("yesterday"),
+            "eventsub_message_timestamp",
+        ),
+    ];
+    for (topic, path, bad, want) in cases {
+        let mut item = notice(topic, "s");
+        *item.pointer_mut(path).unwrap() = bad.clone();
+        let err = read(&item).unwrap_err();
+        let (got, details) = reason(&err);
+        assert_eq!(got, want, "{path}");
+        let text = details.to_string();
+        if let Some(b) = bad.as_str() {
+            assert!(!text.contains(b), "{path} leaked its value");
+        }
+        if !matches!(want, "eventsub_unknown_subscription" | "eventsub_opaque_id") {
+            assert!(details["kind"].is_string(), "{path} has no kind");
+        }
+    }
+    let mut item = notice(1, "s");
+    item["payload"]["event"]["tier"] = Value::Null;
+    assert_eq!(read(&item).unwrap_err().details.unwrap()["field"], "tier");
+    let mut item = notice(10, "s");
+    item["payload"]["event"]["started_at"] = json!("2099-01-01T00:00:00Z");
+    let d = read(&item).unwrap_err().details.unwrap();
+    assert!(d["aheadMs"].as_i64().unwrap() > 0);
+
+    let raw = notice(1, "s").to_string();
+    let now = suit_core::now_millis();
+    let d = envelope(&raw, now + 601_000).unwrap_err().details.unwrap();
+    assert_eq!(d["reason"], "eventsub_message_age");
+    assert!(d["ageMs"].as_i64().unwrap() >= 601_000);
+    assert_eq!(
+        envelope("{", now).unwrap_err().details.unwrap()["reason"],
+        "eventsub_json"
+    );
+    let mut no_payload = notice(1, "s");
+    no_payload["payload"] = json!(null);
+    assert_eq!(
+        envelope(&no_payload.to_string(), now)
+            .unwrap_err()
+            .details
+            .unwrap()["reason"],
+        "eventsub_payload"
+    );
+}
