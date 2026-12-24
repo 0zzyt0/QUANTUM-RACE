@@ -121,7 +121,7 @@ export interface BankViewerPage {
 export type BankBulkInput =
   | { type: 'credit'; kind: BalanceKind; amount: number; onlyLive: boolean }
   | { type: 'seize'; kind: BalanceKind; amount: number; onlyLive: boolean }
-  | { type: 'zeroAll'; qc: boolean; tickets: boolean };
+  | { type: 'zeroAll'; qc: boolean; tickets: boolean; onlyLive: boolean };
 
 export interface BulkBankSummary {
   users: number;

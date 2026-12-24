@@ -305,8 +305,12 @@ pub async fn economy_set_viewer_balances(
     Ok(updated)
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", tag = "type")]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    tag = "type"
+)]
 pub enum BankBulkInput {
     Credit {
         kind: suit_economy::BalanceKind,
@@ -321,7 +325,78 @@ pub enum BankBulkInput {
     ZeroAll {
         qc: bool,
         tickets: bool,
+        #[serde(default)]
+        only_live: bool,
     },
+}
+
+impl BankBulkInput {
+    fn only_live(&self) -> bool {
+        match *self {
+            Self::Credit { only_live, .. }
+            | Self::Seize { only_live, .. }
+            | Self::ZeroAll { only_live, .. } => only_live,
+        }
+    }
+
+    fn into_action_and_scope(self) -> (suit_economy::BulkBankAction, bool) {
+        match self {
+            Self::Credit {
+                kind,
+                amount,
+                only_live,
+            } => (
+                suit_economy::BulkBankAction::Credit { kind, amount },
+                only_live,
+            ),
+            Self::Seize {
+                kind,
+                amount,
+                only_live,
+            } => (
+                suit_economy::BulkBankAction::Seize { kind, amount },
+                only_live,
+            ),
+            Self::ZeroAll {
+                qc,
+                tickets,
+                only_live,
+            } => (
+                suit_economy::BulkBankAction::ZeroAll { qc, tickets },
+                only_live,
+            ),
+        }
+    }
+}
+
+async fn execute_bank_bulk_action(
+    pool: &sqlx::SqlitePool,
+    input: BankBulkInput,
+    live_present_ids: Option<Vec<String>>,
+    reason: &str,
+) -> Result<suit_economy::BulkBankSummary, Error> {
+    let (action, only_live) = input.into_action_and_scope();
+    let live_list: Option<Vec<String>> = if only_live {
+        Some(live_present_ids.unwrap_or_default())
+    } else {
+        None
+    };
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(db_error)?;
+    let operation = uuid::Uuid::new_v4().to_string();
+    let summary = suit_economy::bulk_bank_action(
+        &mut tx,
+        suit_economy::BulkBankRequest {
+            action,
+            only_twitch_ids: live_list.as_deref(),
+            reason,
+            actor: "owner",
+            operation: &operation,
+            at: suit_core::now_millis(),
+        },
+    )
+    .await?;
+    tx.commit().await.map_err(db_error)?;
+    Ok(summary)
 }
 
 /// Executes an audited global Bank action (`INGRESAR A TODOS`,
@@ -334,52 +409,12 @@ pub async fn economy_bank_bulk_action(
     reason: String,
 ) -> Result<suit_economy::BulkBankSummary, Error> {
     main_window_only(&window)?;
-    let (action, only_live) = match input {
-        BankBulkInput::Credit {
-            kind,
-            amount,
-            only_live,
-        } => (
-            suit_economy::BulkBankAction::Credit { kind, amount },
-            only_live,
-        ),
-        BankBulkInput::Seize {
-            kind,
-            amount,
-            only_live,
-        } => (
-            suit_economy::BulkBankAction::Seize { kind, amount },
-            only_live,
-        ),
-        BankBulkInput::ZeroAll { qc, tickets } => {
-            (suit_economy::BulkBankAction::ZeroAll { qc, tickets }, false)
-        }
-    };
-    let live_list: Option<Vec<String>> = if only_live {
+    let live_ids = if input.only_live() {
         Some(state.twitch.live_present_ids().into_iter().collect())
     } else {
         None
     };
-    let mut tx = open_db(&state)?
-        .pool
-        .begin_with("BEGIN IMMEDIATE")
-        .await
-        .map_err(db_error)?;
-    let operation = uuid::Uuid::new_v4().to_string();
-    let summary = suit_economy::bulk_bank_action(
-        &mut tx,
-        suit_economy::BulkBankRequest {
-            action,
-            only_twitch_ids: live_list.as_deref(),
-            reason: &reason,
-            actor: "owner",
-            operation: &operation,
-            at: suit_core::now_millis(),
-        },
-    )
-    .await?;
-    tx.commit().await.map_err(db_error)?;
-    Ok(summary)
+    execute_bank_bulk_action(&open_db(&state)?.pool, input, live_ids, &reason).await
 }
 
 /// One page of known viewers with balances and status (SQP-064).
@@ -1079,4 +1114,200 @@ pub async fn discord_send_test(
         ));
     }
     state.discord.send_test().await
+}
+
+#[cfg(test)]
+mod bank_bulk_tests {
+    use suit_core::DataEnvironment;
+    use suit_db::{OpenOptions, open_database};
+
+    use super::*;
+
+    const T0: i64 = 1_765_700_000_000;
+
+    #[test]
+    fn bank_bulk_input_accepts_ui_camel_case_payloads_and_rejects_snake_case() {
+        let credit_json = r#"{"type":"credit","kind":"qc","amount":500,"onlyLive":true}"#;
+        let credit_live: BankBulkInput = serde_json::from_str(credit_json).unwrap();
+        assert_eq!(
+            credit_live,
+            BankBulkInput::Credit {
+                kind: suit_economy::BalanceKind::Qc,
+                amount: 500,
+                only_live: true,
+            }
+        );
+
+        let seize_json = r#"{"type":"seize","kind":"tickets","amount":25,"onlyLive":false}"#;
+        let seize_all: BankBulkInput = serde_json::from_str(seize_json).unwrap();
+        assert_eq!(
+            seize_all,
+            BankBulkInput::Seize {
+                kind: suit_economy::BalanceKind::Tickets,
+                amount: 25,
+                only_live: false,
+            }
+        );
+
+        let zero_json = r#"{"type":"zeroAll","qc":true,"tickets":false,"onlyLive":false}"#;
+        let zero_unified: BankBulkInput = serde_json::from_str(zero_json).unwrap();
+        assert_eq!(
+            zero_unified,
+            BankBulkInput::ZeroAll {
+                qc: true,
+                tickets: false,
+                only_live: false,
+            }
+        );
+
+        let zero_compat_json = r#"{"type":"zeroAll","qc":true,"tickets":true}"#;
+        let zero_compat: BankBulkInput = serde_json::from_str(zero_compat_json).unwrap();
+        assert!(!zero_compat.only_live());
+
+        // Regression guard: snake_case or missing onlyLive on credit/seize must be rejected,
+        // never silently defaulted to applying to all viewers.
+        let legacy_snake = r#"{"type":"credit","kind":"qc","amount":500,"only_live":true}"#;
+        assert!(serde_json::from_str::<BankBulkInput>(legacy_snake).is_err());
+
+        let missing_only_live = r#"{"type":"seize","kind":"qc","amount":100}"#;
+        assert!(serde_json::from_str::<BankBulkInput>(missing_only_live).is_err());
+    }
+
+    #[tokio::test]
+    async fn bank_bulk_action_executes_only_live_and_all_scopes_atomically() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut opts = OpenOptions::new(dir.path().join("suit.sqlite"), DataEnvironment::Demo);
+        opts.now = Some(T0);
+        let db = open_database(opts).await.unwrap();
+        let mut conn = db.pool.acquire().await.unwrap();
+        suit_economy::ensure_rules(&mut conn, T0 - 60_000)
+            .await
+            .unwrap();
+
+        let live_uid = sqlx::query(
+            "INSERT INTO users (twitch_user_id, login, display_name, is_follower, created_at, updated_at) \
+             VALUES ('tw-live', 'livepilot', 'LivePilot', 1, ?, ?)",
+        )
+        .bind(T0)
+        .bind(T0)
+        .execute(&mut *conn)
+        .await
+        .unwrap()
+        .last_insert_rowid();
+
+        let offline_uid = sqlx::query(
+            "INSERT INTO users (twitch_user_id, login, display_name, is_follower, created_at, updated_at) \
+             VALUES ('tw-offline', 'offlinepilot', 'OfflinePilot', 1, ?, ?)",
+        )
+        .bind(T0)
+        .bind(T0)
+        .execute(&mut *conn)
+        .await
+        .unwrap()
+        .last_insert_rowid();
+        drop(conn);
+
+        // 1) Credit ONLY live viewers via exact UI JSON payload.
+        let raw = r#"{"type":"credit","kind":"qc","amount":500,"onlyLive":true}"#;
+        let input: BankBulkInput = serde_json::from_str(raw).unwrap();
+        let summary = execute_bank_bulk_action(
+            &db.pool,
+            input,
+            Some(vec!["tw-live".to_string()]),
+            "Bonus directo",
+        )
+        .await
+        .unwrap();
+        assert_eq!(summary.users, 1);
+        assert_eq!(summary.changed, 1);
+        assert_eq!(summary.total_moved, 500);
+
+        let mut conn = db.pool.acquire().await.unwrap();
+        assert_eq!(
+            suit_economy::balances(&mut conn, suit_core::UserId(live_uid))
+                .await
+                .unwrap()
+                .qc,
+            500
+        );
+        assert_eq!(
+            suit_economy::balances(&mut conn, suit_core::UserId(offline_uid))
+                .await
+                .unwrap()
+                .qc,
+            0
+        );
+        drop(conn);
+
+        // 2) Credit ALL viewers (onlyLive: false).
+        let raw = r#"{"type":"credit","kind":"qc","amount":200,"onlyLive":false}"#;
+        let input: BankBulkInput = serde_json::from_str(raw).unwrap();
+        let summary = execute_bank_bulk_action(&db.pool, input, None, "Bonus global")
+            .await
+            .unwrap();
+        assert_eq!(summary.users, 2);
+        assert_eq!(summary.changed, 2);
+        assert_eq!(summary.total_moved, 400);
+
+        // 3) Seize ONLY live viewers.
+        let raw = r#"{"type":"seize","kind":"qc","amount":150,"onlyLive":true}"#;
+        let input: BankBulkInput = serde_json::from_str(raw).unwrap();
+        let summary = execute_bank_bulk_action(
+            &db.pool,
+            input,
+            Some(vec!["tw-live".to_string()]),
+            "Ajuste directo",
+        )
+        .await
+        .unwrap();
+        assert_eq!(summary.users, 1);
+        assert_eq!(summary.changed, 1);
+        assert_eq!(summary.total_moved, 150);
+
+        let mut conn = db.pool.acquire().await.unwrap();
+        assert_eq!(
+            suit_economy::balances(&mut conn, suit_core::UserId(live_uid))
+                .await
+                .unwrap()
+                .qc,
+            550
+        );
+        assert_eq!(
+            suit_economy::balances(&mut conn, suit_core::UserId(offline_uid))
+                .await
+                .unwrap()
+                .qc,
+            200
+        );
+        drop(conn);
+
+        // 4) Unified ZeroAll across all viewers (onlyLive: false).
+        let raw = r#"{"type":"zeroAll","qc":true,"tickets":false,"onlyLive":false}"#;
+        let input: BankBulkInput = serde_json::from_str(raw).unwrap();
+        let summary = execute_bank_bulk_action(&db.pool, input, None, "Reset temporada")
+            .await
+            .unwrap();
+        assert_eq!(summary.users, 2);
+        assert_eq!(summary.changed, 2);
+        assert_eq!(summary.total_moved, 750);
+
+        let mut conn = db.pool.acquire().await.unwrap();
+        assert_eq!(
+            suit_economy::balances(&mut conn, suit_core::UserId(live_uid))
+                .await
+                .unwrap()
+                .qc,
+            0
+        );
+        assert_eq!(
+            suit_economy::balances(&mut conn, suit_core::UserId(offline_uid))
+                .await
+                .unwrap()
+                .qc,
+            0
+        );
+        let audit_sql = "SELECT COUNT(*) FROM audit_log WHERE action = 'bank.bulk_action'";
+        let audit_count: (i64,) = sqlx::query_as(audit_sql).fetch_one(&mut *conn).await.unwrap();
+        assert_eq!(audit_count.0, 4);
+    }
 }

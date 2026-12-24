@@ -1487,12 +1487,14 @@
     },
     "errors": {
       "loadFailed": "Could not load the Bank directory from SQLite.",
+      "loadFailedWithDetail": "Could not load the Bank directory: {{detail}}",
       "reasonRequired": "Provide an audit reason of at least 3 characters.",
       "invalidAmount": "Enter a valid whole number within the allowed range.",
       "selectCurrency": "Select at least QC or Tickets to continue.",
       "confirmPhrase": "You must type PONER A 0 exactly to confirm.",
       "identityChanged": "Viewer identity changed; refresh the list and try again.",
-      "actionFailed": "The bank operation could not be completed."
+      "actionFailed": "The bank operation could not be completed.",
+      "actionFailedWithDetail": "The bank operation could not be completed: {{detail}}"
     }
   },
   "error": {

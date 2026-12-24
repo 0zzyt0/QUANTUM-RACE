@@ -1487,12 +1487,14 @@
     },
     "errors": {
       "loadFailed": "No se pudo cargar el listado del Banco desde SQLite.",
+      "loadFailedWithDetail": "No se pudo cargar el listado del Banco: {{detail}}",
       "reasonRequired": "Indica un motivo de auditoría de al menos 3 caracteres.",
       "invalidAmount": "Introduce una cantidad entera válida dentro del rango permitido.",
       "selectCurrency": "Marca al menos QC o Tickets para continuar.",
       "confirmPhrase": "Debes escribir exactamente PONER A 0 para confirmar.",
       "identityChanged": "La identidad del usuario cambió; actualiza la lista e inténtalo de nuevo.",
-      "actionFailed": "No se pudo completar la operación bancaria."
+      "actionFailed": "No se pudo completar la operación bancaria.",
+      "actionFailedWithDetail": "No se pudo completar la operación bancaria: {{detail}}"
     }
   },
   "error": {

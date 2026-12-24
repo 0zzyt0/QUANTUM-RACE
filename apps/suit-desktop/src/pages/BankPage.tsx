@@ -26,7 +26,6 @@ import {
 } from '@quantum-race/suit-ui';
 import {
   economyIpc,
-  isIpcError,
   type BalanceKind,
   type BankViewerPage,
   type BankViewerRow,
@@ -34,15 +33,19 @@ import {
 } from '../ipc';
 import {
   BANK_MAX_AMOUNT,
+  buildBankBulkInput,
   classifyBankViewer,
+  extractBankErrorDetail,
   filterBankViewers,
+  formatBankActionError,
   parseBankInt,
+  type BankBulkModalKind,
   type BankFilterKind,
 } from '../components/bankModels';
 
 const PAGE_SIZE = 100;
 
-type GlobalModalKind = null | 'zeroAll' | 'creditAll' | 'seizeAll';
+type GlobalModalKind = null | BankBulkModalKind;
 
 /**
  * Dedicated `BANCO` console (`SQP-070`):
@@ -97,8 +100,11 @@ export function BankPage() {
       setTotals(bal);
       setPage(list);
       setLoadError(null);
-    } catch {
-      setLoadError(t('bank.errors.loadFailed'));
+    } catch (err) {
+      const detail = extractBankErrorDetail(err);
+      setLoadError(
+        detail ? t('bank.errors.loadFailedWithDetail', { detail }) : t('bank.errors.loadFailed'),
+      );
     } finally {
       setLoading(false);
     }
@@ -141,16 +147,8 @@ export function BankPage() {
     setModalError(null);
   };
 
-  const mapError = (err: unknown): string => {
-    if (isIpcError(err)) {
-      if (err.code === 'AUDIT_REASON_REQUIRED') return t('bank.errors.reasonRequired');
-      if (err.code === 'OUT_OF_RANGE' || err.code === 'INVALID_ARGUMENT') {
-        return t('bank.errors.invalidAmount');
-      }
-      if (err.code === 'CONFLICT') return t('bank.errors.identityChanged');
-    }
-    return t('bank.errors.actionFailed');
-  };
+  const mapError = (err: unknown): string =>
+    formatBankActionError(err, (key, params) => (params ? t(key, params) : t(key)));
 
   const handleEditSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -244,22 +242,13 @@ export function BankPage() {
     setSubmitting(true);
     setModalError(null);
     try {
-      const input =
-        globalModal === 'zeroAll'
-          ? { type: 'zeroAll' as const, qc: zeroAllQc, tickets: zeroAllTickets }
-          : globalModal === 'creditAll'
-            ? {
-                type: 'credit' as const,
-                kind: bulkKind,
-                amount: parsedAmount!,
-                onlyLive: bulkOnlyLive,
-              }
-            : {
-                type: 'seize' as const,
-                kind: bulkKind,
-                amount: parsedAmount!,
-                onlyLive: bulkOnlyLive,
-              };
+      const input = buildBankBulkInput(globalModal, {
+        kind: bulkKind,
+        amount: parsedAmount!,
+        onlyLive: bulkOnlyLive,
+        zeroAllQc,
+        zeroAllTickets,
+      });
       const summary = await economyIpc.bankBulkAction(input, bulkReason.trim());
       setNotice(
         t(`bank.notices.${globalModal}`, {
