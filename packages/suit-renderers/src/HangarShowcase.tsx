@@ -1,14 +1,18 @@
 import { HANGAR_SHOWCASE_DURATION_MS, getHangarShowcaseFrame } from './hangar-timeline';
-import { SuitShipPixelArt } from './ship-sprites';
-import { SuitShipGraphic } from './ship-svg';
-import { SUIT_SHIPS } from './ships';
+import { SuitShipArt, type ShipArtFallbackEvent } from './ship-art';
+import { DEFAULT_SHIP_CATALOG, type HangarArtMode, type ShipCatalogEntry } from './ship-catalog';
 
 export interface HangarShowcaseProps {
   /** Authoritative elapsed showcase time in ms ([0, durationMs]). */
   elapsedMs: number;
   durationMs?: number;
   locale?: 'es' | 'en';
-  artMode?: 'pixel' | 'vector';
+  /** SVG by default (`SQP-079`); `'vector'` aliases `'svg'`; `'pixel'` forces Pixel Art. */
+  artMode?: HangarArtMode;
+  /** Extensible data-driven ship catalog (defaults to the 10 core SUIT ships). */
+  ships?: readonly ShipCatalogEntry[];
+  /** Invoked whenever an SVG asset is missing/corrupt/fails and falls back to Pixel Art. */
+  onArtFallback?: (event: ShipArtFallbackEvent) => void;
   reducedMotion?: boolean;
   transparent?: boolean;
   className?: string;
@@ -35,13 +39,16 @@ export function HangarShowcase({
   elapsedMs,
   durationMs = HANGAR_SHOWCASE_DURATION_MS,
   locale = 'es',
-  artMode = 'pixel',
+  artMode = 'svg',
+  ships = DEFAULT_SHIP_CATALOG,
+  onArtFallback,
   reducedMotion = false,
   transparent = false,
   className = '',
 }: HangarShowcaseProps) {
+  const catalog = ships.length > 0 ? ships : DEFAULT_SHIP_CATALOG;
   const copy = LABELS[locale];
-  const frame = getHangarShowcaseFrame(elapsedMs, durationMs);
+  const frame = getHangarShowcaseFrame(elapsedMs, durationMs, catalog);
   const ship = frame.activeShip;
 
   const rootClasses = [
@@ -63,17 +70,21 @@ export function HangarShowcase({
           </span>
         </header>
         <div className="suit-hangar-static-grid">
-          {SUIT_SHIPS.map((s) => (
+          {catalog.map((s) => (
             <div
               key={s.id}
               className="suit-hangar-static-card"
               style={{ ['--ship-accent' as string]: s.palette.accent }}
             >
-              {artMode === 'pixel' ? (
-                <SuitShipPixelArt shipId={s.id} pixelScale={4} label={s.name[locale]} />
-              ) : (
-                <SuitShipGraphic shipId={s.id} width={116} height={66} label={s.name[locale]} />
-              )}
+              <SuitShipArt
+                ship={s}
+                artMode={artMode}
+                width={116}
+                height={66}
+                pixelScale={4}
+                label={s.name[locale]}
+                onFallback={onArtFallback}
+              />
               <p className="suit-hangar-card-name">{s.name[locale]}</p>
               <p className="suit-hangar-card-role">{s.role[locale]}</p>
               <code className="suit-hangar-card-cmd">
@@ -95,7 +106,7 @@ export function HangarShowcase({
       <header className="suit-hangar-head">
         <span className="suit-hangar-eyebrow">{copy.eyebrow}</span>
         <span className="suit-hangar-counter">
-          {String(frame.activeIndex + 1).padStart(2, '0')} / {SUIT_SHIPS.length}
+          {String(frame.activeIndex + 1).padStart(2, '0')} / {catalog.length}
         </span>
       </header>
 
@@ -107,22 +118,16 @@ export function HangarShowcase({
             opacity: Number(frame.opacity.toFixed(3)),
           }}
         >
-          {artMode === 'pixel' ? (
-            <SuitShipPixelArt
-              shipId={ship.id}
-              turbo={frame.turbo}
-              pixelScale={10}
-              label={ship.name[locale]}
-            />
-          ) : (
-            <SuitShipGraphic
-              shipId={ship.id}
-              turbo={frame.turbo}
-              width={280}
-              height={156}
-              label={ship.name[locale]}
-            />
-          )}
+          <SuitShipArt
+            ship={ship}
+            artMode={artMode}
+            turbo={frame.turbo}
+            width={280}
+            height={156}
+            pixelScale={10}
+            label={ship.name[locale]}
+            onFallback={onArtFallback}
+          />
         </div>
 
         <div className="suit-hangar-callout">
@@ -138,7 +143,7 @@ export function HangarShowcase({
       </div>
 
       <footer className="suit-hangar-roster" aria-hidden>
-        {SUIT_SHIPS.map((s, idx) => (
+        {catalog.map((s, idx) => (
           <span
             key={s.id}
             className={`suit-hangar-pill${idx === frame.activeIndex ? ' is-active' : idx < frame.activeIndex ? ' is-seen' : ''}`}

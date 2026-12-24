@@ -43,7 +43,7 @@ function HangarStageOverlay({
         locale={params.lang}
         transparent={params.transparent}
         reducedMotion={reducedMotion}
-        artMode="pixel"
+        artMode={params.art}
       />
     </section>
   );

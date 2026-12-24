@@ -1,7 +1,8 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
+  DEFAULT_SHIP_CATALOG,
   DEFAULT_SUIT_SHIP,
   HANGAR_SHOWCASE_DURATION_MS,
   HangarShowcase,
@@ -10,15 +11,22 @@ import {
   SHIP_SPRITE_WIDTH,
   SUIT_SHIPS,
   SUIT_SHIP_IDS,
+  SuitShipArt,
   SuitShipGraphic,
   SuitShipPixelArt,
   VALID_SPRITE_TOKENS,
+  createShipCatalog,
   getHangarShowcaseFrame,
   getSuitShip,
   isSuitShipId,
+  normalizeHangarArtMode,
+  resolveShipSvgAsset,
   shipSpriteToPixelRects,
   shipSpriteToRgba,
   suitShipFromName,
+  validateShipSvgUrl,
+  type ShipArtFallbackEvent,
+  type ShipCatalogEntry,
 } from './index';
 
 describe('SQP-011 10-ship original catalog (ADR-0023 §12)', () => {
@@ -160,5 +168,186 @@ describe('SQP-011 20-second Hangar showcase choreography and SSR renderers', () 
     expect(staticHtml).toContain('Comet');
     expect(staticHtml).toContain('Specter');
     expect(staticHtml).toContain('suit-hangar-static-grid');
+  });
+});
+
+describe('SQP-079 Hangar SVG default, Pixel Art fallback & data-driven extensible catalog', () => {
+  it('defaults HangarShowcase to SVG for all 10 ships and keeps the 10-ship base catalog intact', () => {
+    expect(DEFAULT_SHIP_CATALOG).toHaveLength(10);
+    expect(normalizeHangarArtMode(undefined)).toBe('svg');
+    expect(normalizeHangarArtMode('svg')).toBe('svg');
+    expect(normalizeHangarArtMode('vector')).toBe('svg');
+    expect(normalizeHangarArtMode('pixel')).toBe('pixel');
+    expect(normalizeHangarArtMode('invalid')).toBe('svg');
+
+    // Default artMode (omitted) renders SVG vector artwork, not pixel art
+    const defaultHtml = renderToStaticMarkup(
+      createElement(HangarShowcase, { elapsedMs: 1_000, locale: 'es' }),
+    );
+    expect(defaultHtml).toContain('data-art-mode="svg"');
+    expect(defaultHtml).toContain('data-ship="falcon"');
+    expect(defaultHtml).not.toContain('data-art-fallback-reason');
+
+    // Reduced-motion default renders all 10 ships in SVG mode
+    const staticDefaultHtml = renderToStaticMarkup(
+      createElement(HangarShowcase, { elapsedMs: 0, locale: 'es', reducedMotion: true }),
+    );
+    expect(staticDefaultHtml.match(/data-art-mode="svg"/g)).toHaveLength(10);
+  });
+
+  it('validates SVG URLs safely and falls back to Pixel Art with concrete reason on missing/corrupt/unsafe SVG', () => {
+    expect(validateShipSvgUrl('/ships/custom.svg')).toEqual({
+      ok: true,
+      url: '/ships/custom.svg',
+    });
+    expect(validateShipSvgUrl('http://127.0.0.1:8787/media/ship01.svg')).toEqual({
+      ok: true,
+      url: 'http://127.0.0.1:8787/media/ship01.svg',
+    });
+    expect(validateShipSvgUrl('javascript:alert(1)')).toEqual({
+      ok: false,
+      reason: 'svg_unsafe_url',
+    });
+    expect(validateShipSvgUrl('https://evil.example/ship.svg')).toEqual({
+      ok: false,
+      reason: 'svg_unsafe_url',
+    });
+    expect(validateShipSvgUrl('/ships/../secret.svg')).toEqual({
+      ok: false,
+      reason: 'svg_unsafe_url',
+    });
+    expect(validateShipSvgUrl('/ships/not-svg.png')).toEqual({
+      ok: false,
+      reason: 'svg_corrupt',
+    });
+    expect(validateShipSvgUrl('data:image/svg+xml,<svg><script>alert(1)</script></svg>')).toEqual({
+      ok: false,
+      reason: 'svg_unsafe_url',
+    });
+    const unsafeB64 = globalThis.btoa('<svg><script>alert(1)</script></svg>');
+    expect(validateShipSvgUrl(`data:image/svg+xml;base64,${unsafeB64}`)).toEqual({
+      ok: false,
+      reason: 'svg_unsafe_url',
+    });
+    const validB64 = globalThis.btoa('<svg viewBox="0 0 10 10"><path d="M0 0L10 10"/></svg>');
+    expect(validateShipSvgUrl(`data:image/svg+xml;base64,${validB64}`)).toEqual({
+      ok: true,
+      url: `data:image/svg+xml;base64,${validB64}`,
+    });
+    expect(validateShipSvgUrl('data:image/svg+xml;base64,!!!not-base64!!!')).toEqual({
+      ok: false,
+      reason: 'svg_corrupt',
+    });
+
+    const baseExtra: ShipCatalogEntry = {
+      id: 'aurora-test',
+      name: { es: 'Aurora Test', en: 'Aurora Test' },
+      role: { es: 'Prototipo', en: 'Prototype' },
+      chatCommand: '!nave aurora-test',
+      aliases: ['aurora-test'],
+      palette: {
+        accent: '#38bdf8',
+        accentLight: '#bae6fd',
+        accentDark: '#0369a1',
+        engine: '#7dd3fc',
+      },
+      pixelMatrix: SHIP_SPRITE_MATRICES.falcon,
+    };
+
+    const cases: readonly { ship: ShipCatalogEntry; expectedReason: string }[] = [
+      { ship: { ...baseExtra, svgAsset: undefined }, expectedReason: 'svg_missing' },
+      {
+        ship: { ...baseExtra, svgAsset: { paths: [] } },
+        expectedReason: 'svg_corrupt',
+      },
+      {
+        ship: {
+          ...baseExtra,
+          svgAsset: { paths: [{ d: 'M0,0 <script>alert(1)</script>' }] },
+        },
+        expectedReason: 'svg_corrupt',
+      },
+      {
+        ship: { ...baseExtra, svgAsset: { url: 'https://evil.example/ship.svg' } },
+        expectedReason: 'svg_unsafe_url',
+      },
+    ];
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      for (const tc of cases) {
+        const events: ShipArtFallbackEvent[] = [];
+        expect(resolveShipSvgAsset(tc.ship)).toEqual({
+          kind: 'fallback',
+          reason: tc.expectedReason,
+        });
+
+        const html = renderToStaticMarkup(
+          createElement(SuitShipArt, {
+            ship: tc.ship,
+            artMode: 'svg',
+            onFallback: (ev) => events.push(ev),
+          }),
+        );
+        // Never blank: falls back cleanly to Pixel Art with concrete reason
+        expect(html).toContain('data-art-mode="pixel"');
+        expect(html).toContain(`data-art-fallback-reason="${tc.expectedReason}"`);
+        expect(html).toContain('shape-rendering="crispEdges"');
+        expect(events).toEqual([{ shipId: 'aurora-test', reason: tc.expectedReason }]);
+      }
+      expect(warnSpy).toHaveBeenCalledTimes(cases.length);
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it('renders an 11th data-only ship in HangarShowcase without touching overlay code', () => {
+    const newShip: ShipCatalogEntry = {
+      id: 'gladius-data',
+      name: { es: 'Gladius Datos', en: 'Data Gladius' },
+      role: { es: 'Caza ligero', en: 'Light Fighter' },
+      chatCommand: '!nave gladius-data',
+      aliases: ['gladius-data'],
+      palette: {
+        accent: '#f97316',
+        accentLight: '#fed7aa',
+        accentDark: '#9a3412',
+        engine: '#fdba74',
+      },
+      svgAsset: {
+        paths: [
+          { d: 'M-30,0 L28,-8 L38,0 L28,8 Z', fill: '#f97316' },
+          { d: 'M-10,-14 L12,-5 L-6,-4 Z', fill: '#9a3412' },
+          { d: 'M-10,14 L12,5 L-6,4 Z', fill: '#9a3412' },
+        ],
+        engines: [[-30, 0]],
+      },
+      pixelMatrix: SHIP_SPRITE_MATRICES.falcon,
+    };
+
+    const extended = createShipCatalog([newShip]);
+    expect(extended).toHaveLength(11);
+
+    // Last slot (index 10 of 11) spotlights the data-only ship in SVG mode
+    const slotMs = HANGAR_SHOWCASE_DURATION_MS / extended.length;
+    const lastSlotMidMs = 10 * slotMs + slotMs * 0.5;
+    const frame = getHangarShowcaseFrame(lastSlotMidMs, HANGAR_SHOWCASE_DURATION_MS, extended);
+    expect(frame.activeIndex).toBe(10);
+    expect(frame.totalShips).toBe(11);
+    expect(frame.activeShip.id).toBe('gladius-data');
+
+    const html = renderToStaticMarkup(
+      createElement(HangarShowcase, {
+        elapsedMs: lastSlotMidMs,
+        locale: 'es',
+        ships: extended,
+      }),
+    );
+    expect(html).toContain('Gladius Datos');
+    expect(html).toContain('!nave gladius-data');
+    expect(html).toContain('11 / 11');
+    expect(html).toContain('data-art-mode="svg"');
+    expect(html).toContain('data-ship="gladius-data"');
+    expect(html).not.toContain('data-art-fallback-reason');
   });
 });

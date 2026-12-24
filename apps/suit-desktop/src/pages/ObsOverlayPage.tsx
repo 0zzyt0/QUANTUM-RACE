@@ -50,6 +50,7 @@ import {
   mapOverlayErrorKey,
   maskOverlayUrl,
   summarizeObsRejections,
+  type ObsHangarArtPreset,
   type ObsLangPreset,
   type ObsLayoutPreset,
   type ObsMotionPreset,
@@ -78,6 +79,7 @@ export function ObsOverlayPage() {
     ...DEFAULT_OBS_URL_OPTIONS,
     lang: i18n.language === 'en' ? 'en' : 'es',
     renderMode: '3d',
+    hangarArt: 'svg',
     alertVolume: DEFAULT_OBS_ALERT_VOLUME,
     demoPreview: false,
     demoAlertSound: true,
@@ -237,6 +239,11 @@ export function ObsOverlayPage() {
   const renderModeOptions: SegmentedOption<ObsRenderModePreset>[] = [
     { value: '3d', label: t('obs.presets.mode3d') },
     { value: '2d', label: t('obs.presets.mode2d') },
+  ];
+
+  const hangarArtOptions: SegmentedOption<ObsHangarArtPreset>[] = [
+    { value: 'svg', label: t('obs.presets.artSvg') },
+    { value: 'pixel', label: t('obs.presets.artPixel') },
   ];
 
   const coreViews = OVERLAY_VIEW_META.filter((m) => m.group === 'core');
@@ -477,6 +484,13 @@ export function ObsOverlayPage() {
             options={renderModeOptions}
             onChange={(renderMode) => setOptions((prev) => ({ ...prev, renderMode }))}
             ariaLabel={t('obs.presets.renderModeLabel')}
+          />
+
+          <SegmentedControl
+            value={options.hangarArt ?? 'svg'}
+            options={hangarArtOptions}
+            onChange={(hangarArt) => setOptions((prev) => ({ ...prev, hangarArt }))}
+            ariaLabel={t('obs.presets.hangarArtLabel')}
           />
 
           <label className="suit-obs-volume-control">

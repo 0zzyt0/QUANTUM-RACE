@@ -17,6 +17,7 @@ export type ObsLayoutPreset = 'auto' | 'landscape' | 'portrait';
 export type ObsMotionPreset = 'auto' | 'reduced';
 export type ObsLangPreset = 'es' | 'en';
 export type ObsRenderModePreset = '3d' | '2d';
+export type ObsHangarArtPreset = 'svg' | 'pixel';
 
 /** Default alert volume matching `SQP-036` (`apps/suit-overlay/src/params.ts`). */
 export const DEFAULT_OBS_ALERT_VOLUME = 40;
@@ -28,6 +29,8 @@ export interface ObsUrlOptions {
   lang: ObsLangPreset;
   /** 3D/2D render mode for 3D-capable views (`race`, `coin`). Default `'3d'`. */
   renderMode?: ObsRenderModePreset;
+  /** Hangar art style (`svg` default, `?art=pixel` fallback override, SQP-079). */
+  hangarArt?: ObsHangarArtPreset;
   /** Alert sound volume (`0..100`, default `40`) applied strictly to `alerts`. */
   alertVolume?: number;
   /** Offline OBS preview mode (`?demo=1`) for safe testing before going live. */
@@ -118,6 +121,12 @@ export function buildObsSourceUrl(
       parsed.searchParams.set('mode', '2d');
     } else {
       parsed.searchParams.delete('mode');
+    }
+
+    if (view === 'hangar' && options.hangarArt === 'pixel') {
+      parsed.searchParams.set('art', 'pixel');
+    } else {
+      parsed.searchParams.delete('art');
     }
 
     if (view === 'alerts' && typeof options.alertVolume === 'number') {
