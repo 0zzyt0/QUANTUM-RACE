@@ -8,6 +8,7 @@ import {
   mapOverlayErrorKey,
   maskOverlayUrl,
   summarizeObsLink,
+  summarizeObsRejections,
 } from '../../apps/suit-desktop/src/components/overlayHelpers';
 
 describe('SQP-018 OBS Overlay URL masking, presets & telemetry helpers', () => {
@@ -184,5 +185,49 @@ describe('SQP-018 OBS Overlay URL masking, presets & telemetry helpers', () => {
     expect(demoAlerts).toContain('demo=1');
     expect(demoAlerts).toContain('sound=1');
     expect(demoAlerts).not.toContain('track=');
+  });
+
+  it('surfaces SQP-077 rejected OBS sources (401 old key) in Home COMMS-01 and rejection summary', () => {
+    expect(summarizeObsRejections([])).toEqual({ views: [], totalCount: 0, hasKeyError: false });
+
+    const rejected = [
+      {
+        view: 'race',
+        status: 401,
+        reason: 'wrong_or_missing_key',
+        atMs: 2_000,
+        count: 176,
+      },
+      {
+        view: 'coin',
+        status: 401,
+        reason: 'wrong_or_missing_key',
+        atMs: 1_900,
+        count: 44,
+      },
+    ];
+    expect(summarizeObsRejections(rejected)).toEqual({
+      views: ['race', 'coin'],
+      totalCount: 220,
+      hasKeyError: true,
+    });
+
+    const link = summarizeObsLink(
+      {
+        running: true,
+        port: 8787,
+        error: null,
+        urls: [{ view: 'race', url: 'http://127.0.0.1:8787/overlay/race?token=CURRENT_KEY' }],
+        rejectedSources: rejected,
+      },
+      null,
+    );
+    expect(link).toEqual({
+      led: 'standby',
+      badge: 'standby',
+      stateKey: 'obs.summary.keyRejected',
+      hintKey: 'obs.summary.keyRejectedHint',
+      hintParams: { views: 'race, coin', count: '220' },
+    });
   });
 });

@@ -1104,3 +1104,82 @@ async fn registrar_enters_giveaways_only_while_live() {
     .unwrap();
     assert_eq!(kinds.iter().filter(|k| *k == "applied").count(), 3);
 }
+
+#[tokio::test]
+async fn race_join_tolerates_small_clock_skew_and_rejects_excessive_future_timestamp() {
+    let mut e = env(DataEnvironment::Demo).await;
+    open_race(&e, 100).await;
+    let pilot_ok = e.follower("901", 500).await;
+    let pilot_bad = e.follower("902", 500).await;
+
+    // 500 ms ahead of local clock (common Windows NTP lag vs Twitch IRC): accepted.
+    let mut m_ok = e.msg("901", "!unirse", T0 + 1_500);
+    m_ok.received_at = T0 + 1_000;
+    let reply = e.router.handle(&e.pool, &m_ok).await.unwrap();
+    assert!(reply.is_some(), "small clock skew must not drop !unirse");
+    assert_eq!(e.wallet(pilot_ok).await.0, 400);
+
+    // Beyond MAX_CLOCK_SKEW (10 s): still rejected safely.
+    let mut m_bad = e.msg("902", "!unirse", T0 + 20_000);
+    m_bad.received_at = T0 + 1_000;
+    let reply = e.router.handle(&e.pool, &m_bad).await.unwrap();
+    assert!(
+        reply.is_none(),
+        "excessive future timestamp must be ignored"
+    );
+    assert_eq!(e.wallet(pilot_bad).await.0, 500);
+
+    let outcomes: Vec<String> = sqlx::query_scalar(
+        "SELECT outcome FROM twitch_event_receipts WHERE event_type = 'chat.race.join' ORDER BY rowid",
+    )
+    .fetch_all(&e.pool)
+    .await
+    .unwrap();
+    assert_eq!(outcomes, vec!["applied", "ignored"]);
+}
+
+#[tokio::test]
+async fn broadcaster_can_join_minigames_without_following_own_channel() {
+    let mut e = env(DataEnvironment::Demo).await;
+    // Bind the profile's broadcaster id (same format as suit-twitch membership).
+    sqlx::query(
+        "INSERT INTO application_settings (key, value_json, updated_at) \
+         VALUES ('suit_twitch_broadcaster', json_quote('999001'), ?)",
+    )
+    .bind(T0)
+    .execute(&e.pool)
+    .await
+    .unwrap();
+
+    // Seed broadcaster with is_follower = 0 and 500 QC (admin grant in Bank).
+    e.say("999001", "!cartera", T0 - 50_000).await;
+    let b_uid = e.user("999001").await;
+    let mut c = e.pool.acquire().await.unwrap();
+    let op = Op {
+        event_id: "seed-broadcaster",
+        actor: "owner",
+        source: "admin_adjustment",
+        reason: Some("PRUEBA"),
+        at: T0 - 40_000,
+    };
+    credit_qc(&mut c, b_uid, 500, op).await.unwrap();
+    drop(c);
+
+    // Broadcaster joins a paid Race (!unirse) despite is_follower = 0.
+    open_race(&e, 100).await;
+    let reply = e.text("999001", "!unirse", T0 + 1_000).await;
+    assert!(
+        reply.as_deref().is_some_and(|r| r.contains("100 QC")),
+        "broadcaster must be accepted into Race: {reply:?}"
+    );
+    assert_eq!(e.wallet(b_uid).await.0, 400);
+
+    // Meanwhile, an ordinary non-follower is still refused with NotFollower.
+    let guest_reply = e.text("999002", "!unirse", T0 + 2_000).await;
+    assert!(
+        guest_reply
+            .as_deref()
+            .is_some_and(|r| r.contains("seguidor")),
+        "ordinary non-follower must still require follow: {guest_reply:?}"
+    );
+}

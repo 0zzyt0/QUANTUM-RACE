@@ -21,7 +21,7 @@ pub use alert_sounds::{
     ALERT_SOUND_KINDS, AlertSoundError, AlertSoundFormat, AlertSoundStore, MAX_ALERT_SOUND_BYTES,
     StoredAlertSound, alert_sound_kind,
 };
-pub use hub::{Envelope, EnvelopeKind, OverlayHub};
+pub use hub::{Envelope, EnvelopeKind, OverlayHub, OverlayRejection};
 pub use keys::{KEY_MAX_LEN, KEY_MIN_LEN, OverlayKeys};
 pub use race_music::{
     MAX_RACE_SONG_BYTES, MAX_RACE_SONG_NAME, MAX_RACE_SONGS, RaceMusicError, RaceMusicStore,

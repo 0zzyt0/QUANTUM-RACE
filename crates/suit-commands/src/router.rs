@@ -25,6 +25,9 @@ use crate::text::{Lang, Text};
 
 /// Largest believable delay between sending and receiving a chat message.
 pub const MAX_CHAT_DELAY: Millis = 30_000;
+/// Largest tolerated local PC clock lag behind Twitch's IRC `tmi-sent-ts`
+/// (`SQP-077`: prevents small NTP skew from silently dropping `!unirse`/`!cara`).
+pub const MAX_CLOCK_SKEW: Millis = 10_000;
 /// Most Tickets one `!canjear` may ask for (v1 `MAX_REDEEM`).
 pub const MAX_REDEEM: i64 = 100;
 /// One `!cartera` answer per viewer every 10 s.
@@ -186,15 +189,17 @@ impl Router {
         if msg.message_id.trim().is_empty() || msg.message_id.len() > 128 || !times_ok {
             return Ok(None);
         }
-        let delayed =
-            msg.sent_at > msg.received_at || msg.received_at - msg.sent_at > MAX_CHAT_DELAY;
-        // Event time, never later than arrival.
+        let clock_skew = msg.sent_at.saturating_sub(msg.received_at) > MAX_CLOCK_SKEW;
+        let too_old = msg.received_at.saturating_sub(msg.sent_at) > MAX_CHAT_DELAY;
+        let delayed = clock_skew || too_old;
+        // Event time, clamped to local arrival so small PC clock lag behind
+        // Twitch stays monotonic with local lobby/live timestamps (`SQP-077`).
         let at = msg.sent_at.min(msg.received_at);
 
-        // The observation that covers the Twitch send time; re-checked under
+        // The observation that covers the effective send time; re-checked under
         // the write lock right before commit.
         let live = self.live_now();
-        let window = live.covering(msg.sent_at);
+        let window = live.covering(at);
         // Set when QC may have been spent inside `window` (a redemption or a
         // race entry fee), with the receipt type and the offline answer.
         let mut spent_in: Option<(u64, &'static str, Option<Text>)> = None;
@@ -226,26 +231,28 @@ impl Router {
                     .map_err(db_err)?;
             let Some(user) = user else { return Ok(None) };
             let observation = live.quiz_observation().filter(|_| !delayed);
-            let result = suit_games::quiz::answer(
-                &mut tx,
-                user,
-                key,
-                msg.sent_at,
-                msg.received_at,
-                observation,
-            )
-            .await?;
-            let outcome = match result {
+            let result =
+                suit_games::quiz::answer(&mut tx, user, key, at, msg.received_at, observation)
+                    .await?;
+            let (outcome, reason) = match result {
                 AnswerOutcome::NotPlaying => return Ok(None),
-                AnswerOutcome::Applied => Outcome::Applied,
-                AnswerOutcome::Ignored | AnswerOutcome::Quarantined => Outcome::Ignored,
+                AnswerOutcome::Applied => (Outcome::Applied, "applied"),
+                AnswerOutcome::Ignored => (Outcome::Ignored, "quiz_answer_ignored"),
+                AnswerOutcome::Quarantined => (Outcome::Ignored, "quarantined"),
             };
-            write_receipt(&mut tx, msg, "chat.quiz.answer", outcome).await?;
+            write_receipt(&mut tx, msg, "chat.quiz.answer", outcome, reason).await?;
             if self.live_now() != live {
                 tx.rollback().await.map_err(db_err)?;
                 let mut retry = pool.begin_with("BEGIN IMMEDIATE").await.map_err(db_err)?;
                 if !receipt_exists(&mut retry, &msg.message_id).await? {
-                    write_receipt(&mut retry, msg, "chat.quiz.answer", Outcome::Ignored).await?;
+                    write_receipt(
+                        &mut retry,
+                        msg,
+                        "chat.quiz.answer",
+                        Outcome::Ignored,
+                        "live_window_changed",
+                    )
+                    .await?;
                 }
                 retry.commit().await.map_err(db_err)?;
                 return Ok(None);
@@ -272,22 +279,22 @@ impl Router {
                     .map_err(db_err)?;
             let Some(user) = user else { return Ok(None) };
             let observation = live.quiz_observation().filter(|_| !delayed);
-            let (event, outcome, quarantine) = if let Some(slot) = slot {
-                let result = suit_games::mining::pick(
-                    &mut tx,
-                    user,
-                    slot,
-                    msg.sent_at,
-                    msg.received_at,
-                    observation,
-                )
-                .await?;
-                let outcome = match result {
+            let (event, outcome, reason, quarantine) = if let Some(slot) = slot {
+                let result =
+                    suit_games::mining::pick(&mut tx, user, slot, at, msg.received_at, observation)
+                        .await?;
+                let (outcome, reason) = match result {
                     Pick::NotPlaying => return Ok(None),
-                    Pick::Applied => Outcome::Applied,
-                    Pick::Ignored | Pick::Quarantined => Outcome::Ignored,
+                    Pick::Applied => (Outcome::Applied, "applied"),
+                    Pick::Ignored => (Outcome::Ignored, "mining_pick_ignored"),
+                    Pick::Quarantined => (Outcome::Ignored, "quarantined"),
                 };
-                ("chat.mining.pick", outcome, result == Pick::Quarantined)
+                (
+                    "chat.mining.pick",
+                    outcome,
+                    reason,
+                    result == Pick::Quarantined,
+                )
             } else {
                 let event = if matches!(hack, Some(Hack::Guess(_))) {
                     "chat.datahack.guess"
@@ -298,24 +305,32 @@ impl Router {
                     &mut tx,
                     user,
                     text,
-                    msg.sent_at,
+                    at,
                     msg.received_at,
                     observation,
                 )
                 .await?;
-                let outcome = match result {
+                let (outcome, reason) = match result {
                     Play::NotPlaying => return Ok(None),
-                    Play::Applied => Outcome::Applied,
-                    Play::Ignored | Play::Quarantined => Outcome::Ignored,
+                    Play::Applied => (Outcome::Applied, "applied"),
+                    Play::Ignored => (Outcome::Ignored, "datahack_play_ignored"),
+                    Play::Quarantined => (Outcome::Ignored, "quarantined"),
                 };
-                (event, outcome, result == Play::Quarantined)
+                (event, outcome, reason, result == Play::Quarantined)
             };
-            write_receipt(&mut tx, msg, event, outcome).await?;
+            write_receipt(&mut tx, msg, event, outcome, reason).await?;
             if self.live_now() != live {
                 tx.rollback().await.map_err(db_err)?;
                 let mut retry = pool.begin_with("BEGIN IMMEDIATE").await.map_err(db_err)?;
                 if !receipt_exists(&mut retry, &msg.message_id).await? {
-                    write_receipt(&mut retry, msg, event, Outcome::Ignored).await?;
+                    write_receipt(
+                        &mut retry,
+                        msg,
+                        event,
+                        Outcome::Ignored,
+                        "live_window_changed",
+                    )
+                    .await?;
                 }
                 retry.commit().await.map_err(db_err)?;
                 return Ok(None);
@@ -358,19 +373,29 @@ impl Router {
                 if receipt_exists(&mut tx, &msg.message_id).await? {
                     Answer::None
                 } else {
-                    let (outcome, answer) = if delayed {
-                        (Outcome::Ignored, Answer::None)
+                    let (outcome, reason, answer) = if delayed {
+                        let why = if clock_skew { "clock_skew" } else { "delayed" };
+                        (Outcome::Ignored, why, Answer::None)
                     } else if let Some(generation) = window {
-                        let result = redeem(&mut tx, user, &parsed, msg).await?;
+                        let (o, a) = redeem(&mut tx, user, &parsed, msg, at).await?;
                         spent_in =
                             Some((generation, "chat.wallet.redeem", Some(Text::OfflineOnly)));
-                        result
+                        let why = match o {
+                            Outcome::Applied => "applied",
+                            Outcome::Paused => "earning_paused",
+                            Outcome::Ignored => "redeem_rejected",
+                        };
+                        (o, why, a)
                     } else {
                         // The v1 receipt schema (frozen) allows applied, paused,
                         // ignored and demo: an offline refusal is `ignored`.
-                        (Outcome::Ignored, Answer::Chat(Text::OfflineOnly))
+                        (
+                            Outcome::Ignored,
+                            "stream_offline",
+                            Answer::Chat(Text::OfflineOnly),
+                        )
                     };
-                    write_receipt(&mut tx, msg, "chat.wallet.redeem", outcome).await?;
+                    write_receipt(&mut tx, msg, "chat.wallet.redeem", outcome, reason).await?;
                     answer
                 }
             }
@@ -384,8 +409,24 @@ impl Router {
                     } else {
                         suit_games::CoinSide::Tails
                     };
-                    suit_games::vote_coin(&mut tx, user, side, msg.sent_at).await?;
+                    suit_games::vote_coin(&mut tx, user, side, at).await?;
                     voted_in = Some(generation);
+                } else {
+                    let reason = if clock_skew {
+                        "clock_skew"
+                    } else if too_old {
+                        "delayed"
+                    } else {
+                        "stream_offline"
+                    };
+                    tracing::info!(
+                        target: "suit::chat",
+                        event_type = "chat.coin.vote",
+                        outcome = "ignored",
+                        reason,
+                        twitch_id = %msg.twitch_user_id,
+                        "coin vote ignored"
+                    );
                 }
                 Answer::None
             }
@@ -396,7 +437,7 @@ impl Router {
                     Answer::None
                 } else {
                     let mut event_type = "chat.race.join";
-                    let (outcome, answer) = match (delayed, window) {
+                    let (outcome, reason, answer) = match (delayed, window) {
                         (false, Some(generation)) => {
                             use suit_games::quiz::{self, Join};
                             let entry = if parsed.arg == Arg::None {
@@ -405,10 +446,10 @@ impl Router {
                                     user,
                                     &msg.display_name,
                                     live.quiz_observation().expect("covered live window"),
-                                    msg.sent_at,
+                                    at,
                                 )
                                 .await?
-                            } else if quiz::info(&mut tx, msg.sent_at)
+                            } else if quiz::info(&mut tx, at)
                                 .await?
                                 .is_some_and(|v| v.phase.active())
                             {
@@ -422,25 +463,41 @@ impl Router {
                             let result = match entry {
                                 // Never charge a Race fee for the Quiz-only English alias.
                                 Join::NoQuiz if parsed.alias != "join" => {
-                                    let lobby = join_open_lobby(&mut tx, user, msg, live).await?;
+                                    let lobby =
+                                        join_open_lobby(&mut tx, user, msg, at, live).await?;
                                     if let Some(kind) = lobby.0 {
                                         event_type = kind;
                                     }
-                                    (lobby.1, lobby.2)
+                                    (lobby.1, lobby.2, lobby.3)
                                 }
-                                Join::Quarantined => (Outcome::Ignored, Answer::QuarantineNotice),
-                                Join::Joined => (Outcome::Applied, Answer::Chat(Text::QuizJoined)),
-                                Join::Insufficient => {
-                                    (Outcome::Ignored, Answer::Chat(Text::QuizInsufficient))
+                                Join::NoQuiz => (Outcome::Ignored, "quiz_only_alias", Answer::None),
+                                Join::Quarantined => {
+                                    (Outcome::Ignored, "quarantined", Answer::QuarantineNotice)
                                 }
-                                _ => (Outcome::Ignored, Answer::None),
+                                Join::Joined => (
+                                    Outcome::Applied,
+                                    "quiz_joined",
+                                    Answer::Chat(Text::QuizJoined),
+                                ),
+                                Join::Insufficient => (
+                                    Outcome::Ignored,
+                                    "not_enough_qc",
+                                    Answer::Chat(Text::QuizInsufficient),
+                                ),
+                                Join::Ignored => {
+                                    (Outcome::Ignored, "quiz_join_ignored", Answer::None)
+                                }
                             };
                             spent_in = Some((generation, event_type, None));
                             result
                         }
-                        _ => (Outcome::Ignored, Answer::None),
+                        (true, _) => {
+                            let why = if clock_skew { "clock_skew" } else { "delayed" };
+                            (Outcome::Ignored, why, Answer::None)
+                        }
+                        (false, None) => (Outcome::Ignored, "stream_offline", Answer::None),
                     };
-                    write_receipt(&mut tx, msg, event_type, outcome).await?;
+                    write_receipt(&mut tx, msg, event_type, outcome, reason).await?;
                     answer
                 }
             }
@@ -451,20 +508,30 @@ impl Router {
                 if receipt_exists(&mut tx, &msg.message_id).await? {
                     Answer::None
                 } else {
-                    let (outcome, answer) = if delayed {
-                        (Outcome::Ignored, Answer::None)
+                    let (outcome, reason, answer) = if delayed {
+                        let why = if clock_skew { "clock_skew" } else { "delayed" };
+                        (Outcome::Ignored, why, Answer::None)
                     } else if let Some(generation) = window {
-                        let result = register(&mut tx, user, &parsed, msg).await?;
+                        let (o, a) = register(&mut tx, user, &parsed, msg, at).await?;
                         spent_in = Some((
                             generation,
                             "chat.giveaway.register",
                             Some(Text::RegisterOffline),
                         ));
-                        result
+                        let why = match o {
+                            Outcome::Applied => "applied",
+                            Outcome::Paused => "earning_paused",
+                            Outcome::Ignored => "register_rejected",
+                        };
+                        (o, why, a)
                     } else {
-                        (Outcome::Ignored, Answer::Chat(Text::RegisterOffline))
+                        (
+                            Outcome::Ignored,
+                            "stream_offline",
+                            Answer::Chat(Text::RegisterOffline),
+                        )
                     };
-                    write_receipt(&mut tx, msg, "chat.giveaway.register", outcome).await?;
+                    write_receipt(&mut tx, msg, "chat.giveaway.register", outcome, reason).await?;
                     answer
                 }
             }
@@ -480,12 +547,18 @@ impl Router {
                     {
                         turbo = Some(TurboRequest { race_id, pilot_id });
                     }
-                    let outcome = if turbo.is_some() {
-                        Outcome::Applied
+                    let (outcome, reason) = if turbo.is_some() {
+                        (Outcome::Applied, "applied")
+                    } else if clock_skew {
+                        (Outcome::Ignored, "clock_skew")
+                    } else if too_old {
+                        (Outcome::Ignored, "delayed")
+                    } else if window.is_none() {
+                        (Outcome::Ignored, "stream_offline")
                     } else {
-                        Outcome::Ignored
+                        (Outcome::Ignored, "not_racing_or_ineligible")
                     };
-                    write_receipt(&mut tx, msg, "chat.race.turbo", outcome).await?;
+                    write_receipt(&mut tx, msg, "chat.race.turbo", outcome, reason).await?;
                 }
                 Answer::None
             }
@@ -507,7 +580,14 @@ impl Router {
                 if receipt_exists(&mut tx, &msg.message_id).await? {
                     Answer::None
                 } else {
-                    write_receipt(&mut tx, msg, event_type, Outcome::Ignored).await?;
+                    write_receipt(
+                        &mut tx,
+                        msg,
+                        event_type,
+                        Outcome::Ignored,
+                        "live_window_changed",
+                    )
+                    .await?;
                     tx.commit().await.map_err(db_err)?;
                     offline.map_or(Answer::None, Answer::Chat)
                 }
@@ -565,6 +645,7 @@ async fn write_receipt(
     msg: &ChatMessage,
     event_type: &str,
     outcome: Outcome,
+    reason: &'static str,
 ) -> Result<()> {
     sqlx::query(
         "INSERT INTO twitch_event_receipts (message_id, event_type, twitch_user_id, outcome, sent_at, received_at) \
@@ -579,11 +660,15 @@ async fn write_receipt(
     .execute(&mut *conn)
     .await
     .map_err(db_err)?;
-    // SQP-072: what the command did and why (applied / paused / ignored).
+    // SQP-072 / SQP-077: what the command did and the concrete static reason
+    // (applied / paused / ignored + why, e.g. clock_skew, not_follower, lobby_closed).
+    let skew_ms = msg.sent_at.saturating_sub(msg.received_at);
     tracing::info!(
         target: "suit::chat",
         event_type,
         outcome = outcome.as_str(),
+        reason,
+        skew_ms,
         twitch_id = %msg.twitch_user_id,
         "chat command receipt"
     );
@@ -614,47 +699,64 @@ async fn join_open_lobby(
     conn: &mut SqliteConnection,
     user: UserId,
     msg: &ChatMessage,
+    at: Millis,
     live: LiveWindow,
-) -> Result<(Option<&'static str>, Outcome, Answer)> {
+) -> Result<(Option<&'static str>, Outcome, &'static str, Answer)> {
     use suit_games::lobby::{Game, open_lobby};
     Ok(match open_lobby(conn).await? {
         Some(Game::Race) => {
-            let (o, a) = join_race(conn, user, msg).await?;
-            (None, o, a)
+            let (o, why, a) = join_race(conn, user, msg, at).await?;
+            (None, o, why, a)
         }
         Some(Game::Mining) => {
-            let (o, a) = join_mining(conn, user, msg, live).await?;
-            (Some("chat.mining.join"), o, a)
+            let (o, why, a) = join_mining(conn, user, msg, at, live).await?;
+            (Some("chat.mining.join"), o, why, a)
         }
         Some(Game::DataHack) => {
             use suit_games::datahack::{self, Join};
-            let ignored = (Some("chat.datahack.join"), Outcome::Ignored, Answer::None);
             let Some(obs) = live
                 .quiz_observation()
                 .filter(|_| msg.text.trim().eq_ignore_ascii_case("!unirse"))
             else {
-                return Ok(ignored);
+                return Ok((
+                    Some("chat.datahack.join"),
+                    Outcome::Ignored,
+                    "datahack_join_rejected",
+                    Answer::None,
+                ));
             };
-            let (outcome, answer) =
-                match datahack::join(conn, user, &msg.display_name, obs, msg.sent_at).await? {
-                    Join::Joined(fee) => {
-                        (Outcome::Applied, Answer::Chat(Text::DataHackJoined { fee }))
-                    }
-                    Join::NotEnoughQc(fee) => {
-                        (Outcome::Ignored, Answer::Chat(Text::DataHackNoQc { fee }))
-                    }
+            let (outcome, why, answer) =
+                match datahack::join(conn, user, &msg.display_name, obs, at).await? {
+                    Join::Joined(fee) => (
+                        Outcome::Applied,
+                        "datahack_joined",
+                        Answer::Chat(Text::DataHackJoined { fee }),
+                    ),
+                    Join::NotEnoughQc(fee) => (
+                        Outcome::Ignored,
+                        "not_enough_qc",
+                        Answer::Chat(Text::DataHackNoQc { fee }),
+                    ),
                     Join::NotEligible(Verdict::Quarantined) => {
-                        (Outcome::Ignored, Answer::QuarantineNotice)
+                        (Outcome::Ignored, "quarantined", Answer::QuarantineNotice)
                     }
-                    Join::NotEligible(Verdict::NotFollower) => {
-                        (Outcome::Ignored, Answer::Chat(Text::NotFollower))
+                    Join::NotEligible(Verdict::NotFollower) => (
+                        Outcome::Ignored,
+                        "not_follower",
+                        Answer::Chat(Text::NotFollower),
+                    ),
+                    Join::NotEligible(Verdict::Blacklisted) => {
+                        (Outcome::Ignored, "blacklisted", Answer::None)
                     }
-                    _ => return Ok(ignored),
+                    Join::NotEligible(_) => (Outcome::Ignored, "not_eligible", Answer::None),
+                    Join::Ignored => (Outcome::Ignored, "datahack_join_ignored", Answer::None),
                 };
-            (Some("chat.datahack.join"), outcome, answer)
+            (Some("chat.datahack.join"), outcome, why, answer)
         }
         // The Quiz is joined above; Coin has no lobby.
-        Some(Game::Quiz | Game::Coin) | None => (None, Outcome::Ignored, Answer::None),
+        Some(Game::Quiz | Game::Coin) | None => {
+            (None, Outcome::Ignored, "no_open_lobby", Answer::None)
+        }
     })
 }
 
@@ -662,27 +764,44 @@ async fn join_mining(
     conn: &mut SqliteConnection,
     user: UserId,
     msg: &ChatMessage,
+    at: Millis,
     live: LiveWindow,
-) -> Result<(Outcome, Answer)> {
+) -> Result<(Outcome, &'static str, Answer)> {
     use suit_games::mining::{self, Join};
     let Some(observation) = live.quiz_observation() else {
-        return Ok((Outcome::Ignored, Answer::None));
+        return Ok((Outcome::Ignored, "stream_offline", Answer::None));
     };
-    let out = mining::join(conn, user, &msg.display_name, observation, msg.sent_at).await?;
-    let fee = mining::info(conn, msg.sent_at)
+    let out = mining::join(conn, user, &msg.display_name, observation, at).await?;
+    let fee = mining::info(conn, at)
         .await?
         .map_or(0, |v| v.config.entry_fee_qc);
     Ok(match out {
-        Join::Joined => (Outcome::Applied, Answer::Chat(Text::MiningJoined { fee })),
+        Join::Joined => (
+            Outcome::Applied,
+            "mining_joined",
+            Answer::Chat(Text::MiningJoined { fee }),
+        ),
         Join::NotEnoughQc => {
             let qc = balances(conn, user).await?.qc;
-            (Outcome::Ignored, Answer::Chat(Text::MiningNoQc { fee, qc }))
+            (
+                Outcome::Ignored,
+                "not_enough_qc",
+                Answer::Chat(Text::MiningNoQc { fee, qc }),
+            )
         }
-        Join::NotEligible(Verdict::Quarantined) => (Outcome::Ignored, Answer::QuarantineNotice),
-        Join::NotEligible(Verdict::NotFollower) => {
-            (Outcome::Ignored, Answer::Chat(Text::NotFollower))
+        Join::NotEligible(Verdict::Quarantined) => {
+            (Outcome::Ignored, "quarantined", Answer::QuarantineNotice)
         }
-        _ => (Outcome::Ignored, Answer::None),
+        Join::NotEligible(Verdict::NotFollower) => (
+            Outcome::Ignored,
+            "not_follower",
+            Answer::Chat(Text::NotFollower),
+        ),
+        Join::NotEligible(Verdict::Blacklisted) => (Outcome::Ignored, "blacklisted", Answer::None),
+        Join::NotEligible(_) => (Outcome::Ignored, "not_eligible", Answer::None),
+        Join::NoGame => (Outcome::Ignored, "no_open_lobby", Answer::None),
+        Join::Closed => (Outcome::Ignored, "lobby_closed", Answer::None),
+        Join::AlreadyJoined => (Outcome::Ignored, "already_joined", Answer::None),
     })
 }
 
@@ -690,23 +809,40 @@ async fn join_race(
     conn: &mut SqliteConnection,
     user: UserId,
     msg: &ChatMessage,
-) -> Result<(Outcome, Answer)> {
+    at: Millis,
+) -> Result<(Outcome, &'static str, Answer)> {
     use suit_games::race::round::{JoinOutcome, join_race, race_info};
-    let out = join_race(conn, user, &msg.display_name, None, msg.sent_at).await?;
+    let out = join_race(conn, user, &msg.display_name, None, at).await?;
     let fee = race_info(conn).await?.map_or(0, |r| r.config.entry_fee_qc);
     Ok(match out {
-        JoinOutcome::Joined => (Outcome::Applied, Answer::Chat(Text::RaceJoined { fee })),
+        JoinOutcome::Joined => (
+            Outcome::Applied,
+            "race_joined",
+            Answer::Chat(Text::RaceJoined { fee }),
+        ),
         JoinOutcome::NotEnoughQc => {
             let qc = balances(conn, user).await?.qc;
-            (Outcome::Ignored, Answer::Chat(Text::RaceNoQc { fee, qc }))
+            (
+                Outcome::Ignored,
+                "not_enough_qc",
+                Answer::Chat(Text::RaceNoQc { fee, qc }),
+            )
         }
         JoinOutcome::NotEligible(Verdict::Quarantined) => {
-            (Outcome::Ignored, Answer::QuarantineNotice)
+            (Outcome::Ignored, "quarantined", Answer::QuarantineNotice)
         }
-        JoinOutcome::NotEligible(Verdict::NotFollower) => {
-            (Outcome::Ignored, Answer::Chat(Text::NotFollower))
+        JoinOutcome::NotEligible(Verdict::NotFollower) => (
+            Outcome::Ignored,
+            "not_follower",
+            Answer::Chat(Text::NotFollower),
+        ),
+        JoinOutcome::NotEligible(Verdict::Blacklisted) => {
+            (Outcome::Ignored, "blacklisted", Answer::None)
         }
-        _ => (Outcome::Ignored, Answer::None),
+        JoinOutcome::NotEligible(_) => (Outcome::Ignored, "not_eligible", Answer::None),
+        JoinOutcome::NoLobby => (Outcome::Ignored, "no_open_lobby", Answer::None),
+        JoinOutcome::Closed => (Outcome::Ignored, "lobby_closed", Answer::None),
+        JoinOutcome::AlreadyJoined => (Outcome::Ignored, "already_joined", Answer::None),
     })
 }
 
@@ -715,6 +851,7 @@ async fn register(
     user: UserId,
     parsed: &Parsed,
     msg: &ChatMessage,
+    at: Millis,
 ) -> Result<(Outcome, Answer)> {
     use suit_economy::MAX_TICKETS_PER_REQUEST;
     use suit_giveaway::store::{self, Register};
@@ -733,7 +870,7 @@ async fn register(
         }
     };
     let event_id = format!("giveaway:{}", receipt_key(&msg.message_id));
-    let result = match store::register(conn, user, count, &event_id, msg.sent_at).await {
+    let result = match store::register(conn, user, count, &event_id, at).await {
         Ok(r) => r,
         // The wallet is not active yet (production before activation).
         Err(e) if e.code == ErrorCode::InvalidStateTransition => {
@@ -777,6 +914,7 @@ async fn redeem(
     user: UserId,
     parsed: &Parsed,
     msg: &ChatMessage,
+    at: Millis,
 ) -> Result<(Outcome, Answer)> {
     let count = match parsed.arg {
         Arg::None => 1,
@@ -798,15 +936,14 @@ async fn redeem(
         Verdict::Allowed | Verdict::AllowedAsGuest => {}
     }
     // The Ticket switch must have been on from sending to arrival (v1).
-    if !earning_enabled_throughout(conn, EarningKind::Tickets, msg.sent_at, msg.received_at).await?
-    {
+    if !earning_enabled_throughout(conn, EarningKind::Tickets, at, msg.received_at).await? {
         return Ok((Outcome::Paused, Answer::Chat(Text::Paused)));
     }
-    let rules = active_rules(conn, msg.sent_at).await?;
+    let rules = active_rules(conn, at).await?;
     // A savepoint: a refusal halfway through leaves nothing behind.
     let mut sp = conn.begin().await.map_err(db_err)?;
     let event_id = receipt_key(&msg.message_id);
-    let result = convert_qc_to_tickets(&mut sp, user, count, &event_id, "chat", msg.sent_at).await;
+    let result = convert_qc_to_tickets(&mut sp, user, count, &event_id, "chat", at).await;
     match result {
         Ok(c) => {
             sp.commit().await.map_err(db_err)?;
