@@ -1144,7 +1144,7 @@ async fn broadcaster_can_join_minigames_without_following_own_channel() {
     // Bind the profile's broadcaster id (same format as suit-twitch membership).
     sqlx::query(
         "INSERT INTO application_settings (key, value_json, updated_at) \
-         VALUES ('suit_twitch_broadcaster', json_quote('broadcaster-1'), ?)",
+         VALUES ('suit_twitch_broadcaster', json_quote('999001'), ?)",
     )
     .bind(T0)
     .execute(&e.pool)
@@ -1152,8 +1152,8 @@ async fn broadcaster_can_join_minigames_without_following_own_channel() {
     .unwrap();
 
     // Seed broadcaster with is_follower = 0 and 500 QC (admin grant in Bank).
-    e.say("broadcaster-1", "!cartera", T0 - 50_000).await;
-    let b_uid = e.user("broadcaster-1").await;
+    e.say("999001", "!cartera", T0 - 50_000).await;
+    let b_uid = e.user("999001").await;
     let mut c = e.pool.acquire().await.unwrap();
     let op = Op {
         event_id: "seed-broadcaster",
@@ -1167,7 +1167,7 @@ async fn broadcaster_can_join_minigames_without_following_own_channel() {
 
     // Broadcaster joins a paid Race (!unirse) despite is_follower = 0.
     open_race(&e, 100).await;
-    let reply = e.text("broadcaster-1", "!unirse", T0 + 1_000).await;
+    let reply = e.text("999001", "!unirse", T0 + 1_000).await;
     assert!(
         reply.as_deref().is_some_and(|r| r.contains("100 QC")),
         "broadcaster must be accepted into Race: {reply:?}"
@@ -1175,7 +1175,7 @@ async fn broadcaster_can_join_minigames_without_following_own_channel() {
     assert_eq!(e.wallet(b_uid).await.0, 400);
 
     // Meanwhile, an ordinary non-follower is still refused with NotFollower.
-    let guest_reply = e.text("guest-999", "!unirse", T0 + 2_000).await;
+    let guest_reply = e.text("999002", "!unirse", T0 + 2_000).await;
     assert!(
         guest_reply
             .as_deref()
