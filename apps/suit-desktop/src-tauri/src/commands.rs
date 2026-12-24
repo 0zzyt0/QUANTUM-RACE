@@ -1307,7 +1307,10 @@ mod bank_bulk_tests {
             0
         );
         let audit_sql = "SELECT COUNT(*) FROM audit_log WHERE action = 'bank.bulk_action'";
-        let audit_count: (i64,) = sqlx::query_as(audit_sql).fetch_one(&mut *conn).await.unwrap();
+        let audit_count: (i64,) = sqlx::query_as(audit_sql)
+            .fetch_one(&mut *conn)
+            .await
+            .unwrap();
         assert_eq!(audit_count.0, 4);
     }
 }
