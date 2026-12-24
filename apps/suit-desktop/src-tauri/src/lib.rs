@@ -22,13 +22,41 @@ mod race_music;
 mod state;
 mod twitch;
 
-use tauri::Manager;
+use tauri::{AppHandle, Manager, Runtime};
+
+/// The only window whose renderer calls the app's commands.
+const MAIN_WINDOW: &str = "main";
+
+/// Creates the `main` window from `tauri.conf.json`, where it is declared with
+/// `create: false`, once the state its commands read is registered (SQP-074).
+///
+/// Tauri builds the windows of the config before `setup` runs, and `setup`
+/// can block for minutes on the native profile-maintenance dialogs and the
+/// pending restore before `AppState` exists. A window created that early
+/// polled `app_get_status` into `state not managed` rejections, each one a
+/// WARN in the diagnostic log. Calling this after `app.manage` means the
+/// renderer never runs without its state.
+fn open_main_window<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
+    if app.get_webview_window(MAIN_WINDOW).is_some() {
+        return Ok(());
+    }
+    let config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == MAIN_WINDOW)
+        .ok_or(tauri::Error::WindowNotFound)?
+        .clone();
+    tauri::WebviewWindowBuilder::from_config(app, &config)?.build()?;
+    Ok(())
+}
 
 pub fn run() {
     tauri::Builder::default()
         // Two instances would write the same SQLite file: focus the running one instead.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
+            if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
                 let _ = window.unminimize();
                 let _ = window.set_focus();
             }
@@ -74,6 +102,8 @@ pub fn run() {
                 generation,
                 existing,
             ));
+            // Only now may the renderer exist: every command it calls finds its state.
+            open_main_window(app.handle())?;
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 let state = handle.state::<state::AppState>();
@@ -195,4 +225,90 @@ pub fn run() {
                 diag::session_ended();
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use suit_core::DataEnvironment;
+    use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder, mock_context};
+    use tauri::utils::config::WindowConfig;
+    use tauri::webview::InvokeRequest;
+
+    /// A mock app with the real `main` window config and `app_get_status`.
+    fn mock_app() -> tauri::App<MockRuntime> {
+        let real: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let main: WindowConfig = serde_json::from_value(real["app"]["windows"][0].clone()).unwrap();
+        let mut context = mock_context(tauri::test::noop_assets());
+        context.config_mut().app.windows = vec![main];
+        mock_builder()
+            .invoke_handler(tauri::generate_handler![commands::app_get_status])
+            .build(context)
+            .unwrap()
+    }
+
+    fn get_status(window: &tauri::WebviewWindow<MockRuntime>) -> Result<String, String> {
+        get_ipc_response(
+            window,
+            InvokeRequest {
+                cmd: "app_get_status".into(),
+                callback: tauri::ipc::CallbackFn(0),
+                error: tauri::ipc::CallbackFn(1),
+                url: "tauri://localhost".parse().unwrap(),
+                body: tauri::ipc::InvokeBody::default(),
+                headers: Default::default(),
+                invoke_key: INVOKE_KEY.to_string(),
+            },
+        )
+        .map(|body| body.deserialize::<serde_json::Value>().unwrap()["database"].to_string())
+        .map_err(|e| e.to_string())
+    }
+
+    #[test]
+    fn the_real_config_does_not_create_main_before_setup() {
+        let real: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let main = &real["app"]["windows"][0];
+        assert_eq!(main["label"], MAIN_WINDOW);
+        assert_eq!(main["create"], false, "setup opens it after app.manage");
+    }
+
+    #[test]
+    fn main_appears_only_once_its_state_is_managed() {
+        let app = mock_app();
+        let handle = app.handle();
+        // Setup is still blocked (profile dialogs, restore): no renderer yet.
+        assert!(handle.get_webview_window(MAIN_WINDOW).is_none());
+
+        let dir = tempfile::tempdir().unwrap();
+        handle.manage(state::AppState::new(
+            dir.path().to_path_buf(),
+            DataEnvironment::Demo,
+            dir.path().join("no-overlay"),
+        ));
+        open_main_window(handle).unwrap();
+        let window = handle.get_webview_window(MAIN_WINDOW).expect("main window");
+        // Its first poll gets a status, never `state not managed`.
+        assert_eq!(get_status(&window).unwrap(), "\"opening\"");
+
+        tauri::async_runtime::block_on(handle.state::<state::AppState>().open());
+        assert_eq!(get_status(&window).unwrap(), "\"ready\"");
+
+        // A second call (e.g. a retried setup step) keeps the one window.
+        open_main_window(handle).unwrap();
+        assert_eq!(handle.webview_windows().len(), 1);
+    }
+
+    /// The failure seen in the first production log, kept as documentation:
+    /// a window that exists before `app.manage` gets rejected polls.
+    #[test]
+    fn a_window_before_the_state_is_what_logged_the_warning() {
+        let app = mock_app();
+        let handle = app.handle();
+        open_main_window(handle).unwrap();
+        let window = handle.get_webview_window(MAIN_WINDOW).unwrap();
+        let err = get_status(&window).unwrap_err();
+        assert!(err.contains("state not managed"), "{err}");
+    }
 }

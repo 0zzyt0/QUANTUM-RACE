@@ -36,6 +36,8 @@ tracing.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+# Mock runtime for the startup-order test (SQP-074).
+tauri = { workspace = true, features = ["test"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
 
 [lints]

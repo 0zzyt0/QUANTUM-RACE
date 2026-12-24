@@ -12,6 +12,14 @@ Re-fetch this file before editing; preserve concurrent entries. Every agent
 must read it at the start of a session and update it with each work checkpoint.
 Owner feedback is attributed to Owner; agents must not invent owner approval.
 
+## 2026-12-24 — Claude — SQP-074 boot state order ready for review
+
+- Muse assignment from Owner's first diagnostic log ([#81 8013041845](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8013041845)); Owner approved starting in the project chat. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8013156155).
+- Cause: Tauri creates the windows of `tauri.conf.json` before `setup`, and `setup` blocks on the native profile-maintenance dialogs and the pending restore before `app.manage(AppState)`. The boot screen polled `app_get_status` every 500 ms into `state not managed`, each rejection logged as an `ipc` WARN.
+- Fix: `main` is `create: false` and `open_main_window` builds it from the config right after `app.manage`. WARN level and log filtering unchanged.
+- Local: `cargo test -p suit-desktop` 95 passed (3 new, mock runtime), clippy/fmt clean; `pnpm check` 935 passed / 1 skipped. Not tested on Windows by hand. [Handoff](docs/handoff/2026-12-24-claude-SQP-074-boot-state-order.md).
+- Pending: Muse review and Owner's explicit approval before merge.
+
 ## 2026-12-23 — Claude — SQP-072 SUIT diagnostic log ready for review
 
 - Owner request via Muse ([#81 8004122312](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8004122312)); Owner approved starting in the project chat. [TAKE](https://github.com/0zzyt0/QUANTUM-RACE/issues/81#issuecomment-8004395950).
