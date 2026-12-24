@@ -224,6 +224,20 @@ describe('SQP-079 Hangar SVG default, Pixel Art fallback & data-driven extensibl
       ok: false,
       reason: 'svg_unsafe_url',
     });
+    const unsafeB64 = globalThis.btoa('<svg><script>alert(1)</script></svg>');
+    expect(validateShipSvgUrl(`data:image/svg+xml;base64,${unsafeB64}`)).toEqual({
+      ok: false,
+      reason: 'svg_unsafe_url',
+    });
+    const validB64 = globalThis.btoa('<svg viewBox="0 0 10 10"><path d="M0 0L10 10"/></svg>');
+    expect(validateShipSvgUrl(`data:image/svg+xml;base64,${validB64}`)).toEqual({
+      ok: true,
+      url: `data:image/svg+xml;base64,${validB64}`,
+    });
+    expect(validateShipSvgUrl('data:image/svg+xml;base64,!!!not-base64!!!')).toEqual({
+      ok: false,
+      reason: 'svg_corrupt',
+    });
 
     const baseExtra: ShipCatalogEntry = {
       id: 'aurora-test',

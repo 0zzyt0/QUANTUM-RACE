@@ -96,16 +96,24 @@ export function validateShipSvgUrl(
 
   const lower = trimmed.toLowerCase();
   if (lower.startsWith('data:image/svg+xml')) {
+    const commaIdx = trimmed.indexOf(',');
+    if (commaIdx < 0) {
+      return { ok: false, reason: 'svg_corrupt' };
+    }
+    const meta = lower.slice(0, commaIdx);
+    const payload = trimmed.slice(commaIdx + 1);
     let decoded: string;
     try {
-      decoded = decodeURIComponent(trimmed);
+      decoded = meta.includes(';base64')
+        ? globalThis.atob(payload.replace(/\s+/g, ''))
+        : decodeURIComponent(payload);
     } catch {
       return { ok: false, reason: 'svg_corrupt' };
     }
     if (UNSAFE_DATA_SVG_RE.test(decoded)) {
       return { ok: false, reason: 'svg_unsafe_url' };
     }
-    if (!decoded.includes('<svg') && !lower.includes(';base64,')) {
+    if (!decoded.includes('<svg')) {
       return { ok: false, reason: 'svg_corrupt' };
     }
     return { ok: true, url: trimmed };
