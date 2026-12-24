@@ -1125,6 +1125,11 @@ mod bank_bulk_tests {
 
     const T0: i64 = 1_765_700_000_000;
 
+    async fn qc_of(pool: &sqlx::SqlitePool, uid: i64) -> i64 {
+        let mut conn = pool.acquire().await.unwrap();
+        suit_economy::balances(&mut conn, uid).await.unwrap().qc
+    }
+
     #[test]
     fn bank_bulk_input_accepts_ui_camel_case_payloads_and_rejects_snake_case() {
         let credit_json = r#"{"type":"credit","kind":"qc","amount":500,"onlyLive":true}"#;
@@ -1222,22 +1227,8 @@ mod bank_bulk_tests {
         assert_eq!(summary.changed, 1);
         assert_eq!(summary.total_moved, 500);
 
-        let mut conn = db.pool.acquire().await.unwrap();
-        assert_eq!(
-            suit_economy::balances(&mut conn, suit_core::UserId(live_uid))
-                .await
-                .unwrap()
-                .qc,
-            500
-        );
-        assert_eq!(
-            suit_economy::balances(&mut conn, suit_core::UserId(offline_uid))
-                .await
-                .unwrap()
-                .qc,
-            0
-        );
-        drop(conn);
+        assert_eq!(qc_of(&db.pool, live_uid).await, 500);
+        assert_eq!(qc_of(&db.pool, offline_uid).await, 0);
 
         // 2) Credit ALL viewers (onlyLive: false).
         let raw = r#"{"type":"credit","kind":"qc","amount":200,"onlyLive":false}"#;
@@ -1264,22 +1255,8 @@ mod bank_bulk_tests {
         assert_eq!(summary.changed, 1);
         assert_eq!(summary.total_moved, 150);
 
-        let mut conn = db.pool.acquire().await.unwrap();
-        assert_eq!(
-            suit_economy::balances(&mut conn, suit_core::UserId(live_uid))
-                .await
-                .unwrap()
-                .qc,
-            550
-        );
-        assert_eq!(
-            suit_economy::balances(&mut conn, suit_core::UserId(offline_uid))
-                .await
-                .unwrap()
-                .qc,
-            200
-        );
-        drop(conn);
+        assert_eq!(qc_of(&db.pool, live_uid).await, 550);
+        assert_eq!(qc_of(&db.pool, offline_uid).await, 200);
 
         // 4) Unified ZeroAll across all viewers (onlyLive: false).
         let raw = r#"{"type":"zeroAll","qc":true,"tickets":false,"onlyLive":false}"#;
@@ -1291,21 +1268,10 @@ mod bank_bulk_tests {
         assert_eq!(summary.changed, 2);
         assert_eq!(summary.total_moved, 750);
 
+        assert_eq!(qc_of(&db.pool, live_uid).await, 0);
+        assert_eq!(qc_of(&db.pool, offline_uid).await, 0);
+
         let mut conn = db.pool.acquire().await.unwrap();
-        assert_eq!(
-            suit_economy::balances(&mut conn, suit_core::UserId(live_uid))
-                .await
-                .unwrap()
-                .qc,
-            0
-        );
-        assert_eq!(
-            suit_economy::balances(&mut conn, suit_core::UserId(offline_uid))
-                .await
-                .unwrap()
-                .qc,
-            0
-        );
         let audit_sql = "SELECT COUNT(*) FROM audit_log WHERE action = 'bank.bulk_action'";
         let audit_count: (i64,) = sqlx::query_as(audit_sql)
             .fetch_one(&mut *conn)
