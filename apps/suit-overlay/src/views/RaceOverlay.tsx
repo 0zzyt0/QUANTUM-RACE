@@ -177,7 +177,7 @@ function adaptLiveSnapshotToLegacy2D(
  * OBS browser-source overlay for Quantum Race (`ADR-0024` / `proto: 1`).
  *
  * - Default (`mode !== '2d'`): Pure-presentation Three.js PBR 3D open-route highway with
- *   14 sculpted ships, 5-light Semáforo, 360° vertical loop (fixed horizon), Space Worms,
+ *   24 sculpted ships, 5-light Semáforo, 360° vertical loop (fixed horizon), Space Worms,
  *   5×16-bar Hyper-Chiptune anthems, and 5-step non-oscillating GPU degradation ladder.
  * - Fallback (`?mode=2d`, degradation level 5, WebGL loss, or legacy snapshot): PixiJS 2D stage.
  * - Unknown `proto`: renders a localized "Actualiza la app / Update the app" notice and never paints.

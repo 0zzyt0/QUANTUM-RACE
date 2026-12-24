@@ -304,6 +304,292 @@ const VECTOR_DESIGNS: Record<SuitShipId, VectorDesign> = {
       </>
     ),
   },
+  kestrel: {
+    engines: [
+      [-26, -3.5],
+      [-26, 3.5],
+    ],
+    flameScale: 1.25,
+    body: (p) => (
+      <>
+        {/* Forward swept escort wings + canards */}
+        <path d="M18 -3 L25 -10 L18 -10 L10 -4 Z" fill={p.accentLight} />
+        <path d="M18 3 L25 10 L18 10 L10 4 Z" fill={p.accentDark} />
+        <path d="M2 -5 L-18 -23 L-25 -21 L-12 -5 Z" fill={p.accent} />
+        <path d="M2 5 L-18 23 L-25 21 L-12 5 Z" fill={p.accentDark} />
+        <path
+          d="M44 0 L20 -5.2 L-18 -6 L-26 -2.5 L-26 2.5 L-18 6 L20 5.2 Z"
+          fill="url(#suitHull)"
+          stroke="#07101d"
+          strokeWidth="0.7"
+        />
+        <path d="M35 -0.6 L8 -2.8 L-16 -2.8 L-16 -1.4 L8 -1.4 Z" fill={p.accentLight} />
+        <path d="M27 -0.8 C22 -4.2 14 -4.6 8 -3.4 L10 -0.7 Z" fill="url(#suitGlass)" />
+      </>
+    ),
+  },
+  bison: {
+    engines: [
+      [-27, -9],
+      [-27, 9],
+    ],
+    flameScale: 0.95,
+    body: (p) => (
+      <>
+        {/* Quantanium ore saddlebags */}
+        <rect
+          x="-18"
+          y="-16"
+          width="18"
+          height="7"
+          rx="3"
+          fill={p.accent}
+          stroke="#07101d"
+          strokeWidth="0.7"
+        />
+        <rect
+          x="-18"
+          y="9"
+          width="18"
+          height="7"
+          rx="3"
+          fill={p.accentDark}
+          stroke="#07101d"
+          strokeWidth="0.7"
+        />
+        <circle cx="-12" cy="-12.5" r="2.2" fill={p.accentLight} />
+        <circle cx="-5" cy="-12.5" r="2.2" fill={p.accentLight} />
+        <circle cx="-12" cy="12.5" r="2.2" fill={p.accent} />
+        <circle cx="-5" cy="12.5" r="2.2" fill={p.accent} />
+        {/* Industrial mining hull + forward laser arm */}
+        <path
+          d="M28 -7 L18 -10 L-24 -10 L-27 -5 L-27 5 L-24 10 L18 10 L28 7 Z"
+          fill="url(#suitHull)"
+          stroke="#07101d"
+          strokeWidth="0.8"
+        />
+        <rect x="26" y="-2" width="14" height="4" rx="1.2" fill={p.accent} />
+        <circle cx="40" cy="0" r="2.2" fill={p.accentLight} />
+        <rect x="10" y="-6.5" width="12" height="13" rx="3" fill="url(#suitGlass)" />
+      </>
+    ),
+  },
+  scarab: {
+    engines: [
+      [-26, -7],
+      [-26, 7],
+    ],
+    flameScale: 1.0,
+    body: (p) => (
+      <>
+        {/* Twin forward salvage scrapers */}
+        <path
+          d="M42 -11 L14 -13 L-10 -9 L-10 -4 L34 -5 L42 -8 Z"
+          fill={p.accent}
+          stroke="#07101d"
+          strokeWidth="0.7"
+        />
+        <path
+          d="M42 11 L14 13 L-10 9 L-10 4 L34 5 L42 8 Z"
+          fill={p.accentDark}
+          stroke="#07101d"
+          strokeWidth="0.7"
+        />
+        <rect x="34" y="-11" width="6" height="3" fill={p.accentLight} />
+        <rect x="34" y="8" width="6" height="3" fill={p.accent} />
+        {/* Boxy central salvage bay */}
+        <rect
+          x="-26"
+          y="-10"
+          width="36"
+          height="20"
+          rx="3"
+          fill="url(#suitHull)"
+          stroke="#07101d"
+          strokeWidth="0.8"
+        />
+        <path d="M-12 -10 L-12 10 M0 -10 L0 10" stroke={SEAM} strokeWidth="0.7" />
+        <rect x="-4" y="-5" width="11" height="10" rx="2" fill="url(#suitGlass)" />
+      </>
+    ),
+  },
+  albatross: {
+    engines: [
+      [-28, -8],
+      [-28, 0],
+      [-28, 8],
+    ],
+    flameScale: 1.1,
+    body: (p) => (
+      <>
+        {/* Deep-space wide sensor wings */}
+        <path d="M6 -7 L-10 -24 L-22 -22 L-16 -7 Z" fill={p.accent} />
+        <path d="M6 7 L-10 24 L-22 22 L-16 7 Z" fill={p.accentDark} />
+        <ellipse cx="-12" cy="-16" rx="4" ry="2.2" fill={p.accentLight} />
+        <ellipse cx="-12" cy="16" rx="4" ry="2.2" fill={p.accent} />
+        {/* Long-range expedition hull */}
+        <path
+          d="M42 0 L24 -8 L-20 -10 L-28 -5 L-28 5 L-20 10 L24 8 Z"
+          fill="url(#suitHull)"
+          stroke="#07101d"
+          strokeWidth="0.8"
+        />
+        <path d="M32 -1 L8 -5 L-18 -5 L-18 -2.5 L8 -2.5 Z" fill={p.accentLight} />
+        <path d="M24 -1 C19 -5.5 11 -6 4 -4.5 L6 -0.8 Z" fill="url(#suitGlass)" />
+      </>
+    ),
+  },
+  dragon: {
+    engines: [
+      [-25, -5],
+      [-25, 5],
+    ],
+    flameScale: 1.2,
+    body: (p) => (
+      <>
+        {/* Iconic asymmetric raider wings: long dorsal blade + twin ventral fins */}
+        <path d="M8 -5 L-6 -26 L-18 -24 L-12 -5 Z" fill={p.accent} />
+        <path d="M5 -5 L-6 -23 L-10 -22 L-2 -5 Z" fill={p.accentLight} opacity="0.55" />
+        <path d="M12 5 L4 18 L-6 18 L-2 5 Z" fill={p.accentDark} />
+        <path d="M-8 5 L-18 17 L-25 15 L-17 5 Z" fill={p.accentDark} />
+        <path
+          d="M42 0 L22 -5.5 L-18 -7 L-25 -3 L-25 3 L-18 7 L22 5.5 Z"
+          fill="url(#suitHullDark)"
+          stroke="#07101d"
+          strokeWidth="0.8"
+        />
+        <path d="M34 0 L14 -3.8 L-16 -3.8 L-16 3.8 L14 3.8 Z" fill="url(#suitHull)" />
+        <path d="M26 -0.8 C21 -4 14 -4.4 8 -3.2 L10 -0.7 Z" fill="url(#suitGlass)" />
+      </>
+    ),
+  },
+  seraph: {
+    engines: [
+      [-25, -6.5],
+      [-25, 6.5],
+    ],
+    flameScale: 1.05,
+    body: (p) => (
+      <>
+        {/* White/crimson medical rescue hull */}
+        <path
+          d="M36 0 C28 -8 14 -14 -8 -16 L-24 -12 L-26 0 L-24 12 L-8 16 C14 14 28 8 36 0 Z"
+          fill="url(#suitHull)"
+          stroke="#07101d"
+          strokeWidth="0.8"
+        />
+        <path d="M14 -12 L-14 -14 L-18 -8 L10 -7 Z" fill={p.accent} />
+        <path d="M14 12 L-14 14 L-18 8 L10 7 Z" fill={p.accentDark} />
+        {/* Medical beacon cross */}
+        <rect x="-10" y="-2" width="12" height="4" rx="1" fill={p.accent} />
+        <rect x="-6" y="-6" width="4" height="12" rx="1" fill={p.accent} />
+        <path d="M27 -0.8 C22 -4.8 14 -5.5 8 -4 L10 -0.7 Z" fill="url(#suitGlass)" />
+      </>
+    ),
+  },
+  cipher: {
+    engines: [
+      [-26, -7],
+      [-26, 0],
+      [-26, 7],
+    ],
+    flameScale: 1.35,
+    body: (p) => (
+      <>
+        {/* Asymmetric high-speed data runner with comms dish */}
+        <path
+          d="M36 -2 C24 -10 4 -18 -22 -18 L-26 -8 L-26 10 L-12 20 C8 16 26 8 36 -2 Z"
+          fill="url(#suitHull)"
+          stroke="#07101d"
+          strokeWidth="0.8"
+        />
+        <path d="M26 -4 L-14 -16 L-20 -11 L14 -2 Z" fill={p.accent} />
+        <path d="M18 6 L-12 16 L-18 11 L10 4 Z" fill={p.accentDark} />
+        {/* Encrypted data relay dish */}
+        <circle
+          cx="-8"
+          cy="-8"
+          r="5"
+          fill="url(#suitHullDark)"
+          stroke={p.accentLight}
+          strokeWidth="1"
+        />
+        <circle cx="-8" cy="-8" r="1.8" fill={p.accentLight} />
+        <path d="M26 -1.5 C21 -5 13 -5.5 7 -4 L9 -1 Z" fill="url(#suitGlass)" />
+      </>
+    ),
+  },
+  umbra: {
+    engines: [
+      [-20, -4.5],
+      [-20, 4.5],
+    ],
+    flameScale: 1.1,
+    body: (p) => (
+      <>
+        {/* Razor flying-wing stealth torpedo bomber */}
+        <path
+          d="M34 0 L4 -14 L-18 -25 L-26 -20 L-16 -6 L-22 0 L-16 6 L-26 20 L-18 25 L4 14 Z"
+          fill="url(#suitHullDark)"
+          stroke="#07101d"
+          strokeWidth="0.8"
+        />
+        <path d="M24 0 L0 -12 L-16 -20 L-20 -16 L-6 -4 Z" fill={p.accent} opacity="0.85" />
+        <path d="M24 0 L0 12 L-16 20 L-20 16 L-6 4 Z" fill={p.accentDark} />
+        <path d="M18 0 L6 -3.5 L0 -2 L3 0 L0 2 L6 3.5 Z" fill="url(#suitGlass)" />
+      </>
+    ),
+  },
+  bastion: {
+    engines: [
+      [-28, -9],
+      [-28, -3],
+      [-28, 3],
+      [-28, 9],
+    ],
+    flameScale: 1.15,
+    body: (p) => (
+      <>
+        {/* Arrowhead capital fleet corvette */}
+        <path
+          d="M46 0 L16 -12 L-22 -18 L-28 -11 L-28 11 L-22 18 L16 12 Z"
+          fill="url(#suitHull)"
+          stroke="#07101d"
+          strokeWidth="0.9"
+        />
+        <path d="M36 0 L14 -8 L-20 -13 L-20 -7 L12 -4 Z" fill={p.accent} />
+        <path d="M36 0 L14 8 L-20 13 L-20 7 L12 4 Z" fill={p.accentDark} />
+        <path d="M4 -13 L4 13 M-10 -15 L-10 15" stroke={SEAM} strokeWidth="0.8" />
+        {/* Dorsal command bridge */}
+        <rect x="-12" y="-5" width="16" height="10" rx="2" fill="url(#suitHullDark)" />
+        <rect x="-6" y="-3.2" width="8" height="6.4" rx="1.5" fill="url(#suitGlass)" />
+      </>
+    ),
+  },
+  pulsar: {
+    engines: [
+      [-28, -3.5],
+      [-28, 3.5],
+    ],
+    flameScale: 1.5,
+    body: (p) => (
+      <>
+        {/* Ultra-low-drag Stanton circuit racer with split tail fins */}
+        <path d="M22 -2 L32 -8 L24 -9 L14 -3 Z" fill={p.accentLight} />
+        <path d="M22 2 L32 8 L24 9 L14 3 Z" fill={p.accent} />
+        <path d="M-2 -4 L-20 -20 L-28 -18 L-16 -4 Z" fill={p.accent} />
+        <path d="M-2 4 L-20 20 L-28 18 L-16 4 Z" fill={p.accentDark} />
+        <path
+          d="M46 0 C34 -2.8 18 -5.4 0 -5.6 L-22 -4.8 L-28 -2.2 L-28 2.2 L-22 4.8 L0 5.6 C18 5.4 34 2.8 46 0 Z"
+          fill="url(#suitHull)"
+          stroke="#07101d"
+          strokeWidth="0.7"
+        />
+        <path d="M40 -0.4 L10 -2.6 L-20 -2.6 L-20 -1.2 L10 -1.2 Z" fill={p.accentLight} />
+        <path d="M31 -0.7 C26 -3.5 18 -4 11 -3.1 L13 -0.6 Z" fill="url(#suitGlass)" />
+      </>
+    ),
+  },
 };
 
 export interface SuitShipSvgProps {

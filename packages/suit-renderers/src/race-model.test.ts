@@ -186,10 +186,10 @@ describe('SQP-015 Quantum Race view-model, camera & 2.5D projection', () => {
     expect(interpolatePilotProgress(0.2, 0.25, 0.016, false)).toBeGreaterThan(0.2);
   });
 
-  it('produces identical deterministic 10-ship demo snapshots across runs and cycles', () => {
+  it('produces identical deterministic 20-ship demo snapshots across runs and cycles', () => {
     const countdown = createRaceDemoSnapshot(1200, 777);
     expect(countdown.phase).toBe('countdown');
-    expect(countdown.pilots).toHaveLength(10);
+    expect(countdown.pilots).toHaveLength(20);
     expect(countdown.podium).toEqual([]);
 
     const midA = createRaceDemoSnapshot(10_500, 777);
