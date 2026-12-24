@@ -231,15 +231,9 @@ impl Router {
                     .map_err(db_err)?;
             let Some(user) = user else { return Ok(None) };
             let observation = live.quiz_observation().filter(|_| !delayed);
-            let result = suit_games::quiz::answer(
-                &mut tx,
-                user,
-                key,
-                at,
-                msg.received_at,
-                observation,
-            )
-            .await?;
+            let result =
+                suit_games::quiz::answer(&mut tx, user, key, at, msg.received_at, observation)
+                    .await?;
             let (outcome, reason) = match result {
                 AnswerOutcome::NotPlaying => return Ok(None),
                 AnswerOutcome::Applied => (Outcome::Applied, "applied"),
@@ -286,15 +280,9 @@ impl Router {
             let Some(user) = user else { return Ok(None) };
             let observation = live.quiz_observation().filter(|_| !delayed);
             let (event, outcome, reason, quarantine) = if let Some(slot) = slot {
-                let result = suit_games::mining::pick(
-                    &mut tx,
-                    user,
-                    slot,
-                    at,
-                    msg.received_at,
-                    observation,
-                )
-                .await?;
+                let result =
+                    suit_games::mining::pick(&mut tx, user, slot, at, msg.received_at, observation)
+                        .await?;
                 let (outcome, reason) = match result {
                     Pick::NotPlaying => return Ok(None),
                     Pick::Applied => (Outcome::Applied, "applied"),
@@ -482,9 +470,7 @@ impl Router {
                                     }
                                     (lobby.1, lobby.2, lobby.3)
                                 }
-                                Join::NoQuiz => {
-                                    (Outcome::Ignored, "quiz_only_alias", Answer::None)
-                                }
+                                Join::NoQuiz => (Outcome::Ignored, "quiz_only_alias", Answer::None),
                                 Join::Quarantined => {
                                     (Outcome::Ignored, "quarantined", Answer::QuarantineNotice)
                                 }

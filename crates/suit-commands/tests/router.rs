@@ -1123,7 +1123,10 @@ async fn race_join_tolerates_small_clock_skew_and_rejects_excessive_future_times
     let mut m_bad = e.msg("902", "!unirse", T0 + 20_000);
     m_bad.received_at = T0 + 1_000;
     let reply = e.router.handle(&e.pool, &m_bad).await.unwrap();
-    assert!(reply.is_none(), "excessive future timestamp must be ignored");
+    assert!(
+        reply.is_none(),
+        "excessive future timestamp must be ignored"
+    );
     assert_eq!(e.wallet(pilot_bad).await.0, 500);
 
     let outcomes: Vec<String> = sqlx::query_scalar(

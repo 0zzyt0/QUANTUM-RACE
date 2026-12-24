@@ -440,11 +440,21 @@ async fn rejected_obs_sources_are_tracked_without_keys_and_cleared_on_valid_conn
     let leaked_key = "OLD_KEY_MUST_NEVER_APPEAR_IN_REJECTION_0123456789";
 
     assert_eq!(
-        refused(port, &format!("token={leaked_key}&view=race"), Some(&origin)).await,
+        refused(
+            port,
+            &format!("token={leaked_key}&view=race"),
+            Some(&origin)
+        )
+        .await,
         401
     );
     assert_eq!(
-        refused(port, &format!("token={leaked_key}&view=race"), Some(&origin)).await,
+        refused(
+            port,
+            &format!("token={leaked_key}&view=race"),
+            Some(&origin)
+        )
+        .await,
         401
     );
     assert_eq!(refused(port, "view=coin", Some(&origin)).await, 401);
