@@ -1182,8 +1182,10 @@ mod tests {
         assert_eq!(list1.len(), 1);
         assert!(prod.list_templates().await.is_empty());
 
-        let mut custom_tpl = BannerTemplate::default();
-        custom_tpl.accent = "#FF2BD6".into();
+        let custom_tpl = BannerTemplate {
+            accent: "#FF2BD6".into(),
+            ..Default::default()
+        };
         let list2 = demo
             .save_template(
                 Some(list1[0].id.clone()),

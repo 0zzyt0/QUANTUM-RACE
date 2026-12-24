@@ -70,6 +70,7 @@ async fn main() {
             keys: keys.clone(),
             alert_sounds: Some(sounds),
             race_music: None,
+            banner_images: None,
         },
         hub.clone(),
     )
