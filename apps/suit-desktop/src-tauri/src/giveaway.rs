@@ -143,10 +143,16 @@ pub async fn launch_roulette(
 ) -> Result<Status> {
     let mut c = pool.acquire().await.map_err(storage)?;
     let Some(view) = store::view(&mut c).await? else {
-        return Err(Error::new(ErrorCode::InvalidStateTransition, "no giveaway found"));
+        return Err(Error::new(
+            ErrorCode::InvalidStateTransition,
+            "no giveaway found",
+        ));
     };
     if view.id != id || view.state != store::State::Drawn || view.winner_display_name.is_none() {
-        return Err(Error::new(ErrorCode::InvalidStateTransition, "giveaway is not drawn yet"));
+        return Err(Error::new(
+            ErrorCode::InvalidStateTransition,
+            "giveaway is not drawn yet",
+        ));
     }
     let presence = hub.view_presence(suit_overlay::View::Giveaway);
     if presence.visible == 0 {
