@@ -51,6 +51,49 @@ export function useSuitOverlay<T>(
     let reconnectTimer: number | undefined;
     let pingTimer: number | undefined;
     let stopped = false;
+    let obsSourceVisible: boolean | null = null;
+    let obsSourceActive: boolean | null = null;
+
+    const isSourceVisible = (): boolean => {
+      const docVisible = typeof document === 'undefined' || document.visibilityState !== 'hidden';
+      const obsVisible = obsSourceVisible ?? true;
+      const obsActive = obsSourceActive ?? true;
+      return docVisible && obsVisible && obsActive;
+    };
+
+    const sendPresencePing = () => {
+      if (ws?.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'ping', visible: isSourceVisible() }));
+      }
+    };
+
+    const onVisibilityChange = () => {
+      sendPresencePing();
+    };
+    const onObsVisibleChanged = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ visible?: unknown }>).detail;
+      if (typeof detail?.visible === 'boolean') {
+        obsSourceVisible = detail.visible;
+        sendPresencePing();
+      }
+    };
+    const onObsActiveChanged = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ active?: unknown }>).detail;
+      if (typeof detail?.active === 'boolean') {
+        obsSourceActive = detail.active;
+        sendPresencePing();
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('obsSourceVisibleChanged', onObsVisibleChanged);
+      window.addEventListener('obsSourceActiveChanged', onObsActiveChanged);
+      window.addEventListener('pageshow', onVisibilityChange);
+      window.addEventListener('pagehide', onVisibilityChange);
+    }
 
     const connect = () => {
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -60,11 +103,8 @@ export function useSuitOverlay<T>(
       ws.onopen = () => {
         retryMs = 500;
         setConnected(true);
-        pingTimer = window.setInterval(() => {
-          if (ws?.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ type: 'ping' }));
-          }
-        }, 15_000);
+        sendPresencePing();
+        pingTimer = window.setInterval(sendPresencePing, 15_000);
       };
 
       ws.onmessage = (msg) => {
@@ -115,6 +155,15 @@ export function useSuitOverlay<T>(
       stopped = true;
       window.clearTimeout(reconnectTimer);
       window.clearInterval(pingTimer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('obsSourceVisibleChanged', onObsVisibleChanged);
+        window.removeEventListener('obsSourceActiveChanged', onObsActiveChanged);
+        window.removeEventListener('pageshow', onVisibilityChange);
+        window.removeEventListener('pagehide', onVisibilityChange);
+      }
       ws?.close();
     };
   }, [enabled, token, view]);

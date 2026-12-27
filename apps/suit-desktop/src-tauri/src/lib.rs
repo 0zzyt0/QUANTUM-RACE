@@ -183,6 +183,7 @@ pub fn run() {
             commands::giveaway_close,
             commands::giveaway_cancel,
             commands::giveaway_draw,
+            commands::giveaway_launch_roulette,
             commands::race_get_state,
             commands::race_open,
             commands::race_cancel,

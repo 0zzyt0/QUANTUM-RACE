@@ -1,8 +1,24 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, Copy, Dices, Eye, EyeOff, MonitorPlay, Sparkles } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  Dices,
+  Eye,
+  EyeOff,
+  MonitorPlay,
+  Play,
+  RotateCw,
+  Sparkles,
+} from 'lucide-react';
 import { StatusBadge, SuitButton, SuitPanel } from '@quantum-race/suit-ui';
-import { giveawayIpc, overlayIpc, type GiveawayView, type OverlayStatus } from '../ipc';
+import {
+  giveawayIpc,
+  overlayIpc,
+  type GiveawayStatus,
+  type GiveawayView,
+  type OverlayStatus,
+} from '../ipc';
 import { GiveawayBannerEditor } from '../components/GiveawayBannerEditor';
 import { GiveawayConsole } from '../components/LiveGiveaway';
 import {
@@ -26,10 +42,15 @@ export function GiveawayPage({ onOpenObs }: GiveawayPageProps) {
   const { t, i18n } = useTranslation();
   const lang: 'es' | 'en' = i18n.language === 'en' ? 'en' : 'es';
   const [overlayStatus, setOverlayStatus] = useState<OverlayStatus | null>(null);
-  const [activeGiveaway, setActiveGiveaway] = useState<GiveawayView | null>(null);
+  const [giveawayStatus, setGiveawayStatus] = useState<GiveawayStatus | null>(null);
+  const [launchingRoulette, setLaunchingRoulette] = useState(false);
   const [revealRoulette, setRevealRoulette] = useState(false);
   const [copiedLive, setCopiedLive] = useState(false);
   const [copiedDemo, setCopiedDemo] = useState(false);
+  const activeGiveaway: GiveawayView | null = giveawayStatus?.giveaway ?? null;
+  const obsGiveawayVisible = Boolean(giveawayStatus?.obsVisible);
+  const obsGiveawayConnected = Boolean(giveawayStatus?.obsConnected);
+  const rouletteLaunchSeq = giveawayStatus?.rouletteLaunchSeq ?? 0;
 
   useEffect(() => {
     let alive = true;
@@ -43,17 +64,27 @@ export function GiveawayPage({ onOpenObs }: GiveawayPageProps) {
       void giveawayIpc
         .getState()
         .then((st) => {
-          if (alive) setActiveGiveaway(st.giveaway);
+          if (alive) setGiveawayStatus(st);
         })
         .catch(() => {});
     };
     refresh();
-    const id = window.setInterval(refresh, 4000);
+    const id = window.setInterval(refresh, 1500);
     return () => {
       alive = false;
       window.clearInterval(id);
     };
   }, []);
+
+  const handleLaunchRoulette = () => {
+    if (!activeGiveaway || !obsGiveawayVisible || launchingRoulette) return;
+    setLaunchingRoulette(true);
+    void giveawayIpc
+      .launchRoulette(activeGiveaway.id)
+      .then((next) => setGiveawayStatus(next))
+      .catch(() => {})
+      .finally(() => setLaunchingRoulette(false));
+  };
 
   const { giveawayUrl, giveawayDemoUrl, bannerUrl } = useMemo(() => {
     const rawGiveaway = overlayStatus?.urls.find((u) => u.view === 'giveaway')?.url ?? '';
@@ -112,11 +143,15 @@ export function GiveawayPage({ onOpenObs }: GiveawayPageProps) {
         className="suit-span-2"
         actions={
           <StatusBadge
-            status={overlayStatus?.running ? 'online' : 'standby'}
+            status={obsGiveawayVisible ? 'online' : obsGiveawayConnected ? 'standby' : 'offline'}
             showLed
-            pulse={Boolean(overlayStatus?.running)}
+            pulse={obsGiveawayVisible}
           >
-            {overlayStatus?.running ? t('obs.summary.running') : t('obs.summary.stopped')}
+            {obsGiveawayVisible
+              ? t('giveaway.live.rouletteLaunch.badgeVisible')
+              : obsGiveawayConnected
+                ? t('giveaway.live.rouletteLaunch.badgeHidden')
+                : t('giveaway.live.rouletteLaunch.badgeOffline')}
           </StatusBadge>
         }
       >
@@ -131,6 +166,47 @@ export function GiveawayPage({ onOpenObs }: GiveawayPageProps) {
               <span className="suit-cmd-chip suit-num">CSPRNG</span>
             </div>
           </div>
+
+          {activeGiveaway?.state === 'drawn' && activeGiveaway.winnerDisplayName && (
+            <div
+              className={`suit-gway-launch-card${obsGiveawayVisible ? ' is-obs-ready' : ' is-obs-offline'}`}
+              data-obs-ready={obsGiveawayVisible ? 'true' : 'false'}
+            >
+              <div className="suit-gway-launch-copy">
+                <div className="suit-gway-launch-head">
+                  <span
+                    className={`suit-gway-launch-led${obsGiveawayVisible ? ' is-on' : ' is-off'}`}
+                    aria-hidden
+                  />
+                  <span className="suit-title">{t('giveaway.live.rouletteLaunch.title')}</span>
+                </div>
+                <p className="suit-hint">
+                  {obsGiveawayVisible
+                    ? t('giveaway.live.rouletteLaunch.obsVisible')
+                    : obsGiveawayConnected
+                      ? t('giveaway.live.rouletteLaunch.obsHidden')
+                      : t('giveaway.live.rouletteLaunch.obsDisconnected')}
+                </p>
+              </div>
+              <button
+                type="button"
+                className={`suit-roulette-launch-btn${obsGiveawayVisible ? ' is-ready' : ' is-offline'}`}
+                disabled={!obsGiveawayVisible || launchingRoulette}
+                onClick={handleLaunchRoulette}
+              >
+                {rouletteLaunchSeq > 0 ? (
+                  <RotateCw size={16} aria-hidden />
+                ) : (
+                  <Play size={16} aria-hidden />
+                )}
+                <span>
+                  {rouletteLaunchSeq > 0
+                    ? t('giveaway.live.rouletteLaunch.relaunchBtn')
+                    : t('giveaway.live.rouletteLaunch.launchBtn')}
+                </span>
+              </button>
+            </div>
+          )}
 
           <div className="suit-obs-row">
             <div className="suit-obs-row-head">

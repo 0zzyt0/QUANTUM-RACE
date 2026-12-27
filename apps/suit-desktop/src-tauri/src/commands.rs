@@ -985,13 +985,14 @@ pub async fn datahack_cancel(
     state.datahack.cancel(&db.pool, &id).await
 }
 
-/// Giveaways (SQP-049): the open giveaway, or else the last one.
+/// Giveaways (SQP-049 / SQP-084): the open giveaway, or else the last one,
+/// plus live OBS `/overlay/giveaway` visibility and roulette launch counter.
 #[tauri::command]
 pub async fn giveaway_get_state(
     state: State<'_, AppState>,
 ) -> Result<crate::giveaway::Status, Error> {
     let db = open_db(&state)?;
-    crate::giveaway::status(&db.pool).await
+    crate::giveaway::status(&db.pool, &state.overlay.hub, &state.giveaway_roulette).await
 }
 
 /// Opens a giveaway (monthly or public). Refused while another one is open.
@@ -1037,6 +1038,17 @@ pub async fn giveaway_draw(
     let view = crate::giveaway::draw(&db.pool, &id).await?;
     state.discord.notify_giveaway_winner(&view);
     Ok(view)
+}
+
+/// Launches (or replays) the main OBS giveaway roulette once drawn and visible (`SQP-084`).
+#[tauri::command]
+pub async fn giveaway_launch_roulette(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<crate::giveaway::Status, Error> {
+    let db = open_db(&state)?;
+    crate::giveaway::launch_roulette(&db.pool, &state.overlay.hub, &state.giveaway_roulette, &id)
+        .await
 }
 
 /// Discord webhook status (strictly masked) and persistent announcement flags (SQP-060).

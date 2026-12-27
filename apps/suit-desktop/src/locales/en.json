@@ -1165,7 +1165,19 @@
       "windowProgress": "Registration window elapsed: {{pct}}%",
       "topEntrants": "Top entrants ({{count}})",
       "formTitle": "Open new giveaway",
-      "formHint": "Giveaways (monthly and public) use !registrar as the official exception. Monthly giveaways stay active even if the stream drops."
+      "formHint": "Giveaways (monthly and public) use !registrar as the official exception. Monthly giveaways stay active even if the stream drops.",
+      "rouletteLaunch": {
+        "title": "Main OBS Roulette",
+        "launchBtn": "Launch animation",
+        "relaunchBtn": "Replay animation",
+        "launchedBadge": "Launched ×{{count}}",
+        "badgeVisible": "OBS active & visible",
+        "badgeHidden": "OBS hidden",
+        "badgeOffline": "OBS disconnected",
+        "obsVisible": "OBS /overlay/giveaway source is active and visible. Click Launch animation to play the roulette live.",
+        "obsHidden": "OBS /overlay/giveaway source is currently hidden. Unhide it in OBS to light up the Launch button.",
+        "obsDisconnected": "OBS /overlay/giveaway source is not connected. Enable it in OBS to light up the Launch button."
+      }
     }
   },
   "settingsModules": {

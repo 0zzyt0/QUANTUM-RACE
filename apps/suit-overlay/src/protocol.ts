@@ -148,6 +148,11 @@ export interface GiveawayPayload {
   winnerWeight?: number | null;
   excludedCount?: number | null;
   cancelReason?: string | null;
+  /**
+   * Explicit streamer launch sequence (`SQP-084`): `0` = drawn but waiting for
+   * streamer to press the green Launch button in SUIT Desktop; `>= 1` = spin!
+   */
+  rouletteLaunchSeq?: number;
 }
 
 export type GamePhase = 'idle' | 'lobby' | 'running' | 'safety_delay' | 'reveal' | 'finished';

@@ -27,7 +27,7 @@ pub use banner_images::{
     MAX_BANNER_IMAGE_BYTES, MAX_BANNER_IMAGE_PIXELS, MAX_BANNER_IMAGE_SIDE, MIN_BANNER_IMAGE_SIDE,
     StoredBannerImage, inspect_banner_image, is_banner_image_id,
 };
-pub use hub::{Envelope, EnvelopeKind, OverlayHub, OverlayRejection};
+pub use hub::{Envelope, EnvelopeKind, OverlayHub, OverlayRejection, ViewPresence};
 pub use keys::{KEY_MAX_LEN, KEY_MIN_LEN, OverlayKeys};
 pub use race_music::{
     MAX_RACE_SONG_BYTES, MAX_RACE_SONG_NAME, MAX_RACE_SONGS, RaceMusicError, RaceMusicStore,

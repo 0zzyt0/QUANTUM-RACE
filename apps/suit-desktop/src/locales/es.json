@@ -1165,7 +1165,19 @@
       "windowProgress": "Ventana de registro transcurrida: {{pct}}%",
       "topEntrants": "Participantes destacados ({{count}})",
       "formTitle": "Abrir nuevo sorteo",
-      "formHint": "Los sorteos (mensuales y públicos) usan !registrar como excepción oficial. El sorteo mensual nunca se cancela si cae el directo."
+      "formHint": "Los sorteos (mensuales y públicos) usan !registrar como excepción oficial. El sorteo mensual nunca se cancela si cae el directo.",
+      "rouletteLaunch": {
+        "title": "Ruleta principal en OBS",
+        "launchBtn": "Lanzar animación",
+        "relaunchBtn": "Relanzar animación",
+        "launchedBadge": "Lanzada ×{{count}}",
+        "badgeVisible": "OBS activo y visible",
+        "badgeHidden": "OBS oculto",
+        "badgeOffline": "OBS desconectado",
+        "obsVisible": "Fuente /overlay/giveaway activa y visible en OBS. Pulsa «Lanzar animación» para reproducir la ruleta en directo.",
+        "obsHidden": "La fuente /overlay/giveaway está oculta en OBS. Hazla visible en tu escena para encender el botón en verde.",
+        "obsDisconnected": "La fuente /overlay/giveaway no está activa en OBS. Ábrela o actívala en tu escena para encender el botón en verde."
+      }
     }
   },
   "settingsModules": {

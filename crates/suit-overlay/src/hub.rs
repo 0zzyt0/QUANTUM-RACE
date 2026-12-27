@@ -75,6 +75,17 @@ struct Channel {
     seq: u64,
     snapshot: Option<Arc<Envelope>>,
     tx: broadcast::Sender<Arc<Envelope>>,
+    connected: usize,
+    visible: usize,
+}
+
+/// Live OBS browser-source connection & visibility counts for one view (`SQP-084`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ViewPresence {
+    pub view: View,
+    pub connected: usize,
+    pub visible: usize,
 }
 
 type Clock = Arc<dyn Fn() -> i64 + Send + Sync>;
@@ -152,6 +163,8 @@ impl OverlayHub {
                 seq: 0,
                 snapshot: None,
                 tx: broadcast::channel(EVENT_BACKLOG).0,
+                connected: 0,
+                visible: 0,
             })
             .collect();
         OverlayHub {
@@ -315,6 +328,45 @@ impl OverlayHub {
             .clone();
         list.sort_by(|a, b| b.at_ms.cmp(&a.at_ms).then_with(|| a.view.cmp(&b.view)));
         list
+    }
+
+    /// Live connection and visibility counts for one OBS view (`SQP-084`).
+    pub fn view_presence(&self, view: View) -> ViewPresence {
+        let channels = self.channels.lock().expect("overlay hub lock poisoned");
+        let ch = &channels[view.index()];
+        ViewPresence {
+            view,
+            connected: ch.connected,
+            visible: ch.visible,
+        }
+    }
+
+    pub(crate) fn client_connected(&self, view: View) {
+        let mut channels = self.channels.lock().expect("overlay hub lock poisoned");
+        let ch = &mut channels[view.index()];
+        ch.connected = ch.connected.saturating_add(1);
+    }
+
+    pub(crate) fn client_set_visible(&self, view: View, was_visible: bool, is_visible: bool) {
+        if was_visible == is_visible {
+            return;
+        }
+        let mut channels = self.channels.lock().expect("overlay hub lock poisoned");
+        let ch = &mut channels[view.index()];
+        if is_visible {
+            ch.visible = ch.visible.saturating_add(1);
+        } else {
+            ch.visible = ch.visible.saturating_sub(1);
+        }
+    }
+
+    pub(crate) fn client_disconnected(&self, view: View, was_visible: bool) {
+        let mut channels = self.channels.lock().expect("overlay hub lock poisoned");
+        let ch = &mut channels[view.index()];
+        ch.connected = ch.connected.saturating_sub(1);
+        if was_visible {
+            ch.visible = ch.visible.saturating_sub(1);
+        }
     }
 }
 
