@@ -23,6 +23,8 @@ pub struct AppState {
     pub overlay: crate::overlay::OverlayRuntime,
     /// Live OBS giveaway banner config & publisher (SQP-068).
     pub banner: crate::banner::BannerHub,
+    /// Explicit streamer launch trigger for the OBS giveaway roulette (SQP-084).
+    pub giveaway_roulette: crate::giveaway::RouletteLaunchState,
     /// Cara o Cruz rounds (SQP-028).
     pub coin: crate::coin::CoinHost,
     /// Live Quiz (SQP-034).
@@ -82,6 +84,7 @@ impl AppState {
             discord,
             overlay,
             banner,
+            giveaway_roulette: crate::giveaway::RouletteLaunchState::default(),
             coin: crate::coin::CoinHost::default(),
             quiz: crate::quiz::QuizHost::default(),
             mining: crate::mining::MiningHost::default(),

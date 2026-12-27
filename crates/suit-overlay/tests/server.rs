@@ -550,3 +550,47 @@ async fn banner_images_require_the_banner_key_and_valid_hash_id() {
     }
     f.server.close().await;
 }
+
+#[tokio::test]
+async fn view_presence_tracks_visibility_and_disconnect() {
+    let f = fixture().await;
+    let initial = f.hub.view_presence(View::Giveaway);
+    assert_eq!((initial.connected, initial.visible), (0, 0));
+
+    let mut ws = connect(&f, View::Giveaway).await;
+    // Wait until server registers the connection.
+    ws.send(Message::text(r#"{"type":"ping","visible":true}"#))
+        .await
+        .unwrap();
+    let pong = next_json(&mut ws).await;
+    assert_eq!(pong["type"], "pong");
+    let vis = f.hub.view_presence(View::Giveaway);
+    assert_eq!((vis.connected, vis.visible), (1, 1));
+
+    // OBS hides the source while keeping the page alive.
+    ws.send(Message::text(r#"{"type":"ping","visible":false}"#))
+        .await
+        .unwrap();
+    let _ = next_json(&mut ws).await;
+    let hidden = f.hub.view_presence(View::Giveaway);
+    assert_eq!((hidden.connected, hidden.visible), (1, 0));
+
+    // Plain ping without `visible` defaults to visible for legacy compatibility.
+    ws.send(Message::text(r#"{"type":"ping"}"#)).await.unwrap();
+    let _ = next_json(&mut ws).await;
+    let back = f.hub.view_presence(View::Giveaway);
+    assert_eq!((back.connected, back.visible), (1, 1));
+
+    // Disconnect releases both connected and visible counters.
+    drop(ws);
+    for _ in 0..40 {
+        let p = f.hub.view_presence(View::Giveaway);
+        if p.connected == 0 && p.visible == 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    let gone = f.hub.view_presence(View::Giveaway);
+    assert_eq!((gone.connected, gone.visible), (0, 0));
+    f.server.close().await;
+}

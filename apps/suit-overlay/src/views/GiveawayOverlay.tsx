@@ -84,9 +84,17 @@ export function GiveawayOverlay({
       ? `${raw.id ?? raw.name}:${raw.winnerDisplayName}`
       : null;
 
+  const launchSeq = typeof raw?.rouletteLaunchSeq === 'number' ? raw.rouletteLaunchSeq : 1;
+  const awaitingLaunch =
+    !params.demo &&
+    testSnapshot === undefined &&
+    typeof raw?.rouletteLaunchSeq === 'number' &&
+    raw.rouletteLaunchSeq === 0;
+  const rouletteKey = drawKey ? `${drawKey}:L${launchSeq}` : null;
+
   const handleRouletteLocked = useCallback(() => {
-    if (drawKey) setRevealedKey(drawKey);
-  }, [drawKey]);
+    if (rouletteKey) setRevealedKey(rouletteKey);
+  }, [rouletteKey]);
 
   if (!raw) return null;
 
@@ -99,7 +107,85 @@ export function GiveawayOverlay({
   );
   const showRoulette = safe.state === 'drawn' && Boolean(safe.winnerDisplayName);
   const winnerBannerReady =
-    showRoulette && (reducedMotion || (drawKey !== null && revealedKey === drawKey));
+    showRoulette &&
+    !awaitingLaunch &&
+    (reducedMotion || (rouletteKey !== null && revealedKey === rouletteKey));
+
+  // SQP-084: When drawn, the Roulette is the main hero animation (no bulky registration card above it).
+  if (showRoulette && safe.winnerDisplayName && rouletteKey) {
+    return (
+      <section
+        className={`ov-card ov-giveaway is-state-${safe.state} is-roulette-hero${safe.isPublic ? ' is-public' : ''}`}
+        data-giveaway-state={safe.state}
+        data-roulette-launched={awaitingLaunch ? '0' : '1'}
+        aria-label={safe.name}
+      >
+        <header className="ov-card-head ov-giveaway-hero-head">
+          <div className="ov-giveaway-hero-titles">
+            <span className="ov-title">{view.eyebrow}</span>
+            <h2 className="ov-giveaway-hero-name">{safe.name}</h2>
+            <p className="ov-giveaway-hero-prize">{safe.prizeLabel}</p>
+          </div>
+          <div className="ov-race-meta">
+            {view.safeSponsorLogoUrl && (
+              <img src={view.safeSponsorLogoUrl} alt="" className="ov-giveaway-sponsor" />
+            )}
+            <span className={`ov-state-pill is-${awaitingLaunch ? 'closed' : safe.state}`}>
+              {awaitingLaunch
+                ? params.lang === 'en'
+                  ? 'READY TO LAUNCH'
+                  : 'LISTO PARA LANZAR'
+                : view.stateLabel}
+            </span>
+            <button
+              type="button"
+              className={`ov-giveaway-sfx-btn ov-num${audioMuted ? ' is-muted' : ''}`}
+              onClick={() => {
+                setAudioUnlockNonce((n) => n + 1);
+                setAudioMuted((m) => !m);
+              }}
+            >
+              {audioMuted ? 'SFX OFF' : 'SFX ON'}
+            </button>
+          </div>
+        </header>
+
+        <GiveawayRouletteWheel
+          key={rouletteKey}
+          seedKey={rouletteKey}
+          winnerDisplayName={safe.winnerDisplayName}
+          winnerWeight={safe.winnerWeight}
+          entrants={safe.entrants}
+          participantCount={safe.participantCount}
+          isPublic={safe.isPublic}
+          lang={params.lang}
+          reducedMotion={reducedMotion}
+          audioMuted={audioMuted}
+          audioUnlockNonce={audioUnlockNonce}
+          standby={awaitingLaunch}
+          hero
+          onLocked={handleRouletteLocked}
+        />
+
+        {winnerBannerReady && (
+          <div className="ov-winner-banner" role="status">
+            <div className="ov-giveaway-winner-copy">
+              <span className="ov-title">{view.winnerHeading}</span>
+              <strong>{safe.winnerDisplayName}</strong>
+            </div>
+            {(view.winnerWeightSummary || view.excludedNote) && (
+              <div className="ov-giveaway-winner-meta ov-num">
+                {view.winnerWeightSummary && (
+                  <span className="ov-meta-chip">{view.winnerWeightSummary}</span>
+                )}
+                {view.excludedNote && <span className="ov-meta-chip">{view.excludedNote}</span>}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section
@@ -177,40 +263,6 @@ export function GiveawayOverlay({
         <div className={`ov-giveaway-callout is-${safe.state}`} role="status">
           <span>{view.statusBanner}</span>
           {view.excludedNote && <span className="ov-meta-chip ov-num">{view.excludedNote}</span>}
-        </div>
-      )}
-
-      {showRoulette && safe.winnerDisplayName && drawKey && (
-        <GiveawayRouletteWheel
-          key={drawKey}
-          seedKey={drawKey}
-          winnerDisplayName={safe.winnerDisplayName}
-          winnerWeight={safe.winnerWeight}
-          entrants={safe.entrants}
-          participantCount={safe.participantCount}
-          isPublic={safe.isPublic}
-          lang={params.lang}
-          reducedMotion={reducedMotion}
-          audioMuted={audioMuted}
-          audioUnlockNonce={audioUnlockNonce}
-          onLocked={handleRouletteLocked}
-        />
-      )}
-
-      {winnerBannerReady && safe.winnerDisplayName && (
-        <div className="ov-winner-banner" role="status">
-          <div className="ov-giveaway-winner-copy">
-            <span className="ov-title">{view.winnerHeading}</span>
-            <strong>{safe.winnerDisplayName}</strong>
-          </div>
-          {(view.winnerWeightSummary || view.excludedNote) && (
-            <div className="ov-giveaway-winner-meta ov-num">
-              {view.winnerWeightSummary && (
-                <span className="ov-meta-chip">{view.winnerWeightSummary}</span>
-              )}
-              {view.excludedNote && <span className="ov-meta-chip">{view.excludedNote}</span>}
-            </div>
-          )}
         </div>
       )}
     </section>

@@ -125,3 +125,54 @@
   border-color: rgb(148 163 184 / 0.3);
   color: #94a3b8;
 }
+
+/* SQP-084: Hero centerpiece Roulette layout when giveaway is drawn */
+.ov-giveaway.is-roulette-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ov-giveaway-hero-head {
+  align-items: center;
+  gap: 12px;
+}
+.ov-giveaway-hero-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ov-giveaway-hero-name {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.15;
+  color: #f8fafc;
+}
+.ov-giveaway-hero-prize {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #fde68a;
+}
+.ov-roulette-stage.is-hero {
+  margin-top: 2px;
+  padding: 18px 20px 14px;
+  gap: 12px;
+  border-color: rgb(0 224 255 / 0.48);
+  box-shadow:
+    0 0 36px rgb(0 224 255 / 0.16),
+    inset 0 0 28px rgb(0 224 255 / 0.08);
+}
+.ov-roulette-stage.is-hero .ov-roulette-wheel-wrap {
+  width: min(356px, 68vw);
+  height: min(356px, 68vw);
+}
+.ov-roulette-stage.is-standby {
+  border-color: rgb(16 185 129 / 0.56);
+  box-shadow:
+    0 0 28px rgb(16 185 129 / 0.18),
+    inset 0 0 20px rgb(16 185 129 / 0.08);
+}
+.ov-roulette-ticker-name.is-standby {
+  color: #34d399;
+}

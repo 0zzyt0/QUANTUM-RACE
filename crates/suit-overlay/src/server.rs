@@ -3,7 +3,7 @@
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use axum::Router;
@@ -489,15 +489,50 @@ async fn send(socket: &mut WebSocket, text: String) -> bool {
     )
 }
 
-fn is_ping(text: &str) -> bool {
-    serde_json::from_str::<serde_json::Value>(text)
-        .ok()
-        .and_then(|v| v.get("type").and_then(|t| t.as_str()).map(|t| t == "ping"))
-        .unwrap_or(false)
+/// Tracks one connected page's presence & visibility on the hub, releasing
+/// counts reliably on drop even if the connection aborts or shuts down.
+struct PresenceGuard {
+    hub: OverlayHub,
+    view: View,
+    visible: AtomicBool,
+}
+
+impl PresenceGuard {
+    fn enter(hub: OverlayHub, view: View) -> Self {
+        hub.client_connected(view);
+        Self {
+            hub,
+            view,
+            visible: AtomicBool::new(false),
+        }
+    }
+
+    fn set_visible(&self, next: bool) {
+        let prev = self.visible.swap(next, Ordering::SeqCst);
+        self.hub.client_set_visible(self.view, prev, next);
+    }
+}
+
+impl Drop for PresenceGuard {
+    fn drop(&mut self) {
+        let was_visible = self.visible.swap(false, Ordering::SeqCst);
+        self.hub.client_disconnected(self.view, was_visible);
+    }
+}
+
+/// Parses the only client-to-server message allowed on the read-only WS:
+/// `{"type":"ping"}` or `{"type":"ping","visible":true|false}` (`SQP-084`).
+fn parse_ping(text: &str) -> Option<Option<bool>> {
+    let val = serde_json::from_str::<serde_json::Value>(text).ok()?;
+    if val.get("type").and_then(|t| t.as_str()) != Some("ping") {
+        return None;
+    }
+    Some(val.get("visible").and_then(|v| v.as_bool()))
 }
 
 async fn serve_page(mut socket: WebSocket, view: View, slot: Slot) {
     let s = slot.0.clone();
+    let presence = PresenceGuard::enter(s.hub.clone(), view);
     let mut shutdown = s.shutdown.clone();
     let (snapshot, mut rx) = s.hub.subscribe(view);
     if let Some(env) = snapshot
@@ -512,9 +547,10 @@ async fn serve_page(mut socket: WebSocket, view: View, slot: Slot) {
             }
             incoming = socket.recv() => match incoming {
                 Some(Ok(Message::Text(text))) => {
-                    if !is_ping(text.as_str()) {
+                    let Some(visible_hint) = parse_ping(text.as_str()) else {
                         return close(&mut socket, 1008, "read-only").await;
-                    }
+                    };
+                    presence.set_visible(visible_hint.unwrap_or(true));
                     let pong = format!(r#"{{"type":"pong","serverNow":{}}}"#, s.hub.now());
                     if !send(&mut socket, pong).await {
                         return close(&mut socket, 1013, "too slow").await;

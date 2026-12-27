@@ -160,5 +160,20 @@ describe('SQP-055 OBS Giveaway Winner Roulette models, fairness & determinism', 
       'utf8',
     );
     expect(overlaySrc).toContain("safe.state === 'drawn' && Boolean(safe.winnerDisplayName)");
+    expect(overlaySrc).toContain('is-roulette-hero');
+    expect(overlaySrc).toContain('rouletteLaunchSeq');
+    expect(overlaySrc).toContain('standby={awaitingLaunch}');
+
+    const liveGiveawaySrc = readFileSync(
+      resolve(ROOT, 'apps/suit-desktop/src/components/LiveGiveaway.tsx'),
+      'utf8',
+    );
+    expect(liveGiveawaySrc).toContain('giveawayIpc.launchRoulette');
+    expect(liveGiveawaySrc).toContain('suit-roulette-launch-btn');
+    expect(liveGiveawaySrc).toContain('disabled={!obsVisible || busy}');
+
+    const connSrc = readFileSync(resolve(ROOT, 'apps/suit-overlay/src/connection.ts'), 'utf8');
+    expect(connSrc).toContain('obsSourceVisibleChanged');
+    expect(connSrc).toContain('visibilitychange');
   });
 });

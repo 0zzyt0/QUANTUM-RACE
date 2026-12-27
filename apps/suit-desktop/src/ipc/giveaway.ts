@@ -42,6 +42,12 @@ export interface GiveawayView {
 
 export interface GiveawayStatus {
   giveaway: GiveawayView | null;
+  /** Whether an OBS browser source is currently connected to `/overlay/giveaway` (`SQP-084`). */
+  obsConnected?: boolean;
+  /** Whether `/overlay/giveaway` is currently active & visible in OBS (`SQP-084`). */
+  obsVisible?: boolean;
+  /** Launch counter (`0` = drawn, waiting for streamer launch; `>= 1` = launched in OBS). */
+  rouletteLaunchSeq?: number;
 }
 
 export const giveawayIpc = {
@@ -50,4 +56,5 @@ export const giveawayIpc = {
   close: (id: string) => invoke<GiveawayView>('giveaway_close', { id }),
   cancel: (id: string, reason: string) => invoke<GiveawayView>('giveaway_cancel', { id, reason }),
   draw: (id: string) => invoke<GiveawayView>('giveaway_draw', { id }),
+  launchRoulette: (id: string) => invoke<GiveawayStatus>('giveaway_launch_roulette', { id }),
 };

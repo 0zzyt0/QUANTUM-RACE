@@ -7,6 +7,8 @@ import {
   Dices,
   Gift,
   Lock,
+  Play,
+  RotateCw,
   Sparkles,
   Terminal,
   Ticket,
@@ -116,6 +118,9 @@ export function LiveGiveaway() {
   }, []);
 
   const g = status?.giveaway ?? null;
+  const obsConnected = Boolean(status?.obsConnected);
+  const obsVisible = Boolean(status?.obsVisible);
+  const rouletteLaunchSeq = status?.rouletteLaunchSeq ?? 0;
   const active = g?.state === 'open' || g?.state === 'closed';
   const num = (n: number) => new Intl.NumberFormat(locale).format(n);
   const date = (ms: number) =>
@@ -127,13 +132,36 @@ export function LiveGiveaway() {
     try {
       const view = await action();
       request.current++;
-      setStatus({ giveaway: view });
+      setStatus((prev) => ({
+        giveaway: view,
+        obsConnected: prev?.obsConnected ?? false,
+        obsVisible: prev?.obsVisible ?? false,
+        rouletteLaunchSeq:
+          prev?.giveaway?.id === view.id && view.state === 'drawn'
+            ? (prev.rouletteLaunchSeq ?? 0)
+            : 0,
+      }));
     } catch (err) {
       setError(errorKey(err));
     } finally {
       setBusy(false);
       setCancelOpen(false);
       setDrawOpen(false);
+    }
+  }
+
+  async function launchRoulette() {
+    if (!g || !obsVisible || busy) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const next = await giveawayIpc.launchRoulette(g.id);
+      request.current++;
+      setStatus(next);
+    } catch (err) {
+      setError(errorKey(err));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -300,6 +328,52 @@ export function LiveGiveaway() {
               />
             )}
           </div>
+        </div>
+      )}
+
+      {g?.state === 'drawn' && g.winnerDisplayName && (
+        <div
+          className={`suit-gway-launch-card${obsVisible ? ' is-obs-ready' : ' is-obs-offline'}`}
+          data-obs-ready={obsVisible ? 'true' : 'false'}
+        >
+          <div className="suit-gway-launch-copy">
+            <div className="suit-gway-launch-head">
+              <span
+                className={`suit-gway-launch-led${obsVisible ? ' is-on' : ' is-off'}`}
+                aria-hidden
+              />
+              <span className="suit-title">{t('giveaway.live.rouletteLaunch.title')}</span>
+              {rouletteLaunchSeq > 0 && (
+                <span className="suit-cmd-chip suit-num">
+                  {t('giveaway.live.rouletteLaunch.launchedBadge', { count: rouletteLaunchSeq })}
+                </span>
+              )}
+            </div>
+            <p className="suit-hint">
+              {obsVisible
+                ? t('giveaway.live.rouletteLaunch.obsVisible')
+                : obsConnected
+                  ? t('giveaway.live.rouletteLaunch.obsHidden')
+                  : t('giveaway.live.rouletteLaunch.obsDisconnected')}
+            </p>
+          </div>
+          <button
+            type="button"
+            className={`suit-roulette-launch-btn${obsVisible ? ' is-ready' : ' is-offline'}`}
+            disabled={!obsVisible || busy}
+            onClick={() => void launchRoulette()}
+          >
+            {rouletteLaunchSeq > 0 ? (
+              <RotateCw size={16} aria-hidden />
+            ) : (
+              <Play size={16} aria-hidden />
+            )}
+            <span>
+              {rouletteLaunchSeq > 0
+                ? t('giveaway.live.rouletteLaunch.relaunchBtn')
+                : t('giveaway.live.rouletteLaunch.launchBtn')}
+            </span>
+          </button>
         </div>
       )}
 

@@ -20,6 +20,10 @@ export interface GiveawayRouletteWheelProps {
   reducedMotion: boolean;
   audioMuted: boolean;
   audioUnlockNonce: number;
+  /** When true, holds the wheel poised on standby without spinning or revealing the winner (`SQP-084`). */
+  standby?: boolean;
+  /** Render the Roulette at full centerpiece hero scale (`SQP-084`). */
+  hero?: boolean;
   onLocked?: () => void;
 }
 
@@ -59,6 +63,8 @@ export function GiveawayRouletteWheel({
   reducedMotion,
   audioMuted,
   audioUnlockNonce,
+  standby = false,
+  hero = false,
   onLocked,
 }: GiveawayRouletteWheelProps) {
   const slices = useMemo(
@@ -85,7 +91,9 @@ export function GiveawayRouletteWheel({
     [seedKey, winnerDisplayName],
   );
 
-  const [elapsedMs, setElapsedMs] = useState(() => (reducedMotion ? ROULETTE_SPIN_DURATION_MS : 0));
+  const [elapsedMs, setElapsedMs] = useState(() =>
+    standby ? 0 : reducedMotion ? ROULETTE_SPIN_DURATION_MS : 0,
+  );
   const [pegKick, setPegKick] = useState(false);
 
   const audioRef = useRef<GiveawayRouletteAudio | null>(null);
@@ -119,6 +127,11 @@ export function GiveawayRouletteWheel({
     lastSliceRef.current = -1;
     lockedFiredRef.current = false;
 
+    if (standby) {
+      setElapsedMs(0);
+      return;
+    }
+
     if (reducedMotion) {
       setElapsedMs(ROULETTE_SPIN_DURATION_MS);
       lockedFiredRef.current = true;
@@ -140,19 +153,27 @@ export function GiveawayRouletteWheel({
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [seedKey, winnerDisplayName, reducedMotion]);
+  }, [seedKey, winnerDisplayName, reducedMotion, standby]);
 
-  const sample = sampleRouletteSpin(
-    elapsedMs,
-    targetRotationDeg,
-    slices,
-    ROULETTE_SPIN_DURATION_MS,
-    reducedMotion,
-  );
+  const sample = standby
+    ? {
+        rotationDeg: 0,
+        activeSliceIndex: 0,
+        isLocked: false,
+        speedNorm: 0,
+      }
+    : sampleRouletteSpin(
+        elapsedMs,
+        targetRotationDeg,
+        slices,
+        ROULETTE_SPIN_DURATION_MS,
+        reducedMotion,
+      );
   const activeSlice = slices[sample.activeSliceIndex] ?? slices[0];
 
   // Trigger peg bounce + tick SFX on slice transitions, and golden fanfare on lock
   useEffect(() => {
+    if (standby) return;
     if (sample.isLocked) {
       if (!lockedFiredRef.current) {
         lockedFiredRef.current = true;
@@ -170,12 +191,14 @@ export function GiveawayRouletteWheel({
       return () => window.clearTimeout(id);
     }
     lastSliceRef.current = sample.activeSliceIndex;
-  }, [sample.activeSliceIndex, sample.isLocked, sample.speedNorm]);
+  }, [sample.activeSliceIndex, sample.isLocked, sample.speedNorm, standby]);
+
+  const rouletteState = standby ? 'standby' : sample.isLocked ? 'locked' : 'spinning';
 
   return (
     <div
-      className={`ov-roulette-stage${sample.isLocked ? ' is-locked' : ' is-spinning'}${reducedMotion ? ' is-reduced-motion' : ''}`}
-      data-roulette-state={sample.isLocked ? 'locked' : 'spinning'}
+      className={`ov-roulette-stage is-${rouletteState}${hero ? ' is-hero' : ''}${reducedMotion ? ' is-reduced-motion' : ''}`}
+      data-roulette-state={rouletteState}
     >
       <div className="ov-roulette-wheel-wrap">
         {/* Top spring-loaded golden pointer peg */}
@@ -336,16 +359,28 @@ export function GiveawayRouletteWheel({
       {/* Live ticker strip under the wheel showing the slice currently passing the top pointer */}
       <div className="ov-roulette-ticker ov-num" role="status" aria-live="polite">
         <span className="ov-roulette-ticker-label">
-          {sample.isLocked
+          {standby
             ? lang === 'en'
-              ? 'LOCKED WINNER'
-              : 'GANADOR SELECCIONADO'
-            : lang === 'en'
-              ? 'SPINNING ROULETTE…'
-              : 'GIRANDO RULETA…'}
+              ? 'ROULETTE READY · OBS ACTIVE'
+              : 'RULETA LISTA · OBS ACTIVO'
+            : sample.isLocked
+              ? lang === 'en'
+                ? 'LOCKED WINNER'
+                : 'GANADOR SELECCIONADO'
+              : lang === 'en'
+                ? 'SPINNING ROULETTE…'
+                : 'GIRANDO RULETA…'}
         </span>
-        <strong className={`ov-roulette-ticker-name${sample.isLocked ? ' is-winner' : ''}`}>
-          {sample.isLocked ? winnerDisplayName : (activeSlice?.label ?? '…')}
+        <strong
+          className={`ov-roulette-ticker-name${sample.isLocked ? ' is-winner' : ''}${standby ? ' is-standby' : ''}`}
+        >
+          {standby
+            ? lang === 'en'
+              ? 'WAITING FOR LAUNCH'
+              : 'ESPERANDO LANZAMIENTO'
+            : sample.isLocked
+              ? winnerDisplayName
+              : (activeSlice?.label ?? '…')}
         </strong>
       </div>
     </div>
