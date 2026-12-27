@@ -230,7 +230,7 @@
     "count": "{{count}} models",
     "modeLabel": "Hangar view mode",
     "modeCatalog": "Catalog (20 ships)",
-    "modeShowcase": "OBS Showcase (20 s)",
+    "modeShowcase": "OBS Showcase (40 s)",
     "artLabel": "Visual style",
     "artPixel": "2.5D Pixel-Art",
     "artVector": "Vector SVG",

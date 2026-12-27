@@ -334,6 +334,7 @@ export interface OpenRaceWorld3D {
   trackJson: RaceTrackJson;
   sampler: BishopTrackSampler;
   trackMat: THREE.MeshStandardMaterial;
+  markEmissive: THREE.CanvasTexture;
   planet: THREE.Mesh;
   animatedRings: THREE.Mesh[];
   asteroids: OrbitingAsteroidVisual[];
@@ -514,6 +515,23 @@ export class BishopTrackSampler {
   }
 
   sample(tRaw: number): TrackFrameSample {
+    return this.sampleInto(tRaw, {
+      t: 0,
+      pos: new THREE.Vector3(),
+      tangent: new THREE.Vector3(),
+      right: new THREE.Vector3(),
+      up: new THREE.Vector3(),
+      bank: 0,
+      hw: 0,
+      isLoop: false,
+      inNarrow: false,
+      jumpH: 0,
+      jumpPitch: 0,
+    });
+  }
+
+  /** Zero-allocation track frame sampling into a caller-reused struct (for 60+ FPS hot loop). */
+  sampleInto(tRaw: number, out: TrackFrameSample): TrackFrameSample {
     const t = this.trackJson.closed ? ((tRaw % 1) + 1) % 1 : THREE.MathUtils.clamp(tRaw, 0, 1);
     const f = t * this.samples;
     const i0 = Math.min(this.samples - 1, Math.floor(f));
@@ -522,19 +540,21 @@ export class BishopTrackSampler {
     const A = this.frames[i0]!;
     const B = this.frames[i1]!;
 
-    const pos = new THREE.Vector3().lerpVectors(A.pos, B.pos, a);
-    const tangent = new THREE.Vector3().lerpVectors(A.tangent, B.tangent, a).normalize();
-    const right = new THREE.Vector3().lerpVectors(A.right, B.right, a).normalize();
-    const up = new THREE.Vector3().lerpVectors(A.up, B.up, a).normalize();
-    const bank = THREE.MathUtils.lerp(A.bank, B.bank, a);
-    const hw = THREE.MathUtils.lerp(A.hw, B.hw, a);
-    const isLoop = A.isLoop || B.isLoop;
+    out.t = t;
+    out.pos.lerpVectors(A.pos, B.pos, a);
+    out.tangent.lerpVectors(A.tangent, B.tangent, a).normalize();
+    out.right.lerpVectors(A.right, B.right, a).normalize();
+    out.up.lerpVectors(A.up, B.up, a).normalize();
+    out.bank = THREE.MathUtils.lerp(A.bank, B.bank, a);
+    out.hw = THREE.MathUtils.lerp(A.hw, B.hw, a);
+    out.isLoop = A.isLoop || B.isLoop;
 
     let jumpH = 0;
     let jumpPitch = 0;
-    if (!isLoop) {
-      for (const rampT of this.trackJson.rampsT) {
-        const dRamp = t - rampT;
+    if (!out.isLoop) {
+      const ramps = this.trackJson.rampsT;
+      for (let i = 0; i < ramps.length; i++) {
+        const dRamp = t - ramps[i]!;
         if (dRamp >= 0 && dRamp <= 0.021) {
           const u = dRamp / 0.021;
           jumpH = Math.sin(u * Math.PI) * 5.2;
@@ -543,7 +563,10 @@ export class BishopTrackSampler {
       }
     }
 
-    return { t, pos, tangent, right, up, bank, hw, isLoop, inNarrow: hw < 5.0, jumpH, jumpPitch };
+    out.inNarrow = out.hw < 5.0;
+    out.jumpH = jumpH;
+    out.jumpPitch = jumpPitch;
+    return out;
   }
 }
 
@@ -612,8 +635,8 @@ function createTrackTextures(cfg: RaceSystemPalette) {
   albedo.colorSpace = THREE.SRGBColorSpace;
   albedo.wrapS = THREE.RepeatWrapping;
   albedo.wrapT = THREE.RepeatWrapping;
-  albedo.repeat.set(1, 180);
-  albedo.anisotropy = 8;
+  albedo.repeat.set(1, 280);
+  albedo.anisotropy = 4;
 
   const markC = document.createElement('canvas');
   markC.width = 512;
@@ -623,20 +646,26 @@ function createTrackTextures(cfg: RaceSystemPalette) {
     mg.fillStyle = '#000000';
     mg.fillRect(0, 0, 512, 512);
     mg.strokeStyle = cfg.kerbA;
-    mg.lineWidth = 4;
-    for (let y = 44; y < 512; y += 128) {
+    mg.lineWidth = 6;
+    for (let y = 32; y < 512; y += 96) {
       mg.beginPath();
-      mg.moveTo(228, y + 14);
-      mg.lineTo(256, y - 10);
-      mg.lineTo(284, y + 14);
+      mg.moveTo(212, y + 18);
+      mg.lineTo(256, y - 12);
+      mg.lineTo(300, y + 18);
       mg.stroke();
+    }
+    // Crisp glowing edge dashes for high-speed peripheral flow
+    mg.fillStyle = cfg.kerbA;
+    for (let y = 8; y < 512; y += 64) {
+      mg.fillRect(42, y, 8, 28);
+      mg.fillRect(462, y, 8, 28);
     }
   }
   const markEmissive = new THREE.CanvasTexture(markC);
   markEmissive.colorSpace = THREE.SRGBColorSpace;
   markEmissive.wrapS = THREE.RepeatWrapping;
   markEmissive.wrapT = THREE.RepeatWrapping;
-  markEmissive.repeat.set(1, 180);
+  markEmissive.repeat.set(1, 280);
   return { albedo, markEmissive };
 }
 
@@ -915,33 +944,107 @@ export function buildOpenRaceWorld3D(
   trackMesh.receiveShadow = true;
   group.add(trackMesh);
 
-  // Painted F1 grid slots on the widened 37 m launch deck
+  // Painted F1 grid slots on the widened 37 m launch deck (batched into 1 InstancedMesh)
   const gridSlotMat = new THREE.MeshBasicMaterial({
     color: 0x38bdf8,
     transparent: true,
     opacity: 0.62,
   });
+  const gridTransforms: THREE.Matrix4[] = [];
+  const tmpBasis = new THREE.Matrix4();
+  const tmpPos = new THREE.Vector3();
+  const tmpQuat = new THREE.Quaternion();
+  const tmpScale = new THREE.Vector3();
+  const tmpOffset = new THREE.Vector3();
   for (let row = 0; row < 4; row++) {
     for (let col = 0; col < 4; col++) {
       const tSlot = 0.021 - row * 0.0052 - (col % 2) * 0.0014;
       if (tSlot <= 0.001) continue;
       const sf = sampler.sample(tSlot);
       const laneX = (col / 3 - 0.5) * 26.0;
-      const box = new THREE.Group();
-      box.position.copy(sf.pos).addScaledVector(sf.right, laneX).addScaledVector(sf.up, 0.12);
-      box.quaternion.setFromRotationMatrix(
-        new THREE.Matrix4().makeBasis(sf.right, sf.up, sf.tangent),
-      );
-      const frontLine = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.05, 0.26), gridSlotMat);
-      frontLine.position.set(0, 0, 2.2);
-      const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 2.4), gridSlotMat);
-      sideL.position.set(-1.85, 0, 1.0);
-      const sideR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 2.4), gridSlotMat);
-      sideR.position.set(1.85, 0, 1.0);
-      box.add(frontLine, sideL, sideR);
-      group.add(box);
+      tmpBasis.makeBasis(sf.right, sf.up, sf.tangent);
+      tmpQuat.setFromRotationMatrix(tmpBasis);
+      const basePos = sf.pos.clone().addScaledVector(sf.right, laneX).addScaledVector(sf.up, 0.12);
+      const bars: ReadonlyArray<[number, number, number, number, number, number]> = [
+        [0, 0, 2.2, 3.8, 0.05, 0.26],
+        [-1.85, 0, 1.0, 0.22, 0.05, 2.4],
+        [1.85, 0, 1.0, 0.22, 0.05, 2.4],
+      ];
+      for (const [ox, oy, oz, sx, sy, sz] of bars) {
+        tmpOffset.set(ox, oy, oz).applyQuaternion(tmpQuat);
+        tmpPos.copy(basePos).add(tmpOffset);
+        tmpScale.set(sx, sy, sz);
+        gridTransforms.push(new THREE.Matrix4().compose(tmpPos, tmpQuat, tmpScale));
+      }
     }
   }
+  if (gridTransforms.length > 0) {
+    const gridInst = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      gridSlotMat,
+      gridTransforms.length,
+    );
+    gridTransforms.forEach((m, idx) => gridInst.setMatrixAt(idx, m));
+    gridInst.instanceMatrix.needsUpdate = true;
+    group.add(gridInst);
+  }
+
+  // High-cadence trackside holographic speed pylons (~22 m spacing -> strong Wipeout optic flow in 2 draw calls!)
+  const beaconCount = 92;
+  const beaconStanchionGeo = new THREE.BoxGeometry(0.32, 3.4, 0.48);
+  const beaconStanchionMat = new THREE.MeshStandardMaterial({
+    color: 0x0f172a,
+    metalness: 0.78,
+    roughness: 0.34,
+  });
+  const beaconBladeGeo = new THREE.BoxGeometry(0.18, 2.75, 0.72);
+  const beaconBladeMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+  });
+  const beaconStanchions = new THREE.InstancedMesh(
+    beaconStanchionGeo,
+    beaconStanchionMat,
+    beaconCount * 2,
+  );
+  const beaconBlades = new THREE.InstancedMesh(beaconBladeGeo, beaconBladeMat, beaconCount * 2);
+  const colLeft = new THREE.Color(palette.railLeft);
+  const colRight = new THREE.Color(palette.railRight);
+  const beaconRoll = new THREE.Quaternion();
+  const beaconQuat = new THREE.Quaternion();
+  const beaconMat4 = new THREE.Matrix4();
+  const beaconBladeOffset = new THREE.Vector3();
+  let beaconIdx = 0;
+  for (let i = 0; i < beaconCount; i++) {
+    const bt = THREE.MathUtils.lerp(0.036, 0.968, i / (beaconCount - 1));
+    const bf = sampler.sample(bt);
+    tmpBasis.makeBasis(bf.right, bf.up, bf.tangent);
+    tmpQuat.setFromRotationMatrix(tmpBasis);
+    const span = bf.hw + 0.95;
+    for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
+      const side = sideIdx === 0 ? -1 : 1;
+      // Sleek inward canted pylon
+      beaconRoll.setFromAxisAngle(new THREE.Vector3(0, 0, 1), side * 0.24);
+      beaconQuat.copy(tmpQuat).multiply(beaconRoll);
+      tmpPos
+        .copy(bf.pos)
+        .addScaledVector(bf.right, side * span)
+        .addScaledVector(bf.up, 1.9);
+      tmpScale.set(1, 1, 1);
+      beaconMat4.compose(tmpPos, beaconQuat, tmpScale);
+      beaconStanchions.setMatrixAt(beaconIdx, beaconMat4);
+
+      beaconBladeOffset.set(-side * 0.22, 0.28, 0.14).applyQuaternion(beaconQuat);
+      tmpPos.add(beaconBladeOffset);
+      beaconMat4.compose(tmpPos, beaconQuat, tmpScale);
+      beaconBlades.setMatrixAt(beaconIdx, beaconMat4);
+      beaconBlades.setColorAt(beaconIdx, side < 0 ? colLeft : colRight);
+      beaconIdx += 1;
+    }
+  }
+  beaconStanchions.instanceMatrix.needsUpdate = true;
+  beaconBlades.instanceMatrix.needsUpdate = true;
+  if (beaconBlades.instanceColor) beaconBlades.instanceColor.needsUpdate = true;
+  group.add(beaconStanchions, beaconBlades);
 
   // Dynamic-width floating guardrails
   const leftPts: THREE.Vector3[] = [];
@@ -993,32 +1096,42 @@ export function buildOpenRaceWorld3D(
     ),
   );
 
-  // Narrow single-file choke warning pylons
+  // Narrow single-file choke warning pylons (batched into 1 InstancedMesh)
   const narrowWarnMat = new THREE.MeshStandardMaterial({
     color: 0xfacc15,
     emissive: 0xf97316,
     emissiveIntensity: 1.25,
   });
+  const narrowTransforms: THREE.Matrix4[] = [];
   trackJson.narrowZones.forEach((nz) => {
     for (let k = 0; k <= 6; k++) {
       const nt = THREE.MathUtils.lerp(nz.startT - 0.014, nz.endT + 0.014, k / 6);
       const nf = sampler.sample(nt);
-      const arch = new THREE.Group();
-      arch.position.copy(nf.pos);
-      arch.quaternion.setFromRotationMatrix(
-        new THREE.Matrix4().makeBasis(nf.right, nf.up, nf.tangent),
-      );
+      tmpBasis.makeBasis(nf.right, nf.up, nf.tangent);
+      tmpQuat.setFromRotationMatrix(tmpBasis);
       const span = nf.hw + 0.65;
-      [-1, 1].forEach((side) => {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.45, 4.4, 0.65), narrowWarnMat);
-        post.position.set(side * span, 2.2, 0);
-        arch.add(post);
-      });
-      group.add(arch);
+      for (const side of [-1, 1]) {
+        tmpPos
+          .copy(nf.pos)
+          .addScaledVector(nf.right, side * span)
+          .addScaledVector(nf.up, 2.2);
+        tmpScale.set(1, 1, 1);
+        narrowTransforms.push(new THREE.Matrix4().compose(tmpPos, tmpQuat, tmpScale));
+      }
     }
   });
+  if (narrowTransforms.length > 0) {
+    const narrowInst = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.45, 4.4, 0.65),
+      narrowWarnMat,
+      narrowTransforms.length,
+    );
+    narrowTransforms.forEach((m, idx) => narrowInst.setMatrixAt(idx, m));
+    narrowInst.instanceMatrix.needsUpdate = true;
+    group.add(narrowInst);
+  }
 
-  // Jump ramps & boost pads
+  // Jump ramps & boost pads (boost strips batched into 1 InstancedMesh)
   const rampMat = new THREE.MeshStandardMaterial({
     color: 0x1e293b,
     emissive: palette.gateColor,
@@ -1029,7 +1142,7 @@ export function buildOpenRaceWorld3D(
   const boostPadMat = new THREE.MeshStandardMaterial({
     color: 0x22d3ee,
     emissive: 0x22d3ee,
-    emissiveIntensity: 1.1,
+    emissiveIntensity: 1.15,
     roughness: 0.25,
   });
   trackJson.rampsT.forEach((rt) => {
@@ -1043,18 +1156,27 @@ export function buildOpenRaceWorld3D(
     rg.add(deck);
     group.add(rg);
   });
+  const boostTransforms: THREE.Matrix4[] = [];
   trackJson.boostsT.forEach((bt) => {
     const bf = sampler.sample(bt);
-    const pg = new THREE.Group();
-    pg.position.copy(bf.pos);
-    pg.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(bf.right, bf.up, bf.tangent));
+    tmpBasis.makeBasis(bf.right, bf.up, bf.tangent);
+    tmpQuat.setFromRotationMatrix(tmpBasis);
     for (let k = -3.5; k <= 3.5; k += 2.3) {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(bf.hw * 1.2, 0.1, 0.85), boostPadMat);
-      strip.position.set(0, 0.12, k);
-      pg.add(strip);
+      tmpPos.copy(bf.pos).addScaledVector(bf.up, 0.12).addScaledVector(bf.tangent, k);
+      tmpScale.set(bf.hw * 1.2, 0.1, 0.85);
+      boostTransforms.push(new THREE.Matrix4().compose(tmpPos, tmpQuat, tmpScale));
     }
-    group.add(pg);
   });
+  if (boostTransforms.length > 0) {
+    const boostInst = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      boostPadMat,
+      boostTransforms.length,
+    );
+    boostTransforms.forEach((m, idx) => boostInst.setMatrixAt(idx, m));
+    boostInst.instanceMatrix.needsUpdate = true;
+    group.add(boostInst);
+  }
 
   // Start Gantry (5-light 3D Semáforo), Loop / Choke / Crossing Gates & Finish Arch
   const gateMat = new THREE.MeshStandardMaterial({
@@ -1310,27 +1432,27 @@ export function buildOpenRaceWorld3D(
     });
   });
 
-  // 3 Blinding Volumetric Space Nebulae
+  // 3 Blinding Volumetric Space Nebulae (6 crisp sprites per nebula -> 50% less GPU overdraw in OBS)
   const nebTex = createNebulaCloudTexture(palette.mistColor);
   trackJson.nebulaeT.forEach((nt) => {
     const nf = sampler.sample(nt);
     const nebGroup = new THREE.Group();
     nebGroup.position.copy(nf.pos).addScaledVector(nf.up, 3.8);
-    for (let p = 0; p < 12; p++) {
+    for (let p = 0; p < 6; p++) {
       const sp = new THREE.Sprite(
         new THREE.SpriteMaterial({
           map: nebTex,
           transparent: true,
-          opacity: 0.45 + cRng() * 0.2,
+          opacity: 0.52 + cRng() * 0.2,
           depthWrite: false,
         }),
       );
       sp.position
         .copy(nf.tangent)
-        .multiplyScalar((p / 11 - 0.5) * 44)
-        .addScaledVector(nf.right, (cRng() - 0.5) * 15)
-        .addScaledVector(nf.up, (cRng() - 0.35) * 8);
-      const sz = 18 + cRng() * 12;
+        .multiplyScalar((p / 5 - 0.5) * 42)
+        .addScaledVector(nf.right, (cRng() - 0.5) * 14)
+        .addScaledVector(nf.up, (cRng() - 0.35) * 7);
+      const sz = 20 + cRng() * 10;
       sp.scale.set(sz, sz, 1);
       nebGroup.add(sp);
     }
@@ -1445,6 +1567,7 @@ export function buildOpenRaceWorld3D(
     trackJson,
     sampler,
     trackMat,
+    markEmissive,
     planet,
     animatedRings,
     asteroids,
@@ -1454,11 +1577,16 @@ export function buildOpenRaceWorld3D(
     startLightMats,
     blackHole,
     dispose() {
+      albedo.dispose();
+      markEmissive.dispose();
+      nebTex.dispose();
       group.traverse((obj) => {
         if (obj instanceof THREE.Mesh || obj instanceof THREE.Points) {
           obj.geometry.dispose();
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
           mats.forEach((m) => m.dispose());
+        } else if (obj instanceof THREE.Sprite) {
+          obj.material.dispose();
         }
       });
     },

@@ -11,6 +11,7 @@ import {
   type InterpolatedPilotState,
   type RaceCameraMode,
   type RaceDegradationProfile,
+  type RaceFrameBuffer,
   type RaceLiveEvent,
   type RaceLiveFrame,
   type RaceMusicTrackId,
@@ -19,10 +20,12 @@ import {
 } from '@quantum-race/suit-renderers';
 import { QuantumRaceAudioEngine } from './audio3d';
 import { buildShip3D, type Ship3DInstance } from './ships3d';
-import { buildOpenRaceWorld3D, type OpenRaceWorld3D } from './tracks3d';
+import { buildOpenRaceWorld3D, type OpenRaceWorld3D, type TrackFrameSample } from './tracks3d';
 
 export interface QuantumRace3DStageProps {
   snapshot: SanitizedRaceLiveSnapshot;
+  /** Optional multi-frame ring buffer fed directly from WS/demo without 10 Hz React re-renders (`SQP-083`). */
+  frameBuffer?: RaceFrameBuffer | null;
   prevFrame: RaceLiveFrame | null;
   nextFrame: RaceLiveFrame | null;
   /** Timestamp (performance.now()) when `nextFrame` arrived, for smooth 100-150 ms buffered interpolation. */
@@ -78,6 +81,27 @@ interface ActiveMissileVisual {
 }
 
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
+const Z_AXIS = new THREE.Vector3(0, 0, 1);
+const TURBO_TRAIL_COLOR = new THREE.Color(0x38bdf8);
+const STREAK_CRUISE_COLOR = new THREE.Color(0xbae6fd);
+const STREAK_TURBO_COLOR = new THREE.Color(0x38bdf8);
+const SPEED_STREAK_COUNT = 72;
+
+function createTrackSampleScratch(): TrackFrameSample {
+  return {
+    t: 0,
+    pos: new THREE.Vector3(),
+    tangent: new THREE.Vector3(),
+    right: new THREE.Vector3(),
+    up: new THREE.Vector3(),
+    bank: 0,
+    hw: 0,
+    isLoop: false,
+    inNarrow: false,
+    jumpH: 0,
+    jumpPitch: 0,
+  };
+}
 
 function updateShipTrail(
   ship: Ship3DInstance,
@@ -91,34 +115,60 @@ function updateShipTrail(
     return;
   }
   ship.trailMesh.visible = true;
-  ship.trailHistory.unshift({ pos: rearPos.clone(), right: rightVec.clone() });
-  const maxPts = Math.max(8, Math.round(ship.trailCount * Math.min(1, particleScale)));
-  if (ship.trailHistory.length > maxPts) ship.trailHistory.length = maxPts;
+  const count = ship.trailCount;
+  const maxPts = Math.max(8, Math.round(count * Math.min(1, particleScale)));
+  ship.trailHead = (ship.trailHead - 1 + count) % count;
+  const h3 = ship.trailHead * 3;
+  ship.trailPosRing[h3] = rearPos.x;
+  ship.trailPosRing[h3 + 1] = rearPos.y;
+  ship.trailPosRing[h3 + 2] = rearPos.z;
+  ship.trailRightRing[h3] = rightVec.x;
+  ship.trailRightRing[h3 + 1] = rightVec.y;
+  ship.trailRightRing[h3 + 2] = rightVec.z;
+  ship.trailFilled = Math.min(maxPts, ship.trailFilled + 1);
 
   const posAttr = ship.trailGeo.getAttribute('position') as THREE.BufferAttribute;
   const colAttr = ship.trailGeo.getAttribute('color') as THREE.BufferAttribute;
-  const widthBase = turboActive ? 1.12 : 0.62;
-  const col = turboActive ? new THREE.Color(0x38bdf8) : ship.accentColor;
+  const posArr = posAttr.array as Float32Array;
+  const colArr = colAttr.array as Float32Array;
+  const widthBase = turboActive ? 1.28 : 0.68;
+  const col = turboActive ? TURBO_TRAIL_COLOR : ship.accentColor;
+  const cr = col.r;
+  const cg = col.g;
+  const cb = col.b;
+  const invSpan = 1 / Math.max(1, count - 1);
+  const lastFilled = Math.max(0, ship.trailFilled - 1);
 
-  for (let i = 0; i < ship.trailCount; i++) {
-    const sample = ship.trailHistory[Math.min(i, ship.trailHistory.length - 1)];
-    if (!sample) continue;
-    const t = i / Math.max(1, ship.trailCount - 1);
-    const fade = Math.max(0, 1 - t);
+  for (let i = 0; i < count; i++) {
+    const slot = (ship.trailHead + Math.min(i, lastFilled)) % count;
+    const s3 = slot * 3;
+    const px = ship.trailPosRing[s3]!;
+    const py = ship.trailPosRing[s3 + 1]!;
+    const pz = ship.trailPosRing[s3 + 2]!;
+    const rxVec = ship.trailRightRing[s3]!;
+    const ryVec = ship.trailRightRing[s3 + 1]!;
+    const rzVec = ship.trailRightRing[s3 + 2]!;
+
+    const fade = Math.max(0, 1 - i * invSpan);
     const halfW = widthBase * fade;
+    const v6 = i * 6;
 
-    const lx = sample.pos.x - sample.right.x * halfW;
-    const ly = sample.pos.y - sample.right.y * halfW;
-    const lz = sample.pos.z - sample.right.z * halfW;
-    const rx = sample.pos.x + sample.right.x * halfW;
-    const ry = sample.pos.y + sample.right.y * halfW;
-    const rz = sample.pos.z + sample.right.z * halfW;
+    posArr[v6] = px - rxVec * halfW;
+    posArr[v6 + 1] = py - ryVec * halfW;
+    posArr[v6 + 2] = pz - rzVec * halfW;
+    posArr[v6 + 3] = px + rxVec * halfW;
+    posArr[v6 + 4] = py + ryVec * halfW;
+    posArr[v6 + 5] = pz + rzVec * halfW;
 
-    const idx = i * 2;
-    posAttr.setXYZ(idx, lx, ly, lz);
-    posAttr.setXYZ(idx + 1, rx, ry, rz);
-    colAttr.setXYZ(idx, col.r * fade, col.g * fade, col.b * fade);
-    colAttr.setXYZ(idx + 1, col.r * fade, col.g * fade, col.b * fade);
+    const rFade = cr * fade;
+    const gFade = cg * fade;
+    const bFade = cb * fade;
+    colArr[v6] = rFade;
+    colArr[v6 + 1] = gFade;
+    colArr[v6 + 2] = bFade;
+    colArr[v6 + 3] = rFade;
+    colArr[v6 + 4] = gFade;
+    colArr[v6 + 5] = bFade;
   }
   posAttr.needsUpdate = true;
   colAttr.needsUpdate = true;
@@ -184,7 +234,7 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.02;
     renderer.shadowMap.enabled = propsRef.current.degradation.shadows;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.domElement.className = 'ov-race3d-canvas';
     renderer.domElement.tabIndex = 0;
 
@@ -225,17 +275,46 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
     const sunLight = new THREE.DirectionalLight(world.palette.sunColor, 1.85);
     sunLight.position.set(160, 290, 120);
     sunLight.castShadow = propsRef.current.degradation.shadows;
-    sunLight.shadow.mapSize.set(1024, 1024);
+    sunLight.shadow.mapSize.set(512, 512);
     sunLight.shadow.camera.near = 20;
-    sunLight.shadow.camera.far = 900;
-    sunLight.shadow.camera.left = -220;
-    sunLight.shadow.camera.right = 220;
-    sunLight.shadow.camera.top = 220;
-    sunLight.shadow.camera.bottom = -220;
+    sunLight.shadow.camera.far = 420;
+    sunLight.shadow.camera.left = -95;
+    sunLight.shadow.camera.right = 95;
+    sunLight.shadow.camera.top = 95;
+    sunLight.shadow.camera.bottom = -95;
     scene.add(sunLight);
+    scene.add(sunLight.target);
 
-    const camera = new THREE.PerspectiveCamera(56, initW / initH, 0.8, 3600);
+    const camera = new THREE.PerspectiveCamera(60, initW / initH, 0.8, 3600);
     camera.up.copy(WORLD_UP);
+    scene.add(camera);
+
+    // 3D Quantum Warp Speed Streaks (camera-local cylindrical tunnel, 1 draw call, zero allocations)
+    const streakRng = createDeterministicRng((snap0.cosmeticSeed ^ 0x9e3779b9) >>> 0);
+    const streakRadialX = new Float32Array(SPEED_STREAK_COUNT);
+    const streakRadialY = new Float32Array(SPEED_STREAK_COUNT);
+    const streakZ = new Float32Array(SPEED_STREAK_COUNT);
+    const streakPositions = new Float32Array(SPEED_STREAK_COUNT * 6);
+    for (let i = 0; i < SPEED_STREAK_COUNT; i++) {
+      const ang = streakRng() * Math.PI * 2;
+      const rad = 5.4 + streakRng() * 11.5;
+      streakRadialX[i] = Math.cos(ang) * rad;
+      streakRadialY[i] = Math.sin(ang) * rad * 0.64;
+      streakZ[i] = -6 - streakRng() * 68;
+    }
+    const streakGeo = new THREE.BufferGeometry();
+    streakGeo.setAttribute('position', new THREE.BufferAttribute(streakPositions, 3));
+    const streakMat = new THREE.LineBasicMaterial({
+      color: STREAK_CRUISE_COLOR,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const speedStreaks = new THREE.LineSegments(streakGeo, streakMat);
+    speedStreaks.frustumCulled = false;
+    speedStreaks.visible = false;
+    camera.add(speedStreaks);
     const startSample = world.sampler.sample(0.02);
     const boundsCenterX = (world.sampler.bounds.minX + world.sampler.bounds.maxX) * 0.5;
     const boundsCenterZ = (world.sampler.bounds.minZ + world.sampler.bounds.maxZ) * 0.5;
@@ -458,6 +537,17 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
     const tempRight = new THREE.Vector3();
     const tempRear = new THREE.Vector3();
     const tempVec = new THREE.Vector3();
+    const tempFwd = new THREE.Vector3();
+    const tempCamRight = new THREE.Vector3();
+    const tempMid = new THREE.Vector3();
+    const tempTail = new THREE.Vector3();
+    const tempLookAt = new THREE.Vector3();
+    const shipSample = createTrackSampleScratch();
+    const focusSample = createTrackSampleScratch();
+    const activeCrateIds = new Map<string, boolean>();
+    let currentFov = 60;
+    let smoothBankRad = 0;
+    let smoothTurboKick = 0;
 
     let rafId = 0;
     let lastRafMs = performance.now();
@@ -469,9 +559,12 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
       if (contextLost) return;
 
       const cur = propsRef.current;
-      const minFrameMs = 1000 / Math.max(15, Math.min(144, cur.targetFps));
-      if (nowMs - lastRenderMs < minFrameMs * 0.92) return;
-      const dt = Math.min(0.08, Math.max(0.001, (nowMs - lastRafMs) / 1000));
+      // Only throttle when explicitly capped below 60 Hz (avoids cutting 60 Hz vsync jitter down to 30 FPS!)
+      if (cur.targetFps < 58) {
+        const minFrameMs = 1000 / Math.max(15, cur.targetFps);
+        if (nowMs - lastRenderMs < minFrameMs * 0.92) return;
+      }
+      const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastRafMs) / 1000));
       lastRafMs = nowMs;
       lastRenderMs = nowMs;
 
@@ -486,15 +579,16 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
         sunLight.castShadow = lastShadows;
       }
 
-      // FPS Watchdog (only when tab visible and not already at max level 5)
+      // FPS Watchdog (steps down cleanly in ~3 s if OBS GPU is constrained, never oscillates)
       if (!document.hidden && cur.degradation.level < 5) {
         fpsWindowFrames += 1;
         const winElapsed = nowMs - fpsWindowStart;
-        if (winElapsed >= 2000) {
+        if (winElapsed >= 1500) {
           const avgFps = (fpsWindowFrames * 1000) / winElapsed;
           fpsWindowStart = nowMs;
           fpsWindowFrames = 0;
-          if (avgFps < 30 && cur.targetFps >= 30) {
+          const minAcceptableFps = cur.targetFps >= 45 ? 38 : Math.min(26, cur.targetFps * 0.8);
+          if (avgFps < minAcceptableFps && cur.targetFps >= 30) {
             consecutiveLowWindows += 1;
             if (consecutiveLowWindows >= 2) {
               consecutiveLowWindows = 0;
@@ -509,16 +603,26 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
       const snap = cur.snapshot;
       rebuildShipsIfNeeded(snap);
 
-      // Compute buffered renderSimMs: 120 ms behind latest received 10 Hz frame, strictly clamped in interpolator!
-      const latestSimMs = cur.nextFrame?.simMs ?? cur.prevFrame?.simMs ?? snap.simMs;
-      const sinceFrameMs = Math.max(0, Math.min(200, nowMs - cur.frameReceivedAtMs));
-      const renderSimMs = Math.max(0, latestSimMs + sinceFrameMs - RACE_INTERPOLATION_DELAY_MS);
+      // Multi-frame buffered interpolation (`SQP-083`): zero 10 Hz freezes/jumps, strictly clamped <= latest frame!
+      let samplePrev = cur.prevFrame;
+      let sampleNext = cur.nextFrame;
+      let renderSimMs: number;
+      if (cur.frameBuffer && cur.frameBuffer.size > 0) {
+        const pair = cur.frameBuffer.sample(nowMs);
+        samplePrev = pair.prevFrame;
+        sampleNext = pair.nextFrame;
+        renderSimMs = pair.renderSimMs;
+      } else {
+        const latestSimMs = cur.nextFrame?.simMs ?? cur.prevFrame?.simMs ?? snap.simMs;
+        const sinceFrameMs = Math.max(0, Math.min(200, nowMs - cur.frameReceivedAtMs));
+        renderSimMs = Math.max(0, latestSimMs + sinceFrameMs - RACE_INTERPOLATION_DELAY_MS);
+      }
 
       const pilots: InterpolatedPilotState[] = interpolateRaceFrames(
         snap.grid,
         snap.track.lengthMm,
-        cur.prevFrame,
-        cur.nextFrame,
+        samplePrev,
+        sampleNext,
         renderSimMs,
         cur.finishRankBySlot,
         snap.track,
@@ -683,7 +787,7 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
       });
 
       // Black hole position from authoritative frame
-      const bhSMm = cur.nextFrame?.blackHoleSMm ?? cur.prevFrame?.blackHoleSMm ?? null;
+      const bhSMm = sampleNext?.blackHoleSMm ?? samplePrev?.blackHoleSMm ?? null;
       if (typeof bhSMm === 'number') {
         const bhSpan = Math.max(
           1,
@@ -695,9 +799,12 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
       world.blackHole.rim.rotation.y -= dt * 1.5;
       world.blackHole.halo.rotation.z -= dt * 1.2;
 
-      // Crates visibility from authoritative snapshot
-      const activeCrateIds = new Map<string, boolean>();
-      for (const c of snap.crates) activeCrateIds.set(c.id, c.active);
+      // Crates visibility from authoritative snapshot (reuse Map -> zero allocations)
+      activeCrateIds.clear();
+      for (let i = 0; i < snap.crates.length; i++) {
+        const c = snap.crates[i]!;
+        activeCrateIds.set(c.id, c.active);
+      }
       world.crates.forEach((cVis, id) => {
         const isVis = activeCrateIds.get(id) ?? true;
         cVis.mesh.visible = isVis;
@@ -707,20 +814,24 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
         }
       });
 
-      // Position all ships strictly from interpolated (lapT, laneMeters)
-      for (const pilot of pilots) {
+      // Position all ships strictly from interpolated (lapT, laneMeters) with zero per-frame allocations
+      for (let pi = 0; pi < pilots.length; pi++) {
+        const pilot = pilots[pi]!;
         const inst = shipsBySlot.get(pilot.slot);
         if (!inst) continue;
 
-        const f = world.sampler.sample(pilot.lapT);
+        const f = world.sampler.sampleInto(pilot.lapT, shipSample);
         const hover =
           2.05 + (cur.reducedMotion ? 0 : Math.sin(elapsedSec * 5.2 + pilot.slot) * 0.22);
-        const worldPos = shipWorldPosBySlot.get(pilot.slot) ?? new THREE.Vector3();
+        let worldPos = shipWorldPosBySlot.get(pilot.slot);
+        if (!worldPos) {
+          worldPos = new THREE.Vector3();
+          shipWorldPosBySlot.set(pilot.slot, worldPos);
+        }
         worldPos
           .copy(f.pos)
           .addScaledVector(f.right, pilot.laneMeters)
           .addScaledVector(f.up, hover);
-        shipWorldPosBySlot.set(pilot.slot, worldPos);
 
         const prevLane = prevLaneBySlot.get(pilot.slot) ?? pilot.laneMeters;
         const laneDelta = (pilot.laneMeters - prevLane) / Math.max(0.016, dt);
@@ -731,7 +842,7 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
         inst.root.position.copy(worldPos);
         inst.root.quaternion.setFromRotationMatrix(basisMat);
         if (!cur.reducedMotion && Math.abs(bankRad) > 0.002) {
-          bankQuat.setFromAxisAngle(new THREE.Vector3(0, 0, 1), bankRad);
+          bankQuat.setFromAxisAngle(Z_AXIS, bankRad);
           inst.root.quaternion.multiply(bankQuat);
         }
 
@@ -748,11 +859,11 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
         // Engine plumes & plasma trail
         const plumeLen =
           snap.phase === 'running'
-            ? (pilot.turboActive ? 2.2 : 1.05) * (pilot.wormLatched ? 0.45 : 1)
+            ? (pilot.turboActive ? 2.65 : 1.18) * (pilot.wormLatched ? 0.45 : 1)
             : 0.4;
-        inst.plumes.forEach((pl) => {
-          pl.scale.set(1, plumeLen, 1);
-        });
+        for (let pli = 0; pli < inst.plumes.length; pli++) {
+          inst.plumes[pli]!.scale.set(1, plumeLen, 1);
+        }
 
         tempRear.copy(worldPos).addScaledVector(f.tangent, -2.4);
         tempRight.copy(f.right);
@@ -769,8 +880,8 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
         }
       }
 
-      // Animate 4 Space Worms (burrow lurk vs authoritative worm latch spline!)
-      const currentTick = cur.nextFrame?.tick ?? snap.tick;
+      // Animate 4 Space Worms (burrow lurk vs authoritative worm latch spline, zero allocations!)
+      const currentTick = sampleNext?.tick ?? snap.tick;
       world.worms.forEach((worm) => {
         const latch = activeWorms.get(worm.index);
         const isActive = latch !== undefined && currentTick <= latch.untilTick;
@@ -784,32 +895,35 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
 
         if (isActive && primaryPos) {
           worm.head.position.copy(primaryPos);
-          worm.head.lookAt(primaryPos.clone().add(worm.up));
-          const tailTarget = secondaryPos
-            ? secondaryPos
-            : worm.burrowPos.clone().addScaledVector(worm.up, 0.5);
-          worm.tail.position.copy(tailTarget);
-          const midArch = worm.burrowPos
-            .clone()
-            .lerp(primaryPos, 0.5)
-            .addScaledVector(worm.up, 7.5);
-          worm.segments.forEach((seg, idx) => {
+          tempLookAt.copy(primaryPos).add(worm.up);
+          worm.head.lookAt(tempLookAt);
+          if (secondaryPos) {
+            tempTail.copy(secondaryPos);
+          } else {
+            tempTail.copy(worm.burrowPos).addScaledVector(worm.up, 0.5);
+          }
+          worm.tail.position.copy(tempTail);
+          tempMid.copy(worm.burrowPos).lerp(primaryPos, 0.5).addScaledVector(worm.up, 7.5);
+          for (let idx = 0; idx < worm.segments.length; idx++) {
             const u = (idx + 1) / (worm.segments.length + 1);
             const inv = 1 - u;
             tempVec
               .set(0, 0, 0)
               .addScaledVector(primaryPos, inv * inv)
-              .addScaledVector(midArch, 2 * inv * u)
-              .addScaledVector(tailTarget, u * u);
-            seg.position.copy(tempVec);
-          });
+              .addScaledVector(tempMid, 2 * inv * u)
+              .addScaledVector(tempTail, u * u);
+            worm.segments[idx]!.position.copy(tempVec);
+          }
         } else {
           const lurkY = 0.9 + Math.sin(elapsedSec * 2.5 + worm.index) * 0.45;
           worm.head.position.copy(worm.burrowPos).addScaledVector(worm.up, lurkY);
           worm.tail.position.copy(worm.burrowPos).addScaledVector(worm.up, -1.2);
-          worm.segments.forEach((seg, idx) => {
-            seg.position.copy(worm.burrowPos).addScaledVector(worm.up, lurkY - (idx + 1) * 0.35);
-          });
+          for (let idx = 0; idx < worm.segments.length; idx++) {
+            worm.segments[idx]!.position.copy(worm.burrowPos).addScaledVector(
+              worm.up,
+              lurkY - (idx + 1) * 0.35,
+            );
+          }
         }
       });
 
@@ -884,11 +998,29 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
         focusPilot = standings[standings.length - 1];
       }
 
+      // Normalized cruise reference so Small/Medium/Large/XL open & closed tracks all deliver vibrant speed feel!
+      const cruiseRefMS = Math.max(
+        14,
+        Math.min(55, (snap.track.closed ? snap.track.lapLengthMm : snap.track.lengthMm) / 85_000),
+      );
+      const focusSpeedNorm = focusPilot
+        ? THREE.MathUtils.clamp(focusPilot.speedMS / cruiseRefMS, 0, 2.2)
+        : 0;
+      const focusTurbo = Boolean(focusPilot?.turboActive);
+      const focusSlowed = Boolean(
+        focusPilot?.inNebula || focusPilot?.inBlackHole || focusPilot?.wormLatched,
+      );
+
+      // Animate luminous highway chevron flow in proportion to race speed (disabled in reducedMotion)
+      if (snap.phase === 'running' && !cur.reducedMotion) {
+        const flowRate = 0.95 + focusSpeedNorm * 1.85 + (focusTurbo ? 2.4 : 0);
+        world.markEmissive.offset.y = (world.markEmissive.offset.y - dt * flowRate) % 1;
+      }
+
       // Update Web Audio engine hum strictly from focused pilot & race phase
-      const focusSpeedRatio = focusPilot ? focusPilot.speedMS / 45 : 0;
       audio.updateEngine(
-        focusSpeedRatio,
-        Boolean(focusPilot?.turboActive),
+        focusSpeedNorm,
+        focusTurbo,
         Boolean(focusPilot?.inNebula || focusPilot?.inBlackHole),
         snap.phase === 'running',
         snap.phase === 'countdown',
@@ -903,24 +1035,46 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
         cur.onNebulaVeilChange?.(focusInNebula, world.palette.mistColor);
       }
 
+      const isChaseView = activeView !== 'global' && activeView !== 'free' && Boolean(focusPilot);
+      const targetTurboKick = isChaseView && snap.phase === 'running' && focusTurbo ? 1 : 0;
+      smoothTurboKick += (targetTurboKick - smoothTurboKick) * (1 - Math.exp(-7.5 * dt));
+
+      // Dynamic speed-reactive FOV (Wipeout / Star Citizen kinetic sense of velocity)
+      let targetFov = 58;
+      if (isChaseView && !cur.reducedMotion && snap.phase === 'running') {
+        targetFov = focusSlowed
+          ? 58
+          : THREE.MathUtils.clamp(62 + focusSpeedNorm * 8.5 + smoothTurboKick * 13.5, 58, 85);
+      }
+      currentFov += (targetFov - currentFov) * (1 - Math.exp(-5.5 * dt));
+      if (Math.abs(camera.fov - currentFov) > 0.05) {
+        camera.fov = currentFov;
+        camera.updateProjectionMatrix();
+      }
+
       if (activeView === 'free') {
-        const fwd = new THREE.Vector3(
-          Math.sin(freeYaw) * Math.cos(freePitch),
-          Math.sin(freePitch),
-          Math.cos(freeYaw) * Math.cos(freePitch),
-        ).normalize();
-        const right = new THREE.Vector3().crossVectors(fwd, WORLD_UP).normalize();
+        tempFwd
+          .set(
+            Math.sin(freeYaw) * Math.cos(freePitch),
+            Math.sin(freePitch),
+            Math.cos(freeYaw) * Math.cos(freePitch),
+          )
+          .normalize();
+        tempCamRight.crossVectors(tempFwd, WORLD_UP).normalize();
         const moveSpd = (keysDown.has('ShiftLeft') || keysDown.has('ShiftRight') ? 165 : 90) * dt;
-        if (keysDown.has('KeyW')) freePos.addScaledVector(fwd, moveSpd);
-        if (keysDown.has('KeyS')) freePos.addScaledVector(fwd, -moveSpd);
-        if (keysDown.has('KeyD')) freePos.addScaledVector(right, moveSpd);
-        if (keysDown.has('KeyA')) freePos.addScaledVector(right, -moveSpd);
+        if (keysDown.has('KeyW')) freePos.addScaledVector(tempFwd, moveSpd);
+        if (keysDown.has('KeyS')) freePos.addScaledVector(tempFwd, -moveSpd);
+        if (keysDown.has('KeyD')) freePos.addScaledVector(tempCamRight, moveSpd);
+        if (keysDown.has('KeyA')) freePos.addScaledVector(tempCamRight, -moveSpd);
         if (keysDown.has('Space')) freePos.y += moveSpd;
         if (keysDown.has('ControlLeft') || keysDown.has('ControlRight')) freePos.y -= moveSpd;
         camera.up.copy(WORLD_UP);
         camera.position.copy(freePos);
-        camera.lookAt(freePos.clone().add(fwd));
+        tempLookAt.copy(freePos).add(tempFwd);
+        camera.lookAt(tempLookAt);
       } else if (activeView === 'global' || !focusPilot) {
+        const camAlpha = 1 - Math.exp(-2.8 * dt);
+        const lookAlpha = 1 - Math.exp(-3.4 * dt);
         camera.up.copy(WORLD_UP);
         if (cur.reducedMotion) {
           camera.position.copy(globalCamPos);
@@ -931,8 +1085,8 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
             320,
             boundsCenterZ + Math.cos(elapsedSec * 0.14) * 340,
           );
-          camera.position.lerp(camTargetPos, Math.min(1, dt * 2.4));
-          smoothLook.lerp(globalCamLook, Math.min(1, dt * 3.0));
+          camera.position.lerp(camTargetPos, camAlpha);
+          smoothLook.lerp(globalCamLook, lookAlpha);
           camera.lookAt(smoothLook);
         } else {
           camTargetPos.set(
@@ -940,33 +1094,103 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
             235,
             -320 + Math.cos(elapsedSec * 0.1) * 90,
           );
-          camera.position.lerp(camTargetPos, Math.min(1, dt * 2.4));
-          smoothLook.lerp(globalCamLook, Math.min(1, dt * 3.0));
+          camera.position.lerp(camTargetPos, camAlpha);
+          smoothLook.lerp(globalCamLook, lookAlpha);
           camera.lookAt(smoothLook);
         }
       } else {
-        const pf = world.sampler.sample(focusPilot.lapT);
+        const pf = world.sampler.sampleInto(focusPilot.lapT, focusSample);
         const pPos = shipWorldPosBySlot.get(focusPilot.slot) ?? pf.pos;
-        const distBack = activeView === 'pack' ? 28 : 21;
-        const heightOffset = activeView === 'pack' ? 12.5 : 8.8;
+        const distBack = activeView === 'pack' ? 19.5 : 13.5 + smoothTurboKick * 2.4;
+        const heightOffset = activeView === 'pack' ? 7.6 : 4.65;
+        const lookAhead = activeView === 'pack' ? 32 : 30;
+
         // Fixed horizon in 360° vertical loop: always elevate with WORLD_UP, never inverted local up!
         tempUp.copy(WORLD_UP);
         camTargetPos
           .copy(pPos)
           .addScaledVector(pf.tangent, -distBack)
           .addScaledVector(tempUp, heightOffset);
-        camLookTarget.copy(pPos).addScaledVector(pf.tangent, 24);
+        camLookTarget.copy(pPos).addScaledVector(pf.tangent, lookAhead);
 
-        if (cameraShake > 0.005 && !cur.reducedMotion) {
-          camTargetPos.x += Math.sin(elapsedSec * 61) * cameraShake;
-          camTargetPos.y += Math.cos(elapsedSec * 53) * cameraShake;
-          cameraShake = Math.max(0, cameraShake - dt * 2.2);
+        // Subtle kinetic engine rumble during `!turbo` + impact shake (disabled in reducedMotion)
+        const turboRumble =
+          !cur.reducedMotion && snap.phase === 'running' ? smoothTurboKick * 0.16 : 0;
+        const totalShake = cameraShake + turboRumble;
+        if (totalShake > 0.005 && !cur.reducedMotion) {
+          camTargetPos.x += Math.sin(elapsedSec * 68) * totalShake;
+          camTargetPos.y += Math.cos(elapsedSec * 59) * totalShake;
+          cameraShake = Math.max(0, cameraShake - dt * 2.4);
         }
 
+        // Gentle corner roll on flat curves while strictly preserving WORLD_UP through 360° loops
+        const targetBank =
+          !cur.reducedMotion && !pf.isLoop && snap.phase === 'running'
+            ? THREE.MathUtils.clamp(pf.bank * 0.45, -0.14, 0.14)
+            : 0;
+        smoothBankRad += (targetBank - smoothBankRad) * (1 - Math.exp(-5.0 * dt));
         camera.up.copy(WORLD_UP);
-        camera.position.lerp(camTargetPos, Math.min(1, dt * 5.2));
-        smoothLook.lerp(camLookTarget, Math.min(1, dt * 6.5));
+        if (Math.abs(smoothBankRad) > 0.002) {
+          camera.up.addScaledVector(pf.right, Math.sin(smoothBankRad)).normalize();
+        }
+
+        const posAlpha = 1 - Math.exp(-7.5 * dt);
+        const lookAlpha = 1 - Math.exp(-9.5 * dt);
+        camera.position.lerp(camTargetPos, posAlpha);
+        smoothLook.lerp(camLookTarget, lookAlpha);
         camera.lookAt(smoothLook);
+
+        // Keep tight 512x512 shadow frustum centered on focused ship when shadows are enabled
+        if (lastShadows) {
+          sunLight.target.position.copy(pPos);
+          sunLight.position.set(pPos.x + 85, pPos.y + 165, pPos.z + 65);
+        }
+      }
+
+      // Update 3D Quantum Warp Speed Streaks around chase camera (zero allocations!)
+      const showStreaks =
+        isChaseView &&
+        snap.phase === 'running' &&
+        !cur.reducedMotion &&
+        !focusSlowed &&
+        cur.degradation.particleScale > 0.05 &&
+        focusSpeedNorm > 0.35;
+      speedStreaks.visible = showStreaks;
+      if (showStreaks) {
+        const streakPosAttr = streakGeo.getAttribute('position') as THREE.BufferAttribute;
+        const arr = streakPosAttr.array as Float32Array;
+        const streakSpeed = (72 + focusSpeedNorm * 125 + smoothTurboKick * 175) * dt;
+        const streakLen = 4.2 + focusSpeedNorm * 4.5 + smoothTurboKick * 8.5;
+        const activeStreaks = Math.max(
+          16,
+          Math.round(SPEED_STREAK_COUNT * Math.min(1, cur.degradation.particleScale)),
+        );
+        for (let i = 0; i < SPEED_STREAK_COUNT; i++) {
+          const i6 = i * 6;
+          if (i >= activeStreaks) {
+            arr[i6 + 2] = 10;
+            arr[i6 + 5] = 10;
+            continue;
+          }
+          let z = streakZ[i]! + streakSpeed;
+          if (z > 4) z -= 76;
+          streakZ[i] = z;
+          const sx = streakRadialX[i]!;
+          const sy = streakRadialY[i]!;
+          arr[i6] = sx;
+          arr[i6 + 1] = sy;
+          arr[i6 + 2] = z;
+          arr[i6 + 3] = sx;
+          arr[i6 + 4] = sy;
+          arr[i6 + 5] = z - streakLen;
+        }
+        streakPosAttr.needsUpdate = true;
+        streakMat.color.copy(smoothTurboKick > 0.25 ? STREAK_TURBO_COLOR : STREAK_CRUISE_COLOR);
+        streakMat.opacity = THREE.MathUtils.clamp(
+          0.14 + focusSpeedNorm * 0.24 + smoothTurboKick * 0.42,
+          0,
+          0.82,
+        );
       }
 
       renderer.render(scene, camera);
@@ -1001,6 +1225,8 @@ export function QuantumRace3DStage(props: QuantumRace3DStageProps) {
         (m.mesh.material as THREE.Material).dispose();
       });
       world.dispose();
+      streakGeo.dispose();
+      streakMat.dispose();
       envTarget.dispose();
       pmrem.dispose();
       renderer.dispose();

@@ -23,7 +23,15 @@ export interface OverlayLinkState<T> {
 export function useSuitOverlay<T>(
   view: SuitOverlayView,
   token: string,
-  options: { demoFallback?: T; enabled?: boolean } = {},
+  options: {
+    demoFallback?: T;
+    enabled?: boolean;
+    /**
+     * Optional fast-path handler for high-frequency WS events (e.g. 10 Hz `race.frame`).
+     * Return `true` to mark the envelope handled without triggering React state updates.
+     */
+    onEvent?: (env: SuitOverlayEnvelope<T>) => boolean | void;
+  } = {},
 ): OverlayLinkState<T> {
   const enabled = options.enabled ?? true;
   const [connected, setConnected] = useState(false);
@@ -32,6 +40,8 @@ export function useSuitOverlay<T>(
   const [lastSeq, setLastSeq] = useState(0);
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
   const dedupRef = useRef(new CueDeduplicator(256));
+  const onEventRef = useRef(options.onEvent);
+  onEventRef.current = options.onEvent;
 
   useEffect(() => {
     if (!enabled || !token) return;
@@ -67,6 +77,19 @@ export function useSuitOverlay<T>(
         const env = parseOverlayEnvelope(parsedJson) as SuitOverlayEnvelope<T> | null;
         if (!env) return;
 
+        if (env.type === 'event') {
+          if (env.cue && !dedupRef.current.accept(env.cue)) return;
+          if (onEventRef.current?.(env) === true) {
+            return;
+          }
+          if (typeof env.serverNow === 'number') {
+            setClockOffsetMs(env.serverNow - Date.now());
+          }
+          setLastSeq(env.seq);
+          setEvents((prev) => [...prev.slice(-15), env]);
+          return;
+        }
+
         if (typeof env.serverNow === 'number') {
           setClockOffsetMs(env.serverNow - Date.now());
         }
@@ -75,9 +98,6 @@ export function useSuitOverlay<T>(
         if (env.type === 'snapshot') {
           if (env.cue) dedupRef.current.seed([env.cue]);
           setSnapshot(env.payload);
-        } else if (env.type === 'event') {
-          if (env.cue && !dedupRef.current.accept(env.cue)) return;
-          setEvents((prev) => [...prev.slice(-15), env]);
         }
       };
 
