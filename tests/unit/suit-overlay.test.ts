@@ -13,6 +13,7 @@ import {
   RACE_MUSIC_CATALOG,
   RACE_MUSIC_TRACK_IDS,
   RACE_PILOT_FLAG,
+  RaceFrameBuffer,
   getRaceDegradationProfile,
   interpolateRaceFrames,
   isRaceLiveSnapshotCandidate,
@@ -739,6 +740,56 @@ describe('SQP-031 Quantum Race 3D PBR OBS overlay (ADR-0024 / proto: 1)', () => 
     expect(ordered[0]?.slot).toBe(0);
     expect(ordered[0]?.finishRank).toBe(1);
     expect(ordered[1]?.slot).toBe(1);
+  });
+
+  it('buffers 10 Hz frames cleanly for monotonic 60 FPS playback with zero freezes or extrapolation (SQP-083)', () => {
+    const buf = new RaceFrameBuffer({ capacity: 8, delayMs: 120 });
+    const makeFrame = (tick: number): RaceLiveFrame => ({
+      tick,
+      simMs: tick * 100,
+      p: [[0, tick * 2500, 0, 25_000, 0]],
+    });
+
+    // Seed initial ticks (0..3 -> 0..300 ms) so playback starts smoothly behind latest by 120 ms
+    buf.push(makeFrame(0), 1000);
+    buf.push(makeFrame(1), 1100);
+    buf.push(makeFrame(2), 1200);
+    buf.push(makeFrame(3), 1300);
+
+    // Simulate 60 FPS (~16.67 ms steps) across 10 Hz frame arrivals (ticks 4..10)
+    let nextTick = 4;
+    let prevSim = buf.sample(1300).renderSimMs;
+    const deltas: number[] = [];
+    for (let step = 1; step <= 42; step++) {
+      const wallMs = 1300 + step * (1000 / 60);
+      while (nextTick * 100 + 1000 <= wallMs) {
+        buf.push(makeFrame(nextTick), nextTick * 100 + 1000);
+        nextTick += 1;
+      }
+      const pair = buf.sample(wallMs);
+      expect(pair.prevFrame).not.toBeNull();
+      expect(pair.nextFrame).not.toBeNull();
+      expect(pair.renderSimMs).toBeGreaterThanOrEqual(pair.prevFrame!.simMs);
+      expect(pair.renderSimMs).toBeLessThanOrEqual(pair.nextFrame!.simMs);
+      const d = pair.renderSimMs - prevSim;
+      deltas.push(d);
+      prevSim = pair.renderSimMs;
+    }
+
+    // Every 60 FPS frame advances smoothly (~16.7 ms) with ZERO 20 ms stalls and ZERO 20% teleports!
+    for (const d of deltas) {
+      expect(d).toBeGreaterThan(10);
+      expect(d).toBeLessThan(26);
+    }
+
+    // Strict ADR-0024 §5 clamp: if frames stop arriving, cursor never extrapolates past latest.simMs
+    const stalled = buf.sample(5000);
+    expect(stalled.renderSimMs).toBe(buf.latest!.simMs);
+
+    // Race/demo restart (simMs wraps back to 0) resets buffer cleanly
+    buf.push(makeFrame(0), 5100);
+    expect(buf.size).toBe(1);
+    expect(buf.sample(5116).renderSimMs).toBe(0);
   });
 
   it('implements the exact 5-step non-oscillating GPU degradation ladder before 2D fallback', () => {

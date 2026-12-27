@@ -7,6 +7,7 @@ import {
   RACE_MIN_LAPS,
   RACE_OPEN_TRACK_IDS,
   RACE_TRACK_THEMES,
+  RaceFrameBuffer,
   SuitShipPixelArt,
   buildRaceTrackBlueprint,
   createRaceDemoSnapshot,
@@ -201,11 +202,15 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
   });
 
   // Live WS frame & event accumulators for `proto: 1`
+  const frameBufferRef = useRef<RaceFrameBuffer>(new RaceFrameBuffer());
+  const lastHudSyncMsRef = useRef<number>(0);
+  const lastDemoRaceKeyRef = useRef<string>('');
   const [wsPrevFrame, setWsPrevFrame] = useState<RaceLiveFrame | null>(null);
   const [wsNextFrame, setWsNextFrame] = useState<RaceLiveFrame | null>(null);
   const [wsFrameAtMs, setWsFrameAtMs] = useState<number>(() =>
     typeof performance !== 'undefined' ? performance.now() : 0,
   );
+  const wsNextFrameRef = useRef<RaceLiveFrame | null>(null);
   const [wsEventLog, setWsEventLog] = useState<RaceEventLog>(EMPTY_EVENT_LOG);
   const [eventFeed, setEventFeed] = useState<readonly RaceEventFeedItem[]>([]);
   const feedProcessedTotalRef = useRef(0);
@@ -263,12 +268,36 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
     [params.demo, want3D, testSnapshot, demoElapsedMs],
   );
 
+  const handleWsFastEvent = useCallback((env: { topic: string; seq: number; payload: unknown }) => {
+    if (env.topic !== 'race.frame' || !isRaceLiveFrame(env.payload)) {
+      return false;
+    }
+    if (env.seq <= lastProcessedSeqRef.current) return true;
+    lastProcessedSeqRef.current = env.seq;
+
+    const frame = env.payload;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    frameBufferRef.current.push(frame, now);
+
+    // Throttle React HUD standings updates to ~4 Hz while 3D reads the ring buffer at 60+ FPS!
+    if (!wsNextFrameRef.current || now - lastHudSyncMsRef.current >= 250) {
+      lastHudSyncMsRef.current = now;
+      const prev = wsNextFrameRef.current ?? frame;
+      wsNextFrameRef.current = frame;
+      setWsPrevFrame(prev);
+      setWsNextFrame(frame);
+      setWsFrameAtMs(now);
+    }
+    return true;
+  }, []);
+
   const {
     connected: wsConnected,
     snapshot: wsSnapshot,
     events: wsEnvelopes,
   } = useSuitOverlay<unknown>('race', params.token, {
     enabled: !params.demo && testSnapshot === undefined,
+    onEvent: handleWsFastEvent,
   });
 
   const rawIncoming =
@@ -281,9 +310,23 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
     [rawIncoming],
   );
 
+  // Feed demo 10 Hz frames into the shared ring buffer so `?demo=1` is just as smooth as live WS
+  useEffect(() => {
+    if (!params.demo || !demo3D) return;
+    const demoKey = `${demoSystem}:${demoVariant}:${demoLaps}`;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (lastDemoRaceKeyRef.current !== demoKey) {
+      lastDemoRaceKeyRef.current = demoKey;
+      frameBufferRef.current.reset();
+    }
+    if (demo3D.prevFrame) frameBufferRef.current.push(demo3D.prevFrame, now);
+    if (demo3D.nextFrame) frameBufferRef.current.push(demo3D.nextFrame, now);
+  }, [params.demo, demo3D, demoSystem, demoVariant, demoLaps]);
+
   // Reset per-race accumulators when a new `raceId` starts on WS, and sync authoritative podium ranks on finish
   useEffect(() => {
     if (!liveSnapshot || params.demo) return;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     if (liveSnapshot.raceId !== lastRaceIdRef.current) {
       lastRaceIdRef.current = liveSnapshot.raceId;
       eventDedupRef.current.clear();
@@ -296,9 +339,15 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
         }
       }
       setWsFinishRanks(initFinish);
+      frameBufferRef.current.reset();
+      if (liveSnapshot.lastFrame) {
+        frameBufferRef.current.push(liveSnapshot.lastFrame, now);
+      }
+      wsNextFrameRef.current = liveSnapshot.lastFrame;
+      lastHudSyncMsRef.current = 0;
       setWsPrevFrame(liveSnapshot.lastFrame);
       setWsNextFrame(liveSnapshot.lastFrame);
-      setWsFrameAtMs(performance.now());
+      setWsFrameAtMs(now);
       setCameraMode(liveSnapshot.cameraMode);
       return;
     }
@@ -317,9 +366,11 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
       });
     }
     if (liveSnapshot.lastFrame && !wsNextFrame) {
+      frameBufferRef.current.push(liveSnapshot.lastFrame, now);
+      wsNextFrameRef.current = liveSnapshot.lastFrame;
       setWsPrevFrame(liveSnapshot.lastFrame);
       setWsNextFrame(liveSnapshot.lastFrame);
-      setWsFrameAtMs(performance.now());
+      setWsFrameAtMs(now);
     }
   }, [liveSnapshot, params.demo, wsNextFrame]);
 
@@ -539,6 +590,7 @@ export function RaceOverlay({ params, reducedMotion, testSnapshot }: RaceOverlay
           <Suspense fallback={null}>
             <QuantumRace3DStage
               snapshot={liveSnapshot}
+              frameBuffer={frameBufferRef.current}
               prevFrame={activePrevFrame}
               nextFrame={activeNextFrame}
               frameReceivedAtMs={

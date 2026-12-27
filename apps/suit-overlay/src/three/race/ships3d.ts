@@ -22,7 +22,10 @@ export interface Ship3DInstance {
   shieldMat: THREE.MeshBasicMaterial;
   trailMesh: THREE.Mesh;
   trailGeo: THREE.BufferGeometry;
-  trailHistory: Array<{ pos: THREE.Vector3; right: THREE.Vector3 }>;
+  trailPosRing: Float32Array;
+  trailRightRing: Float32Array;
+  trailHead: number;
+  trailFilled: number;
   trailCount: number;
   accentColor: THREE.Color;
   dispose: () => void;
@@ -1154,17 +1157,15 @@ export function buildShip3D(
   trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
   trailGeo.setAttribute('color', new THREE.BufferAttribute(trailColors, 3));
   trailGeo.setIndex(trailIndices);
-  const trailMesh = new THREE.Mesh(
-    trailGeo,
-    new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.62,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
-  );
+  const trailMat = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.7,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const trailMesh = new THREE.Mesh(trailGeo, trailMat);
   trailMesh.frustumCulled = false;
 
   return {
@@ -1177,17 +1178,23 @@ export function buildShip3D(
     shieldMat,
     trailMesh,
     trailGeo,
-    trailHistory: [],
+    trailPosRing: new Float32Array(trailCount * 3),
+    trailRightRing: new Float32Array(trailCount * 3),
+    trailHead: 0,
+    trailFilled: 0,
     trailCount,
     accentColor: new THREE.Color(spec.engine),
     dispose() {
       root.traverse((obj) => {
         if (obj instanceof THREE.Mesh && obj.geometry) obj.geometry.dispose();
+        if (obj instanceof THREE.Sprite) obj.material.dispose();
       });
       hullMat.dispose();
       darkMat.dispose();
       emissiveMat.dispose();
+      hoverDisc.material.dispose();
       shieldMat.dispose();
+      trailMat.dispose();
       trailGeo.dispose();
     },
   };

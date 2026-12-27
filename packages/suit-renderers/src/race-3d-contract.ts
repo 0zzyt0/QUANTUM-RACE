@@ -447,6 +447,139 @@ export function sanitizeRaceLiveSnapshot(raw: unknown): SanitizedRaceLiveSnapsho
  * NEVER extrapolates beyond `alpha = 1.0`, and derives final podium/finish rank ONLY
  * from `finishRankBySlot` populated by authoritative `finish` events (ADR-0024 §5).
  */
+export interface RaceFrameSamplePair {
+  prevFrame: RaceLiveFrame | null;
+  nextFrame: RaceLiveFrame | null;
+  renderSimMs: number;
+}
+
+/**
+ * Multi-frame ring buffer + drift-smoothed playback clock for 10 Hz authoritative Rust frames
+ * rendered at 60–144 FPS (`SQP-083`).
+ *
+ * Why a ring buffer (instead of a 2-frame pair): with `RACE_INTERPOLATION_DELAY_MS = 120 ms`
+ * and 100 ms ticks, the buffered playback cursor (`latestSimMs - 120 ms`) falls *before*
+ * `prevFrame` (`latestSimMs - 100 ms`) for 20 ms after every tick, causing a 10 Hz freeze +
+ * 20% teleport jump. Keeping the last `capacity` frames (default 8 = 800 ms) lets the smooth
+ * playback cursor always bracket the exact adjacent `[frameA, frameB]` pair with zero freezes,
+ * zero jumps, and strict clamping (`renderSimMs <= latest.simMs`, zero extrapolation per ADR-0024 §5).
+ */
+export class RaceFrameBuffer {
+  private readonly capacity: number;
+  private readonly delayMs: number;
+  private readonly frames: RaceLiveFrame[] = [];
+  private latestReceivedAtMs = 0;
+  private playbackSimMs = 0;
+  private lastSampleWallMs = 0;
+  private initialized = false;
+  private readonly scratch: RaceFrameSamplePair = {
+    prevFrame: null,
+    nextFrame: null,
+    renderSimMs: 0,
+  };
+
+  constructor(options?: { capacity?: number; delayMs?: number }) {
+    this.capacity = Math.max(3, Math.floor(options?.capacity ?? 8));
+    this.delayMs = Math.max(0, options?.delayMs ?? RACE_INTERPOLATION_DELAY_MS);
+  }
+
+  get size(): number {
+    return this.frames.length;
+  }
+
+  get latest(): RaceLiveFrame | null {
+    return this.frames.length > 0 ? this.frames[this.frames.length - 1]! : null;
+  }
+
+  reset(): void {
+    this.frames.length = 0;
+    this.latestReceivedAtMs = 0;
+    this.playbackSimMs = 0;
+    this.lastSampleWallMs = 0;
+    this.initialized = false;
+  }
+
+  push(frame: RaceLiveFrame | null | undefined, receivedAtMs: number): void {
+    if (!frame) return;
+    const prev = this.frames.length > 0 ? this.frames[this.frames.length - 1] : undefined;
+    if (prev) {
+      if (frame.simMs === prev.simMs && frame.tick === prev.tick) return;
+      // New race or demo loop wrap: reset buffer cleanly
+      if (frame.simMs < prev.simMs) {
+        this.reset();
+      }
+    }
+    this.frames.push(frame);
+    if (this.frames.length > this.capacity) {
+      this.frames.shift();
+    }
+    this.latestReceivedAtMs = receivedAtMs;
+    if (!this.initialized) {
+      this.playbackSimMs = Math.max(0, frame.simMs - this.delayMs);
+      this.lastSampleWallMs = receivedAtMs;
+      this.initialized = true;
+    }
+  }
+
+  sample(nowMs: number): Readonly<RaceFrameSamplePair> {
+    const len = this.frames.length;
+    if (len === 0) {
+      this.scratch.prevFrame = null;
+      this.scratch.nextFrame = null;
+      this.scratch.renderSimMs = 0;
+      return this.scratch;
+    }
+    const oldest = this.frames[0]!;
+    const latest = this.frames[len - 1]!;
+    if (len === 1) {
+      this.playbackSimMs = latest.simMs;
+      this.lastSampleWallMs = nowMs;
+      this.scratch.prevFrame = latest;
+      this.scratch.nextFrame = latest;
+      this.scratch.renderSimMs = latest.simMs;
+      return this.scratch;
+    }
+
+    const dtMs =
+      this.lastSampleWallMs > 0 ? Math.max(0, Math.min(80, nowMs - this.lastSampleWallMs)) : 0;
+    this.lastSampleWallMs = nowMs;
+
+    // Estimated authoritative sim clock with bounded elapsed time since last frame arrival
+    const sinceLatestMs = Math.max(0, Math.min(this.delayMs + 60, nowMs - this.latestReceivedAtMs));
+    const targetSimMs = Math.max(
+      oldest.simMs,
+      Math.min(latest.simMs, latest.simMs + sinceLatestMs - this.delayMs),
+    );
+
+    const err = targetSimMs - this.playbackSimMs;
+    if (Math.abs(err) > 350) {
+      // Snap on initial sync, tab-resume, or race seek
+      this.playbackSimMs = targetSimMs;
+    } else {
+      // Advance smoothly at 1.0× wall clock with gentle proportional drift correction
+      const slew = err * Math.min(1, dtMs * 0.009);
+      this.playbackSimMs += dtMs + slew;
+    }
+
+    // Strict ADR-0024 §5 clamp: never rewind past oldest buffered frame or extrapolate past latest
+    this.playbackSimMs = Math.max(oldest.simMs, Math.min(latest.simMs, this.playbackSimMs));
+
+    // Locate exact bracketing pair [frameA, frameB] covering playbackSimMs
+    let idx = len - 2;
+    for (let i = 0; i < len - 1; i++) {
+      if (this.frames[i + 1]!.simMs >= this.playbackSimMs) {
+        idx = i;
+        break;
+      }
+    }
+
+    this.scratch.prevFrame = this.frames[idx]!;
+    this.scratch.nextFrame = this.frames[idx + 1]!;
+    this.scratch.renderSimMs = this.playbackSimMs;
+    return this.scratch;
+  }
+}
+
 export function interpolateRaceFrames(
   grid: readonly RaceGridEntry[],
   lengthMm: number,

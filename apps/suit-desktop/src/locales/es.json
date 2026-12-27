@@ -230,7 +230,7 @@
     "count": "{{count}} modelos",
     "modeLabel": "Modo de vista del Hangar",
     "modeCatalog": "Catálogo (20 naves)",
-    "modeShowcase": "Showcase OBS (20 s)",
+    "modeShowcase": "Showcase OBS (40 s)",
     "artLabel": "Estilo visual",
     "artPixel": "Pixel-Art 2.5D",
     "artVector": "Vector SVG",
